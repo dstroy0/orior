@@ -20,24 +20,24 @@
 #include "../json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliStateFolderCfg CliStateFolderCfg;
-typedef struct CliStateJsonCfg CliStateJsonCfg;
-typedef struct CliStateOutCfg CliStateOutCfg;
-typedef struct CliStateCfg CliStateCfg;
+typedef struct StateFolderCfg StateFolderCfg;
+typedef struct StateJsonCfg StateJsonCfg;
+typedef struct StateOutCfg StateOutCfg;
+typedef struct StateCfg StateCfg;
 
 // whether the entry `key`, without `orior.`, is a setting or the list of themes, those an import of another machine's
 // settings changes
-int cli_state_is_synced(const CliStateCfg *args);
+int state_is_synced(const StateCfg *args);
 // an entry as the page stores it, from the value written: a string's text, else the value as compact JSON, after `out`
-void cli_state_read_back(const CliStateJsonCfg *args);
+void state_read_back(const StateJsonCfg *args);
 // every entry that `folder` stores, by its key without `orior.`, written into `out` as a JSON object of texts in the
 // order of the keys. The call gives 1, or 0 where the window stored nothing there yet, which is while there is no
 // `state.json`
-int cli_state_read(const CliStateOutCfg *args);
+int machine_state_read(const StateOutCfg *args);
 // the changes in `folder` stored, `length` bytes of `changes`. They come as a JSON object of each key without `orior.`
 // and its new text, or null where the key no longer exists. The code makes `state.json` where it is not there yet: 1,
 // or 0 with why given (state_save.c)
-int cli_state_save(const CliStateFolderCfg *args);
+int state_save(const StateFolderCfg *args);
 
 // One entry of orior's folder: where its key without `orior.` and its text are in the entries' cell, each with a 0
 // after it
@@ -45,7 +45,7 @@ typedef struct
 {
     unsigned long long key_at;
     unsigned long long value_at;
-} CliStateEntry;
+} StateEntry;
 
 // Every entry of orior's folder in one movable cell, which its reader reaches by the cell's token. That is how many,
 // the entries at the cell's start, and their texts after them. The field `cell` is NULL where the code read none
@@ -54,45 +54,45 @@ typedef struct
     const CarcerMovableEntry *cell;
     const CellOwner *owner;
     unsigned int count;
-} CliStateEntries;
+} StateEntries;
 
 // where the entry `at_` is in the entries' cell
-#define CLI_STATE_ENTRY_AT(at_) ((unsigned long long)(at_) * sizeof(CliStateEntry))
+#define STATE_ENTRY_AT(at_) ((unsigned long long)(at_) * sizeof(StateEntry))
 
 // no entry
-#define CLI_STATE_NONE (~0ULL)
+#define STATE_NONE (~0ULL)
 
 // the entries' arguments: the `folder` that stores them, the `owner` of their cell, and the `entries`
 typedef struct
 {
     const char *folder;
     const CellOwner *owner;
-    CliStateEntries *entries;
-} CliStateEntriesCfg;
+    StateEntries *entries;
+} StateEntriesCfg;
 // the entries read: the entry with `key` or the one `at`, its text into `out` of `capacity` bytes
 typedef struct
 {
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     const char *key;
     unsigned int at;
     char *out;
     unsigned long long capacity;
-} CliStateEntryCfg;
+} StateEntryCfg;
 // every entry stored in `folder`, read into a movable cell of `owner`, with the files' JSON decoded here at their edge.
 // The call gives the entries, with their cell NULL where the window stored nothing there yet or the cells cannot meet
 // it
-CliStateEntries cli_state_entries_alloc(const CliStateEntriesCfg *args);
+StateEntries state_entries_alloc(const StateEntriesCfg *args);
 // the entries' cell given back
-void cli_state_entries_release(const CliStateEntriesCfg *args);
+void state_entries_release(const StateEntriesCfg *args);
 // the text of `key` among the entries, read into `out` of `capacity` bytes with a 0 after it. The call gives `out`, or
 // NULL where no entry has the key or its text does not fit
-const char *cli_state_entry_value(const CliStateEntryCfg *args);
-// the bytes that the text of `key` takes without its 0, CLI_STATE_NONE where no entry has the key
-unsigned long long cli_state_entry_size(const CliStateEntryCfg *args);
+const char *state_entry_value(const StateEntryCfg *args);
+// the bytes that the text of `key` takes without its 0, STATE_NONE where no entry has the key
+unsigned long long state_entry_size(const StateEntryCfg *args);
 // the key of the entry `at`, read into `out` as the text of `key` is
-const char *cli_state_entry_key(const CliStateEntryCfg *args);
+const char *state_entry_key(const StateEntryCfg *args);
 // the text of the entry `at`, read into `out` as the text of `key` is
-const char *cli_state_entry_text(const CliStateEntryCfg *args);
+const char *state_entry_text(const StateEntryCfg *args);
 
 // the text `value` stored under `key`, without `orior.`, in `folder`, written as the file's JSON here at its edge. A
 // `value` of NULL takes the entry out. 1, or 0 with why given
@@ -102,10 +102,10 @@ typedef struct
     const char *key;
     const char *value;
     VerbaLinea *err_msg;
-} CliStateValueCfg;
-int cli_state_value_save(const CliStateValueCfg *args);
+} StateValueCfg;
+int state_value_save(const StateValueCfg *args);
 
-struct CliStateFolderCfg
+struct StateFolderCfg
 {
     const char *folder;
     const char *changes;
@@ -113,58 +113,58 @@ struct CliStateFolderCfg
     VerbaLinea *err_msg;
 };
 
-struct CliStateJsonCfg
+struct StateJsonCfg
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int value;
     VerbaLinea *out;
 };
 
-struct CliStateOutCfg
+struct StateOutCfg
 {
     VerbaLinea *out;
     const char *folder;
 };
 
-struct CliStateCfg
+struct StateCfg
 {
     const char *key;
 };
 
 typedef struct
 {
-    int (*is_synced)(const CliStateCfg *args);
-} CliStateNs;
-EMBED_TABLE_LAYOUT(CliStateNs, is_synced);
-EMBED_TABLE_STORAGE CliStateNs cli_state_table EMBED_UNUSED = {
-    .is_synced = cli_state_is_synced,
+    int (*is_synced)(const StateCfg *args);
+} StateNs;
+EMBED_TABLE_LAYOUT(StateNs, is_synced);
+EMBED_TABLE_STORAGE StateNs state_table EMBED_UNUSED = {
+    .is_synced = state_is_synced,
 };
 
 typedef struct
 {
-    void (*read_back)(const CliStateJsonCfg *args);
-} CliStateJsonNs;
-EMBED_TABLE_LAYOUT(CliStateJsonNs, read_back);
-EMBED_TABLE_STORAGE CliStateJsonNs cli_state_json EMBED_UNUSED = {
-    .read_back = cli_state_read_back,
+    void (*read_back)(const StateJsonCfg *args);
+} StateJsonNs;
+EMBED_TABLE_LAYOUT(StateJsonNs, read_back);
+EMBED_TABLE_STORAGE StateJsonNs state_json EMBED_UNUSED = {
+    .read_back = state_read_back,
 };
 
 typedef struct
 {
-    int (*read)(const CliStateOutCfg *args);
-} CliStateOutNs;
-EMBED_TABLE_LAYOUT(CliStateOutNs, read);
-EMBED_TABLE_STORAGE CliStateOutNs cli_state_out EMBED_UNUSED = {
-    .read = cli_state_read,
+    int (*read)(const StateOutCfg *args);
+} StateOutNs;
+EMBED_TABLE_LAYOUT(StateOutNs, read);
+EMBED_TABLE_STORAGE StateOutNs machine_state_out EMBED_UNUSED = {
+    .read = machine_state_read,
 };
 
 typedef struct
 {
-    int (*save)(const CliStateFolderCfg *args);
-} CliStateFolderNs;
-EMBED_TABLE_LAYOUT(CliStateFolderNs, save);
-EMBED_TABLE_STORAGE CliStateFolderNs cli_state_folder EMBED_UNUSED = {
-    .save = cli_state_save,
+    int (*save)(const StateFolderCfg *args);
+} StateFolderNs;
+EMBED_TABLE_LAYOUT(StateFolderNs, save);
+EMBED_TABLE_STORAGE StateFolderNs state_folder EMBED_UNUSED = {
+    .save = state_save,
 };
 
 #endif

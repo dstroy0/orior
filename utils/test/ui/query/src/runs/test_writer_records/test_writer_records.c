@@ -198,7 +198,7 @@ static const QueryCountNameNs s_test_names = {.writer_is_member = member_given,
 // the case's folder, its finished .qry and its writer, and why a call failed
 static char s_folder[QUERY_PATH_MAX_LEN];
 static QueryWriter s_writer;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)

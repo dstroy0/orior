@@ -48,9 +48,9 @@ void tearDown(void)
 void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(void)
 {
     static CliDbTunnel s_tunnel;
-    char ssh[CLI_PATH_MAX_LEN];
-    char through[CLI_NAME_MAX_LEN];
-    char to[CLI_NAME_MAX_LEN];
+    char ssh[PATH_MAX_LEN];
+    char through[NAME_MAX_LEN];
+    char to[NAME_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_PG_PASSWORD",
                     .value_out = s_password, .capacity = sizeof(s_password)) ||
         !EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TEST_SSH",
@@ -63,7 +63,7 @@ void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(
         TEST_IGNORE_MESSAGE("no ssh or password is named for the tests");
     }
     TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_SSH", .value = ssh));
-    char host[CLI_NAME_MAX_LEN];
+    char host[NAME_MAX_LEN];
     unsigned int port = 0u;
     cli_unity_server("PG", 5432u, host, &port);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_host_internal.tunnel_open, CliDbHostCtx, .tunnel = &s_tunnel, .through = through,
@@ -82,11 +82,11 @@ void test_a_tunnel_through_ssh_reaches_the_server_and_is_down_once_its_ssh_ends(
     TEST_ASSERT_TRUE_MESSAGE(answered, s_failure.message);
     CLI_TEST_ASSERT_TEXT("through ssh", value, line.at);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_host_internal.tunnel_alive, CliDbHostCtx, .tunnel = &s_tunnel));
-    EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &s_tunnel.child);
-    (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &s_tunnel.child);
+    EMBED_CALL(cols_internal.spawn_kill, ColsCtx, .spawned_read = &s_tunnel.child);
+    (void)EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &s_tunnel.child);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_db_host_internal.tunnel_alive, CliDbHostCtx, .tunnel = &s_tunnel));
     EMBED_CALL(cli_db_host_internal.tunnel_close, CliDbHostCtx, .tunnel = &s_tunnel);
-    char nobody[CLI_NAME_MAX_LEN + 8u];
+    char nobody[NAME_MAX_LEN + 8u];
     VerbaLinea named = {nobody, sizeof(nobody), 0ULL};
     mmgr_line_put(&named, "nobody@");
     mmgr_line_put(&named, through);

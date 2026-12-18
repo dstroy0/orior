@@ -16,13 +16,13 @@
 #include "includes/plugins/plugins.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliJsonNode s_node[1u << 16u];
+static JsonTreeJsonNode s_node[1u << 16u];
 
 static char s_text[1u << 20u];
 
 static CfgJsonToken s_token[1u << 16u];
 
-static CliJson s_json;
+static Json s_json;
 
 static char s_error[256];
 
@@ -31,10 +31,10 @@ static unsigned int tree_read(const char *text, unsigned long long size)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
                .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
                .text_max = sizeof(s_text));
-    return EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = &s_json,
+    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json,
                       .text = text, .size = size, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]),
                       .err_msg = &err_msg);
 }

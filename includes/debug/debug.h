@@ -31,33 +31,33 @@
 #include "dap.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliDebugOutCfg CliDebugOutCfg;
-typedef struct CliDebugOutErrMsgCfg CliDebugOutErrMsgCfg;
-typedef struct CliDebugOutErrMsgIdCfg CliDebugOutErrMsgIdCfg;
-typedef struct CliDebugRootCfg CliDebugRootCfg;
-typedef struct CliDebugOutErrMsgIdReferenceCfg CliDebugOutErrMsgIdReferenceCfg;
-typedef struct CliDebugOutErrMsgIdReferenceOffsetCfg CliDebugOutErrMsgIdReferenceOffsetCfg;
-typedef struct CliDebugOutErrMsgIdThreadCfg CliDebugOutErrMsgIdThreadCfg;
-typedef struct CliDebugRootJsonCfg CliDebugRootJsonCfg;
-typedef struct CliDebugRootOutCfg CliDebugRootOutCfg;
-typedef struct CliDebugJsonCfg CliDebugJsonCfg;
-typedef struct CliDebugOutErrMsgIdThreadHowCfg CliDebugOutErrMsgIdThreadHowCfg;
-typedef struct CliDebugRootOutErrMsgCfg CliDebugRootOutErrMsgCfg;
-typedef struct CliDebugOutErrMsgIdStepCfg CliDebugOutErrMsgIdStepCfg;
-typedef struct CliDebugCfg CliDebugCfg;
+typedef struct DebugOutCfg DebugOutCfg;
+typedef struct DebugOutErrMsgCfg DebugOutErrMsgCfg;
+typedef struct DebugOutErrMsgIdCfg DebugOutErrMsgIdCfg;
+typedef struct DebugRootCfg DebugRootCfg;
+typedef struct DebugOutErrMsgIdReferenceCfg DebugOutErrMsgIdReferenceCfg;
+typedef struct DebugOutErrMsgIdReferenceOffsetCfg DebugOutErrMsgIdReferenceOffsetCfg;
+typedef struct DebugOutErrMsgIdThreadCfg DebugOutErrMsgIdThreadCfg;
+typedef struct DebugRootJsonCfg DebugRootJsonCfg;
+typedef struct DebugRootOutCfg DebugRootOutCfg;
+typedef struct DebugJsonCfg DebugJsonCfg;
+typedef struct DebugOutErrMsgIdThreadHowCfg DebugOutErrMsgIdThreadHowCfg;
+typedef struct DebugRootOutErrMsgCfg DebugRootOutErrMsgCfg;
+typedef struct DebugOutErrMsgIdStepCfg DebugOutErrMsgIdStepCfg;
+typedef struct DebugCfg DebugCfg;
 
 // what a session reports on its own: its number, an adapter's event, and `size` bytes of the event's body as JSON
-typedef void (*CliDebugEventFn)(const CliDebugEventCfg *args);
+typedef void (*DebugEventFn)(const DebugEventCfg *args);
 
 // Where a session's events go: the function and its context
 typedef struct
 {
-    CliDebugEventFn emit;
+    DebugEventFn emit;
     void *context;
-} CliDebugSink;
+} DebugSink;
 
 // a path an adapter named written into `out` as the JSON string the window reads it as
-typedef void (*CliDebugPathWritten)(const CliDebugPathWrittenCfg *args);
+typedef void (*DebugPathWritten)(const DebugPathWrittenCfg *args);
 
 // a session started as the object `start` of `json` gives it, in the tree at `root`, with the object `options`, and
 // with its events to `emit`. What the session is goes into `out`, its number first. 1, or 0 with why given, as where
@@ -65,76 +65,76 @@ typedef void (*CliDebugPathWritten)(const CliDebugPathWrittenCfg *args);
 // and `"process"` with `"pid"`, `"language"` and `"parent"`. Also `"address"` with `"host"`, `"port"` and `"remote"`,
 // `"child"` with `"parent"` and `"config"`, and `"record"` with `"path"`. The object `options` holds `"breakpoints"`,
 // by file, `"exceptions"`, `"stepping"` with `"ours_only"` and `"skip"`, and `"entry"` (debug_launch.c)
-int cli_debug_start(const CliDebugRootCfg *args);
+int debug_start(const DebugRootCfg *args);
 
 // the sessions that run, the first started first, into `out` (debug_session.c)
-void cli_debug_sessions(const CliDebugOutErrMsgIdStepCfg *args);
+void debug_sessions(const DebugOutErrMsgIdStepCfg *args);
 // whether any session runs (debug_session.c)
-int cli_debug_running(void);
+int debug_running(void);
 // the breakpoints of the array `breakpoints` of `json`, set for the file at `path` in the tree in each session that
 // debugs its language. Into `out` goes each line that the first placed one is on, and whether code holds it. That is
 // null where no session debugs the file (debug_session.c)
-void cli_debug_breakpoints(const CliDebugRootJsonCfg *args);
+void debug_breakpoints(const DebugRootJsonCfg *args);
 // the number of the process that session `id` debugs, recorded as its adapter's `process` event reports it
 // (debug_session.c)
-void cli_debug_process(const CliDebugCfg *args);
+void debug_process(const DebugCfg *args);
 // session `id` forgotten once its adapter reports that its program ended, with no further query to it (debug_session.c)
-void cli_debug_end(const CliDebugCfg *args);
+void debug_end(const DebugCfg *args);
 // session `id` ended with its adapter, and those of the sessions that it started (debug_session.c)
-void cli_debug_stop(const CliDebugCfg *args);
+void debug_stop(const DebugCfg *args);
 // every session ended (debug_session.c)
-void cli_debug_stop_all(void);
+void debug_stop_all(void);
 
 // What the code asks session `id`. Each call writes its answer into `out`: 1, or 0 with why given (debug_requests.c)
 //
 // the exceptions that it stops on, the array of strings `on` of `json`
-int cli_debug_exceptions(const CliDebugJsonCfg *args);
+int debug_exceptions(const DebugJsonCfg *args);
 // the exception that thread `thread` stopped on
-int cli_debug_raise(const CliDebugOutErrMsgIdThreadHowCfg *args);
+int debug_raise(const DebugOutErrMsgIdThreadHowCfg *args);
 // its threads
-int cli_debug_threads(const CliDebugOutErrMsgIdStepCfg *args);
+int debug_threads(const DebugOutErrMsgIdStepCfg *args);
 // the stack of `thread`, with each frame's path written by `named`
-int cli_debug_stack(const CliDebugOutErrMsgIdThreadCfg *args);
+int debug_stack(const DebugOutErrMsgIdThreadCfg *args);
 // the scopes of `frame`
-int cli_debug_scopes(const CliDebugOutErrMsgCfg *args);
+int debug_scopes(const DebugOutErrMsgCfg *args);
 // the variables of `reference`
-int cli_debug_variables(const CliDebugOutCfg *args);
+int debug_variables(const DebugOutCfg *args);
 // what `expression` comes to in `frame`, or with no frame where `has_frame` is 0. It is the value that a watch gives,
 // as the console does with `context` `"repl"`, or as the pointer on a name does with `"hover"`
-int cli_debug_evaluate(const CliDebugOutErrMsgCfg *args);
+int debug_evaluate(const DebugOutErrMsgCfg *args);
 // the values that `name` of `frame` took through a recorded run, with each path written by `named`
-int cli_debug_history(const CliDebugOutErrMsgIdCfg *args);
+int debug_history(const DebugOutErrMsgIdCfg *args);
 // step `step` of a recorded run, gone to
-int cli_debug_goto(const CliDebugOutErrMsgIdStepCfg *args);
+int debug_debug_goto(const DebugOutErrMsgIdStepCfg *args);
 // the `count` bytes from `offset` past the address that `reference` names
-int cli_debug_memory(const CliDebugOutErrMsgIdReferenceOffsetCfg *args);
+int debug_memory(const DebugOutErrMsgIdReferenceOffsetCfg *args);
 // the `count` instructions from `offset` instructions past that address
-int cli_debug_instructions(const CliDebugOutErrMsgIdReferenceCfg *args);
+int debug_instructions(const DebugOutErrMsgIdReferenceCfg *args);
 
 // Steps and stops of session `id`. Each call answers 1, or 0 with why given (debug_step.c, and debug_watch.c for the
 // stop)
 //
 // the step `how`, one of continue, next, stepIn, stepOut, pause, stepBack and reverseContinue, for `thread`
-int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args);
+int debug_step(const DebugOutErrMsgIdThreadHowCfg *args);
 // the thread of Python session `id`, stepped into the next line that it runs, or into the tree's own C at `root` where
 // the line calls it
-int cli_debug_step_across(const CliDebugRootOutErrMsgCfg *args);
+int debug_step_across(const DebugRootOutErrMsgCfg *args);
 // a stop where the bytes of `name` change. That is the variable of that name under the container `reference` where
 // `has_reference`. Else it is the address that `name` writes, `bytes` of them, where `has_bytes`. What the adapter
 // watches goes into `out` as a JSON string
-int cli_debug_watch_data(const CliDebugOutCfg *args);
+int debug_watch_data(const DebugOutCfg *args);
 
 // the processes of the machine by their names, each with its number and its program's name. Also the line that it
 // started with, where the system reports it. The code writes them into `out` from cells sized to the processes found,
-// counted to g_cli_debug_processes_owner (debug_processes.c)
-void cli_debug_processes(const CliDebugOutErrMsgIdStepCfg *args);
+// counted to g_debug_processes_owner (debug_processes.c)
+void debug_processes(const DebugOutErrMsgIdStepCfg *args);
 
 // the bytecode of the function of the Python file at `path` that holds `line`, counted from 0, as the tree's Python
 // compiles it. That is its name, then each instruction with the line it is of, written into `out`. 1, or 0 with why
 // given (debug_bytecode.c)
-int cli_debug_bytecode(const CliDebugRootOutCfg *args);
+int debug_bytecode(const DebugRootOutCfg *args);
 
-struct CliDebugOutCfg
+struct DebugOutCfg
 {
     VerbaLinea *out;
     VerbaLinea *err_msg;
@@ -146,7 +146,7 @@ struct CliDebugOutCfg
     unsigned long long bytes;
 };
 
-struct CliDebugOutErrMsgCfg
+struct DebugOutErrMsgCfg
 {
     VerbaLinea *out;
     VerbaLinea *err_msg;
@@ -157,29 +157,29 @@ struct CliDebugOutErrMsgCfg
     const char *context_text;
 };
 
-struct CliDebugOutErrMsgIdCfg
+struct DebugOutErrMsgIdCfg
 {
     VerbaLinea *out;
     VerbaLinea *err_msg;
     unsigned long long id;
-    CliDebugPathWritten named;
+    DebugPathWritten named;
     const void *context;
     long long frame;
     const char *name;
 };
 
-struct CliDebugRootCfg
+struct DebugRootCfg
 {
     const char *root;
-    const CliJson *json;
+    const Json *json;
     unsigned int start;
     unsigned int options;
-    CliDebugSink sink;
+    DebugSink sink;
     VerbaLinea *out;
     VerbaLinea *err_msg;
 };
 
-struct CliDebugOutErrMsgIdReferenceCfg
+struct DebugOutErrMsgIdReferenceCfg
 {
     VerbaLinea *out;
     VerbaLinea *err_msg;
@@ -189,7 +189,7 @@ struct CliDebugOutErrMsgIdReferenceCfg
     long long count_i64;
 };
 
-struct CliDebugOutErrMsgIdReferenceOffsetCfg
+struct DebugOutErrMsgIdReferenceOffsetCfg
 {
     VerbaLinea *out;
     VerbaLinea *err_msg;
@@ -199,26 +199,26 @@ struct CliDebugOutErrMsgIdReferenceOffsetCfg
     unsigned long long count;
 };
 
-struct CliDebugOutErrMsgIdThreadCfg
+struct DebugOutErrMsgIdThreadCfg
 {
     VerbaLinea *out;
     VerbaLinea *err_msg;
     unsigned long long id;
     long long thread;
-    CliDebugPathWritten named;
+    DebugPathWritten named;
     const void *context;
 };
 
-struct CliDebugRootJsonCfg
+struct DebugRootJsonCfg
 {
     const char *root;
-    const CliJson *json;
+    const Json *json;
     VerbaLinea *out;
     const char *path;
     unsigned int breakpoints;
 };
 
-struct CliDebugRootOutCfg
+struct DebugRootOutCfg
 {
     const char *root;
     VerbaLinea *out;
@@ -227,16 +227,16 @@ struct CliDebugRootOutCfg
     unsigned int line;
 };
 
-struct CliDebugJsonCfg
+struct DebugJsonCfg
 {
-    const CliJson *json;
+    const Json *json;
     VerbaLinea *out;
     VerbaLinea *err_msg;
     unsigned long long id;
     unsigned int on;
 };
 
-struct CliDebugOutErrMsgIdThreadHowCfg
+struct DebugOutErrMsgIdThreadHowCfg
 {
     VerbaLinea *out;
     VerbaLinea *err_msg;
@@ -245,7 +245,7 @@ struct CliDebugOutErrMsgIdThreadHowCfg
     const char *how;
 };
 
-struct CliDebugRootOutErrMsgCfg
+struct DebugRootOutErrMsgCfg
 {
     const char *root;
     VerbaLinea *out;
@@ -254,7 +254,7 @@ struct CliDebugRootOutErrMsgCfg
     long long thread;
 };
 
-struct CliDebugOutErrMsgIdStepCfg
+struct DebugOutErrMsgIdStepCfg
 {
     VerbaLinea *out;
     VerbaLinea *err_msg;
@@ -262,7 +262,7 @@ struct CliDebugOutErrMsgIdStepCfg
     unsigned long long step;
 };
 
-struct CliDebugCfg
+struct DebugCfg
 {
     unsigned long long id;
     unsigned int pid;
@@ -270,144 +270,144 @@ struct CliDebugCfg
 
 typedef struct
 {
-    int (*start)(const CliDebugRootCfg *args);
-} CliDebugRootNs;
-EMBED_TABLE_LAYOUT(CliDebugRootNs, start);
-EMBED_TABLE_STORAGE CliDebugRootNs cli_debug_root EMBED_UNUSED = {
-    .start = cli_debug_start,
+    int (*start)(const DebugRootCfg *args);
+} DebugRootNs;
+EMBED_TABLE_LAYOUT(DebugRootNs, start);
+EMBED_TABLE_STORAGE DebugRootNs debug_root EMBED_UNUSED = {
+    .start = debug_start,
 };
 
 typedef struct
 {
-    void (*sessions)(const CliDebugOutErrMsgIdStepCfg *args);
-    int (*threads)(const CliDebugOutErrMsgIdStepCfg *args);
-    int (*debug_goto)(const CliDebugOutErrMsgIdStepCfg *args);
-    void (*processes)(const CliDebugOutErrMsgIdStepCfg *args);
-} CliDebugOutErrMsgIdStepNs;
-EMBED_TABLE_LAYOUT(CliDebugOutErrMsgIdStepNs, sessions, threads, debug_goto, processes);
-EMBED_TABLE_STORAGE CliDebugOutErrMsgIdStepNs cli_debug_out_err_msg_id_step EMBED_UNUSED = {
-    .sessions = cli_debug_sessions,
-    .threads = cli_debug_threads,
-    .debug_goto = cli_debug_goto,
-    .processes = cli_debug_processes,
+    void (*sessions)(const DebugOutErrMsgIdStepCfg *args);
+    int (*threads)(const DebugOutErrMsgIdStepCfg *args);
+    int (*debug_goto)(const DebugOutErrMsgIdStepCfg *args);
+    void (*processes)(const DebugOutErrMsgIdStepCfg *args);
+} DebugOutErrMsgIdStepNs;
+EMBED_TABLE_LAYOUT(DebugOutErrMsgIdStepNs, sessions, threads, debug_goto, processes);
+EMBED_TABLE_STORAGE DebugOutErrMsgIdStepNs debug_out_err_msg_id_step EMBED_UNUSED = {
+    .sessions = debug_sessions,
+    .threads = debug_threads,
+    .debug_goto = debug_debug_goto,
+    .processes = debug_processes,
 };
 
 typedef struct
 {
-    void (*breakpoints)(const CliDebugRootJsonCfg *args);
-} CliDebugRootJsonNs;
-EMBED_TABLE_LAYOUT(CliDebugRootJsonNs, breakpoints);
-EMBED_TABLE_STORAGE CliDebugRootJsonNs cli_debug_root_json EMBED_UNUSED = {
-    .breakpoints = cli_debug_breakpoints,
+    void (*breakpoints)(const DebugRootJsonCfg *args);
+} DebugRootJsonNs;
+EMBED_TABLE_LAYOUT(DebugRootJsonNs, breakpoints);
+EMBED_TABLE_STORAGE DebugRootJsonNs debug_root_json EMBED_UNUSED = {
+    .breakpoints = debug_breakpoints,
 };
 
 typedef struct
 {
-    void (*process)(const CliDebugCfg *args);
-    void (*end)(const CliDebugCfg *args);
-    void (*stop)(const CliDebugCfg *args);
-} CliDebugNs;
-EMBED_TABLE_LAYOUT(CliDebugNs, process, end, stop);
-EMBED_TABLE_STORAGE CliDebugNs cli_debug_table EMBED_UNUSED = {
-    .process = cli_debug_process,
-    .end = cli_debug_end,
-    .stop = cli_debug_stop,
+    void (*process)(const DebugCfg *args);
+    void (*end)(const DebugCfg *args);
+    void (*stop)(const DebugCfg *args);
+} DebugNs;
+EMBED_TABLE_LAYOUT(DebugNs, process, end, stop);
+EMBED_TABLE_STORAGE DebugNs debug_table EMBED_UNUSED = {
+    .process = debug_process,
+    .end = debug_end,
+    .stop = debug_stop,
 };
 
 typedef struct
 {
-    int (*exceptions)(const CliDebugJsonCfg *args);
-} CliDebugJsonNs;
-EMBED_TABLE_LAYOUT(CliDebugJsonNs, exceptions);
-EMBED_TABLE_STORAGE CliDebugJsonNs cli_debug_json EMBED_UNUSED = {
-    .exceptions = cli_debug_exceptions,
+    int (*exceptions)(const DebugJsonCfg *args);
+} DebugJsonNs;
+EMBED_TABLE_LAYOUT(DebugJsonNs, exceptions);
+EMBED_TABLE_STORAGE DebugJsonNs debug_json EMBED_UNUSED = {
+    .exceptions = debug_exceptions,
 };
 
 typedef struct
 {
-    int (*raise)(const CliDebugOutErrMsgIdThreadHowCfg *args);
-    int (*step)(const CliDebugOutErrMsgIdThreadHowCfg *args);
-} CliDebugOutErrMsgIdThreadHowNs;
-EMBED_TABLE_LAYOUT(CliDebugOutErrMsgIdThreadHowNs, raise, step);
-EMBED_TABLE_STORAGE CliDebugOutErrMsgIdThreadHowNs cli_debug_out_err_msg_id_thread_how EMBED_UNUSED = {
-    .raise = cli_debug_raise,
-    .step = cli_debug_step,
+    int (*raise)(const DebugOutErrMsgIdThreadHowCfg *args);
+    int (*step)(const DebugOutErrMsgIdThreadHowCfg *args);
+} DebugOutErrMsgIdThreadHowNs;
+EMBED_TABLE_LAYOUT(DebugOutErrMsgIdThreadHowNs, raise, step);
+EMBED_TABLE_STORAGE DebugOutErrMsgIdThreadHowNs debug_out_err_msg_id_thread_how EMBED_UNUSED = {
+    .raise = debug_raise,
+    .step = debug_step,
 };
 
 typedef struct
 {
-    int (*stack)(const CliDebugOutErrMsgIdThreadCfg *args);
-} CliDebugOutErrMsgIdThreadNs;
-EMBED_TABLE_LAYOUT(CliDebugOutErrMsgIdThreadNs, stack);
-EMBED_TABLE_STORAGE CliDebugOutErrMsgIdThreadNs cli_debug_out_err_msg_id_thread EMBED_UNUSED = {
-    .stack = cli_debug_stack,
+    int (*stack)(const DebugOutErrMsgIdThreadCfg *args);
+} DebugOutErrMsgIdThreadNs;
+EMBED_TABLE_LAYOUT(DebugOutErrMsgIdThreadNs, stack);
+EMBED_TABLE_STORAGE DebugOutErrMsgIdThreadNs debug_out_err_msg_id_thread EMBED_UNUSED = {
+    .stack = debug_stack,
 };
 
 typedef struct
 {
-    int (*scopes)(const CliDebugOutErrMsgCfg *args);
-    int (*evaluate)(const CliDebugOutErrMsgCfg *args);
-} CliDebugOutErrMsgNs;
-EMBED_TABLE_LAYOUT(CliDebugOutErrMsgNs, scopes, evaluate);
-EMBED_TABLE_STORAGE CliDebugOutErrMsgNs cli_debug_out_err_msg EMBED_UNUSED = {
-    .scopes = cli_debug_scopes,
-    .evaluate = cli_debug_evaluate,
+    int (*scopes)(const DebugOutErrMsgCfg *args);
+    int (*evaluate)(const DebugOutErrMsgCfg *args);
+} DebugOutErrMsgNs;
+EMBED_TABLE_LAYOUT(DebugOutErrMsgNs, scopes, evaluate);
+EMBED_TABLE_STORAGE DebugOutErrMsgNs debug_out_err_msg EMBED_UNUSED = {
+    .scopes = debug_scopes,
+    .evaluate = debug_evaluate,
 };
 
 typedef struct
 {
-    int (*variables)(const CliDebugOutCfg *args);
-    int (*watch_data)(const CliDebugOutCfg *args);
-} CliDebugOutNs;
-EMBED_TABLE_LAYOUT(CliDebugOutNs, variables, watch_data);
-EMBED_TABLE_STORAGE CliDebugOutNs cli_debug_out EMBED_UNUSED = {
-    .variables = cli_debug_variables,
-    .watch_data = cli_debug_watch_data,
+    int (*variables)(const DebugOutCfg *args);
+    int (*watch_data)(const DebugOutCfg *args);
+} DebugOutNs;
+EMBED_TABLE_LAYOUT(DebugOutNs, variables, watch_data);
+EMBED_TABLE_STORAGE DebugOutNs debug_out EMBED_UNUSED = {
+    .variables = debug_variables,
+    .watch_data = debug_watch_data,
 };
 
 typedef struct
 {
-    int (*history)(const CliDebugOutErrMsgIdCfg *args);
-} CliDebugOutErrMsgIdNs;
-EMBED_TABLE_LAYOUT(CliDebugOutErrMsgIdNs, history);
-EMBED_TABLE_STORAGE CliDebugOutErrMsgIdNs cli_debug_out_err_msg_id EMBED_UNUSED = {
-    .history = cli_debug_history,
+    int (*history)(const DebugOutErrMsgIdCfg *args);
+} DebugOutErrMsgIdNs;
+EMBED_TABLE_LAYOUT(DebugOutErrMsgIdNs, history);
+EMBED_TABLE_STORAGE DebugOutErrMsgIdNs debug_out_err_msg_id EMBED_UNUSED = {
+    .history = debug_history,
 };
 
 typedef struct
 {
-    int (*memory)(const CliDebugOutErrMsgIdReferenceOffsetCfg *args);
-} CliDebugOutErrMsgIdReferenceOffsetNs;
-EMBED_TABLE_LAYOUT(CliDebugOutErrMsgIdReferenceOffsetNs, memory);
-EMBED_TABLE_STORAGE CliDebugOutErrMsgIdReferenceOffsetNs cli_debug_out_err_msg_id_reference_offset EMBED_UNUSED = {
-    .memory = cli_debug_memory,
+    int (*memory)(const DebugOutErrMsgIdReferenceOffsetCfg *args);
+} DebugOutErrMsgIdReferenceOffsetNs;
+EMBED_TABLE_LAYOUT(DebugOutErrMsgIdReferenceOffsetNs, memory);
+EMBED_TABLE_STORAGE DebugOutErrMsgIdReferenceOffsetNs debug_out_err_msg_id_reference_offset EMBED_UNUSED = {
+    .memory = debug_memory,
 };
 
 typedef struct
 {
-    int (*instructions)(const CliDebugOutErrMsgIdReferenceCfg *args);
-} CliDebugOutErrMsgIdReferenceNs;
-EMBED_TABLE_LAYOUT(CliDebugOutErrMsgIdReferenceNs, instructions);
-EMBED_TABLE_STORAGE CliDebugOutErrMsgIdReferenceNs cli_debug_out_err_msg_id_reference EMBED_UNUSED = {
-    .instructions = cli_debug_instructions,
+    int (*instructions)(const DebugOutErrMsgIdReferenceCfg *args);
+} DebugOutErrMsgIdReferenceNs;
+EMBED_TABLE_LAYOUT(DebugOutErrMsgIdReferenceNs, instructions);
+EMBED_TABLE_STORAGE DebugOutErrMsgIdReferenceNs debug_out_err_msg_id_reference EMBED_UNUSED = {
+    .instructions = debug_instructions,
 };
 
 typedef struct
 {
-    int (*step_across)(const CliDebugRootOutErrMsgCfg *args);
-} CliDebugRootOutErrMsgNs;
-EMBED_TABLE_LAYOUT(CliDebugRootOutErrMsgNs, step_across);
-EMBED_TABLE_STORAGE CliDebugRootOutErrMsgNs cli_debug_root_out_err_msg EMBED_UNUSED = {
-    .step_across = cli_debug_step_across,
+    int (*step_across)(const DebugRootOutErrMsgCfg *args);
+} DebugRootOutErrMsgNs;
+EMBED_TABLE_LAYOUT(DebugRootOutErrMsgNs, step_across);
+EMBED_TABLE_STORAGE DebugRootOutErrMsgNs debug_root_out_err_msg EMBED_UNUSED = {
+    .step_across = debug_step_across,
 };
 
 typedef struct
 {
-    int (*bytecode)(const CliDebugRootOutCfg *args);
-} CliDebugRootOutNs;
-EMBED_TABLE_LAYOUT(CliDebugRootOutNs, bytecode);
-EMBED_TABLE_STORAGE CliDebugRootOutNs cli_debug_root_out EMBED_UNUSED = {
-    .bytecode = cli_debug_bytecode,
+    int (*bytecode)(const DebugRootOutCfg *args);
+} DebugRootOutNs;
+EMBED_TABLE_LAYOUT(DebugRootOutNs, bytecode);
+EMBED_TABLE_STORAGE DebugRootOutNs debug_root_out EMBED_UNUSED = {
+    .bytecode = debug_bytecode,
 };
 
 #endif

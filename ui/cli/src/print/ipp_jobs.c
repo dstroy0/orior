@@ -18,9 +18,9 @@ static embed_atomic_u32 s_next = {1u};
 // the request and the answer, given back once the call reads the answer
 static void cli_jobs_let_go(CliIppJobsExchange *exchange)
 {
-    g_platform_guard->buf_release(exchange->request.group, g_cli_ipp_owner);
+    g_platform_guard->buf_release(exchange->request.group, g_ipp_owner);
     exchange->request = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
-    g_platform_guard->buf_release(exchange->answer.group, g_cli_ipp_owner);
+    g_platform_guard->buf_release(exchange->answer.group, g_ipp_owner);
     exchange->answer = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
 }
 
@@ -28,7 +28,7 @@ int cli_ipp_status(const CliIppCodeCfg *args)
 {
     if (args->code <= 0x00ffu)
     {
-        mmgr_line_put(args->err_msg, cli_message("ipp-jobs.done"));
+        mmgr_line_put(args->err_msg, command_line_message("ipp-jobs.done"));
         return 1;
     }
     static const unsigned int s_codes[15] = {0x0400u, 0x0401u, 0x0402u, 0x0403u, 0x0404u, 0x0406u, 0x0407u, 0x040au,
@@ -65,7 +65,7 @@ int cli_ipp_status(const CliIppCodeCfg *args)
         mmgr_line_ch(&status_line, s_hex[(args->code >> (shift - 4u)) & 0x0fu]);
     }
     (void)mmgr_line_finish(&status_line);
-    cli_message_put(&(CliMessageCfg){.id = "ipp-jobs.printer-status",
+    command_line_message_put(&(MessageCfg){.id = "ipp-jobs.printer-status",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"status"},
                                      .values = (const char *const[]){status},
@@ -84,7 +84,7 @@ typedef struct
     VerbaLinea *err_msg;
     const CliIppGroup *group;
     const char *name;
-    char (*list)[CLI_NAME_MAX_LEN];
+    char (*list)[NAME_MAX_LEN];
     int truth;
     CliIppJobsExchange *exchange;
 } IppJobsCtx;
@@ -92,7 +92,7 @@ typedef struct
 EMBED_INLINE void cli_operation(const IppJobsCtx *args)
 {
     unsigned int code = args->code;
-    char user[CLI_NAME_MAX_LEN];
+    char user[NAME_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "USERNAME",
                     .value_out = user, .capacity = sizeof(user)) &&
         !EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "USER", .value_out = user,
@@ -100,7 +100,7 @@ EMBED_INLINE void cli_operation(const IppJobsCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = user,
                                 .src = "orior",
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = "orior", .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = "orior", .cap = POOL_BYTES}) + 1u});
     }
     EMBED_CALL(cli_ipp_message_code.begin, CliIppMessageCodeCfg, .message = args->request, .code = code,
                .request_id = EMBED_ATOMIC_ADD_32(&s_next, 1u));
@@ -123,7 +123,7 @@ EMBED_INLINE void cli_operation(const IppJobsCtx *args)
 }
 
 // the request sent and its answer read, reported where it is no success with the printer's own words after: 1, or 0
-EMBED_INLINE int cli_answer(const IppJobsCtx *args)
+EMBED_INLINE int machine_answer(const IppJobsCtx *args)
 {
     const char *uri = args->uri;
     const unsigned char *document = args->document;
@@ -134,7 +134,7 @@ EMBED_INLINE int cli_answer(const IppJobsCtx *args)
     {
         return 0;
     }
-    char words[CLI_PATH_MAX_LEN];
+    char words[PATH_MAX_LEN];
     VerbaLinea status = {words, sizeof(words), 0ULL};
     const int ok =
         EMBED_CALL(cli_ipp_code.status, CliIppCodeCfg, .code = args->exchange->answer.code, .err_msg = &status);
@@ -144,7 +144,7 @@ EMBED_INLINE int cli_answer(const IppJobsCtx *args)
         return 1;
     }
     mmgr_line_put(err_msg, words);
-    char detail[CLI_PATH_MAX_LEN];
+    char detail[PATH_MAX_LEN];
     if (EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &args->exchange->answer,
                    .group = EMBED_CALL(cli_ipp_tag.group_get, CliIppTagCfg, .message_read = &args->exchange->answer,
                                        .tag = CLI_IPP_OPERATION, .after = 0u),
@@ -169,7 +169,7 @@ EMBED_INLINE unsigned int cli_texts(const IppJobsCtx *args)
         count +=
             EMBED_CALL(cli_ipp_message_value.value_text, CliIppMessageValueCfg, .message_read = &args->exchange->answer,
                        .value_ipp_value_pointer = &args->exchange->answer.value[attribute->first + at],
-                       .out = args->list[count], .capacity = CLI_NAME_MAX_LEN)
+                       .out = args->list[count], .capacity = NAME_MAX_LEN)
                 ? 1u
                 : 0u;
     }
@@ -204,13 +204,13 @@ int cli_ipp_print(const CliIppSizeErrMsgCfg *args)
         EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &exchange->request,
                    .type = CLI_IPP_INTEGER, .value = (int)args->job->copies);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job->format, .other = "application/pdf", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job->format, .other = "application/pdf", .cap = POOL_BYTES}))
     {
         EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "orientation-requested");
         EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &exchange->request,
                    .type = CLI_IPP_ENUM, .value = args->job->landscape ? 4 : 3);
     }
-    const int answered = EMBED_CALL(cli_answer, IppJobsCtx, .exchange = exchange, .uri = args->uri,
+    const int answered = EMBED_CALL(machine_answer, IppJobsCtx, .exchange = exchange, .uri = args->uri,
                                     .document = args->document, .size = args->size, .err_msg = args->err_msg);
     const int found =
         answered && EMBED_CALL(cli_ipp_name.first_number, CliIppNameCfg, .message_read = &exchange->answer,
@@ -220,7 +220,7 @@ int cli_ipp_print(const CliIppSizeErrMsgCfg *args)
     cli_jobs_let_go(exchange);
     if (answered && !found)
     {
-        mmgr_line_put(args->err_msg, cli_message("ipp-jobs.printer-accepted-job-did"));
+        mmgr_line_put(args->err_msg, command_line_message("ipp-jobs.printer-accepted-job-did"));
     }
     return found;
 }
@@ -242,7 +242,7 @@ int cli_ipp_job_state(const CliIppErrMsgUriCfg *args)
                .text = "job-state");
     EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_KEYWORD,
                .text = "job-state-reasons");
-    if (!EMBED_CALL(cli_answer, IppJobsCtx, .exchange = exchange, .uri = args->uri, .document = NULL, .size = 0ULL,
+    if (!EMBED_CALL(machine_answer, IppJobsCtx, .exchange = exchange, .uri = args->uri, .document = NULL, .size = 0ULL,
                     .err_msg = args->err_msg))
     {
         cli_jobs_let_go(exchange);
@@ -253,7 +253,7 @@ int cli_ipp_job_state(const CliIppErrMsgUriCfg *args)
     *state = 3;
     EMBED_CALL(cli_ipp_name.first_number, CliIppNameCfg, .message_read = &exchange->answer, .group = group,
                .name = "job-state", .number = state);
-    char list_entries[CLI_IPP_LISTING][CLI_NAME_MAX_LEN];
+    char list_entries[CLI_IPP_LISTING][NAME_MAX_LEN];
     const unsigned int count = EMBED_CALL(cli_texts, IppJobsCtx, .exchange = exchange, .group = group,
                                           .name = "job-state-reasons", .list = list_entries);
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -276,7 +276,7 @@ int cli_ipp_cancel(const CliIppErrMsgUriCfg *args)
     EMBED_CALL(cli_ipp_table.attribute, CliIppCfg, .message = &exchange->request, .name = "job-id");
     EMBED_CALL(cli_ipp_message_type.number, CliIppMessageTypeCfg, .message = &exchange->request,
                .type = CLI_IPP_INTEGER, .value = args->id);
-    const int done = EMBED_CALL(cli_answer, IppJobsCtx, .exchange = exchange, .uri = args->uri, .document = NULL,
+    const int done = EMBED_CALL(machine_answer, IppJobsCtx, .exchange = exchange, .uri = args->uri, .document = NULL,
                                 .size = 0ULL, .err_msg = args->err_msg);
     cli_jobs_let_go(exchange);
     return done;
@@ -290,7 +290,7 @@ int cli_ipp_cups_printers(const CliIppErrMsgHostCfg *args)
     CliIppJobsExchange *const exchange = &record;
     static const char *const s_requested[4] = {"printer-name", "printer-uri-supported", "printer-info",
                                                "printer-make-and-model"};
-    char uri[CLI_PATH_MAX_LEN];
+    char uri[PATH_MAX_LEN];
     VerbaLinea line = {uri, sizeof(uri), 0ULL};
     mmgr_line_put(&line, "ipp://");
     mmgr_line_put(&line, args->host_read);
@@ -306,7 +306,7 @@ int cli_ipp_cups_printers(const CliIppErrMsgHostCfg *args)
         EMBED_CALL(cli_ipp_message_tag.text, CliIppMessageTagCfg, .message = &exchange->request, .tag = CLI_IPP_KEYWORD,
                    .text = s_requested[at]);
     }
-    if (!EMBED_CALL(cli_answer, IppJobsCtx, .exchange = exchange, .uri = uri, .document = NULL, .size = 0ULL,
+    if (!EMBED_CALL(machine_answer, IppJobsCtx, .exchange = exchange, .uri = uri, .document = NULL, .size = 0ULL,
                     .err_msg = args->err_msg))
     {
         cli_jobs_let_go(exchange);
@@ -336,7 +336,7 @@ int cli_ipp_cups_printers(const CliIppErrMsgHostCfg *args)
                 EMBED_CALL(cli_ipp_message_value.value_text, CliIppMessageValueCfg, .message_read = &exchange->answer,
                            .value_ipp_value_pointer = &exchange->answer.value[uris->first + each], .out = one->uri,
                            .capacity = sizeof(one->uri)) &&
-                (cellul.starts(&(CatenaFinitaCfg){.src = one->uri, .other = "ipp://", .cap = CLI_POOL_BYTES}));
+                (cellul.starts(&(CatenaFinitaCfg){.src = one->uri, .other = "ipp://", .cap = POOL_BYTES}));
         }
         if (!found &&
             !EMBED_CALL(cli_ipp_name.first_text, CliIppNameCfg, .message_read = &exchange->answer, .group = group,

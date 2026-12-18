@@ -32,7 +32,7 @@ static int cli_compact_value(const JsonCompactCtx *args);
 // the whitespace JSON allows passed over
 EMBED_INLINE void cli_compact_white(const JsonCompactCtx *args)
 {
-    args->read->at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = args->read->text,
+    args->read->at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->read->text,
                                 .at = args->read->at, .size = args->read->size, .set = " \t\n\r");
 }
 
@@ -44,7 +44,7 @@ EMBED_INLINE unsigned int cli_compact_hex(const JsonCompactCtx *args)
         return 0x10000u;
     }
     unsigned long long end = 0ULL;
-    const unsigned long long read = EMBED_CALL(cli_text_at_size.hex, CliTextAtSizeCfg, .text = args->read_read->text,
+    const unsigned long long read = EMBED_CALL(text_at_size.hex, TextAtSizeCfg, .text = args->read_read->text,
                                                .at = args->at, .size = args->at + 4ULL, .end = &end);
     // Explicit cast narrows four digits' value, below 0x10000, to the answer's width
     const unsigned int value = (end == args->at + 4ULL) ? (unsigned int)read : 0x10000u;
@@ -58,8 +58,8 @@ EMBED_INLINE void cli_compact_character(const JsonCompactCtx *args)
     unsigned int character = args->character;
     char bytes[8];
     VerbaLinea line = {bytes, sizeof(bytes), 0ULL};
-    EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line, .character = character);
-    EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = out,
+    EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line, .character = character);
+    EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = out,
                .text_bytes = (const unsigned char *)bytes, .length = line.at);
 }
 
@@ -75,7 +75,7 @@ static int cli_compact_string(const JsonCompactCtx *args)
         const unsigned char character = (unsigned char)args->read->text[args->read->at];
         if ((character == '"') || (character == '\\') || (character < 0x20u))
         {
-            EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = out,
+            EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = out,
                        .text_bytes = (const unsigned char *)args->read->text + from, .length = args->read->at - from);
         }
         if (character == '"')
@@ -92,7 +92,7 @@ static int cli_compact_string(const JsonCompactCtx *args)
         {
             unsigned int whole = 0u;
             const unsigned long long reserved =
-                EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+                EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                            .text_bytes = (const unsigned char *)args->read->text, .length = args->read->size,
                            .at = args->read->at, .character = &whole);
             if ((whole == 0xFFFDu) &&
@@ -157,7 +157,7 @@ static int cli_compact_string(const JsonCompactCtx *args)
         }
         if (plain != NULL)
         {
-            EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = out,
+            EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = out,
                        .text_bytes = (const unsigned char *)plain, .length = 1ULL);
             args->read->at += 2ULL;
             from = args->read->at;
@@ -204,8 +204,8 @@ EMBED_INLINE unsigned long long cli_compact_digits(const JsonCompactCtx *args)
 {
     unsigned long long at = args->at;
     unsigned long long count = 0ULL;
-    count = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->read_read->text,
-                       .at = at, .size = args->read_read->size, .classes = CLI_TEXT_DIGITS, .set = "") -
+    count = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->read_read->text,
+                       .at = at, .size = args->read_read->size, .classes = TEXT_DIGITS, .set = "") -
             at;
     return count;
 }
@@ -293,7 +293,7 @@ EMBED_INLINE int cli_compact_number(const JsonCompactCtx *args)
     {
         return 0;
     }
-    EMBED_CALL(cli_json_tree_out_value.json_double, CliJsonTreeOutValueCfg, .out = out, .value_f64 = number);
+    EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = out, .value_f64 = number);
     return 1;
 }
 
@@ -365,7 +365,7 @@ static int cli_compact_value(const JsonCompactCtx *args)
     for (unsigned int word_text = 0u; word_text < 3u; word_text += 1u)
     {
         const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = words[word_text], .cap = CLI_POOL_BYTES});
+            cellul.len(&(CatenaFinitaCfg){.src = words[word_text], .cap = POOL_BYTES});
         if ((args->read->at + length <= args->read->size) &&
             (memor.cmp(&(MemoriaCfg){
                  .src = args->read->text + args->read->at, .other = words[word_text], .bytes = length}) == 0))
@@ -393,7 +393,7 @@ static int cli_compact_value(const JsonCompactCtx *args)
     return 0;
 }
 
-int cli_json_compact(const CliJsonTreeTextCfg *args)
+int json_tree_json_compact(const JsonTreeTextCfg *args)
 {
     const unsigned long long from = args->out->at;
     CliCompact read = {args->text, args->size, 0ULL, 0u};
@@ -407,7 +407,7 @@ int cli_json_compact(const CliJsonTreeTextCfg *args)
     return 1;
 }
 
-unsigned long long cli_json_value_end(const CliJsonTreeTextSizeCfg *args)
+unsigned long long json_tree_json_value_end(const JsonTreeTextSizeCfg *args)
 {
     CliCompact read = {args->text, args->size, args->at, 0u};
     VerbaLinea none = {NULL, 0ULL, 0ULL};
@@ -415,8 +415,8 @@ unsigned long long cli_json_value_end(const CliJsonTreeTextSizeCfg *args)
     return EMBED_CALL(cli_compact_value, JsonCompactCtx, .read = &read, .out = &none) ? read.at : args->at;
 }
 
-int cli_utf8_valid(const CliJsonTreeSizeCfg *args)
+int json_tree_utf8_valid(const JsonTreeSizeCfg *args)
 {
-    return EMBED_CALL(cli_text_size_type.utf8_valid, CliTextSizeTypeCfg,
+    return EMBED_CALL(text_size_type.utf8_valid, TextSizeTypeCfg,
                       .text_bytes = (const unsigned char *)args->bytes, .size = args->size);
 }

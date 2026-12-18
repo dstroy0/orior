@@ -20,7 +20,7 @@
 // remote_payload.c)
 #ifndef REMOTE_H
 #define REMOTE_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/text/keyed.h"
 #include "embed_dispatch_layout.h"
 
@@ -106,7 +106,7 @@ typedef struct
 // stores of the payloads by name, and the receiver
 typedef struct
 {
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     int far;
     unsigned char token[CLI_REMOTE_TOKEN];
     unsigned int state;
@@ -131,8 +131,8 @@ typedef struct
     unsigned long long control_sent;
     CliRemoteOutgoing outgoing;
     CliRemoteIncoming incoming;
-    CliKeyed held;
-    CliKeyed peer_holds;
+    Keyed held;
+    Keyed peer_holds;
     CliRemoteRecvFn recv;
     void *context;
 } CliRemoteLink;
@@ -198,7 +198,7 @@ int cli_remote_host(const CliRemoteCfg *args);
 // The serve of `tree` run. It joins the host, or this process is the host where none listens. It then passes the
 // standard streams through to the host until either end ends. 1, or 0 with why given
 int cli_remote_serve(const CliRemoteCfg *args);
-// The path of the socket of the host of `tree` in orior's own folder into `path`, sized for CLI_PATH_MAX_LEN, its
+// The path of the socket of the host of `tree` in orior's own folder into `path`, sized for PATH_MAX_LEN, its
 // folder made. 1, or 0 with why given
 int cli_remote_host_path(const CliRemoteCfg *args);
 // the tree that the host keeps open, or NULL where it keeps none

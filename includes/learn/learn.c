@@ -30,14 +30,14 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
         return 0;
     }
     const char *const first = args->words[0];
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "discover", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "turns", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "registers", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "costs", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "stale", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "late", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "branch", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "reach", .cap = CLI_POOL_BYTES})))
+    if ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "discover", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "turns", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "registers", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "costs", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "stale", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "late", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "branch", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "reach", .cap = POOL_BYTES})))
     {
         args->step->type = QUERY_LEARN_PASS;
         args->step->word_text = first;
@@ -46,7 +46,7 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
             return 1;
         }
         if ((args->count == 3u) &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = args->words[1], .other = "--base", .cap = CLI_POOL_BYTES})))
+            (cellul.eq(&(CatenaFinitaCfg){.src = args->words[1], .other = "--base", .cap = POOL_BYTES})))
         {
             args->step->base = args->words[2];
             return 1;
@@ -54,14 +54,14 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
         mmgr_line_put(args->err_msg, s_usage);
         return 0;
     }
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "seed", .cap = CLI_POOL_BYTES})) && (args->count >= 2u))
+    if ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "seed", .cap = POOL_BYTES})) && (args->count >= 2u))
     {
         args->step->type = QUERY_LEARN_SEED;
         args->step->word_text = args->words[1];
         return 1;
     }
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "rounds", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "dry", .cap = CLI_POOL_BYTES})))
+    if ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "rounds", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "dry", .cap = POOL_BYTES})))
     {
         args->step->type = (first[0] == 'r') ? QUERY_LEARN_ROUNDS : QUERY_LEARN_DRY;
         args->step->rounds = 1u;
@@ -81,14 +81,14 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
         }
         return 1;
     }
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "enumerate", .cap = CLI_POOL_BYTES})) &&
+    if ((cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "enumerate", .cap = POOL_BYTES})) &&
         (args->count >= 2u))
     {
         args->step->type = QUERY_LEARN_ENUMERATE;
         args->step->word_text = args->words[1];
         return 1;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "clock", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "clock", .cap = POOL_BYTES}))
     {
         args->step->type = QUERY_LEARN_CLOCK;
         args->step->word_text = (args->count >= 2u) ? args->words[1] : QUERY_CLOCK_FROM;
@@ -212,21 +212,21 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
         // the verdict: its lower-case characters, spaces, commas and colons, its end trimmed
         unsigned long long reserved = 0ULL;
         const unsigned long long capacity = length - (unsigned long long)(found - line);
-        reserved = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = found, .at = 0ULL,
-                              .size = (capacity < 127ULL) ? capacity : 127ULL, .classes = CLI_TEXT_LOWER, .set = " ,:");
-        reserved = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = found, .at = reserved,
+        reserved = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = found, .at = 0ULL,
+                              .size = (capacity < 127ULL) ? capacity : 127ULL, .classes = TEXT_LOWER, .set = " ,:");
+        reserved = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = found, .at = reserved,
                               .set = " ");
         char verdict[128];
         memor.cpy(&(MemoriaCfg){.dst = verdict, .src = found, .bytes = (size_t)reserved});
         verdict[reserved] = '\0';
         unsigned int place = 0u;
-        while ((place < verdicts) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = s_verdicts[place],
+        while ((place < verdicts) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = s_verdicts[place],
                                                  .other_pointer = verdict) < 0))
         {
             place += 1u;
         }
         if ((place < verdicts) &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = s_verdicts[place], .other = verdict, .cap = CLI_POOL_BYTES})))
+            (cellul.eq(&(CatenaFinitaCfg){.src = s_verdicts[place], .other = verdict, .cap = POOL_BYTES})))
         {
             s_counts[place] += 1ULL;
             continue;
@@ -286,5 +286,5 @@ int query_bar0_driver_runs(void)
     EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
     s_output[length] = '\0';
     return cellul.find(&(CatenaFinitaCfg){
-               .src = s_output, .cap = CLI_POOL_BYTES, .other = "RUNNING", .other_cap = CLI_POOL_BYTES}) != NULL;
+               .src = s_output, .cap = POOL_BYTES, .other = "RUNNING", .other_cap = POOL_BYTES}) != NULL;
 }

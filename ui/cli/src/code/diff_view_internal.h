@@ -23,8 +23,8 @@ typedef struct
 
 // the max bytes of the bar's label, of the sides sentence, and of the sentence for two texts that do not differ. Each
 // counts its end
-#define CLI_DIFF_VIEW_LABEL_MAX ((2u * CLI_PATH_MAX_LEN) + 8u)
-#define CLI_DIFF_VIEW_SIDES_MAX ((2u * CLI_PATH_MAX_LEN) + (2u * CLI_NAME_MAX_LEN) + 64u)
+#define CLI_DIFF_VIEW_LABEL_MAX ((2u * PATH_MAX_LEN) + 8u)
+#define CLI_DIFF_VIEW_SIDES_MAX ((2u * PATH_MAX_LEN) + (2u * NAME_MAX_LEN) + 64u)
 #define CLI_DIFF_VIEW_SAME_MAX 128u
 
 // One side's lines as the view keeps them: the places of its starts, its lengths and its units in the lines cell. Also
@@ -52,13 +52,13 @@ typedef struct
 typedef struct
 {
     unsigned int source;
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char other_path[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char other_path[PATH_MAX_LEN];
     int has_other_path;
-    char id[CLI_NAME_MAX_LEN];
+    char id[NAME_MAX_LEN];
     int has_id;
-    char other_id[CLI_NAME_MAX_LEN];
+    char other_id[NAME_MAX_LEN];
     int has_other_id;
     const CarcerMovableEntry *text_cell;
     unsigned long long size;

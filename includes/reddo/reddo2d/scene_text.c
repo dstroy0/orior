@@ -27,7 +27,7 @@ typedef struct
     Reddo2dScene *scene;
     const FontProgram *program;
     unsigned int size;
-    GuiCompositor *compositor;
+    Compositor *compositor;
     unsigned char *room;
     unsigned long long room_bytes;
     unsigned char *cover;
@@ -38,9 +38,9 @@ typedef struct
 // REDDO2D_READ, REDDO2D_NAME_UNKNOWN for a character that the font does not hold, or REDDO2D_TABLE_FULL
 static unsigned int text_glyph(const TextBake *bake, unsigned int code, embed_u32 *entry)
 {
-    *entry = EMBED_CALL(gui_compositor_atlas.find, GuiCompositorGlyphFindCfg, .compositor_read = bake->compositor,
+    *entry = EMBED_CALL(compositor_atlas.find, CompositorGlyphFindCfg, .compositor_read = bake->compositor,
                         .face = REDDO2D_TEXT_FACE, .size = bake->size, .glyph = code, .phase = 0u);
-    if (*entry != GUI_COMPOSITOR_NO_GLYPH)
+    if (*entry != COMPOSITOR_NO_GLYPH)
     {
         return REDDO2D_READ;
     }
@@ -57,11 +57,11 @@ static unsigned int text_glyph(const TextBake *bake, unsigned int code, embed_u3
     }
     // a glyph is 2 columns of a cell at most, far inside 32767 pixels
     const embed_i32 width = (embed_i32)(record.width * FONT_PROGRAM_COLUMN(bake->size));
-    *entry = EMBED_CALL(gui_compositor_atlas.bake, GuiCompositorGlyphBakeCfg, .compositor = bake->compositor,
+    *entry = EMBED_CALL(compositor_atlas.bake, CompositorGlyphBakeCfg, .compositor = bake->compositor,
                         .face = REDDO2D_TEXT_FACE, .size = bake->size, .glyph = code, .phase = 0u,
                         .coverage = bake->cover, .width = (embed_u32)width, .height = bake->size, .left = 0,
                         .top = bake->baseline, .advance = REDDO2D_FIXED(width));
-    return (*entry != GUI_COMPOSITOR_NO_GLYPH) ? REDDO2D_READ : REDDO2D_TABLE_FULL;
+    return (*entry != COMPOSITOR_NO_GLYPH) ? REDDO2D_READ : REDDO2D_TABLE_FULL;
 }
 
 // The run of the word of the rule `rule` into the glyphs of the scene, one glyph for each character. The answer is
@@ -82,12 +82,12 @@ static unsigned int text_word_baked(const TextBake *bake, const Reddo2dRule *rul
         const unsigned int code =
             EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = word, .at = at, .size = length, .length = &bytes);
         at += bytes;
-        embed_u32 entry = GUI_COMPOSITOR_NO_GLYPH;
+        embed_u32 entry = COMPOSITOR_NO_GLYPH;
         answer = (scene->text_glyphs_count < REDDO2D_TEXT_GLYPHS) ? text_glyph(bake, code, &entry) : REDDO2D_TABLE_FULL;
         if (answer == REDDO2D_READ)
         {
             scene->text_glyphs[scene->text_glyphs_count] =
-                (GuiCompositorGlyph){pen, REDDO2D_FIXED(bake->baseline), entry};
+                (CompositorGlyph){pen, REDDO2D_FIXED(bake->baseline), entry};
             scene->text_glyphs_count += 1u;
             pen += bake->compositor->entry[entry].advance;
         }
@@ -114,8 +114,8 @@ static unsigned int text_figures_baked(const TextBake *bake)
 // come after the rules of each object in their event, as REDDO2D_NONE is the greatest object
 static void text_gui_found(Reddo2dScene *scene, const Reddo2dGame *game)
 {
-    scene->gui_first = game->count.rules;
-    scene->gui_end = game->count.rules;
+    scene->reddo_first = game->count.rules;
+    scene->reddo_end = game->count.rules;
     for (unsigned int rule = game->count.rules; rule > 0u; rule -= 1u)
     {
         const Reddo2dRule *const held = &game->rules[rule - 1u];
@@ -123,7 +123,7 @@ static void text_gui_found(Reddo2dScene *scene, const Reddo2dGame *game)
         {
             return;
         }
-        scene->gui_first = rule - 1u;
+        scene->reddo_first = rule - 1u;
     }
 }
 

@@ -10,7 +10,7 @@
 // The call finds a Meson build's file from `meson introspect`, whose run is a stand-in that gives the output a case
 // names
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
 #include "includes/executables/executables_internal.h"
@@ -24,7 +24,7 @@
 static unsigned int s_read_refused;
 static unsigned int s_reads;
 
-static int reply_read_given(const CliReplyPathCfg *args)
+static int reply_read_given(const ReplyPathCfg *args)
 {
     s_reads += 1u;
     if (s_reads == s_read_refused)
@@ -33,19 +33,19 @@ static int reply_read_given(const CliReplyPathCfg *args)
         args->reply_out->size = 0ULL;
         return 0;
     }
-    return cli_reply_path.read(args);
+    return reply_path.read(args);
 }
 
-static void reply_let_go_given(const CliReplyPathCfg *args)
+static void reply_let_go_given(const ReplyPathCfg *args)
 {
-    cli_reply_path.let_go(args);
+    reply_path.let_go(args);
 }
 
 // whether meson runs, and what it writes
 static int s_meson_runs;
 static const char *s_meson_out;
 
-static int output_given(const CliExecutablesNameCtx *args)
+static int output_given(const ExecutablesNameCtx *args)
 {
     TEST_ASSERT_EQUAL_STRING("meson", args->tool);
     TEST_ASSERT_EQUAL_STRING("introspect", args->request[0]);
@@ -55,7 +55,7 @@ static int output_given(const CliExecutablesNameCtx *args)
         return 0;
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_meson_out);
-    char *const cell = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_runs_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_runs_owner);
     TEST_ASSERT_NOT_NULL(cell);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_meson_out, .bytes = size + 1ULL});
     args->run_result->out = cell;
@@ -63,32 +63,32 @@ static int output_given(const CliExecutablesNameCtx *args)
     return 1;
 }
 
-static const CliReplyPathNs s_test_reply = {.read = reply_read_given, .let_go = reply_let_go_given};
-static const CliExecutablesNameNs s_test_name = {.output = output_given};
+static const ReplyPathNs s_test_reply = {.read = reply_read_given, .let_go = reply_let_go_given};
+static const ExecutablesNameNs s_test_name = {.output = output_given};
 
-#define cli_reply_path s_test_reply
-#define cli_executables_name_internal s_test_name
+#define reply_path s_test_reply
+#define executables_name_internal s_test_name
 #include "includes/executables/executables_cmake.c"
-#undef cli_reply_path
-#undef cli_executables_name_internal
+#undef reply_path
+#undef executables_name_internal
 
-static CliIndex s_index;
-static char s_build[CLI_PATH_MAX_LEN];
-static char s_out[CLI_PATH_MAX_LEN];
-static char s_why[CLI_PATH_MAX_LEN * 2u];
+static Index s_index;
+static char s_build[PATH_MAX_LEN];
+static char s_out[PATH_MAX_LEN];
+static char s_why[PATH_MAX_LEN * 2u];
 static VerbaLinea s_err_msg;
 
 // the name `name` of a file passed to the walk
 static void file_walked(const char *name)
 {
-    cli_index_each(&(CliEachNameIsFolderCfg){.context = &s_index, .name = name, .is_folder = 0});
+    index_each(&(EachNameIsFolderCfg){.context = &s_index, .name = name, .is_folder = 0});
 }
 
 // `text` written as the reply file `name` of the build, its folders made
 static void reply_file(const char *name, const char *text)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_build, .relative = ".cmake/api/v1/reply",
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_build, .relative = ".cmake/api/v1/reply",
                .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     cli_unity_file(folder, name, text);
@@ -96,8 +96,8 @@ static void reply_file(const char *name, const char *text)
 
 static int artifact_found(const char *name, const char *config)
 {
-    return EMBED_CALL(cli_cmake_artifact, CliExecutablesNameOutCtx, .name = name, .config = config, .build = s_build,
-                      .out = s_out, .err_msg = &s_err_msg);
+    return EMBED_CALL(executables_cmake_artifact, ExecutablesNameOutCtx, .name = name, .config = config,
+                      .build = s_build, .out = s_out, .err_msg = &s_err_msg);
 }
 
 static const char *said(void)
@@ -125,12 +125,12 @@ static void model_written(void)
     reply_file("target-none.json", "{}");
     reply_file("target-short.json", "{\"artifacts\": [{\"path\": \"ab\"}]}");
     // the debug build's file by its full path, the build's own folder, as JSON writes it
-    char quoted[CLI_PATH_MAX_LEN * 2u];
+    char quoted[PATH_MAX_LEN * 2u];
     VerbaLinea json = {quoted, sizeof(quoted), 0ULL};
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &json, .text = s_build,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &json, .text = s_build,
                .length = CLI_UNITY_LENGTH(s_build));
     TEST_ASSERT_TRUE(mmgr_line_finish(&json));
-    char target[CLI_PATH_MAX_LEN * 3u];
+    char target[PATH_MAX_LEN * 3u];
     VerbaLinea line = {target, sizeof(target), 0ULL};
     mmgr_line_put(&line, "{\"artifacts\": [{\"path\": ");
     mmgr_line_put(&line, quoted);
@@ -142,7 +142,7 @@ static void model_written(void)
 // `name` under the build folder, as the call joins it
 static const char *built(const char *name)
 {
-    static char s_joined[CLI_PATH_MAX_LEN];
+    static char s_joined[PATH_MAX_LEN];
     VerbaLinea line = {s_joined, sizeof(s_joined), 0ULL};
     mmgr_line_put(&line, s_build);
     mmgr_line_ch(&line, '/');
@@ -154,7 +154,7 @@ static const char *built(const char *name)
 void setUp(void)
 {
     cli_unity_begun();
-    s_index = (CliIndex){{0}, 0};
+    s_index = (Index){{0}, 0};
     cli_unity_folder("executables_cmake", s_build);
     s_out[0] = '\0';
     s_why[0] = '\0';
@@ -169,7 +169,7 @@ void tearDown(void)
 {
 }
 
-// ---- cli_index_each ----
+// ---- index_each ----
 
 void test_the_last_index_file_by_name_is_kept(void)
 {
@@ -177,31 +177,31 @@ void test_the_last_index_file_by_name_is_kept(void)
     file_walked("other.json");
     file_walked("index-2026.json");
     file_walked("index-2025.json");
-    cli_index_each(&(CliEachNameIsFolderCfg){.context = &s_index, .name = "index-2027.json", .is_folder = 1});
+    index_each(&(EachNameIsFolderCfg){.context = &s_index, .name = "index-2027.json", .is_folder = 1});
     TEST_ASSERT_TRUE(s_index.has);
     TEST_ASSERT_EQUAL_STRING("index-2026.json", s_index.last);
 }
 
 void test_an_index_file_whose_name_passes_the_room_of_a_name_is_passed_over(void)
 {
-    static char s_long[CLI_NAME_MAX_LEN + 1u];
+    static char s_long[NAME_MAX_LEN + 1u];
     s_long[0] = 'i';
     s_long[1] = 'n';
     s_long[2] = 'd';
     s_long[3] = 'e';
     s_long[4] = 'x';
     s_long[5] = '-';
-    for (unsigned int at = 6u; at < CLI_NAME_MAX_LEN; at += 1u)
+    for (unsigned int at = 6u; at < NAME_MAX_LEN; at += 1u)
     {
         s_long[at] = 'z';
     }
-    s_long[CLI_NAME_MAX_LEN] = '\0';
+    s_long[NAME_MAX_LEN] = '\0';
     file_walked("index-a.json");
     file_walked(s_long);
     TEST_ASSERT_EQUAL_STRING("index-a.json", s_index.last);
 }
 
-// ---- cli_cmake_artifact ----
+// ---- executables_cmake_artifact ----
 
 void test_a_targets_file_is_the_first_artifact_that_is_no_debug_database_or_import_library(void)
 {
@@ -295,11 +295,11 @@ void test_a_code_model_with_no_configuration_says_so(void)
     TEST_ASSERT_EQUAL_STRING("CMake's code model contains no configuration", said());
 }
 
-// ---- cli_meson_artifact ----
+// ---- executables_meson_artifact ----
 
 static int meson_found(const char *name)
 {
-    return EMBED_CALL(cli_meson_artifact, CliExecutablesNameOutCtx, .name = name, .build = s_build, .out = s_out,
+    return EMBED_CALL(executables_meson_artifact, ExecutablesNameOutCtx, .name = name, .build = s_build, .out = s_out,
                       .err_msg = &s_err_msg);
 }
 

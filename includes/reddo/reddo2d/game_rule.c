@@ -159,7 +159,7 @@ static unsigned int game_chains_split(const char *text, unsigned int length, Sta
 // number of one pad, from 0 to 7, and a dot. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN
 static unsigned int game_pressed_read(Reddo2dRule *rule, const char *text)
 {
-    const int one = (rule->event == REDDO2D_EVENT_PAD) && (text[0] >= '0') && (text[0] < (char)('0' + GUI_GAMEPADS)) &&
+    const int one = (rule->event == REDDO2D_EVENT_PAD) && (text[0] >= '0') && (text[0] < (char)('0' + GAMEPADS)) &&
                     (text[1] == '.');
     // a digit below the count of the pads is the pad
     rule->pad = one ? (unsigned int)(text[0] - '0') : REDDO2D_NONE;
@@ -182,8 +182,8 @@ static unsigned int game_pressed_read(Reddo2dRule *rule, const char *text)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rule->key, .src = rest, .bytes = name);
         return REDDO2D_READ;
     }
-    rule->detail = EMBED_CALL(gui_gamepad.button, GuiGamepadCfg, .text = rest, .length = name);
-    return (rule->detail < GUI_GAMEPAD_BUTTONS) ? REDDO2D_READ : REDDO2D_UNKNOWN;
+    rule->detail = EMBED_CALL(gamepad.button, GamepadCfg, .text = rest, .length = name);
+    return (rule->detail < GAMEPAD_BUTTONS) ? REDDO2D_READ : REDDO2D_UNKNOWN;
 }
 
 // The two objects of a collision from the terminated `rest`: the object of the longest front, then the other. The

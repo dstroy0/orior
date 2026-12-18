@@ -82,7 +82,7 @@ struct CliFillTextCtx
     unsigned long long size;
     CliFilled *filled;
     unsigned int width;
-    CliTextEdit *edit;
+    TextEdit *edit;
     const CliFillLine *at;
 };
 
@@ -92,7 +92,7 @@ struct CliFillTextFilledCtx
     const CliFilled *filled_read;
     const CliFillLine *first_fill_line_pointer;
     const CliFillLine *last;
-    CliTextEdit *edit;
+    TextEdit *edit;
 };
 
 struct CliFillTextSizeCtx

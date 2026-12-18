@@ -58,7 +58,7 @@ int query_is_folder(const QueryPathSecondsCtx *args)
 // what one walk of a folder hands to the platform: the query's own call of each entry and its context
 typedef struct
 {
-    void (*each)(const CliEachNameIsFolderCfg *args);
+    void (*each)(const EachNameIsFolderCfg *args);
     void *context;
 } QueryCallsEach;
 
@@ -67,7 +67,7 @@ static void query_calls_entry(void *walk, const char *name, int folder)
 {
     // Explicit cast takes the context that query_folder_each gave as the walk that it holds
     const QueryCallsEach *const each = (const QueryCallsEach *)walk;
-    EMBED_CALL(each->each, CliEachNameIsFolderCfg, .context = each->context, .name = name, .is_folder = folder);
+    EMBED_CALL(each->each, EachNameIsFolderCfg, .context = each->context, .name = name, .is_folder = folder);
 }
 
 int query_folder_each(const QueryFolderEachCtx *args)

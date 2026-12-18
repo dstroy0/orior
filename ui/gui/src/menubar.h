@@ -8,7 +8,7 @@
 // menus take it to mean (menubar.c).
 #ifndef GUI_WINDOW_MENUBAR_H
 #define GUI_WINDOW_MENUBAR_H
-#include "../../../includes/gui_menubar/gui_menubar_calls.h"
+#include "../../../includes/menubar/menubar_calls.h"
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
@@ -29,7 +29,7 @@ typedef struct
 {
     unsigned int menu;
     int folded;
-    GuiRect rect;
+    Rect rect;
 } GuiTitle;
 
 // The menu bar: the titles in their places, how many, and the place among the titles from which they fold into the
@@ -38,15 +38,15 @@ typedef struct
 // they scroll in, and the row last marked in it, which the scroll brought into view
 typedef struct
 {
-    GuiTitle title[GUI_MENUBAR_TITLES];
+    GuiTitle title[MENUBAR_TITLES];
     unsigned int titles;
     unsigned int folded_from;
     int pointed;
-    GuiRect menu_rect[GUI_MENU_LEVELS];
-    int scrolled[GUI_MENU_LEVELS];
-    int content[GUI_MENU_LEVELS];
-    unsigned int serial[GUI_MENU_LEVELS];
-    int pointed_seen[GUI_MENU_LEVELS];
+    Rect menu_rect[MENUBAR_MENU_LEVELS];
+    int scrolled[MENUBAR_MENU_LEVELS];
+    int content[MENUBAR_MENU_LEVELS];
+    unsigned int serial[MENUBAR_MENU_LEVELS];
+    int pointed_seen[MENUBAR_MENU_LEVELS];
 } GuiMenubar;
 
 // a menu bar that holds no menus
@@ -82,15 +82,15 @@ void gui_menubar_menus_draw(const GuiMenubarGlyphsFrameCfg *args);
 struct GuiMenubarBarCfg
 {
     GuiMenubar *menubar;
-    GuiGlyphs *glyphs;
-    const GuiFrame *frame;
+    Glyphs *glyphs;
+    const WindowFrame *frame;
 };
 
 struct GuiMenubarGlyphsFrameXCfg
 {
     GuiMenubar *menubar;
-    GuiGlyphs *glyphs;
-    const GuiFrame *frame;
+    Glyphs *glyphs;
+    const WindowFrame *frame;
     int x;
     int y;
     int rows;
@@ -98,18 +98,18 @@ struct GuiMenubarGlyphsFrameXCfg
 
 struct GuiMenubarGlyphsFrameCfg
 {
-    GuiGlyphs *glyphs;
-    const GuiFrame *frame;
+    Glyphs *glyphs;
+    const WindowFrame *frame;
     const GuiMenubar *menubar_read;
-    GuiRaster *raster;
-    const GuiPalette *palette;
+    Raster *raster;
+    const Palette *palette;
 };
 
 struct GuiMenubarFrameCfg
 {
     GuiMenubar *menubar;
-    GuiGlyphs *glyphs;
-    const GuiFrame *frame;
+    Glyphs *glyphs;
+    const WindowFrame *frame;
     const GuiTitle *title;
     unsigned int count;
     unsigned int folded_from;
@@ -135,7 +135,7 @@ struct GuiMenubarItemCfg
     GuiMenubar *menubar;
     int scale;
     const char *command;
-    GuiRect *rect_out;
+    Rect *rect_out;
 };
 
 typedef struct

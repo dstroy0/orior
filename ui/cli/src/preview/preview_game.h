@@ -56,7 +56,7 @@ struct CliPreviewGameCfg
     int scale;
     CliPreviewItems *items;
     unsigned long long now_ms;
-    const GuiInput *input;
+    const Input *input;
     int focused;
 };
 

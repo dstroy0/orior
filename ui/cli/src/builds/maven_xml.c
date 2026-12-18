@@ -15,7 +15,7 @@ static const char *const s_skip_close[4] = {"-->", "]]>", "?>", ">"};
 
 int cli_xml_name_character(const CliMavenCtx *args)
 {
-    return EMBED_CALL(cli_text_table.alphanumeric, CliTextCfg, .character = args->character) ||
+    return EMBED_CALL(text_table.alphanumeric, TextCfg, .character = args->character) ||
            (args->character == '_') || (args->character == ':') || (args->character == '.') || (args->character == '-');
 }
 
@@ -50,7 +50,7 @@ EMBED_INLINE int xml_reserve(const MavenXmlCtx *args)
 {
     CliXml *xml = args->xml;
     const unsigned long long tags =
-        EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = args->text, .size = args->size, .byte = '<');
+        EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = args->text, .size = args->size, .byte = '<');
     const unsigned int elements = EMBED_CALL(xml_capacity, MavenXmlCtx, .tags = tags, .max = CLI_XML_ELEMENTS);
     const unsigned int comments = EMBED_CALL(xml_capacity, MavenXmlCtx, .tags = tags, .max = CLI_XML_COMMENTS);
     const unsigned int errors = EMBED_CALL(xml_capacity, MavenXmlCtx, .tags = tags + 1ULL, .max = CLI_XML_ERRORS);
@@ -60,7 +60,7 @@ EMBED_INLINE int xml_reserve(const MavenXmlCtx *args)
     const unsigned long long error_bytes = (unsigned long long)errors * sizeof(CliXmlError);
     const unsigned long long open_bytes = (unsigned long long)elements * sizeof(unsigned int);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        element_bytes + (2ULL * comment_bytes) + error_bytes + open_bytes + 1ULL, g_cli_xml_owner);
+        element_bytes + (2ULL * comment_bytes) + error_bytes + open_bytes + 1ULL, g_xml_owner);
     *xml = (CliXml){args->text, args->size, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
     if (cell == NULL)
     {
@@ -225,7 +225,7 @@ void cli_xml_parse(const CliMavenXmlTextCtx *args)
         unsigned int one = 0u;
         while ((skip == 4u) && (one < 4u))
         {
-            skip = EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = found, .size = left,
+            skip = EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = found, .size = left,
                               .prefix = s_skip_open[one])
                        ? one
                        : skip;
@@ -234,11 +234,11 @@ void cli_xml_parse(const CliMavenXmlTextCtx *args)
         if (skip < 4u)
         {
             const unsigned long long open =
-                cellul.len(&(CatenaFinitaCfg){.src = s_skip_open[skip], .cap = CLI_POOL_BYTES});
+                cellul.len(&(CatenaFinitaCfg){.src = s_skip_open[skip], .cap = POOL_BYTES});
             const unsigned long long close =
-                cellul.len(&(CatenaFinitaCfg){.src = s_skip_close[skip], .cap = CLI_POOL_BYTES});
+                cellul.len(&(CatenaFinitaCfg){.src = s_skip_close[skip], .cap = POOL_BYTES});
             unsigned long long end = 0ULL;
-            if (!EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = found + open, .length_value = left - open,
+            if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = found + open, .length_value = left - open,
                             .required = s_skip_close[skip], .size = close, .at_pointer = &end))
             {
                 EMBED_CALL(xml_error, MavenXmlCtx, .xml = args->xml_out, .from = lt, .to = lt + open, .type = skip,
@@ -255,14 +255,14 @@ void cli_xml_parse(const CliMavenXmlTextCtx *args)
             continue;
         }
         const int closing =
-            EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = found, .size = left, .prefix = "</");
+            EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = found, .size = left, .prefix = "</");
         const unsigned long long name_from = lt + (closing ? 2u : 1u);
         unsigned long long name_to = name_from;
         while (name_to < args->size)
         {
             unsigned long long length = 0ULL;
             if (!EMBED_CALL(cli_maven_internal.xml_name_character, CliMavenCtx,
-                            .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->text,
+                            .character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->text,
                                                     .size = args->size, .at = name_to, .length = &length)))
             {
                 break;
@@ -297,7 +297,7 @@ void cli_xml_error_write(const CliMavenXmlErrorCtx *args)
 {
     if (args->error->type < 4u)
     {
-        cli_message_put(&(CliMessageCfg){
+        command_line_message_put(&(MessageCfg){
             .id = "maven-xml.not-closed",
             .out = args->out,
             .names = (const char *const[]){"skip_open", "skip_close"},
@@ -306,17 +306,17 @@ void cli_xml_error_write(const CliMavenXmlErrorCtx *args)
     }
     else if (args->error->type == CLI_XML_TAG_OPEN)
     {
-        mmgr_line_put(args->out, cli_message("maven-xml.tag-not-closed"));
+        mmgr_line_put(args->out, command_line_message("maven-xml.tag-not-closed"));
     }
     else if (args->error->type == CLI_XML_NO_ELEMENT)
     {
-        mmgr_line_put(args->out, cli_message("maven-xml.starts-no-element"));
+        mmgr_line_put(args->out, command_line_message("maven-xml.starts-no-element"));
     }
     else if (args->error->type == CLI_XML_NOT_CLOSED)
     {
         const CliXmlElement *const element = &args->xml->element[args->error->element];
-        cli_message_put(
-            &(CliMessageCfg){.id = "maven-xml.not-closed-2",
+        command_line_message_put(
+            &(MessageCfg){.id = "maven-xml.not-closed-2",
                              .out = args->out,
                              .names = (const char *const[]){"from"},
                              .values = (const char *const[]){args->xml->text + element->from},
@@ -325,7 +325,7 @@ void cli_xml_error_write(const CliMavenXmlErrorCtx *args)
     }
     else
     {
-        cli_message_put(&(CliMessageCfg){
+        command_line_message_put(&(MessageCfg){
             .id = "maven-xml.closes-no-element",
             .out = args->out,
             .names = (const char *const[]){"name_from"},
@@ -350,7 +350,7 @@ unsigned int cli_xml_root(const CliMavenXmlProjectCtx *args)
 int cli_xml_by_name(const CliMavenXmlNameCtx *args)
 {
     const CliXmlElement *const one = &args->xml->element[args->element];
-    return (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) == one->to - one->from) &&
+    return (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) == one->to - one->from) &&
            (memor.cmp(&(MemoriaCfg){.src = args->xml->text + one->from,
                                     .other = args->name,
                                     .bytes = (embed_word)(one->to - one->from)}) == 0);
@@ -378,13 +378,13 @@ int cli_xml_text(const CliMavenXmlOutCtx *args)
     }
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = args->xml->text + element->inner_from,
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->xml->text + element->inner_from,
                .size = element->inner_to - element->inner_from, .from_u64s = &from, .to_u64s = &to);
     const char *raw = args->xml->text + element->inner_from + from;
     unsigned long long size = to - from;
-    if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = raw, .size = size,
+    if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = raw, .size = size,
                    .prefix = "<![CDATA[") &&
-        EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = raw + 9u, .size = size - 9u,
+        EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = raw + 9u, .size = size - 9u,
                    .suffix = "]]>"))
     {
         raw += 9u;
@@ -398,7 +398,7 @@ int cli_xml_text(const CliMavenXmlOutCtx *args)
         unsigned int one = 0u;
         while ((entity == 5u) && (one < 5u))
         {
-            entity = EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = raw + at, .size = size - at,
+            entity = EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = raw + at, .size = size - at,
                                 .prefix = s_entities[one])
                          ? one
                          : entity;
@@ -407,7 +407,7 @@ int cli_xml_text(const CliMavenXmlOutCtx *args)
         if (entity < 5u)
         {
             mmgr_line_ch(args->out, s_characters[entity]);
-            at += cellul.len(&(CatenaFinitaCfg){.src = s_entities[entity], .cap = CLI_POOL_BYTES});
+            at += cellul.len(&(CatenaFinitaCfg){.src = s_entities[entity], .cap = POOL_BYTES});
             continue;
         }
         mmgr_line_ch(args->out, raw[at]);

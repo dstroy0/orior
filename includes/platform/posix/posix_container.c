@@ -19,27 +19,27 @@
 #include "../../text/text.h"
 #include "posix_kernel.h"
 
-int cli_container_init(void)
+int container_init(void)
 {
     return 1;
 }
 
-unsigned int cli_container_members(const CliIdsCtx *args)
+unsigned int platform_container_members(const IdsCtx *args)
 {
     unsigned int capacity = args->capacity_u32;
-    static CliProcess s_all[CLI_PROCESSES_MAX];
-    static unsigned int s_found[CLI_PROCESSES_MAX];
-    const unsigned int all = EMBED_CALL(cli_capacity_processes_internal.processes_list, CliCapacityProcessesCtx,
-                                        .processes = s_all, .capacity_u32 = CLI_PROCESSES_MAX);
+    static Process s_all[PROCESSES_MAX];
+    static unsigned int s_found[PROCESSES_MAX];
+    const unsigned int all = EMBED_CALL(capacity_processes_internal.processes_list, CapacityProcessesCtx,
+                                        .processes = s_all, .capacity_u32 = PROCESSES_MAX);
     const unsigned int found =
-        EMBED_CALL(cli_container_root.descendants, CliContainerRootCfg, .root = cli_process_own(), .parents = s_all,
-                   .count = all, .found = s_found, .capacity = CLI_PROCESSES_MAX);
+        EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = process_own(), .parents = s_all,
+                   .count = all, .found = s_found, .capacity = PROCESSES_MAX);
     unsigned int count = 0u;
     unsigned int at = 0u;
     while ((at < found) && (count < capacity))
     {
         const int outside =
-            cli_started_outside_under(&(CliContainerRootIdCfg){.id = s_found[at], .parents = s_all, .count = all});
+            started_outside_under(&(ContainerRootIdCfg){.id = s_found[at], .parents = s_all, .count = all});
         if (!outside)
         {
             args->ids[count] = s_found[at];
@@ -50,11 +50,11 @@ unsigned int cli_container_members(const CliIdsCtx *args)
     return count;
 }
 
-void cli_container_members_end(void)
+void container_members_end(void)
 {
-    static unsigned int s_ids[CLI_PROCESSES_MAX];
+    static unsigned int s_ids[PROCESSES_MAX];
     const unsigned int count =
-        EMBED_CALL(cli_ids_internal.container_members, CliIdsCtx, .ids = s_ids, .capacity_u32 = CLI_PROCESSES_MAX);
+        EMBED_CALL(ids_internal.container_members, IdsCtx, .ids = s_ids, .capacity_u32 = PROCESSES_MAX);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         // kill takes any process id and signal number, and reports by its answer whether the process was there
@@ -67,23 +67,23 @@ void cli_container_members_end(void)
     }
 }
 
-int cli_errors_terminal(void)
+int errors_terminal(void)
 {
     return kernel_isatty(2);
 }
 
-int cli_output_terminal(void)
+int output_terminal(void)
 {
     return kernel_isatty(1);
 }
 
 // a pipe handle is the descriptor and one, as the spawn entries read it
-unsigned long long cli_standard_input(void)
+unsigned long long standard_input(void)
 {
     return 1ULL;
 }
 
-int cli_machine_name(VerbaLinea *out)
+int platform_machine_name(VerbaLinea *out)
 {
     char own[256];
     own[0] = '\0';
@@ -96,16 +96,16 @@ int cli_machine_name(VerbaLinea *out)
     return (own[0] != '\0') && mmgr_line_ok(out);
 }
 
-unsigned long long cli_standard_output(void)
+unsigned long long standard_output(void)
 {
     return 2ULL;
 }
 
-unsigned int cli_arguments(const CliCapacityCountCtx *args)
+unsigned int command_line_arguments(const CapacityCountCtx *args)
 {
     if (args->supplied == NULL)
     {
-        return cli_arguments_own_read(args->words_read, args->capacity_u32);
+        return arguments_own_read(args->words_read, args->capacity_u32);
     }
     unsigned int reserved = 0u;
     for (int at = 1; (at < args->count_i32) && (reserved < args->capacity_u32); at += 1)
@@ -116,17 +116,17 @@ unsigned int cli_arguments(const CliCapacityCountCtx *args)
     return reserved;
 }
 
-void cli_console_let_go(void)
+void console_let_go(void)
 {
     // this system gives a program no console of its own to let go of
 }
 
-int cli_folder_current(const CliPathCapacityCtx *args)
+int platform_folder_current(const PathCapacityCtx *args)
 {
     return kernel_getcwd(args->path_out, args->capacity_bytes) != NULL;
 }
 
-int cli_file_runnable(const CliPathFileCtx *args)
+int platform_file_runnable(const PathFileCtx *args)
 {
     // whoever may read the file may run it, and no one gains a read
     KernelFacts st;
@@ -136,19 +136,19 @@ int cli_file_runnable(const CliPathFileCtx *args)
             0);
 }
 
-int cli_file_runs(const CliPathFileCtx *args)
+int platform_file_runs(const PathFileCtx *args)
 {
     KernelFacts st;
     return (kernel_stat(args->path, &st) == 0) && ((st.st_mode & KERNEL_S_IXUSR) != 0u);
 }
 
-int cli_is_link(const CliPathFileCtx *args)
+int platform_is_link(const PathFileCtx *args)
 {
     KernelFacts st;
     return (kernel_lstat(args->path, &st) == 0) && KERNEL_S_ISLNK(st.st_mode);
 }
 
-int cli_socket_connect(const CliErrMsgCtx *args)
+int platform_socket_connect(const ErrMsgCtx *args)
 {
     args->sock_out->handle = 0ULL;
     char service[16];
@@ -159,7 +159,7 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     if (kernel_host_address(args->host, args->port, &address) != 0)
     {
         const char *const where[2] = {args->host, service};
-        cli_message_put(&(CliMessageCfg){.id = "connect.name-not-found",
+        command_line_message_put(&(MessageCfg){.id = "connect.name-not-found",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"host", "port"},
                                          .values = where,
@@ -175,7 +175,7 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     if (made < 0)
     {
         const char *const where[2] = {args->host, service};
-        cli_message_put(&(CliMessageCfg){.id = "connect.refused",
+        command_line_message_put(&(MessageCfg){.id = "connect.refused",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"host", "port"},
                                          .values = where,
@@ -189,7 +189,7 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     return 1;
 }
 
-int cli_socket_write(const CliBytesSizeCtx *args)
+int platform_socket_write(const BytesSizeCtx *args)
 {
     const int fd = (int)(args->sock->handle - 1ULL);
     unsigned long long put = 0ULL;
@@ -205,7 +205,7 @@ int cli_socket_write(const CliBytesSizeCtx *args)
     return 1;
 }
 
-int cli_socket_read(const CliSizeBytesCtx *args)
+int platform_socket_read(const SizeBytesCtx *args)
 {
     const int fd = (int)(args->sock->handle - 1ULL);
     unsigned long long got = 0ULL;
@@ -221,7 +221,7 @@ int cli_socket_read(const CliSizeBytesCtx *args)
     return 1;
 }
 
-long long cli_socket_some(const CliCapacityCtx *args)
+long long platform_socket_some(const CapacityCtx *args)
 {
     const kernel_ssize read =
         kernel_recv((int)(args->sock->handle - 1ULL), (char *)args->bytes_out, (embed_word)args->capacity, 0);
@@ -231,25 +231,25 @@ long long cli_socket_some(const CliCapacityCtx *args)
     }
     if (read == 0)
     {
-        return CLI_SOCKET_CLOSED;
+        return SOCKET_CLOSED;
     }
-    return ((kernel_error_last() == KERNEL_EAGAIN) || (kernel_error_last() == KERNEL_EWOULDBLOCK)) ? CLI_SOCKET_WAITED
-                                                                                                   : CLI_SOCKET_FAILED;
+    return ((kernel_error_last() == KERNEL_EAGAIN) || (kernel_error_last() == KERNEL_EWOULDBLOCK)) ? SOCKET_WAITED
+                                                                                                   : SOCKET_FAILED;
 }
 
-void cli_socket_wait(const CliSockCtx *args)
+void command_line_socket_wait(const SockCtx *args)
 {
     KernelSpan wait = {(kernel_time)(args->milliseconds / 1000u), (long)((args->milliseconds % 1000u) * 1000u)};
     kernel_setsockopt((int)(args->sock->handle - 1ULL), KERNEL_SOL_SOCKET, KERNEL_SO_RCVTIMEO, &wait, sizeof(wait));
 }
 
-void cli_socket_write_wait(const CliSockCtx *args)
+void command_line_socket_write_wait(const SockCtx *args)
 {
     KernelSpan wait = {(kernel_time)(args->milliseconds / 1000u), (long)((args->milliseconds % 1000u) * 1000u)};
     kernel_setsockopt((int)(args->sock->handle - 1ULL), KERNEL_SOL_SOCKET, KERNEL_SO_SNDTIMEO, &wait, sizeof(wait));
 }
 
-void cli_socket_end(const CliSockCtx *args)
+void command_line_socket_end(const SockCtx *args)
 {
     if (args->sock->handle != 0ULL)
     {
@@ -257,7 +257,7 @@ void cli_socket_end(const CliSockCtx *args)
     }
 }
 
-void cli_socket_close(const CliErrMsgCtx *args)
+void platform_socket_close(const ErrMsgCtx *args)
 {
     if (args->sock_out->handle != 0ULL)
     {
@@ -266,7 +266,7 @@ void cli_socket_close(const CliErrMsgCtx *args)
     args->sock_out->handle = 0ULL;
 }
 
-int cli_port_free(const CliErrMsgPortCtx *args)
+int command_line_port_free(const ErrMsgPortCtx *args)
 {
     unsigned int *port = args->port_pointer;
     const int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
@@ -283,7 +283,7 @@ int cli_port_free(const CliErrMsgPortCtx *args)
     }
     if (!bound)
     {
-        mmgr_line_put(args->err_msg, cli_message("connect.no-port-bound"));
+        mmgr_line_put(args->err_msg, command_line_message("connect.no-port-bound"));
         return 0;
     }
     *port = kernel_ntohs(address.sin_port);

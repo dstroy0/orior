@@ -20,13 +20,13 @@ EMBED_INLINE int view_cursor_empty(const CliViewCursor *one)
 }
 
 // the start of the selection of the cursor `one`, its anchor or its cursor, the one that comes first
-EMBED_INLINE CliPosition view_cursor_start(const CliViewCursor *one)
+EMBED_INLINE Position view_cursor_start(const CliViewCursor *one)
 {
     return EMBED_CALL(view_before, ViewCtx, .one = one->anchor, .other = one->cursor) ? one->anchor : one->cursor;
 }
 
 // the end of the selection of the cursor `one`, its anchor or its cursor, the one that comes last
-EMBED_INLINE CliPosition view_cursor_end(const CliViewCursor *one)
+EMBED_INLINE Position view_cursor_end(const CliViewCursor *one)
 {
     return EMBED_CALL(view_before, ViewCtx, .one = one->anchor, .other = one->cursor) ? one->cursor : one->anchor;
 }
@@ -39,7 +39,7 @@ EMBED_INLINE CliViewCursor *view_cursors_list(const ViewCtx *args)
     const CliView *const view = args->view;
     const unsigned long long held = (unsigned long long)view->others_count + 1ULL;
     const unsigned long long room = (args->count > held) ? args->count : held;
-    CliViewCursor *const list = g_platform_guard->temporary_buf_alloc(room * sizeof(CliViewCursor), g_cli_views_owner);
+    CliViewCursor *const list = g_platform_guard->temporary_buf_alloc(room * sizeof(CliViewCursor), g_views_owner);
     if (list == NULL)
     {
         return NULL;
@@ -112,11 +112,11 @@ CliViewCursor *view_cursors_ordered(const ViewCtx *args)
     CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = args->view, .count = 2ULL * count);
     unsigned int *const order =
         (cursors != NULL)
-            ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_cli_views_owner)
+            ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_views_owner)
             : NULL;
     if (order == NULL)
     {
-        g_platform_guard->buf_release(cursors, g_cli_views_owner);
+        g_platform_guard->buf_release(cursors, g_views_owner);
         return NULL;
     }
     EMBED_CALL(view_cursors_sorted, ViewCtx, .cursors = cursors, .order = order, .work = order + count,
@@ -127,7 +127,7 @@ CliViewCursor *view_cursors_ordered(const ViewCtx *args)
     }
     memor.cpy(
         &(MemoriaCfg){.dst = cursors, .src = cursors + count, .bytes = (unsigned long long)count * sizeof(*cursors)});
-    g_platform_guard->buf_release(order, g_cli_views_owner);
+    g_platform_guard->buf_release(order, g_views_owner);
     return cursors;
 }
 
@@ -147,8 +147,8 @@ EMBED_INLINE void view_cursors_joined(const ViewCtx *args)
     for (unsigned int at = 1u; at < args->count_u32; at += 1u)
     {
         const unsigned int later = args->order[at];
-        const CliPosition end = view_cursor_end(&cursors[earlier]);
-        const CliPosition start = view_cursor_start(&cursors[later]);
+        const Position end = view_cursor_end(&cursors[earlier]);
+        const Position start = view_cursor_start(&cursors[later]);
         const int either_empty = view_cursor_empty(&cursors[earlier]) || view_cursor_empty(&cursors[later]);
         const int overlap = EMBED_CALL(view_before, ViewCtx, .one = start, .other = end) ||
                             (either_empty && (start.line == end.line) && (start.col == end.col));
@@ -159,9 +159,9 @@ EMBED_INLINE void view_cursors_joined(const ViewCtx *args)
         }
         const unsigned int stays = (earlier < later) ? earlier : later;
         const unsigned int goes = (earlier < later) ? later : earlier;
-        const CliPosition first = view_cursor_start(&cursors[earlier]);
-        const CliPosition later_end = view_cursor_end(&cursors[later]);
-        const CliPosition last = EMBED_CALL(view_before, ViewCtx, .one = end, .other = later_end) ? later_end : end;
+        const Position first = view_cursor_start(&cursors[earlier]);
+        const Position later_end = view_cursor_end(&cursors[later]);
+        const Position last = EMBED_CALL(view_before, ViewCtx, .one = end, .other = later_end) ? later_end : end;
         const int forward =
             !EMBED_CALL(view_before, ViewCtx, .one = cursors[stays].cursor, .other = cursors[stays].anchor);
         cursors[stays].cursor = forward ? last : first;
@@ -172,14 +172,14 @@ EMBED_INLINE void view_cursors_joined(const ViewCtx *args)
 }
 
 // The `count_u32` cursors of `cursors` made the view's: those that overlap made one, the first its own cursor and the
-// rest beside it in their order. The cursors past CLI_VIEW_CURSORS beside its own go. Returns how many stay with its
+// rest beside it in their order. The cursors past VIEW_CURSORS beside its own go. Returns how many stay with its
 // own, 0 where no cell is there for the sort, and then the view keeps its cursors as they were
 EMBED_INLINE unsigned int view_cursors_settle(const ViewCtx *args)
 {
     CliView *const view = args->view;
     CliViewCursor *const cursors = args->cursors;
     unsigned int *const order =
-        g_platform_guard->temporary_buf_alloc(2ULL * args->count_u32 * sizeof(unsigned int), g_cli_views_owner);
+        g_platform_guard->temporary_buf_alloc(2ULL * args->count_u32 * sizeof(unsigned int), g_views_owner);
     if (order == NULL)
     {
         return 0u;
@@ -190,7 +190,7 @@ EMBED_INLINE unsigned int view_cursors_settle(const ViewCtx *args)
                .count_u32 = args->count_u32);
     const unsigned int *const kept = order + args->count_u32;
     unsigned int count = 1u;
-    for (unsigned int at = 1u; (at < args->count_u32) && (count <= CLI_VIEW_CURSORS); at += 1u)
+    for (unsigned int at = 1u; (at < args->count_u32) && (count <= VIEW_CURSORS); at += 1u)
     {
         if (kept[at] != 0u)
         {
@@ -198,13 +198,13 @@ EMBED_INLINE unsigned int view_cursors_settle(const ViewCtx *args)
             count += 1u;
         }
     }
-    g_platform_guard->buf_release(order, g_cli_views_owner);
+    g_platform_guard->buf_release(order, g_views_owner);
     view->cursor = cursors[0].cursor;
     view->anchor = cursors[0].anchor;
     view->goal = cursors[0].goal;
     view->goal_saved = cursors[0].goal_saved;
     view->others_count = 0u;
-    if ((count > 1u) && view_cell_taken(&view->others, (unsigned long long)CLI_VIEW_CURSORS * sizeof(CliViewCursor)))
+    if ((count > 1u) && view_cell_taken(&view->others, (unsigned long long)VIEW_CURSORS * sizeof(CliViewCursor)))
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = view->others, .src = cursors + 1, .bytes = (unsigned long long)(count - 1u) * sizeof(*cursors)});
@@ -217,7 +217,7 @@ EMBED_INLINE unsigned int view_cursors_settle(const ViewCtx *args)
 EMBED_INLINE void view_cursors_reveal(const ViewCtx *args)
 {
     CliView *const view = args->view;
-    const CliPosition own = view->cursor;
+    const Position own = view->cursor;
     view->cursor = args->place;
     view_follow(args);
     view->cursor = own;
@@ -254,7 +254,7 @@ void view_cursors_carry(const ViewCtx *args)
         &(CarcerMovableCfg){.cell = args->view->others,
                             .src = others,
                             .bytes = (unsigned long long)args->view->others_count * sizeof(*others)});
-    g_platform_guard->buf_release(others, g_cli_views_owner);
+    g_platform_guard->buf_release(others, g_views_owner);
 }
 
 // The cursors beside the view's own of the step the run wrote, kept in the step for undo and redo. The cursors before
@@ -286,9 +286,9 @@ EMBED_INLINE void view_cursors_step_record(const ViewCtx *args)
     const unsigned int after = view->others_count;
     const unsigned long long bytes = (unsigned long long)(before + after) * sizeof(CliViewCursor);
     CliViewCursor *const kept =
-        (bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(bytes, g_cli_views_owner) : NULL;
+        (bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(bytes, g_views_owner) : NULL;
     const CarcerMovableEntry *const cell =
-        (kept != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_views_owner) : NULL;
+        (kept != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_views_owner) : NULL;
     if (cell != NULL)
     {
         if (args->selected && (before != 0u))
@@ -308,8 +308,8 @@ EMBED_INLINE void view_cursors_step_record(const ViewCtx *args)
         }
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = kept, .bytes = bytes});
     }
-    g_platform_guard->buf_release(kept, g_cli_views_owner);
-    (void)g_platform_guard->movable_buf_release(step.cursors, g_cli_views_owner);
+    g_platform_guard->buf_release(kept, g_views_owner);
+    (void)g_platform_guard->movable_buf_release(step.cursors, g_views_owner);
     step.cursors = cell;
     step.cursors_before = (cell != NULL) ? before : 0u;
     step.cursors_after = (cell != NULL) ? after : 0u;
@@ -325,12 +325,12 @@ int view_cursors_each(const ViewCtx *args)
     CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = 2ULL * count);
     unsigned int *const order =
         (cursors != NULL)
-            ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_cli_views_owner)
+            ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_views_owner)
             : NULL;
     if (order == NULL)
     {
-        g_platform_guard->buf_release(cursors, g_cli_views_owner);
-        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-edit"));
+        g_platform_guard->buf_release(cursors, g_views_owner);
+        mmgr_line_put(args->err_msg, command_line_message("pages-edit.not-enough-memory-edit"));
         return 0;
     }
     memor.cpy(
@@ -352,7 +352,7 @@ int view_cursors_each(const ViewCtx *args)
     }
     const ViewCarried carried = g_view_carried;
     g_view_carried = (ViewCarried){NULL, 0u, 0u, 0};
-    g_platform_guard->buf_release(order, g_cli_views_owner);
+    g_platform_guard->buf_release(order, g_views_owner);
     if (EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = count) == 0u)
     {
         view->cursor = cursors[0].cursor;
@@ -366,7 +366,7 @@ int view_cursors_each(const ViewCtx *args)
     }
     view->past = 0ULL;
     view_follow(args);
-    g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    g_platform_guard->buf_release(cursors, g_views_owner);
     return taken;
 }
 
@@ -383,7 +383,7 @@ void view_cursors_merged(const ViewCtx *args)
         (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors,
                          .count_u32 = view->others_count + 1u);
     }
-    g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    g_platform_guard->buf_release(cursors, g_views_owner);
 }
 
 void view_cursors_none(const ViewCtx *args)
@@ -400,12 +400,12 @@ void view_cursors_step_put(const ViewCtx *args)
     const unsigned int count = args->after ? args->count_u32 : args->from_u32;
     const unsigned long long offset = args->after ? (unsigned long long)args->from_u32 * sizeof(CliViewCursor) : 0ULL;
     if ((args->entry == NULL) || (count == 0u) ||
-        !view_cell_taken(&view->others, (unsigned long long)CLI_VIEW_CURSORS * sizeof(CliViewCursor)))
+        !view_cell_taken(&view->others, (unsigned long long)VIEW_CURSORS * sizeof(CliViewCursor)))
     {
         return;
     }
     CliViewCursor *const kept =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CliViewCursor), g_cli_views_owner);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CliViewCursor), g_views_owner);
     if (kept == NULL)
     {
         return;
@@ -414,7 +414,7 @@ void view_cursors_step_put(const ViewCtx *args)
         .cell = args->entry, .offset = offset, .dst = kept, .bytes = (unsigned long long)count * sizeof(*kept)});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = view->others, .src = kept, .bytes = (unsigned long long)count * sizeof(*kept)});
-    g_platform_guard->buf_release(kept, g_cli_views_owner);
+    g_platform_guard->buf_release(kept, g_views_owner);
     view->others_count = count;
 }
 
@@ -425,14 +425,14 @@ int view_cursors_add(const ViewCtx *args)
     CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = 2ULL * count);
     if (cursors == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-edit"));
+        mmgr_line_put(args->err_msg, command_line_message("pages-edit.not-enough-memory-edit"));
         return 0;
     }
     // Each cursor moves a line up or down as the view moves its own, at the cells it keeps. A new cursor goes there,
     // and the view shows the new one that is furthest that way
     unsigned int added = count;
-    CliPosition furthest = cursors[0].cursor;
-    for (unsigned int at = 0u; (at < count) && (added <= CLI_VIEW_CURSORS); at += 1u)
+    Position furthest = cursors[0].cursor;
+    for (unsigned int at = 0u; (at < count) && (added <= VIEW_CURSORS); at += 1u)
     {
         view->cursor = cursors[at].cursor;
         view->anchor = cursors[at].cursor;
@@ -452,7 +452,7 @@ int view_cursors_add(const ViewCtx *args)
         view->cursor = cursors[0].cursor;
         view->anchor = cursors[0].anchor;
     }
-    g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    g_platform_guard->buf_release(cursors, g_views_owner);
     EMBED_CALL(view_cursors_reveal, ViewCtx, .view = view, .place = furthest);
     return 1;
 }
@@ -482,13 +482,13 @@ int view_cursor_pointed(const ViewCtx *args)
         cursors[on] = cursors[count - 1u];
         total = count - 1u;
     }
-    else if ((on == count) && (count <= CLI_VIEW_CURSORS))
+    else if ((on == count) && (count <= VIEW_CURSORS))
     {
         cursors[count] = (CliViewCursor){args->place, args->place, 0ULL, 0};
         total = count + 1u;
     }
     (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = total);
-    g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    g_platform_guard->buf_release(cursors, g_views_owner);
     return 1;
 }
 
@@ -507,7 +507,7 @@ int view_cursor_placed(const ViewCtx *args)
     }
     // Each end goes no further than the text: its line no further than the last, and its unit no further than its
     // line's end
-    CliPosition ends[2] = {args->anchor, args->cursor};
+    Position ends[2] = {args->anchor, args->cursor};
     const unsigned long long lines = EMBED_CALL(view_lines, ViewCtx, .view_read = view);
     for (unsigned int end = 0u; end < 2u; end += 1u)
     {
@@ -518,7 +518,7 @@ int view_cursor_placed(const ViewCtx *args)
     cursors[args->at_u32] = (CliViewCursor){ends[1], ends[0], 0ULL, 0};
     const unsigned int total = (args->at_u32 == count) ? count + 1u : count;
     (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = total);
-    g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    g_platform_guard->buf_release(cursors, g_views_owner);
     EMBED_CALL(view_cursors_reveal, ViewCtx, .view = view, .place = ends[1]);
     return 1;
 }
@@ -529,14 +529,14 @@ int view_cursor_placed(const ViewCtx *args)
 // `found->match`
 EMBED_INLINE int view_occurrences_found(const ViewCtx *args)
 {
-    const CliPosition from = view_cursor_start(&args->cursors[0]);
-    const CliPosition to = view_cursor_end(&args->cursors[0]);
+    const Position from = view_cursor_start(&args->cursors[0]);
+    const Position to = view_cursor_end(&args->cursors[0]);
     const unsigned long long bytes =
         EMBED_CALL(view_span_bytes, ViewCtx, .view = args->view, .from = from, .to = to) + 1ULL;
-    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_views_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_views_owner);
     args->found->match =
         (text != NULL)
-            ? g_platform_guard->temporary_buf_alloc(CLI_VIEW_MATCHES * sizeof(*args->found->match), g_cli_views_owner)
+            ? g_platform_guard->temporary_buf_alloc(CLI_VIEW_MATCHES * sizeof(*args->found->match), g_views_owner)
             : NULL;
     args->found->count = 0ULL;
     int sought = 0;
@@ -545,15 +545,15 @@ EMBED_INLINE int view_occurrences_found(const ViewCtx *args)
         VerbaLinea line = {text, bytes, 0ULL};
         EMBED_CALL(view_span_write, ViewCtx, .view = args->view, .from = from, .to = to, .out = &line);
         (void)mmgr_line_finish(&line);
-        const CliDocNeedle needle = {text, 0, args->exact ? 1 : args->view->find_case,
+        const DocNeedle needle = {text, 0, args->exact ? 1 : args->view->find_case,
                                      args->exact ? 1 : args->view->find_word};
         sought =
             EMBED_CALL(view_matches_find, ViewCtx, .view_read = args->view, .needle = &needle, .found = args->found);
     }
-    g_platform_guard->buf_release(text, g_cli_views_owner);
+    g_platform_guard->buf_release(text, g_views_owner);
     if (!sought)
     {
-        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-find"));
+        mmgr_line_put(args->err_msg, command_line_message("pages-edit.not-enough-memory-find"));
     }
     return sought;
 }
@@ -571,8 +571,8 @@ EMBED_INLINE int view_cursors_words(const ViewCtx *args)
         if (view_cursor_empty(one) && EMBED_CALL(view_word_span, ViewCtx, .view = args->view, .line = one->cursor.line,
                                                  .col = one->cursor.col, .from_u64s = &from, .to_u64s = &to))
         {
-            one->anchor = (CliPosition){one->cursor.line, from};
-            one->cursor = (CliPosition){one->cursor.line, to};
+            one->anchor = (Position){one->cursor.line, from};
+            one->cursor = (Position){one->cursor.line, to};
             one->goal_saved = 0;
             took = took || (at == args->at_u32);
         }
@@ -587,7 +587,7 @@ int view_occurrence_next(const ViewCtx *args)
     CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = count + 1ULL);
     if (cursors == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-find"));
+        mmgr_line_put(args->err_msg, command_line_message("pages-edit.not-enough-memory-find"));
         return 0;
     }
     // The cursor added last leads. Where its selection is empty, each empty cursor takes its word, and the search
@@ -601,7 +601,7 @@ int view_occurrence_next(const ViewCtx *args)
             view->occurrences_word = 1;
         }
         (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = count);
-        g_platform_guard->buf_release(cursors, g_cli_views_owner);
+        g_platform_guard->buf_release(cursors, g_views_owner);
         view_follow(args);
         return 1;
     }
@@ -609,19 +609,19 @@ int view_occurrence_next(const ViewCtx *args)
     const int sought = EMBED_CALL(view_occurrences_found, ViewCtx, .view = view, .cursors = &cursors[last],
                                   .found = &found, .exact = view->occurrences_word, .err_msg = args->err_msg);
     // The next place after the leading selection's end that no cursor selects, round past the text's end to its start
-    const CliPosition after = view_cursor_end(&cursors[last]);
+    const Position after = view_cursor_end(&cursors[last]);
     long long chosen = -1LL;
     for (unsigned long long pass = 0ULL; sought && (chosen < 0LL) && (pass < 2ULL); pass += 1ULL)
     {
         for (unsigned long long at = 0ULL; (chosen < 0LL) && (at < found.count); at += 1ULL)
         {
-            const CliPosition start = {found.match[at][0], found.match[at][1]};
-            const CliPosition end = {found.match[at][0], found.match[at][2]};
+            const Position start = {found.match[at][0], found.match[at][1]};
+            const Position end = {found.match[at][0], found.match[at][2]};
             int taken = (pass == 0ULL) && EMBED_CALL(view_before, ViewCtx, .one = start, .other = after);
             for (unsigned int each = 0u; !taken && (each < count); each += 1u)
             {
-                const CliPosition one_start = view_cursor_start(&cursors[each]);
-                const CliPosition one_end = view_cursor_end(&cursors[each]);
+                const Position one_start = view_cursor_start(&cursors[each]);
+                const Position one_end = view_cursor_end(&cursors[each]);
                 taken = (one_start.line == start.line) && (one_start.col == start.col) && (one_end.line == end.line) &&
                         (one_end.col == end.col);
             }
@@ -632,14 +632,14 @@ int view_occurrence_next(const ViewCtx *args)
     if (chosen >= 0LL)
     {
         const unsigned long long at = (unsigned long long)chosen;
-        cursors[count] = (CliViewCursor){(CliPosition){found.match[at][0], found.match[at][2]},
-                                         (CliPosition){found.match[at][0], found.match[at][1]}, 0ULL, 0};
+        cursors[count] = (CliViewCursor){(Position){found.match[at][0], found.match[at][2]},
+                                         (Position){found.match[at][0], found.match[at][1]}, 0ULL, 0};
         (void)EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = count + 1u);
         EMBED_CALL(view_cursors_reveal, ViewCtx, .view = view,
-                   .place = (CliPosition){found.match[at][0], found.match[at][2]});
+                   .place = (Position){found.match[at][0], found.match[at][2]});
     }
-    g_platform_guard->buf_release(found.match, g_cli_views_owner);
-    g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    g_platform_guard->buf_release(found.match, g_views_owner);
+    g_platform_guard->buf_release(cursors, g_views_owner);
     return sought;
 }
 
@@ -657,25 +657,25 @@ int view_occurrences_all(const ViewCtx *args)
     if (!EMBED_CALL(view_occurrences_found, ViewCtx, .view = view, .cursors = &own, .found = &found, .exact = exact,
                     .err_msg = args->err_msg))
     {
-        g_platform_guard->buf_release(found.match, g_cli_views_owner);
+        g_platform_guard->buf_release(found.match, g_views_owner);
         return 0;
     }
-    // the view's own selection first, then every other place of its text, CLI_VIEW_CURSORS of them at max
-    const unsigned long long room = ((found.count < CLI_VIEW_CURSORS) ? found.count : CLI_VIEW_CURSORS) + 1ULL;
+    // the view's own selection first, then every other place of its text, VIEW_CURSORS of them at max
+    const unsigned long long room = ((found.count < VIEW_CURSORS) ? found.count : VIEW_CURSORS) + 1ULL;
     CliViewCursor *const cursors =
-        g_platform_guard->temporary_buf_alloc(room * sizeof(CliViewCursor), g_cli_views_owner);
+        g_platform_guard->temporary_buf_alloc(room * sizeof(CliViewCursor), g_views_owner);
     if (cursors != NULL)
     {
         cursors[0] = own;
-        const CliPosition own_start = view_cursor_start(&own);
+        const Position own_start = view_cursor_start(&own);
         unsigned int count = 1u;
         for (unsigned long long at = 0ULL; (at < found.count) && (count < room); at += 1ULL)
         {
             const int same = (found.match[at][0] == own_start.line) && (found.match[at][1] == own_start.col);
             if (!same)
             {
-                cursors[count] = (CliViewCursor){(CliPosition){found.match[at][0], found.match[at][2]},
-                                                 (CliPosition){found.match[at][0], found.match[at][1]}, 0ULL, 0};
+                cursors[count] = (CliViewCursor){(Position){found.match[at][0], found.match[at][2]},
+                                                 (Position){found.match[at][0], found.match[at][1]}, 0ULL, 0};
                 count += 1u;
             }
         }
@@ -683,11 +683,11 @@ int view_occurrences_all(const ViewCtx *args)
         view->occurrences_word = exact;
         view_follow(args);
     }
-    g_platform_guard->buf_release(cursors, g_cli_views_owner);
-    g_platform_guard->buf_release(found.match, g_cli_views_owner);
+    g_platform_guard->buf_release(cursors, g_views_owner);
+    g_platform_guard->buf_release(found.match, g_views_owner);
     if (cursors == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-find"));
+        mmgr_line_put(args->err_msg, command_line_message("pages-edit.not-enough-memory-find"));
     }
     return cursors != NULL;
 }
@@ -707,8 +707,8 @@ int view_matches_replace(const ViewCtx *args)
         (cursors != NULL) ? EMBED_CALL(view_matches_copy, ViewCtx, .view_read = view) : NULL;
     if (match == NULL)
     {
-        g_platform_guard->buf_release(cursors, g_cli_views_owner);
-        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-edit"));
+        g_platform_guard->buf_release(cursors, g_views_owner);
+        mmgr_line_put(args->err_msg, command_line_message("pages-edit.not-enough-memory-edit"));
         return 0;
     }
     memor.cpy(
@@ -719,13 +719,13 @@ int view_matches_replace(const ViewCtx *args)
     for (unsigned long long at = view->matches; written && (at > 0ULL); at -= 1ULL)
     {
         written = EMBED_CALL(view_edit, ViewCtx, .view = view,
-                             .from = (CliPosition){match[at - 1ULL][0], match[at - 1ULL][1]},
-                             .to = (CliPosition){match[at - 1ULL][0], match[at - 1ULL][2]}, .text = args->text,
+                             .from = (Position){match[at - 1ULL][0], match[at - 1ULL][1]},
+                             .to = (Position){match[at - 1ULL][0], match[at - 1ULL][2]}, .text = args->text,
                              .length = args->length, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
     }
     const ViewCarried carried = g_view_carried;
     g_view_carried = (ViewCarried){NULL, 0u, 0u, 0};
-    g_platform_guard->buf_release(match, g_cli_views_owner);
+    g_platform_guard->buf_release(match, g_views_owner);
     if (EMBED_CALL(view_cursors_settle, ViewCtx, .view = view, .cursors = cursors, .count_u32 = count) == 0u)
     {
         view->cursor = cursors[0].cursor;
@@ -740,7 +740,7 @@ int view_matches_replace(const ViewCtx *args)
     view->past = 0ULL;
     view->find_stale = 1;
     view_follow(args);
-    g_platform_guard->buf_release(cursors, g_cli_views_owner);
+    g_platform_guard->buf_release(cursors, g_views_owner);
     return written;
 }
 
@@ -752,18 +752,18 @@ unsigned int view_cursors_frame(const ViewCtx *args)
     unsigned int count = 0u;
     for (unsigned int at = 0u; (others != NULL) && (at < view->others_count); at += 1u)
     {
-        const CliPosition start = view_cursor_start(&others[at]);
-        const CliPosition end = view_cursor_end(&others[at]);
+        const Position start = view_cursor_start(&others[at]);
+        const Position end = view_cursor_end(&others[at]);
         if ((end.line < args->first) || (start.line > args->last))
         {
             continue;
         }
         if (args->frame != NULL)
         {
-            args->frame->other[count] = (CliViewFrameCursor){others[at].cursor, others[at].anchor};
+            args->frame->other[count] = (ViewFrameCursor){others[at].cursor, others[at].anchor};
         }
         count += 1u;
     }
-    g_platform_guard->buf_release(others, g_cli_views_owner);
+    g_platform_guard->buf_release(others, g_views_owner);
     return count;
 }

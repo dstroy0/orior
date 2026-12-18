@@ -55,7 +55,7 @@ static void assert_stack(const char *required, unsigned int at)
 }
 
 // a change of a name recorded, `step:line:value` after the others
-static void name_changed(const CliEachStepLineValueCfg *args)
+static void name_changed(const EachStepLineValueCfg *args)
 {
     mmgr_line_put(&s_seen_line, (s_seen_line.at > 0ULL) ? "|" : "");
     mmgr_line_decimal(&s_seen_line, args->step, 1u);
@@ -84,12 +84,12 @@ void setUp(void)
         "[\"call\",3,1,0,\"grow\",1]\n[\"line\",3,2,{\"n\":\"2\"},[]]\n[\"line\",3,3,{\"n\":\"3\"},[]]\n"
         "[\"raise\",3,3,\"ValueError\",\"too big\"]\n[\"return\",3,\"None\"]\n[\"line\",1,7,{\"b\":\"3\"},[]]\n"
         "[\"end\",0]\n";
-    char dir[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("recording", dir);
     cli_unity_file(dir, "r.jsonl", s_lines);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
     memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
     g_cli_replay->break_file_count = 0u;
@@ -135,7 +135,7 @@ void test_a_names_history_is_of_its_own_frame(void)
 void test_a_value_past_its_room_shows_cut_and_a_name_past_its_room_keeps_no_value(void)
 {
     // a step that changes a name past its room, and the name v to a value past its room
-    static char s_lines[CLI_PATH_MAX_LEN * 4u];
+    static char s_lines[PATH_MAX_LEN * 4u];
     VerbaLinea line = {s_lines, sizeof(s_lines), 0ULL};
     mmgr_line_put(
         &line,
@@ -151,12 +151,12 @@ void test_a_value_past_its_room_shows_cut_and_a_name_past_its_room_keeps_no_valu
     }
     mmgr_line_put(&line, "\"},[]]\n[\"line\",1,2,{},[]]\n[\"end\",0]\n");
     (void)mmgr_line_finish(&line);
-    char dir[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_recording_let_go();
     cli_unity_folder("recording_long", dir);
     cli_unity_file(dir, "r.jsonl", s_lines);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
     CliRecordedValue *values = NULL;
     const unsigned int count = EMBED_CALL(cli_recording_at_internal.values, CliRecordingAtCtx, .serial = 1u, .at = 0u,

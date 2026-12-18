@@ -12,10 +12,10 @@ static const char *const s_window_profile_commands[] = {
 // The Profile pane shown at the work's foot where it is not
 EMBED_INLINE void window_profile_shown(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "profile");
     // the tools are fewer than an int counts
-    if ((tool < g_gui_tools_count) && (window->side_menu.foot != (int)tool))
+    if ((tool < g_tools_count) && (window->side_menu.foot != (int)tool))
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
@@ -26,30 +26,30 @@ EMBED_INLINE void window_profile_shown(const GuiWindowCtx *args)
 // where the profile began, else 0 with a notice that tells why
 EMBED_INLINE int window_profile_started(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    char path[CLI_PATH_MAX_LEN];
+    WindowWindow *const window = args->window;
+    char path[PATH_MAX_LEN];
     unsigned long long row = 0ULL;
     if (!EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = window, .value_out = path, .row_out = &row))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = cli_message("profile.no-file"), .failed = 1});
+        notice_post(&(NoticesCfg){.text = command_line_message("profile.no-file"), .failed = 1});
         return 0;
     }
-    char language[CLI_NAME_MAX_LEN];
-    if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+    char language[NAME_MAX_LEN];
+    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
                     .id_out = language) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "python", .cap = 8ULL}))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = cli_message("profile.python-only"), .failed = 1});
+        notice_post(&(NoticesCfg){.text = command_line_message("profile.python-only"), .failed = 1});
         return 0;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int started = EMBED_CALL(cli_profile_pane.start, CliProfilePaneCfg, .root = cli_command_line_root(),
+    const int started = EMBED_CALL(cli_profile_pane.start, CliProfilePaneCfg, .root = command_line_root(),
                                    .path = path, .remote = args->key, .err_msg = &err_msg);
     if (!started)
     {
         (void)mmgr_line_finish(&err_msg);
-        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        notice_post(&(NoticesCfg){.text = why, .failed = 1});
     }
     EMBED_CALL(window_profile_shown, GuiWindowCtx, .window = window);
     return started;
@@ -60,21 +60,21 @@ EMBED_INLINE int window_profile_started(const GuiWindowCtx *args)
 EMBED_INLINE int window_profile_opened(const GuiWindowCtx *args)
 {
     CliProfilePaneRow row;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_profile_pane.function, CliProfilePaneCfg, .words = args->words, .count = args->count,
                     .row = &row, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
-        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        notice_post(&(NoticesCfg){.text = why, .failed = 1});
         return 0;
     }
     if (!row.placed)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = cli_message("profile.file-outside"), .failed = 1});
+        notice_post(&(NoticesCfg){.text = command_line_message("profile.file-outside"), .failed = 1});
         return 0;
     }
-    const CliPosition place = {row.line, 0ULL};
+    const Position place = {row.line, 0ULL};
     EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = row.path, .place = &place);
     return 1;
 }
@@ -87,7 +87,7 @@ int window_profile_is(const GuiWindowCtx *args)
 
 int window_profile_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const char *const name = args->name;
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "profile"))
     {
@@ -107,10 +107,10 @@ int window_profile_run(const GuiWindowCtx *args)
         EMBED_CALL(cli_profile_pane.status, CliProfilePaneCfg, .status_out = &status);
         if (!status.running)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = cli_message("profile.not-running"), .failed = 1});
+            notice_post(&(NoticesCfg){.text = command_line_message("profile.not-running"), .failed = 1});
             return 2;
         }
-        EMBED_CALL(cli_profile_pane.stop, CliProfilePaneCfg, .root = cli_command_line_root());
+        EMBED_CALL(cli_profile_pane.stop, CliProfilePaneCfg, .root = command_line_root());
         window->pending = 1;
         return 1;
     }
@@ -126,7 +126,7 @@ int window_profile_run(const GuiWindowCtx *args)
                    ? 1
                    : 2;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     int done = 1;
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "profile-zoom"))
@@ -140,12 +140,12 @@ int window_profile_run(const GuiWindowCtx *args)
     }
     else
     {
-        EMBED_CALL(cli_profile_pane.whole, CliProfilePaneCfg, .root = cli_command_line_root());
+        EMBED_CALL(cli_profile_pane.whole, CliProfilePaneCfg, .root = command_line_root());
     }
     if (!done)
     {
         (void)mmgr_line_finish(&err_msg);
-        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        notice_post(&(NoticesCfg){.text = why, .failed = 1});
         return 2;
     }
     EMBED_CALL(window_profile_shown, GuiWindowCtx, .window = window);

@@ -82,7 +82,7 @@ typedef void (*CliLeavesEach)(const CliLeavesEachCfg *args);
 // (highlight_store.c)
 int cli_highlight_leaves(const CliHighlightKeyCfg *args);
 // what the code passes each name of a grammar to, with its place
-typedef void (*CliNameEach)(const CliNameEachCfg *args);
+typedef void (*CliNameEach)(const NameEachCfg *args);
 // each name that a token of the grammar stored under `key` can take, the empty name first, passed to `each` with its
 // place, in turn. Returns how many, or 0 where no grammar is under `key` (highlight_store.c)
 unsigned int cli_highlight_names_each(const CliHighlightKeyContextCfg *args);
@@ -143,7 +143,7 @@ struct CliHighlightKeyErrMsgCfg
 struct CliHighlightKeyJsonCfg
 {
     const char *key;
-    const CliJson *json;
+    const Json *json;
     unsigned int def;
     VerbaLinea *err_msg;
 };

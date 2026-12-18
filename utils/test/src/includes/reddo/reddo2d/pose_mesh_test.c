@@ -68,7 +68,7 @@ static unsigned int read_of(void)
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_text, .length = length_of(s_text),
-                      .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line);
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line);
 }
 
 // The setup pose of the skeleton, then the animation at `time` where `time` is 0 or more, put in the world
@@ -144,7 +144,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     meshes_checked();
     deforms_checked();
     refusals_checked();

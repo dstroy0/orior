@@ -15,7 +15,7 @@
 #include "macos_pad.h"
 #include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../gui_thread/gui_thread_calls.h"
+#include "../../../window_thread/window_thread_calls.h"
 
 #include "../../../system_calls/system_calls.h"
 
@@ -100,7 +100,7 @@ extern id const NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification;
 #define SYSTEM_SEND_RECT objc_msgSend
 #endif
 
-struct GuiSystem
+struct System
 {
     int taken;
     id window;
@@ -108,16 +108,16 @@ struct GuiSystem
     id delegate;
     // the source of the main run loop that a wake signals, on the main window alone
     CFRunLoopSourceRef source;
-    const GuiSystemEvents *events;
+    const SystemEvents *events;
     void *context;
-    GuiRaster displayed;
+    Raster displayed;
     int closed;
     // the client's sides in pixels, and the scale in percent that the last size went with
     unsigned int width;
     unsigned int height;
     int scale;
-    GuiSystem *owner;
-    GuiSystem *owned;
+    System *owner;
+    System *owned;
     // whether a modal window that this one owns is open: then this one takes no input
     int blocked;
     int modal;
@@ -137,7 +137,7 @@ struct GuiSystem
     // whether the window reads the raw motion of the mouse, and whether it locks the pointer in its middle
     int raw;
     int locked;
-    // the border that a press of the left button drags, GUI_HIT_CLIENT for none. Also the pointer on the screen and
+    // the border that a press of the left button drags, HIT_CLIENT for none. Also the pointer on the screen and
     // the frame as the press found them, in points
     unsigned int resize;
     CGPoint resize_from;
@@ -145,12 +145,12 @@ struct GuiSystem
     // the parts of a notch of the wheel down that no whole notch took yet
     int wheel_down;
     // the theme's colors of the border with the focus and without it, 0 for no border, and the one on the layer now
-    GuiColor border_active;
-    GuiColor border_inactive;
-    GuiColor border_shown;
+    Color border_active;
+    Color border_inactive;
+    Color border_shown;
 };
 
-static GuiSystem s_systems[SYSTEM_WINDOWS];
+static System s_systems[SYSTEM_WINDOWS];
 // the classes of the window, of its view and of its delegate, made at the first open
 static Class s_window_class;
 static Class s_view_class;
@@ -160,20 +160,20 @@ static id s_blank_cursor;
 static CGColorSpaceRef s_color_space;
 static int s_begun;
 // the icon's pixels, which the image of the icon reads for as long as the system keeps it
-static GuiColor s_icon_pixels[GUI_ICON_LARGE * GUI_ICON_LARGE];
+static Color s_icon_pixels[ICON_LARGE * ICON_LARGE];
 
 typedef struct
 {
-    GuiSystem *system;
-    const GuiSystem *system_read;
+    System *system;
+    const System *system_read;
     id object;
     id event;
     unsigned int hit;
     int down;
     int repeat;
     VerbaLinea *line;
-    const GuiInput *input;
-    GuiRect part;
+    const Input *input;
+    Rect part;
 } SystemMacCtx;
 
 // The messages of the runtime, one for each shape of arguments and answer that the window sends. Each casts
@@ -326,7 +326,7 @@ static double system_window_scale(const SystemMacCtx *args)
 }
 
 // the record of the window whose view or delegate is `object`, NULL where none is
-static GuiSystem *system_of(const SystemMacCtx *args)
+static System *system_of(const SystemMacCtx *args)
 {
     for (unsigned int at = 0u; at < SYSTEM_WINDOWS; at += 1u)
     {
@@ -340,7 +340,7 @@ static GuiSystem *system_of(const SystemMacCtx *args)
 }
 
 // the first record no window is on, cleared and taken: NULL where every one is
-static GuiSystem *system_record_take(void)
+static System *system_record_take(void)
 {
     for (unsigned int at = 0u; at < SYSTEM_WINDOWS; at += 1u)
     {
@@ -371,34 +371,34 @@ static void system_loop_poke(void)
 EMBED_INLINE unsigned int system_mods(const SystemMacCtx *args)
 {
     const unsigned long flags = system_unsigned(args->event, "modifierFlags");
-    return ((flags & SYSTEM_FLAG_SHIFT) ? GUI_MOD_SHIFT : 0u) |
-           ((flags & (SYSTEM_FLAG_COMMAND | SYSTEM_FLAG_CONTROL)) ? GUI_MOD_CONTROL : 0u) |
-           ((flags & SYSTEM_FLAG_OPTION) ? GUI_MOD_ALT : 0u);
+    return ((flags & SYSTEM_FLAG_SHIFT) ? MOD_SHIFT : 0u) |
+           ((flags & (SYSTEM_FLAG_COMMAND | SYSTEM_FLAG_CONTROL)) ? MOD_CONTROL : 0u) |
+           ((flags & SYSTEM_FLAG_OPTION) ? MOD_ALT : 0u);
 }
 
 // where an event of the mouse is in the client, in pixels from its top left. The view counts down from its top
-EMBED_INLINE GuiInput system_at(const SystemMacCtx *args)
+EMBED_INLINE Input system_at(const SystemMacCtx *args)
 {
     const CGPoint in_window = system_point(args->event, "locationInWindow");
     const CGPoint in_view = ((CGPoint (*)(id, SEL, CGPoint, id))objc_msgSend)(
         args->system->view, system_selector("convertPoint:fromView:"), in_window, (id)NULL);
     const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = args->system);
     // a client's pixels are far inside what an int counts
-    return (GuiInput){.x = (int)(in_view.x * scale), .y = (int)(in_view.y * scale)};
+    return (Input){.x = (int)(in_view.x * scale), .y = (int)(in_view.y * scale)};
 }
 
 // An input given to the window, where no modal window that it owns takes the input from it. A key, a press of a button
 // or a turn of the wheel ends a tap of the shift key
 EMBED_INLINE void system_input(const SystemMacCtx *args)
 {
-    if ((args->input->type == GUI_INPUT_KEY) || (args->input->type == GUI_INPUT_DOWN) ||
-        (args->input->type == GUI_INPUT_WHEEL))
+    if ((args->input->type == INPUT_KEY) || (args->input->type == INPUT_DOWN) ||
+        (args->input->type == INPUT_WHEEL))
     {
         args->system->shift_alone = 0;
     }
     if (!args->system->blocked)
     {
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
                    .input = args->input);
     }
 }
@@ -408,9 +408,9 @@ EMBED_INLINE void system_input(const SystemMacCtx *args)
 // layer only where the color changed
 EMBED_INLINE void system_border_set(const SystemMacCtx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     const int plain = system->maximized || system->decorated;
-    const GuiColor color = plain ? 0u : (system->focused ? system->border_active : system->border_inactive);
+    const Color color = plain ? 0u : (system->focused ? system->border_active : system->border_inactive);
     const id layer = system_send(system->view, "layer");
     system_send_double(layer, "setCornerRadius:", plain ? 0.0 : SYSTEM_CORNER_RADIUS);
     if ((color == system->border_shown) || (layer == NULL))
@@ -424,8 +424,8 @@ EMBED_INLINE void system_border_set(const SystemMacCtx *args)
         return;
     }
     const CGColorRef border =
-        CGColorCreateGenericRGB((double)GUI_RED_OF(color) / 255.0, (double)GUI_GREEN_OF(color) / 255.0,
-                                (double)GUI_BLUE_OF(color) / 255.0, 1.0);
+        CGColorCreateGenericRGB((double)RED_OF(color) / 255.0, (double)GREEN_OF(color) / 255.0,
+                                (double)BLUE_OF(color) / 255.0, 1.0);
     system_send_pointer(layer, "setBorderColor:", border);
     CGColorRelease(border);
     // one pixel of the screen, in points
@@ -436,7 +436,7 @@ EMBED_INLINE void system_border_set(const SystemMacCtx *args)
 // The window's sides read again in pixels, and the view told where they or the scale changed
 EMBED_INLINE void system_sized(const SystemMacCtx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     const CGRect bounds = system_rect(system->view, "bounds");
     const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = system);
     // a client's pixels are far inside what an unsigned int counts, and a scale in percent is a few hundred
@@ -459,7 +459,7 @@ EMBED_INLINE void system_sized(const SystemMacCtx *args)
         const long said = system_long(screen, "maximumFramesPerSecond");
         rate = (said > 0L) ? said : SYSTEM_RATE;
     }
-    EMBED_CALL(system->events->sized, GuiEachWidthHeightScaleCfg, .context = system->context, .width = width,
+    EMBED_CALL(system->events->sized, EachWidthHeightScaleCfg, .context = system->context, .width = width,
                .height = height, .scale = percent, .frame_ms = (unsigned int)((1000L + (rate / 2L)) / rate));
 }
 
@@ -468,7 +468,7 @@ EMBED_INLINE void system_sized(const SystemMacCtx *args)
 static void system_view_draw(id self, SEL command, CGRect dirty)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     const id graphics = system_send(system_class("NSGraphicsContext"), "currentContext");
     if ((system == NULL) || (graphics == NULL))
     {
@@ -476,16 +476,16 @@ static void system_view_draw(id self, SEL command, CGRect dirty)
     }
     // Explicit cast takes the context's pointer as the Core Graphics context that it is
     const CGContextRef context = (CGContextRef)system_pointer(graphics, "CGContext");
-    CGContextSetRGBFillColor(context, (double)GUI_RED_OF(SYSTEM_GROUND) / 255.0,
-                             (double)GUI_GREEN_OF(SYSTEM_GROUND) / 255.0, (double)GUI_BLUE_OF(SYSTEM_GROUND) / 255.0,
+    CGContextSetRGBFillColor(context, (double)RED_OF(SYSTEM_GROUND) / 255.0,
+                             (double)GREEN_OF(SYSTEM_GROUND) / 255.0, (double)BLUE_OF(SYSTEM_GROUND) / 255.0,
                              1.0);
     CGContextFillRect(context, dirty);
-    const GuiRaster *const raster = &system->displayed;
+    const Raster *const raster = &system->displayed;
     if ((raster->pixels == NULL) || (raster->width == 0u) || (raster->height == 0u))
     {
         return;
     }
-    const size_t row_bytes = (size_t)raster->width * sizeof(GuiColor);
+    const size_t row_bytes = (size_t)raster->width * sizeof(Color);
     const CGDataProviderRef provider =
         CGDataProviderCreateWithData(NULL, raster->pixels, row_bytes * raster->height, NULL);
     const CGImageRef image = CGImageCreate(raster->width, raster->height, 8u, 32u, row_bytes, s_color_space,
@@ -513,8 +513,8 @@ static void system_view_draw(id self, SEL command, CGRect dirty)
 // the rows of the raster that `part` spans drawn in the view at once, in points. An empty part draws the whole client
 EMBED_INLINE void system_draw_now(const SystemMacCtx *args)
 {
-    GuiSystem *const system = args->system;
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part))
+    System *const system = args->system;
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->part))
     {
         system_send_bool(system->view, "setNeedsDisplay:", YES);
     }
@@ -639,8 +639,8 @@ EMBED_INLINE void system_key_moved(const SystemMacCtx *args)
     }
     const unsigned int mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
     // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
-    const GuiInput *const input =
-        args->down ? GUI_KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat) : GUI_KEY_RELEASED_INPUT(own, mods);
+    const Input *const input =
+        args->down ? KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat) : KEY_RELEASED_INPUT(own, mods);
     EMBED_CALL(system_input, SystemMacCtx, .input = input, .system = args->system);
 }
 
@@ -649,7 +649,7 @@ EMBED_INLINE void system_key_moved(const SystemMacCtx *args)
 static void system_view_key(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system == NULL)
     {
         return;
@@ -666,20 +666,20 @@ static void system_view_key(id self, SEL command, id event)
     {
         char whole[48];
         VerbaLinea line = {whole, sizeof(whole), 0ULL};
-        mmgr_line_put(&line, (mods & GUI_MOD_CONTROL) ? "Mod+" : "");
-        mmgr_line_put(&line, (mods & GUI_MOD_ALT) ? "Alt+" : "");
-        mmgr_line_put(&line, (mods & GUI_MOD_SHIFT) ? "Shift+" : "");
+        mmgr_line_put(&line, (mods & MOD_CONTROL) ? "Mod+" : "");
+        mmgr_line_put(&line, (mods & MOD_ALT) ? "Alt+" : "");
+        mmgr_line_put(&line, (mods & MOD_SHIFT) ? "Shift+" : "");
         mmgr_line_put(&line, own);
         (void)mmgr_line_finish(&line);
         // the system marks a key that comes again while the reader holds it down
         EMBED_CALL(
             system_input, SystemMacCtx,
             .input =
-                &(GuiInput){.type = GUI_INPUT_KEY, .name = whole, .repeat = system_bool(event, "isARepeat") ? 1u : 0u},
+                &(Input){.type = INPUT_KEY, .name = whole, .repeat = system_bool(event, "isARepeat") ? 1u : 0u},
             .system = system);
     }
     const id typed = system_send(event, "characters");
-    if ((mods & GUI_MOD_CONTROL) || (typed == NULL) || (system_unsigned(typed, "length") == 0UL))
+    if ((mods & MOD_CONTROL) || (typed == NULL) || (system_unsigned(typed, "length") == 0UL))
     {
         return;
     }
@@ -690,7 +690,7 @@ static void system_view_key(id self, SEL command, id event)
         ((character < SYSTEM_FUNCTION_FIRST) || (character > SYSTEM_FUNCTION_LAST)))
     {
         EMBED_CALL(system_input, SystemMacCtx,
-                   .input = GUI_TEXT_INPUT(text, cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1024u})),
+                   .input = TEXT_INPUT(text, cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1024u})),
                    .system = system);
     }
 }
@@ -699,7 +699,7 @@ static void system_view_key(id self, SEL command, id event)
 static void system_view_key_up(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system != NULL)
     {
         EMBED_CALL(system_key_moved, SystemMacCtx, .system = system, .event = event, .down = 0);
@@ -709,7 +709,7 @@ static void system_view_key_up(id self, SEL command, id event)
 // A modifier key pressed or let go, given to the window as `Shift`, `Control` or `Alt`. The command key goes as
 // `Control`, as Mod is both. AppKit tells only that the flags changed. Thus the flag of the key, as it is now, tells
 // whether the key went down or up
-static void system_modifier_moved(GuiSystem *system, id event)
+static void system_modifier_moved(System *system, id event)
 {
     const unsigned short code = ((unsigned short (*)(id, SEL))objc_msgSend)(event, system_selector("keyCode"));
     const char *name = NULL;
@@ -739,9 +739,9 @@ static void system_modifier_moved(GuiSystem *system, id event)
         return;
     }
     const unsigned int mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
-    const GuiInput *const input = ((system_unsigned(event, "modifierFlags") & flag) != 0UL)
-                                      ? GUI_KEY_PRESSED_INPUT(name, mods, 0u)
-                                      : GUI_KEY_RELEASED_INPUT(name, mods);
+    const Input *const input = ((system_unsigned(event, "modifierFlags") & flag) != 0UL)
+                                      ? KEY_PRESSED_INPUT(name, mods, 0u)
+                                      : KEY_RELEASED_INPUT(name, mods);
     EMBED_CALL(system_input, SystemMacCtx, .input = input, .system = system);
 }
 
@@ -759,7 +759,7 @@ static void system_view_nothing(id self, SEL command, id event)
 static void system_view_flags(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system == NULL)
     {
         return;
@@ -772,7 +772,7 @@ static void system_view_flags(id self, SEL command, id event)
     system->flags_down = flags;
     if (tapped)
     {
-        EMBED_CALL(system_input, SystemMacCtx, .input = GUI_KEY_INPUT("Shift"), .system = system);
+        EMBED_CALL(system_input, SystemMacCtx, .input = KEY_INPUT("Shift"), .system = system);
     }
 }
 
@@ -780,7 +780,7 @@ static void system_view_flags(id self, SEL command, id event)
 // relative input in the counts of the mouse. A locked pointer gives no motion of its own
 EMBED_INLINE void system_moved(const SystemMacCtx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     if (system->raw && system->focused)
     {
         // a report's counts are a few hundred at most, far inside an int
@@ -789,15 +789,15 @@ EMBED_INLINE void system_moved(const SystemMacCtx *args)
         if ((across != 0) || (down != 0))
         {
             EMBED_CALL(system_input, SystemMacCtx,
-                       .input = &(GuiInput){.type = GUI_INPUT_RELATIVE, .x = across, .y = down}, .system = system);
+                       .input = &(Input){.type = INPUT_RELATIVE, .x = across, .y = down}, .system = system);
         }
     }
     if (system->locked)
     {
         return;
     }
-    GuiInput moved = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = args->event);
-    moved.type = GUI_INPUT_MOVED;
+    Input moved = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = args->event);
+    moved.type = INPUT_MOVED;
     moved.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = args->event);
     EMBED_CALL(system_input, SystemMacCtx, .input = &moved, .system = system);
 }
@@ -805,18 +805,18 @@ EMBED_INLINE void system_moved(const SystemMacCtx *args)
 // the frame of a window that a press on its border drags, as the pointer is now. No side goes under the least size
 EMBED_INLINE void system_resized(const SystemMacCtx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     const CGPoint now = system_point(system_class("NSEvent"), "mouseLocation");
     const double across = now.x - system->resize_from.x;
     const double up = now.y - system->resize_from.y;
     const double scale = system_main_scale();
-    const double least_width = (double)CLI_POSITION_MIN_WIDTH / scale;
-    const double least_height = (double)CLI_POSITION_MIN_HEIGHT / scale;
+    const double least_width = (double)POSITION_MIN_WIDTH / scale;
+    const double least_height = (double)POSITION_MIN_HEIGHT / scale;
     const unsigned int hit = system->resize;
-    const int left = (hit == GUI_HIT_LEFT) || (hit == GUI_HIT_TOP_LEFT) || (hit == GUI_HIT_BOTTOM_LEFT);
-    const int right = (hit == GUI_HIT_RIGHT) || (hit == GUI_HIT_TOP_RIGHT) || (hit == GUI_HIT_BOTTOM_RIGHT);
-    const int top = (hit == GUI_HIT_TOP) || (hit == GUI_HIT_TOP_LEFT) || (hit == GUI_HIT_TOP_RIGHT);
-    const int bottom = (hit == GUI_HIT_BOTTOM) || (hit == GUI_HIT_BOTTOM_LEFT) || (hit == GUI_HIT_BOTTOM_RIGHT);
+    const int left = (hit == HIT_LEFT) || (hit == HIT_TOP_LEFT) || (hit == HIT_BOTTOM_LEFT);
+    const int right = (hit == HIT_RIGHT) || (hit == HIT_TOP_RIGHT) || (hit == HIT_BOTTOM_RIGHT);
+    const int top = (hit == HIT_TOP) || (hit == HIT_TOP_LEFT) || (hit == HIT_TOP_RIGHT);
+    const int bottom = (hit == HIT_BOTTOM) || (hit == HIT_BOTTOM_LEFT) || (hit == HIT_BOTTOM_RIGHT);
     const CGRect from = system->resize_frame;
     CGRect frame = from;
     if (left)
@@ -846,7 +846,7 @@ EMBED_INLINE void system_resized(const SystemMacCtx *args)
 static void system_view_left_down(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if ((system == NULL) || system->blocked)
     {
         if ((system != NULL) && (system->owned != NULL))
@@ -856,22 +856,22 @@ static void system_view_left_down(id self, SEL command, id event)
         }
         return;
     }
-    GuiInput down = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
-    const unsigned int hit = EMBED_CALL(system->events->hit, GuiEachInputCfg, .context = system->context,
-                                        .input = GUI_MOVED_INPUT(down.x, down.y));
-    if (hit == GUI_HIT_CAPTION)
+    Input down = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    const unsigned int hit = EMBED_CALL(system->events->hit, EachInputCfg, .context = system->context,
+                                        .input = MOVED_INPUT(down.x, down.y));
+    if (hit == HIT_CAPTION)
     {
         (void)system_send_id(system->window, "performWindowDragWithEvent:", event);
         return;
     }
-    if ((hit >= GUI_HIT_LEFT) && (hit <= GUI_HIT_BOTTOM_RIGHT) && !system->maximized)
+    if ((hit >= HIT_LEFT) && (hit <= HIT_BOTTOM_RIGHT) && !system->maximized)
     {
         system->resize = hit;
         system->resize_from = system_point(system_class("NSEvent"), "mouseLocation");
         system->resize_frame = system_rect(system->window, "frame");
         return;
     }
-    down.type = GUI_INPUT_DOWN;
+    down.type = INPUT_DOWN;
     down.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
     EMBED_CALL(system_input, SystemMacCtx, .input = &down, .system = system);
 }
@@ -880,12 +880,12 @@ static void system_view_left_down(id self, SEL command, id event)
 static void system_view_left_dragged(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system == NULL)
     {
         return;
     }
-    if (system->resize != GUI_HIT_CLIENT)
+    if (system->resize != HIT_CLIENT)
     {
         EMBED_CALL(system_resized, SystemMacCtx, .system = system);
         return;
@@ -897,19 +897,19 @@ static void system_view_left_dragged(id self, SEL command, id event)
 static void system_view_left_up(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system == NULL)
     {
         return;
     }
-    if (system->resize != GUI_HIT_CLIENT)
+    if (system->resize != HIT_CLIENT)
     {
-        system->resize = GUI_HIT_CLIENT;
+        system->resize = HIT_CLIENT;
         return;
     }
-    GuiInput up = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
-    up.type = GUI_INPUT_UP;
-    up.button = GUI_BUTTON_LEFT;
+    Input up = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    up.type = INPUT_UP;
+    up.button = BUTTON_LEFT;
     up.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
     EMBED_CALL(system_input, SystemMacCtx, .input = &up, .system = system);
 }
@@ -918,7 +918,7 @@ static void system_view_left_up(id self, SEL command, id event)
 static void system_view_moved(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system != NULL)
     {
         EMBED_CALL(system_moved, SystemMacCtx, .system = system, .event = event);
@@ -929,17 +929,17 @@ static void system_view_moved(id self, SEL command, id event)
 static void system_view_right_down(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system == NULL)
     {
         return;
     }
-    GuiInput press = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
-    press.type = GUI_INPUT_DOWN;
-    press.button = GUI_BUTTON_RIGHT;
+    Input press = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    press.type = INPUT_DOWN;
+    press.button = BUTTON_RIGHT;
     press.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
     EMBED_CALL(system_input, SystemMacCtx, .input = &press, .system = system);
-    press.type = GUI_INPUT_MENU;
+    press.type = INPUT_MENU;
     EMBED_CALL(system_input, SystemMacCtx, .input = &press, .system = system);
 }
 
@@ -947,14 +947,14 @@ static void system_view_right_down(id self, SEL command, id event)
 static void system_view_right_up(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system == NULL)
     {
         return;
     }
-    GuiInput release = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
-    release.type = GUI_INPUT_UP;
-    release.button = GUI_BUTTON_RIGHT;
+    Input release = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    release.type = INPUT_UP;
+    release.button = BUTTON_RIGHT;
     release.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
     EMBED_CALL(system_input, SystemMacCtx, .input = &release, .system = system);
 }
@@ -962,14 +962,14 @@ static void system_view_right_up(id self, SEL command, id event)
 // a press or a release of the middle button. Other buttons go nowhere
 EMBED_INLINE void system_middle(const SystemMacCtx *args)
 {
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = args->object);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = args->object);
     if ((system == NULL) || (system_long(args->event, "buttonNumber") != 2L))
     {
         return;
     }
-    GuiInput press = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = args->event);
-    press.type = args->down ? GUI_INPUT_DOWN : GUI_INPUT_UP;
-    press.button = GUI_BUTTON_MIDDLE;
+    Input press = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = args->event);
+    press.type = args->down ? INPUT_DOWN : INPUT_UP;
+    press.button = BUTTON_MIDDLE;
     press.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = args->event);
     EMBED_CALL(system_input, SystemMacCtx, .input = &press, .system = system);
 }
@@ -986,31 +986,31 @@ static void system_view_middle_up(id self, SEL command, id event)
     EMBED_CALL(system_middle, SystemMacCtx, .object = self, .event = event, .down = 0);
 }
 
-// One turn of the wheel or of a touchpad. The window keeps the sum of its parts of a notch, GUI_WHEEL_UNITS a notch.
+// One turn of the wheel or of a touchpad. The window keeps the sum of its parts of a notch, WHEEL_UNITS a notch.
 // Each whole notch scrolls SYSTEM_WHEEL_ROWS rows. A touchpad gives points, and SYSTEM_LINE_POINTS of them make one
 // notch. The system gives up and left as positive, and the window takes down and right
 static void system_view_wheel(id self, SEL command, id event)
 {
     (void)command;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system == NULL)
     {
         return;
     }
     const double per_notch = system_bool(event, "hasPreciseScrollingDeltas") ? SYSTEM_LINE_POINTS : 1.0;
     // a turn's units are a few thousand at most, far inside an int
-    const int down = (int)(-system_double(event, "scrollingDeltaY") * (double)GUI_WHEEL_UNITS / per_notch);
-    const int across = (int)(-system_double(event, "scrollingDeltaX") * (double)GUI_WHEEL_UNITS / per_notch);
+    const int down = (int)(-system_double(event, "scrollingDeltaY") * (double)WHEEL_UNITS / per_notch);
+    const int across = (int)(-system_double(event, "scrollingDeltaX") * (double)WHEEL_UNITS / per_notch);
     system->wheel_down += down;
-    const int notches = system->wheel_down / GUI_WHEEL_UNITS;
-    system->wheel_down -= notches * GUI_WHEEL_UNITS;
+    const int notches = system->wheel_down / WHEEL_UNITS;
+    system->wheel_down -= notches * WHEEL_UNITS;
     if ((down == 0) && (across == 0))
     {
         return;
     }
-    const GuiInput at = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    const Input at = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
     EMBED_CALL(system_input, SystemMacCtx,
-               .input = GUI_WHEEL_INPUT(at.x, at.y, notches * SYSTEM_WHEEL_ROWS, down, across), .system = system);
+               .input = WHEEL_INPUT(at.x, at.y, notches * SYSTEM_WHEEL_ROWS, down, across), .system = system);
 }
 
 // the pointer gone from the client
@@ -1018,10 +1018,10 @@ static void system_view_exited(id self, SEL command, id event)
 {
     (void)command;
     (void)event;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system != NULL)
     {
-        EMBED_CALL(system_input, SystemMacCtx, .input = GUI_LEFT_INPUT(), .system = system);
+        EMBED_CALL(system_input, SystemMacCtx, .input = LEFT_INPUT(), .system = system);
     }
 }
 
@@ -1030,7 +1030,7 @@ static BOOL system_delegate_should_close(id self, SEL command, id sender)
 {
     (void)command;
     (void)sender;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system != NULL)
     {
         system->events->closing(system->context);
@@ -1043,7 +1043,7 @@ static void system_delegate_sized(id self, SEL command, id note)
 {
     (void)command;
     (void)note;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system != NULL)
     {
         EMBED_CALL(system_sized, SystemMacCtx, .system = system);
@@ -1054,7 +1054,7 @@ static void system_delegate_sized(id self, SEL command, id note)
 // the window took the focus or lost it: its border takes the color for it, and the view hears of it
 EMBED_INLINE void system_focus(const SystemMacCtx *args)
 {
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = args->object);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = args->object);
     if (system == NULL)
     {
         return;
@@ -1062,8 +1062,8 @@ EMBED_INLINE void system_focus(const SystemMacCtx *args)
     system->focused = args->down;
     system->shift_alone = 0;
     EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
-    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-               .input = &(GuiInput){.type = args->down ? GUI_INPUT_FOCUS : GUI_INPUT_BLUR});
+    EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+               .input = &(Input){.type = args->down ? INPUT_FOCUS : INPUT_BLUR});
 }
 
 static void system_delegate_focused(id self, SEL command, id note)
@@ -1085,7 +1085,7 @@ static void system_delegate_shown(id self, SEL command, id note)
 {
     (void)command;
     (void)note;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system == NULL)
     {
         return;
@@ -1094,7 +1094,8 @@ static void system_delegate_shown(id self, SEL command, id note)
     if (on_screen != system->on_screen)
     {
         system->on_screen = on_screen;
-        EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context, .displayed = on_screen);
+        EMBED_CALL(system->events->displayed, CallbackCfgEachDisplayedCfg, .context = system->context,
+                   .displayed = on_screen);
     }
 }
 
@@ -1103,7 +1104,7 @@ static void system_delegate_motion(id self, SEL command, id note)
 {
     (void)command;
     (void)note;
-    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    System *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
     if (system != NULL)
     {
         system->events->motion(system->context);
@@ -1113,7 +1114,7 @@ static void system_delegate_motion(id self, SEL command, id note)
 // The run loop's source of a wake, as the main window's thread gets it: the view's orders done
 static void system_woken(void *info)
 {
-    GuiSystem *const system = info;
+    System *const system = info;
     if (!system->closed)
     {
         system->events->woken(system->context);
@@ -1192,7 +1193,7 @@ static void system_begin(void)
 
 // A place in the system's pixels, from the top left of the main screen, as the frame of AppKit in points. That
 // frame counts up from the bottom left of the main screen
-EMBED_INLINE CGRect system_frame_of(const CliWindowPosition *place)
+EMBED_INLINE CGRect system_frame_of(const WindowPosition *place)
 {
     const double scale = system_main_scale();
     const double width = (double)place->width / scale;
@@ -1203,7 +1204,7 @@ EMBED_INLINE CGRect system_frame_of(const CliWindowPosition *place)
 
 // A window made at `place`, of no border, with its view, its delegate and the title `title`, and shown. A window
 // that another owns stays in front of its owner
-static void system_window_make(GuiSystem *system, const CliWindowPosition *place, const char *title)
+static void system_window_make(System *system, const WindowPosition *place, const char *title)
 {
     system_begin();
     const CGRect frame = system_frame_of(place);
@@ -1219,7 +1220,7 @@ static void system_window_make(GuiSystem *system, const CliWindowPosition *place
     system_send_bool(system->window, "setAcceptsMouseMovedEvents:", YES);
     const double scale = system_main_scale();
     system_send_size(system->window, "setContentMinSize:",
-                     CGSizeMake((double)CLI_POSITION_MIN_WIDTH / scale, (double)CLI_POSITION_MIN_HEIGHT / scale));
+                     CGSizeMake((double)POSITION_MIN_WIDTH / scale, (double)POSITION_MIN_HEIGHT / scale));
 
     system->view = ((id (*)(id, SEL, CGRect))objc_msgSend)(system_send((id)s_view_class, "alloc"),
                                                            system_selector("initWithFrame:"),
@@ -1240,19 +1241,19 @@ static void system_window_make(GuiSystem *system, const CliWindowPosition *place
     (void)system_send_id(system->window, "setDelegate:", system->delegate);
     (void)system_send_id(system->window, "makeFirstResponder:", system->view);
     system->on_screen = 1;
-    system->resize = GUI_HIT_CLIENT;
+    system->resize = HIT_CLIENT;
 }
 
 // the window put on the screen with the focus, its sides told to the view, and the view told it shows
-static void system_window_shown(GuiSystem *system)
+static void system_window_shown(System *system)
 {
     (void)system_send_id(system->window, "makeKeyAndOrderFront:", (id)NULL);
     EMBED_CALL(system_sized, SystemMacCtx, .system = system);
     EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
-    EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context, .displayed = 1);
+    EMBED_CALL(system->events->displayed, CallbackCfgEachDisplayedCfg, .context = system->context, .displayed = 1);
 }
 
-void gui_system_display_max(const GuiSystemWidthCfg *args)
+void system_display_max(const SystemWidthCfg *args)
 {
     *args->width = 0u;
     *args->height = 0u;
@@ -1280,7 +1281,7 @@ void gui_system_display_max(const GuiSystemWidthCfg *args)
     system_pool_close(pool);
 }
 
-unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
+unsigned int platform_system_areas(const SystemAreasCfg *args)
 {
     system_begin();
     const id pool = system_pool_open();
@@ -1296,7 +1297,7 @@ unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
             ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), at);
         const CGRect area = system_rect(screen, "visibleFrame");
         // a screen's place and sides in pixels are far inside what an int counts
-        args->areas[put] = (CliWindowArea){
+        args->areas[put] = (WindowArea){
             (int)(area.origin.x * scale), (int)((main_height - area.origin.y - area.size.height) * scale),
             (unsigned int)(area.size.width * scale), (unsigned int)(area.size.height * scale)};
         put += 1u;
@@ -1305,12 +1306,12 @@ unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
     return put;
 }
 
-GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
+System *system_open(const SystemPositionTitleCfg *args)
 {
-    GuiSystem *const system = system_record_take();
+    System *const system = system_record_take();
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
+        mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
         return NULL;
     }
     system->events = args->events;
@@ -1336,19 +1337,19 @@ GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
     system_window_shown(system);
     if (args->place->maximized)
     {
-        EMBED_CALL(gui_system_table.act, GuiSystemCfg, .system = system, .act = GUI_ACT_MAXIMIZE);
+        EMBED_CALL(system_table.act, SystemCfg, .system = system, .act = ACT_MAXIMIZE);
     }
     system_pool_close(pool);
     return system;
 }
 
-GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
+System *system_owner_open(const SystemPositionTitleCfg *args)
 {
-    GuiSystem *const owner = args->owner;
-    GuiSystem *const system = system_record_take();
+    System *const owner = args->owner;
+    System *const system = system_record_take();
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
+        mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
         return NULL;
     }
     system->events = args->events;
@@ -1366,7 +1367,7 @@ GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
     return system;
 }
 
-void gui_system_run(const GuiSystemCfg *args)
+void system_run(const SystemCfg *args)
 {
     const id application = system_application();
     const id future = system_send(system_class("NSDate"), "distantFuture");
@@ -1384,7 +1385,7 @@ void gui_system_run(const GuiSystemCfg *args)
     }
 }
 
-void gui_system_pumped(const GuiSystemCfg *args)
+void system_pumped(const SystemCfg *args)
 {
     const id application = system_application();
     const id pool = system_pool_open();
@@ -1403,19 +1404,19 @@ void gui_system_pumped(const GuiSystemCfg *args)
     system_pool_close(pool);
 }
 
-void *gui_system_native(const GuiSystemPositionCfg *args)
+void *system_native(const SystemPositionCfg *args)
 {
     return (void *)args->system_read->window;
 }
 
 // an input of a pad given to the window `context` as its other inputs go
-static void system_pad_input(void *context, const GuiInput *input)
+static void system_pad_input(void *context, const Input *input)
 {
-    const GuiSystem *const system = (const GuiSystem *)context;
-    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = input);
+    const System *const system = (const System *)context;
+    EMBED_CALL(system->events->input, EachInputCfg, .context = system->context, .input = input);
 }
 
-int gui_system_pads(const GuiSystemPadsCfg *args)
+int system_pads(const SystemPadsCfg *args)
 {
     if (!args->on)
     {
@@ -1425,9 +1426,9 @@ int gui_system_pads(const GuiSystemPadsCfg *args)
     return EMBED_CALL(macos_pads_on, MacosPadsCfg, .each = system_pad_input, .context = args->system, .pads = args);
 }
 
-void gui_system_close(const GuiSystemCfg *args)
+void system_close(const SystemCfg *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     if (system->closed)
     {
         return;
@@ -1460,9 +1461,9 @@ void gui_system_close(const GuiSystemCfg *args)
     system_loop_poke();
 }
 
-void gui_system_free(const GuiSystemCfg *args)
+void system_free(const SystemCfg *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     if (system->source != NULL)
     {
         CFRunLoopSourceInvalidate(system->source);
@@ -1476,7 +1477,7 @@ void gui_system_free(const GuiSystemCfg *args)
     system->taken = 0;
 }
 
-void gui_system_present(const GuiSystemRasterCfg *args)
+void system_present(const SystemRasterCfg *args)
 {
     args->system->displayed = *args->raster;
     args->system->border_active = args->border_active;
@@ -1486,15 +1487,15 @@ void gui_system_present(const GuiSystemRasterCfg *args)
         return;
     }
     EMBED_CALL(system_border_set, SystemMacCtx, .system = args->system);
-    EMBED_CALL(system_draw_now, SystemMacCtx, .part = (GuiRect){0, 0, 0, 0}, .system = args->system);
+    EMBED_CALL(system_draw_now, SystemMacCtx, .part = (Rect){0, 0, 0, 0}, .system = args->system);
 }
 
-void gui_system_present_part(const GuiSystemRasterCfg *args)
+void system_present_part(const SystemRasterCfg *args)
 {
     args->system->displayed = *args->raster;
     args->system->border_active = args->border_active;
     args->system->border_inactive = args->border_inactive;
-    if (args->system->closed || EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part))
+    if (args->system->closed || EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->part))
     {
         return;
     }
@@ -1502,30 +1503,30 @@ void gui_system_present_part(const GuiSystemRasterCfg *args)
     EMBED_CALL(system_draw_now, SystemMacCtx, .part = args->part, .system = args->system);
 }
 
-void gui_system_wake(const GuiSystemCfg *args)
+void system_wake(const SystemCfg *args)
 {
     // a source's signal and the run loop's wake are safe from any thread
     CFRunLoopSourceSignal(args->system->source);
     CFRunLoopWakeUp(CFRunLoopGetMain());
 }
 
-int gui_system_refresh_wait(void)
+int system_refresh_wait(void)
 {
     // the window draws through AppKit, which gives it no wait for the screen's refresh
     return 0;
 }
 
-void gui_system_icon(const GuiSystemTitleIconCfg *args)
+void system_icon(const SystemTitleIconCfg *args)
 {
-    const GuiRaster *const icon = args->taskbar_icon;
+    const Raster *const icon = args->taskbar_icon;
     const unsigned long long pixels = (unsigned long long)icon->width * icon->height;
     if ((pixels == 0ULL) || (pixels > (sizeof(s_icon_pixels) / sizeof(s_icon_pixels[0]))))
     {
         return;
     }
-    memor.cpy(&(MemoriaCfg){.dst = s_icon_pixels, .src = icon->pixels, .bytes = pixels * sizeof(GuiColor)});
+    memor.cpy(&(MemoriaCfg){.dst = s_icon_pixels, .src = icon->pixels, .bytes = pixels * sizeof(Color)});
     const id pool = system_pool_open();
-    const size_t row_bytes = (size_t)icon->width * sizeof(GuiColor);
+    const size_t row_bytes = (size_t)icon->width * sizeof(Color);
     const CGDataProviderRef provider =
         CGDataProviderCreateWithData(NULL, s_icon_pixels, row_bytes * icon->height, NULL);
     // the icon's alpha is straight, not multiplied into its colors
@@ -1566,7 +1567,7 @@ static CGRect system_frame_moved(CGRect frame, CGRect from, CGRect to)
 // screen fills the next screen's visible frame, and the frame that it goes back to moves with it
 static void system_display_next(const SystemMacCtx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     const id screens = system_send(system_class("NSScreen"), "screens");
     const unsigned long count = system_unsigned(screens, "count");
     const id own = system_send(system->window, "screen");
@@ -1597,19 +1598,19 @@ static void system_display_next(const SystemMacCtx *args)
     }
 }
 
-void gui_system_act(const GuiSystemCfg *args)
+void system_act(const SystemCfg *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     const id pool = system_pool_open();
-    if (args->act == GUI_ACT_DISPLAY_NEXT)
+    if (args->act == ACT_DISPLAY_NEXT)
     {
         EMBED_CALL(system_display_next, SystemMacCtx, .system = system);
     }
-    else if (args->act == GUI_ACT_MINIMIZE)
+    else if (args->act == ACT_MINIMIZE)
     {
         (void)system_send_id(system->window, "miniaturize:", (id)NULL);
     }
-    else if (args->act == GUI_ACT_MAXIMIZE)
+    else if (args->act == ACT_MAXIMIZE)
     {
         // The window fills the part of its screen that the Dock and the menu bar leave, or goes back to its frame
         // before. A window of no border has no zoom of the system's
@@ -1631,12 +1632,12 @@ void gui_system_act(const GuiSystemCfg *args)
         EMBED_CALL(system_border_set, SystemMacCtx, .system = system);
         (void)system_send(system->window, "invalidateShadow");
     }
-    else if ((args->act == GUI_ACT_RAW_ON) || (args->act == GUI_ACT_RAW_OFF))
+    else if ((args->act == ACT_RAW_ON) || (args->act == ACT_RAW_OFF))
     {
         // the deltas of each motion of the mouse are its raw motion, with no speed curve of the system's
-        system->raw = args->act == GUI_ACT_RAW_ON;
+        system->raw = args->act == ACT_RAW_ON;
     }
-    else if (args->act == GUI_ACT_LOCK_ON)
+    else if (args->act == ACT_LOCK_ON)
     {
         // The pointer stays in the window's middle and the mouse moves it no more. The window's own cursor of no
         // pixels stays on it. The warp takes a place from the top left of the main screen, in points
@@ -1646,16 +1647,16 @@ void gui_system_act(const GuiSystemCfg *args)
                                                     system_main_height() - frame.origin.y - (frame.size.height / 2.0)));
         system->locked = 1;
     }
-    else if (args->act == GUI_ACT_LOCK_OFF)
+    else if (args->act == ACT_LOCK_OFF)
     {
         (void)CGAssociateMouseAndMouseCursorPosition(1);
         system->locked = 0;
     }
-    else if ((args->act == GUI_ACT_DECORATED) || (args->act == GUI_ACT_UNDECORATED))
+    else if ((args->act == ACT_DECORATED) || (args->act == ACT_UNDECORATED))
     {
         // AppKit's title bar with its close, minimize and zoom buttons, or none. The content view then takes the frame
         // less the title bar, and the window hears of its new size
-        system->decorated = args->act == GUI_ACT_DECORATED;
+        system->decorated = args->act == ACT_DECORATED;
         const unsigned long style =
             system->decorated
                 ? (SYSTEM_STYLE_TITLED | SYSTEM_STYLE_CLOSABLE | SYSTEM_STYLE_MINIATURIZABLE | SYSTEM_STYLE_RESIZABLE)
@@ -1671,7 +1672,7 @@ void gui_system_act(const GuiSystemCfg *args)
     system_pool_close(pool);
 }
 
-void gui_system_on_position(const GuiSystemPositionCfg *args)
+void system_on_position(const SystemPositionCfg *args)
 {
     const id pool = system_pool_open();
     // a window that fills its screen keeps the frame that it goes back to
@@ -1687,20 +1688,20 @@ void gui_system_on_position(const GuiSystemPositionCfg *args)
     system_pool_close(pool);
 }
 
-int gui_system_scale(const GuiSystemPositionCfg *args)
+int platform_system_scale(const SystemPositionCfg *args)
 {
     // a scale in percent is a few hundred
     return (int)((EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = args->system_read) * 100.0) + 0.5);
 }
 
-int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
+int system_motion_reduce(const SystemPositionCfg *args)
 {
     (void)args;
     const id workspace = system_send(system_class("NSWorkspace"), "sharedWorkspace");
     return system_bool(workspace, "accessibilityDisplayShouldReduceMotion") ? 1 : 0;
 }
 
-int gui_system_scheme_light(const GuiSystemPositionCfg *args)
+int system_scheme_light(const SystemPositionCfg *args)
 {
     (void)args;
     // The reader's defaults hold AppleInterfaceStyle only for the dark scheme, as the word Dark
@@ -1719,8 +1720,8 @@ typedef struct
     id window;
     int shown;
 } SystemPointer;
-static SystemPointer s_pointers[GUI_SYSTEM_POINTERS];
-static GuiColor s_pointer_pixels[GUI_SYSTEM_POINTERS][GUI_POINTER_PICTURE_MAX];
+static SystemPointer s_pointers[SYSTEM_POINTERS];
+static Color s_pointer_pixels[SYSTEM_POINTERS][POINTER_PICTURE_MAX];
 
 // the surface `pointer` opened, off the screen, with its layer
 static void system_pointer_open(SystemPointer *pointer)
@@ -1740,9 +1741,9 @@ static void system_pointer_open(SystemPointer *pointer)
     system_send_bool(system_send(pointer->window, "contentView"), "setWantsLayer:", YES);
 }
 
-void gui_system_pointer_put(const GuiSystemPointerCfg *args)
+void system_pointer_put(const SystemPointerCfg *args)
 {
-    if (args->at >= GUI_SYSTEM_POINTERS)
+    if (args->at >= SYSTEM_POINTERS)
     {
         return;
     }
@@ -1766,12 +1767,12 @@ void gui_system_pointer_put(const GuiSystemPointerCfg *args)
     const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = args->system_read);
     CGRect frame = system_rect(pointer->window, "frame");
     const int pictured = (args->picture != NULL) && (args->width > 0u) && (args->height > 0u) &&
-                         (args->width <= GUI_POINTER_PIXELS_MAX) && (args->height <= GUI_POINTER_PIXELS_MAX);
+                         (args->width <= POINTER_PIXELS_MAX) && (args->height <= POINTER_PIXELS_MAX);
     if (pictured)
     {
         // the picture's pixels, each its color multiplied by its alpha, kept for the layer
-        GuiColor *const retained = s_pointer_pixels[args->at];
-        const size_t row_bytes = (size_t)args->width * sizeof(GuiColor);
+        Color *const retained = s_pointer_pixels[args->at];
+        const size_t row_bytes = (size_t)args->width * sizeof(Color);
         memor.cpy(&(MemoriaCfg){.dst = retained, .src = args->picture, .bytes = row_bytes * args->height});
         const CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, retained, row_bytes * args->height, NULL);
         const CGImageRef image =
@@ -1799,11 +1800,11 @@ void gui_system_pointer_put(const GuiSystemPointerCfg *args)
     system_pool_close(pool);
 }
 
-void gui_system_pointer_close(const GuiSystemPointerCfg *args)
+void system_pointer_close(const SystemPointerCfg *args)
 {
     (void)args;
     const id pool = system_pool_open();
-    for (unsigned int at = 0u; at < GUI_SYSTEM_POINTERS; at += 1u)
+    for (unsigned int at = 0u; at < SYSTEM_POINTERS; at += 1u)
     {
         if (s_pointers[at].window != NULL)
         {

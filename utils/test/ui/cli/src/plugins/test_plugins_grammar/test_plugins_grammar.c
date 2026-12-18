@@ -49,12 +49,12 @@ static int s_test_grammar_stored;
 // store refuses it
 static int grammar_stored(const char *key, const char *text, unsigned long long size, const char *member)
 {
-    unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(text, size, &root);
+    unsigned int root = JSON_NONE;
+    const Json *const json = cli_unity_parsed(text, size, &root);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key, .json = json,
-                      .def = (member != NULL) ? EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                      .def = (member != NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = json, .object = root, .name = member)
                                               : root,
                       .err_msg = &err_msg);
@@ -73,24 +73,24 @@ static const char *line_colored(const char *key, const char *line, const char *s
     if (EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg, .key = key, .state = state,
                    .lines = lines, .count = 1u, .out = &colored, .err_msg = &err_msg))
     {
-        unsigned int found = CLI_JSON_NONE;
-        const CliJson *const json = cli_unity_parsed(s_out, colored.at, &found);
-        const unsigned int names = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        unsigned int found = JSON_NONE;
+        const Json *const json = cli_unity_parsed(s_out, colored.at, &found);
+        const unsigned int names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = found, .name = "names");
         const unsigned int runs =
-            EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
-                       .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+            EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                       .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                            .object = found, .name = "runs"),
                        .index = 0u);
-        for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = runs, .index = at) != CLI_JSON_NONE;
+        for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                              .json_read = json, .array = runs, .index = at) != JSON_NONE;
              at += 1u)
         {
-            const unsigned int run = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int run = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                 .json_read = json, .array = runs, .index = at);
-            const unsigned int column = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int column = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                    .json_read = json, .array = run, .index = 0u);
-            const unsigned int name = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int name = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                  .json_read = json, .array = run, .index = 1u);
             unsigned int index = 0u;
             for (unsigned long long digit = 0ULL; digit < json->node[name].length; digit += 1ULL)
@@ -99,8 +99,8 @@ static const char *line_colored(const char *key, const char *line, const char *s
                 index = index * 10u + (unsigned int)(json->text[json->node[name].text + digit] - '0');
             }
             const char *const named =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = json, .array = names, .index = index),
                            .length_pointer = NULL);
             mmgr_line_put(&runs_line, (at > 0u) ? "|" : "");
@@ -109,9 +109,9 @@ static const char *line_colored(const char *key, const char *line, const char *s
             mmgr_line_put(&runs_line, (named != NULL) ? named : "?");
         }
         const char *const ended = EMBED_CALL(
-            cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-            .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
-                               .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                               .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                    .json_read = json, .object = found, .name = "states"),
                                .index = 0u),
             .length_pointer = NULL);
@@ -125,11 +125,11 @@ static const char *line_colored(const char *key, const char *line, const char *s
 // the line `text` colored by the grammar of the plugin `id` from root, asserted against `required`
 static void assert_plugin_line(const char *id, const char *text, const char *required)
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(
-        EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = id, .key = key, .err_msg = &err_msg),
+        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = key, .err_msg = &err_msg),
         id);
     TEST_ASSERT_EQUAL_STRING(required, line_colored(key, text, "root"));
 }
@@ -150,10 +150,10 @@ void tearDown(void)
 
 void test_a_plugin_there_is_none_of_is_refused_with_error(void)
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "no_such_plugin",
+    TEST_ASSERT_FALSE(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "no_such_plugin",
                                  .key = key, .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }

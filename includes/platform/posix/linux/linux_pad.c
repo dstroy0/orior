@@ -30,7 +30,7 @@
 typedef struct
 {
     int descriptor;
-    GuiGamepadEvdev evdev;
+    GamepadEvdev evdev;
 } LinuxPadDevice;
 
 // The pads: 1 where the window reads them, the inotify on the folder, the pads of the system, and a device for each
@@ -39,9 +39,9 @@ typedef struct
 {
     int on;
     int notify;
-    GuiGamepads pads;
-    LinuxPadDevice devices[GUI_GAMEPADS];
-    GuiGamepadEvdev staged;
+    Gamepads pads;
+    LinuxPadDevice devices[GAMEPADS];
+    GamepadEvdev staged;
     KernelFolder folder;
 } LinuxPads;
 static LinuxPads s_pads;
@@ -61,46 +61,46 @@ static unsigned int linux_pad_number(const char *name)
 }
 
 // The state of the device `descriptor` now, put in `raw` as events: each key down and the value of each axis and hat
-static void linux_pad_state_read(int descriptor, const GuiGamepadEvdev *evdev, GuiGamepadRaw *raw)
+static void linux_pad_state_read(int descriptor, const GamepadEvdev *evdev, GamepadRaw *raw)
 {
-    unsigned char keys[GUI_GAMEPAD_EVDEV_KEY_BYTES] = {0};
-    unsigned char events[(GUI_GAMEPAD_RAW_BUTTONS + GUI_GAMEPAD_EVDEV_ABSOLUTES) * GUI_GAMEPAD_EVDEV_EVENT_BYTES];
+    unsigned char keys[GAMEPAD_EVDEV_KEY_BYTES] = {0};
+    unsigned char events[(GAMEPAD_RAW_BUTTONS + GAMEPAD_EVDEV_ABSOLUTES) * GAMEPAD_EVDEV_EVENT_BYTES];
     unsigned int count = 0u;
     const unsigned int time_bytes = (unsigned int)(2u * sizeof(void *));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = events, .val = 0, .bytes = sizeof(events));
-    *raw = (GuiGamepadRaw){0};
+    *raw = (GamepadRaw){0};
     (void)kernel_ioctl(descriptor, LINUX_PAD_KEY_STATE(sizeof(keys)), keys);
-    for (unsigned int code = 0u; (code < GUI_GAMEPAD_EVDEV_KEYS) && (count < GUI_GAMEPAD_RAW_BUTTONS); code += 1u)
+    for (unsigned int code = 0u; (code < GAMEPAD_EVDEV_KEYS) && (count < GAMEPAD_RAW_BUTTONS); code += 1u)
     {
         if ((evdev->keys[code] != 0u) && (((keys[code / 8u] >> (code % 8u)) & 1u) == 1u))
         {
             const unsigned short type = LINUX_PAD_EV_KEY;
             const unsigned short key = (unsigned short)code;
             const int value = 1;
-            unsigned char *const event = events + ((size_t)count * GUI_GAMEPAD_EVDEV_EVENT_BYTES) + time_bytes;
+            unsigned char *const event = events + ((size_t)count * GAMEPAD_EVDEV_EVENT_BYTES) + time_bytes;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event, .src = &type, .bytes = 2u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event + 2, .src = &key, .bytes = 2u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event + 4, .src = &value, .bytes = 4u);
             count += 1u;
         }
     }
-    for (unsigned int code = 0u; code < GUI_GAMEPAD_EVDEV_ABSOLUTES; code += 1u)
+    for (unsigned int code = 0u; code < GAMEPAD_EVDEV_ABSOLUTES; code += 1u)
     {
         int facts[6] = {0};
-        if ((evdev->absolute_kinds[code] != GUI_GAMEPAD_NONE) &&
+        if ((evdev->absolute_kinds[code] != GAMEPAD_NONE) &&
             (kernel_ioctl(descriptor, LINUX_PAD_ABSOLUTE(code), facts) == 0))
         {
             const unsigned short type = LINUX_PAD_EV_ABSOLUTE;
             const unsigned short axis = (unsigned short)code;
-            unsigned char *const event = events + ((size_t)count * GUI_GAMEPAD_EVDEV_EVENT_BYTES) + time_bytes;
+            unsigned char *const event = events + ((size_t)count * GAMEPAD_EVDEV_EVENT_BYTES) + time_bytes;
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event, .src = &type, .bytes = 2u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event + 2, .src = &axis, .bytes = 2u);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = event + 4, .src = &facts[0], .bytes = 4u);
             count += 1u;
         }
     }
-    (void)EMBED_CALL(gui_gamepad_evdev.read, GuiGamepadEvdevCfg, .evdev_read = evdev, .bytes = events,
-                     .size = count * (unsigned int)GUI_GAMEPAD_EVDEV_EVENT_BYTES, .raw = raw);
+    (void)EMBED_CALL(gamepad_evdev.read, GamepadEvdevCfg, .evdev_read = evdev, .bytes = events,
+                     .size = count * (unsigned int)GAMEPAD_EVDEV_EVENT_BYTES, .raw = raw);
 }
 
 // The device of the terminated `name` in the folder joined where it is a pad that is not yet joined
@@ -108,7 +108,7 @@ static void linux_pad_joined(const char *name)
 {
     const unsigned int handle = linux_pad_number(name);
     if ((handle == 0u) ||
-        (EMBED_CALL(gui_gamepads.found, GuiGamepadsCfg, .pads = &s_pads.pads, .handle = handle) != GUI_GAMEPADS))
+        (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = handle) != GAMEPADS))
     {
         return;
     }
@@ -122,18 +122,18 @@ static void linux_pad_joined(const char *name)
     {
         return;
     }
-    unsigned char keys[GUI_GAMEPAD_EVDEV_KEY_BYTES] = {0};
-    unsigned char absolutes[GUI_GAMEPAD_EVDEV_ABSOLUTE_BYTES] = {0};
-    int least[GUI_GAMEPAD_EVDEV_ABSOLUTES] = {0};
-    int most[GUI_GAMEPAD_EVDEV_ABSOLUTES] = {0};
+    unsigned char keys[GAMEPAD_EVDEV_KEY_BYTES] = {0};
+    unsigned char absolutes[GAMEPAD_EVDEV_ABSOLUTE_BYTES] = {0};
+    int least[GAMEPAD_EVDEV_ABSOLUTES] = {0};
+    int most[GAMEPAD_EVDEV_ABSOLUTES] = {0};
     unsigned short id[4] = {0};
-    char device_name[GUI_GAMEPAD_NAME_BYTES] = {0};
+    char device_name[GAMEPAD_NAME_BYTES] = {0};
     const int known =
         (kernel_ioctl(descriptor, LINUX_PAD_BITS(LINUX_PAD_EV_KEY, sizeof(keys)), keys) >= 0) &&
         (kernel_ioctl(descriptor, LINUX_PAD_BITS(LINUX_PAD_EV_ABSOLUTE, sizeof(absolutes)), absolutes) >= 0) &&
         (kernel_ioctl(descriptor, LINUX_PAD_ID, id) >= 0);
     (void)kernel_ioctl(descriptor, LINUX_PAD_NAME(sizeof(device_name) - 1u), device_name);
-    for (unsigned int code = 0u; code < GUI_GAMEPAD_EVDEV_ABSOLUTES; code += 1u)
+    for (unsigned int code = 0u; code < GAMEPAD_EVDEV_ABSOLUTES; code += 1u)
     {
         int facts[6] = {0};
         if ((((absolutes[code / 8u] >> (code % 8u)) & 1u) == 1u) &&
@@ -143,8 +143,8 @@ static void linux_pad_joined(const char *name)
             most[code] = facts[2];
         }
     }
-    GuiGamepadMapping made;
-    if (!known || (EMBED_CALL(gui_gamepad_evdev.laid, GuiGamepadEvdevCfg, .evdev = &s_pads.staged, .key_bits = keys,
+    GamepadMapping made;
+    if (!known || (EMBED_CALL(gamepad_evdev.laid, GamepadEvdevCfg, .evdev = &s_pads.staged, .key_bits = keys,
                               .absolute_bits = absolutes, .least = least, .most = most, .vendor = id[1],
                               .mapping_out = &made) == 0u))
     {
@@ -152,9 +152,9 @@ static void linux_pad_joined(const char *name)
         return;
     }
     const unsigned int pad =
-        EMBED_CALL(gui_gamepads.joined, GuiGamepadsCfg, .pads = &s_pads.pads, .handle = handle, .vendor = id[1],
+        EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = &s_pads.pads, .handle = handle, .vendor = id[1],
                    .product = id[2], .version = id[3], .name = device_name, .mapping = &made);
-    if (pad == GUI_GAMEPADS)
+    if (pad == GAMEPADS)
     {
         (void)kernel_close(descriptor);
         return;
@@ -162,7 +162,7 @@ static void linux_pad_joined(const char *name)
     s_pads.devices[pad].descriptor = descriptor;
     s_pads.devices[pad].evdev = s_pads.staged;
     linux_pad_state_read(descriptor, &s_pads.devices[pad].evdev, &s_pads.pads.slots[pad].raw);
-    EMBED_CALL(gui_gamepads.raw_given, GuiGamepadsCfg, .pads = &s_pads.pads, .pad = pad);
+    EMBED_CALL(gamepads.raw_given, GamepadsCfg, .pads = &s_pads.pads, .pad = pad);
 }
 
 // the pad `pad` gone: its descriptor closes, and it goes on as a pad gone
@@ -170,7 +170,7 @@ static void linux_pad_left(unsigned int pad)
 {
     (void)kernel_close(s_pads.devices[pad].descriptor);
     s_pads.devices[pad].descriptor = -1;
-    EMBED_CALL(gui_gamepads.left, GuiGamepadsCfg, .pads = &s_pads.pads, .handle = s_pads.pads.slots[pad].handle);
+    EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads, .handle = s_pads.pads.slots[pad].handle);
 }
 
 // each device of the folder joined where it is a pad
@@ -192,26 +192,26 @@ static void linux_pads_scanned(void)
 // read of its whole state
 static void linux_pad_events(unsigned int pad)
 {
-    unsigned char events[LINUX_PAD_READ_EVENTS * GUI_GAMEPAD_EVDEV_EVENT_BYTES];
+    unsigned char events[LINUX_PAD_READ_EVENTS * GAMEPAD_EVDEV_EVENT_BYTES];
     const LinuxPadDevice *const device = &s_pads.devices[pad];
-    GuiGamepadRaw *const raw = &s_pads.pads.slots[pad].raw;
+    GamepadRaw *const raw = &s_pads.pads.slots[pad].raw;
     kernel_ssize got = kernel_read(device->descriptor, events, sizeof(events));
-    unsigned int answer = GUI_GAMEPAD_EVDEV_NOTHING;
+    unsigned int answer = GAMEPAD_EVDEV_NOTHING;
     while (got > 0)
     {
         // a read is at most the bytes of the events, inside an unsigned int
-        const unsigned int read = EMBED_CALL(gui_gamepad_evdev.read, GuiGamepadEvdevCfg, .evdev_read = &device->evdev,
+        const unsigned int read = EMBED_CALL(gamepad_evdev.read, GamepadEvdevCfg, .evdev_read = &device->evdev,
                                              .bytes = events, .size = (unsigned int)got, .raw = raw);
-        answer = (read == GUI_GAMEPAD_EVDEV_DROPPED) ? read : ((answer == GUI_GAMEPAD_EVDEV_NOTHING) ? read : answer);
+        answer = (read == GAMEPAD_EVDEV_DROPPED) ? read : ((answer == GAMEPAD_EVDEV_NOTHING) ? read : answer);
         got = kernel_read(device->descriptor, events, sizeof(events));
     }
-    if (answer == GUI_GAMEPAD_EVDEV_DROPPED)
+    if (answer == GAMEPAD_EVDEV_DROPPED)
     {
         linux_pad_state_read(device->descriptor, &device->evdev, raw);
     }
-    if (answer != GUI_GAMEPAD_EVDEV_NOTHING)
+    if (answer != GAMEPAD_EVDEV_NOTHING)
     {
-        EMBED_CALL(gui_gamepads.raw_given, GuiGamepadsCfg, .pads = &s_pads.pads, .pad = pad);
+        EMBED_CALL(gamepads.raw_given, GamepadsCfg, .pads = &s_pads.pads, .pad = pad);
     }
 }
 
@@ -229,12 +229,12 @@ static void linux_pads_noticed(void)
             const KernelNotice *const notice = (const KernelNotice *)(void *)(notices + at);
             const unsigned int handle = (notice->len > 0u) ? linux_pad_number(notice->name) : 0u;
             const unsigned int pad =
-                EMBED_CALL(gui_gamepads.found, GuiGamepadsCfg, .pads = &s_pads.pads, .handle = handle);
+                EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = handle);
             if ((notice->events & KERNEL_IN_Q_OVERFLOW) != 0u)
             {
                 linux_pads_scanned();
             }
-            else if (((notice->events & KERNEL_IN_DELETE) != 0u) && (pad < GUI_GAMEPADS))
+            else if (((notice->events & KERNEL_IN_DELETE) != 0u) && (pad < GAMEPADS))
             {
                 linux_pad_left(pad);
             }
@@ -254,14 +254,14 @@ int linux_pads_on(const LinuxPadsCfg *args)
     {
         return 1;
     }
-    const GuiSystemPadsCfg *const given = args->pads;
-    if (EMBED_CALL(gui_gamepads.begun, GuiGamepadsCfg, .pads = &s_pads.pads, .platform = "Linux",
+    const SystemPadsCfg *const given = args->pads;
+    if (EMBED_CALL(gamepads.begun, GamepadsCfg, .pads = &s_pads.pads, .platform = "Linux",
                    .mappings = given->mappings, .mappings_count = given->mappings_count, .each = args->each,
-                   .context = args->context, .owner = given->owner) != GUI_GAMEPAD_READ)
+                   .context = args->context, .owner = given->owner) != GAMEPAD_READ)
     {
         return 0;
     }
-    for (unsigned int pad = 0u; pad < GUI_GAMEPADS; pad += 1u)
+    for (unsigned int pad = 0u; pad < GAMEPADS; pad += 1u)
     {
         s_pads.devices[pad].descriptor = -1;
     }
@@ -285,7 +285,7 @@ void linux_pads_off(const LinuxPadsCfg *args)
     {
         return;
     }
-    for (unsigned int pad = 0u; pad < GUI_GAMEPADS; pad += 1u)
+    for (unsigned int pad = 0u; pad < GAMEPADS; pad += 1u)
     {
         if (s_pads.pads.slots[pad].joined == 1u)
         {
@@ -308,7 +308,7 @@ unsigned int linux_pads_waits(const LinuxPadsCfg *args)
         args->waits[count] = (KernelWait){s_pads.notify, KERNEL_POLLIN, 0};
         count += 1u;
     }
-    for (unsigned int pad = 0u; (pad < GUI_GAMEPADS) && (s_pads.on == 1); pad += 1u)
+    for (unsigned int pad = 0u; (pad < GAMEPADS) && (s_pads.on == 1); pad += 1u)
     {
         if (s_pads.pads.slots[pad].joined == 1u)
         {
@@ -333,7 +333,7 @@ void linux_pads_ready(const LinuxPadsCfg *args)
             linux_pads_noticed();
             continue;
         }
-        for (unsigned int pad = 0u; pad < GUI_GAMEPADS; pad += 1u)
+        for (unsigned int pad = 0u; pad < GAMEPADS; pad += 1u)
         {
             if ((s_pads.pads.slots[pad].joined == 0u) || (s_pads.devices[pad].descriptor != wait->fd))
             {

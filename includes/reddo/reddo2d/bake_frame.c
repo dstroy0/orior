@@ -19,9 +19,9 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
-_Static_assert((REDDO2D_BLEND_NORMAL == GUI_COMPOSITOR_NORMAL) && (REDDO2D_BLEND_ADDITIVE == GUI_COMPOSITOR_ADDITIVE) &&
-                   (REDDO2D_BLEND_MULTIPLY == GUI_COMPOSITOR_MULTIPLY) &&
-                   (REDDO2D_BLEND_SCREEN == GUI_COMPOSITOR_SCREEN),
+_Static_assert((REDDO2D_BLEND_NORMAL == COMPOSITOR_NORMAL) && (REDDO2D_BLEND_ADDITIVE == COMPOSITOR_ADDITIVE) &&
+                   (REDDO2D_BLEND_MULTIPLY == COMPOSITOR_MULTIPLY) &&
+                   (REDDO2D_BLEND_SCREEN == COMPOSITOR_SCREEN),
                "the blend codes of a slot must be the modes of the compositor");
 
 // The matrix of a bone as a transform into the pixels of the frame. A point of the bone goes to a x + b y + world x,
@@ -59,12 +59,12 @@ embed_u32 bake_light(const Reddo2dPoseSlot *slot, const Reddo2dAttachment *attac
            frame_channel(blue);
 }
 
-// the dark color of a `slot` as BGR, GUI_COMPOSITOR_DARK_NONE where it has none
+// the dark color of a `slot` as BGR, COMPOSITOR_DARK_NONE where it has none
 static embed_u32 frame_dark(const Reddo2dPoseSlot *slot)
 {
     if (slot->has_dark == 0u)
     {
-        return GUI_COMPOSITOR_DARK_NONE;
+        return COMPOSITOR_DARK_NONE;
     }
     return (frame_channel(slot->dark[0]) << 16u) | (frame_channel(slot->dark[1]) << 8u) | frame_channel(slot->dark[2]);
 }
@@ -184,10 +184,10 @@ static void frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, 
         const size_t start = ((size_t)(box[1] + y) * bake->width) + box[0];
         if (clipped != 0u)
         {
-            EMBED_CALL(gui_compositor_blend.covered, GuiCompositorCoverCfg, .target = bake->layer.pixels + start,
+            EMBED_CALL(compositor_blend.covered, CompositorCoverCfg, .target = bake->layer.pixels + start,
                        .cover = bake->cover + start, .count = box[2]);
         }
-        EMBED_CALL(gui_compositor_blend.row, GuiCompositorBlendCfg, .target = bake->frame.pixels + start,
+        EMBED_CALL(compositor_blend.row, CompositorBlendCfg, .target = bake->frame.pixels + start,
                    .source = bake->layer.pixels + start, .count = box[2], .light = light, .dark = dark, .mode = mode);
     }
     bake_cleared(&bake->layer, box);
@@ -216,7 +216,7 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
         bake->positions[place] *= bake->scale;
     }
     const int drawn =
-        EMBED_CALL(gui_compositor_mesh.triangles, GuiCompositorTrianglesCfg, .target = &bake->layer,
+        EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &bake->layer,
                    .source = &region->image, .positions = bake->positions, .uvs = &skeleton->numbers[mesh->first_uv],
                    .triangles = &bake->triangles[region->first_triangle], .vertices = vertices,
                    .count = mesh->triangles, .linear = 1, .premultiplied = (region->kind == BAKE_MESH_GROUP) ? 1 : 0);
@@ -321,12 +321,12 @@ static unsigned int frame_trimmed(Bake *bake, BakeFrame *frame)
     frame->width = box[2];
     frame->height = box[3];
     frame->pixels = platform_text_size(&bake->pixels);
-    const size_t row_bytes = (size_t)box[2] * sizeof(GuiColor);
+    const size_t row_bytes = (size_t)box[2] * sizeof(Color);
     Blake3 digest;
     blake3_begun(&digest);
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        const GuiColor *const row = bake->frame.pixels + ((size_t)(box[1] + y) * bake->width) + box[0];
+        const Color *const row = bake->frame.pixels + ((size_t)(box[1] + y) * bake->width) + box[0];
         if (mmgr_line_put_n(&bake->pixels.line, (const char *)(const void *)row, row_bytes) != row_bytes)
         {
             return REDDO2D_NO_CELL;

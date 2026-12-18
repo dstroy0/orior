@@ -19,15 +19,15 @@
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static const CliProcess s_tree[6] = {{2u, 1u}, {3u, 2u}, {4u, 3u}, {5u, 1u}, {6u, 9u}, {7u, 6u}};
+static const Process s_tree[6] = {{2u, 1u}, {3u, 2u}, {4u, 3u}, {5u, 1u}, {6u, 9u}, {7u, 6u}};
 
-static const CliProcess s_walk[7] = {{2u, 1u}, {3u, 2u}, {4u, 3u}, {5u, 1u}, {6u, 9u}, {7u, 6u}, {8u, 8u}};
+static const Process s_walk[7] = {{2u, 1u}, {3u, 2u}, {4u, 3u}, {5u, 1u}, {6u, 9u}, {7u, 6u}, {8u, 8u}};
 
-static const CliProcess s_loop[2] = {{2u, 3u}, {3u, 2u}};
+static const Process s_loop[2] = {{2u, 3u}, {3u, 2u}};
 
-static CliProcess s_list_result[1u << 14u];
+static Process s_list_result[1u << 14u];
 
-static CliRestarts s_restarts;
+static Restarts s_restarts;
 
 static unsigned int s_found[8];
 
@@ -74,25 +74,25 @@ static int head_code(void)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!cli_container_init())
+    if (!container_init())
     {
         return 1;
     }
     PlatformProgram inside;
-    if (!EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = &inside, .words = waiting_words(),
+    if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &inside, .words = waiting_words(),
                     .folder = NULL, .settings = NULL, .count = 0u, .detached = 0, .err_msg = &err_msg))
     {
         return 1;
     }
     unsigned int ids[2] = {(unsigned int)inside.id, 0u};
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 300u);
-    if (!EMBED_CALL(cli_words_id_internal.started_outside, CliWordsIdCtx, .words = waiting_words(), .id = &ids[1]))
+    if (!EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = waiting_words(), .id = &ids[1]))
     {
         return 1;
     }
     unsigned int members[256];
     const unsigned int count =
-        EMBED_CALL(cli_ids_internal.container_members, CliIdsCtx, .ids = members, .capacity_u32 = 256u);
+        EMBED_CALL(ids_internal.container_members, IdsCtx, .ids = members, .capacity_u32 = 256u);
     int lists_inside = 0;
     int lists_outside = 0;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -106,7 +106,7 @@ static int head_code(void)
     }
     ids_written(ids, 2u);
 #if !defined(_WIN32)
-    cli_container_members_end();
+    container_members_end();
 #endif
     return 0;
 }
@@ -120,7 +120,7 @@ void setUp(void)
     {
         platform_process_ended(head_code());
     }
-    EMBED_CALL(cli_container_restarts.restarts_init, CliContainerRestartsCfg, .restarts = &s_restarts, .max = 3u,
+    EMBED_CALL(container_restarts.restarts_init, ContainerRestartsCfg, .restarts = &s_restarts, .max = 3u,
                .within = 60000ULL);
 }
 
@@ -130,7 +130,7 @@ void tearDown(void)
 
 void test_descendants_are_every_process_under_a_root(void)
 {
-    const unsigned int count = EMBED_CALL(cli_container_root.descendants, CliContainerRootCfg, .root = 1u,
+    const unsigned int count = EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = 1u,
                                           .parents = s_tree, .count = 6u, .found = s_found, .capacity = 8u);
     TEST_ASSERT_EQUAL_UINT(4u, count);
     for (unsigned int want = 2u; want <= 5u; want += 1u)
@@ -141,13 +141,13 @@ void test_descendants_are_every_process_under_a_root(void)
 
 void test_a_leaf_has_no_descendants(void)
 {
-    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_container_root.descendants, CliContainerRootCfg, .root = 4u,
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = 4u,
                                           .parents = s_tree, .count = 6u, .found = s_found, .capacity = 8u));
 }
 
 void test_children_come_after_their_parents(void)
 {
-    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_container_root.descendants, CliContainerRootCfg, .root = 9u,
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = 9u,
                                           .parents = s_tree, .count = 6u, .found = s_found, .capacity = 8u));
     TEST_ASSERT_EQUAL_UINT(6u, s_found[0]);
     TEST_ASSERT_EQUAL_UINT(7u, s_found[1]);
@@ -155,87 +155,87 @@ void test_children_come_after_their_parents(void)
 
 void test_a_process_is_under_each_process_above_it(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = 1u, .id = 4u,
+    TEST_ASSERT_TRUE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 4u,
                                 .parents = s_walk, .count = 7u));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = 4u, .id = 4u,
+    TEST_ASSERT_TRUE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 4u, .id = 4u,
                                 .parents = s_walk, .count = 7u));
 }
 
 void test_a_process_is_under_no_other(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = 5u, .id = 4u,
+    TEST_ASSERT_FALSE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 5u, .id = 4u,
                                  .parents = s_walk, .count = 7u));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = 1u, .id = 7u,
+    TEST_ASSERT_FALSE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 7u,
                                  .parents = s_walk, .count = 7u));
 }
 
 void test_a_process_listing_as_its_own_parent_ends_the_walk(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = 1u, .id = 8u,
+    TEST_ASSERT_FALSE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 8u,
                                  .parents = s_walk, .count = 7u));
 }
 
 void test_a_loop_of_reused_ids_ends_the_walk(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = 1u, .id = 2u,
+    TEST_ASSERT_FALSE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = 1u, .id = 2u,
                                  .parents = s_loop, .count = 2u));
 }
 
 void test_this_process_is_under_its_parent(void)
 {
     const unsigned int list_entries =
-        EMBED_CALL(cli_capacity_processes_internal.processes_list, CliCapacityProcessesCtx, .processes = s_list_result,
+        EMBED_CALL(capacity_processes_internal.processes_list, CapacityProcessesCtx, .processes = s_list_result,
                    .capacity_u32 = sizeof(s_list_result) / sizeof(s_list_result[0]));
-    const unsigned int own = cli_process_own();
+    const unsigned int own = process_own();
     unsigned int parent = 0u;
     for (unsigned int at = 0u; at < list_entries; at += 1u)
     {
         parent = (s_list_result[at].id == own) ? s_list_result[at].parent : parent;
     }
     TEST_ASSERT_NOT_EQUAL(0u, parent);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = parent, .id = own,
+    TEST_ASSERT_TRUE(EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = parent, .id = own,
                                 .parents = s_list_result, .count = list_entries));
 }
 
 void test_a_process_may_die_three_times_a_minute(void)
 {
-    const unsigned long long start = cli_clock_milliseconds();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
+    const unsigned long long start = clock_milliseconds();
+    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
                                 .restarts = &s_restarts, .at = start));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
+    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
                                 .restarts = &s_restarts, .at = start + 1000ULL));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
+    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
                                 .restarts = &s_restarts, .at = start + 2000ULL));
 }
 
 void test_a_fourth_death_within_a_minute_stops_restarts_and_is_counted(void)
 {
-    const unsigned long long start = cli_clock_milliseconds();
-    (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
+    const unsigned long long start = clock_milliseconds();
+    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start);
-    (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
+    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 1000ULL);
-    (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
+    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 2000ULL);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
+    TEST_ASSERT_FALSE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
                                  .restarts = &s_restarts, .at = start + 3000ULL));
-    TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(cli_container_at.restarts_count, CliContainerAtCfg,
+    TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(container_at.restarts_count, ContainerAtCfg,
                                           .restarts_read = &s_restarts, .at = start + 3000ULL));
 }
 
 void test_deaths_long_end_are_not_counted(void)
 {
-    const unsigned long long start = cli_clock_milliseconds();
-    (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
+    const unsigned long long start = clock_milliseconds();
+    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start);
-    (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
+    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 1000ULL);
-    (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
+    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 2000ULL);
-    (void)EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg, .restarts = &s_restarts,
+    (void)EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg, .restarts = &s_restarts,
                      .at = start + 3000ULL);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
+    TEST_ASSERT_TRUE(EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
                                 .restarts = &s_restarts, .at = start + 200000ULL));
-    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(cli_container_at.restarts_count, CliContainerAtCfg,
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(container_at.restarts_count, ContainerAtCfg,
                                           .restarts_read = &s_restarts, .at = start + 200000ULL));
 }

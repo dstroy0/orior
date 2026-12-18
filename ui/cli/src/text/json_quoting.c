@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_quoting.c: a line whose bytes go into a JSON string in another line as it fills. The call escapes them as
-// cli_json_quoted_lossy escapes them. A character that a piece ends inside of carries over to the next. Thus the call
-// quotes a text of any length into an answer with no capacity of its own
+// json_tree_json_quoted_lossy escapes them. A character that a piece ends inside of carries over to the next. Thus the
+// call quotes a text of any length into an answer with no capacity of its own
 #include "../../../../includes/json_tree/json_tree.h"
 
 typedef struct
@@ -33,7 +33,7 @@ EMBED_INLINE unsigned long long json_character_bytes(const JsonQuotingCtx *args)
 // where the line is full
 static int json_quoting_append(void *context, const char *bytes, size_t size)
 {
-    CliJsonQuoting *const quoting = (CliJsonQuoting *)context;
+    JsonQuoting *const quoting = (JsonQuoting *)context;
     const unsigned char *at = (const unsigned char *)bytes;
     unsigned long long left = size;
     if (quoting->count != 0u)
@@ -51,7 +51,7 @@ static int json_quoting_append(void *context, const char *bytes, size_t size)
         {
             return mmgr_line_ok(quoting->out);
         }
-        EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = quoting->out,
+        EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = quoting->out,
                    .text_bytes = quoting->pending, .length = quoting->count);
         quoting->count = 0u;
     }
@@ -65,7 +65,7 @@ static int json_quoting_append(void *context, const char *bytes, size_t size)
             break;
         }
     }
-    EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = quoting->out,
+    EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = quoting->out,
                .text_bytes = at, .length = whole);
     for (unsigned long long tail = whole; tail < left; tail += 1ULL)
     {
@@ -75,7 +75,7 @@ static int json_quoting_append(void *context, const char *bytes, size_t size)
     return mmgr_line_ok(quoting->out);
 }
 
-void cli_json_quoting_begin(const CliJsonTreeOutCfg *args)
+void json_tree_json_quoting_begin(const JsonTreeOutCfg *args)
 {
     VerbaLinea *out = args->out;
     VerbaLinea *line = args->line;
@@ -85,10 +85,10 @@ void cli_json_quoting_begin(const CliJsonTreeOutCfg *args)
     *line = (VerbaLinea){args->piece, args->piece_size, 0ULL, json_quoting_append, args->quoting, 0ULL};
 }
 
-void cli_json_quoting_end(const CliJsonTreeOutCfg *args)
+void json_tree_json_quoting_end(const JsonTreeOutCfg *args)
 {
     (void)mmgr_line_flush(args->line);
-    EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = args->quoting->out,
+    EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = args->quoting->out,
                .text_bytes = args->quoting->pending, .length = args->quoting->count);
     args->quoting->count = 0u;
     mmgr_line_ch(args->quoting->out, '"');

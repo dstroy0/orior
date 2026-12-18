@@ -13,7 +13,7 @@
 #ifndef WATCH_H
 #define WATCH_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 #include "files.h"
 
@@ -40,8 +40,8 @@ struct CliWatchCfg
 struct CliWatchBatchCfg
 {
     void *context;
-    const CliPicked *folders;
-    const CliPicked *files;
+    const Picked *folders;
+    const Picked *files;
     int git;
     int lost;
 };

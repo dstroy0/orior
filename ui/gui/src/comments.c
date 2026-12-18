@@ -7,7 +7,7 @@
 
 #include "../../cli/src/code/forge_comments.h"
 #include "../../cli/src/code/review_comments.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/commands.h"
 #include "../../../includes/messages/messages.h"
 #include "explorer.h"
@@ -26,7 +26,7 @@ static int comments_before(const CliComment *at, const CliComment *other)
     const embed_iword order = memor.cmp(
         &(MemoriaCfg){.src = at->path,
                       .other = other->path,
-                      .bytes = 1ULL + cellul.len(&(CatenaFinitaCfg){.src = at->path, .cap = CLI_PATH_MAX_LEN})});
+                      .bytes = 1ULL + cellul.len(&(CatenaFinitaCfg){.src = at->path, .cap = PATH_MAX_LEN})});
     if (order != 0)
     {
         return order < 0;
@@ -66,7 +66,7 @@ static unsigned int comments_rows_built(CommentsRow *rows)
         }
         placed[first] = 1;
         if ((last_path == NULL) ||
-            !cellul.eq(&(CatenaFinitaCfg){.src = last_path, .other = best.path, .cap = CLI_PATH_MAX_LEN}))
+            !cellul.eq(&(CatenaFinitaCfg){.src = last_path, .other = best.path, .cap = PATH_MAX_LEN}))
         {
             rows[made] = (CommentsRow){1, first};
             made += 1u;
@@ -123,7 +123,7 @@ static int comments_forge_at(unsigned int at, CliForgeComment *comment)
 static const char *comments_title(const GuiPaneCfg *args)
 {
     (void)args;
-    return cli_message("tool.review");
+    return command_line_message("tool.review");
 }
 
 // the tree's own rows, then a row for each comment of the pull request. The first count starts the read of them
@@ -145,11 +145,11 @@ static int comments_head(const GuiPaneCfg *args)
 // how to leave a comment, quiet in the head's row
 static void comments_head_draw(const GuiPaneCfg *args)
 {
-    const char *const said = cli_message("review-comments.no-comments");
+    const char *const said = command_line_message("review-comments.no-comments");
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_COMMENTS_HEAD_SIZE, .x_f32 = (float)(args->rect.x + pad), .text = said,
-                     .length = cellul.len(&(CatenaFinitaCfg){.src = said, .cap = CLI_ERR_MSG_MAX_LEN}),
+                     .length = cellul.len(&(CatenaFinitaCfg){.src = said, .cap = ERR_MSG_MAX_LEN}),
                      .color = args->palette->text_3, .clip = args->rect);
 }
 
@@ -162,7 +162,7 @@ static unsigned int comments_open_of(const char *path)
     {
         CliComment one;
         open += (cli_comments.at(&(CliCommentsCfg){.at = at, .comment_out = &one}) && !one.done &&
-                 cellul.eq(&(CatenaFinitaCfg){.src = one.path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+                 cellul.eq(&(CatenaFinitaCfg){.src = one.path, .other = path, .cap = PATH_MAX_LEN}))
                     ? 1u
                     : 0u;
     }
@@ -182,36 +182,36 @@ typedef struct
 EMBED_INLINE void comments_comment_draw(const CommentsDrawCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const GuiPalette *const palette = pane->palette;
-    const GuiRect rect = pane->rect;
+    const Palette *const palette = pane->palette;
+    const Rect rect = pane->rect;
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
     // the rows are fewer than an int counts
     const int pointed = pane->pane_read->pointed == (int)pane->row;
-    const GuiColor text_color = pointed ? palette->text : palette->text_2;
+    const Color text_color = pointed ? palette->text : palette->text_2;
     const int x = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = pane->raster, .palette = palette,
                              .frame = pane->frame, .rect = rect, .clip = pane->clip, .depth = 1u);
-    const float place_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = GUI_FACE_CODE,
+    const float place_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = FACE_CODE,
                                          .size = GUI_COMMENTS_PLACE_SIZE, .text = args->place, .length = args->length);
     const float place_x = (float)(rect.x + rect.width - pad) - place_width;
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_CODE,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_CODE,
                      .size = GUI_COMMENTS_PLACE_SIZE, .x_f32 = place_x, .text = args->place, .length = args->length,
                      .color = palette->text_3, .clip = rect);
     // the body's first line, as far as its end
     const unsigned long long body_length = cellul.len(&(CatenaFinitaCfg){.src = args->body, .cap = CLI_COMMENTS_DRAFT});
     const unsigned long long first_line =
         EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->body, .cap = body_length, .other = "\n");
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_HEAD,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_COMMENTS_TEXT_SIZE, .x_f32 = (float)x, .text = args->body, .length = first_line,
                      .color = args->done ? palette->text_3 : text_color,
-                     .clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                        .one = (GuiRect){rect.x, rect.y, (int)place_x - pad - rect.x, rect.height},
+                     .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                        .one = (Rect){rect.x, rect.y, (int)place_x - pad - rect.x, rect.height},
                                         .other = pane->clip));
 }
 
 // A comment of the pull request drawn, with its file and line at the right
 EMBED_INLINE void comments_forge_draw(const GuiPaneCfg *args, const CliForgeComment *comment)
 {
-    char place_text[CLI_PATH_MAX_LEN + 24u];
+    char place_text[PATH_MAX_LEN + 24u];
     VerbaLinea place = {place_text, sizeof(place_text), 0ULL};
     mmgr_line_put_n(&place, comment->path, comment->path_length);
     if (comment->line != 0ULL)
@@ -229,8 +229,8 @@ EMBED_INLINE void comments_forge_draw(const GuiPaneCfg *args, const CliForgeComm
 // has its file and its line at the right
 static void comments_row_draw(const GuiPaneCfg *args)
 {
-    const GuiPalette *const palette = args->palette;
-    const GuiRect rect = args->rect;
+    const Palette *const palette = args->palette;
+    const Rect rect = args->rect;
     static CliForgeComment s_forge;
     if (comments_forge_at(args->row, &s_forge))
     {
@@ -247,22 +247,22 @@ static void comments_row_draw(const GuiPaneCfg *args)
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     // the rows are fewer than an int counts
     const int pointed = args->pane_read->pointed == (int)args->row;
-    const GuiColor text_color = pointed ? palette->text : palette->text_2;
+    const Color text_color = pointed ? palette->text : palette->text_2;
     if (row.file)
     {
         const int pill_x =
             EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT, .clip = rect,
                        .count = comments_open_of(comment.path), .color = pointed ? palette->hover : palette->line);
         // the file's name is the last part of its path, and its folder the rest
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = comment.path, .cap = CLI_PATH_MAX_LEN});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = comment.path, .cap = PATH_MAX_LEN});
         unsigned long long name_at = length;
         while ((name_at > 0ULL) && (comment.path[name_at - 1ULL] != '/'))
         {
             name_at -= 1ULL;
         }
-        const GuiRect text_clip =
-            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                       .one = (GuiRect){rect.x, rect.y, pill_x - pad - rect.x, rect.height}, .other = args->clip);
+        const Rect text_clip =
+            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                       .one = (Rect){rect.x, rect.y, pill_x - pad - rect.x, rect.height}, .other = args->clip);
         (void)EMBED_CALL(gui_explorer_file.file_draw, GuiExplorerFileCfg, .pane = args, .x = rect.x + pad,
                          .name = comment.path + name_at, .length = length - name_at, .folder = comment.path,
                          .folder_length = (name_at > 0ULL) ? (name_at - 1ULL) : 0ULL, .color = text_color,
@@ -327,8 +327,8 @@ static int comments_menu(const GuiPaneCfg *args)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_menu_id, .src = comment.id, .cap = sizeof(s_menu_id)});
     }
-    cli_menus_own_begin();
-    return cli_menus_popup(&(CliMenusCfg){.word = "review", .item_args = s_menu_id});
+    menus_own_begin();
+    return menus_popup(&(MenusCfg){.word = "review", .item_args = s_menu_id});
 }
 
 // Return the text of the row `row` and put its byte count into `length_out`: a comment's body, or a file's path.

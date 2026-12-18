@@ -115,13 +115,13 @@ static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animat
     }
     unsigned long long *const spare =
         (marks > 1u)
-            ? g_platform_guard->temporary_buf_alloc((size_t)marks * sizeof(unsigned long long), g_cli_skeleton_owner)
+            ? g_platform_guard->temporary_buf_alloc((size_t)marks * sizeof(unsigned long long), g_skeleton_owner)
             : NULL;
     if (spare != NULL)
     {
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = editor->marks, .bytes = sizeof(unsigned long long),
                          .scratch = spare, .count = marks, .order = sheet_mark_order);
-        g_platform_guard->buf_release(spare, g_cli_skeleton_owner);
+        g_platform_guard->buf_release(spare, g_skeleton_owner);
     }
     editor->mark_count = ((marks > 1u) && (spare == NULL)) ? 0u : marks;
 }
@@ -140,9 +140,9 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     unsigned int places[CLI_SKELETON_EDITOR_EXPANDED];
     const unsigned int expansions = sheet_places_found(skeleton, places);
     Reddo2dDopesheetRow *const rows = g_platform_guard->temporary_buf_alloc(
-        (size_t)CLI_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_cli_skeleton_owner);
+        (size_t)CLI_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_skeleton_owner);
     Reddo2dDopesheetKey *const keys = g_platform_guard->temporary_buf_alloc(
-        (size_t)CLI_SKELETON_EDITOR_SHEET_KEYS * sizeof(Reddo2dDopesheetKey), g_cli_skeleton_owner);
+        (size_t)CLI_SKELETON_EDITOR_SHEET_KEYS * sizeof(Reddo2dDopesheetKey), g_skeleton_owner);
     unsigned int rows_count = 0u;
     unsigned int keys_count = 0u;
     if ((rows != NULL) && (keys != NULL))
@@ -151,21 +151,21 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                          .expanded = places, .expansions = expansions, .rows_out = rows,
                          .rows_room = CLI_SKELETON_EDITOR_SHEET_ROWS, .keys_out = keys,
                          .keys_room = CLI_SKELETON_EDITOR_SHEET_KEYS, .rows_count_out = &rows_count,
-                         .keys_count_out = &keys_count, .owner = g_cli_skeleton_owner);
+                         .keys_count_out = &keys_count, .owner = g_skeleton_owner);
         sheet_rows_put(skeleton, animation, rows, rows_count, keys, keys_count);
         sheet_marks_put(skeleton, animation);
     }
     if (keys != NULL)
     {
-        g_platform_guard->buf_release(keys, g_cli_skeleton_owner);
+        g_platform_guard->buf_release(keys, g_skeleton_owner);
     }
     if (rows != NULL)
     {
-        g_platform_guard->buf_release(rows, g_cli_skeleton_owner);
+        g_platform_guard->buf_release(rows, g_skeleton_owner);
     }
 }
 
-static void sheet_text_read(const CliEachTextLengthCfg *args)
+static void sheet_text_read(const EachTextLengthCfg *args)
 {
     (void)skeleton_editor_read(
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = sheet_rows_made, .context = NULL});
@@ -174,8 +174,8 @@ static void sheet_text_read(const CliEachTextLengthCfg *args)
 void skeleton_editor_sheet_read(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    CliDocumentMarks marks;
-    editor->serial = cli_document_marks(editor->key, &marks) ? marks.serial : 0ULL;
+    DocumentMarks marks;
+    editor->serial = document_marks(editor->key, &marks) ? marks.serial : 0ULL;
     editor->sheet_rows = 0u;
     editor->key_count = 0u;
     editor->mark_count = 0u;
@@ -184,7 +184,7 @@ void skeleton_editor_sheet_read(void)
     editor->graph_point_count = 0u;
     if (editor->span.frames != 0u)
     {
-        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = editor->key, .each = sheet_text_read,
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = sheet_text_read,
                          .context = NULL);
     }
     editor->sheet_first = (editor->sheet_first < editor->sheet_rows) ? editor->sheet_first : 0u;
@@ -193,8 +193,8 @@ void skeleton_editor_sheet_read(void)
 int skeleton_editor_sheet_followed(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    CliDocumentMarks marks;
-    if ((editor->span.frames == 0u) || !cli_document_marks(editor->key, &marks) || (marks.serial == editor->serial))
+    DocumentMarks marks;
+    if ((editor->span.frames == 0u) || !document_marks(editor->key, &marks) || (marks.serial == editor->serial))
     {
         return 0;
     }

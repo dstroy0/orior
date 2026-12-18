@@ -25,8 +25,8 @@ static char s_text[64];
 // the text of the file `name` under `root`, empty where it has none, in s_text
 static const char *file_text(const char *root, const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
     s_text[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
     return s_text;
@@ -37,16 +37,16 @@ static void settings_sent(char *base, char *there, char *between)
 {
     static char s_sent_out[1024];
     static char s_sent_err[1024];
-    char here[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char here[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("at_terminal_settings_sync", base);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "here", .joined = here);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "there", .joined = there);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "between", .joined = between);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "here", .joined = here);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "there", .joined = there);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "between", .joined = between);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = here));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = there));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = between));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = here, .relative = "user.css", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = here, .relative = "user.css", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "body { color: red; }\n", .size = 21ULL));
     VerbaLinea out = {s_sent_out, sizeof(s_sent_out), 0ULL};
@@ -78,22 +78,22 @@ void tearDown(void)
 
 void test_settings_sent_are_read_in(void)
 {
-    char base[CLI_PATH_MAX_LEN];
-    char there[CLI_PATH_MAX_LEN];
-    char between[CLI_PATH_MAX_LEN];
+    char base[PATH_MAX_LEN];
+    char there[PATH_MAX_LEN];
+    char between[PATH_MAX_LEN];
     settings_sent(base, there, between);
     TEST_ASSERT_TRUE(settings_read(there, between));
     TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "Imported 1 file", .cap = CLI_POOL_BYTES}));
+        cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "Imported 1 file", .cap = POOL_BYTES}));
     TEST_ASSERT_EQUAL_STRING("body { color: red; }\n", file_text(there, "user.css"));
 }
 
 void test_settings_read_again_change_nothing(void)
 {
-    char base[CLI_PATH_MAX_LEN];
-    char there[CLI_PATH_MAX_LEN];
-    char between[CLI_PATH_MAX_LEN];
-    char required[CLI_PATH_MAX_LEN + 64u];
+    char base[PATH_MAX_LEN];
+    char there[PATH_MAX_LEN];
+    char between[PATH_MAX_LEN];
+    char required[PATH_MAX_LEN + 64u];
     settings_sent(base, there, between);
     TEST_ASSERT_TRUE(settings_read(there, between));
     VerbaLinea line = {required, sizeof(required), 0ULL};
@@ -106,16 +106,16 @@ void test_settings_read_again_change_nothing(void)
 
 void test_settings_read_in_are_undone(void)
 {
-    char base[CLI_PATH_MAX_LEN];
-    char there[CLI_PATH_MAX_LEN];
-    char between[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char base[PATH_MAX_LEN];
+    char there[PATH_MAX_LEN];
+    char between[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char id[128] = "";
     settings_sent(base, there, between);
     TEST_ASSERT_TRUE(settings_read(there, between));
     static const char s_undo[] = "preferences sync undo ";
     const char *const undo = cellul.find(
-        &(CatenaFinitaCfg){.src = s_out, .cap = CLI_POOL_BYTES, .other = s_undo, .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = s_out, .cap = POOL_BYTES, .other = s_undo, .other_cap = POOL_BYTES});
     TEST_ASSERT_NOT_NULL(undo);
     const char *const named = undo + sizeof(s_undo) - 1u;
     for (unsigned int at = 0u; (at + 1u < sizeof(id)) && (named[at] > ' '); at += 1u)
@@ -126,6 +126,6 @@ void test_settings_read_in_are_undone(void)
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
     (void)EMBED_CALL(cli_at_terminal.undo, CliAtTerminalCfg, .home = there, .id = id, .out = &out, .err_msg = &err_msg);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = there, .relative = "user.css", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = there, .relative = "user.css", .joined = path);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
 }

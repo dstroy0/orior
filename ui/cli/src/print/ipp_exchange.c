@@ -7,7 +7,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "ipp.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max bytes of a printer's answer, its HTTP head and its body together. Also the bytes that the call writes an
 // answer and an encoded request in, and the capacity made for each read of the answer
@@ -31,7 +31,7 @@ typedef struct
     const unsigned char *from_bytes;
     const unsigned char *to_bytes;
     unsigned long long *size_pointer;
-    const CliSocket *socket;
+    const Socket *socket;
     const char *host;
     unsigned int port_value;
     const char *path;
@@ -49,8 +49,8 @@ typedef struct
 // the text `prefix` begins `text` with, where it does: what follows it, else NULL
 EMBED_INLINE const char *cli_after(const IppExchangeCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->prefix, .cap = CLI_POOL_BYTES});
-    return EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->text, .other_pointer = args->prefix,
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->prefix, .cap = POOL_BYTES});
+    return EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->text, .other_pointer = args->prefix,
                       .size = length)
                ? (args->text + length)
                : NULL;
@@ -86,7 +86,7 @@ EMBED_INLINE int cli_port(const IppExchangeCtx *args)
 // why an address with a host or a path past its room goes unread
 EMBED_INLINE void cli_address_long(const IppExchangeCtx *args)
 {
-    cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.address-too-long",
+    command_line_message_put(&(MessageCfg){.id = "ipp-exchange.address-too-long",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"uri"},
                                      .values = (const char *const[]){args->uri},
@@ -99,7 +99,7 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     const char *rest = EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "ipp://");
     if ((rest == NULL) && (EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "ipps://") != NULL))
     {
-        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.takes-only-encrypted-ipp",
+        command_line_message_put(&(MessageCfg){.id = "ipp-exchange.takes-only-encrypted-ipp",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"uri"},
                                          .values = (const char *const[]){args->uri},
@@ -109,34 +109,34 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     rest = (rest != NULL) ? rest : EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "http://");
     if (rest == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.not-ipp-address",
+        command_line_message_put(&(MessageCfg){.id = "ipp-exchange.not-ipp-address",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"uri"},
                                          .values = (const char *const[]){args->uri},
                                          .count = 1u});
         return 0;
     }
-    const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '/'});
+    const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '/'});
     const char *const end =
-        (slash != NULL) ? slash : (rest + cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES}));
+        (slash != NULL) ? slash : (rest + cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}));
     // a path that fills its room has no end within it, and the copy would pass it
-    if ((slash != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = slash, .cap = CLI_PATH_MAX_LEN}) == CLI_PATH_MAX_LEN))
+    if ((slash != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = slash, .cap = PATH_MAX_LEN}) == PATH_MAX_LEN))
     {
         EMBED_CALL(cli_address_long, IppExchangeCtx, .uri = args->uri, .err_msg = args->err_msg);
         return 0;
     }
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = args->path, .src = (slash != NULL) ? slash : "/", .cap = CLI_PATH_MAX_LEN});
-    VerbaLinea named = {args->host, CLI_PATH_MAX_LEN, 0ULL};
+        &(CatenaFinitaCfg){.dst = args->path, .src = (slash != NULL) ? slash : "/", .cap = PATH_MAX_LEN});
+    VerbaLinea named = {args->host, PATH_MAX_LEN, 0ULL};
     *port = 631u;
     if (rest[0] == '[')
     {
         const char *close = rest + 1;
-        close += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = close, .at = 0ULL,
+        close += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = close, .at = 0ULL,
                             .size = (unsigned long long)(end - close), .set = "]");
         if (close == end)
         {
-            cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.address-does-not-close",
+            command_line_message_put(&(MessageCfg){.id = "ipp-exchange.address-does-not-close",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"uri"},
                                              .values = (const char *const[]){args->uri},
@@ -171,7 +171,7 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     }
     if ((colon != NULL) && !EMBED_CALL(cli_port, IppExchangeCtx, .from = colon + 1, .to = end, .port = port))
     {
-        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.no-port",
+        command_line_message_put(&(MessageCfg){.id = "ipp-exchange.no-port",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"uri"},
                                          .values = (const char *const[]){args->uri},
@@ -182,9 +182,9 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
 }
 
 // whether `length` bytes at `text` are `word` in ASCII's either case
-EMBED_INLINE int cli_same(const IppExchangeCtx *args)
+EMBED_INLINE int executables_same(const IppExchangeCtx *args)
 {
-    return EMBED_CALL(cli_text_size_one.same_folded, CliTextSizeOneCfg, .size = args->length, .one = args->text,
+    return EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .size = args->length, .one = args->text,
                       .other_pointer = args->word_text);
 }
 
@@ -196,10 +196,10 @@ EMBED_INLINE unsigned long long cli_line(const IppExchangeCtx *args)
     unsigned long long at = args->at;
     unsigned long long *stop = args->stop;
     unsigned long long end = at;
-    end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)args->bytes,
+    end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)args->bytes,
                      .at = end, .size = size, .set = "\n");
     *stop = end;
-    *stop = (at + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+    *stop = (at + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                              .text = (const char *)(args->bytes + at), .at = *stop - at, .set = "\r \t"));
     return (end < size) ? (end + 1ULL) : size;
 }
@@ -210,7 +210,7 @@ EMBED_INLINE int cli_chunk_size(const IppExchangeCtx *args)
     unsigned long long *size = args->size_pointer;
     unsigned long long value = 0ULL;
     const unsigned char *at = args->from_bytes;
-    at += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = (const char *)at, .at = 0ULL,
+    at += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = (const char *)at, .at = 0ULL,
                      .size = (unsigned long long)(args->to_bytes - at), .set = " \t");
     const unsigned char *const digits = at;
     for (; (at < args->to_bytes) && (at[0] != ';') && (at[0] != ' '); at += 1)
@@ -248,7 +248,7 @@ EMBED_INLINE int cli_send(const IppExchangeCtx *args)
 {
     unsigned long long size = args->size;
     PlatformText body;
-    platform_text_begun(&body, CLI_IPP_REQUEST_CAPACITY, platform_place_g_cli_print_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&body, CLI_IPP_REQUEST_CAPACITY, platform_place_g_print_owner, PLATFORM_TIER_TEMPORARY);
     if (body.cell == NULL)
     {
         return 0;
@@ -261,12 +261,12 @@ EMBED_INLINE int cli_send(const IppExchangeCtx *args)
         return 0;
     }
     const unsigned long long body_size = platform_text_size(&body);
-    char head[CLI_PATH_MAX_LEN * 3u];
+    char head[PATH_MAX_LEN * 3u];
     VerbaLinea line = {head, sizeof(head), 0ULL};
     mmgr_line_put(&line, "POST ");
     mmgr_line_put(&line, args->path);
     mmgr_line_put(&line, " HTTP/1.1\r\nHost: ");
-    const int bracketed = cellul.chr(&(CatenaFinitaCfg){.src = args->host, .cap = CLI_POOL_BYTES, .byte = ':'}) != NULL;
+    const int bracketed = cellul.chr(&(CatenaFinitaCfg){.src = args->host, .cap = POOL_BYTES, .byte = ':'}) != NULL;
     mmgr_line_put(&line, bracketed ? "[" : "");
     mmgr_line_put(&line, args->host);
     mmgr_line_put(&line, bracketed ? "]:" : ":");
@@ -274,14 +274,14 @@ EMBED_INLINE int cli_send(const IppExchangeCtx *args)
     mmgr_line_put(&line, "\r\nContent-Type: application/ipp\r\nContent-Length: ");
     mmgr_line_decimal(&line, body_size + size, 1u);
     mmgr_line_put(&line, "\r\nConnection: close\r\nUser-Agent: orior\r\n\r\n");
-    // The host and the path each hold CLI_PATH_MAX_LEN bytes at most, and the head holds three times that. Thus the
+    // The host and the path each hold PATH_MAX_LEN bytes at most, and the head holds three times that. Thus the
     // head always fits
     const int sent = mmgr_line_ok(&line) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                     EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = args->socket,
+                     EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket,
                                 .bytes = head, .size = line.at) &&
-                     EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = args->socket,
+                     EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket,
                                 .bytes = body.cell, .size = body_size) &&
-                     ((size == 0ULL) || EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx,
+                     ((size == 0ULL) || EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx,
                                                    .sock = args->socket, .bytes = args->document, .size = size));
     platform_text_ended(&body);
     return sent;
@@ -298,7 +298,7 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
         const unsigned long long reserved = args->has_length ? args->length : (args->read - at);
         if ((at + reserved) > args->read)
         {
-            mmgr_line_put(args->err_msg, cli_message("ipp.printer-response-ends-too"));
+            mmgr_line_put(args->err_msg, command_line_message("ipp.printer-response-ends-too"));
             return 0;
         }
         *size = reserved;
@@ -315,7 +315,7 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
         if (!EMBED_CALL(cli_chunk_size, IppExchangeCtx, .from_bytes = args->answer_bytes + at,
                         .to_bytes = args->answer_bytes + stop, .size_pointer = &chunk))
         {
-            cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.sent-chunk-impero-cannot",
+            command_line_message_put(&(MessageCfg){.id = "ipp-exchange.sent-chunk-impero-cannot",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"host"},
                                              .values = (const char *const[]){args->host},
@@ -328,7 +328,7 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
         }
         if ((next + chunk) > args->read)
         {
-            mmgr_line_put(args->err_msg, cli_message("ipp.printer-response-ends-too"));
+            mmgr_line_put(args->err_msg, command_line_message("ipp.printer-response-ends-too"));
             return 0;
         }
         // a chunk's bytes follow its size's line: where they go is at or below where they are
@@ -347,26 +347,26 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     const char *uri = args->uri;
     unsigned long long size = args->size;
     VerbaLinea *err_msg = args->err_msg;
-    char host[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char host[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int port = 631u;
     if (!EMBED_CALL(cli_ipp_err_msg.address, CliIppErrMsgCfg, .uri = uri, .host = host, .port = &port, .path = path,
                     .err_msg = err_msg))
     {
         return 0;
     }
-    CliSocket socket = {0ULL};
-    if (!EMBED_CALL(cli_err_msg_internal.socket_connect, CliErrMsgCtx, .sock_out = &socket, .host = host, .port = port,
+    Socket socket = {0ULL};
+    if (!EMBED_CALL(err_msg_internal.socket_connect, ErrMsgCtx, .sock_out = &socket, .host = host, .port = port,
                     .err_msg = err_msg))
     {
         return 0;
     }
-    EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &socket, .milliseconds = 30000u);
+    EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &socket, .milliseconds = 30000u);
     if (!EMBED_CALL(cli_send, IppExchangeCtx, .socket = &socket, .host = host, .port_value = port, .path = path,
                     .request = args->request, .document = args->document, .size = size))
     {
-        EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &socket);
-        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.job-did-not-go",
+        EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &socket);
+        command_line_message_put(&(MessageCfg){.id = "ipp-exchange.job-did-not-go",
                                          .out = err_msg,
                                          .names = (const char *const[]){"host"},
                                          .values = (const char *const[]){host},
@@ -374,23 +374,23 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
         return 0;
     }
     unsigned long long read = 0ULL;
-    char *const answer_cell = g_platform_guard->temporary_buf_alloc(CLI_IPP_ANSWER, g_cli_print_owner);
+    char *const answer_cell = g_platform_guard->temporary_buf_alloc(CLI_IPP_ANSWER, g_print_owner);
     int read_state = answer_cell != NULL;
     while (read_state && (read < CLI_IPP_ANSWER))
     {
-        const long long got = EMBED_CALL(cli_capacity_internal.socket_some, CliCapacityCtx, .sock = &socket,
+        const long long got = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &socket,
                                          .bytes_out = answer_cell + read, .capacity = CLI_IPP_ANSWER - read);
         read_state = got > 0LL;
         // a count read is below the capacity requested
         read += read_state ? (unsigned long long)got : 0ULL;
     }
-    EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &socket);
+    EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &socket);
     // Explicit cast reads the read answer as bytes. The entry holds the cell and gives it back
     unsigned char *const answer = (unsigned char *)answer_cell;
     *args->answer_out = answer;
     if (answer == NULL)
     {
-        mmgr_line_put(err_msg, cli_message("ipp-exchange.not-enough-memory-response"));
+        mmgr_line_put(err_msg, command_line_message("ipp-exchange.not-enough-memory-response"));
         return 0;
     }
     unsigned long long stop = 0ULL;
@@ -398,19 +398,19 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
         EMBED_CALL(cli_line, IppExchangeCtx, .bytes = answer, .size = read, .at = 0ULL, .stop = &stop);
     // the status line's second word, the code
     unsigned long long word_text = 0ULL;
-    word_text = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)answer,
+    word_text = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)answer,
                            .at = word_text, .size = stop, .set = " ");
-    word_text = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = (const char *)answer,
+    word_text = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = (const char *)answer,
                            .at = word_text, .size = stop, .set = " ");
     unsigned long long code = 0ULL;
     unsigned long long digits = 0ULL;
     unsigned long long end = word_text;
-    code = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = (const char *)answer, .at = word_text,
+    code = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = (const char *)answer, .at = word_text,
                       .size = stop, .end = &end);
     digits = ((end - word_text) <= 5ULL) ? (end - word_text) : 0ULL;
     if ((digits == 0ULL) || (((word_text + digits) < stop) && (answer[word_text + digits] != ' ')))
     {
-        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.did-not-answer-printer",
+        command_line_message_put(&(MessageCfg){.id = "ipp-exchange.did-not-answer-printer",
                                          .out = err_msg,
                                          .names = (const char *const[]){"host"},
                                          .values = (const char *const[]){host},
@@ -431,17 +431,17 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
             break;
         }
         unsigned long long colon = line_start;
-        colon = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)answer,
+        colon = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)answer,
                            .at = colon, .size = stop, .set = ":");
         unsigned long long key_end = colon;
-        key_end = (line_start + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+        key_end = (line_start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                            .text = (const char *)(answer + line_start), .at = key_end - line_start,
                                            .set = " "));
         unsigned long long value = colon + 1ULL;
-        value = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = (const char *)answer,
+        value = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = (const char *)answer,
                            .at = value, .size = stop, .set = " ");
         const char *const key = (const char *)(answer + line_start);
-        if ((colon < stop) && EMBED_CALL(cli_same, IppExchangeCtx, .text = key, .length = key_end - line_start,
+        if ((colon < stop) && EMBED_CALL(executables_same, IppExchangeCtx, .text = key, .length = key_end - line_start,
                                          .word_text = "content-length"))
         {
             length = 0ULL;
@@ -455,17 +455,17 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
             }
         }
         else if ((colon < stop) &&
-                 EMBED_CALL(cli_same, IppExchangeCtx, .text = key, .length = key_end - line_start,
+                 EMBED_CALL(executables_same, IppExchangeCtx, .text = key, .length = key_end - line_start,
                             .word_text = "transfer-encoding") &&
-                 EMBED_CALL(cli_same, IppExchangeCtx, .text = (const char *)(answer + value), .length = stop - value,
-                            .word_text = "chunked"))
+                 EMBED_CALL(executables_same, IppExchangeCtx, .text = (const char *)(answer + value),
+                            .length = stop - value, .word_text = "chunked"))
         {
             chunked = 1;
         }
     }
     if (code == 401ULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.requires-user-name-accepts",
+        command_line_message_put(&(MessageCfg){.id = "ipp-exchange.requires-user-name-accepts",
                                          .out = err_msg,
                                          .names = (const char *const[]){"host"},
                                          .values = (const char *const[]){host},
@@ -474,7 +474,7 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     }
     if (code != 200ULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.answered-http",
+        command_line_message_put(&(MessageCfg){.id = "ipp-exchange.answered-http",
                                          .out = err_msg,
                                          .names = (const char *const[]){"host"},
                                          .values = (const char *const[]){host},
@@ -503,6 +503,6 @@ int cli_ipp_exchange(const CliIppSizeCfg *args)
     // back
     args->answer->data = NULL;
     args->answer->data_length = 0ULL;
-    g_platform_guard->buf_release(answer, g_cli_print_owner);
+    g_platform_guard->buf_release(answer, g_print_owner);
     return done;
 }

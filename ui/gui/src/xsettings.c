@@ -5,7 +5,7 @@
 // each setting is its type, its name padded to four bytes, a serial and its value
 #include "../../../includes/xsettings/xsettings.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 
 // a setting's types; the head's bytes, and the settings asked for
 #define XSETTINGS_INTEGER 0u
@@ -19,7 +19,7 @@ typedef struct
 {
     const unsigned char *at;
     int high_first;
-    const GuiXsettingsCfg *list;
+    const XsettingsCfg *list;
     const char *name;
     unsigned long long name_size;
     unsigned int type;
@@ -91,7 +91,7 @@ static int xsettings_found(const XsettingsCtx *args)
     return 0;
 }
 
-int gui_xsettings_animations(const GuiXsettingsCfg *args)
+int xsettings_animations(const XsettingsCfg *args)
 {
     unsigned long long value_at = 0ULL;
     if (!EMBED_CALL(xsettings_found, XsettingsCtx, .list = args, .name = s_animations,
@@ -104,7 +104,7 @@ int gui_xsettings_animations(const GuiXsettingsCfg *args)
     return 1;
 }
 
-int gui_xsettings_theme_dark(const GuiXsettingsCfg *args)
+int xsettings_theme_dark(const XsettingsCfg *args)
 {
     unsigned long long value_at = 0ULL;
     if (!EMBED_CALL(xsettings_found, XsettingsCtx, .list = args, .name = s_theme_name,

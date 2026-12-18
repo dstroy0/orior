@@ -21,15 +21,15 @@ typedef struct
     unsigned int count;
 } QueryNamesWalk;
 
-static void query_names_walk(const CliEachNameIsFolderCfg *args)
+static void query_names_walk(const EachNameIsFolderCfg *args)
 {
     QueryNamesWalk *const walk = (QueryNamesWalk *)args->context;
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
-    const size_t type = cellul.len(&(CatenaFinitaCfg){.src = walk->types[0], .cap = CLI_POOL_BYTES});
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    const size_t type = cellul.len(&(CatenaFinitaCfg){.src = walk->types[0], .cap = POOL_BYTES});
     if (args->is_folder || (walk->count >= QUERY_NAMES_MAX) || (length <= (type + 1u)) ||
         (args->name[length - type - 1u] != '.') ||
         (!cellul.eq(
-            &(CatenaFinitaCfg){.src = args->name + length - type, .other = walk->types[0], .cap = CLI_POOL_BYTES})) ||
+            &(CatenaFinitaCfg){.src = args->name + length - type, .other = walk->types[0], .cap = POOL_BYTES})) ||
         ((length - type - 1u) >= QUERY_NAME_MAX_LEN))
     {
         return;
@@ -54,7 +54,7 @@ static void query_names_walk(const CliEachNameIsFolderCfg *args)
         }
     }
     unsigned int at = walk->count;
-    while ((at > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = walk->names[at - 1u],
+    while ((at > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = walk->names[at - 1u],
                                     .other_pointer = stem) > 0))
     {
         memor.cpy(&(MemoriaCfg){.dst = walk->names[at], .src = walk->names[at - 1u], .bytes = QUERY_NAME_MAX_LEN});
@@ -293,7 +293,7 @@ int query_loop_run(const QueryLoopsContextErrMsgNameCfg *args)
                      {"retention", query_retention_run}, {"sweep", query_sweep_run}};
     for (unsigned int at = 0u; at < 11u; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = s_loops[at].name, .other = name, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = s_loops[at].name, .other = name, .cap = POOL_BYTES}))
         {
             return EMBED_CALL(s_loops[at].loop, QueryLoopCfg, .context = context, .words = words, .count = count,
                               .err_msg = args->err_msg);

@@ -11,13 +11,13 @@
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "requests_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A connection: its socket, its TLS session where it is https, and the work state that the call reads its bytes into
 typedef struct
 {
-    CliSocket socket;
-    CliTls *tls;
+    Socket socket;
+    Tls *tls;
     CliRequestsWorkState *work_state;
 } HttpConnection;
 // how long a connection may take to open, and an answer to come, in milliseconds
@@ -56,13 +56,13 @@ EMBED_INLINE double http_millis(const RequestsHttpCtx *args)
 // the message `id` into `err_msg`, with the `length` bytes of `text` as a JSON string for its value `name`
 EMBED_INLINE void http_quoted_err(const RequestsHttpCtx *args)
 {
-    char quoted[CLI_ERR_MSG_MAX_LEN];
+    char quoted[ERR_MSG_MAX_LEN];
     VerbaLinea quoted_line = {quoted, sizeof(quoted), 0ULL};
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &quoted_line,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &quoted_line,
                .text_bytes = args->text, .length = args->length);
     const char *const value = (mmgr_line_finish(&quoted_line) != 0ULL) ? quoted : "";
-    cli_message_put(
-        &(CliMessageCfg){.id = args->id, .out = args->err_msg, .names = &args->name, .values = &value, .count = 1u});
+    command_line_message_put(
+        &(MessageCfg){.id = args->id, .out = args->err_msg, .names = &args->name, .values = &value, .count = 1u});
 }
 
 // more read from the connection after what the work state holds: 1 where some came, 0 at its end, -1 with why given
@@ -80,19 +80,19 @@ EMBED_INLINE int http_fill(const RequestsHttpCtx *args)
     }
     const long long read =
         (args->connection->tls != NULL)
-            ? EMBED_CALL(cli_tls_out.read, CliTlsOutCfg, .tls = args->connection->tls,
+            ? EMBED_CALL(tls_out.read, TlsOutCfg, .tls = args->connection->tls,
                          .out = work_state->read_state + work_state->end, .capacity = CLI_REQUESTS_CHUNK,
                          .err_msg = err_msg)
-            : EMBED_CALL(cli_capacity_internal.socket_some, CliCapacityCtx, .sock = &args->connection->socket,
+            : EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &args->connection->socket,
                          .bytes_out = work_state->read_state + work_state->end, .capacity = CLI_REQUESTS_CHUNK);
-    if (read == CLI_SOCKET_WAITED)
+    if (read == SOCKET_WAITED)
     {
-        mmgr_line_put(err_msg, cli_message("requests-http.no-answer-within"));
+        mmgr_line_put(err_msg, command_line_message("requests-http.no-answer-within"));
         return -1;
     }
-    if ((read == CLI_SOCKET_FAILED) && (args->connection->tls == NULL))
+    if ((read == SOCKET_FAILED) && (args->connection->tls == NULL))
     {
-        mmgr_line_put(err_msg, cli_message("requests-http.read-failed"));
+        mmgr_line_put(err_msg, command_line_message("requests-http.read-failed"));
     }
     if (read < 0)
     {
@@ -113,7 +113,7 @@ EMBED_INLINE int http_line(const RequestsHttpCtx *args)
     unsigned long long looked = work_state->start;
     for (;;)
     {
-        const unsigned long long ended = EMBED_CALL(cli_text_at_size_first.to_pair, CliTextAtSizeFirstCfg,
+        const unsigned long long ended = EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg,
                                                     .text = (const char *)work_state->read_state, .at = looked,
                                                     .size = work_state->end, .first = '\r', .second = '\n');
         looked =
@@ -131,7 +131,7 @@ EMBED_INLINE int http_line(const RequestsHttpCtx *args)
         {
             if (filled == 0)
             {
-                mmgr_line_put(args->err_msg, cli_message("requests-http.ended-in-headers"));
+                mmgr_line_put(args->err_msg, command_line_message("requests-http.ended-in-headers"));
             }
             return 0;
         }
@@ -148,7 +148,7 @@ EMBED_INLINE int http_put(const RequestsHttpCtx *args)
                     args->put);
     if (!mmgr_line_ok(&args->work_state->raw))
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-http.body-not-stored"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-http.body-not-stored"));
         return 0;
     }
     *size += args->put;
@@ -169,7 +169,7 @@ EMBED_INLINE int http_exactly(const RequestsHttpCtx *args)
         {
             if (filled == 0)
             {
-                mmgr_line_put(args->err_msg, cli_message("requests-http.ended-before-length"));
+                mmgr_line_put(args->err_msg, command_line_message("requests-http.ended-before-length"));
             }
             return 0;
         }
@@ -285,7 +285,7 @@ EMBED_INLINE int http_head(const RequestsHttpCtx *args)
             return 0;
         }
         answer->times.wait =
-            EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = cli_clock_microseconds() - args->step);
+            EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = clock_microseconds() - args->step);
         const char *const text = (const char *)read_state + line;
         const char *const space = memor.chr(&(MemoriaCfg){.src = text, .val = ' ', .bytes = (embed_word)length});
         const unsigned long long version = (space != NULL) ? (unsigned long long)(space - text) : length;
@@ -331,7 +331,7 @@ EMBED_INLINE int http_head(const RequestsHttpCtx *args)
         }
         if (!read_ok)
         {
-            mmgr_line_put(args->err_msg, cli_message("requests-http.head-too-large"));
+            mmgr_line_put(args->err_msg, command_line_message("requests-http.head-too-large"));
             return 0;
         }
     } while ((answer->status >= 100u) && (answer->status < 200u) && (answer->status != 101u));
@@ -343,10 +343,10 @@ EMBED_INLINE int http_write(const RequestsHttpCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;
     const CliRequestsWorkState *const work_state = args->connection->work_state;
-    char *const head_cell = g_platform_guard->temporary_buf_alloc(CLI_REQUESTS_HEAD_CAPACITY, g_cli_requests_owner);
+    char *const head_cell = g_platform_guard->temporary_buf_alloc(CLI_REQUESTS_HEAD_CAPACITY, g_requests_owner);
     if (head_cell == NULL)
     {
-        mmgr_line_put(err_msg, cli_message("requests-http.head-not-stored"));
+        mmgr_line_put(err_msg, command_line_message("requests-http.head-not-stored"));
         return 0;
     }
     VerbaLinea head = mmgr_line_over(head_cell, CLI_REQUESTS_HEAD_CAPACITY);
@@ -355,22 +355,22 @@ EMBED_INLINE int http_write(const RequestsHttpCtx *args)
     int written = mmgr_line_ok(&head);
     if (!written)
     {
-        mmgr_line_put(err_msg, cli_message("requests-http.request-larger-than-impero"));
+        mmgr_line_put(err_msg, command_line_message("requests-http.request-larger-than-impero"));
     }
     else if (args->connection->tls != NULL)
     {
-        written = EMBED_CALL(cli_tls_data.written, CliTlsDataCfg, .tls = args->connection->tls, .data = head.out,
+        written = EMBED_CALL(tls_data.written, TlsDataCfg, .tls = args->connection->tls, .data = head.out,
                              .size = head.at, .err_msg = err_msg) &&
-                  EMBED_CALL(cli_tls_data.written, CliTlsDataCfg, .tls = args->connection->tls,
+                  EMBED_CALL(tls_data.written, TlsDataCfg, .tls = args->connection->tls,
                              .data = work_state->hop.body, .size = work_state->hop.body_size, .err_msg = err_msg);
     }
-    else if (!EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->connection->socket,
+    else if (!EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->connection->socket,
                          .bytes = head.out, .size = head.at) ||
-             !EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->connection->socket,
+             !EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->connection->socket,
                          .bytes = work_state->hop.body, .size = work_state->hop.body_size))
     {
         const char *const value = args->host;
-        cli_message_put(&(CliMessageCfg){.id = "requests-http.not-sent",
+        command_line_message_put(&(MessageCfg){.id = "requests-http.not-sent",
                                          .out = err_msg,
                                          .names = (const char *const[]){"host"},
                                          .values = &value,
@@ -379,7 +379,7 @@ EMBED_INLINE int http_write(const RequestsHttpCtx *args)
     }
     // the headers of a request can carry a secret, and the pool leaves a cell as it is
     mmgr_buf_zero(head.out, head.at);
-    g_platform_guard->buf_release(head_cell, g_cli_requests_owner);
+    g_platform_guard->buf_release(head_cell, g_requests_owner);
     return written;
 }
 
@@ -435,7 +435,7 @@ EMBED_INLINE int http_body(const RequestsHttpCtx *args)
 
 int cli_requests_once(const CliRequestsErrMsgWorkStateCtx *args)
 {
-    const unsigned long long began = cli_clock_microseconds();
+    const unsigned long long began = clock_microseconds();
     CliRequestsWorkState *const work_state = args->work_state;
     const CliRequestsSent *const hop = &work_state->hop;
     CliRequestsAnswer *const answer = &work_state->answer;
@@ -447,13 +447,13 @@ int cli_requests_once(const CliRequestsErrMsgWorkStateCtx *args)
     char purpose[CLI_REQUESTS_NAME + 64u];
     VerbaLinea purpose_line = {purpose, sizeof(purpose), 0ULL};
     const char *const method = hop->method;
-    cli_message_put(&(CliMessageCfg){.id = "requests-http.method-request",
+    command_line_message_put(&(MessageCfg){.id = "requests-http.method-request",
                                      .out = &purpose_line,
                                      .names = (const char *const[]){"method"},
                                      .values = &method,
                                      .count = 1u});
     (void)mmgr_line_finish(&purpose_line);
-    if (!taken || !EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = hop->url, .purpose = purpose,
+    if (!taken || !EMBED_CALL(net_address.reach, NetAddressCfg, .address = hop->url, .purpose = purpose,
                               .err_msg = args->err_msg))
     {
         return 0;
@@ -471,8 +471,8 @@ int cli_requests_once(const CliRequestsErrMsgWorkStateCtx *args)
     work_state->end = 0ULL;
     HttpConnection connection = {{0ULL}, NULL, work_state};
     unsigned long long resolved = 0ULL;
-    unsigned long long step = cli_clock_microseconds();
-    if (!EMBED_CALL(cli_err_msg_internal.socket_connected_time, CliErrMsgCtx, .sock_out = &connection.socket,
+    unsigned long long step = clock_microseconds();
+    if (!EMBED_CALL(err_msg_internal.socket_connected_time, ErrMsgCtx, .sock_out = &connection.socket,
                     .host = host, .port = work_state->address.port, .milliseconds = CLI_REQUESTS_CONNECTING,
                     .resolved = &resolved, .err_msg = args->err_msg))
     {
@@ -480,40 +480,40 @@ int cli_requests_once(const CliRequestsErrMsgWorkStateCtx *args)
     }
     answer->times.resolve = EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = resolved);
     answer->times.connect =
-        EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = cli_clock_microseconds() - step - resolved);
-    EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &connection.socket,
+        EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = clock_microseconds() - step - resolved);
+    EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &connection.socket,
                .milliseconds = CLI_REQUESTS_ANSWERING);
-    EMBED_CALL(cli_sock_internal.socket_write_wait, CliSockCtx, .sock = &connection.socket,
+    EMBED_CALL(sock_internal.socket_write_wait, SockCtx, .sock = &connection.socket,
                .milliseconds = CLI_REQUESTS_ANSWERING);
-    step = cli_clock_microseconds();
-    connection.tls = secure ? EMBED_CALL(cli_tls_table.connect, CliTlsCfg, .socket = &connection.socket, .host = host,
+    step = clock_microseconds();
+    connection.tls = secure ? EMBED_CALL(tls_table.connect, TlsCfg, .socket = &connection.socket, .host = host,
                                          .verify = args->verify, .err_msg = args->err_msg)
                             : NULL;
     int done = !secure || (connection.tls != NULL);
     answer->times.tls =
-        secure ? EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = cli_clock_microseconds() - step) : 0.0;
-    step = cli_clock_microseconds();
+        secure ? EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = clock_microseconds() - step) : 0.0;
+    step = clock_microseconds();
     done = done &&
            EMBED_CALL(http_write, RequestsHttpCtx, .connection = &connection, .host = host, .err_msg = args->err_msg) &&
            EMBED_CALL(http_head, RequestsHttpCtx, .connection = &connection, .step = step, .err_msg = args->err_msg);
-    step = cli_clock_microseconds();
+    step = clock_microseconds();
     unsigned long long size = 0ULL;
     done = done &&
            EMBED_CALL(http_body, RequestsHttpCtx, .connection = &connection, .size = &size, .err_msg = args->err_msg);
-    answer->times.read = EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = cli_clock_microseconds() - step);
+    answer->times.read = EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = clock_microseconds() - step);
     if (connection.tls != NULL)
     {
-        EMBED_CALL(cli_tls_out.close, CliTlsOutCfg, .tls = connection.tls);
+        EMBED_CALL(tls_out.close, TlsOutCfg, .tls = connection.tls);
     }
-    EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &connection.socket);
+    EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &connection.socket);
     if (!done || (!answer->cut && !EMBED_CALL(cli_requests_size_err_msg_internal.decode, CliRequestsSizeErrMsgCtx,
                                               .work_state = work_state, .size = size, .err_msg = args->err_msg)))
     {
         return 0;
     }
     answer->binary = !EMBED_CALL(cli_requests_name_answer_internal.is_text, CliRequestsNameAnswerCtx, .answer = answer);
-    answer->times.total = EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = cli_clock_microseconds() - began);
-    answer->at = cli_wall_milliseconds();
+    answer->times.total = EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = clock_microseconds() - began);
+    answer->at = wall_milliseconds();
     memor.cpy(&(MemoriaCfg){.dst = answer->url, .src = hop->url, .bytes = sizeof(answer->url)});
     return 1;
 }

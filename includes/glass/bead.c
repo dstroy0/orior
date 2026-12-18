@@ -19,7 +19,7 @@
 #include "../arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 
-_Static_assert((int)GUI_BEAD_SHAPE_POWER == 3, "bead_distance: the outline's power is not the cube that it takes");
+_Static_assert((int)BEAD_SHAPE_POWER == 3, "bead_distance: the outline's power is not the cube that it takes");
 
 // The most pixels that an offset reaches. In eighths it is no more than a signed byte holds
 #define BEAD_OFFSET_MAX 15.0
@@ -58,8 +58,8 @@ _Static_assert((int)GUI_BEAD_SHAPE_POWER == 3, "bead_distance: the outline's pow
 
 typedef struct
 {
-    const GuiBeadAtlas *atlas_read;
-    GuiBeadAtlas *atlas;
+    const BeadAtlas *atlas_read;
+    BeadAtlas *atlas;
     unsigned int tool;
     unsigned int frame;
     unsigned int row;
@@ -72,10 +72,10 @@ typedef struct
     double across;
     double down;
     double share;
-    GuiColor had;
-    GuiColor color;
-    const GuiColor *from;
-    GuiColor *to;
+    Color had;
+    Color color;
+    const Color *from;
+    Color *to;
     unsigned int lo;
     unsigned int hi;
     unsigned int step;
@@ -122,13 +122,13 @@ EMBED_INLINE unsigned int bead_patch_rows(const BeadCtx *args)
 // the first row of plane A of `frame` of the button `tool`; plane B follows it a cell of rows on
 EMBED_INLINE unsigned int bead_plane_row(const BeadCtx *args)
 {
-    return ((args->tool * GUI_BEAD_FRAMES) + args->frame) * 2u * args->atlas_read->cell_height;
+    return ((args->tool * BEAD_FRAMES) + args->frame) * 2u * args->atlas_read->cell_height;
 }
 
 // the first row of patch `patch`: the patches follow the frames
 EMBED_INLINE unsigned int bead_patch_row(const BeadCtx *args)
 {
-    return (args->atlas_read->tools * GUI_BEAD_FRAMES * 2u * args->atlas_read->cell_height) +
+    return (args->atlas_read->tools * BEAD_FRAMES * 2u * args->atlas_read->cell_height) +
            (args->patch * EMBED_CALL(bead_patch_rows, BeadCtx, .atlas_read = args->atlas_read));
 }
 
@@ -154,55 +154,57 @@ EMBED_INLINE unsigned int bead_tool_height(const BeadCtx *args)
     return (height > 0) ? (unsigned int)height : args->atlas_read->height;
 }
 
-EMBED_INLINE GuiColor *bead_row(const BeadCtx *args)
+EMBED_INLINE Color *bead_row(const BeadCtx *args)
 {
     return args->atlas->cells.pixels + ((unsigned long long)args->row * args->atlas->stride);
 }
 
-EMBED_INLINE const GuiColor *bead_row_read(const BeadCtx *args)
+EMBED_INLINE const Color *bead_row_read(const BeadCtx *args)
 {
     return args->atlas_read->cells.pixels + ((unsigned long long)args->row * args->atlas_read->stride);
 }
 
 // a pixel spread to its lanes, and the lanes packed to a pixel
-EMBED_INLINE unsigned long long bead_spread(GuiColor pixel)
+EMBED_INLINE unsigned long long bead_spread(Color pixel)
 {
     return (unsigned long long)(pixel & 0x00ff00ffu) | ((unsigned long long)(pixel & 0xff00ff00u) << 24u);
 }
 
-EMBED_INLINE GuiColor bead_pack(unsigned long long lanes)
+EMBED_INLINE Color bead_pack(unsigned long long lanes)
 {
     // the lanes hold a byte each, which the pixel's bytes take whole
-    return (GuiColor)(lanes & 0x00ff00ffULL) | (GuiColor)((lanes >> 24u) & 0xff00ff00ULL);
+    return (Color)(lanes & 0x00ff00ffULL) | (Color)((lanes >> 24u) & 0xff00ff00ULL);
 }
 
 // a light's `color` at `share` of the color's alpha positioned over the premultiplied `had`, premultiplied
-EMBED_INLINE GuiColor bead_light_over(const BeadCtx *args)
+EMBED_INLINE Color bead_light_over(const BeadCtx *args)
 {
-    const double alpha = args->share * (double)GUI_ALPHA_OF(args->color) / 255.0;
+    const double alpha = args->share * (double)ALPHA_OF(args->color) / 255.0;
     if (alpha <= 0.0)
     {
         return args->had;
     }
-    const GuiColor had = args->had;
+    const Color had = args->had;
     const double rest = 1.0 - alpha;
     // a premultiplied channel over another, rounded, is a byte
-    const unsigned int red = (unsigned int)((alpha * (double)GUI_RED_OF(args->color)) + (rest * (double)GUI_RED_OF(had)) + 0.5);
-    const unsigned int green = (unsigned int)((alpha * (double)GUI_GREEN_OF(args->color)) + (rest * (double)GUI_GREEN_OF(had)) + 0.5);
-    const unsigned int blue = (unsigned int)((alpha * (double)GUI_BLUE_OF(args->color)) + (rest * (double)GUI_BLUE_OF(had)) + 0.5);
-    const unsigned int whole = (unsigned int)((alpha * 255.0) + (rest * (double)GUI_ALPHA_OF(had)) + 0.5);
-    return GUI_RGBA(red, green, blue, whole);
+    const unsigned int red = (unsigned int)((alpha * (double)RED_OF(args->color)) + (rest * (double)RED_OF(had)) + 0.5);
+    const unsigned int green =
+        (unsigned int)((alpha * (double)GREEN_OF(args->color)) + (rest * (double)GREEN_OF(had)) + 0.5);
+    const unsigned int blue =
+        (unsigned int)((alpha * (double)BLUE_OF(args->color)) + (rest * (double)BLUE_OF(had)) + 0.5);
+    const unsigned int whole = (unsigned int)((alpha * 255.0) + (rest * (double)ALPHA_OF(had)) + 0.5);
+    return RGBA(red, green, blue, whole);
 }
 
-// The press share of `frame`, GUI_BEAD_LOW at the first frame and 1.0 at the last
+// The press share of `frame`, BEAD_LOW at the first frame and 1.0 at the last
 EMBED_INLINE double bead_frame_share(const BeadCtx *args)
 {
-    return GUI_BEAD_LOW + ((1.0 - GUI_BEAD_LOW) * (double)args->frame / (double)(GUI_BEAD_FRAMES - 1u));
+    return BEAD_LOW + ((1.0 - BEAD_LOW) * (double)args->frame / (double)(BEAD_FRAMES - 1u));
 }
 
 // The signed distance of the point `across`, `down` from the center of the bead to the edge of the bead. The bead is
 // `width` by `height`, with `share` pressed. The distance is negative inside, in pixels.
-// The edge of a dome is a superellipse of GUI_BEAD_SHAPE_POWER on the half width and half height of the button. It is
+// The edge of a dome is a superellipse of BEAD_SHAPE_POWER on the half width and half height of the button. It is
 // round at each point, and its distance is in the smaller half side.
 //
 // The edge of a tab is the box of the tab, with its top corners rounded by `radius`, no more than a half side. Its foot
@@ -211,9 +213,9 @@ EMBED_INLINE double bead_distance(const BeadCtx *args)
 {
     const double half_width = (double)args->width / 2.0;
     const double half_height = (double)args->height / 2.0;
-    const double across = arith_abs(args->across / (1.0 + (GUI_BEAD_SQUISH * args->share)));
-    const double down = args->down / (1.0 - (GUI_BEAD_SQUISH * args->share));
-    if (args->shape == GUI_BEAD_SHAPE_TAB)
+    const double across = arith_abs(args->across / (1.0 + (BEAD_SQUISH * args->share)));
+    const double down = args->down / (1.0 - (BEAD_SQUISH * args->share));
+    if (args->shape == BEAD_SHAPE_TAB)
     {
         const double half = (half_width < half_height) ? half_width : half_height;
         const double radius = ((double)args->radius < half) ? (double)args->radius : half;
@@ -235,7 +237,7 @@ EMBED_INLINE double bead_distance(const BeadCtx *args)
     const double share_x = across / half_width;
     const double share_y = arith_abs(down) / half_height;
     const double reach =
-        arith_pow((share_x * share_x * share_x) + (share_y * share_y * share_y), 1.0 / GUI_BEAD_SHAPE_POWER);
+        arith_pow((share_x * share_x * share_x) + (share_y * share_y * share_y), 1.0 / BEAD_SHAPE_POWER);
     return (reach - 1.0) * half;
 }
 
@@ -260,7 +262,7 @@ EMBED_INLINE float *bead_work(const BeadCtx *args)
 // The shadow: the cover plane blurred by a kernel of `sigma` into the blur plane, across then down
 EMBED_INLINE void bead_shadow_blur(const BeadCtx *args)
 {
-    GuiBeadAtlas *const atlas = args->atlas;
+    BeadAtlas *const atlas = args->atlas;
     const unsigned int cell_width = atlas->cell_width;
     const unsigned int cell_height = atlas->cell_height;
     const unsigned int stride = atlas->stride;
@@ -322,7 +324,7 @@ EMBED_INLINE void bead_shadow_blur(const BeadCtx *args)
 // The dome's height at the pixel `across`, `down` of the height plane, 0 past the cell
 EMBED_INLINE double bead_height_at(const BeadCtx *args)
 {
-    GuiBeadAtlas *const atlas = args->atlas;
+    BeadAtlas *const atlas = args->atlas;
     const int x = (int)args->across;
     const int y = (int)args->down;
     if ((x < 0) || (y < 0) || (x >= (int)atlas->cell_width) || (y >= (int)atlas->cell_height))
@@ -337,7 +339,7 @@ EMBED_INLINE double bead_height_at(const BeadCtx *args)
 // The blur plane read at `across`, `down` whole pixels, 0 past the cell
 EMBED_INLINE double bead_blur_at(const BeadCtx *args)
 {
-    GuiBeadAtlas *const atlas = args->atlas;
+    BeadAtlas *const atlas = args->atlas;
     const int x = (int)args->across;
     const int y = (int)args->down;
     if ((x < 0) || (y < 0) || (x >= (int)atlas->cell_width) || (y >= (int)atlas->cell_height))
@@ -354,7 +356,7 @@ EMBED_INLINE double bead_blur_at(const BeadCtx *args)
 // the margin. Its dome and its press are on the smaller of the two
 EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
 {
-    GuiBeadAtlas *const atlas = args->atlas;
+    BeadAtlas *const atlas = args->atlas;
     const unsigned int cell_width = atlas->cell_width;
     const unsigned int cell_height = atlas->cell_height;
     const unsigned int stride = atlas->stride;
@@ -364,10 +366,10 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
     const double center_x = (double)atlas->pad + ((double)width / 2.0);
     const double center_y = (double)atlas->pad + ((double)height_of / 2.0);
     const double side = (double)((width < height_of) ? width : height_of);
-    const GuiRect origin = atlas->origin[args->tool];
+    const Rect origin = atlas->origin[args->tool];
     // the dome's top with the press's flattening, and how far the press sinks the bead into the glass
-    const double top = side * GUI_BEAD_HEIGHT * (1.0 - (GUI_BEAD_FLATTEN * share));
-    const double sink = side * GUI_BEAD_SINK * share;
+    const double top = side * BEAD_HEIGHT * (1.0 - (BEAD_FLATTEN * share));
+    const double sink = side * BEAD_SINK * share;
     float *const height = EMBED_CALL(bead_work, BeadCtx, .atlas = atlas, .plane = 0u);
     float *const cover = EMBED_CALL(bead_work, BeadCtx, .atlas = atlas, .plane = 1u);
     float *const distances = EMBED_CALL(bead_work, BeadCtx, .atlas = atlas, .plane = 3u);
@@ -390,7 +392,7 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
         }
     }
     // a tab casts no shadow, and thus it blurs no cover
-    const int tab = atlas->shape == GUI_BEAD_SHAPE_TAB;
+    const int tab = atlas->shape == BEAD_SHAPE_TAB;
     const double sigma = side * BEAD_SHADOW_SPREAD * (1.0 - (BEAD_SHADOW_SPREAD_PRESSED * share));
     if (!tab)
     {
@@ -399,9 +401,9 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
     // the way of each light from the center of the bead, and where it casts the shadow of the bead. That is away from
     // it, as far as the height of the bead above the glass lets it
     const double lift = arith_max(top - sink, 0.0) * BEAD_SHADOW_LIFT;
-    double drop_x[GUI_LIGHTS_MAX];
-    double drop_y[GUI_LIGHTS_MAX];
-    double weight[GUI_LIGHTS_MAX];
+    double drop_x[LIGHTS_MAX];
+    double drop_y[LIGHTS_MAX];
+    double weight[LIGHTS_MAX];
     double strengths = 0.0;
     for (unsigned int at = 0u; at < atlas->lights; at += 1u)
     {
@@ -409,7 +411,7 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
     }
     for (unsigned int at = 0u; at < atlas->lights; at += 1u)
     {
-        const GuiLight light = atlas->light[at];
+        const Light light = atlas->light[at];
         const BeadWay way = bead_unit((BeadWay){light.x - ((double)origin.x + center_x),
                                                 light.y - ((double)origin.y + center_y), light.z});
         const double over = (way.z > 0.05) ? way.z : 0.05;
@@ -422,16 +424,16 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
     const double shadow_strength = tab ? 0.0 : 1.0 - (BEAD_SHADOW_FADE_PRESSED * share);
     const double rim_strength = tab ? 0.5 : 1.0;
     const double glint_flat = tab ? BEAD_GLINT_FLAT_TAB : BEAD_GLINT_FLAT;
-    const double eta = 1.0 / GUI_BEAD_INDEX;
+    const double eta = 1.0 / BEAD_INDEX;
     const double sharp = BEAD_GLINT_SHARP * (1.0 - (BEAD_GLINT_SOFTEN * share));
     const double glint_strength = 1.0 - ((tab ? BEAD_GLINT_DIM_TAB : BEAD_GLINT_DIM) * share);
     const double caustic_center = BEAD_CAUSTIC_CENTER + (BEAD_CAUSTIC_SHIFT * share);
     const double reach = (double)atlas->reach;
     const double pad = (double)atlas->pad;
-    GuiColor *const plane_a = EMBED_CALL(
+    Color *const plane_a = EMBED_CALL(
         bead_row, BeadCtx, .atlas = atlas,
         .row = EMBED_CALL(bead_plane_row, BeadCtx, .atlas_read = atlas, .tool = args->tool, .frame = args->frame));
-    GuiColor *const plane_b = plane_a + ((unsigned long long)cell_height * stride);
+    Color *const plane_b = plane_a + ((unsigned long long)cell_height * stride);
     for (unsigned int y = 0u; y < cell_height; y += 1u)
     {
         for (unsigned int x = 0u; x < cell_width; x += 1u)
@@ -451,8 +453,9 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
             const double halo = EMBED_CALL(bead_held, BeadCtx, .value = 1.0 - (outside / pad), .low = 0.0, .high = 1.0);
             const double mix = tab ? 0.0 : ((1.0 - covered) * halo * halo);
             const double shadow = (1.0 - unshaded) * shadow_strength * (1.0 - covered);
-            GuiColor lit = 0u;
-            lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit, .share = shadow, .color = atlas->color[GUI_BEAD_COLOR_SHADOW]);
+            Color lit = 0u;
+            lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit, .share = shadow,
+                             .color = atlas->color[BEAD_COLOR_SHADOW]);
             // A pixel that the bead does not cover takes no light of the bead, and it reads itself. Its halo and its
             // shadow are all of it
             int offset_x = 0;
@@ -488,8 +491,8 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
                     const double read_y =
                         EMBED_CALL(bead_held, BeadCtx, .value = factor * normal.y * travel, .low = -held, .high = held);
                     // an offset in eighths within BEAD_OFFSET_MAX is a small int
-                    offset_x = (int)arith_round_whole(read_x * (double)GUI_BEAD_EIGHTHS);
-                    offset_y = (int)arith_round_whole(read_y * (double)GUI_BEAD_EIGHTHS);
+                    offset_x = (int)arith_round_whole(read_x * (double)BEAD_EIGHTHS);
+                    offset_y = (int)arith_round_whole(read_y * (double)BEAD_EIGHTHS);
                 }
                 // the light from each light. That is the glint where the dome mirrors it to the eye, and the caustic on
                 // the edge away from it. The lit point is at the height of the dome less the sink
@@ -506,7 +509,7 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
                 double facing_away = 0.0;
                 for (unsigned int at = 0u; at < atlas->lights; at += 1u)
                 {
-                    const GuiLight light = atlas->light[at];
+                    const Light light = atlas->light[at];
                     const BeadWay toward =
                         bead_unit((BeadWay){light.x - ((double)origin.x + (double)x + 0.5),
                                             light.y - ((double)origin.y + (double)y + 0.5), light.z - lit_z});
@@ -524,21 +527,21 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
                 const double rim = turned * turned * covered * rim_strength *
                                    (BEAD_RIM_ROUND + ((1.0 - BEAD_RIM_ROUND) * facing_away));
                 lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit, .share = rim,
-                                 .color = atlas->color[GUI_BEAD_COLOR_RIM]);
+                                 .color = atlas->color[BEAD_COLOR_RIM]);
                 lit = EMBED_CALL(
                     bead_light_over, BeadCtx, .had = lit,
                     .share = EMBED_CALL(bead_held, BeadCtx, .value = caustic * covered, .low = 0.0, .high = 1.0),
-                    .color = atlas->color[GUI_BEAD_COLOR_CAUSTIC]);
+                    .color = atlas->color[BEAD_COLOR_CAUSTIC]);
                 lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit,
                                  .share = EMBED_CALL(bead_held, BeadCtx, .value = glint * glint_strength * covered,
                                                      .low = 0.0, .high = 1.0),
-                                 .color = atlas->color[GUI_BEAD_COLOR_GLINT]);
+                                 .color = atlas->color[BEAD_COLOR_GLINT]);
             }
             // shares of 255, rounded, are bytes
             const unsigned int mix_byte = (unsigned int)((mix * 255.0) + 0.5);
             const unsigned int cover_byte = (unsigned int)((covered * 255.0) + 0.5);
             unsigned int mask = (mix_byte > cover_byte) ? mix_byte : cover_byte;
-            mask = (GUI_ALPHA_OF(lit) > mask) ? GUI_ALPHA_OF(lit) : mask;
+            mask = (ALPHA_OF(lit) > mask) ? ALPHA_OF(lit) : mask;
             mask = ((mask == 0u) && ((offset_x != 0) || (offset_y != 0))) ? 1u : mask;
             // an offset's low byte is its two's complement, as the reader undoes it
             plane_a[(y * stride) + x] = (mask << 24u) | (mix_byte << 16u) | (((unsigned int)offset_y & 0xffu) << 8u) |
@@ -548,14 +551,14 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
     }
 }
 
-void gui_bead_init(const GuiBeadBakeCfg *args)
+void bead_init(const BeadBakeCfg *args)
 {
-    GuiBeadAtlas *const atlas = args->atlas;
+    BeadAtlas *const atlas = args->atlas;
     atlas->made = 0u;
     memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = sizeof(atlas->baked)});
     atlas->tools = 0u;
     atlas->lights = 0u;
-    atlas->shape = GUI_BEAD_SHAPE_DOME;
+    atlas->shape = BEAD_SHAPE_DOME;
     atlas->radius = 0u;
     atlas->cells.pixels = NULL;
     atlas->cells.width = 0u;
@@ -564,38 +567,38 @@ void gui_bead_init(const GuiBeadBakeCfg *args)
 
 // whether the bake refuses the sizes: a size of 0, a cell taller than the column's work, a reach below 3, or no
 // tools or too many
-EMBED_INLINE int bead_sizes_refused(const GuiBeadBakeCfg *args)
+EMBED_INLINE int bead_sizes_refused(const BeadBakeCfg *args)
 {
     const unsigned int cell_height = args->height + (2u * args->pad);
     return (args->width == 0u) || (args->height == 0u) || (cell_height > BEAD_CELL_MAX) || (args->reach < 3u) ||
-           (args->tools == 0u) || (args->tools > GUI_BEAD_TOOLS_MAX);
+           (args->tools == 0u) || (args->tools > BEAD_TOOLS_MAX);
 }
 
 // the rows the atlas's raster holds for the sizes: each button's frames, two planes a frame. The three patches with
 // the reach as a margin; and the four planes of float work: the heights, the cover, the blur and the distances
-EMBED_INLINE unsigned int bead_rows(const GuiBeadBakeCfg *args)
+EMBED_INLINE unsigned int bead_rows(const BeadBakeCfg *args)
 {
     const unsigned int cell_height = args->height + (2u * args->pad);
-    return (args->tools * GUI_BEAD_FRAMES * 2u * cell_height) + (3u * (cell_height + (2u * args->reach))) +
+    return (args->tools * BEAD_FRAMES * 2u * cell_height) + (3u * (cell_height + (2u * args->reach))) +
            (4u * cell_height);
 }
 
-unsigned long long gui_bead_bytes(const GuiBeadBakeCfg *args)
+unsigned long long bead_bytes(const BeadBakeCfg *args)
 {
     if (bead_sizes_refused(args))
     {
         return 0ULL;
     }
     const unsigned long long stride = args->width + (2ULL * args->pad) + (2ULL * args->reach);
-    return stride * bead_rows(args) * sizeof(GuiColor);
+    return stride * bead_rows(args) * sizeof(Color);
 }
 
-int gui_bead_bake(const GuiBeadBakeCfg *args)
+int bead_bake(const BeadBakeCfg *args)
 {
-    GuiBeadAtlas *const atlas = args->atlas;
+    BeadAtlas *const atlas = args->atlas;
     const unsigned int cell_width = args->width + (2u * args->pad);
     const unsigned int cell_height = args->height + (2u * args->pad);
-    const unsigned int lights = (args->light_count > GUI_LIGHTS_MAX) ? GUI_LIGHTS_MAX : args->light_count;
+    const unsigned int lights = (args->light_count > LIGHTS_MAX) ? LIGHTS_MAX : args->light_count;
     if (bead_sizes_refused(args) || (args->pixels == NULL))
     {
         atlas->made = 0u;
@@ -616,7 +619,7 @@ int gui_bead_bake(const GuiBeadBakeCfg *args)
         atlas->cell_width = cell_width;
         atlas->cell_height = cell_height;
         atlas->stride = cell_width + (2u * args->reach);
-        if (!EMBED_CALL(gui_raster_width_x.init, GuiRasterWidthXCfg, .raster = &atlas->cells, .width = atlas->stride,
+        if (!EMBED_CALL(raster_width_x.init, RasterWidthXCfg, .raster = &atlas->cells, .width = atlas->stride,
                         .height = bead_rows(args), .pixels = args->pixels))
         {
             return 0;
@@ -624,19 +627,19 @@ int gui_bead_bake(const GuiBeadBakeCfg *args)
         atlas->made = 1u;
     }
     // the lights, the colors or the shape changed unbake every button
-    const GuiColor *const colors = args->colors;
+    const Color *const colors = args->colors;
     int relit = (atlas->lights != lights) || (atlas->shape != args->shape) || (atlas->radius != args->radius);
     atlas->shape = args->shape;
     atlas->radius = args->radius;
     for (unsigned int at = 0u; at < lights; at += 1u)
     {
-        const GuiLight light = args->lights[at];
+        const Light light = args->lights[at];
         relit = relit || (atlas->light[at].x != light.x) || (atlas->light[at].y != light.y) ||
                 (atlas->light[at].z != light.z) || (atlas->light[at].strength != light.strength);
         atlas->light[at] = light;
     }
     atlas->lights = lights;
-    for (unsigned int at = 0u; at < GUI_BEAD_COLORS; at += 1u)
+    for (unsigned int at = 0u; at < BEAD_COLORS; at += 1u)
     {
         relit = relit || (atlas->color[at] != colors[at]);
         atlas->color[at] = colors[at];
@@ -649,7 +652,7 @@ int gui_bead_bake(const GuiBeadBakeCfg *args)
     // button with no frame baked takes its new place
     for (unsigned int tool = 0u; tool < args->tools; tool += 1u)
     {
-        const GuiRect origin = args->cells[tool];
+        const Rect origin = args->cells[tool];
         if ((atlas->origin[tool].width != origin.width) || (atlas->origin[tool].height != origin.height))
         {
             atlas->baked[tool] = 0u;
@@ -665,7 +668,7 @@ int gui_bead_bake(const GuiBeadBakeCfg *args)
 // The frame `frame` of the button `tool`, baked where it is not yet
 EMBED_INLINE void bead_frame_ready(const BeadCtx *args)
 {
-    GuiBeadAtlas *const atlas = args->atlas;
+    BeadAtlas *const atlas = args->atlas;
     if ((atlas->baked[args->tool] & (1u << args->frame)) == 0u)
     {
         EMBED_CALL(bead_frame_bake, BeadCtx, .atlas = atlas, .tool = args->tool, .frame = args->frame);
@@ -673,24 +676,24 @@ EMBED_INLINE void bead_frame_ready(const BeadCtx *args)
     }
 }
 
-int gui_bead_tool_bake(const GuiBeadBlitCfg *args)
+int bead_tool_bake(const BeadBlitCfg *args)
 {
-    GuiBeadAtlas *const atlas = args->atlas;
+    BeadAtlas *const atlas = args->atlas;
     if (!atlas->made || (args->tool >= atlas->tools))
     {
         return 0;
     }
-    for (unsigned int frame = 0u; frame < GUI_BEAD_FRAMES; frame += 1u)
+    for (unsigned int frame = 0u; frame < BEAD_FRAMES; frame += 1u)
     {
         EMBED_CALL(bead_frame_ready, BeadCtx, .atlas = atlas, .tool = args->tool, .frame = frame);
     }
     return 1;
 }
 
-unsigned int gui_bead_frame(const GuiBeadCfg *args)
+unsigned int bead_frame(const BeadCfg *args)
 {
     // the press share in `one`, the low end's share the same, both inside a long long
-    const long long low = (long long)(GUI_BEAD_LOW * (double)args->one);
+    const long long low = (long long)(BEAD_LOW * (double)args->one);
     const long long span = args->one - low;
     if (span <= 0LL)
     {
@@ -698,7 +701,7 @@ unsigned int gui_bead_frame(const GuiBeadCfg *args)
     }
     long long share = args->press - low;
     share = (share < 0LL) ? 0LL : ((share > span) ? span : share);
-    const long long frame = ((share * (long long)(GUI_BEAD_FRAMES - 1u)) + (span / 2LL)) / span;
+    const long long frame = ((share * (long long)(BEAD_FRAMES - 1u)) + (span / 2LL)) / span;
     // the frame is below the frames' count
     return (unsigned int)frame;
 }
@@ -709,8 +712,8 @@ EMBED_INLINE void bead_box_pass(const BeadCtx *args)
 {
     for (unsigned int line = 0u; line < args->lines; line += 1u)
     {
-        const GuiColor *const from = args->from + ((unsigned long long)line * args->line_step);
-        GuiColor *const to = args->to + ((unsigned long long)line * args->line_step);
+        const Color *const from = args->from + ((unsigned long long)line * args->line_step);
+        Color *const to = args->to + ((unsigned long long)line * args->line_step);
         for (unsigned int at = args->lo; at < args->count - args->hi; at += 1u)
         {
             const unsigned long long summed = bead_spread(from[(at - args->lo) * args->step]) +
@@ -722,40 +725,40 @@ EMBED_INLINE void bead_box_pass(const BeadCtx *args)
     }
 }
 
-void gui_bead_blit(const GuiBeadBlitCfg *args)
+void bead_blit(const BeadBlitCfg *args)
 {
-    GuiBeadAtlas *const atlas = args->atlas;
-    GuiRaster *const raster = args->raster;
-    if ((args->opacity == 0u) || (args->frame >= GUI_BEAD_FRAMES) || !atlas->made || (args->tool >= atlas->tools))
+    BeadAtlas *const atlas = args->atlas;
+    Raster *const raster = args->raster;
+    if ((args->opacity == 0u) || (args->frame >= BEAD_FRAMES) || !atlas->made || (args->tool >= atlas->tools))
     {
         return;
     }
     EMBED_CALL(bead_frame_ready, BeadCtx, .atlas = atlas, .tool = args->tool, .frame = args->frame);
     // the cell's sides are far inside an int
     const int reach = (int)atlas->reach;
-    GuiRect on = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                            .one = (GuiRect){args->x, args->y, (int)atlas->cell_width, (int)atlas->cell_height},
-                            .other = (GuiRect){0, 0, (int)raster->width, (int)raster->height});
-    if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->clip))
+    Rect on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                            .one = (Rect){args->x, args->y, (int)atlas->cell_width, (int)atlas->cell_height},
+                            .other = (Rect){0, 0, (int)raster->width, (int)raster->height});
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->clip))
     {
-        on = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = on, .other = args->clip);
+        on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = on, .other = args->clip);
     }
-    if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = raster->clip))
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = raster->clip))
     {
-        on = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = on, .other = raster->clip);
+        on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = on, .other = raster->clip);
     }
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = on))
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = on))
     {
         return;
     }
     // the patch under the cell copied, the reach round it, the raster's edge pixels located past the raster
     const unsigned int stride = atlas->stride;
     const unsigned int patch_rows = EMBED_CALL(bead_patch_rows, BeadCtx, .atlas_read = atlas);
-    GuiColor *const sharp =
+    Color *const sharp =
         EMBED_CALL(bead_row, BeadCtx, .atlas = atlas, .row = EMBED_CALL(bead_patch_row, BeadCtx, .atlas_read = atlas, .patch = 0u));
-    GuiColor *const ping =
+    Color *const ping =
         EMBED_CALL(bead_row, BeadCtx, .atlas = atlas, .row = EMBED_CALL(bead_patch_row, BeadCtx, .atlas_read = atlas, .patch = 1u));
-    GuiColor *const frost =
+    Color *const frost =
         EMBED_CALL(bead_row, BeadCtx, .atlas = atlas, .row = EMBED_CALL(bead_patch_row, BeadCtx, .atlas_read = atlas, .patch = 2u));
     const int width = (int)raster->width;
     const int height = (int)raster->height;
@@ -770,12 +773,12 @@ void gui_bead_blit(const GuiBeadBlitCfg *args)
         int source_row = top + (int)row;
         source_row = (source_row < 0) ? 0 : ((source_row >= height) ? height - 1 : source_row);
         // the row lies on the raster: its number is not negative
-        const GuiColor *const from = raster->pixels + ((unsigned long long)(unsigned int)source_row * raster->width);
-        GuiColor *const to = sharp + ((unsigned long long)row * stride);
+        const Color *const from = raster->pixels + ((unsigned long long)(unsigned int)source_row * raster->width);
+        Color *const to = sharp + ((unsigned long long)row * stride);
         if (past > first)
         {
             memor.cpy(&(MemoriaCfg){.dst = to + first, .src = from + (left + first),
-                                    .bytes = (unsigned long long)(past - first) * sizeof(GuiColor)});
+                                    .bytes = (unsigned long long)(past - first) * sizeof(Color)});
         }
         for (int column = 0; column < first; column += 1)
         {
@@ -798,53 +801,53 @@ void gui_bead_blit(const GuiBeadBlitCfg *args)
     // each pixel of the cell on the raster: skipped where its mask is 0. Else read through its offsets from the
     // sharp patch, mixed with the frosted patch by its share, and lit from plane B
     const unsigned int scale = args->opacity + (args->opacity >> 7u);
-    const GuiColor *const plane_a = EMBED_CALL(
+    const Color *const plane_a = EMBED_CALL(
         bead_row_read, BeadCtx, .atlas_read = atlas,
         .row = EMBED_CALL(bead_plane_row, BeadCtx, .atlas_read = atlas, .tool = args->tool, .frame = args->frame));
-    const GuiColor *const plane_b = plane_a + ((unsigned long long)atlas->cell_height * stride);
+    const Color *const plane_b = plane_a + ((unsigned long long)atlas->cell_height * stride);
     for (int y = on.y; y < on.y + on.height; y += 1)
     {
         // the row and column inside the cell are not negative, because the drawn rectangle lies inside it
         const unsigned int row = (unsigned int)(y - args->y);
-        const GuiColor *const words = plane_a + ((unsigned long long)row * stride);
-        const GuiColor *const lights = plane_b + ((unsigned long long)row * stride);
-        const GuiColor *const frosted = frost + ((unsigned long long)(row + atlas->reach) * stride) + atlas->reach;
-        const GuiColor *const center = sharp + ((unsigned long long)(row + atlas->reach) * stride) + atlas->reach;
-        GuiColor *const out = raster->pixels + ((unsigned long long)(unsigned int)y * raster->width);
+        const Color *const words = plane_a + ((unsigned long long)row * stride);
+        const Color *const lights = plane_b + ((unsigned long long)row * stride);
+        const Color *const frosted = frost + ((unsigned long long)(row + atlas->reach) * stride) + atlas->reach;
+        const Color *const center = sharp + ((unsigned long long)(row + atlas->reach) * stride) + atlas->reach;
+        Color *const out = raster->pixels + ((unsigned long long)(unsigned int)y * raster->width);
         for (int x = on.x; x < on.x + on.width; x += 1)
         {
             const unsigned int column = (unsigned int)(x - args->x);
-            const GuiColor word = words[column];
-            if (GUI_BEAD_MASK_OF(word) == 0u)
+            const Color word = words[column];
+            if (BEAD_MASK_OF(word) == 0u)
             {
                 continue;
             }
             // The offsets in eighths at the opacity, toward 0 as it fades, each a pixel inside the reach. Each splits
             // into its whole pixels, rounded down, and its eighths past them
-            const int eighths_x = (GUI_BEAD_DX_OF(word) * (int)scale) / 256;
-            const int eighths_y = (GUI_BEAD_DY_OF(word) * (int)scale) / 256;
-            const int whole_x = (eighths_x >= 0) ? (eighths_x / GUI_BEAD_EIGHTHS)
-                                                 : -((-eighths_x + (GUI_BEAD_EIGHTHS - 1)) / GUI_BEAD_EIGHTHS);
-            const int whole_y = (eighths_y >= 0) ? (eighths_y / GUI_BEAD_EIGHTHS)
-                                                 : -((-eighths_y + (GUI_BEAD_EIGHTHS - 1)) / GUI_BEAD_EIGHTHS);
+            const int eighths_x = (BEAD_DX_OF(word) * (int)scale) / 256;
+            const int eighths_y = (BEAD_DY_OF(word) * (int)scale) / 256;
+            const int whole_x = (eighths_x >= 0) ? (eighths_x / BEAD_EIGHTHS)
+                                                 : -((-eighths_x + (BEAD_EIGHTHS - 1)) / BEAD_EIGHTHS);
+            const int whole_y = (eighths_y >= 0) ? (eighths_y / BEAD_EIGHTHS)
+                                                 : -((-eighths_y + (BEAD_EIGHTHS - 1)) / BEAD_EIGHTHS);
             // the eighths past a whole pixel are 0 to 7
-            const unsigned int part_x = (unsigned int)(eighths_x - (whole_x * GUI_BEAD_EIGHTHS));
-            const unsigned int part_y = (unsigned int)(eighths_y - (whole_y * GUI_BEAD_EIGHTHS));
-            const GuiColor *const corner =
+            const unsigned int part_x = (unsigned int)(eighths_x - (whole_x * BEAD_EIGHTHS));
+            const unsigned int part_y = (unsigned int)(eighths_y - (whole_y * BEAD_EIGHTHS));
+            const Color *const corner =
                 center + (((long long)whole_y * (long long)stride) + (long long)column + whole_x);
             // The four pixels round the read point, each weighed by the share of the point toward it. The weights add
             // to 64, and a lane of 255 by 64 stays inside its 16 bits
             const unsigned long long read =
-                (((bead_spread(corner[0]) * ((GUI_BEAD_EIGHTHS - part_x) * (GUI_BEAD_EIGHTHS - part_y))) +
-                  (bead_spread(corner[1]) * (part_x * (GUI_BEAD_EIGHTHS - part_y))) +
-                  (bead_spread(corner[stride]) * ((GUI_BEAD_EIGHTHS - part_x) * part_y)) +
+                (((bead_spread(corner[0]) * ((BEAD_EIGHTHS - part_x) * (BEAD_EIGHTHS - part_y))) +
+                  (bead_spread(corner[1]) * (part_x * (BEAD_EIGHTHS - part_y))) +
+                  (bead_spread(corner[stride]) * ((BEAD_EIGHTHS - part_x) * part_y)) +
                   (bead_spread(corner[stride + 1u]) * (part_x * part_y))) >>
                  6u) &
                 BEAD_LANES;
-            const unsigned int mix = (GUI_BEAD_MIX_OF(word) * scale) >> 8u;
+            const unsigned int mix = (BEAD_MIX_OF(word) * scale) >> 8u;
             const unsigned long long ground = ((read * (256u - mix)) + (bead_spread(frosted[column]) * mix)) >> 8u;
             const unsigned long long light = (bead_spread(lights[column]) * scale) >> 8u;
-            const unsigned int alpha = (GUI_ALPHA_OF(lights[column]) * scale) >> 8u;
+            const unsigned int alpha = (ALPHA_OF(lights[column]) * scale) >> 8u;
             unsigned long long lanes = (light & BEAD_LANES) + ((((ground & BEAD_LANES) * (256u - alpha)) >> 8u) & BEAD_LANES);
             // a lane past a byte stays at the max of the byte
             const unsigned long long carried = (lanes >> 8u) & BEAD_LANE_CARRY;

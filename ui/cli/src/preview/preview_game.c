@@ -10,7 +10,7 @@
 
 #include "../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../includes/reddo/reddo2d/runner.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "preview_markdown.h"
@@ -20,7 +20,7 @@
 #define GAME_SECOND_MS 1000.0F
 
 // the bytes of a refusal: its path, its line and its reason
-#define GAME_REFUSAL_BYTES (CLI_PATH_MAX_LEN + 256u)
+#define GAME_REFUSAL_BYTES (PATH_MAX_LEN + 256u)
 
 // The game of the preview. It holds the runner, whether the runner runs, and whether the preview has the focus. Then
 // it holds the text of the last refusal and its bytes, 0 where none. Then it holds the rectangle and the scale of the
@@ -98,11 +98,11 @@ static void game_items_released(CliPreviewItems *items)
 {
     if (items->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items->cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items->cell, g_preview_owner);
     }
     if (items->text_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items->text_cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items->text_cell, g_preview_owner);
     }
     *items = (CliPreviewItems){0};
 }
@@ -119,7 +119,7 @@ static int game_items_built(CliPreviewItems *items)
     }
     CliPreviewItem laid[2];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = laid, .val = 0u, .bytes = sizeof(laid));
-    const GuiRaster *const view = &s_game.runner.view;
+    const Raster *const view = &s_game.runner.view;
     const CliPreviewImage source = {CLI_PREVIEW_GAME_PAGE, 0u, 0u, view->width, view->height};
     const void *text = &source;
     unsigned int text_bytes = (unsigned int)sizeof(source);
@@ -164,17 +164,17 @@ static int game_items_built(CliPreviewItems *items)
         text_bytes = s_game.refusal_length;
     }
     const unsigned long long item_bytes = CLI_PREVIEW_ITEM_AT(count);
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(item_bytes, g_cli_preview_owner);
-    const CarcerMovableEntry *const text_cell = g_platform_guard->movable_buf_alloc(text_bytes, g_cli_preview_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(item_bytes, g_preview_owner);
+    const CarcerMovableEntry *const text_cell = g_platform_guard->movable_buf_alloc(text_bytes, g_preview_owner);
     if ((cell == NULL) || (text_cell == NULL))
     {
         if (cell != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(cell, g_cli_preview_owner);
+            (void)g_platform_guard->movable_buf_release(cell, g_preview_owner);
         }
         if (text_cell != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(text_cell, g_cli_preview_owner);
+            (void)g_platform_guard->movable_buf_release(text_cell, g_preview_owner);
         }
         return 0;
     }
@@ -208,14 +208,14 @@ void cli_preview_game_ended(const CliPreviewGameCfg *args)
 int cli_preview_game_layout(const CliPreviewGameCfg *args)
 {
     cli_preview_game_ended(args);
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if (args->root != NULL)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->path, .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = args->path, .joined = path);
     }
     else
     {
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = args->path, .cap = CLI_PATH_MAX_LEN);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = args->path, .cap = PATH_MAX_LEN);
     }
     s_game.width_px = args->width_px;
     s_game.height_px = args->height_px;
@@ -228,7 +228,7 @@ int cli_preview_game_layout(const CliPreviewGameCfg *args)
             ? REDDO2D_TOO_LARGE
             : EMBED_CALL(reddo2d_runner.begun, Reddo2dRunnerCfg, .runner = &s_game.runner, .path = path,
                          .text = (args->text != NULL) ? args->text : "", .length = (unsigned int)args->length,
-                         .owner = g_cli_preview_owner, .width = game_room_across(), .height = game_room_down(),
+                         .owner = g_preview_owner, .width = game_room_across(), .height = game_room_down(),
                          .width_max = ~0u, .height_max = ~0u, .path_out = &refused, .line_out = &line);
     if (answer == REDDO2D_READ)
     {
@@ -269,12 +269,12 @@ static void game_rescaled(void)
 // 1 where any pixel of the view changed
 static int game_drawn(void)
 {
-    GuiRaster *const view = &s_game.runner.view;
+    Raster *const view = &s_game.runner.view;
     // the sides of a view are far inside an int
-    const GuiCompositorRect clip = {0, 0, (embed_i32)view->width, (embed_i32)view->height};
+    const CompositorRect clip = {0, 0, (embed_i32)view->width, (embed_i32)view->height};
     const unsigned int whole = s_game.whole;
-    GuiCompositorRect texts = {0, 0, 0, 0};
-    GuiCompositorRect made = {0, 0, 0, 0};
+    CompositorRect texts = {0, 0, 0, 0};
+    CompositorRect made = {0, 0, 0, 0};
     EMBED_CALL(reddo2d_runner.drawn, Reddo2dRunnerCfg, .runner = &s_game.runner, .left = 0, .top = 0, .clip = clip,
                .whole = whole, .box_out = &texts, .made_out = &made);
     s_game.whole = 0u;
@@ -341,11 +341,11 @@ unsigned long long cli_preview_game_deadline_ms(const CliPreviewGameCfg *args)
 int cli_preview_game_input(const CliPreviewGameCfg *args)
 {
     const unsigned int type = args->input->type;
-    const int played = (type == GUI_INPUT_KEY_PRESSED) || (type == GUI_INPUT_KEY_RELEASED) ||
-                       ((type >= GUI_INPUT_PAD_BUTTON) && (type <= GUI_INPUT_PAD_LEFT));
-    const int edited = (type == GUI_INPUT_KEY) || (type == GUI_INPUT_TEXT);
+    const int played = (type == INPUT_KEY_PRESSED) || (type == INPUT_KEY_RELEASED) ||
+                       ((type >= INPUT_PAD_BUTTON) && (type <= INPUT_PAD_LEFT));
+    const int edited = (type == INPUT_KEY) || (type == INPUT_TEXT);
     // a blur of the window lets go of the keys of the game, and the editor takes the blur too
-    const int blurred = type == GUI_INPUT_BLUR;
+    const int blurred = type == INPUT_BLUR;
     const int taken = (s_game.running != 0u) && s_game.focused;
     if ((taken && played) || ((s_game.running != 0u) && blurred))
     {
@@ -360,7 +360,7 @@ void cli_preview_game_focus(const CliPreviewGameCfg *args)
     if (s_game.focused && !focused && (s_game.running != 0u))
     {
         EMBED_CALL(reddo2d_runner.input, Reddo2dRunnerCfg, .runner = &s_game.runner,
-                   .input = &(GuiInput){.type = GUI_INPUT_BLUR});
+                   .input = &(Input){.type = INPUT_BLUR});
     }
     s_game.focused = focused;
 }
@@ -373,7 +373,7 @@ int cli_preview_game_focused(const CliPreviewGameCfg *args)
 
 int cli_preview_game_row(const CliPreviewImageCfg *args)
 {
-    const GuiRaster *const view = &s_game.runner.view;
+    const Raster *const view = &s_game.runner.view;
     const int inside = (s_game.running != 0u) && (args->page == CLI_PREVIEW_GAME_PAGE) && (args->y < view->height) &&
                        (args->x <= view->width) && (args->width <= view->width - args->x);
     if (!inside)
@@ -382,6 +382,6 @@ int cli_preview_game_row(const CliPreviewImageCfg *args)
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out,
                .src = view->pixels + ((unsigned long long)args->y * view->width) + args->x,
-               .bytes = (unsigned long long)args->width * sizeof(GuiColor));
+               .bytes = (unsigned long long)args->width * sizeof(Color));
     return 1;
 }

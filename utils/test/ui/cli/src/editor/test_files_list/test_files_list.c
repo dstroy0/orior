@@ -24,8 +24,8 @@ static char s_error[1024];
 // a file of the tree `root` written at `name`, `size` bytes of `bytes`
 static void bytes_written(const char *root, const char *name, const void *bytes, unsigned long long size)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                         .bytes = bytes, .size = size),
                              name);
@@ -34,7 +34,7 @@ static void bytes_written(const char *root, const char *name, const void *bytes,
 // the folder `name` of the tree `root` made with every folder above it, its path in `path`
 static void folder_created(const char *root, const char *name, char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(root) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -54,20 +54,20 @@ void setUp(void)
 
 void tearDown(void)
 {
-    cli_tree_forgotten();
+    tree_forgotten();
 }
 
 void test_the_explorer_lists_the_tree_builds_a_rows_menu_and_reports_a_stale_mark_once(void)
 {
-    static char s_explorer_root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    static char s_explorer_root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("files_explorer", s_explorer_root);
     folder_created(s_explorer_root, "sub", path);
     bytes_written(s_explorer_root, "a.txt", "x", 1ULL);
     bytes_written(s_explorer_root, "sub/b.txt", "y", 1ULL);
-    cli_tree_forgotten();
+    tree_forgotten();
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     cli_files_explorer_show(&(CliFilesExplorerCfg){.root = s_explorer_root});
     TEST_ASSERT_EQUAL_UINT(2u, cli_files_explorer_rows());
     TEST_ASSERT_TRUE(cli_files_explorer_menu(&(CliFilesExplorerCfg){.at = 0u}));

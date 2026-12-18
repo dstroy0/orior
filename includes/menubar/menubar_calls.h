@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// gui_menubar_calls.h: the part of menubar.h that the platform and the shared headers under includes/ use. The
+// menubar_calls.h: the part of menubar.h that the platform and the shared headers under includes/ use. The
 // module of the command line includes it too
-#ifndef GUI_MENUBAR_CALLS_H
-#define GUI_MENUBAR_CALLS_H
+#ifndef MENUBAR_CALLS_H
+#define MENUBAR_CALLS_H
 #include "../system_calls/system_calls.h"
 #include "../window/frame.h"
 #include "../window/glyphs.h"
@@ -26,31 +26,31 @@
 // - how far a menu keeps from the window's edges, and the keys' size.
 // - how far short of the window's height a menu is at its tallest, 3.5rem. Past that, its rows scroll inside it.
 // - how far a notch of the wheel, three of its rows, scrolls a menu, as a browser on Windows scrolls a box.
-#define GUI_MENUBAR_TITLES 40u
-#define GUI_MENU_LEVELS 4u
-#define GUI_TITLE_PAD 12
-#define GUI_TITLE_MARGIN_X 2
-#define GUI_TITLE_MARGIN_Y 2
-#define GUI_TITLE_RADIUS 5
-#define GUI_MENUBAR_START 12
-#define GUI_MENUBAR_LOGO_CAPACITY 40
-#define GUI_MENUBAR_NAME_CAPACITY 278
-#define GUI_MENU_WIDTH_MIN 208
-#define GUI_MENU_PAD 5
-#define GUI_MENU_RADIUS 7
-#define GUI_ITEM_PAD_X 11
-#define GUI_ITEM_CHECKS_PAD_X 28
-#define GUI_ITEM_CHECK_X 10
-#define GUI_ITEM_HEIGHT 27
-#define GUI_ITEM_GAP 26
-#define GUI_MENU_LINE_HEIGHT 11
-#define GUI_MENU_BELOW 2
-#define GUI_MENU_ADJACENT 2
-#define GUI_MENU_ABOVE 5
-#define GUI_MENU_EDGE 4
-#define GUI_KEYS_SIZE 12u
-#define GUI_MENU_HEIGHT_SPARE 56
-#define GUI_MENU_NOTCH_PIXELS 100
-#define GUI_MENU_NOTCH_ROWS 3
+#define MENUBAR_TITLES 40u
+#define MENUBAR_MENU_LEVELS 4u
+#define TITLE_PAD 12
+#define TITLE_MARGIN_X 2
+#define TITLE_MARGIN_Y 2
+#define TITLE_RADIUS 5
+#define MENUBAR_START 12
+#define MENUBAR_LOGO_CAPACITY 40
+#define MENUBAR_NAME_CAPACITY 278
+#define MENU_WIDTH_MIN 208
+#define MENU_PAD 5
+#define MENU_RADIUS 7
+#define ITEM_PAD_X 11
+#define ITEM_CHECKS_PAD_X 28
+#define ITEM_CHECK_X 10
+#define ITEM_HEIGHT 27
+#define ITEM_GAP 26
+#define MENU_LINE_HEIGHT 11
+#define MENU_BELOW 2
+#define MENU_ADJACENT 2
+#define MENU_ABOVE 5
+#define MENU_EDGE 4
+#define KEYS_SIZE 12u
+#define MENU_HEIGHT_SPARE 56
+#define MENU_NOTCH_PIXELS 100
+#define MENU_NOTCH_ROWS 3
 
 #endif

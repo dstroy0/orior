@@ -28,7 +28,7 @@ static const char s_area_text[] = "#include \"shape.h\"\nint area(int n)\n{\n   
 static const char s_use_text[] =
     "#include \"shape.h\"\nint total(int n)\n{\n    int w = area(n) + SIDES;\n    return w + area(1);\n}\n";
 
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 
 static int s_begun;
 
@@ -55,27 +55,27 @@ static void tree_begun(void)
     cli_unity_folder("build/harness/symbols_tree", s_tree);
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(s_tree, init, 2u);
-    char src[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "src", .joined = src);
+    char src[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "src", .joined = src);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = src);
     cli_unity_file(s_tree, "src/shape.h", s_shape_text);
     cli_unity_file(s_tree, "src/area.c", s_area_text);
     cli_unity_file(s_tree, "src/use.c", s_use_text);
     const char *const add[2] = {"add", "-A"};
     cli_unity_git(s_tree, add, 2u);
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_tree);
-    EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = s_tree);
-    CliWake pause = CLI_WAKE_INIT;
-    const unsigned long long last_ms = cli_clock_milliseconds() + 10000ULL;
-    while (cli_tree_unwalked() && (cli_clock_milliseconds() < last_ms))
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_tree);
+    EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = s_tree);
+    Wake pause = WAKE_INIT;
+    const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
+    while (tree_unwalked() && (clock_milliseconds() < last_ms))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
     }
-    TEST_ASSERT_FALSE_MESSAGE(cli_tree_unwalked(), "the tree is walked");
+    TEST_ASSERT_FALSE_MESSAGE(tree_unwalked(), "the tree is walked");
 }
 
 // a function a call hierarchy reaches written as `path:line name sites`, `|` between them
-static void reached_recorded(const CliCallReachedCfg *args)
+static void reached_recorded(const CallReachedCfg *args)
 {
     mmgr_line_put(&s_reached_line, (s_reached_line.at > 0ULL) ? "|" : "");
     mmgr_line_put(&s_reached_line, args->path);
@@ -88,22 +88,22 @@ static void reached_recorded(const CliCallReachedCfg *args)
 }
 
 // the functions the call hierarchy entry `each` reaches from line `line` of `path`, NUL-terminated in s_reached
-static const char *reached_of(int (*each)(const CliSymbolsPathContextLineCfg *args), const char *path,
+static const char *reached_of(int (*each)(const SymbolsPathContextLineCfg *args), const char *path,
                               unsigned int line)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_reached_line.at = 0ULL;
-    TEST_ASSERT_EQUAL_INT(1, each(&(CliSymbolsPathContextLineCfg){
+    TEST_ASSERT_EQUAL_INT(1, each(&(SymbolsPathContextLineCfg){
                                  .path = path, .line = line, .each = reached_recorded, .err_msg = &err_msg}));
     (void)mmgr_line_finish(&s_reached_line);
     return s_reached;
 }
 
 // a slice's line written after the others as `line:text`, a newline between them
-static void slice_line_recorded(const CliSliceLineCfg *args)
+static void slice_line_recorded(const SliceLineCfg *args)
 {
-    if (args->line == CLI_SLICE_NOWHERE)
+    if (args->line == SLICE_NOWHERE)
     {
         mmgr_line_put(&s_sliced_line, "-:");
     }
@@ -117,7 +117,7 @@ static void slice_line_recorded(const CliSliceLineCfg *args)
 }
 
 // a window counted, the first one's first line kept; every window cut
-static int window_counted(const CliSliceWindowCfg *args)
+static int window_counted(const SliceWindowCfg *args)
 {
     if (s_windows == 0u)
     {
@@ -143,7 +143,7 @@ typedef struct
     char first[16];
 } FoundRecorded;
 
-static void found_recorded(const CliEachFoundCfg *args)
+static void found_recorded(const EachFoundCfg *args)
 {
     FoundRecorded *const recorded = (FoundRecorded *)args->context;
     if ((recorded->count == 0u) && (args->name_length < sizeof(recorded->first)))
@@ -168,26 +168,26 @@ static void many_path(unsigned int number, char *path, size_t room)
 void test_the_tree_is_listed_and_its_first_reading_has_ended_with_every_file_done(void)
 {
     tree_begun();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_root.tree_is_list, CliSymbolsRootCfg, .root = s_tree));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_root.tree_is_list, SymbolsRootCfg, .root = s_tree));
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_symbols_root.tree_is_list, CliSymbolsRootCfg, .root = "build/harness/no_such_tree"));
+        EMBED_CALL(symbols_root.tree_is_list, SymbolsRootCfg, .root = "build/harness/no_such_tree"));
     unsigned long long done = 0ULL;
     unsigned long long total = 0ULL;
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_symbols_done.tree_walk_progress, CliSymbolsDoneCfg, .done = &done, .total = &total));
+        EMBED_CALL(symbols_done.tree_walk_progress, SymbolsDoneCfg, .done = &done, .total = &total));
     TEST_ASSERT_EQUAL_UINT64(total, done);
 }
 
 void test_the_call_hierarchy_names_the_function_at_a_line_its_callers_and_its_callees(void)
 {
     tree_begun();
-    TEST_ASSERT_EQUAL_STRING("src/use.c:1 total 0", reached_of(cli_symbols_function_at, "src/use.c", 1u));
-    TEST_ASSERT_EQUAL_STRING("src/use.c:1 total 2", reached_of(cli_symbols_callers, "src/area.c", 1u));
-    TEST_ASSERT_EQUAL_STRING("src/shape.h:2 area 2", reached_of(cli_symbols_callees, "src/use.c", 1u));
+    TEST_ASSERT_EQUAL_STRING("src/use.c:1 total 0", reached_of(symbols_function_at, "src/use.c", 1u));
+    TEST_ASSERT_EQUAL_STRING("src/use.c:1 total 2", reached_of(symbols_callers, "src/area.c", 1u));
+    TEST_ASSERT_EQUAL_STRING("src/shape.h:2 area 2", reached_of(symbols_callees, "src/use.c", 1u));
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_EQUAL_INT(0,
-                          EMBED_CALL(cli_symbols_path_context_line.function_at, CliSymbolsPathContextLineCfg,
+                          EMBED_CALL(symbols_path_context_line.function_at, SymbolsPathContextLineCfg,
                                      .path = "src/use.c", .line = 0u, .each = reached_recorded, .err_msg = &err_msg));
 }
 
@@ -198,7 +198,7 @@ void test_a_slice_for_a_view_carries_its_openers_and_the_lines_in_view(void)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int opener[1] = {2u};
     s_sliced_line.at = 0ULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path.slice_each, CliSymbolsPathCfg, .path = "src/use.c", .text = s_use_text,
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path.slice_each, SymbolsPathCfg, .path = "src/use.c", .text = s_use_text,
                                 .size = sizeof(s_use_text) - 1u, .first = 3u, .last = 4u, .opener = opener,
                                 .openers = 1u, .each_slice_line = slice_line_recorded, .err_msg = &err_msg));
     (void)mmgr_line_finish(&s_sliced_line);
@@ -214,8 +214,8 @@ void test_a_file_is_cut_into_the_slices_of_its_windows_in_one_walk(void)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_sliced_line.at = 0ULL;
     s_windows = 0u;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_text_size_context_err_msg.slices_each,
-                                CliSymbolsPathTextSizeContextErrMsgCfg, .path = "src/use.c", .text = s_use_text,
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_text_size_context_err_msg.slices_each,
+                                SymbolsPathTextSizeContextErrMsgCfg, .path = "src/use.c", .text = s_use_text,
                                 .size = sizeof(s_use_text) - 1u, .height = 3u, .each_slice_line = slice_line_recorded,
                                 .window = window_counted, .err_msg = &err_msg));
     (void)mmgr_line_finish(&s_sliced_line);
@@ -228,17 +228,17 @@ void test_the_declarations_a_query_names_are_ranked_and_a_calls_signature_read(v
 {
     tree_begun();
     FoundRecorded recorded = {0u, ""};
-    (void)EMBED_CALL(cli_symbols_query_max.tree_declarations_each, CliSymbolsQueryMaxCfg, .query = "area", .max = 8u,
+    (void)EMBED_CALL(symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = "area", .max = 8u,
                      .each = found_recorded, .context = &recorded);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(1u, recorded.count);
     TEST_ASSERT_EQUAL_STRING("area", recorded.first);
-    static CliSignatureStore s_store;
+    static SignatureStore s_store;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     // the cursor inside `area(n)` on line 3 of the caller
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_text_size_out.signature_read, CliSymbolsPathTextSizeOutCfg,
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_text_size_out.signature_read, SymbolsPathTextSizeOutCfg,
                                 .path = "src/use.c", .text = s_use_text, .size = sizeof(s_use_text) - 1u,
-                                .state = "root", .line = 3u, .col = 18u, .owner = g_cli_text_owner, .err_msg = &err_msg,
+                                .state = "root", .line = 3u, .col = 18u, .owner = g_text_owner, .err_msg = &err_msg,
                                 .store = &s_store));
     CLI_TEST_ASSERT_CONTAINS("area", s_store.label);
 }
@@ -253,7 +253,7 @@ void test_many_branches_are_found_through_the_merges_and_the_ones_let_go_are_not
         MANY = 2000u
     };
     static unsigned int s_place[MANY];
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     for (unsigned int at = 0u; at < MANY; at += 1u)
     {
         many_path(at, path, sizeof(path));
@@ -288,7 +288,7 @@ void test_many_branches_are_found_through_the_merges_and_the_ones_let_go_are_not
 
 // ---- the cases of the first suite test_trunk ----
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static unsigned long long s_listing_at;
 
@@ -297,8 +297,8 @@ static void file_written(const char *folder, const char *name, const char *text)
 {
     if (folder != NULL)
     {
-        char path[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = folder, .joined = path);
+        char path[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = folder, .joined = path);
         TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
     }
     cli_unity_file(s_root, name, text);
@@ -307,8 +307,8 @@ static void file_written(const char *folder, const char *name, const char *text)
 // the file `name` of the tree removed
 static void file_removed(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
 }
 
@@ -316,7 +316,7 @@ static void file_removed(const char *name)
 static void path_mirrored(const char *path)
 {
     const char *const paths[1] = {path};
-    EMBED_CALL(cli_symbols_root.tree_mirror, CliSymbolsRootCfg, .root = s_root, .paths = paths, .count = 1u);
+    EMBED_CALL(symbols_root.tree_mirror, SymbolsRootCfg, .root = s_root, .paths = paths, .count = 1u);
 }
 
 // a repository at `name` with two folders of files and an ignore rule, listed; s_listing_at when it was
@@ -334,9 +334,9 @@ static void repository_listing(const char *name)
     file_written("lib", "lib/b.c", "b");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root,
                                 .request = s_init, .count = 2u, .out = &out, .err_msg = &err_msg));
-    cli_tree_forgotten();
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_root);
-    s_listing_at = cli_tree_listing_at();
+    tree_forgotten();
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_root);
+    s_listing_at = tree_listing_at();
 }
 
 static void trunk_set_up(void)
@@ -346,34 +346,34 @@ static void trunk_set_up(void)
 
 static void trunk_tear_down(void)
 {
-    cli_tree_forgotten();
+    tree_forgotten();
 }
 
 void test_git_lists_the_tree(void)
 {
     repository_listing("trunk_opened");
-    TEST_ASSERT_TRUE(cli_tree_git());
+    TEST_ASSERT_TRUE(tree_git());
 }
 
 void test_each_file_is_a_branch(void)
 {
     repository_listing("trunk_opened");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "src/a.c"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "top.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "src/a.c"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "top.txt"));
 }
 
 void test_each_folder_is_a_branch(void)
 {
     repository_listing("trunk_opened");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_folder, CliSymbolsPathNameCfg, .path = "src"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_folder, CliSymbolsPathNameCfg, .path = "lib"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "src"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "lib"));
 }
 
 void test_a_file_is_not_a_folder_and_a_folder_is_not_a_file(void)
 {
     repository_listing("trunk_opened");
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_folder, CliSymbolsPathNameCfg, .path = "src/a.c"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "src"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "src/a.c"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "src"));
 }
 
 void test_the_files_are_counted(void)
@@ -381,17 +381,17 @@ void test_the_files_are_counted(void)
     unsigned int count = 0u;
     unsigned long long bytes = 0ULL;
     repository_listing("trunk_opened");
-    EMBED_CALL(cli_symbols_count.tree_files_count, CliSymbolsCountCfg, .count_pointer = &count, .bytes = &bytes);
+    EMBED_CALL(symbols_count.tree_files_count, SymbolsCountCfg, .count_pointer = &count, .bytes = &bytes);
     TEST_ASSERT_EQUAL_UINT(4u, count);
 }
 
 void test_every_file_is_removed_through(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int at = 0u;
     unsigned int removed_through = 0u;
     repository_listing("trunk_opened");
-    while (EMBED_CALL(cli_symbols_at.tree_next_file, CliSymbolsAtCfg, .at = &at, .path_out = path))
+    while (EMBED_CALL(symbols_at.tree_next_file, SymbolsAtCfg, .at = &at, .path_out = path))
     {
         removed_through += 1u;
     }
@@ -401,20 +401,20 @@ void test_every_file_is_removed_through(void)
 void test_a_call_lists_the_files_flat_and_sorted(void)
 {
     repository_listing("trunk_opened");
-    const CliFiles *const files = EMBED_CALL(cli_files_view_internal.view, CliFilesRootPathsCfg, .root = s_root);
+    const Files *const files = EMBED_CALL(cli_files_view_internal.view, FilesRootPathsCfg, .root = s_root);
     TEST_ASSERT_NOT_NULL(files);
     TEST_ASSERT_EQUAL_UINT64(4ULL, files->count);
-    TEST_ASSERT_EQUAL_STRING(".gitignore", EMBED_CALL(cli_files.at, CliFilesCfg, .files = files, .index = 0u));
-    TEST_ASSERT_EQUAL_STRING("top.txt", EMBED_CALL(cli_files.at, CliFilesCfg, .files = files, .index = 3u));
-    EMBED_CALL(cli_files_let_internal.let, CliFilesCfg, .files = files);
+    TEST_ASSERT_EQUAL_STRING(".gitignore", EMBED_CALL(cli_files.at, FilesCfg, .files = files, .index = 0u));
+    TEST_ASSERT_EQUAL_STRING("top.txt", EMBED_CALL(cli_files.at, FilesCfg, .files = files, .index = 3u));
+    EMBED_CALL(cli_files_let_internal.let, FilesCfg, .files = files);
 }
 
 void test_nothing_of_the_list_remains_after_it(void)
 {
     repository_listing("trunk_opened");
-    EMBED_CALL(cli_files_let_internal.let, CliFilesCfg,
-               .files = EMBED_CALL(cli_files_view_internal.view, CliFilesRootPathsCfg, .root = s_root));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_files_views_owner));
+    EMBED_CALL(cli_files_let_internal.let, FilesCfg,
+               .files = EMBED_CALL(cli_files_view_internal.view, FilesRootPathsCfg, .root = s_root));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_files_views_owner));
 }
 
 void test_the_tree_is_listing_as_it_opens(void)
@@ -427,11 +427,11 @@ void test_the_tree_is_not_listing_again_for_the_time_that_passed(void)
 {
     repository_listing("trunk_is");
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 4200u);
-    EMBED_CALL(cli_files_let_internal.let, CliFilesCfg,
-               .files = EMBED_CALL(cli_files_view_internal.view, CliFilesRootPathsCfg, .root = s_root));
+    EMBED_CALL(cli_files_let_internal.let, FilesCfg,
+               .files = EMBED_CALL(cli_files_view_internal.view, FilesRootPathsCfg, .root = s_root));
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 500u);
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_root);
-    TEST_ASSERT_EQUAL_UINT64(s_listing_at, cli_tree_listing_at());
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_root);
+    TEST_ASSERT_EQUAL_UINT64(s_listing_at, tree_listing_at());
 }
 
 void test_a_file_added_joins_and_the_tree_is_not_listing_for_it(void)
@@ -439,8 +439,8 @@ void test_a_file_added_joins_and_the_tree_is_not_listing_for_it(void)
     repository_listing("trunk_joined");
     file_written(NULL, "src/new.c", "n");
     path_mirrored("src/new.c");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "src/new.c"));
-    TEST_ASSERT_EQUAL_UINT64(s_listing_at, cli_tree_listing_at());
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "src/new.c"));
+    TEST_ASSERT_EQUAL_UINT64(s_listing_at, tree_listing_at());
 }
 
 void test_a_file_added_leaves_the_other_branches_in_position(void)
@@ -476,7 +476,7 @@ void test_a_file_git_ignores_does_not_join(void)
     repository_listing("trunk_joined");
     file_written(NULL, "src/made.o", "o");
     path_mirrored("src/made.o");
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "src/made.o"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "src/made.o"));
 }
 
 void test_a_file_in_a_folder_not_joined_fetches_its_folders_and_no_other_file(void)
@@ -485,10 +485,10 @@ void test_a_file_in_a_folder_not_joined_fetches_its_folders_and_no_other_file(vo
     file_written("deep", "deep/x.c", "x");
     file_written("deep/er", "deep/er/y.c", "y");
     path_mirrored("deep/er/y.c");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "deep/er/y.c"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_folder, CliSymbolsPathNameCfg, .path = "deep/er"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_folder, CliSymbolsPathNameCfg, .path = "deep"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "deep/x.c"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "deep/er/y.c"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "deep/er"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "deep"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "deep/x.c"));
 }
 
 void test_a_folder_that_received_in_joins_its_files_and_the_tree_is_not_listing(void)
@@ -497,9 +497,9 @@ void test_a_folder_that_received_in_joins_its_files_and_the_tree_is_not_listing(
     file_written("came", "came/in.c", "c");
     file_written("came/under", "came/under/in.c", "c");
     path_mirrored("came");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "came/in.c"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "came/under/in.c"));
-    TEST_ASSERT_EQUAL_UINT64(s_listing_at, cli_tree_listing_at());
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "came/in.c"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "came/under/in.c"));
+    TEST_ASSERT_EQUAL_UINT64(s_listing_at, tree_listing_at());
 }
 
 void test_a_file_that_joined_already_joins_once(void)
@@ -524,8 +524,8 @@ void test_a_removed_file_leaves_with_the_folder_it_left_empty(void)
     file_removed("lone/er/two.c");
     file_removed("lone/er");
     path_mirrored("lone/er/two.c");
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "lone/er/two.c"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_folder, CliSymbolsPathNameCfg, .path = "lone/er"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "lone/er/two.c"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "lone/er"));
 }
 
 void test_a_folder_that_holds_another_stays(void)
@@ -537,7 +537,7 @@ void test_a_folder_that_holds_another_stays(void)
     file_removed("lone/er/two.c");
     file_removed("lone/er");
     path_mirrored("lone/er/two.c");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_folder, CliSymbolsPathNameCfg, .path = "lone"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "lone"));
 }
 
 void test_a_branch_left_is_reused(void)
@@ -568,18 +568,18 @@ void test_a_removed_folder_allocs_all_under_it_and_the_tree_is_not_listing(void)
     file_removed("lone/one.c");
     file_removed("lone");
     path_mirrored("lone");
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_folder, CliSymbolsPathNameCfg, .path = "lone"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "lone/one.c"));
-    TEST_ASSERT_EQUAL_UINT64(s_listing_at, cli_tree_listing_at());
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "lone"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "lone/one.c"));
+    TEST_ASSERT_EQUAL_UINT64(s_listing_at, tree_listing_at());
 }
 
 void test_changed_rules_remove_what_they_now_leave_out(void)
 {
     repository_listing("trunk_relisted");
     file_written(NULL, ".gitignore", "*.o\nout/\nsrc/\n");
-    EMBED_CALL(cli_symbols_context.tree_relist, CliSymbolsContextCfg, .root = s_root, .emit = NULL, .context = NULL);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "src/a.c"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_folder, CliSymbolsPathNameCfg, .path = "src"));
+    EMBED_CALL(symbols_context.tree_relist, SymbolsContextCfg, .root = s_root, .emit = NULL, .context = NULL);
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "src/a.c"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = "src"));
 }
 
 void test_changed_rules_leave_what_remains_in_its_cell(void)
@@ -589,7 +589,7 @@ void test_changed_rules_leave_what_remains_in_its_cell(void)
     CliTreeBranch before;
     EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = branch, .branch_out = &before);
     file_written(NULL, ".gitignore", "*.o\nout/\nsrc/\n");
-    EMBED_CALL(cli_symbols_context.tree_relist, CliSymbolsContextCfg, .root = s_root, .emit = NULL, .context = NULL);
+    EMBED_CALL(symbols_context.tree_relist, SymbolsContextCfg, .root = s_root, .emit = NULL, .context = NULL);
     TEST_ASSERT_EQUAL_UINT(branch,
                            EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = "lib/b.c"));
     CliTreeBranch after;
@@ -602,11 +602,11 @@ void test_a_tree_git_cannot_read_is_walked_end_the_folders_a_walk_skips(void)
     cli_unity_folder("trunk_no_git", s_root);
     file_written("src", "src/a.c", "a");
     file_written("target", "target/made.c", "m");
-    cli_tree_forgotten();
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_root);
-    TEST_ASSERT_FALSE(cli_tree_git());
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "src/a.c"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "target/made.c"));
+    tree_forgotten();
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_root);
+    TEST_ASSERT_FALSE(tree_git());
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "src/a.c"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "target/made.c"));
 }
 
 void test_a_file_added_to_a_walked_tree_joins_unless_a_walk_skips_its_folder(void)
@@ -614,14 +614,14 @@ void test_a_file_added_to_a_walked_tree_joins_unless_a_walk_skips_its_folder(voi
     cli_unity_folder("trunk_no_git", s_root);
     file_written("src", "src/a.c", "a");
     file_written("target", "target/made.c", "m");
-    cli_tree_forgotten();
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_root);
+    tree_forgotten();
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_root);
     file_written(NULL, "src/b.c", "b");
     path_mirrored("src/b.c");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "src/b.c"));
+    TEST_ASSERT_TRUE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "src/b.c"));
     file_written(NULL, "target/more.c", "m");
     path_mirrored("target/more.c");
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_symbols_path_name.tree_has_file, CliSymbolsPathNameCfg, .path = "target/more.c"));
+    TEST_ASSERT_FALSE(EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = "target/more.c"));
 }
 
 void test_a_changed_branch_walked_releases_no_cell_it_did_not_take(void)
@@ -629,18 +629,18 @@ void test_a_changed_branch_walked_releases_no_cell_it_did_not_take(void)
     static const char *const s_changed[1] = {"src/a.c"};
     const unsigned long long words = 1ULL << 22u;
     repository_listing("trunk_walked");
-    void *const located = g_platform_guard->persistent_buf_alloc(64u, g_cli_code_owner);
+    void *const located = g_platform_guard->persistent_buf_alloc(64u, g_code_owner);
     TEST_ASSERT_NOT_NULL(located);
-    void **const stale = g_platform_guard->temporary_buf_alloc(words * sizeof(*stale), g_cli_code_owner);
+    void **const stale = g_platform_guard->temporary_buf_alloc(words * sizeof(*stale), g_code_owner);
     TEST_ASSERT_NOT_NULL(stale);
     for (unsigned long long at = 0ULL; at < words; at += 1ULL)
     {
         stale[at] = located;
     }
-    g_platform_guard->buf_release(stale, g_cli_code_owner);
-    EMBED_CALL(cli_symbols_root.tree_branches_walk, CliSymbolsRootCfg, .root = s_root, .paths = s_changed, .count = 1u);
-    TEST_ASSERT_EQUAL_PTR(g_cli_code_owner, mmgr_owner_of_buf(platform_pool_series(), located));
-    g_platform_guard->buf_release(located, g_cli_code_owner);
+    g_platform_guard->buf_release(stale, g_code_owner);
+    EMBED_CALL(symbols_root.tree_branches_walk, SymbolsRootCfg, .root = s_root, .paths = s_changed, .count = 1u);
+    TEST_ASSERT_EQUAL_PTR(g_code_owner, mmgr_owner_of_buf(platform_pool_series(), located));
+    g_platform_guard->buf_release(located, g_code_owner);
 }
 
 // ---- each first suite's fixture, by the cases that came from it ----
@@ -687,7 +687,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

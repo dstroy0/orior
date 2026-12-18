@@ -15,13 +15,13 @@
 #include <psapi.h>
 #include <tlhelp32.h>
 
-typedef LONG(NTAPI *CliQueryProcess)(HANDLE process, ULONG type, PVOID info, ULONG length, PULONG returned);
+typedef LONG(NTAPI *QueryProcess)(HANDLE process, ULONG type, PVOID info, ULONG length, PULONG returned);
 
 // what the call asks NtQueryInformationProcess for: the line that a process started with, and the max bytes of the
 // read. Last, the access that the call opens a process with to read the line
-#define CLI_PROCESS_COMMAND_LINE 60u
-#define CLI_PROCESS_COMMAND_MAX (1u << 20u)
-#define CLI_PROCESS_QUERY_LIMITED 0x1000u
+#define PROCESS_COMMAND_LINE 60u
+#define PROCESS_COMMAND_MAX (1u << 20u)
+#define PROCESS_QUERY_LIMITED 0x1000u
 
 // the text that holds the name, under its lock
 static char s_name[MAX_PATH * 4u];
@@ -33,7 +33,7 @@ typedef struct
     int count;
     char *out;
     int capacity;
-    CliQueryProcess query;
+    QueryProcess query;
     DWORD pid;
 #endif
 } WindowsProcessesCtx;
@@ -53,7 +53,7 @@ EMBED_INLINE void processes_utf8(const WindowsProcessesCtx *args)
 // caller gives the cell back with g_platform_guard->buf_release
 EMBED_INLINE char *processes_command_get(const WindowsProcessesCtx *args)
 {
-    const HANDLE process = OpenProcess(CLI_PROCESS_QUERY_LIMITED, FALSE, args->pid);
+    const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED, FALSE, args->pid);
     if ((process == NULL) || (args->query == NULL))
     {
         if (process != NULL)
@@ -64,13 +64,13 @@ EMBED_INLINE char *processes_command_get(const WindowsProcessesCtx *args)
     }
     char *command = NULL;
     ULONG needed = 0u;
-    (void)args->query(process, CLI_PROCESS_COMMAND_LINE, NULL, 0u, &needed);
+    (void)args->query(process, PROCESS_COMMAND_LINE, NULL, 0u, &needed);
     const ULONG capacity = needed;
     // the capacity taken on a cell's boundary, aligned for the string's header
-    unsigned char *const base = ((capacity > 2u * sizeof(void *)) && (capacity < CLI_PROCESS_COMMAND_MAX))
-                                    ? g_platform_guard->temporary_buf_alloc(capacity, g_cli_platform_owner)
+    unsigned char *const base = ((capacity > 2u * sizeof(void *)) && (capacity < PROCESS_COMMAND_MAX))
+                                    ? g_platform_guard->temporary_buf_alloc(capacity, g_platform_owner)
                                     : NULL;
-    if ((base != NULL) && (args->query(process, CLI_PROCESS_COMMAND_LINE, base, capacity, &needed) >= 0))
+    if ((base != NULL) && (args->query(process, PROCESS_COMMAND_LINE, base, capacity, &needed) >= 0))
     {
         unsigned short bytes = 0u;
         const wchar_t *start = NULL;
@@ -83,7 +83,7 @@ EMBED_INLINE char *processes_command_get(const WindowsProcessesCtx *args)
         if ((start != NULL) && ((const unsigned char *)start >= base) &&
             ((const unsigned char *)(start + length) <= end))
         {
-            command = g_platform_guard->temporary_buf_alloc((3ULL * length) + 1ULL, g_cli_platform_owner);
+            command = g_platform_guard->temporary_buf_alloc((3ULL * length) + 1ULL, g_platform_owner);
         }
         if (command != NULL)
         {
@@ -91,17 +91,17 @@ EMBED_INLINE char *processes_command_get(const WindowsProcessesCtx *args)
                        .capacity = (int)((3u * length) + 1u));
         }
     }
-    g_platform_guard->buf_release(base, g_cli_platform_owner);
+    g_platform_guard->buf_release(base, g_platform_owner);
     CloseHandle(process);
     return command;
 }
 
-void cli_processes_each(const CliContextCtx *args)
+void command_line_processes_each(const ContextCtx *args)
 {
     const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     // the function's address taken as the type it has, as GetProcAddress gives every function's
-    const CliQueryProcess query =
-        (ntdll != NULL) ? (CliQueryProcess)(void (*)(void))GetProcAddress(ntdll, "NtQueryInformationProcess") : NULL;
+    const QueryProcess query =
+        (ntdll != NULL) ? (QueryProcess)(void (*)(void))GetProcAddress(ntdll, "NtQueryInformationProcess") : NULL;
     const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0u);
     if (snapshot == INVALID_HANDLE_VALUE)
     {
@@ -121,17 +121,17 @@ void cli_processes_each(const CliContextCtx *args)
                    .capacity = (int)sizeof(s_name));
         char *const command =
             EMBED_CALL(processes_command_get, WindowsProcessesCtx, .query = query, .pid = entry.th32ProcessID);
-        EMBED_CALL(args->each_callback, CliEachPidNameCommandCfg, .context = args->context,
+        EMBED_CALL(args->each_callback, EachPidNameCommandCfg, .context = args->context,
                    .pid = (unsigned int)entry.th32ProcessID, .name = s_name,
                    .command = (command != NULL) ? command : "");
-        g_platform_guard->buf_release(command, g_cli_platform_owner);
+        g_platform_guard->buf_release(command, g_platform_owner);
     }
     CloseHandle(snapshot);
 }
 
-int cli_process_running(const CliPidCtx *args)
+int command_line_process_running(const PidCtx *args)
 {
-    const HANDLE process = OpenProcess(CLI_PROCESS_QUERY_LIMITED, FALSE, (DWORD)args->pid);
+    const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED, FALSE, (DWORD)args->pid);
     if (process == NULL)
     {
         return 0;
@@ -142,9 +142,9 @@ int cli_process_running(const CliPidCtx *args)
     return (read != 0) && (code == STILL_ACTIVE);
 }
 
-int cli_process_memory(const CliPidCtx *args)
+int command_line_process_memory(const PidCtx *args)
 {
-    const HANDLE process = OpenProcess(CLI_PROCESS_QUERY_LIMITED, FALSE, (DWORD)args->pid);
+    const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED, FALSE, (DWORD)args->pid);
     if (process == NULL)
     {
         return 0;
@@ -175,9 +175,9 @@ int cli_process_memory(const CliPidCtx *args)
     return 1;
 }
 
-int cli_process_by_name(const CliCapacityPidCtx *args)
+int command_line_process_by_name(const CapacityPidCtx *args)
 {
-    const HANDLE process = OpenProcess(CLI_PROCESS_QUERY_LIMITED, FALSE, (DWORD)args->pid);
+    const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED, FALSE, (DWORD)args->pid);
     if (process == NULL)
     {
         return 0;

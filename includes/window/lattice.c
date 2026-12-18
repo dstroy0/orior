@@ -71,7 +71,7 @@ LatticeSlot *lattice_slot(embed_u32 slot)
 // where the dots of a `slot` start in its segment of the block: after its offsets, on a boundary
 static embed_word lattice_dots_at(embed_u32 capacity)
 {
-    return ((embed_word)capacity * 2u + GUI_BLOCK_POSITION - 1u) & ~(embed_word)(GUI_BLOCK_POSITION - 1u);
+    return ((embed_word)capacity * 2u + BLOCK_POSITION - 1u) & ~(embed_word)(BLOCK_POSITION - 1u);
 }
 
 // `bytes` from the start of the segment of `slot` in the lattice part of the block: the span, or 0 where the segment
@@ -80,7 +80,7 @@ static void *lattice_taken(const LatticeSlot *lattice, embed_word bytes)
 {
     // the place of `slot` among the LATTICE_SLOTS lattices is its segment
     const unsigned int segment = (unsigned int)(lattice - s_lattice_slots);
-    return EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_LATTICE, .segment = segment,
+    return EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_LATTICE, .segment = segment,
                       .bytes = bytes);
 }
 
@@ -93,7 +93,7 @@ void lattice_given(embed_u32 slot)
     LatticeSlot *const lattice = &s_lattice_slots[slot];
     *lattice = (LatticeSlot){0};
     // the place of `slot` among the LATTICE_SLOTS lattices is its segment, and its next position commits it again
-    EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_LATTICE, .segment = slot);
+    EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_LATTICE, .segment = slot);
 }
 
 // the seeded draw of the lattice, one step of it from `state`

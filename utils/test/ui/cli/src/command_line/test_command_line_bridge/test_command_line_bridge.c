@@ -25,26 +25,26 @@ static unsigned int bridge_given(const CliBridgeCfg *args)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = args->json,
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->json,
                       .text = s_bridge, .size = CLI_UNITY_LENGTH(s_bridge), .nodes_more = 0u, .text_more = 0ULL,
-                      .err_msg = &err_msg, .owner = g_cli_command_line_owner);
+                      .err_msg = &err_msg, .owner = g_command_line_owner);
 }
 
-static void out_given(const CliCommandLineCtx *args)
+static void out_given(const CommandLineCommandLineCtx *args)
 {
     mmgr_line_put(&s_out, args->text);
     mmgr_line_ch(&s_out, '\n');
     (void)mmgr_line_finish(&s_out);
 }
 
-static void err_given(const CliCommandLineCtx *args)
+static void err_given(const CommandLineCommandLineCtx *args)
 {
     mmgr_line_put(&s_err, args->text);
     mmgr_line_ch(&s_err, '\n');
     (void)mmgr_line_finish(&s_err);
 }
 
-static void out_line_given(const CliCommandLineTextSizeCtx *args)
+static void out_line_given(const CommandLineTextSizeCtx *args)
 {
     mmgr_line_put_n(&s_out, args->text, args->size);
     mmgr_line_ch(&s_out, '\n');
@@ -52,17 +52,17 @@ static void out_line_given(const CliCommandLineTextSizeCtx *args)
 }
 
 static const CliBridgeNs s_test_bridge = {.read = bridge_given};
-static CliCommandLineNsTable s_test_command_line;
-static CliCommandLineTextSizeNs s_test_text_size;
+static CommandLineNsTable s_test_command_line;
+static CommandLineTextSizeNs s_test_text_size;
 
 // the source compiled here, with the test's bridge and output
 #define cli_bridge s_test_bridge
-#define cli_command_line_internal s_test_command_line
-#define cli_command_line_text_size_internal s_test_text_size
+#define command_line_internal s_test_command_line
+#define command_line_text_size_internal s_test_text_size
 #include "ui/cli/src/command_line/command_line_bridge.c"
 #undef cli_bridge
-#undef cli_command_line_internal
-#undef cli_command_line_text_size_internal
+#undef command_line_internal
+#undef command_line_text_size_internal
 
 // the bridge of the cases: a key with each kind of pair, a key with none and one with an empty list. Then the maps and
 // the rulesets that name the first
@@ -87,17 +87,17 @@ static int shown(const char *word)
     s_out_text[0] = '\0';
     s_err.at = 0ULL;
     s_err_text[0] = '\0';
-    return cli_bridge_words(&(CliCommandLineWordCtx){.word_text = word, .root = "/tree", .menu = 0u});
+    return command_line_bridge_words(&(CommandLineWordCtx){.word_text = word, .root = "/tree", .menu = 0u});
 }
 
 void setUp(void)
 {
     cli_unity_begun();
     s_bridge = TEST_BRIDGE;
-    s_test_command_line = cli_command_line_internal;
+    s_test_command_line = command_line_internal;
     s_test_command_line.out = out_given;
     s_test_command_line.err = err_given;
-    s_test_text_size = cli_command_line_text_size_internal;
+    s_test_text_size = command_line_text_size_internal;
     s_test_text_size.out_line = out_line_given;
 }
 
@@ -109,10 +109,10 @@ void tearDown(void)
 void test_a_bridge_with_no_klq_says_where_it_looks(void)
 {
     s_bridge = "{}";
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, shown(NULL));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, shown(NULL));
     CLI_TEST_ASSERT_CONTAINS(CLI_BRIDGE_DIR, s_err_text);
     s_bridge = "[]";
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, shown("alpha"));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, shown("alpha"));
 }
 
 void test_each_key_is_listed_with_its_pairs_counted_and_padded_to_the_longest(void)
@@ -125,14 +125,14 @@ void test_a_word_that_names_no_key_lists_the_keys_that_contain_it(void)
 {
     TEST_ASSERT_EQUAL_INT(0, shown("AM"));
     TEST_ASSERT_EQUAL_STRING("gamma\n", s_out_text);
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, shown("zz"));
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-bridge.no-key-contains-word"), s_err_text);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, shown("zz"));
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-bridge.no-key-contains-word"), s_err_text);
 }
 
 void test_keys_that_are_no_object_list_nothing(void)
 {
     s_bridge = "{\"klq\": {\"keys\": 7}}";
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, shown(NULL));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, shown(NULL));
     TEST_ASSERT_EQUAL_STRING("", s_out_text);
 }
 
@@ -155,11 +155,11 @@ void test_a_key_named_whole_shows_its_pairs_maps_and_rulesets_each_with_its_plac
 void test_a_key_with_no_pairs_says_so_and_names_no_maps_or_rulesets_it_has_none_of(void)
 {
     TEST_ASSERT_EQUAL_INT(0, shown("b"));
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-bridge.no-pairs"), s_out_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-bridge.no-pairs"), s_out_text);
     CLI_TEST_ASSERT_NOT_CONTAINS("maps", s_out_text);
     CLI_TEST_ASSERT_NOT_CONTAINS("rulesets", s_out_text);
     TEST_ASSERT_EQUAL_INT(0, shown("gamma"));
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-bridge.no-pairs"), s_out_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-bridge.no-pairs"), s_out_text);
 }
 
 void test_a_line_past_its_buffer_is_written_empty(void)
@@ -202,8 +202,8 @@ void test_a_ruleset_line_past_its_buffer_is_written_empty(void)
 
 void test_a_bridge_whose_cell_the_pool_refuses_says_so(void)
 {
-    cli_unity_pool_filled(g_cli_command_line_owner);
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, shown(NULL));
+    cli_unity_pool_filled(g_command_line_owner);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, shown(NULL));
     cli_unity_pool_emptied();
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-bridge.not-enough-memory-show"), s_err_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-bridge.not-enough-memory-show"), s_err_text);
 }

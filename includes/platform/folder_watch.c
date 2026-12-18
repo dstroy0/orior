@@ -2,23 +2,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // folder_watch.c: the folders the program keeps as its own files, each one open from the program's start to its end.
 // A change under a folder calls its `changed` on the watch's own thread once the changes rest
-// CLI_FOLDER_WATCH_QUIET_MS. How the changes come is the system's (folder_watch.h)
+// FOLDER_WATCH_QUIET_MS. How the changes come is the system's (folder_watch.h)
 #include "folder_watch.h"
 #include "../system_calls/system_calls.h"
 #include "../system_calls/query_calls.h"
 
 // the max folders the program keeps open
-#define CLI_FOLDER_WATCHES 4u
+#define FOLDER_WATCHES 4u
 
-static CliFolderWatch s_watches[CLI_FOLDER_WATCHES];
+static FolderWatch s_watches[FOLDER_WATCHES];
 
 // the ring of the jobs that read and write the stop and the end of each watch
-static CliJobRing s_watches_jobs = CLI_JOB_RING_INIT(s_watches_jobs);
+static JobRing s_watches_jobs = JOB_RING_INIT(s_watches_jobs);
 
 // One look at a flag of a watch as a job of the ring: the watch, and the flag as the job ends
 typedef struct
 {
-    CliFolderWatch *watch;
+    FolderWatch *watch;
     int flag;
 } FolderWatchJobFlag;
 
@@ -55,10 +55,10 @@ static void folder_watch_stop_read_job(void *context)
     look->flag = look->watch->stop;
 }
 
-int folder_watch_stopping(CliFolderWatch *watch)
+int folder_watch_stopping(FolderWatch *watch)
 {
     FolderWatchJobFlag look = {watch, 0};
-    cli_job_ring_run(&s_watches_jobs, folder_watch_stop_read_job, &look);
+    job_ring_run(&s_watches_jobs, folder_watch_stop_read_job, &look);
     return look.flag;
 }
 
@@ -66,8 +66,8 @@ int folder_watch_stopping(CliFolderWatch *watch)
 // It also holds the fold of each file's size and time
 typedef struct
 {
-    CliFolderWatch *watch;
-    char path[CLI_PATH_MAX_LEN];
+    FolderWatch *watch;
+    char path[PATH_MAX_LEN];
     unsigned long long length;
     unsigned int depth;
     unsigned long long stamp;
@@ -78,13 +78,13 @@ static void folder_watch_file_put(FolderWatchWalk *walk)
 {
     unsigned long long size = 0ULL;
     unsigned long long changed = 0ULL;
-    (void)EMBED_CALL(cli_path_size_internal.file_stamp, CliPathSizeCtx, .path = walk->path, .size_pointer = &size,
+    (void)EMBED_CALL(path_size_internal.file_stamp, PathSizeCtx, .path = walk->path, .size_pointer = &size,
                      .changed = &changed);
     walk->stamp = (walk->stamp ^ changed ^ (size << 20u) ^ walk->length) * 1099511628211ULL;
 }
 
 // one entry of a folder put after the walk's path: a folder put under the watch and walked into, a file folded in
-static void folder_watch_entry(const CliEachNameIsFolderCfg *args)
+static void folder_watch_entry(const EachNameIsFolderCfg *args)
 {
     FolderWatchWalk *const walk = (FolderWatchWalk *)args->context;
     const unsigned long long at = walk->length;
@@ -92,7 +92,7 @@ static void folder_watch_entry(const CliEachNameIsFolderCfg *args)
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     const unsigned long long length = mmgr_line_finish(&line);
-    if ((length != 0ULL) && args->is_folder && (walk->depth < CLI_FOLDER_WATCH_DEPTH))
+    if ((length != 0ULL) && args->is_folder && (walk->depth < FOLDER_WATCH_DEPTH))
     {
         folder_watch_folder_put(walk->watch, walk->path);
         walk->length = length;
@@ -109,7 +109,7 @@ static void folder_watch_entry(const CliEachNameIsFolderCfg *args)
     walk->path[at] = '\0';
 }
 
-unsigned long long folder_watch_walked(CliFolderWatch *watch)
+unsigned long long folder_watch_walked(FolderWatch *watch)
 {
     FolderWatchWalk walk = {.watch = watch, .depth = 0u, .stamp = 1469598103934665603ULL};
     VerbaLinea line = {walk.path, sizeof(walk.path), 0ULL};
@@ -121,25 +121,25 @@ unsigned long long folder_watch_walked(CliFolderWatch *watch)
     return walk.stamp;
 }
 
-void folder_watch_ended(CliFolderWatch *watch)
+void folder_watch_ended(FolderWatch *watch)
 {
     FolderWatchJobFlag look = {watch, 1};
-    cli_job_ring_run(&s_watches_jobs, folder_watch_ended_job, &look);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &watch->wake);
+    job_ring_run(&s_watches_jobs, folder_watch_ended_job, &look);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &watch->wake);
 }
 
-int cli_folder_watch_start(const CliFolderWatchCtx *args)
+int folder_watch_start(const FolderWatchCtx *args)
 {
     unsigned int at = 0u;
-    while ((at < CLI_FOLDER_WATCHES) && s_watches[at].running)
+    while ((at < FOLDER_WATCHES) && s_watches[at].running)
     {
         at += 1u;
     }
-    if (at == CLI_FOLDER_WATCHES)
+    if (at == FOLDER_WATCHES)
     {
         return 0;
     }
-    CliFolderWatch *const watch = &s_watches[at];
+    FolderWatch *const watch = &s_watches[at];
     VerbaLinea line = {watch->folder, sizeof(watch->folder), 0ULL};
     mmgr_line_put(&line, args->folder);
     if ((mmgr_line_finish(&line) == 0ULL) || !folder_watch_opened(watch))
@@ -148,13 +148,13 @@ int cli_folder_watch_start(const CliFolderWatchCtx *args)
     }
     watch->changed = args->changed;
     FolderWatchJobFlag look = {watch, 0};
-    cli_job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
-    watch->thread = (CliThread){folder_watch_run, watch, PLATFORM_PRIORITY_WORK};
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &watch->thread))
+    job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
+    watch->thread = (Thread){folder_watch_run, watch, PLATFORM_PRIORITY_WORK};
+    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &watch->thread))
     {
         // the thread's loop runs here with the stop sent first: it ends at once and closes the system's parts
         look.flag = 1;
-        cli_job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
+        job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
         folder_watch_stop_sent(watch);
         folder_watch_run(watch);
         folder_watch_closed(watch);
@@ -164,28 +164,28 @@ int cli_folder_watch_start(const CliFolderWatchCtx *args)
     return 1;
 }
 
-void cli_folder_watch_stop(void)
+void folder_watch_stop(void)
 {
-    for (unsigned int at = 0u; at < CLI_FOLDER_WATCHES; at += 1u)
+    for (unsigned int at = 0u; at < FOLDER_WATCHES; at += 1u)
     {
-        CliFolderWatch *const watch = &s_watches[at];
+        FolderWatch *const watch = &s_watches[at];
         if (!watch->running)
         {
             continue;
         }
         FolderWatchJobFlag look = {watch, 1};
-        cli_job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
+        job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
         folder_watch_stop_sent(watch);
         // the call reads the wake before the test. Thus an end that comes between the two ends the wait at once
         for (;;)
         {
-            const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &watch->wake);
-            cli_job_ring_run(&s_watches_jobs, folder_watch_ended_read_job, &look);
+            const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &watch->wake);
+            job_ring_run(&s_watches_jobs, folder_watch_ended_read_job, &look);
             if (look.flag)
             {
                 break;
             }
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &watch->wake, .seen = seen);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &watch->wake, .seen = seen);
         }
         folder_watch_closed(watch);
         watch->running = 0;

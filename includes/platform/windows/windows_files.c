@@ -15,13 +15,13 @@
 
 #include "platform_windows.h"
 
-unsigned int cli_system_error(void)
+unsigned int system_error(void)
 {
     // the system's error codes are below what an unsigned int stores
     return (unsigned int)GetLastError();
 }
 
-unsigned long long cli_path_top(const CliPathCtx *args)
+unsigned long long path_top(const CommandLinePathCtx *args)
 {
     const char *const path = args->path;
     if ((path[0] == '/') || (path[0] == '\\'))
@@ -35,7 +35,7 @@ unsigned long long cli_path_top(const CliPathCtx *args)
     return ((path[2] == '/') || (path[2] == '\\')) ? 3ULL : 2ULL;
 }
 
-int cli_path_absolute(const CliPathCtx *args)
+int path_absolute(const CommandLinePathCtx *args)
 {
     const char *const path = args->path;
     const char letter = (char)(path[0] | 0x20);
@@ -46,7 +46,7 @@ int cli_path_absolute(const CliPathCtx *args)
     return drive || shared;
 }
 
-void cli_path_onto(const CliPathJoinCtx *args)
+void path_onto(const PathJoinCtx *args)
 {
     const char *const path = args->path;
     const int drive = (path[0] != '\0') && (path[1] == ':');
@@ -64,17 +64,17 @@ void cli_path_onto(const CliPathJoinCtx *args)
     mmgr_line_put(args->out, path);
 }
 
-void cli_system_reason(const CliErrorCtx *args)
+void command_line_system_reason(const ErrorCtx *args)
 {
     char reason[512];
     DWORD size = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, args->error, 0u,
                                 reason, sizeof(reason), NULL);
-    size = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = reason, .at = size,
+    size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = reason, .at = size,
                       .set = "\r\n ");
     const unsigned long long sizes[1] = {size};
     const char *const said = reason;
     const unsigned long long code = args->error;
-    cli_message_put(&(CliMessageCfg){.id = (size > 0u) ? "system.reason" : "system.reason-none",
+    command_line_message_put(&(MessageCfg){.id = (size > 0u) ? "system.reason" : "system.reason-none",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"reason"},
                                      .values = &said,
@@ -119,12 +119,12 @@ EMBED_INLINE void file_read_from(const WindowsFilesCtx *args)
     }
 }
 
-int cli_file_read_at(const CliPathFromCtx *args)
+int files_read_at(const PathFromCtx *args)
 {
     return platform_file_read_at(args->path, args->from, args->bytes_bytes, args->count_u64, args->got);
 }
 
-int cli_file_stamp(const CliPathSizeCtx *args)
+int platform_file_stamp(const PathSizeCtx *args)
 {
     unsigned long long *size = args->size_pointer;
     unsigned long long *changed = args->changed;
@@ -143,14 +143,14 @@ int cli_file_stamp(const CliPathSizeCtx *args)
     return 1;
 }
 
-int cli_resource_add(const CliPathErrMsgCtx *args)
+int platform_resource_add(const PathErrMsgCtx *args)
 {
-    wchar_t pixel_width[CLI_PATH_MAX_LEN];
-    wchar_t named[CLI_NAME_MAX_LEN];
-    if ((MultiByteToWideChar(CP_UTF8, 0, args->path, -1, pixel_width, CLI_PATH_MAX_LEN) == 0) ||
-        (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, named, CLI_NAME_MAX_LEN) == 0))
+    wchar_t pixel_width[PATH_MAX_LEN];
+    wchar_t named[NAME_MAX_LEN];
+    if ((MultiByteToWideChar(CP_UTF8, 0, args->path, -1, pixel_width, PATH_MAX_LEN) == 0) ||
+        (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, named, NAME_MAX_LEN) == 0))
     {
-        cli_message_put(&(CliMessageCfg){.id = "files.path-too-long",
+        command_line_message_put(&(MessageCfg){.id = "files.path-too-long",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &args->path,
@@ -159,14 +159,14 @@ int cli_resource_add(const CliPathErrMsgCtx *args)
     }
     if (args->size > 0xffffffffULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("files.blob-too-large"));
+        mmgr_line_put(args->err_msg, command_line_message("files.blob-too-large"));
         return 0;
     }
     const HANDLE update = BeginUpdateResourceW(pixel_width, FALSE);
     if (update == NULL)
     {
         const unsigned long long code = GetLastError();
-        cli_message_put(&(CliMessageCfg){.id = "files.windows-error",
+        command_line_message_put(&(MessageCfg){.id = "files.windows-error",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &args->path,
@@ -183,7 +183,7 @@ int cli_resource_add(const CliPathErrMsgCtx *args)
         const DWORD error = GetLastError();
         EndUpdateResourceW(update, TRUE);
         const unsigned long long code = error;
-        cli_message_put(&(CliMessageCfg){.id = "files.windows-error",
+        command_line_message_put(&(MessageCfg){.id = "files.windows-error",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &args->path,
@@ -196,7 +196,7 @@ int cli_resource_add(const CliPathErrMsgCtx *args)
     if (!EndUpdateResourceW(update, FALSE))
     {
         const unsigned long long code = GetLastError();
-        cli_message_put(&(CliMessageCfg){.id = "files.windows-error",
+        command_line_message_put(&(MessageCfg){.id = "files.windows-error",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &args->path,
@@ -210,22 +210,22 @@ int cli_resource_add(const CliPathErrMsgCtx *args)
 }
 
 // the bytes of randomness a temporary file's name carries
-#define CLI_TEMPORARY_NAME_BYTES 8u
+#define TEMPORARY_NAME_BYTES 8u
 
-int cli_temporary_file_init(const CliFileTemporaryFileCtx *args)
+int command_line_temporary_file_init(const FileTemporaryFileCtx *args)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = path);
-    unsigned char random[CLI_TEMPORARY_NAME_BYTES];
-    if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = path);
+    unsigned char random[TEMPORARY_NAME_BYTES];
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
     {
         return 0;
     }
-    VerbaLinea named = {path, sizeof(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES})};
+    VerbaLinea named = {path, sizeof(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES})};
     mmgr_line_put(&named, "\\orior-");
     mmgr_line_decimal(&named, platform_process_id(), 1u);
     mmgr_line_ch(&named, '-');
-    for (unsigned int at = 0u; at < CLI_TEMPORARY_NAME_BYTES; at += 1u)
+    for (unsigned int at = 0u; at < TEMPORARY_NAME_BYTES; at += 1u)
     {
         mmgr_line_hex(&named, random[at], 2u);
     }
@@ -247,7 +247,7 @@ int cli_temporary_file_init(const CliFileTemporaryFileCtx *args)
     return made != INVALID_HANDLE_VALUE;
 }
 
-int cli_temporary_file_write(const CliBytesCtx *args)
+int command_line_temporary_file_write(const BytesCtx *args)
 {
     const void *bytes = args->bytes;
     const HANDLE handle = (HANDLE)(embed_word)args->file_temporary_file_pointer_other->handle;
@@ -270,7 +270,7 @@ int cli_temporary_file_write(const CliBytesCtx *args)
     return written;
 }
 
-int cli_temporary_file_read(const CliSizeCtx *args)
+int command_line_temporary_file_read(const SizeCtx *args)
 {
     unsigned long long got = 0ULL;
     EMBED_CALL(file_read_from, WindowsFilesCtx,
@@ -279,7 +279,7 @@ int cli_temporary_file_read(const CliSizeCtx *args)
     return got == args->size;
 }
 
-void cli_temporary_file_let_go(const CliFileTemporaryFileCtx *args)
+void command_line_temporary_file_let_go(const FileTemporaryFileCtx *args)
 {
     if (args->file_temporary_file_pointer->handle != 0ULL)
     {

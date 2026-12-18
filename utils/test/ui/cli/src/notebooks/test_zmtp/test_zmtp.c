@@ -16,8 +16,8 @@
 // The socket is a stand-in. Its reads give the bytes that a case lays out, and fail past them or at the read that a
 // case names. Its writes record what goes out, and fail at the write that a case names. Its connection goes or fails
 // as a case names. The pool's temporary cells refuse the one that a case names
-#include "includes/command_line/cli_internal.h"
-#include "includes/command_line/cli_internal_calls.h"
+#include "includes/command_line/command_line_base.h"
+#include "includes/command_line/command_line_base_calls.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
 #include "includes/jupyter/zmtp.h"
@@ -40,7 +40,7 @@ static unsigned int s_write_fails;
 static int s_connects;
 static int s_closed;
 
-static int read_given(const CliSizeBytesCtx *args)
+static int read_given(const SizeBytesCtx *args)
 {
     s_reads += 1u;
     if ((s_reads == s_read_fails) || ((s_in_at + args->size) > s_in_size))
@@ -52,7 +52,7 @@ static int read_given(const CliSizeBytesCtx *args)
     return 1;
 }
 
-static int write_given(const CliBytesSizeCtx *args)
+static int write_given(const BytesSizeCtx *args)
 {
     s_writes += 1u;
     if (s_writes == s_write_fails)
@@ -65,7 +65,7 @@ static int write_given(const CliBytesSizeCtx *args)
     return 1;
 }
 
-static int connect_given(const CliErrMsgCtx *args)
+static int connect_given(const ErrMsgCtx *args)
 {
     if (!s_connects)
     {
@@ -74,7 +74,7 @@ static int connect_given(const CliErrMsgCtx *args)
     return s_connects;
 }
 
-static void close_given(const CliErrMsgCtx *args)
+static void close_given(const ErrMsgCtx *args)
 {
     (void)args;
     s_closed = 1;
@@ -92,25 +92,25 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CliSizeBytesNs s_test_read = {.socket_read = read_given};
-static const CliBytesSizeNs s_test_write = {.socket_write = write_given};
-static const CliErrMsgNs s_test_connect = {.socket_connect = connect_given, .socket_close = close_given};
+static const SizeBytesNs s_test_read = {.socket_read = read_given};
+static const BytesSizeNs s_test_write = {.socket_write = write_given};
+static const ErrMsgNs s_test_connect = {.socket_connect = connect_given, .socket_close = close_given};
 
-#define cli_size_bytes_internal s_test_read
-#define cli_bytes_size_internal s_test_write
-#define cli_err_msg_internal s_test_connect
+#define size_bytes_internal s_test_read
+#define bytes_size_internal s_test_write
+#define err_msg_internal s_test_connect
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/notebooks/zmtp.c"
-#undef cli_size_bytes_internal
-#undef cli_bytes_size_internal
-#undef cli_err_msg_internal
+#undef size_bytes_internal
+#undef bytes_size_internal
+#undef err_msg_internal
 #undef g_platform_guard
 
 // ---- the wire ----
 
 static char s_why[512];
 static VerbaLinea s_err_msg;
-static CliSocket s_socket;
+static Socket s_socket;
 
 // `size` bytes put after the bytes the socket gives
 static void in_put(const void *bytes, unsigned long long size)
@@ -158,7 +158,7 @@ static void greeting_in(unsigned char first, unsigned char tenth, unsigned char 
 
 static int connected(const char *type)
 {
-    return EMBED_CALL(cli_zmtp_connect, CliZmtpSocketHostCfg, .socket_out = &s_socket, .host = "127.0.0.1",
+    return EMBED_CALL(zmtp_connect, ZmtpSocketHostCfg, .socket_out = &s_socket, .host = "127.0.0.1",
                       .port = 5555u, .type = type, .err_msg = &s_err_msg);
 }
 
@@ -192,14 +192,14 @@ void tearDown(void)
 {
 }
 
-// ---- cli_zmtp_message_init and cli_zmtp_send ----
+// ---- zmtp_message_init and zmtp_send ----
 
 void test_a_message_is_written_whole_as_the_wire_carries_it(void)
 {
-    const CliZmtpFrame frames[2] = {{(const unsigned char *)"ab", 2ULL}, {(const unsigned char *)"c", 1ULL}};
+    const ZmtpFrame frames[2] = {{(const unsigned char *)"ab", 2ULL}, {(const unsigned char *)"c", 1ULL}};
     unsigned long long size = 0ULL;
     unsigned char *const message =
-        EMBED_CALL(cli_zmtp.message_init, CliZmtpCfg, .frames = frames, .count = 2u, .size = &size);
+        EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = frames, .count = 2u, .size = &size);
     TEST_ASSERT_NOT_NULL(message);
     TEST_ASSERT_EQUAL_UINT64(7ULL, size);
     // each frame's head is its flags, MORE on every frame but the last, and its size; its body after it
@@ -217,8 +217,8 @@ void test_a_frame_past_255_bytes_takes_a_size_of_eight_bytes(void)
 {
     static unsigned char s_body[300];
     memor.set(&(MemoriaCfg){.dst = s_body, .val = 'x', .bytes = sizeof(s_body)});
-    const CliZmtpFrame frame = {s_body, sizeof(s_body)};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_zmtp_frames_count.send, CliZmtpFramesCountCfg, .socket = &s_socket,
+    const ZmtpFrame frame = {s_body, sizeof(s_body)};
+    TEST_ASSERT_TRUE(EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket,
                                 .frames = &frame, .count = 1u));
     TEST_ASSERT_EQUAL_UINT64(309ULL, s_out_size);
     static const unsigned char s_head[9] = {0x02u, 0u, 0u, 0u, 0u, 0u, 0u, 0x01u, 0x2cu};
@@ -227,26 +227,26 @@ void test_a_frame_past_255_bytes_takes_a_size_of_eight_bytes(void)
 
 void test_a_message_with_no_cell_or_whose_write_fails_is_not_sent(void)
 {
-    const CliZmtpFrame frame = {(const unsigned char *)"a", 1ULL};
+    const ZmtpFrame frame = {(const unsigned char *)"a", 1ULL};
     s_refused = 1u;
-    TEST_ASSERT_NULL(EMBED_CALL(cli_zmtp.message_init, CliZmtpCfg, .frames = &frame, .count = 1u, .size = &s_in_at));
+    TEST_ASSERT_NULL(EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = &frame, .count = 1u, .size = &s_in_at));
     s_taken = 0u;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_zmtp_frames_count.send, CliZmtpFramesCountCfg, .socket = &s_socket,
+    TEST_ASSERT_FALSE(EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket,
                                  .frames = &frame, .count = 1u));
     s_refused = 0u;
     s_write_fails = 1u;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_zmtp_frames_count.send, CliZmtpFramesCountCfg, .socket = &s_socket,
+    TEST_ASSERT_FALSE(EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = &s_socket,
                                  .frames = &frame, .count = 1u));
 }
 
-// ---- cli_zmtp_receive ----
+// ---- zmtp_receive ----
 
 static unsigned char s_capacity[64];
-static CliZmtpFrame s_frames[4];
+static ZmtpFrame s_frames[4];
 
 static unsigned int received(unsigned int max)
 {
-    return EMBED_CALL(cli_zmtp_socket.receive, CliZmtpSocketCfg, .socket = &s_socket, .capacity = s_capacity,
+    return EMBED_CALL(zmtp_socket.receive, ZmtpSocketCfg, .socket = &s_socket, .capacity = s_capacity,
                       .capacity_bytes = sizeof(s_capacity), .frames_out = s_frames, .max = max);
 }
 
@@ -307,7 +307,7 @@ void test_a_read_that_fails_reads_no_message(void)
     TEST_ASSERT_EQUAL_UINT(0u, received(4u));
 }
 
-// ---- cli_zmtp_connect ----
+// ---- zmtp_connect ----
 
 // a READY the peer answers with, as a command of `size` bytes
 static void ready_in(unsigned int flags, const char *body, unsigned long long size)

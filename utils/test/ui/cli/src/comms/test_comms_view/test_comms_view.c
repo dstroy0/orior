@@ -20,9 +20,9 @@
 #include "includes/machine/net.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_alpha[CLI_COMMS_KEY];
+static char s_alpha[COMMS_KEY];
 
-static char s_zeta[CLI_COMMS_KEY];
+static char s_zeta[COMMS_KEY];
 
 void setUp(void)
 {
@@ -35,15 +35,15 @@ void tearDown(void)
 
 // the row `at` of the Channels view read into `row`, whose texts are in its own bytes, the test failed where there
 // is none
-static void row_at(unsigned int at, CliCommsRow *row)
+static void row_at(unsigned int at, CommsRow *row)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_pane.row, CliCommsPaneCfg, .at = at, .row = row));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_pane.row, CommsPaneCfg, .at = at, .row = row));
 }
 
 // the view read in sight, with its stamp compared: 1 where the view lists the layer again
 static int stepped(int force)
 {
-    return EMBED_CALL(cli_comms_pane.step, CliCommsPaneCfg, .displayed = 1, .force = force, .now_ms = 5000ULL);
+    return EMBED_CALL(comms_pane.step, CommsPaneCfg, .displayed = 1, .force = force, .now_ms = 5000ULL);
 }
 
 // a part `name` that listens and sends on `grant`, with its key into `key`
@@ -52,7 +52,7 @@ static void part_registered(const char *name, const char *grant, char *key)
     const char *const grants[1] = {grant};
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = name, .listen = grants,
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = name, .listen = grants,
                                 .listens = 1u, .send_grant = grants, .send_grants = 1u, .key_out = key,
                                 .err_msg = &err_msg));
 }
@@ -63,12 +63,12 @@ static int sent(const char *key, const char *channel, const char *body)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long delivered = 0ULL;
-    return EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = key, .channel = channel,
+    return EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key, .channel = channel,
                       .body = body, .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
 }
 
 // the receiver of a message, which takes it and does nothing
-static int received(const CliCommsRecvCfg *args)
+static int received(const CommsRecvCfg *args)
 {
     (void)args;
     return 1;
@@ -76,21 +76,21 @@ static int received(const CliCommsRecvCfg *args)
 
 void test_no_parts_and_no_channels_list_two_empty_groups(void)
 {
-    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_comms_pane.rows, CliCommsPaneCfg, .at = 0u));
-    TEST_ASSERT_EQUAL_INT(-1, EMBED_CALL(cli_comms_pane.current, CliCommsPaneCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(comms_pane.rows, CommsPaneCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_INT(-1, EMBED_CALL(comms_pane.current, CommsPaneCfg, .at = 0u));
     TEST_ASSERT_TRUE(stepped(1));
-    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_comms_pane.rows, CliCommsPaneCfg, .at = 0u));
-    CliCommsRow parts;
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(comms_pane.rows, CommsPaneCfg, .at = 0u));
+    CommsRow parts;
     row_at(0u, &parts);
-    CliCommsRow channels;
+    CommsRow channels;
     row_at(1u, &channels);
-    TEST_ASSERT_EQUAL_UINT(CLI_COMMS_ROW_GROUP, parts.type);
+    TEST_ASSERT_EQUAL_UINT(COMMS_ROW_GROUP, parts.type);
     CLI_TEST_ASSERT_TEXT("Parts", parts.name, parts.name_length);
     CLI_TEST_ASSERT_TEXT("0", parts.status, parts.status_length);
     CLI_TEST_ASSERT_TEXT("Channels", channels.name, channels.name_length);
     CLI_TEST_ASSERT_TEXT("0", channels.status, channels.status_length);
     unsigned long long length = 0ULL;
-    const char *const summary = EMBED_CALL(cli_comms_pane.summary, CliCommsPaneCfg, .length_out = &length);
+    const char *const summary = EMBED_CALL(comms_pane.summary, CommsPaneCfg, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("0 parts, 0 channels", summary, length);
 }
 
@@ -101,35 +101,35 @@ void test_two_parts_and_a_channel_list_by_name_with_their_counts(void)
     unsigned int listener = 0u;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_channel.listen, CliCommsChannelCfg, .key = s_zeta, .channel = "demo/one",
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_zeta, .channel = "demo/one",
                                 .recv = received, .listener = &listener, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(sent(s_alpha, "demo/one", "{\"n\":1}"));
     TEST_ASSERT_TRUE(stepped(0));
-    TEST_ASSERT_EQUAL_UINT(5u, EMBED_CALL(cli_comms_pane.rows, CliCommsPaneCfg, .at = 0u));
-    CliCommsRow parts;
+    TEST_ASSERT_EQUAL_UINT(5u, EMBED_CALL(comms_pane.rows, CommsPaneCfg, .at = 0u));
+    CommsRow parts;
     row_at(0u, &parts);
-    CliCommsRow alpha;
+    CommsRow alpha;
     row_at(1u, &alpha);
-    CliCommsRow zeta;
+    CommsRow zeta;
     row_at(2u, &zeta);
-    CliCommsRow channels;
+    CommsRow channels;
     row_at(3u, &channels);
-    CliCommsRow channel;
+    CommsRow channel;
     row_at(4u, &channel);
     CLI_TEST_ASSERT_TEXT("2", parts.status, parts.status_length);
-    TEST_ASSERT_EQUAL_UINT(CLI_COMMS_ROW_PART, alpha.type);
+    TEST_ASSERT_EQUAL_UINT(COMMS_ROW_PART, alpha.type);
     CLI_TEST_ASSERT_TEXT("alpha", alpha.name, alpha.name_length);
     CLI_TEST_ASSERT_TEXT("1 sent", alpha.status, alpha.status_length);
     CLI_TEST_ASSERT_TEXT("in orior; listens on demo/*; sends on demo/*", alpha.detail, alpha.detail_length);
     CLI_TEST_ASSERT_TEXT("zeta", zeta.name, zeta.name_length);
     CLI_TEST_ASSERT_TEXT("0 sent", zeta.status, zeta.status_length);
     CLI_TEST_ASSERT_TEXT("1", channels.status, channels.status_length);
-    TEST_ASSERT_EQUAL_UINT(CLI_COMMS_ROW_CHANNEL, channel.type);
+    TEST_ASSERT_EQUAL_UINT(COMMS_ROW_CHANNEL, channel.type);
     CLI_TEST_ASSERT_TEXT("demo/one", channel.name, channel.name_length);
     CLI_TEST_ASSERT_TEXT("1 message", channel.status, channel.status_length);
     CLI_TEST_ASSERT_TEXT("7 bytes; listeners: zeta", channel.detail, channel.detail_length);
     unsigned long long length = 0ULL;
-    const char *const summary = EMBED_CALL(cli_comms_pane.summary, CliCommsPaneCfg, .length_out = &length);
+    const char *const summary = EMBED_CALL(comms_pane.summary, CommsPaneCfg, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("2 parts, 1 channel", summary, length);
 }
 
@@ -137,15 +137,15 @@ void test_a_part_refused_is_marked_and_one_with_none_is_not(void)
 {
     TEST_ASSERT_FALSE(sent(s_zeta, "other/x", "{}"));
     TEST_ASSERT_TRUE(stepped(0));
-    CliCommsRow alpha;
+    CommsRow alpha;
     row_at(1u, &alpha);
-    CliCommsRow zeta;
+    CommsRow zeta;
     row_at(2u, &zeta);
     TEST_ASSERT_FALSE(alpha.refused);
     TEST_ASSERT_TRUE(zeta.refused);
     CLI_TEST_ASSERT_TEXT("0 sent, 1 refused", zeta.status, zeta.status_length);
-    TEST_ASSERT_EQUAL_UINT(6u, EMBED_CALL(cli_comms_pane.rows, CliCommsPaneCfg, .at = 0u));
-    CliCommsRow refusing;
+    TEST_ASSERT_EQUAL_UINT(6u, EMBED_CALL(comms_pane.rows, CommsPaneCfg, .at = 0u));
+    CommsRow refusing;
     row_at(5u, &refusing);
     CLI_TEST_ASSERT_TEXT("other/x", refusing.name, refusing.name_length);
     CLI_TEST_ASSERT_TEXT("0 messages, 1 refused", refusing.status, refusing.status_length);
@@ -163,64 +163,64 @@ void test_the_layer_is_listed_again_only_as_its_stamp_moves(void)
 
 void test_a_channel_opened_lists_its_messages_the_oldest_first_and_closes(void)
 {
-    EMBED_CALL(cli_comms_pane.toggle, CliCommsPaneCfg, .at = 4u);
-    TEST_ASSERT_EQUAL_UINT(8u, EMBED_CALL(cli_comms_pane.rows, CliCommsPaneCfg, .at = 0u));
-    CliCommsRow channel;
+    EMBED_CALL(comms_pane.toggle, CommsPaneCfg, .at = 4u);
+    TEST_ASSERT_EQUAL_UINT(8u, EMBED_CALL(comms_pane.rows, CommsPaneCfg, .at = 0u));
+    CommsRow channel;
     row_at(4u, &channel);
     TEST_ASSERT_TRUE(channel.open);
     TEST_ASSERT_TRUE(channel.current);
-    TEST_ASSERT_EQUAL_INT(4, EMBED_CALL(cli_comms_pane.current, CliCommsPaneCfg, .at = 0u));
-    CliCommsRow first;
+    TEST_ASSERT_EQUAL_INT(4, EMBED_CALL(comms_pane.current, CommsPaneCfg, .at = 0u));
+    CommsRow first;
     row_at(5u, &first);
-    CliCommsRow second;
+    CommsRow second;
     row_at(6u, &second);
-    TEST_ASSERT_EQUAL_UINT(CLI_COMMS_ROW_MESSAGE, first.type);
+    TEST_ASSERT_EQUAL_UINT(COMMS_ROW_MESSAGE, first.type);
     CLI_TEST_ASSERT_TEXT("alpha", first.name, first.name_length);
     CLI_TEST_ASSERT_TEXT("{\"n\":1}", first.status, first.status_length);
     CLI_TEST_ASSERT_TEXT("{\"n\":2}", second.status, second.status_length);
-    CliCommsRow other;
+    CommsRow other;
     row_at(7u, &other);
     CLI_TEST_ASSERT_TEXT("other/x", other.name, other.name_length);
-    EMBED_CALL(cli_comms_pane.toggle, CliCommsPaneCfg, .at = 5u);
-    TEST_ASSERT_EQUAL_UINT(8u, EMBED_CALL(cli_comms_pane.rows, CliCommsPaneCfg, .at = 0u));
-    EMBED_CALL(cli_comms_pane.toggle, CliCommsPaneCfg, .at = 4u);
-    TEST_ASSERT_EQUAL_UINT(6u, EMBED_CALL(cli_comms_pane.rows, CliCommsPaneCfg, .at = 0u));
-    CliCommsRow closed;
+    EMBED_CALL(comms_pane.toggle, CommsPaneCfg, .at = 5u);
+    TEST_ASSERT_EQUAL_UINT(8u, EMBED_CALL(comms_pane.rows, CommsPaneCfg, .at = 0u));
+    EMBED_CALL(comms_pane.toggle, CommsPaneCfg, .at = 4u);
+    TEST_ASSERT_EQUAL_UINT(6u, EMBED_CALL(comms_pane.rows, CommsPaneCfg, .at = 0u));
+    CommsRow closed;
     row_at(4u, &closed);
     TEST_ASSERT_FALSE(closed.open);
-    CliCommsRow past;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_comms_pane.row, CliCommsPaneCfg, .at = 6u, .row = &past));
+    CommsRow past;
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_pane.row, CommsPaneCfg, .at = 6u, .row = &past));
 }
 
 void test_the_deadline_is_a_second_on_while_in_sight_and_none_while_not(void)
 {
-    TEST_ASSERT_EQUAL_UINT64(5000ULL + CLI_COMMS_REFRESH_MS,
-                             EMBED_CALL(cli_comms_pane.deadline_ms, CliCommsPaneCfg, .displayed = 1));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_comms_pane.deadline_ms, CliCommsPaneCfg, .displayed = 0));
+    TEST_ASSERT_EQUAL_UINT64(5000ULL + COMMS_REFRESH_MS,
+                             EMBED_CALL(comms_pane.deadline_ms, CommsPaneCfg, .displayed = 1));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(comms_pane.deadline_ms, CommsPaneCfg, .displayed = 0));
 }
 
 void test_a_view_chosen_is_the_view_displayed_and_channels_returns(void)
 {
-    TEST_ASSERT_EQUAL_UINT(CLI_COMMS_VIEW_CHANNELS, EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u));
-    EMBED_CALL(cli_comms_pane.choose, CliCommsPaneCfg, .view = CLI_COMMS_VIEW_NETWORK);
-    TEST_ASSERT_EQUAL_UINT(CLI_COMMS_VIEW_NETWORK, EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_comms_pane.deadline_ms, CliCommsPaneCfg, .displayed = 1));
-    EMBED_CALL(cli_comms_pane.choose, CliCommsPaneCfg, .view = CLI_COMMS_VIEWS);
-    TEST_ASSERT_EQUAL_UINT(CLI_COMMS_VIEW_NETWORK, EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u));
-    EMBED_CALL(cli_comms_pane.choose, CliCommsPaneCfg, .view = CLI_COMMS_VIEW_CHANNELS);
-    TEST_ASSERT_EQUAL_UINT(CLI_COMMS_VIEW_CHANNELS, EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_UINT(COMMS_VIEW_CHANNELS, EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u));
+    EMBED_CALL(comms_pane.choose, CommsPaneCfg, .view = COMMS_VIEW_NETWORK);
+    TEST_ASSERT_EQUAL_UINT(COMMS_VIEW_NETWORK, EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(comms_pane.deadline_ms, CommsPaneCfg, .displayed = 1));
+    EMBED_CALL(comms_pane.choose, CommsPaneCfg, .view = COMMS_VIEWS);
+    TEST_ASSERT_EQUAL_UINT(COMMS_VIEW_NETWORK, EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u));
+    EMBED_CALL(comms_pane.choose, CommsPaneCfg, .view = COMMS_VIEW_CHANNELS);
+    TEST_ASSERT_EQUAL_UINT(COMMS_VIEW_CHANNELS, EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u));
 }
 
 void test_the_heads_labels_are_the_views_and_read_again(void)
 {
     unsigned long long length = 0ULL;
-    const char *const requests = EMBED_CALL(cli_comms_pane.label, CliCommsPaneCfg,
-                                            .at = CLI_COMMS_CHOOSE + CLI_COMMS_VIEW_REQUESTS, .length_out = &length);
+    const char *const requests = EMBED_CALL(comms_pane.label, CommsPaneCfg,
+                                            .at = COMMS_CHOOSE + COMMS_VIEW_REQUESTS, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("Requests", requests, length);
     const char *const again =
-        EMBED_CALL(cli_comms_pane.label, CliCommsPaneCfg, .at = CLI_COMMS_READ, .length_out = &length);
+        EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = COMMS_READ, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("Refresh", again, length);
-    const char *const none = EMBED_CALL(cli_comms_pane.label, CliCommsPaneCfg, .at = 0u, .length_out = &length);
+    const char *const none = EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = 0u, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("", none, length);
 }
 
@@ -230,13 +230,13 @@ void test_the_eight_comms_commands_run_by_name_and_no_other(void)
                                            "network",       "network-off",        "report-issue",
                                            "remote-rejoin", "remote-copy-address"};
     char clipboard_text[256];
-    char open_text[CLI_PATH_MAX_LEN];
+    char open_text[PATH_MAX_LEN];
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
         VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
         VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
         int displayed = 0;
-        TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = s_names[at],
+        TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = s_names[at],
                                             .clipboard = &clipboard, .open_out = &open_out,
                                             .displayed_out = &displayed),
                                  s_names[at]);
@@ -244,27 +244,27 @@ void test_the_eight_comms_commands_run_by_name_and_no_other(void)
     VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
     VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
     int displayed = 0;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "terminal-view",
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "terminal-view",
                                  .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed));
     TEST_ASSERT_FALSE(displayed);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "report-issue",
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "report-issue",
                                 .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed));
     TEST_ASSERT_TRUE(displayed);
-    TEST_ASSERT_EQUAL_UINT(CLI_COMMS_VIEW_REPORT, EMBED_CALL(cli_comms_pane.view, CliCommsPaneCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_UINT(COMMS_VIEW_REPORT, EMBED_CALL(comms_pane.view, CommsPaneCfg, .at = 0u));
     const char *const on[1] = {"on"};
     const char *const off[1] = {"off"};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "network-off", .words = on,
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "network-off", .words = on,
                                 .count = 1u, .clipboard = &clipboard, .open_out = &open_out,
                                 .displayed_out = &displayed));
-    TEST_ASSERT_TRUE(cli_net_is_disable());
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "network-off",
+    TEST_ASSERT_TRUE(net_is_disable());
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "network-off",
                                 .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed));
-    TEST_ASSERT_FALSE(cli_net_is_disable());
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_command.run, CliCommsCommandCfg, .name = "network-off", .words = off,
+    TEST_ASSERT_FALSE(net_is_disable());
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_command.run, CommsCommandCfg, .name = "network-off", .words = off,
                                 .count = 1u, .clipboard = &clipboard, .open_out = &open_out,
                                 .displayed_out = &displayed));
-    TEST_ASSERT_FALSE(cli_net_is_disable());
+    TEST_ASSERT_FALSE(net_is_disable());
     TEST_ASSERT_EQUAL_UINT64(0ULL, clipboard.at);
     TEST_ASSERT_EQUAL_UINT64(0ULL, open_out.at);
-    EMBED_CALL(cli_comms_pane.choose, CliCommsPaneCfg, .view = CLI_COMMS_VIEW_CHANNELS);
+    EMBED_CALL(comms_pane.choose, CommsPaneCfg, .view = COMMS_VIEW_CHANNELS);
 }

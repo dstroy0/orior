@@ -163,13 +163,13 @@ static unsigned int art_folder_read(ArtWalk *walk, unsigned int *line_out)
     {
         return walk->answer;
     }
-    if (walk->largest > ((unsigned long long)REDDO2D_PNG_PIXELS * sizeof(GuiColor)))
+    if (walk->largest > ((unsigned long long)REDDO2D_PNG_PIXELS * sizeof(Color)))
     {
         return REDDO2D_BUDGET;
     }
     const size_t parts = (((size_t)count * sizeof(Reddo2dPngPart)) + 7u) & ~(size_t)7u;
-    const size_t rasters = (((size_t)count * sizeof(GuiRaster)) + 7u) & ~(size_t)7u;
-    const size_t list = (((size_t)count * sizeof(GuiRaster *)) + 7u) & ~(size_t)7u;
+    const size_t rasters = (((size_t)count * sizeof(Raster)) + 7u) & ~(size_t)7u;
+    const size_t list = (((size_t)count * sizeof(Raster *)) + 7u) & ~(size_t)7u;
     // the largest file is under the bound of the pixels of a PNG, as checked, and fits a size
     const size_t bytes = (size_t)walk->largest + 1u;
     unsigned char *const cell = art_cell_taken(walk, parts + rasters + list + bytes);
@@ -180,8 +180,8 @@ static unsigned int art_folder_read(ArtWalk *walk, unsigned int *line_out)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = parts + rasters + list);
     art->cell = cell;
     art->parts = (Reddo2dPngPart *)(void *)cell;
-    art->rasters = (GuiRaster *)(void *)(cell + parts);
-    art->raster_list = (const GuiRaster **)(void *)(cell + parts + rasters);
+    art->rasters = (Raster *)(void *)(cell + parts);
+    art->raster_list = (const Raster **)(void *)(cell + parts + rasters);
     art->parts_count = count;
     walk->bytes = cell + parts + rasters + list;
     walk->count = 0u;

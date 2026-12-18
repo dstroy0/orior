@@ -48,12 +48,12 @@ static unsigned int evdev_bit(const unsigned char *bits, unsigned int code)
 }
 
 // each key from `first` up to `last` that the device has: it takes the next raw button
-static void evdev_keys_laid(const GuiGamepadEvdevCfg *args, unsigned int first, unsigned int last,
+static void evdev_keys_laid(const GamepadEvdevCfg *args, unsigned int first, unsigned int last,
                             unsigned int *buttons)
 {
     for (unsigned int code = first; code < last; code += 1u)
     {
-        const unsigned int has = (evdev_bit(args->key_bits, code) == 1u) && (*buttons < GUI_GAMEPAD_RAW_BUTTONS);
+        const unsigned int has = (evdev_bit(args->key_bits, code) == 1u) && (*buttons < GAMEPAD_RAW_BUTTONS);
         // a raw button and 1 is at most 64, inside a byte
         args->evdev->keys[code] = (has == 1u) ? (unsigned char)(*buttons + 1u) : 0u;
         *buttons += has;
@@ -61,33 +61,33 @@ static void evdev_keys_laid(const GuiGamepadEvdevCfg *args, unsigned int first, 
 }
 
 // the raw control of the key `code` in the source `source`, kept as none where the device does not have it
-static void evdev_button_mapped(const GuiGamepadEvdev *evdev, unsigned int code, GuiGamepadSource *source)
+static void evdev_button_mapped(const GamepadEvdev *evdev, unsigned int code, GamepadSource *source)
 {
     if (evdev->keys[code] != 0u)
     {
-        *source = (GuiGamepadSource){.kind = GUI_GAMEPAD_BUTTON, .index = (unsigned char)(evdev->keys[code] - 1u)};
+        *source = (GamepadSource){.kind = GAMEPAD_BUTTON, .index = (unsigned char)(evdev->keys[code] - 1u)};
     }
 }
 
 // the raw axis of the absolute `code` in the source `source`, kept as none where the device does not have it
-static void evdev_axis_mapped(const GuiGamepadEvdev *evdev, unsigned int code, GuiGamepadSource *source)
+static void evdev_axis_mapped(const GamepadEvdev *evdev, unsigned int code, GamepadSource *source)
 {
-    if (evdev->absolute_kinds[code] == GUI_GAMEPAD_AXIS)
+    if (evdev->absolute_kinds[code] == GAMEPAD_AXIS)
     {
-        *source = (GuiGamepadSource){.kind = GUI_GAMEPAD_AXIS, .index = evdev->absolute_places[code]};
+        *source = (GamepadSource){.kind = GAMEPAD_AXIS, .index = evdev->absolute_places[code]};
     }
 }
 
 // The mapping of the codes of the device, as SDL maps a pad of evdev with no line. The left and the top buttons of Sony
 // are BTN_WEST and BTN_NORTH, and of others BTN_NORTH and BTN_WEST. The d-pad is its keys, else hat 0. A trigger is its
 // axis, else its key
-static void evdev_mapping_made(const GuiGamepadEvdevCfg *args)
+static void evdev_mapping_made(const GamepadEvdevCfg *args)
 {
-    const GuiGamepadEvdev *const evdev = args->evdev;
-    GuiGamepadMapping *const mapping = args->mapping_out;
-    GuiGamepadSource *const buttons = mapping->buttons;
+    const GamepadEvdev *const evdev = args->evdev;
+    GamepadMapping *const mapping = args->mapping_out;
+    GamepadSource *const buttons = mapping->buttons;
     const unsigned int sony = args->vendor == EVDEV_VENDOR_SONY;
-    const unsigned int codes[GUI_GAMEPAD_BUTTONS] = {EVDEV_BTN_SOUTH,
+    const unsigned int codes[GAMEPAD_BUTTONS] = {EVDEV_BTN_SOUTH,
                                                      EVDEV_BTN_EAST,
                                                      sony ? EVDEV_BTN_WEST : EVDEV_BTN_NORTH,
                                                      sony ? EVDEV_BTN_NORTH : EVDEV_BTN_WEST,
@@ -104,44 +104,44 @@ static void evdev_mapping_made(const GuiGamepadEvdevCfg *args)
                                                      EVDEV_BTN_DPAD_LEFT,
                                                      EVDEV_BTN_DPAD_RIGHT,
                                                      EVDEV_BTN_MODE};
-    for (unsigned int button = 0u; button < GUI_GAMEPAD_BUTTONS; button += 1u)
+    for (unsigned int button = 0u; button < GAMEPAD_BUTTONS; button += 1u)
     {
         evdev_button_mapped(evdev, codes[button], &buttons[button]);
     }
-    const unsigned char hat_bits[4] = {GUI_GAMEPAD_HAT_UP, GUI_GAMEPAD_HAT_DOWN, GUI_GAMEPAD_HAT_LEFT,
-                                       GUI_GAMEPAD_HAT_RIGHT};
+    const unsigned char hat_bits[4] = {GAMEPAD_HAT_UP, GAMEPAD_HAT_DOWN, GAMEPAD_HAT_LEFT,
+                                       GAMEPAD_HAT_RIGHT};
     for (unsigned int side = 0u; side < 4u; side += 1u)
     {
-        const unsigned int has_hat = (evdev->absolute_kinds[EVDEV_ABS_HAT0X] == GUI_GAMEPAD_HAT) &&
-                                     (buttons[GUI_GAMEPAD_UP + side].kind == GUI_GAMEPAD_NONE);
-        buttons[GUI_GAMEPAD_UP + side] =
-            (has_hat == 1u) ? (GuiGamepadSource){.kind = GUI_GAMEPAD_HAT, .index = 0u, .part = hat_bits[side]}
-                            : buttons[GUI_GAMEPAD_UP + side];
+        const unsigned int has_hat = (evdev->absolute_kinds[EVDEV_ABS_HAT0X] == GAMEPAD_HAT) &&
+                                     (buttons[GAMEPAD_UP + side].kind == GAMEPAD_NONE);
+        buttons[GAMEPAD_UP + side] =
+            (has_hat == 1u) ? (GamepadSource){.kind = GAMEPAD_HAT, .index = 0u, .part = hat_bits[side]}
+                            : buttons[GAMEPAD_UP + side];
     }
-    evdev_axis_mapped(evdev, EVDEV_ABS_X, &mapping->axes[GUI_GAMEPAD_LEFT_X][0]);
-    evdev_axis_mapped(evdev, EVDEV_ABS_Y, &mapping->axes[GUI_GAMEPAD_LEFT_Y][0]);
+    evdev_axis_mapped(evdev, EVDEV_ABS_X, &mapping->axes[GAMEPAD_LEFT_X][0]);
+    evdev_axis_mapped(evdev, EVDEV_ABS_Y, &mapping->axes[GAMEPAD_LEFT_Y][0]);
     // A pad with RX and RY has its right stick there, and its triggers on Z and RZ. A pad with no RX has its stick on Z
-    const unsigned int right = (evdev->absolute_kinds[EVDEV_ABS_RX] == GUI_GAMEPAD_AXIS) &&
-                               (evdev->absolute_kinds[EVDEV_ABS_RY] == GUI_GAMEPAD_AXIS);
-    evdev_axis_mapped(evdev, (right == 1u) ? EVDEV_ABS_RX : EVDEV_ABS_Z, &mapping->axes[GUI_GAMEPAD_RIGHT_X][0]);
-    evdev_axis_mapped(evdev, (right == 1u) ? EVDEV_ABS_RY : EVDEV_ABS_RZ, &mapping->axes[GUI_GAMEPAD_RIGHT_Y][0]);
+    const unsigned int right = (evdev->absolute_kinds[EVDEV_ABS_RX] == GAMEPAD_AXIS) &&
+                               (evdev->absolute_kinds[EVDEV_ABS_RY] == GAMEPAD_AXIS);
+    evdev_axis_mapped(evdev, (right == 1u) ? EVDEV_ABS_RX : EVDEV_ABS_Z, &mapping->axes[GAMEPAD_RIGHT_X][0]);
+    evdev_axis_mapped(evdev, (right == 1u) ? EVDEV_ABS_RY : EVDEV_ABS_RZ, &mapping->axes[GAMEPAD_RIGHT_Y][0]);
     if (right == 1u)
     {
-        evdev_axis_mapped(evdev, EVDEV_ABS_Z, &buttons[GUI_GAMEPAD_LEFT_TRIGGER]);
-        evdev_axis_mapped(evdev, EVDEV_ABS_RZ, &buttons[GUI_GAMEPAD_RIGHT_TRIGGER]);
+        evdev_axis_mapped(evdev, EVDEV_ABS_Z, &buttons[GAMEPAD_LEFT_TRIGGER]);
+        evdev_axis_mapped(evdev, EVDEV_ABS_RZ, &buttons[GAMEPAD_RIGHT_TRIGGER]);
     }
 }
 
-unsigned int gui_gamepad_evdev_laid(const GuiGamepadEvdevCfg *args)
+unsigned int gamepad_evdev_laid(const GamepadEvdevCfg *args)
 {
-    GuiGamepadEvdev *const evdev = args->evdev;
+    GamepadEvdev *const evdev = args->evdev;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = evdev, .val = 0, .bytes = sizeof(*evdev));
     unsigned int buttons = 0u;
-    evdev_keys_laid(args, EVDEV_BTN_JOYSTICK, GUI_GAMEPAD_EVDEV_KEYS, &buttons);
+    evdev_keys_laid(args, EVDEV_BTN_JOYSTICK, GAMEPAD_EVDEV_KEYS, &buttons);
     evdev_keys_laid(args, 0u, EVDEV_BTN_JOYSTICK, &buttons);
     unsigned int axes = 0u;
     unsigned int hats = 0u;
-    for (unsigned int code = 0u; code < GUI_GAMEPAD_EVDEV_ABSOLUTES; code += 1u)
+    for (unsigned int code = 0u; code < GAMEPAD_EVDEV_ABSOLUTES; code += 1u)
     {
         evdev->least[code] = args->least[code];
         evdev->most[code] = args->most[code];
@@ -150,12 +150,12 @@ unsigned int gui_gamepad_evdev_laid(const GuiGamepadEvdevCfg *args)
         const unsigned int pair =
             hat && ((code % 2u) == 0u) &&
             ((evdev_bit(args->absolute_bits, code) | evdev_bit(args->absolute_bits, code + 1u)) == 1u);
-        const unsigned int axis = !hat && (evdev_bit(args->absolute_bits, code) == 1u) && (axes < GUI_GAMEPAD_RAW_AXES);
+        const unsigned int axis = !hat && (evdev_bit(args->absolute_bits, code) == 1u) && (axes < GAMEPAD_RAW_AXES);
         if (pair == 1u)
         {
             // the hats are at most four, inside a byte
-            evdev->absolute_kinds[code] = GUI_GAMEPAD_HAT;
-            evdev->absolute_kinds[code + 1u] = GUI_GAMEPAD_HAT;
+            evdev->absolute_kinds[code] = GAMEPAD_HAT;
+            evdev->absolute_kinds[code + 1u] = GAMEPAD_HAT;
             evdev->absolute_places[code] = (unsigned char)hats;
             evdev->absolute_places[code + 1u] = (unsigned char)hats;
             hats += 1u;
@@ -163,7 +163,7 @@ unsigned int gui_gamepad_evdev_laid(const GuiGamepadEvdevCfg *args)
         else if (axis == 1u)
         {
             // the axes are at most sixteen, inside a byte
-            evdev->absolute_kinds[code] = GUI_GAMEPAD_AXIS;
+            evdev->absolute_kinds[code] = GAMEPAD_AXIS;
             evdev->absolute_places[code] = (unsigned char)axes;
             axes += 1u;
         }
@@ -179,10 +179,10 @@ unsigned int gui_gamepad_evdev_laid(const GuiGamepadEvdevCfg *args)
 
 // The absolute `code` at `value` put in `raw`: an axis scaled from its least and its most, or a side of a hat. A hat
 // takes the left or the right from its first code, and the up or the down from its second
-static void evdev_absolute_put(const GuiGamepadEvdev *evdev, unsigned int code, int value, GuiGamepadRaw *raw)
+static void evdev_absolute_put(const GamepadEvdev *evdev, unsigned int code, int value, GamepadRaw *raw)
 {
     const unsigned int place = evdev->absolute_places[code];
-    if (evdev->absolute_kinds[code] == GUI_GAMEPAD_AXIS)
+    if (evdev->absolute_kinds[code] == GAMEPAD_AXIS)
     {
         const long long range = (long long)evdev->most[code] - (long long)evdev->least[code];
         const long long scaled =
@@ -191,23 +191,23 @@ static void evdev_absolute_put(const GuiGamepadEvdev *evdev, unsigned int code, 
         raw->axes[place] = (int)((scaled < -32768LL) ? -32768LL : ((scaled > 32767LL) ? 32767LL : scaled));
         return;
     }
-    if (evdev->absolute_kinds[code] == GUI_GAMEPAD_HAT)
+    if (evdev->absolute_kinds[code] == GAMEPAD_HAT)
     {
         const unsigned int across = (code % 2u) == 0u;
-        const unsigned int low = across ? GUI_GAMEPAD_HAT_LEFT : GUI_GAMEPAD_HAT_UP;
-        const unsigned int high = across ? GUI_GAMEPAD_HAT_RIGHT : GUI_GAMEPAD_HAT_DOWN;
+        const unsigned int low = across ? GAMEPAD_HAT_LEFT : GAMEPAD_HAT_UP;
+        const unsigned int high = across ? GAMEPAD_HAT_RIGHT : GAMEPAD_HAT_DOWN;
         const unsigned int side = (value < 0) ? low : ((value > 0) ? high : 0u);
         raw->hats[place] = (raw->hats[place] & ~(low | high)) | side;
     }
 }
 
-unsigned int gui_gamepad_evdev_read(const GuiGamepadEvdevCfg *args)
+unsigned int gamepad_evdev_read(const GamepadEvdevCfg *args)
 {
-    const GuiGamepadEvdev *const evdev = args->evdev_read;
-    GuiGamepadRaw *const raw = args->raw;
+    const GamepadEvdev *const evdev = args->evdev_read;
+    GamepadRaw *const raw = args->raw;
     const unsigned int time_bytes = (unsigned int)(2u * sizeof(void *));
-    unsigned int answer = GUI_GAMEPAD_EVDEV_NOTHING;
-    for (unsigned int at = 0u; (at + GUI_GAMEPAD_EVDEV_EVENT_BYTES) <= args->size; at += GUI_GAMEPAD_EVDEV_EVENT_BYTES)
+    unsigned int answer = GAMEPAD_EVDEV_NOTHING;
+    for (unsigned int at = 0u; (at + GAMEPAD_EVDEV_EVENT_BYTES) <= args->size; at += GAMEPAD_EVDEV_EVENT_BYTES)
     {
         unsigned short type = 0u;
         unsigned short code = 0u;
@@ -215,22 +215,22 @@ unsigned int gui_gamepad_evdev_read(const GuiGamepadEvdevCfg *args)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &type, .src = args->bytes + at + time_bytes, .bytes = 2u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &code, .src = args->bytes + at + time_bytes + 2u, .bytes = 2u);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &value, .src = args->bytes + at + time_bytes + 4u, .bytes = 4u);
-        if ((type == EVDEV_KEY) && (code < GUI_GAMEPAD_EVDEV_KEYS) && (evdev->keys[code] != 0u))
+        if ((type == EVDEV_KEY) && (code < GAMEPAD_EVDEV_KEYS) && (evdev->keys[code] != 0u))
         {
             const embed_u64 bit = 1ULL << (evdev->keys[code] - 1u);
             raw->buttons = (value != 0) ? (raw->buttons | bit) : (raw->buttons & ~bit);
         }
-        else if ((type == EVDEV_ABSOLUTE) && (code < GUI_GAMEPAD_EVDEV_ABSOLUTES))
+        else if ((type == EVDEV_ABSOLUTE) && (code < GAMEPAD_EVDEV_ABSOLUTES))
         {
             evdev_absolute_put(evdev, code, value, raw);
         }
         else if ((type == EVDEV_SYN) && (code == EVDEV_SYN_DROPPED))
         {
-            answer = GUI_GAMEPAD_EVDEV_DROPPED;
+            answer = GAMEPAD_EVDEV_DROPPED;
         }
-        else if ((type == EVDEV_SYN) && (code == EVDEV_SYN_REPORT) && (answer == GUI_GAMEPAD_EVDEV_NOTHING))
+        else if ((type == EVDEV_SYN) && (code == EVDEV_SYN_REPORT) && (answer == GAMEPAD_EVDEV_NOTHING))
         {
-            answer = GUI_GAMEPAD_EVDEV_REPORT;
+            answer = GAMEPAD_EVDEV_REPORT;
         }
     }
     return answer;

@@ -22,7 +22,7 @@ typedef struct
 // 1 where the `length` characters at `name` are the text `text`
 EMBED_INLINE int query_name_is(const WriterRecordsCtx *args)
 {
-    return (cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}) == args->length) &&
+    return (cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) == args->length) &&
            (memor.cmp(&(MemoriaCfg){.src = args->name, .other = args->text, .bytes = args->length}) == 0);
 }
 
@@ -206,14 +206,14 @@ int query_writer_records_import(const QueryCountNameCtx *args)
 {
     if (!query_count_name_internal.writer_is_member(args))
     {
-        mmgr_line_put(args->err_msg, cli_message("writer-records.records-import-process-member"));
+        mmgr_line_put(args->err_msg, command_line_message("writer-records.records-import-process-member"));
         return 0;
     }
     unsigned long long mapped_size = 0ULL;
     const unsigned char *const mapped = platform_file_mapped(args->from, &mapped_size);
     if (mapped == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "writer-records.could-not-read-whole",
+        command_line_message_put(&(MessageCfg){.id = "writer-records.could-not-read-whole",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"from"},
                                          .values = (const char *const[]){args->from},
@@ -274,14 +274,14 @@ int query_writer_records_import(const QueryCountNameCtx *args)
     platform_file_unmapped(mapped, mapped_size);
     if (!whole)
     {
-        cli_message_put(&(CliMessageCfg){.id = "writer-records.could-not-read-whole",
+        command_line_message_put(&(MessageCfg){.id = "writer-records.could-not-read-whole",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"from"},
                                          .values = (const char *const[]){args->from},
                                          .count = 1u});
         return 0;
     }
-    cli_message_put(&(CliMessageCfg){.id = "writer-records.records-carried",
+    command_line_message_put(&(MessageCfg){.id = "writer-records.records-carried",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"from"},
                                      .values = (const char *const[]){args->from},
@@ -298,7 +298,7 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
 {
     // the list copied into a cell of its size, each name trimmed of the spaces about it and ended by a 0 in place. Also
     // a place for each line in a cell of their count
-    const size_t size = cellul.len(&(CatenaFinitaCfg){.src = args->list_entries, .cap = CLI_POOL_BYTES});
+    const size_t size = cellul.len(&(CatenaFinitaCfg){.src = args->list_entries, .cap = POOL_BYTES});
     char *const names = g_platform_guard->persistent_buf_alloc(size + 1u, g_query_owner);
     unsigned int lines = 1u;
     for (size_t at = 0u; at < size; at += 1u)
@@ -312,7 +312,7 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
     if (named == NULL)
     {
         g_platform_guard->buf_release(names, g_query_owner);
-        mmgr_line_put(args->err_msg, cli_message("writer-records.names-carried-could-not"));
+        mmgr_line_put(args->err_msg, command_line_message("writer-records.names-carried-could-not"));
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = names, .src = args->list_entries, .bytes = size + 1u});
@@ -320,14 +320,14 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
     char *line = names;
     while (*line != '\0')
     {
-        const size_t length = EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = line, .set = "\r\n");
+        const size_t length = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = line, .set = "\r\n");
         size_t first = 0u;
-        first = (size_t)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = line, .at = first,
+        first = (size_t)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = line, .at = first,
                                    .size = length, .set = " \t");
         size_t last = length;
-        last = (size_t)(first + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+        last = (size_t)(first + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                            .text = line + first, .at = last - first, .set = " \t"));
-        const size_t gap = EMBED_CALL(cli_text_set_table.over, CliTextSetCfg, .text = line + length, .set = "\r\n");
+        const size_t gap = EMBED_CALL(text_set_table.over, TextSetCfg, .text = line + length, .set = "\r\n");
         if ((last > first) && ((last - first) <= QRY_NAME_MAX_LEN))
         {
             line[last] = '\0';
@@ -341,7 +341,7 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
                                                     .count = count, .err_msg = args->err_msg);
     if (count == 0u)
     {
-        cli_message_put(&(CliMessageCfg){.id = "writer-records.no-records-carried",
+        command_line_message_put(&(MessageCfg){.id = "writer-records.no-records-carried",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"from"},
                                          .values = (const char *const[]){args->from},

@@ -71,7 +71,7 @@ EMBED_INLINE void report_unescaped(const TestReportsCtx *args)
         for (unsigned int entity = 0u; !read && (args->text[at] == '&') && (entity < 7u); entity += 1u)
         {
             const unsigned long long size =
-                cellul.len(&(CatenaFinitaCfg){.src = s_entities[entity], .cap = CLI_POOL_BYTES});
+                cellul.len(&(CatenaFinitaCfg){.src = s_entities[entity], .cap = POOL_BYTES});
             if ((at + size <= args->length) &&
                 (memor.cmp(&(MemoriaCfg){.src = args->text + at, .other = s_entities[entity], .bytes = size}) == 0))
             {
@@ -90,7 +90,7 @@ EMBED_INLINE void report_unescaped(const TestReportsCtx *args)
 
 unsigned long long cli_report_find(const CliTestRunsTextLengthNeedleCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->needle, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->needle, .cap = POOL_BYTES});
     for (unsigned long long at = 0ULL; at + size <= args->length; at += 1ULL)
     {
         if (memor.cmp(&(MemoriaCfg){.src = args->text + at, .other = args->needle, .bytes = size}) == 0)
@@ -113,8 +113,8 @@ static void report_attributes(const TestReportsCtx *args)
     const unsigned long long capacity = (length < CLI_REPORT_VALUES) ? (length + 1ULL) : CLI_REPORT_VALUES;
     if (args->tag->capacity < capacity)
     {
-        g_platform_guard->buf_release(args->tag->values, g_cli_test_report_owner);
-        args->tag->values = g_platform_guard->temporary_buf_alloc(capacity, g_cli_test_report_owner);
+        g_platform_guard->buf_release(args->tag->values, g_test_report_owner);
+        args->tag->values = g_platform_guard->temporary_buf_alloc(capacity, g_test_report_owner);
         args->tag->capacity = (args->tag->values != NULL) ? capacity : 0ULL;
     }
     if (args->tag->values == NULL)
@@ -141,7 +141,7 @@ static void report_attributes(const TestReportsCtx *args)
         }
         unsigned long long name = equal;
         while ((name > at) && (cellul.chr(&(CatenaFinitaCfg){
-                                   .src = " \t\r\n", .cap = CLI_POOL_BYTES, .byte = text[name - 1ULL]}) == NULL))
+                                   .src = " \t\r\n", .cap = POOL_BYTES, .byte = text[name - 1ULL]}) == NULL))
         {
             name -= 1ULL;
         }
@@ -174,7 +174,7 @@ EMBED_INLINE const char *report_attribute(const TestReportsCtx *args)
     for (unsigned int at = 0u; at < args->tag_read->count; at += 1u)
     {
         if ((args->tag_read->name_size[at] ==
-             cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES})) &&
+             cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES})) &&
             (memor.cmp(&(MemoriaCfg){
                  .src = args->tag_read->name[at], .other = args->name, .bytes = args->tag_read->name_size[at]}) == 0))
         {
@@ -190,13 +190,13 @@ int cli_report_count(const CliTestRunsTextLengthCtx *args)
     long long *value = args->value;
     unsigned long long start = 0ULL;
     while ((start < length) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = CLI_POOL_BYTES, .byte = args->text[start]}) != NULL))
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = POOL_BYTES, .byte = args->text[start]}) != NULL))
     {
         start += 1ULL;
     }
     while ((length > start) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n", .cap = CLI_POOL_BYTES, .byte = args->text[length - 1ULL]}) != NULL))
+                .src = " \t\r\n", .cap = POOL_BYTES, .byte = args->text[length - 1ULL]}) != NULL))
     {
         length -= 1ULL;
     }
@@ -217,7 +217,7 @@ int cli_report_count(const CliTestRunsTextLengthCtx *args)
 
 int cli_report_ends_with(const CliTestRunsLengthPathCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->required, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->required, .cap = POOL_BYTES});
     if (args->length < size)
     {
         return 0;
@@ -243,8 +243,8 @@ int cli_report_line(const CliTestRunsTextSizeCtx *args)
         return 0;
     }
     *start = *at;
-    const CliTextLine bounds =
-        EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = args->text, .at = *at, .size = args->size);
+    const TextLine bounds =
+        EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = args->text, .at = *at, .size = args->size);
     *end = bounds.stop;
     *at = bounds.next;
     *end -= bounds.stop - bounds.cut;
@@ -274,7 +274,7 @@ EMBED_INLINE int report_traceback_line(const TestReportsCtx *args)
             continue;
         }
         unsigned long long colon = place;
-        colon = (start + EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = text + start,
+        colon = (start + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text + start,
                                     .at = colon - start, .set = ":"));
         long long number = 0LL;
         if ((colon > start) &&
@@ -304,13 +304,13 @@ int cli_report_last_line(const CliTestRunsTextCtx *args)
         const int rule = args->skip_rules && (end - start >= 3ULL) &&
                          (memor.cmp(&(MemoriaCfg){.src = args->text + start, .other = "---", .bytes = 3u}) == 0);
         while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                     .src = " \t\r\n\f\v", .cap = CLI_POOL_BYTES, .byte = args->text[start]}) != NULL))
+                                     .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->text[start]}) != NULL))
         {
             start += 1ULL;
         }
         while ((end > start) &&
                (cellul.chr(&(CatenaFinitaCfg){
-                    .src = " \t\r\n\f\v", .cap = CLI_POOL_BYTES, .byte = args->text[end - 1ULL]}) != NULL))
+                    .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->text[end - 1ULL]}) != NULL))
         {
             end -= 1ULL;
         }
@@ -324,7 +324,7 @@ int cli_report_last_line(const CliTestRunsTextCtx *args)
     return found;
 }
 
-// the test's file, `text`, with its separators as slashes, into `required_out`, sized for CLI_PATH_MAX_LEN. Also its id
+// the test's file, `text`, with its separators as slashes, into `required_out`, sized for PATH_MAX_LEN. Also its id
 // into `id_out`, sized for twice that. The id is the file, then its class past the module that the file makes, each dot
 // as `::`, where `classname` names one. Then its `name`, with `::` between them
 EMBED_INLINE void report_case_named(const TestReportsCtx *args)
@@ -333,10 +333,10 @@ EMBED_INLINE void report_case_named(const TestReportsCtx *args)
     const char *const name = args->name;
     const char *const classname = args->classname;
     char *const required = args->required_out;
-    char module[CLI_PATH_MAX_LEN];
-    VerbaLinea requested_line = {required, CLI_PATH_MAX_LEN, 0ULL};
+    char module[PATH_MAX_LEN];
+    VerbaLinea requested_line = {required, PATH_MAX_LEN, 0ULL};
     VerbaLinea module_line = {module, sizeof(module), 0ULL};
-    embed_word file_size = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES});
+    embed_word file_size = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES});
     for (embed_word at = 0u; at < file_size; at += 1u)
     {
         mmgr_line_ch(&requested_line, (file[at] == '\\') ? '/' : file[at]);
@@ -354,21 +354,21 @@ EMBED_INLINE void report_case_named(const TestReportsCtx *args)
     mmgr_line_finish(&module_line);
     const char *class_name =
         ((classname != NULL) &&
-         EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = classname, .other_pointer = module,
-                    .size = cellul.len(&(CatenaFinitaCfg){.src = module, .cap = CLI_POOL_BYTES})))
-            ? classname + cellul.len(&(CatenaFinitaCfg){.src = module, .cap = CLI_POOL_BYTES})
+         EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = classname, .other_pointer = module,
+                    .size = cellul.len(&(CatenaFinitaCfg){.src = module, .cap = POOL_BYTES})))
+            ? classname + cellul.len(&(CatenaFinitaCfg){.src = module, .cap = POOL_BYTES})
             : NULL;
     if (class_name != NULL)
     {
         class_name +=
-            EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = class_name, .at = 0ULL,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = class_name, .cap = CLI_POOL_BYTES}), .set = ".");
+            EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = class_name, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = class_name, .cap = POOL_BYTES}), .set = ".");
     }
-    VerbaLinea id_line = {args->id_out, CLI_PATH_MAX_LEN * 2u, 0ULL};
+    VerbaLinea id_line = {args->id_out, PATH_MAX_LEN * 2u, 0ULL};
     mmgr_line_put(&id_line, required);
     mmgr_line_put(&id_line, "::");
     const char *const class_part = (class_name != NULL) ? class_name : "";
-    EMBED_CALL(cli_text_set_table.append_replace, CliTextSetCfg, .out = &id_line, .text = class_part, .set = ".",
+    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = &id_line, .text = class_part, .set = ".",
                .with = "::");
     mmgr_line_put(&id_line, (class_part[0] != '\0') ? "::" : "");
     mmgr_line_put(&id_line, (name != NULL) ? name : "");
@@ -394,7 +394,7 @@ EMBED_INLINE void report_outcome_emit(const TestReportsCtx *args)
     // the read text takes no more bytes than the bytes that it came in, with an entity read to one character
     const unsigned long long text_capacity =
         ((text_end - text_start) < CLI_REPORT_TEXT) ? ((text_end - text_start) + 1ULL) : CLI_REPORT_TEXT;
-    char *const text_cell = g_platform_guard->temporary_buf_alloc(text_capacity, g_cli_test_report_owner);
+    char *const text_cell = g_platform_guard->temporary_buf_alloc(text_capacity, g_test_report_owner);
     char refused[1] = {'\0'};
     VerbaLinea text = (text_cell != NULL) ? (VerbaLinea){text_cell, text_capacity, 0ULL}
                                           : (VerbaLinea){refused, sizeof(refused), 0ULL};
@@ -418,9 +418,9 @@ EMBED_INLINE void report_outcome_emit(const TestReportsCtx *args)
     EMBED_CALL(cli_test_runs_outcome_internal.test_result_emit, CliTestRunsOutcomeCtx, .worker = args->worker,
                .id = args->id, .outcome = s_outcomes[args->type], .message = supplied ? message : found_text,
                .message_size =
-                   supplied ? cellul.len(&(CatenaFinitaCfg){.src = message, .cap = CLI_POOL_BYTES}) : found_size,
+                   supplied ? cellul.len(&(CatenaFinitaCfg){.src = message, .cap = POOL_BYTES}) : found_size,
                .file = args->required, .line_i64 = line, .seconds = args->seconds);
-    g_platform_guard->buf_release(text_cell, g_cli_test_report_owner);
+    g_platform_guard->buf_release(text_cell, g_test_report_owner);
 }
 
 // one test case of the report, reported: its outcome, and the message and line of a failure, an error or a skip. Also
@@ -434,8 +434,8 @@ EMBED_INLINE void report_case_emit(const TestReportsCtx *args)
     {
         return;
     }
-    char required[CLI_PATH_MAX_LEN];
-    char id[CLI_PATH_MAX_LEN * 2u];
+    char required[PATH_MAX_LEN];
+    char id[PATH_MAX_LEN * 2u];
     EMBED_CALL(report_case_named, TestReportsCtx, .text = file,
                .name = EMBED_CALL(report_attribute, TestReportsCtx, .tag_read = &s_case, .name = "name"),
                .classname = EMBED_CALL(report_attribute, TestReportsCtx, .tag_read = &s_case, .name = "classname"),
@@ -447,7 +447,7 @@ EMBED_INLINE void report_case_emit(const TestReportsCtx *args)
     const char *const line_text = EMBED_CALL(report_attribute, TestReportsCtx, .tag_read = &s_case, .name = "line");
     if ((line_text == NULL) ||
         !EMBED_CALL(cli_test_runs_text_length_internal.report_count, CliTestRunsTextLengthCtx, .text = line_text,
-                    .length = cellul.len(&(CatenaFinitaCfg){.src = line_text, .cap = CLI_POOL_BYTES}),
+                    .length = cellul.len(&(CatenaFinitaCfg){.src = line_text, .cap = POOL_BYTES}),
                     .value = &own_line))
     {
         own_line = -1LL;
@@ -512,8 +512,8 @@ void cli_test_report_emit(const CliTestRunsWorkerCtx *args)
                    .body = at + body, .body_size = close - body);
         rest = start + ((close < length) ? close : length);
     }
-    g_platform_guard->buf_release(s_case.values, g_cli_test_report_owner);
-    g_platform_guard->buf_release(s_tag.values, g_cli_test_report_owner);
+    g_platform_guard->buf_release(s_case.values, g_test_report_owner);
+    g_platform_guard->buf_release(s_tag.values, g_test_report_owner);
     s_case = (CliReportTag){0};
     s_tag = (CliReportTag){0};
 }

@@ -8,7 +8,7 @@
 #include "../../../../includes/executables/executables.h"
 #include "cargo_report.h"
 #include "test_runs_internal.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // A target that the given tests reach: its first test found, and how many tests it has. Also the tests of it that the
 // run asks for, by their places among those found, and whether the run named each one
@@ -36,7 +36,7 @@ EMBED_INLINE void run_cell_take(void)
 {
     const unsigned long long found = s_tests.count;
     s_run_cell = g_platform_guard->temporary_buf_alloc(found * (sizeof(CliCargoGroup) + (2ULL * sizeof(unsigned int))),
-                                                       g_cli_cargo_owner);
+                                                       g_cargo_owner);
     s_groups = (CliCargoGroup *)s_run_cell;
     s_order = (unsigned int *)(s_run_cell + (found * sizeof(CliCargoGroup)));
 }
@@ -44,7 +44,7 @@ EMBED_INLINE void run_cell_take(void)
 // the run's take given back
 EMBED_INLINE void run_cell_release(void)
 {
-    g_platform_guard->buf_release(s_run_cell, g_cli_cargo_owner);
+    g_platform_guard->buf_release(s_run_cell, g_cargo_owner);
     s_run_cell = NULL;
     s_groups = NULL;
     s_order = NULL;
@@ -64,7 +64,7 @@ typedef struct
     CliTestWorker *worker_out;
     const char *errors;
     unsigned long long size;
-    CliWords *words;
+    Words *words;
     const CliCargoTarget *target;
     CliTestRun *run;
     const CliCargoGroup *group;
@@ -76,11 +76,11 @@ EMBED_INLINE int run_same_target(const CargoRunCtx *args)
 {
     const CliCargoFound *other = args->other;
     return (cellul.eq(
-               &(CatenaFinitaCfg){.src = args->one->manifest, .other = other->manifest, .cap = CLI_POOL_BYTES})) &&
+               &(CatenaFinitaCfg){.src = args->one->manifest, .other = other->manifest, .cap = POOL_BYTES})) &&
            (args->one->target.type == other->target.type) &&
            ((args->one->target.name == NULL) ||
             (cellul.eq(&(CatenaFinitaCfg){
-                .src = args->one->target.name, .other = other->target.name, .cap = CLI_POOL_BYTES})));
+                .src = args->one->target.name, .other = other->target.name, .cap = POOL_BYTES})));
 }
 
 // whether `supplied`, `count` of them, contains `text`
@@ -88,7 +88,7 @@ EMBED_INLINE int run_free(const CargoRunCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->supplied[at], .other = args->text, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->supplied[at], .other = args->text, .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -165,27 +165,27 @@ unsigned int cli_cargo_targets_free(const CliCargoTestsInputCfg *args)
     return groups;
 }
 
-// a path that a panic or an error writes, as a path of the tree into `out`, sized for CLI_PATH_MAX_LEN. Where the path
+// a path that a panic or an error writes, as a path of the tree into `out`, sized for PATH_MAX_LEN. Where the path
 // is not whole, it is from the workspace's folder
 EMBED_INLINE void run_tree_path(const CargoRunCtx *args)
 {
     const char *path = args->path;
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     // a drive with no separator after it is no root
-    const unsigned long long top = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = path);
+    const unsigned long long top = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = path);
     const int whole = (top != 0ULL) && (top != 2ULL);
     if (whole)
     {
         memor.cpy(&(MemoriaCfg){.dst = full,
                                 .src = path,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
     }
     else
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->worker->workspace, .relative = path,
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->worker->workspace, .relative = path,
                    .joined = full);
     }
-    EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->worker->run->root, .path = full,
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->worker->run->root, .path = full,
                .relative_out = args->out);
 }
 
@@ -207,7 +207,7 @@ static void run_line(const CliWorkerTextSizeCfg *args)
     for (unsigned int at = worker->named; at < worker->named + worker->named_count; at += 1u)
     {
         const CliTestNamed *const test = &run->named[at];
-        if ((cellul.len(&(CatenaFinitaCfg){.src = test->full, .cap = CLI_POOL_BYTES}) != name_size) ||
+        if ((cellul.len(&(CatenaFinitaCfg){.src = test->full, .cap = POOL_BYTES}) != name_size) ||
             (memor.cmp(&(MemoriaCfg){.src = test->full, .other = args->text + name, .bytes = name_size}) != 0))
         {
             continue;
@@ -227,7 +227,7 @@ static void run_line(const CliWorkerTextSizeCfg *args)
 
 // a failure the harness reported reported where its test is one of the target's received as failed, at the place it
 // panicked
-static void run_failure_emit(const CliEachNameMessagePathLineCfg *args)
+static void run_failure_emit(const EachNameMessagePathLineCfg *args)
 {
     const char *name = args->name;
     const char *message = args->message;
@@ -241,17 +241,17 @@ static void run_failure_emit(const CliEachNameMessagePathLineCfg *args)
                    .worker_u32 = worker->index, .name = name, .length = args->name_size);
     for (unsigned int at = worker->named;
          (seen_outcome != NULL) &&
-         (cellul.eq(&(CatenaFinitaCfg){.src = seen_outcome, .other = "failed", .cap = CLI_POOL_BYTES})) &&
+         (cellul.eq(&(CatenaFinitaCfg){.src = seen_outcome, .other = "failed", .cap = POOL_BYTES})) &&
          (at < worker->named + worker->named_count);
          at += 1u)
     {
         const CliTestNamed *const test = &run->named[at];
-        if ((cellul.len(&(CatenaFinitaCfg){.src = test->full, .cap = CLI_POOL_BYTES}) != args->name_size) ||
+        if ((cellul.len(&(CatenaFinitaCfg){.src = test->full, .cap = POOL_BYTES}) != args->name_size) ||
             (memor.cmp(&(MemoriaCfg){.src = test->full, .other = name, .bytes = args->name_size}) != 0))
         {
             continue;
         }
-        char file[CLI_PATH_MAX_LEN];
+        char file[PATH_MAX_LEN];
         const char *reported = test->file;
         long long reported_line = (long long)test->line;
         if (path != NULL)
@@ -274,7 +274,7 @@ EMBED_INLINE void run_build_fail(const CargoRunCtx *args)
     CliTestWorker *worker = args->worker_out;
     unsigned long long size = args->size;
     char message[8192];
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     long long line = -1LL;
     unsigned long long length = 0ULL;
     if (!EMBED_CALL(cli_cargo_report_size.cargo_build_error, CliCargoReportSizeCfg, .output = args->errors,
@@ -284,10 +284,10 @@ EMBED_INLINE void run_build_fail(const CargoRunCtx *args)
         path[0] = '\0';
         line = -1LL;
         EMBED_CALL(cli_cargo_report_size_text.cargo_last_line, CliCargoReportSizeTextCfg, .text = args->errors,
-                   .size = size, .none = cli_message("cargo-run.no-tests"), .out_out = message,
+                   .size = size, .none = command_line_message("cargo-run.no-tests"), .out_out = message,
                    .capacity = sizeof(message), .length = &length);
     }
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     if (path[0] != '\0')
     {
         EMBED_CALL(run_tree_path, CargoRunCtx, .worker = worker, .path = path, .out = file);
@@ -347,13 +347,13 @@ static void run_worker(void *context)
 // the words that request from Cargo a target alone, put after the words
 EMBED_INLINE void run_target_words(const CargoRunCtx *args)
 {
-    CliWords *words = args->words;
+    Words *words = args->words;
     const char *const program_word = (args->target->type == CLI_CARGO_BIN) ? "--bin" : "--test";
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                .word_text = (args->target->type == CLI_CARGO_LIB) ? "--lib" : program_word);
     if (args->target->type != CLI_CARGO_LIB)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = args->target->name);
     }
 }
@@ -361,8 +361,8 @@ EMBED_INLINE void run_target_words(const CargoRunCtx *args)
 // What one call of run_target_start works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    CliWords words;
-    char path[CLI_PATH_TEXT];
+    Words words;
+    char path[PATH_TEXT];
 } CliRunTargetStartCell;
 
 // run_target_start, working in `cell`
@@ -373,27 +373,27 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
     VerbaLinea *err_msg = args->err_msg;
     if (run->worker_count == CLI_TEST_WORKERS)
     {
-        mmgr_line_put(err_msg, cli_message("cargo-run.no-more-processes-run"));
+        mmgr_line_put(err_msg, command_line_message("cargo-run.no-more-processes-run"));
         return 0;
     }
     // A worker reports only the tests that the run names for it. A target whose tests pass the run's room would run
     // tests that no one hears from, and so it does not start
     if (run->named_count + args->group->count > CLI_TEST_NAMED)
     {
-        mmgr_line_put(err_msg, cli_message("cargo-run.run-no-room-tests"));
+        mmgr_line_put(err_msg, command_line_message("cargo-run.run-no-room-tests"));
         return 0;
     }
     CliTestWorker *const worker = &run->workers[run->worker_count];
     const CliCargoFound *const first = &s_tests.found[s_order[args->group->first_at]];
-    char package[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    char manifest[CLI_PATH_MAX_LEN];
-    const embed_word folder_size = cellul.len(&(CatenaFinitaCfg){.src = first->manifest, .cap = CLI_POOL_BYTES}) - 10u;
+    char package[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char manifest[PATH_MAX_LEN];
+    const embed_word folder_size = cellul.len(&(CatenaFinitaCfg){.src = first->manifest, .cap = POOL_BYTES}) - 10u;
     VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
     mmgr_line_put_n(&folder_line, first->manifest, folder_size);
     mmgr_line_finish(&folder_line);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = run->root, .relative = folder, .joined = package);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = run->root, .relative = first->manifest, .joined = manifest);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = run->root, .relative = folder, .joined = package);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = run->root, .relative = first->manifest, .joined = manifest);
     EMBED_CALL(cli_cargo_report.cargo_workspace_get, CliCargoReportCfg, .root = run->root, .package = package,
                .workspace = worker->workspace);
     cell->words.count = 0u;
@@ -402,19 +402,19 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
     const char *const head[3] = {cargo, "test", "--package"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = head[at]);
     }
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                .word_text = first->package);
     EMBED_CALL(run_target_words, CargoRunCtx, .words = &cell->words, .target = &first->target);
     const char *const middle[5] = {"--no-fail-fast", "--color", "never", "--manifest-path", manifest};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = middle[at]);
     }
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                .word_text = "--");
     worker->named = run->named_count;
     unsigned long long names = 0ULL;
@@ -424,40 +424,40 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
         run->named[run->named_count] = (CliTestNamed){
             EMBED_CALL(cli_test_runs_run_text_internal.test_append, CliTestRunsRunTextCtx, .run = run,
                        .text = one->test.id,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = one->test.id, .cap = CLI_POOL_BYTES})),
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = one->test.id, .cap = POOL_BYTES})),
             EMBED_CALL(cli_test_runs_run_text_internal.test_append, CliTestRunsRunTextCtx, .run = run,
                        .text = one->test.file,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = one->test.file, .cap = CLI_POOL_BYTES})),
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = one->test.file, .cap = POOL_BYTES})),
             one->test.line,
             EMBED_CALL(cli_test_runs_run_text_internal.test_append, CliTestRunsRunTextCtx, .run = run,
                        .text = one->full,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = one->full, .cap = CLI_POOL_BYTES}))};
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = one->full, .cap = POOL_BYTES}))};
         run->named_count += 1u;
-        names += cellul.len(&(CatenaFinitaCfg){.src = one->full, .cap = CLI_POOL_BYTES});
+        names += cellul.len(&(CatenaFinitaCfg){.src = one->full, .cap = POOL_BYTES});
     }
     worker->named_count = run->named_count - worker->named;
     if ((args->group->count != args->group->total) && (names < CLI_CARGO_NAMES_MAX))
     {
         for (unsigned int at = worker->named; at < run->named_count; at += 1u)
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                        .word_text = run->named[at].full);
         }
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = "--exact");
     }
     const char *const tail[3] = {"--show-output", "--color", "never"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = tail[at]);
     }
     if (args->group->named)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = "--include-ignored");
     }
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->path,
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
                .size = sizeof(cell->path));
     const PlatformSetting settings[2] = {{"PATH", cell->path}, {"CARGO_TERM_COLOR", "never"}};
     worker->run = run;
@@ -472,13 +472,13 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
     const unsigned long long stem = name_line.at;
     mmgr_line_put(&name_line, ".err");
     mmgr_line_finish(&name_line);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = run->scratch, .relative = name, .joined = worker->errors);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = run->scratch, .relative = name, .joined = worker->errors);
     name_line.at = stem;
     mmgr_line_put(&name_line, ".out");
     mmgr_line_finish(&name_line);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = run->scratch, .relative = name, .joined = worker->seen);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = run->scratch, .relative = name, .joined = worker->seen);
     const int started =
-        EMBED_CALL(cli_words_err_msg_internal.spawn_as, CliWordsErrMsgCtx, .priority = PLATFORM_PRIORITY_GUEST,
+        EMBED_CALL(words_err_msg_internal.spawn_as, WordsErrMsgCtx, .priority = PLATFORM_PRIORITY_GUEST,
                    .spawned = &worker->spawned, .words = cell->words.word_text, .folder = package, .settings = settings,
                    .count = 2u, .detached = 1, .err_msg = err_msg);
     run->worker_count += started ? 1u : 0u;
@@ -487,8 +487,8 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
         return 0;
     }
     EMBED_CALL(cli_test_runs_worker_line_internal.test_errors_start, CliTestRunsWorkerLineCtx, .worker = worker);
-    worker->thread = (CliThread){run_worker, worker, PLATFORM_PRIORITY_GUEST, {0}, 0u};
-    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &worker->thread))
+    worker->thread = (Thread){run_worker, worker, PLATFORM_PRIORITY_GUEST, {0}, 0u};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &worker->thread))
     {
         run_worker(worker);
     }
@@ -499,7 +499,7 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
 // of its own reads it: 1, or 0 with why given
 EMBED_INLINE int run_target_start(const CargoRunCtx *args)
 {
-    CliRunTargetStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_cargo_owner);
+    CliRunTargetStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cargo_owner);
     if (cell == NULL)
     {
         return 0;
@@ -507,14 +507,14 @@ EMBED_INLINE int run_target_start(const CargoRunCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = run_target_start_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_cargo_owner);
+    g_platform_guard->buf_release(cell, g_cargo_owner);
     return done;
 }
 
 int cli_cargo_workers_start(const CliTestRunsRunInputCtx *args)
 {
-    char cargo[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "rust", .name = "cargo", .path = cargo,
+    char cargo[PATH_MAX_LEN];
+    if (!EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "rust", .name = "cargo", .path = cargo,
                     .err_msg = args->err_msg))
     {
         return 0;
@@ -536,10 +536,10 @@ int cli_cargo_workers_start(const CliTestRunsRunInputCtx *args)
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
-    g_platform_guard->buf_release(s_tests.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
     s_tests = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
     return started;
 }

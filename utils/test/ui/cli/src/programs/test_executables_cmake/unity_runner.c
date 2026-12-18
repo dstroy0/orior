@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
 #include "includes/executables/executables_internal.h"

@@ -63,7 +63,7 @@ int cli_requests_number(const CliRequestsTextSizeBaseCtx *args)
 
 int cli_requests_contains(const CliRequestsTextSizeNeedleCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->needle, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->needle, .cap = POOL_BYTES});
     for (unsigned long long at = 0ULL; at + length <= args->size; at += 1ULL)
     {
         unsigned long long same = 0ULL;
@@ -94,7 +94,7 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
             memor.chr(&(MemoriaCfg){.src = args->authority, .val = ']', .bytes = (embed_word)size});
         if (close == NULL)
         {
-            cli_message_put(&(CliMessageCfg){.id = "requests-url.address-does-not-close",
+            command_line_message_put(&(MessageCfg){.id = "requests-url.address-does-not-close",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"url"},
                                              .values = (const char *const[]){args->url},
@@ -110,7 +110,7 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
     else
     {
         const char *const colon =
-            EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->authority, .length_value = size, .byte = ':');
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = args->authority, .length_value = size, .byte = ':');
         host_size = size;
         port_size = 0ULL;
         if (colon != NULL)
@@ -125,11 +125,11 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
         !EMBED_CALL(cli_requests_text_size_base_internal.number, CliRequestsTextSizeBaseCtx, .text = port,
                     .size = port_size, .base = 10u, .max = 65535u, .value_u64s = &number))
     {
-        char port_text[CLI_NAME_MAX_LEN];
+        char port_text[NAME_MAX_LEN];
         VerbaLinea port_line = {port_text, sizeof(port_text), 0ULL};
         (void)mmgr_line_put_n(&port_line, port, port_size);
         (void)mmgr_line_finish(&port_line);
-        cli_message_put(&(CliMessageCfg){.id = "requests-url.port-not-valid",
+        command_line_message_put(&(MessageCfg){.id = "requests-url.port-not-valid",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"port"},
                                          .values = (const char *const[]){port_text},
@@ -140,7 +140,7 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
     args->address->port = (unsigned int)number;
     if (host_size == 0u)
     {
-        cli_message_put(&(CliMessageCfg){.id = "requests-url.no-host",
+        command_line_message_put(&(MessageCfg){.id = "requests-url.no-host",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"url"},
                                          .values = (const char *const[]){args->url},
@@ -151,7 +151,7 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
     mmgr_line_put_n(&host_line, host, host_size);
     if (mmgr_line_finish(&host_line) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-history.request-larger-than-impero"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-history.request-larger-than-impero"));
         return 0;
     }
     return 1;
@@ -160,10 +160,10 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
 int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
 {
     const char *const scheme_end = cellul.find(
-        &(CatenaFinitaCfg){.src = args->url, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = args->url, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES});
     if (scheme_end == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "requests-url.no-scheme",
+        command_line_message_put(&(MessageCfg){.id = "requests-url.no-scheme",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"url"},
                                          .values = (const char *const[]){args->url},
@@ -178,14 +178,14 @@ int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
         !((scheme == 4u) && EMBED_CALL(cli_requests_text_size_needle_internal.contains, CliRequestsTextSizeNeedleCtx,
                                        .text = args->url, .size = 4u, .needle = "http")))
     {
-        char scheme_text[CLI_NAME_MAX_LEN];
+        char scheme_text[NAME_MAX_LEN];
         VerbaLinea scheme_line = {scheme_text, sizeof(scheme_text), 0ULL};
         for (unsigned long long at = 0ULL; at < scheme; at += 1ULL)
         {
             mmgr_line_ch(&scheme_line, EMBED_CALL(url_lower, RequestsUrlCtx, .character = args->url[at]));
         }
         (void)mmgr_line_finish(&scheme_line);
-        cli_message_put(&(CliMessageCfg){.id = "requests-url.scheme-not-http",
+        command_line_message_put(&(MessageCfg){.id = "requests-url.scheme-not-http",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"scheme"},
                                          .values = (const char *const[]){scheme_text},
@@ -194,7 +194,7 @@ int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
     }
     const char *const rest = scheme_end + 3;
     const unsigned long long authority_end =
-        EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = rest, .set = "/?#");
+        EMBED_CALL(text_set_table.upto, TextSetCfg, .text = rest, .set = "/?#");
     const char *authority = rest;
     for (const char *at = rest; at < rest + authority_end; at += 1)
     {
@@ -202,13 +202,13 @@ int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
     }
     const char *const target = rest + authority_end;
     const unsigned long long target_size =
-        EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = target, .set = "#");
+        EMBED_CALL(text_set_table.upto, TextSetCfg, .text = target, .set = "#");
     VerbaLinea target_line = {args->address->target, sizeof(args->address->target), 0ULL};
     mmgr_line_put(&target_line, ((target_size == 0u) || (target[0] == '?')) ? "/" : "");
     mmgr_line_put_n(&target_line, target, target_size);
     if (mmgr_line_finish(&target_line) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-history.request-larger-than-impero"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-history.request-larger-than-impero"));
         return 0;
     }
     return EMBED_CALL(url_host, RequestsUrlCtx, .url = args->url, .authority = authority,
@@ -219,13 +219,13 @@ int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
 void cli_requests_join(const CliRequestsOutBaseCtx *args)
 {
     if (cellul.find(&(CatenaFinitaCfg){
-            .src = args->location, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES}) != NULL)
+            .src = args->location, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL)
     {
         mmgr_line_put(args->out, args->location);
         return;
     }
     const char *const scheme_end = cellul.find(
-        &(CatenaFinitaCfg){.src = args->base_text, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = args->base_text, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES});
     const char *const rest = (scheme_end != NULL) ? (scheme_end + 3) : args->base_text;
     if (scheme_end != NULL)
     {
@@ -241,13 +241,13 @@ void cli_requests_join(const CliRequestsOutBaseCtx *args)
         mmgr_line_put(args->out, args->location + 2);
         return;
     }
-    const unsigned long long authority = EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = rest, .set = "/?#");
+    const unsigned long long authority = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = rest, .set = "/?#");
     mmgr_line_put_n(args->out, rest, authority);
     if (args->location[0] != '/')
     {
         const char *const path = rest + authority;
         const unsigned long long path_size =
-            EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = path, .set = "?#");
+            EMBED_CALL(text_set_table.upto, TextSetCfg, .text = path, .set = "?#");
         unsigned long long folder = 0ULL;
         for (unsigned long long at = 0ULL; at < path_size; at += 1ULL)
         {
@@ -264,7 +264,7 @@ void cli_requests_join(const CliRequestsOutBaseCtx *args)
 
 const CliRequestsText *cli_requests_header(const CliRequestsNameAnswerCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     for (unsigned int at = 0u; at < args->answer->headers; at += 1u)
     {
         const CliRequestsText *const name_at = &args->answer->header_name[at];

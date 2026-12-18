@@ -17,7 +17,7 @@ typedef struct
     unsigned int from;
     unsigned int to;
     char text[CLI_PURPOSE_TEXT];
-    CliThread thread;
+    Thread thread;
 } CliPurposePart;
 // the max threads that read the tree's files
 #define CLI_PURPOSE_THREADS 16u
@@ -59,7 +59,7 @@ EMBED_INLINE int cli_word(const PurposeCtx *args)
             start -= 1ULL;
         }
         unsigned int before = 0u;
-        EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                    .text_bytes = (const unsigned char *)args->within, .length = at, .at = start, .character = &before);
         if (EMBED_CALL(cli_joins, PurposeCtx, .character = before) || (before == '-'))
         {
@@ -69,7 +69,7 @@ EMBED_INLINE int cli_word(const PurposeCtx *args)
     if ((at + length) < args->size)
     {
         unsigned int after = 0u;
-        EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                    .text_bytes = (const unsigned char *)args->within, .length = args->size, .at = at + length,
                    .character = &after);
         if (EMBED_CALL(cli_joins, PurposeCtx, .character = after))
@@ -83,7 +83,7 @@ EMBED_INLINE int cli_word(const PurposeCtx *args)
 // whether `name` is a whole word in `size` bytes of `within`, with no two matches over the same bytes
 EMBED_INLINE int cli_name_in(const PurposeCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     if (length == 0ULL)
     {
         return 0;
@@ -112,14 +112,14 @@ int cli_purpose_uses(const CliPurposeTextCfg *args)
     {
         return 1;
     }
-    if (cellul.len(&(CatenaFinitaCfg){.src = args->stem, .cap = CLI_POOL_BYTES}) < 2ULL)
+    if (cellul.len(&(CatenaFinitaCfg){.src = args->stem, .cap = POOL_BYTES}) < 2ULL)
     {
         return 0;
     }
     for (unsigned long long at = 0ULL; at < args->size;)
     {
-        const CliTextLine bounds =
-            EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = args->text, .at = at, .size = args->size);
+        const TextLine bounds =
+            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = args->text, .at = at, .size = args->size);
         const unsigned long long end = bounds.stop;
         unsigned long long length = end - at;
         length -= bounds.stop - bounds.cut;
@@ -129,7 +129,7 @@ int cli_purpose_uses(const CliPurposeTextCfg *args)
         while (lead < length)
         {
             unsigned int character = 0u;
-            const unsigned long long step = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            const unsigned long long step = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                        .text_bytes = (const unsigned char *)line, .length = length,
                                                        .at = lead, .character = &character);
             if (!EMBED_CALL(cli_files_character_internal.fuzzy_white, CliFilesLetterCtx, .character = character))
@@ -143,7 +143,7 @@ int cli_purpose_uses(const CliPurposeTextCfg *args)
         while (!imports && (keyword < 12u))
         {
             const unsigned long long size_of =
-                cellul.len(&(CatenaFinitaCfg){.src = s_imports[keyword], .cap = CLI_POOL_BYTES});
+                cellul.len(&(CatenaFinitaCfg){.src = s_imports[keyword], .cap = POOL_BYTES});
             imports =
                 ((length - lead) >= size_of) &&
                 (memor.cmp(&(MemoriaCfg){.src = line + lead, .other = s_imports[keyword], .bytes = size_of}) == 0);

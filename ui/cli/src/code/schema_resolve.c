@@ -26,7 +26,7 @@ typedef struct
     const char *text;
     unsigned long long size;
     VerbaLinea *out;
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     const char *pointer;
     const char *name;
@@ -43,7 +43,7 @@ EMBED_INLINE void resolve_percent_decode(const SchemaResolveCtx *args)
         if ((args->text[at] == '%') && (at + 2u < args->size))
         {
             unsigned long long end = 0ULL;
-            const unsigned long long value = EMBED_CALL(cli_text_at_size.hex, CliTextAtSizeCfg, .text = args->text,
+            const unsigned long long value = EMBED_CALL(text_at_size.hex, TextAtSizeCfg, .text = args->text,
                                                         .at = at + 1ULL, .size = at + 3ULL, .end = &end);
             if (end == at + 3ULL)
             {
@@ -57,10 +57,10 @@ EMBED_INLINE void resolve_percent_decode(const SchemaResolveCtx *args)
     }
 }
 
-// the node at the JSON pointer `pointer` from `node`, CLI_JSON_NONE where none is there
+// the node at the JSON pointer `pointer` from `node`, JSON_NONE where none is there
 EMBED_INLINE unsigned int resolve_pointer(const SchemaResolveCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     unsigned int node = args->node;
     unsigned long long size = args->size;
     if (size == 0u)
@@ -69,13 +69,13 @@ EMBED_INLINE unsigned int resolve_pointer(const SchemaResolveCtx *args)
     }
     if (args->pointer[0] != '/')
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
     unsigned int at = node;
-    for (unsigned long long start = 1ULL; (at != CLI_JSON_NONE) && (start <= size);)
+    for (unsigned long long start = 1ULL; (at != JSON_NONE) && (start <= size);)
     {
         unsigned long long end = start;
-        end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->pointer, .at = end,
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->pointer, .at = end,
                          .size = size, .set = "/");
         char token[1u << 12u];
         VerbaLinea line = {token, sizeof(token), 0ULL};
@@ -95,15 +95,15 @@ EMBED_INLINE unsigned int resolve_pointer(const SchemaResolveCtx *args)
         }
         if (mmgr_line_finish(&line) == 0u && (end > start))
         {
-            return CLI_JSON_NONE;
+            return JSON_NONE;
         }
-        if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = at,
+        if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = at,
                        .type = CFG_JSON_OBJECT))
         {
-            at = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = at,
+            at = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = at,
                             .name = token);
         }
-        else if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = at,
+        else if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = at,
                             .type = CFG_JSON_ARRAY))
         {
             const char *stop = NULL;
@@ -112,27 +112,27 @@ EMBED_INLINE unsigned int resolve_pointer(const SchemaResolveCtx *args)
             const int digits = (line.at > 0u) &&
                                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)token[0]}) &&
                                (*stop == '\0') && !((line.at > 1u) && (token[0] == '0'));
-            at = digits ? EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
+            at = digits ? EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
                                      .array = at, .index = (unsigned int)index)
-                        : CLI_JSON_NONE;
+                        : JSON_NONE;
         }
         else
         {
-            return CLI_JSON_NONE;
+            return JSON_NONE;
         }
         start = end + 1u;
     }
     return at;
 }
 
-// the schema in `node` whose `$anchor`, or whose `$id` or `id` of `#name`, is `name`, CLI_JSON_NONE where none is
+// the schema in `node` whose `$anchor`, or whose `$id` or `id` of `#name`, is `name`, JSON_NONE where none is
 static unsigned int resolve_anchor(const SchemaResolveCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     unsigned int node = args->node;
     const char *name = args->name;
     unsigned long long size = args->size;
-    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = node,
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = node,
                    .type = CFG_JSON_OBJECT))
     {
         unsigned long long length = 0ULL;
@@ -154,33 +154,33 @@ static unsigned int resolve_anchor(const SchemaResolveCtx *args)
             return node;
         }
     }
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = node,
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = node,
                     .type = CFG_JSON_OBJECT) &&
-        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = node,
+        !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = node,
                     .type = CFG_JSON_ARRAY))
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    for (unsigned int child = json->node[node].first; child != CLI_JSON_NONE; child = json->node[child].next)
+    for (unsigned int child = json->node[node].first; child != JSON_NONE; child = json->node[child].next)
     {
         const unsigned int found = EMBED_CALL(resolve_anchor, SchemaResolveCtx, .work = args->work, .json = json,
                                               .node = child, .name = name, .size = size);
-        if (found != CLI_JSON_NONE)
+        if (found != JSON_NONE)
         {
             return found;
         }
     }
-    return CLI_JSON_NONE;
+    return JSON_NONE;
 }
 
-// `target` read from `base` into `out`, sized for CLI_PATH_MAX_LEN: a URL as it is, and otherwise beside the
+// `target` read from `base` into `out`, sized for PATH_MAX_LEN: a URL as it is, and otherwise beside the
 // base, a URL's or a file's, its `.` and `..` read
 static void resolve_join(const SchemaResolveCtx *args)
 {
     unsigned long long size = args->size;
-    VerbaLinea line = {args->out_capacity, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->out_capacity, PATH_MAX_LEN, 0ULL};
     unsigned long long found = 0ULL;
-    if (EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = args->target, .length_value = size,
+    if (EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->target, .length_value = size,
                    .required = "://", .size = 3u, .at_pointer = &found))
     {
         mmgr_line_put_n(&line, args->target, size);
@@ -189,19 +189,19 @@ static void resolve_join(const SchemaResolveCtx *args)
     }
     const int url =
         (cellul.find(&(CatenaFinitaCfg){
-             .src = args->base, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES}) != NULL);
+             .src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL);
     const char *const slash = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->base,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = CLI_POOL_BYTES}), .byte = '/');
+        text_byte.last, TextByteCfg, .text = args->base,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .byte = '/');
     const char *const back =
         url ? NULL
-            : EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->base,
-                         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = CLI_POOL_BYTES}),
+            : EMBED_CALL(text_byte.last, TextByteCfg, .text = args->base,
+                         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}),
                          .byte = '\\');
     const char *const cut = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
     const char *rest = args->target;
     unsigned long long remainder_size = size;
-    if (!url && EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = args->target, .size = size,
+    if (!url && EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = args->target, .size = size,
                            .prefix = "file://"))
     {
         rest += 7;
@@ -210,7 +210,7 @@ static void resolve_join(const SchemaResolveCtx *args)
     // The call reads the top from the first three bytes of the rest, with a terminator. The read stays inside the rest
     char head[4] = {0};
     memor.cpy(&(MemoriaCfg){.dst = head, .src = rest, .bytes = (remainder_size < 3u) ? remainder_size : 3u});
-    const int absolute = !url && (EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = head) != 0ULL);
+    const int absolute = !url && (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = head) != 0ULL);
     if (absolute)
     {
         mmgr_line_put_n(&line, rest, remainder_size);
@@ -218,7 +218,7 @@ static void resolve_join(const SchemaResolveCtx *args)
         return;
     }
     const unsigned long long whole_base =
-        url ? cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = CLI_POOL_BYTES}) : 0u;
+        url ? cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}) : 0u;
     mmgr_line_put_n(&line, args->base, (cut != NULL) ? (unsigned long long)(cut - args->base) : whole_base);
     unsigned int parts = 0u;
     for (unsigned long long at = 0ULL; at < line.at; at += 1u)
@@ -228,14 +228,14 @@ static void resolve_join(const SchemaResolveCtx *args)
     for (unsigned long long start = 0ULL; start <= remainder_size;)
     {
         const unsigned long long end =
-            EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = rest, .at = start,
+            EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = rest, .at = start,
                        .size = remainder_size, .set = url ? "/" : "/\\");
         const unsigned long long part = end - start;
         if ((part == 2u) && (memor.cmp(&(MemoriaCfg){.src = rest + start, .other = "..", .bytes = 2u}) == 0))
         {
             if (!url || (parts + 1u > 3u))
             {
-                line.at = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+                line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                      .text = args->out_capacity, .at = line.at, .set = "/\\");
                 line.at -= (line.at > 0u) ? 1u : 0u;
                 parts -= (parts > 0u) ? 1u : 0u;
@@ -255,9 +255,9 @@ static void resolve_join(const SchemaResolveCtx *args)
 unsigned int cli_schema_resolve(const CliSchemaSizeCtx *args)
 {
     unsigned long long hash = args->size;
-    (void)EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = args->reference, .length_value = args->size,
+    (void)EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->reference, .length_value = args->size,
                      .required = "#", .size = 1u, .at_pointer = &hash);
-    VerbaLinea line = {args->key, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->key, PATH_MAX_LEN, 0ULL};
     if (hash == 0u)
     {
         mmgr_line_put(&line, args->base);
@@ -289,12 +289,12 @@ unsigned int cli_schema_resolve(const CliSchemaSizeCtx *args)
         const unsigned int found =
             EMBED_CALL(resolve_pointer, SchemaResolveCtx, .work = args->work, .json = &args->store->json, .node = doc,
                        .pointer = args->work->texts.cli_schema_resolve_decoded, .size = decoded.at);
-        return (found != CLI_JSON_NONE) ? found : CLI_SCHEMA_NONE;
+        return (found != JSON_NONE) ? found : CLI_SCHEMA_NONE;
     }
     const unsigned int found =
         EMBED_CALL(resolve_anchor, SchemaResolveCtx, .work = args->work, .json = &args->store->json, .node = doc,
                    .name = fragment, .size = fragment_size);
-    return (found != CLI_JSON_NONE) ? found : CLI_SCHEMA_NONE;
+    return (found != JSON_NONE) ? found : CLI_SCHEMA_NONE;
 }
 
 int cli_schema_on_get(const CliSchemaReadCtx *args)
@@ -325,12 +325,12 @@ int cli_schema_on_get(const CliSchemaReadCtx *args)
         const char *const text = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
                                             .read = args->read, .at = value->text_at);
         unsigned long long found = 0ULL;
-        if (EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text, .length_value = value->text_size,
+        if (EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text, .length_value = value->text_size,
                        .required = "://", .size = 3u, .at_pointer = &found) &&
-            !EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = text, .size = value->text_size,
+            !EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text, .size = value->text_size,
                         .prefix = "file://"))
         {
-            VerbaLinea line = {args->key, CLI_PATH_MAX_LEN, 0ULL};
+            VerbaLinea line = {args->key, PATH_MAX_LEN, 0ULL};
             mmgr_line_put_n(&line, text, value->text_size);
             (void)mmgr_line_finish(&line);
         }
@@ -346,18 +346,18 @@ int cli_schema_on_get(const CliSchemaReadCtx *args)
     }
     const char *name = args->path;
     const unsigned long long name_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (args->path + name_end) : name;
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        int same = (cellul.len(&(CatenaFinitaCfg){.src = s_known[at][0], .cap = CLI_POOL_BYTES}) ==
-                    cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+        int same = (cellul.len(&(CatenaFinitaCfg){.src = s_known[at][0], .cap = POOL_BYTES}) ==
+                    cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
         same =
-            same && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_known[at][0], .cap = CLI_POOL_BYTES, .ci = 1});
+            same && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_known[at][0], .cap = POOL_BYTES, .ci = 1});
         if (same)
         {
-            VerbaLinea line = {args->key, CLI_PATH_MAX_LEN, 0ULL};
+            VerbaLinea line = {args->key, PATH_MAX_LEN, 0ULL};
             mmgr_line_put(&line, s_known[at][1]);
             (void)mmgr_line_finish(&line);
             return 1;

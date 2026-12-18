@@ -46,7 +46,7 @@ void cli_db_quoted_name(const CliDbOutNameCtx *args)
     const char quote = (args->dialect == CLI_SQL_MYSQL) ? '`' : '"';
     mmgr_line_ch(args->out, quote);
     const char quoted[2] = {quote, '\0'};
-    EMBED_CALL(cli_text_set_table.append_double, CliTextSetCfg, .out = args->out, .text = args->name, .set = quoted);
+    EMBED_CALL(text_set_table.append_double, TextSetCfg, .out = args->out, .text = args->name, .set = quoted);
     mmgr_line_ch(args->out, quote);
 }
 
@@ -97,7 +97,7 @@ EMBED_INLINE void children_text(const DbChildrenCtx *args)
     VerbaLinea *out = args->out;
     if ((args->at < args->count) && !args->values[args->at].null)
     {
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = out,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = out,
                    .text_bytes = (const unsigned char *)args->values[args->at].text,
                    .length = args->values[args->at].size);
     }
@@ -111,7 +111,7 @@ EMBED_INLINE int children_is(const DbChildrenCtx *args)
 
 EMBED_INLINE int children_equal(const DbChildrenCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     const unsigned long long have = children_is(args) ? args->values[args->at].size : 0ULL;
     return (have == size) && ((size == 0u) || (memor.cmp(&(MemoriaCfg){.src = args->values[args->at].text,
                                                                        .other = args->text,
@@ -131,10 +131,10 @@ EMBED_INLINE void children_word(const DbChildrenCtx *args)
 // whether objects of `type` contain columns and the rest under them
 EMBED_INLINE int children_has_parts(const DbChildrenCtx *args)
 {
-    return (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "table", .cap = CLI_POOL_BYTES})) ||
-           (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "view", .cap = CLI_POOL_BYTES})) ||
-           (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "materialized view", .cap = CLI_POOL_BYTES})) ||
-           (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "foreign table", .cap = CLI_POOL_BYTES}));
+    return (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "table", .cap = POOL_BYTES})) ||
+           (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "view", .cap = POOL_BYTES})) ||
+           (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "materialized view", .cap = POOL_BYTES})) ||
+           (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "foreign table", .cap = POOL_BYTES}));
 }
 
 // a node written: its label, type, detail, whether it is a leaf, and its path, `count` names
@@ -142,24 +142,24 @@ EMBED_INLINE void children_node(const DbChildrenCtx *args)
 {
     VerbaLinea *const out = args->children->out;
     mmgr_line_put(out, (args->children->written > 0u) ? ",{\"label\":" : "{\"label\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                .text_bytes = (const unsigned char *)args->label,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->label, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->label, .cap = POOL_BYTES}));
     mmgr_line_put(out, ",\"type\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                .text_bytes = (const unsigned char *)args->type,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}));
     mmgr_line_put(out, ",\"detail\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                .text_bytes = (const unsigned char *)args->detail_text,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->detail_text, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->detail_text, .cap = POOL_BYTES}));
     mmgr_line_put(out, args->leaf ? ",\"leaf\":true,\"path\":[" : ",\"leaf\":false,\"path\":[");
     for (unsigned int one = 0u; one < args->count; one += 1u)
     {
         mmgr_line_put(out, (one > 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                    .text_bytes = (const unsigned char *)args->at_characters[one],
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->at_characters[one], .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->at_characters[one], .cap = POOL_BYTES}));
     }
     mmgr_line_put(out, "]}");
     args->children->written += 1u;
@@ -171,7 +171,7 @@ static int children_row(const CliDbRowCfg *args)
     const CliDbValue *values = args->values;
     unsigned int count = args->count;
     CliDbChildren *const children = (CliDbChildren *)args->context;
-    char first[CLI_PATH_MAX_LEN];
+    char first[PATH_MAX_LEN];
     char second[CLI_DB_FIELD];
     char detail[CLI_DB_FIELD * 2u];
     VerbaLinea first_line = {first, sizeof(first), 0ULL};
@@ -202,7 +202,7 @@ static int children_row(const CliDbRowCfg *args)
     {
         if (how == CHILDREN_LITE_KEY)
         {
-            char third[CLI_PATH_MAX_LEN];
+            char third[PATH_MAX_LEN];
             VerbaLinea third_line = {third, sizeof(third), 0ULL};
             EMBED_CALL(children_text, DbChildrenCtx, .values = values, .count = count, .at = 2u, .out = &third_line);
             mmgr_line_finish(&third_line);
@@ -241,7 +241,7 @@ static int children_row(const CliDbRowCfg *args)
     }
     // a column: its type, whether it may not be NULL, its default, and what else its database reports of it
     EMBED_CALL(children_word, DbChildrenCtx, .detail = &detail_line, .word_text = second,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = second, .cap = CLI_POOL_BYTES}));
+               .size = cellul.len(&(CatenaFinitaCfg){.src = second, .cap = POOL_BYTES}));
     int not_null;
     if (how == CHILDREN_PG_COLUMN)
     {
@@ -356,7 +356,7 @@ EMBED_INLINE int children_postgres(const DbChildrenCtx *args)
         return 1;
     }
     // the relation as a regclass, its schema's and its own names quoted and joined, as a literal
-    char named[CLI_PATH_MAX_LEN * 2u];
+    char named[PATH_MAX_LEN * 2u];
     VerbaLinea name_line = {named, sizeof(named), 0ULL};
     EMBED_CALL(cli_db_out_name_internal.quoted_name, CliDbOutNameCtx, .name = schema, .dialect = dialect,
                .out = &name_line);
@@ -364,7 +364,7 @@ EMBED_INLINE int children_postgres(const DbChildrenCtx *args)
     EMBED_CALL(cli_db_out_name_internal.quoted_name, CliDbOutNameCtx, .name = args->level->path[2], .dialect = dialect,
                .out = &name_line);
     mmgr_line_finish(&name_line);
-    char relation[CLI_PATH_MAX_LEN * 3u];
+    char relation[PATH_MAX_LEN * 3u];
     VerbaLinea relation_line = {relation, sizeof(relation), 0ULL};
     EMBED_CALL(cli_db_out_internal.literal, CliDbOutCtx, .text = named, .dialect = dialect, .out = &relation_line);
     mmgr_line_put(&relation_line, "::regclass");
@@ -467,7 +467,7 @@ EMBED_INLINE int children_sqlite(const DbChildrenCtx *args)
                           .query_read = args->query, .how = CHILDREN_TOP, .type = "database", .failure = args->failure);
     }
     const char *const schema = args->level->path[0];
-    char master[CLI_PATH_MAX_LEN];
+    char master[PATH_MAX_LEN];
     VerbaLinea master_line = {master, sizeof(master), 0ULL};
     EMBED_CALL(cli_db_out_name_internal.quoted_name, CliDbOutNameCtx, .name = schema, .dialect = dialect,
                .out = &master_line);
@@ -519,19 +519,19 @@ static int children_work(const CliEachLinkFailureCfg *args)
     CliDbLink *link = args->link;
     CliDbFailure *failure = args->failure;
     CliDbLevel *const level = (CliDbLevel *)args->context;
-    char question[CLI_PATH_MAX_LEN * 8u];
+    char question[PATH_MAX_LEN * 8u];
     VerbaLinea query = {question, sizeof(question), 0ULL};
-    if (cellul.eq(&(CatenaFinitaCfg){.src = level->type, .other = "postgres", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = level->type, .other = "postgres", .cap = POOL_BYTES}))
     {
         return EMBED_CALL(children_postgres, DbChildrenCtx, .level = level, .link = link, .query = &query,
                           .failure = failure);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = level->type, .other = "mysql", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = level->type, .other = "mysql", .cap = POOL_BYTES}))
     {
         return EMBED_CALL(children_mysql, DbChildrenCtx, .level = level, .link = link, .query = &query,
                           .failure = failure);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = level->type, .other = "sqlite", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = level->type, .other = "sqlite", .cap = POOL_BYTES}))
     {
         return EMBED_CALL(children_sqlite, DbChildrenCtx, .level = level, .link = link, .query = &query,
                           .failure = failure);

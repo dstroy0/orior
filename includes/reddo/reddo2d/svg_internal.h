@@ -514,7 +514,7 @@ typedef struct
     unsigned int stack_layers[REDDO2D_SVG_LAYERS + 1u];
     unsigned int depth;
     unsigned int refused_shape;
-    const GuiRaster *const *images;
+    const Raster *const *images;
     SvgText text;
 } SvgPaint;
 

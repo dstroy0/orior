@@ -12,9 +12,9 @@
 #define MARKS_KEY "marks:"
 
 // The list: the marked paths in order, how many there are, and the tree they are for. The process owns it
-static char s_marks[CLI_MARKS_MAX][CLI_PATH_MAX_LEN];
+static char s_marks[CLI_MARKS_MAX][PATH_MAX_LEN];
 static unsigned int s_count;
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 typedef struct
 {
@@ -27,17 +27,17 @@ typedef struct
 // alone. A quote can double a path, and each path has its own marks
 EMBED_INLINE void marks_saved(const MarksCtx *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char key[CLI_PATH_MAX_LEN + sizeof(MARKS_KEY)];
+    char folder[PATH_MAX_LEN];
+    char key[PATH_MAX_LEN + sizeof(MARKS_KEY)];
     VerbaLinea keyed = {key, sizeof(key), 0ULL};
     mmgr_line_put(&keyed, MARKS_KEY);
     mmgr_line_put(&keyed, s_root);
-    const unsigned long long bytes = ((unsigned long long)s_count * ((2ULL * CLI_PATH_MAX_LEN) + 4ULL)) + 8ULL;
-    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_editor_owner);
+    const unsigned long long bytes = ((unsigned long long)s_count * ((2ULL * PATH_MAX_LEN) + 4ULL)) + 8ULL;
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_editor_owner);
     if ((s_root[0] == '\0') || (mmgr_line_finish(&keyed) == 0ULL) || (text == NULL) ||
-        !EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+        !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        g_platform_guard->buf_release(text, g_cli_editor_owner);
+        g_platform_guard->buf_release(text, g_editor_owner);
         return;
     }
     VerbaLinea json = {text, bytes, 0ULL};
@@ -45,19 +45,19 @@ EMBED_INLINE void marks_saved(const MarksCtx *args)
     for (unsigned int at = 0u; at < s_count; at += 1u)
     {
         mmgr_line_put(&json, (at != 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &json, .text = s_marks[at],
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = s_marks[at], .cap = CLI_PATH_MAX_LEN}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &json, .text = s_marks[at],
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = s_marks[at], .cap = PATH_MAX_LEN}));
     }
     mmgr_line_ch(&json, ']');
     (void)mmgr_line_finish(&json);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!cli_state_value_save(&(CliStateValueCfg){.folder = folder, .key = key, .value = text, .err_msg = &err_msg}) &&
+    if (!state_value_save(&(StateValueCfg){.folder = folder, .key = key, .value = text, .err_msg = &err_msg}) &&
         (args->err_msg != NULL) && (mmgr_line_finish(&err_msg) != 0ULL))
     {
         mmgr_line_put(args->err_msg, why);
     }
-    g_platform_guard->buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_editor_owner);
 }
 
 // the saved JSON array of `size` bytes of `text` read into the list, each path that fits, CLI_MARKS_MAX at most
@@ -65,25 +65,25 @@ EMBED_INLINE void marks_read(const MarksCtx *args)
 {
     const char *const text = args->text;
     const unsigned long long size = args->size;
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+    const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL,
-                                         .err_msg = &err_msg, .owner = g_cli_editor_owner);
-    for (unsigned int at = 0u; (root != CLI_JSON_NONE) && (s_count < CLI_MARKS_MAX) &&
-                               (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                           .json_read = &json, .array = root, .index = at) != CLI_JSON_NONE);
+                                         .err_msg = &err_msg, .owner = g_editor_owner);
+    for (unsigned int at = 0u; (root != JSON_NONE) && (s_count < CLI_MARKS_MAX) &&
+                               (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                           .json_read = &json, .array = root, .index = at) != JSON_NONE);
          at += 1u)
     {
         const char *const path =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                       .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                           .json_read = &json, .array = root, .index = at),
                        .length_pointer = NULL);
-        VerbaLinea retained = {s_marks[s_count], CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea retained = {s_marks[s_count], PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&retained, (path != NULL) ? path : "");
         s_count += ((path != NULL) && (mmgr_line_finish(&retained) != 0ULL)) ? 1u : 0u;
     }
@@ -95,7 +95,7 @@ void cli_marks_begin(const CliMarksCfg *args)
     s_count = 0u;
     VerbaLinea root = {s_root, sizeof(s_root), 0ULL};
     mmgr_line_put(&root, (args->root != NULL) ? args->root : "");
-    char key[CLI_PATH_MAX_LEN + sizeof(MARKS_KEY)];
+    char key[PATH_MAX_LEN + sizeof(MARKS_KEY)];
     VerbaLinea keyed = {key, sizeof(key), 0ULL};
     mmgr_line_put(&keyed, MARKS_KEY);
     mmgr_line_put(&keyed, s_root);
@@ -104,10 +104,10 @@ void cli_marks_begin(const CliMarksCfg *args)
         return;
     }
     // the saved text copied out of the entries for this call alone: a cell of the temporary tier
-    const unsigned long long size = cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = key});
-    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_editor_owner) : NULL;
+    const unsigned long long size = state_entry_size(&(StateEntryCfg){.entries = args->entries, .key = key});
+    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_editor_owner) : NULL;
     const char *const saved = (text != NULL)
-                                  ? cli_state_entry_value(&(CliStateEntryCfg){
+                                  ? state_entry_value(&(StateEntryCfg){
                                         .entries = args->entries, .key = key, .out = text, .capacity = size + 1ULL})
                                   : NULL;
     if (saved != NULL)
@@ -115,14 +115,14 @@ void cli_marks_begin(const CliMarksCfg *args)
         EMBED_CALL(marks_read, MarksCtx, .text = saved,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = size + 1ULL}));
     }
-    g_platform_guard->buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_editor_owner);
 }
 
 unsigned int cli_marks_place(const CliMarksCfg *args)
 {
     for (unsigned int at = 0u; at < s_count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = s_marks[at], .other = args->path, .cap = CLI_PATH_MAX_LEN}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = s_marks[at], .other = args->path, .cap = PATH_MAX_LEN}))
         {
             return at;
         }
@@ -139,14 +139,14 @@ int cli_marks_toggle(const CliMarksCfg *args)
     }
     if (s_count == CLI_MARKS_MAX)
     {
-        mmgr_line_put(args->err_msg, cli_message("marks.project-maximum-number-marked"));
+        mmgr_line_put(args->err_msg, command_line_message("marks.project-maximum-number-marked"));
         return -1;
     }
-    VerbaLinea retained = {s_marks[s_count], CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea retained = {s_marks[s_count], PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&retained, args->path);
     if (mmgr_line_finish(&retained) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("marks.path-longer-than-mark"));
+        mmgr_line_put(args->err_msg, command_line_message("marks.path-longer-than-mark"));
         return -1;
     }
     s_count += 1u;
@@ -164,7 +164,7 @@ int cli_marks_let_go(const CliMarksCfg *args)
     // the marks after it move up a place, the order kept
     for (unsigned int next = at + 1u; next < s_count; next += 1u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = s_marks[next - 1u], .src = s_marks[next], .bytes = CLI_PATH_MAX_LEN});
+        memor.cpy(&(MemoriaCfg){.dst = s_marks[next - 1u], .src = s_marks[next], .bytes = PATH_MAX_LEN});
     }
     s_count -= 1u;
     EMBED_CALL(marks_saved, MarksCtx, .err_msg = args->err_msg);
@@ -178,10 +178,10 @@ int cli_marks_up(const CliMarksCfg *args)
     {
         return 0;
     }
-    char held[CLI_PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = held, .src = s_marks[at - 1u], .bytes = CLI_PATH_MAX_LEN});
-    memor.cpy(&(MemoriaCfg){.dst = s_marks[at - 1u], .src = s_marks[at], .bytes = CLI_PATH_MAX_LEN});
-    memor.cpy(&(MemoriaCfg){.dst = s_marks[at], .src = held, .bytes = CLI_PATH_MAX_LEN});
+    char held[PATH_MAX_LEN];
+    memor.cpy(&(MemoriaCfg){.dst = held, .src = s_marks[at - 1u], .bytes = PATH_MAX_LEN});
+    memor.cpy(&(MemoriaCfg){.dst = s_marks[at - 1u], .src = s_marks[at], .bytes = PATH_MAX_LEN});
+    memor.cpy(&(MemoriaCfg){.dst = s_marks[at], .src = held, .bytes = PATH_MAX_LEN});
     EMBED_CALL(marks_saved, MarksCtx, .err_msg = args->err_msg);
     return 1;
 }
@@ -192,7 +192,7 @@ int cli_marks_at(const CliMarksCfg *args)
     {
         return 0;
     }
-    memor.cpy(&(MemoriaCfg){.dst = args->path_out, .src = s_marks[args->at], .bytes = CLI_PATH_MAX_LEN});
+    memor.cpy(&(MemoriaCfg){.dst = args->path_out, .src = s_marks[args->at], .bytes = PATH_MAX_LEN});
     return 1;
 }
 

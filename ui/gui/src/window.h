@@ -6,7 +6,7 @@
 // the module it is for (window.c and the window_*.c files)
 #ifndef GUI_WINDOW_H
 #define GUI_WINDOW_H
-#include "../../../includes/gui_window/gui_window_calls.h"
+#include "../../../includes/window/window_calls.h"
 #include "../../../includes/window/base.h"
 #include "../../../includes/window/block.h"
 #include "../../../includes/window/busy.h"
@@ -67,13 +67,13 @@ typedef struct GuiWindowDisplayedCfg GuiWindowDisplayedCfg;
 // it is on the window, and its picture as baked
 typedef struct
 {
-    char name[GUI_WINDOW_HAND_NAME];
+    char name[WINDOW_HAND_NAME];
     int used;
     int x;
     int y;
     unsigned int shape;
     int shown;
-    GuiColor picture[GUI_POINTER_PICTURE_MAX];
+    Color picture[POINTER_PICTURE_MAX];
 } GuiHand;
 
 // A glide is a pointer's move to a control at a speed. The record holds whether one is under way, and the client's
@@ -148,28 +148,28 @@ typedef struct
 //
 // Then what the pointer last moved onto, and whether the pointer drags the terminal's top edge or drags in the editor.
 // Then the terminal's pane it drags in, one past it, 0 for none. Then the presses counted, with when and where the
-// last was. Then whether the window owes a frame. Last, the control pressed for the system to act on, GUI_HIT_CLIENT
+// last was. Then whether the window owes a frame. Last, the control pressed for the system to act on, HIT_CLIENT
 // where none
-typedef struct GuiWindow
+typedef struct WindowWindow
 {
-    GuiFrame frame;
-    GuiFramebuffer framebuffer;
-    GuiRaster *raster;
-    GuiRaster *displayed;
-    GuiBase base;
-    GuiBackground background_fill;
-    GuiGlyphs glyphs;
-    GuiIcons icons;
-    const GuiPalette *palette;
+    WindowFrame frame;
+    Framebuffer framebuffer;
+    Raster *raster;
+    Raster *displayed;
+    Base base;
+    Background background_fill;
+    Glyphs glyphs;
+    Icons icons;
+    const Palette *palette;
     GuiEditor editor;
     GuiMinimap minimap;
     GuiMenubar menubar;
-    GuiSideMenu side_menu;
+    SideMenu side_menu;
     unsigned int top_menu_tool_pointed;
     // the button of the reader's toolbar that the pointer is on, -1 for none
     int reader_bar_pointed;
-    GuiSides sides;
-    GuiDocks docks;
+    Sides sides;
+    Docks docks;
     GuiPane panes[GUI_PANE_TOOLS];
     GuiPane definitions_pane;
     // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends
@@ -181,28 +181,28 @@ typedef struct GuiWindow
     // the box of the far tree that open-remote asks for where its words name none. Then the far file whose text the
     // window waits on to open it, empty for none
     GuiRename remote;
-    char remote_opening[CLI_PATH_MAX_LEN];
+    char remote_opening[PATH_MAX_LEN];
     // The box that asks for the words of a command chosen without the words it needs, and that command's name. Then the
     // words that the command had, which go before the words typed, empty for none
     GuiRename words;
-    char words_command[CLI_LABEL_MAX_LEN];
-    char words_given[CLI_NAME_MAX_LEN];
+    char words_command[LABEL_MAX_LEN];
+    char words_given[NAME_MAX_LEN];
     // 1 while a menu's or the quick open's choice runs, which a person made. Only such a run opens the box
     int words_asking;
     // The first keys of a chord, as Ctrl+K of Ctrl+K V, which wait for the next keys. Empty for none. Then 1 where the
     // last keys ended a chord, and the window drops the text that those keys type
     char chord[GUI_WINDOW_CHORD];
     int chord_ended;
-    GuiTip tip;
+    Tip tip;
     GuiTerminal terminal;
-    CliHoverPanel hover_panel;
-    CliCompletionPanel completion_panel;
+    HoverPanel hover_panel;
+    CompletionPanel completion_panel;
     unsigned long long caret_blink_start_ms;
     unsigned int caret_color;
     int caret_alone;
-    GuiBusy busy;
+    Busy busy;
     int busy_alone;
-    GuiPointer pointer;
+    Pointer pointer;
     // The mouse's raw input and the pointer's lock as the door last asked for them, each ordered of the system by the
     // view's thread. Then the mouse's relative motion added up since the last read, and a read of it the door holds
     int raw_wanted;
@@ -218,14 +218,14 @@ typedef struct GuiWindow
     // door keeps while a macro's steps go out
     int sessions_held;
     int macro_held;
-    GuiPointer preferences_pointer;
-    GuiPointer dialog_pointer;
+    Pointer preferences_pointer;
+    Pointer dialog_pointer;
     GuiPreferences preferences;
     GuiPreferenceValues preference_values;
-    GuiRaster preferences_raster;
-    GuiBackground preferences_ground;
-    GuiRaster preferences_ground_raster;
-    GuiRaster preferences_ground_next;
+    Raster preferences_raster;
+    Background preferences_ground;
+    Raster preferences_ground_raster;
+    Raster preferences_ground_next;
     unsigned int display_width;
     unsigned int display_height;
     int preferences_pending;
@@ -233,9 +233,9 @@ typedef struct GuiWindow
     // The editor's scrollbar down and across, and the tabs row's scrollbar. Then the scrollbar the pointer drags: 0 for
     // none, 1 down, 2 across and 3 the tabs row's. Then the pixels from the thumb's start to the press, and the tab
     // displayed when the tabs row last moved to show it
-    GuiScrollbar editor_down;
-    GuiScrollbar editor_across;
-    GuiScrollbar tabs_bar;
+    Scrollbar editor_down;
+    Scrollbar editor_across;
+    Scrollbar tabs_bar;
     unsigned int editor_bar_dragged;
     int editor_bar_grab;
     int tabs_displayed_seen;
@@ -274,23 +274,23 @@ typedef struct GuiWindow
     unsigned long long autoscroll_stepped_ms;
     // the union of the parts of the frame that changed since it was last displayed, empty for none; a frame owed whole,
     // `pending`, draws it all
-    GuiRect damage;
+    Rect damage;
     // The base the last whole frame positioned, the window's size, and whether it holds that base. A frame of changes
     // alone copies its part of the base from here, since the lattice and the grounds change only with a whole frame
-    GuiRaster base_retained;
+    Raster base_retained;
     int base_retained_whole;
-    GuiDialog dialog;
-    GuiRaster dialog_raster;
+    Dialog dialog;
+    Raster dialog_raster;
     unsigned long long dialog_capacity;
-    GuiBackground dialog_ground;
-    GuiRaster dialog_ground_raster;
-    GuiRaster dialog_ground_next;
+    Background dialog_ground;
+    Raster dialog_ground_raster;
+    Raster dialog_ground_next;
     int dialog_pending;
     int dialog_system_scale;
     unsigned int dialog_owner;
     int dialog_held;
-    GuiDialogChange dialog_answer;
-    // The floated tool's system window (window_floated.c): the tool in it, GUI_SIDE_MENU_NONE for none. Its pane state
+    DialogChange dialog_answer;
+    // The floated tool's system window (window_floated.c): the tool in it, SIDE_MENU_NONE for none. Its pane state
     // is the tool's own in `panes`. Then the frame that its pane or the terminal draws in, and the terminal's screen
     // that a drag began in, one past it, 0 for none. Then its raster and the pixels that the raster has room for, and
     // its pointer. Then its client's size, the scale that the system draws it at, and whether it has the focus. Then
@@ -300,22 +300,22 @@ typedef struct GuiWindow
     // GUI_FLOATED_*. With the view or the preview, no tool floats. `floated_dragged` is 1 while a press of the left
     // button on the view holds, and GUI_FLOATED_HELD_RIGHT while a press of the right button holds
     int floated_tool;
-    GuiFrame floated_frame;
+    WindowFrame floated_frame;
     unsigned int floated_dragged;
-    GuiRaster floated_raster;
+    Raster floated_raster;
     unsigned long long floated_capacity;
-    GuiPointer floated_pointer;
+    Pointer floated_pointer;
     unsigned int floated_width;
     unsigned int floated_height;
     int floated_scale;
     int floated_focused;
     int floated_pending;
     unsigned int floated_part;
-    GuiPaletteOwn palette_own;
+    PaletteOwn palette_own;
     // The palette Preferences shows while the reader chose a language plugin's: the window's colors with that plugin's
     // tokens. Then the id of the plugin whose tokens the window's palette holds, empty where it holds none
-    GuiPaletteOwn palette_choice_own;
-    char tokens_id[CLI_NAME_MAX_LEN];
+    PaletteOwn palette_choice_own;
+    char tokens_id[NAME_MAX_LEN];
     // The badges of the script plugins, which the status bar shows. Then the accent of the last plugin that set one,
     // drawn over the palette, empty for none (scripts.h)
     char plugin_badge[CLI_SCRIPTS_BADGES];
@@ -328,19 +328,19 @@ typedef struct GuiWindow
     GuiTheme theme_displayed;
     // The chosen theme's image as a raster in the window's block, at most the largest monitor's size. Then the path
     // that its pixels come from, empty where the raster holds none
-    GuiRaster theme_image;
+    Raster theme_image;
     char theme_image_path[GUI_THEME_IMAGE];
     int system_scale;
-    GuiAutohide claim;
+    Autohide claim;
     int autohide_moving;
     int buttons_moving;
     GuiStages stages;
     const GuiStage *stage;
     int stages_stale;
-    GuiButtons top_menu_buttons;
-    GuiButtons controls_buttons;
-    GuiButtons tab_buttons;
-    GuiWordmark wordmark;
+    Buttons top_menu_buttons;
+    Buttons controls_buttons;
+    Buttons tab_buttons;
+    Wordmark wordmark;
     int motion_system;
     int motion_saved;
     int motion_still;
@@ -361,7 +361,7 @@ typedef struct GuiWindow
     // setting. The view's thread orders it of the system. The window's own menu row then stays, without its controls,
     // its drag and the edges that size the window
     int system_title;
-    // The scheme that the View menu chose, GUI_SCHEME_DARK or GUI_SCHEME_LIGHT. Then whether the window follows the
+    // The scheme that the View menu chose, SCHEME_DARK or SCHEME_LIGHT. Then whether the window follows the
     // system's scheme in place of it, and whether the system's scheme is light
     unsigned int scheme_chosen;
     int scheme_follows;
@@ -422,11 +422,11 @@ typedef struct GuiWindow
     unsigned long long map_last;
     // The text and the colors serial the names and the map were last read at, and whether the last view take read them
     // again
-    char colors_key[CLI_NAME_MAX_LEN];
+    char colors_key[NAME_MAX_LEN];
     unsigned int colors_serial;
     int recolored;
     // the key of the view whose language's palette is as the window's tokens, empty for none
-    char tokens_key[CLI_PATH_MAX_LEN];
+    char tokens_key[PATH_MAX_LEN];
     unsigned int terminal_columns[2];
     unsigned int terminal_rows[2];
     int terminal_gripped;
@@ -445,13 +445,13 @@ typedef struct GuiWindow
     // Whether the window's own pointer is on. A test moves it through the interface's pointer command, and the window
     // does not read the system's leaves while it is on
     int pointer_own;
-    GuiHand hands[GUI_WINDOW_HANDS];
+    GuiHand hands[WINDOW_HANDS];
     // The glide of the window's own pointer is at 0, and each hand's glide follows it. A glide is a move to a
     // control at a speed, one step a frame.
-    GuiGlide glide[GUI_WINDOW_HANDS + 1u];
+    GuiGlide glide[WINDOW_HANDS + 1u];
     // the inputs the window's own pointer and the hands drive, in their order, that the view's thread takes as the
     // system's
-    GuiInput driven[GUI_WINDOW_DRIVEN];
+    Input driven[WINDOW_DRIVEN];
     unsigned int driven_count;
     unsigned int terminal_dragged;
     unsigned int clicks;
@@ -464,7 +464,7 @@ typedef struct GuiWindow
     // `telemetry on`
     int telemetry;
     unsigned int pressed;
-} GuiWindow;
+} WindowWindow;
 
 // The double-click window and the pixels a press may move and still count. The caret's blink shows the caret for the
 // first half of its period and hides it for the second. After a key, the caret shows through the input rest before
@@ -510,12 +510,12 @@ void gui_window_flip(const GuiWindowCfg *args);
 // pays the frame owed for its ink alone. Returns the caret's rectangle, whose rows go on display again, empty where no
 // caret is. Then the busy circle's stage at now blitted again on the raster on display, which pays its step. It returns
 // its rectangle the same way
-GuiRect gui_window_caret_draw(const GuiWindowCfg *args);
-GuiRect gui_window_busy_draw(const GuiWindowCfg *args);
+Rect gui_window_caret_draw(const GuiWindowCfg *args);
+Rect gui_window_busy_draw(const GuiWindowCfg *args);
 // The parts of the frame that changed drawn again on the raster on display, each part as the frame draws it. Every
 // write stays inside the union of the changes. Returns that union, whose rows go on display again, empty where nothing
 // changed
-GuiRect gui_window_damage_draw(const GuiWindowCfg *args);
+Rect gui_window_damage_draw(const GuiWindowCfg *args);
 // what a pixel of the main window and of Preferences' window is on, as their layout puts them, written into `hits`
 void gui_window_hits(const GuiWindowHitsCfg *args);
 void gui_window_preferences_hits(const GuiWindowHitsCfg *args);
@@ -552,7 +552,7 @@ void gui_window_show(const GuiWindowDisplayedCfg *args);
 int gui_window_icon(const GuiWindowIconCfg *args);
 struct GuiWindowWokenCfg
 {
-    GuiWindow *window;
+    WindowWindow *window;
     VerbaLinea *err_msg;
     unsigned int display_width;
     unsigned int display_height;
@@ -560,13 +560,13 @@ struct GuiWindowWokenCfg
 
 struct GuiWindowHitsCfg
 {
-    const GuiWindow *window;
-    CliViewHits *hits;
+    const WindowWindow *window;
+    ViewHits *hits;
 };
 
 struct GuiWindowWidthCfg
 {
-    GuiWindow *window;
+    WindowWindow *window;
     unsigned int width;
     unsigned int height;
     int system_scale;
@@ -574,53 +574,53 @@ struct GuiWindowWidthCfg
 
 struct GuiWindowIconCfg
 {
-    GuiWindow *window;
-    GuiRaster *icon;
+    WindowWindow *window;
+    Raster *icon;
     unsigned int size;
     unsigned int segment;
 };
 
 struct GuiWindowCfg
 {
-    GuiWindow *window;
+    WindowWindow *window;
     void (*woken)(void);
 };
 
 struct GuiWindowAutohideCfg
 {
-    GuiWindow *window;
+    WindowWindow *window;
     unsigned long long time_ms;
 };
 
 struct GuiWindowInputCfg
 {
-    const GuiInput *input;
-    const GuiWindow *window_read;
+    const Input *input;
+    const WindowWindow *window_read;
 };
 
 struct GuiWindowInputTypeCfg
 {
-    GuiWindow *window;
-    const GuiInput *input;
+    WindowWindow *window;
+    const Input *input;
 };
 
 struct GuiWindowPointerCfg
 {
-    GuiPointer *pointer;
-    const GuiInput *input;
+    Pointer *pointer;
+    const Input *input;
     unsigned int hit;
 };
 
 struct GuiWindowReducedCfg
 {
-    GuiWindow *window;
+    WindowWindow *window;
     int reduced;
     int light;
 };
 
 struct GuiWindowDisplayedCfg
 {
-    GuiWindow *window;
+    WindowWindow *window;
     int displayed;
 };
 
@@ -640,9 +640,9 @@ typedef struct
     void (*start)(const GuiWindowCfg *args);
     void (*draw)(const GuiWindowCfg *args);
     void (*flip)(const GuiWindowCfg *args);
-    GuiRect (*caret_draw)(const GuiWindowCfg *args);
-    GuiRect (*busy_draw)(const GuiWindowCfg *args);
-    GuiRect (*damage_draw)(const GuiWindowCfg *args);
+    Rect (*caret_draw)(const GuiWindowCfg *args);
+    Rect (*busy_draw)(const GuiWindowCfg *args);
+    Rect (*damage_draw)(const GuiWindowCfg *args);
     void (*preferences_close)(const GuiWindowCfg *args);
     void (*preferences_given)(const GuiWindowCfg *args);
     void (*step)(const GuiWindowCfg *args);
@@ -762,7 +762,7 @@ void gui_window_dialog_draw(const GuiWindowCfg *args);
 void gui_window_dialog_close(const GuiWindowCfg *args);
 struct GuiWindowDialogAskCfg
 {
-    GuiWindow *window;
+    WindowWindow *window;
     unsigned int owner;
     const char *title;
     const char *body;
@@ -775,7 +775,7 @@ struct GuiWindowDialogAskCfg
 
 struct GuiWindowDialogWantCfg
 {
-    GuiWindow *window;
+    WindowWindow *window;
     unsigned int *width_pointer;
     unsigned int *height_pointer;
 };

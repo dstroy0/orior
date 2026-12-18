@@ -39,7 +39,7 @@ typedef struct GuiQuickCfg GuiQuickCfg;
 #define GUI_QUICK_PAGE 10
 
 // the box's rectangle in `frame` for the rows that the CLI lists, empty while the quick open is not open
-GuiRect gui_quick_box(const GuiQuickCfg *args);
+Rect gui_quick_box(const GuiQuickCfg *args);
 // how many rows the box shows at max in the frame
 unsigned int gui_quick_displayed(const GuiQuickCfg *args);
 // the box drawn into `raster` with `glyphs` in `palette`'s colors, the row `pointed` on the line's ground, none where
@@ -61,10 +61,10 @@ int gui_quick_press(const GuiQuickCfg *args);
 int gui_quick_wheel(const GuiQuickCfg *args);
 struct GuiQuickCfg
 {
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
-    const GuiFrame *frame;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
+    const WindowFrame *frame;
     int x;
     int y;
     int rows;
@@ -82,7 +82,7 @@ struct GuiQuickCfg
 
 typedef struct
 {
-    GuiRect (*box)(const GuiQuickCfg *args);
+    Rect (*box)(const GuiQuickCfg *args);
     unsigned int (*displayed)(const GuiQuickCfg *args);
     void (*draw)(const GuiQuickCfg *args);
     unsigned int (*hit)(const GuiQuickCfg *args);

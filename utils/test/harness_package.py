@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from utils.tools import findroot  # noqa: E402
 
 ROOT = findroot.root()
-VERSION_HEADER = os.path.join(ROOT, "ui", "cli", "src", "command_line", "cli_internal.h")
+VERSION_HEADER = os.path.join(ROOT, "includes", "command_line", "command_line_base.h")
 INSTALL_TEXT = (
     "orior: impero (imp) and tabvla (tab)\n"
     "\n"
@@ -37,9 +37,9 @@ INSTALL_TEXT = (
 
 
 def version():
-    """The command line's version, as cli_internal.h defines it."""
+    """The command line's version, as command_line_base.h defines it."""
     with open(VERSION_HEADER, encoding="utf-8") as header:
-        found = re.search(r'#define CLI_VERSION "([^"]+)"', header.read())
+        found = re.search(r'#define VERSION "([^"]+)"', header.read())
     return found.group(1) if found else "0"
 
 

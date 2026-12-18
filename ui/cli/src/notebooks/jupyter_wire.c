@@ -20,22 +20,22 @@ static embed_atomic_u64 s_next = {1ULL};
 
 // The jobs that write the kernels' sockets and their shells' queues, one at a time, on a claim and job ring of
 // their own. No job of the ring waits on the ring of the kernels' places and waiters
-static CliJobRing s_wire_jobs = CLI_JOB_RING_INIT(s_wire_jobs);
+static JobRing s_wire_jobs = JOB_RING_INIT(s_wire_jobs);
 
 // `run` with `context` run as one job of the wire
 static void cli_wire_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_wire_jobs, run, context);
+    job_ring_run(&s_wire_jobs, run, context);
 }
 
-void cli_kernel_key_init(const CliJupyterKeyCtx *args)
+void jupyter_kernel_key_init(const JupyterKeyCtx *args)
 {
     unsigned char bytes[32];
-    if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
     {
         // where the system gives no randomness, the call hashes the clocks, this process and a number of its own
-        const unsigned long long seed[4] = {cli_wall_milliseconds(), cli_clock_milliseconds(), cli_process_own(),
-                                            cli_kernel_next()};
+        const unsigned long long seed[4] = {wall_milliseconds(), clock_milliseconds(), process_own(),
+                                            kernel_next()};
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = seed, .size = sizeof(seed),
                    .digest = bytes);
     }
@@ -49,23 +49,23 @@ void cli_kernel_key_init(const CliJupyterKeyCtx *args)
     mmgr_line_finish(&line);
 }
 
-unsigned long long cli_kernel_next(void)
+unsigned long long kernel_next(void)
 {
     return EMBED_ATOMIC_ADD_64(&s_next, 1ULL);
 }
 
-void cli_kernel_id_init(const CliJupyterSessionCtx *args)
+void jupyter_kernel_id_init(const JupyterSessionCtx *args)
 {
-    VerbaLinea line = {args->id, CLI_KERNEL_ID, 0ULL};
+    VerbaLinea line = {args->id, KERNEL_ID, 0ULL};
     mmgr_line_put(&line, args->session);
     mmgr_line_ch(&line, '_');
-    mmgr_line_decimal(&line, cli_kernel_next(), 1u);
+    mmgr_line_decimal(&line, kernel_next(), 1u);
     mmgr_line_finish(&line);
 }
 
-void cli_kernel_now_write(const CliJupyterOutCtx *args)
+void jupyter_kernel_now_write(const JupyterOutCtx *args)
 {
-    const unsigned long long milliseconds = cli_wall_milliseconds();
+    const unsigned long long milliseconds = wall_milliseconds();
     const unsigned long long seconds = milliseconds / 1000ULL;
     // the civil date of a day count from 1970, by eras of 400 years, as Howard Hinnant's days_from_civil inverts it
     const unsigned long long shifted = (seconds / 86400ULL) + 719468ULL;
@@ -100,15 +100,15 @@ void cli_kernel_now_write(const CliJupyterOutCtx *args)
 typedef struct
 {
     const char *key;
-    const CliZmtpFrame *parts;
+    const ZmtpFrame *parts;
     unsigned int count;
     char *hex;
-    CliKernel *kernel;
+    JupyterKernel *kernel;
     const char *id;
     const unsigned char *message;
     unsigned long long size;
-    CliKernelReader *reader;
-    const CliZmtpFrame *header;
+    KernelReader *reader;
+    const ZmtpFrame *header;
     const char *name;
     VerbaLinea *out;
     char *copy;
@@ -120,7 +120,7 @@ static void jupyter_sign(const JupyterWireCtx *args)
 {
     unsigned char block[64];
     memor.set(&(MemoriaCfg){.dst = block, .val = 0, .bytes = sizeof(block)});
-    const unsigned long long key_size = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES});
+    const unsigned long long key_size = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
     if (key_size > sizeof(block))
     {
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = args->key, .size = key_size,
@@ -167,7 +167,7 @@ static void jupyter_sign(const JupyterWireCtx *args)
 // or 0 where the cells cannot meet it
 EMBED_INLINE int jupyter_shell_queue(const JupyterWireCtx *args)
 {
-    char named[CLI_KERNEL_ID];
+    char named[KERNEL_ID];
     memor.set(&(MemoriaCfg){.dst = named, .val = 0, .bytes = sizeof(named)});
     VerbaLinea name = {named, sizeof(named), 0ULL};
     mmgr_line_put(&name, args->id);
@@ -178,11 +178,11 @@ EMBED_INLINE int jupyter_shell_queue(const JupyterWireCtx *args)
     return mmgr_line_ok(&args->kernel->shell_queue);
 }
 
-static void cli_kernel_shell_answer_run(const CliJupyterKernelParentCtx *args)
+static void cli_kernel_shell_answer_run(const JupyterKernelParentCtx *args)
 {
     if ((args->kernel->shell_flight[0] != '\0') &&
         (cellul.eq(
-            &(CatenaFinitaCfg){.src = args->kernel->shell_flight, .other = args->parent, .cap = CLI_POOL_BYTES})))
+            &(CatenaFinitaCfg){.src = args->kernel->shell_flight, .other = args->parent, .cap = POOL_BYTES})))
     {
         args->kernel->shell_flight[0] = '\0';
         // the next queued request sent, one the connection refuses passed over for the one after it
@@ -191,14 +191,14 @@ static void cli_kernel_shell_answer_run(const CliJupyterKernelParentCtx *args)
         {
             const char *const named = args->kernel->shell_queue.out + args->kernel->shell_queue_from;
             unsigned long long size = 0ULL;
-            memor.cpy(&(MemoriaCfg){.dst = &size, .src = named + CLI_KERNEL_ID, .bytes = sizeof(size)});
-            const unsigned char *const message = (const unsigned char *)(named + CLI_KERNEL_ID + sizeof(size));
-            if (EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->kernel->shell,
+            memor.cpy(&(MemoriaCfg){.dst = &size, .src = named + KERNEL_ID, .bytes = sizeof(size)});
+            const unsigned char *const message = (const unsigned char *)(named + KERNEL_ID + sizeof(size));
+            if (EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->kernel->shell,
                            .bytes = message, .size = size))
             {
-                memor.cpy(&(MemoriaCfg){.dst = args->kernel->shell_flight, .src = named, .bytes = CLI_KERNEL_ID});
+                memor.cpy(&(MemoriaCfg){.dst = args->kernel->shell_flight, .src = named, .bytes = KERNEL_ID});
             }
-            args->kernel->shell_queue_from += CLI_KERNEL_ID + sizeof(size) + size;
+            args->kernel->shell_queue_from += KERNEL_ID + sizeof(size) + size;
         }
         if (args->kernel->shell_queue_from >= args->kernel->shell_queue.at)
         {
@@ -208,13 +208,13 @@ static void cli_kernel_shell_answer_run(const CliJupyterKernelParentCtx *args)
     }
 }
 
-// One call of cli_kernel_shell_answer as a job of the kernels: its arguments, and its result as the job ends
+// One call of jupyter_kernel_shell_answer as a job of the kernels: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliJupyterKernelParentCtx *args;
+    const JupyterKernelParentCtx *args;
 } CliKernelsJobKernelShellAnswer;
 
-// the job of cli_kernel_shell_answer, run by the thread that holds the claim of the kernels
+// the job of jupyter_kernel_shell_answer, run by the thread that holds the claim of the kernels
 static void cli_kernel_shell_answer_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -222,34 +222,34 @@ static void cli_kernel_shell_answer_job(void *context)
     cli_kernel_shell_answer_run(call->args);
 }
 
-void cli_kernel_shell_answer(const CliJupyterKernelParentCtx *args)
+void jupyter_kernel_shell_answer(const JupyterKernelParentCtx *args)
 {
     CliKernelsJobKernelShellAnswer call = {args};
     cli_wire_run(cli_kernel_shell_answer_job, &call);
 }
 
-static int cli_kernel_frames_send_run(const CliJupyterKernelCtx *args)
+static int cli_kernel_frames_send_run(const JupyterKernelCtx *args)
 {
     char header[2048];
     VerbaLinea line = {header, sizeof(header), 0ULL};
     mmgr_line_put(&line, "{\"msg_id\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line, .text = args->id_read,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->id_read, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = args->id_read,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->id_read, .cap = POOL_BYTES}));
     mmgr_line_put(&line, ",\"session\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line,
                .text = args->kernel->session,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->kernel->session, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->kernel->session, .cap = POOL_BYTES}));
     mmgr_line_put(&line, ",\"username\":\"orior\",\"date\":\"");
-    EMBED_CALL(cli_jupyter_out_internal.kernel_now_write, CliJupyterOutCtx, .out = &line);
+    EMBED_CALL(jupyter_out_internal.kernel_now_write, JupyterOutCtx, .out = &line);
     mmgr_line_put(&line, "\",\"msg_type\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line, .text = args->msg_type,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->msg_type, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = args->msg_type,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->msg_type, .cap = POOL_BYTES}));
     mmgr_line_put(&line, ",\"version\":\"5.3\"}");
     if (!mmgr_line_ok(&line))
     {
         return 0;
     }
-    CliZmtpFrame frames[2u + 4u] = {
+    ZmtpFrame frames[2u + 4u] = {
         {(const unsigned char *)CLI_KERNEL_MARK, sizeof(CLI_KERNEL_MARK) - 1ULL},
         {NULL, 64ULL},
         {(const unsigned char *)header, line.at},
@@ -263,14 +263,14 @@ static int cli_kernel_frames_send_run(const CliJupyterKernelCtx *args)
     frames[1].bytes = (const unsigned char *)signature;
     unsigned long long size = 0ULL;
     unsigned char *const message =
-        EMBED_CALL(cli_zmtp.message_init, CliZmtpCfg, .frames = frames, .count = 6u, .size = &size);
+        EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = frames, .count = 6u, .size = &size);
     if (message == NULL)
     {
         return 0;
     }
     const int shell = args->socket == &args->kernel->shell;
     const int now = !shell || (args->kernel->shell_flight[0] == '\0');
-    const int sent = now ? EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = args->socket,
+    const int sent = now ? EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket,
                                       .bytes = message, .size = size)
                          : EMBED_CALL(jupyter_shell_queue, JupyterWireCtx, .kernel = args->kernel, .id = args->id_read,
                                       .message = message, .size = size);
@@ -280,18 +280,18 @@ static int cli_kernel_frames_send_run(const CliJupyterKernelCtx *args)
         mmgr_line_put(&flight, args->id_read);
         (void)mmgr_line_finish(&flight);
     }
-    g_platform_guard->buf_release(message, g_cli_notebook_owner);
+    g_platform_guard->buf_release(message, g_notebook_owner);
     return sent;
 }
 
-// One call of cli_kernel_frames_send as a job of the kernels: its arguments, and its result as the job ends
+// One call of jupyter_kernel_frames_send as a job of the kernels: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliJupyterKernelCtx *args;
+    const JupyterKernelCtx *args;
     int result;
 } CliKernelsJobKernelFramesSend;
 
-// the job of cli_kernel_frames_send, run by the thread that holds the claim of the kernels
+// the job of jupyter_kernel_frames_send, run by the thread that holds the claim of the kernels
 static void cli_kernel_frames_send_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -299,7 +299,7 @@ static void cli_kernel_frames_send_job(void *context)
     call->result = cli_kernel_frames_send_run(call->args);
 }
 
-int cli_kernel_frames_send(const CliJupyterKernelCtx *args)
+int jupyter_kernel_frames_send(const JupyterKernelCtx *args)
 {
     CliKernelsJobKernelFramesSend call = {args, 0};
     cli_wire_run(cli_kernel_frames_send_job, &call);
@@ -313,30 +313,30 @@ EMBED_INLINE int jupyter_header_member(const JupyterWireCtx *args)
 {
     const char *name = args->name;
     VerbaLinea *out = args->out;
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = args->reader->nodes, .nodes_max = CLI_KERNEL_HEADER_NODES,
-               .text_out = args->reader->text, .text_max = CLI_KERNEL_HEADER_TEXT);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
+               .node_json_node_pointer = args->reader->nodes, .nodes_max = KERNEL_HEADER_NODES,
+               .text_out = args->reader->text, .text_max = KERNEL_HEADER_TEXT);
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
     const char *const text = (const char *)args->header->bytes;
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = text, .size = args->header->size)
-            ? EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = &json,
+        EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = text, .size = args->header->size)
+            ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json,
                          .text = text, .size = args->header->size, .tokens = args->reader->tokens,
-                         .tokens_max = CLI_KERNEL_HEADER_NODES, .err_msg = &unread)
-            : CLI_JSON_NONE;
-    if (root == CLI_JSON_NONE)
+                         .tokens_max = KERNEL_HEADER_NODES, .err_msg = &unread)
+            : JSON_NONE;
+    if (root == JSON_NONE)
     {
         return 0;
     }
     unsigned long long length = 0ULL;
     const char *const value =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                       .object = root, .name = name),
                    .length_pointer = &length);
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                .text = (value != NULL) ? value : "", .length = length);
     if (args->copy != NULL)
     {
@@ -348,7 +348,7 @@ EMBED_INLINE int jupyter_header_member(const JupyterWireCtx *args)
     return 1;
 }
 
-int cli_kernel_message_write(const CliJupyterOutCtx *args)
+int jupyter_kernel_message_write(const JupyterOutCtx *args)
 {
     const unsigned long long mark = sizeof(CLI_KERNEL_MARK) - 1ULL;
     unsigned int at = 0u;
@@ -362,7 +362,7 @@ int cli_kernel_message_write(const CliJupyterOutCtx *args)
     {
         return 0;
     }
-    const CliZmtpFrame *const parts = args->frames + at + 1u;
+    const ZmtpFrame *const parts = args->frames + at + 1u;
     const char *const key = args->reader->kernel->key;
     if (key[0] != '\0')
     {
@@ -376,9 +376,9 @@ int cli_kernel_message_write(const CliJupyterOutCtx *args)
     }
     const unsigned long long from = args->out->at;
     mmgr_line_put(args->out, "{\"channel\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                .text = args->reader->channel,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->reader->channel, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->reader->channel, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"msg_type\":");
     const int header = EMBED_CALL(jupyter_header_member, JupyterWireCtx, .reader = args->reader, .header = &parts[1],
                                   .name = "msg_type", .out = args->out, .copy = NULL, .capacity = 0ULL);
@@ -389,12 +389,12 @@ int cli_kernel_message_write(const CliJupyterOutCtx *args)
     mmgr_line_put(args->out, ",\"parent\":");
     const int parented =
         id && EMBED_CALL(jupyter_header_member, JupyterWireCtx, .reader = args->reader, .header = &parts[2],
-                         .name = "msg_id", .out = args->out, .copy = args->parent_out, .capacity = CLI_KERNEL_ID);
+                         .name = "msg_id", .out = args->out, .copy = args->parent_out, .capacity = KERNEL_ID);
     mmgr_line_put(args->out, ",\"content\":");
     const int whole = parented &&
-                      EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg,
+                      EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg,
                                  .bytes = (const char *)parts[4].bytes, .size = parts[4].size) &&
-                      EMBED_CALL(cli_json_tree_text.json_compact, CliJsonTreeTextCfg,
+                      EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg,
                                  .text = (const char *)parts[4].bytes, .size = parts[4].size, .out = args->out);
     mmgr_line_ch(args->out, '}');
     if (!whole || !mmgr_line_ok(args->out))

@@ -11,14 +11,14 @@
 #include "../../../includes/job_ring/job_ring.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/system.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/command_line.h"
 #include "../../../includes/command_line/rings.h"
 #include "window.h"
 
-EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= CLI_VIEW_EVENT_SEGMENT,
+EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= VIEW_EVENT_SEGMENT,
                     "a CliViewEvent fits one segment of the event ring");
-EMBED_STATIC_ASSERT(sizeof(CliViewOrder) <= CLI_VIEW_ORDER_SEGMENT,
+EMBED_STATIC_ASSERT(sizeof(CliViewOrder) <= VIEW_ORDER_SEGMENT,
                     "a CliViewOrder fits one segment of the order ring");
 
 // A surface's maps on their way over. The view's thread pushes a map on the ticket ring each frame, and the system's
@@ -32,8 +32,8 @@ typedef struct
     embed_word granted;
     embed_u32 ticket;
     embed_u32 taken;
-    CliViewHits *buffer;
-    CliViewHits *retained;
+    ViewHits *buffer;
+    ViewHits *retained;
 } CliViewHitsTransfer;
 
 // A surface's resize as the system's thread last wrote it: its newest size, the scale and the milliseconds of one
@@ -51,10 +51,10 @@ typedef struct
 } CliViewResize;
 
 // the ring of the jobs that read and write the resize of each surface
-static CliJobRing s_view_resizes_jobs = CLI_JOB_RING_INIT(s_view_resizes_jobs);
+static JobRing s_view_resizes_jobs = JOB_RING_INIT(s_view_resizes_jobs);
 
 // the resize of each surface, written by the system's thread and taken by the view's thread
-static CliViewResize s_view_resizes[CLI_VIEW_SURFACES];
+static CliViewResize s_view_resizes[VIEW_SURFACES];
 
 // A hand as last ordered onto its surface: whether its picture had a bake at any time. Also the shape, the scale and
 // the fill of the bake, the place and the picture's size, and whether it shows. Last, whether a picture is on its way
@@ -64,8 +64,8 @@ typedef struct
     int baked;
     unsigned int shape;
     int scale;
-    GuiColor fill;
-    GuiRect part;
+    Color fill;
+    Rect part;
     int shown;
     int taking;
 } ViewHandSent;
@@ -77,17 +77,17 @@ typedef struct
 // the icons
 typedef struct
 {
-    GuiWindow window;
+    WindowWindow window;
     mmgr_ring event_ring;
     mmgr_ring event_bytes_ring;
     mmgr_ring order_ring;
     EmbedTurnstiles hits_turnstiles;
-    CliViewHitsTransfer hits[CLI_VIEW_SURFACES];
-    CliViewResize resizes_taken[CLI_VIEW_SURFACES];
+    CliViewHitsTransfer hits[VIEW_SURFACES];
+    CliViewResize resizes_taken[VIEW_SURFACES];
     embed_u8 *cell;
-    CliWake wake;
-    CliThread thread;
-    CliViewWoken woken;
+    Wake wake;
+    Thread thread;
+    ViewWoken woken;
     void *context;
     EMBED_ALIGN(64) embed_atomic_u32 ending;
     EMBED_ALIGN(64) embed_atomic_u32 running;
@@ -100,7 +100,7 @@ typedef struct
     // prompt_wakes as the last pass began, and when that pass began
     embed_u32 prompt_taken;
     unsigned long long pass_ms;
-    CliWake ended;
+    Wake ended;
     int presenting_main;
     int presenting_preferences;
     int presenting_dialog;
@@ -116,22 +116,22 @@ typedef struct
     int preferences_opened;
     int close_ordered;
     int icons_ordered;
-    GuiRaster icon_small;
-    GuiRaster icon_large;
+    Raster icon_small;
+    Raster icon_large;
     // The hand's pointer as last ordered onto its surface: the record its picture came from, and the surface its place
     // is in. Also the place and the picture's size, its shape, and the bake of the picture. Then whether it shows, and
     // whether a picture is on its way to the system's thread. The call does not bake a picture on its way again until
     // the system copied it
-    const GuiPointer *pointer_record;
+    const Pointer *pointer_record;
     unsigned int pointer_surface;
-    GuiRect pointer_part;
+    Rect pointer_part;
     unsigned int pointer_shape;
     unsigned int pointer_bakes;
     int pointer_shown;
     int pointer_taking;
     // Each hand as last ordered onto its surface, with the window's hands counted from 1. It holds its shape, and the
     // scale and the fill of its picture's bake. Also the place, whether it shows, and whether a picture is on its way
-    ViewHandSent hand_sent[1u + GUI_WINDOW_HANDS];
+    ViewHandSent hand_sent[1u + WINDOW_HANDS];
     // the mouse's raw input and the pointer's lock as last ordered of the system. Then the system's decorations as
     // last ordered, none as the system opens the window
     int raw_ordered;
@@ -182,18 +182,18 @@ typedef struct
     unsigned long long now_us;
     unsigned int surface;
     const CliViewOrder *order;
-    const GuiInput *input;
+    const Input *input;
     const CliViewEvent *event;
-    GuiRect part;
+    Rect part;
 } ViewThreadCtx;
 
 static ViewFrameTelemetry s_frame_telemetry;
 
-// the telemetry's line every GUI_MEMORY_MS to the error stream, as the cells' log is, its counts then cleared
+// the telemetry's line every MEMORY_MS to the error stream, as the cells' log is, its counts then cleared
 static void view_frame_telemetry_log(const ViewThreadCtx *args)
 {
     ViewFrameTelemetry *const frame_telemetry = &s_frame_telemetry;
-    if (!s_view.window.telemetry || (args->now_us - frame_telemetry->line_at_us < GUI_MEMORY_MS * 1000ULL))
+    if (!s_view.window.telemetry || (args->now_us - frame_telemetry->line_at_us < MEMORY_MS * 1000ULL))
     {
         return;
     }
@@ -243,7 +243,7 @@ static void view_frame_telemetry_log(const ViewThreadCtx *args)
     }
     if ((line.at != 0u) && mmgr_line_ok(&line))
     {
-        char woken[CLI_ERR_MSG_MAX_LEN];
+        char woken[ERR_MSG_MAX_LEN];
         VerbaLinea named = {woken, sizeof(woken), 0u, NULL, NULL, 0u};
         mmgr_line_put(&named, "wakes");
         mmgr_line_put_n(&named, wakes, line.at);
@@ -271,7 +271,7 @@ unsigned int cli_view_hit_of(const CliViewThreadCfg *args)
 {
     if (args->hits->width == 0u)
     {
-        return GUI_HIT_CLIENT;
+        return HIT_CLIENT;
     }
     // a client's sides are far inside what an int represents
     const int left = args->x < args->hits->border;
@@ -282,56 +282,56 @@ unsigned int cli_view_hit_of(const CliViewThreadCfg *args)
     {
         if (left)
         {
-            return GUI_HIT_TOP_LEFT;
+            return HIT_TOP_LEFT;
         }
         if (right)
         {
-            return GUI_HIT_TOP_RIGHT;
+            return HIT_TOP_RIGHT;
         }
-        return GUI_HIT_TOP;
+        return HIT_TOP;
     }
     if (bottom)
     {
         if (left)
         {
-            return GUI_HIT_BOTTOM_LEFT;
+            return HIT_BOTTOM_LEFT;
         }
         if (right)
         {
-            return GUI_HIT_BOTTOM_RIGHT;
+            return HIT_BOTTOM_RIGHT;
         }
-        return GUI_HIT_BOTTOM;
+        return HIT_BOTTOM;
     }
     if (left || right)
     {
-        return left ? GUI_HIT_LEFT : GUI_HIT_RIGHT;
+        return left ? HIT_LEFT : HIT_RIGHT;
     }
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->hits->minimize, .x = args->x,
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->minimize, .x = args->x,
                    .y = args->y))
     {
-        return GUI_HIT_MINIMIZE;
+        return HIT_MINIMIZE;
     }
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->hits->maximize, .x = args->x,
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->maximize, .x = args->x,
                    .y = args->y))
     {
-        return GUI_HIT_MAXIMIZE;
+        return HIT_MAXIMIZE;
     }
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->hits->close, .x = args->x, .y = args->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->close, .x = args->x, .y = args->y))
     {
-        return GUI_HIT_CLOSE;
+        return HIT_CLOSE;
     }
     for (unsigned int at = 0u; at < args->hits->clients; at += 1u)
     {
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->hits->client[at], .x = args->x,
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->client[at], .x = args->x,
                        .y = args->y))
         {
-            return GUI_HIT_CLIENT;
+            return HIT_CLIENT;
         }
     }
-    return EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->hits->caption, .x = args->x,
+    return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->caption, .x = args->x,
                       .y = args->y)
-               ? GUI_HIT_CAPTION
-               : GUI_HIT_CLIENT;
+               ? HIT_CAPTION
+               : HIT_CLIENT;
 }
 
 // On the system's thread: every pushed map popped in the order of its ticket. The call copies each whole into the kept
@@ -352,9 +352,9 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
         {
             break;
         }
-        const CliViewHits *const map = job;
-        GuiRect *const rects = transfer->retained->client;
-        memor.cpy(&(MemoriaCfg){.dst = rects, .src = map->client, .bytes = GUI_WINDOW_HIT_CLIENTS * sizeof(GuiRect)});
+        const ViewHits *const map = job;
+        Rect *const rects = transfer->retained->client;
+        memor.cpy(&(MemoriaCfg){.dst = rects, .src = map->client, .bytes = WINDOW_HIT_CLIENTS * sizeof(Rect)});
         *transfer->retained = *map;
         transfer->retained->client = rects;
         (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_view.hits_turnstiles,
@@ -366,7 +366,7 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
 
 // On the view's thread: the buffer of the next map of `surface`, with its ticket's entry granted. NULL where every
 // entry is in flight, and the frame goes with no new map
-static CliViewHits *view_hits_next(const ViewThreadCtx *args)
+static ViewHits *view_hits_next(const ViewThreadCtx *args)
 {
     CliViewHitsTransfer *const transfer = &s_view.hits[args->surface];
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), transfer->ticket);
@@ -378,7 +378,7 @@ static CliViewHits *view_hits_next(const ViewThreadCtx *args)
         return NULL;
     }
     transfer->granted = stamp;
-    return &transfer->buffer[transfer->ticket & (CLI_VIEW_HITS_SLOTS - 1u)];
+    return &transfer->buffer[transfer->ticket & (VIEW_HITS_SLOTS - 1u)];
 }
 
 // the map positioned in the granted buffer pushed over to the system's thread
@@ -389,7 +389,7 @@ static void view_hits_publish(const ViewThreadCtx *args)
     // Explicit cast carries the transfer's address as the pass's entry
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_view.hits_turnstiles,
                      (embed_atomic_uptr_value)(embed_word)transfer, &transfer->ring, transfer->granted,
-                     &transfer->buffer[transfer->ticket & (CLI_VIEW_HITS_SLOTS - 1u)], &seen);
+                     &transfer->buffer[transfer->ticket & (VIEW_HITS_SLOTS - 1u)], &seen);
     transfer->ticket += 1u;
 }
 
@@ -398,9 +398,9 @@ void cli_view_event(const CliViewThreadCfg *args)
     // a key by its whole name, and a key pressed or let go by its bare name, each carry the bytes of the name
     const unsigned int input_type = args->event->input.type;
     const int keyed = (args->event->type == CLI_VIEW_EVENT_INPUT) &&
-                      ((input_type == GUI_INPUT_KEY) || (input_type == GUI_INPUT_KEY_PRESSED) ||
-                       (input_type == GUI_INPUT_KEY_RELEASED));
-    const int typed = (args->event->type == CLI_VIEW_EVENT_INPUT) && (args->event->input.type == GUI_INPUT_TEXT);
+                      ((input_type == INPUT_KEY) || (input_type == INPUT_KEY_PRESSED) ||
+                       (input_type == INPUT_KEY_RELEASED));
+    const int typed = (args->event->type == CLI_VIEW_EVENT_INPUT) && (args->event->input.type == INPUT_TEXT);
     const char *bytes;
     if (keyed)
     {
@@ -417,7 +417,7 @@ void cli_view_event(const CliViewThreadCfg *args)
     unsigned long long length;
     if (keyed)
     {
-        length = cellul.len(&(CatenaFinitaCfg){.src = bytes, .cap = CLI_VIEW_EVENT_TEXT - 1ULL}) + 1ULL;
+        length = cellul.len(&(CatenaFinitaCfg){.src = bytes, .cap = VIEW_EVENT_TEXT - 1ULL}) + 1ULL;
     }
     else if (typed)
     {
@@ -429,7 +429,7 @@ void cli_view_event(const CliViewThreadCfg *args)
     }
     size_t at = 0u;
     // the bytes that a name or a typed text takes are far inside what an embed_word counts
-    if ((length < CLI_VIEW_EVENT_TEXT) &&
+    if ((length < VIEW_EVENT_TEXT) &&
         (anularis.vacant(&(AnularisCfg){.ring = &s_view.event_bytes_ring}) >= (embed_word)length) &&
         anularis.seg_next(&(AnularisCfg){.ring = &s_view.event_ring, .out_index = &at}))
     {
@@ -446,15 +446,15 @@ void cli_view_event(const CliViewThreadCfg *args)
         // the moves of a refresh. Each other event wakes the view's thread for a pass at once
         const int moved =
             (args->event->type == CLI_VIEW_EVENT_INPUT) &&
-            ((args->event->input.type == GUI_INPUT_MOVED) || (args->event->input.type == GUI_INPUT_RELATIVE));
+            ((args->event->input.type == INPUT_MOVED) || (args->event->input.type == INPUT_RELATIVE));
         if (!moved)
         {
             (void)EMBED_ATOMIC_ADD_32(&s_view.prompt_wakes, 1u);
-            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
+            EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_view.wake);
         }
         else if (EMBED_ATOMIC_EXCHANGE_32(&s_view.move_waiting, 1u) == 0u)
         {
-            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
+            EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_view.wake);
         }
     }
 }
@@ -485,9 +485,9 @@ void cli_view_resize(const CliViewResizeCfg *args)
 {
     // the job reads the size through a record of the call, and so the size stays read only
     ViewResizeWritten call = {args};
-    cli_job_ring_run(&s_view_resizes_jobs, view_resize_written_job, &call);
+    job_ring_run(&s_view_resizes_jobs, view_resize_written_job, &call);
     (void)EMBED_ATOMIC_ADD_32(&s_view.prompt_wakes, 1u);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_view.wake);
 }
 
 int cli_view_order(const CliViewThreadCfg *args)
@@ -526,9 +526,9 @@ static void view_icons_order(void)
     }
     s_view.icons_ordered = 1;
     if (EMBED_CALL(cli_window_icon.icon, GuiWindowIconCfg, .window = &s_view.window, .icon = &s_view.icon_small,
-                   .size = GUI_ICON_SMALL, .segment = 0u) &&
+                   .size = THREAD_ICON_SMALL, .segment = 0u) &&
         EMBED_CALL(cli_window_icon.icon, GuiWindowIconCfg, .window = &s_view.window, .icon = &s_view.icon_large,
-                   .size = GUI_ICON_LARGE, .segment = 1u))
+                   .size = ICON_LARGE, .segment = 1u))
     {
         const CliViewOrder order = {
             .type = CLI_VIEW_ORDER_ICON, .raster = s_view.icon_small, .raster_large = s_view.icon_large};
@@ -539,21 +539,21 @@ static void view_icons_order(void)
 // an input of the main window: a pressed window control acts as the button lets go over it
 static void view_input(const ViewThreadCtx *args)
 {
-    GuiWindow *const window = &s_view.window;
+    WindowWindow *const window = &s_view.window;
     const unsigned int pressed = window->pressed;
     // the release of the right button holds no window control
-    const int released = (args->input->type == GUI_INPUT_UP) && (args->input->button != GUI_BUTTON_RIGHT);
+    const int released = (args->input->type == INPUT_UP) && (args->input->button != BUTTON_RIGHT);
     if (released)
     {
-        window->pressed = GUI_HIT_CLIENT;
+        window->pressed = HIT_CLIENT;
     }
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = window, .input = args->input);
-    if (released && (pressed != GUI_HIT_CLIENT) &&
+    if (released && (pressed != HIT_CLIENT) &&
         (EMBED_CALL(cli_window_input.hit, GuiWindowInputCfg, .window_read = window, .input = args->input) == pressed))
     {
-        const unsigned int other_act = (pressed == GUI_HIT_MAXIMIZE) ? GUI_ACT_MAXIMIZE : GUI_ACT_CLOSE;
+        const unsigned int other_act = (pressed == HIT_MAXIMIZE) ? ACT_MAXIMIZE : ACT_CLOSE;
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,
-                                    .act = (pressed == GUI_HIT_MINIMIZE) ? GUI_ACT_MINIMIZE : other_act};
+                                    .act = (pressed == HIT_MINIMIZE) ? ACT_MINIMIZE : other_act};
         (void)EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order);
     }
 }
@@ -561,28 +561,28 @@ static void view_input(const ViewThreadCtx *args)
 // a raster's show came back: the framebuffer with a whole frame showed, and the two flip
 static void view_presented(const ViewThreadCtx *args)
 {
-    if (args->surface == CLI_VIEW_PREFERENCES)
+    if (args->surface == VIEW_PREFERENCES)
     {
         s_view.presenting_preferences = 0;
         return;
     }
-    if (args->surface == CLI_VIEW_DIALOG)
+    if (args->surface == VIEW_DIALOG)
     {
         s_view.presenting_dialog = 0;
         return;
     }
-    if (args->surface == CLI_VIEW_FLOATED)
+    if (args->surface == VIEW_FLOATED)
     {
         s_view.presenting_floated = 0;
         return;
     }
     s_view.presenting_main = 0;
-    s_view.presented_ms = cli_clock_milliseconds();
+    s_view.presented_ms = clock_milliseconds();
     // the call drew a frame of changes alone on the raster on the screen. Thus it counts as a frame on show, and flips
     // nothing
     if (s_view.damage_ordered)
     {
-        const unsigned long long presented_us = cli_clock_microseconds();
+        const unsigned long long presented_us = clock_microseconds();
         const unsigned long long gap_us = presented_us - s_frame_telemetry.presented_at_us;
         if ((gap_us < VIEW_GAP_IDLE_US) && (gap_us > s_frame_telemetry.gap_max_us))
         {
@@ -593,7 +593,7 @@ static void view_presented(const ViewThreadCtx *args)
     }
     if (s_view.frame_ordered)
     {
-        const unsigned long long presented_us = cli_clock_microseconds();
+        const unsigned long long presented_us = clock_microseconds();
         const unsigned long long gap_us = presented_us - s_frame_telemetry.presented_at_us;
         if ((gap_us < VIEW_GAP_IDLE_US) && (gap_us > s_frame_telemetry.gap_max_us))
         {
@@ -612,27 +612,27 @@ static void view_presented(const ViewThreadCtx *args)
 // one event answered
 static void view_event(const ViewThreadCtx *args)
 {
-    GuiWindow *const window = &s_view.window;
+    WindowWindow *const window = &s_view.window;
     switch (args->event->type)
     {
     case CLI_VIEW_EVENT_INPUT:
         // While the dialog shows, it is modal. The window that owns it takes no input but the focus that comes and goes
         if (window->dialog.displayed && (args->event->surface == window->dialog_owner) &&
-            (args->event->input.type != GUI_INPUT_FOCUS) && (args->event->input.type != GUI_INPUT_BLUR))
+            (args->event->input.type != INPUT_FOCUS) && (args->event->input.type != INPUT_BLUR))
         {
             break;
         }
-        if (args->event->surface == CLI_VIEW_DIALOG)
+        if (args->event->surface == VIEW_DIALOG)
         {
             EMBED_CALL(gui_window_dialog_input_type.input, GuiWindowInputTypeCfg, .window = window,
                        .input = &args->event->input);
         }
-        else if (args->event->surface == CLI_VIEW_PREFERENCES)
+        else if (args->event->surface == VIEW_PREFERENCES)
         {
             EMBED_CALL(gui_window_input_type.preferences_input, GuiWindowInputTypeCfg, .window = window,
                        .input = &args->event->input);
         }
-        else if (args->event->surface == CLI_VIEW_FLOATED)
+        else if (args->event->surface == VIEW_FLOATED)
         {
             EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = window, .input = &args->event->input);
         }
@@ -642,11 +642,11 @@ static void view_event(const ViewThreadCtx *args)
         }
         break;
     case CLI_VIEW_EVENT_CLOSING:
-        if (args->event->surface == CLI_VIEW_DIALOG)
+        if (args->event->surface == VIEW_DIALOG)
         {
             EMBED_CALL(gui_window_dialog_table.close, GuiWindowCfg, .window = window);
         }
-        else if (args->event->surface == CLI_VIEW_FLOATED)
+        else if (args->event->surface == VIEW_FLOATED)
         {
             EMBED_CALL(gui_window_floated.close, GuiWindowCfg, .window = window);
         }
@@ -668,13 +668,13 @@ static void view_event(const ViewThreadCtx *args)
         EMBED_CALL(view_presented, ViewThreadCtx, .surface = args->event->surface);
         break;
     case CLI_VIEW_EVENT_REFUSED:
-        if (args->event->surface == CLI_VIEW_DIALOG)
+        if (args->event->surface == VIEW_DIALOG)
         {
             EMBED_CALL(gui_window_dialog_table.close, GuiWindowCfg, .window = window);
             s_view.dialog_opened = 0;
             break;
         }
-        if (args->event->surface == CLI_VIEW_FLOATED)
+        if (args->event->surface == VIEW_FLOATED)
         {
             EMBED_CALL(gui_window_floated.close, GuiWindowCfg, .window = window);
             s_view.floated_opened = 0;
@@ -686,7 +686,7 @@ static void view_event(const ViewThreadCtx *args)
     case CLI_VIEW_EVENT_CLOSED:
         // A window that opened again before this event keeps its pages. Its next close gives them back. Else the
         // orders run in their sequence. No present of the closed window waits, and no draw reads its rasters
-        if ((args->event->surface == CLI_VIEW_PREFERENCES) && !s_view.preferences_opened)
+        if ((args->event->surface == VIEW_PREFERENCES) && !s_view.preferences_opened)
         {
             EMBED_CALL(gui_window_table.preferences_given, GuiWindowCfg, .window = window);
         }
@@ -696,7 +696,7 @@ static void view_event(const ViewThreadCtx *args)
         {
             s_view.pointer_taking = 0;
         }
-        else if (args->event->pointer <= GUI_WINDOW_HANDS)
+        else if (args->event->pointer <= WINDOW_HANDS)
         {
             s_view.hand_sent[args->event->pointer].taking = 0;
         }
@@ -710,18 +710,18 @@ static void view_event(const ViewThreadCtx *args)
 // refresh of its monitor too
 static void view_sized(const CliViewResizeCfg *args)
 {
-    GuiWindow *const window = &s_view.window;
-    if (args->surface == CLI_VIEW_PREFERENCES)
+    WindowWindow *const window = &s_view.window;
+    if (args->surface == VIEW_PREFERENCES)
     {
         EMBED_CALL(gui_window_width.preferences_resize, GuiWindowWidthCfg, .window = window, .width = args->width,
                    .height = args->height, .system_scale = args->scale);
     }
-    else if (args->surface == CLI_VIEW_DIALOG)
+    else if (args->surface == VIEW_DIALOG)
     {
         EMBED_CALL(gui_window_dialog_width.resize, GuiWindowWidthCfg, .window = window, .width = args->width,
                    .height = args->height, .system_scale = args->scale);
     }
-    else if (args->surface == CLI_VIEW_FLOATED)
+    else if (args->surface == VIEW_FLOATED)
     {
         EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = window, .width = args->width,
                    .height = args->height, .system_scale = args->scale);
@@ -757,10 +757,10 @@ static void view_resize_taken_job(void *context)
 // changed since the last size that the surface took
 static void view_resizes_take(void)
 {
-    for (unsigned int surface = 0u; surface < CLI_VIEW_SURFACES; surface += 1u)
+    for (unsigned int surface = 0u; surface < VIEW_SURFACES; surface += 1u)
     {
         ViewJobResizeTaken call = {surface, {0u, 0u, 0, 0u, 0, 0, 0}};
-        cli_job_ring_run(&s_view_resizes_jobs, view_resize_taken_job, &call);
+        job_ring_run(&s_view_resizes_jobs, view_resize_taken_job, &call);
         CliViewResize *const last = &s_view.resizes_taken[surface];
         if (call.taken.waiting &&
             (call.taken.fresh || (call.taken.width != last->width) || (call.taken.height != last->height) ||
@@ -776,7 +776,7 @@ static void view_resizes_take(void)
 // every event that waits answered, with a name or a text read out of its ring as its event is
 static void view_events_take(void)
 {
-    char bytes[CLI_VIEW_EVENT_TEXT];
+    char bytes[VIEW_EVENT_TEXT];
     size_t at = 0u;
     // A pass takes only the events in the ring as it starts. The events that come during the pass wait for the next
     // pass. Thus the view draws a frame between the two passes. A mouse that sends moves faster than the view takes
@@ -794,27 +794,27 @@ static void view_events_take(void)
         // the event's writer holds what it wrote under the text's bound
         const embed_word length = anularis.read(&(AnularisCfg){
             .ring = &s_view.event_bytes_ring, .dst = (embed_u8 *)(void *)bytes, .bytes = (embed_word)event.input.size});
-        bytes[(length < (CLI_VIEW_EVENT_TEXT - 1u)) ? length : (CLI_VIEW_EVENT_TEXT - 1u)] = '\0';
+        bytes[(length < (VIEW_EVENT_TEXT - 1u)) ? length : (VIEW_EVENT_TEXT - 1u)] = '\0';
         event.input.name = bytes;
         event.input.text = bytes;
         // A move with a move on the same surface after it in the pass goes to the later move. The view takes the last
         // place of a run of moves only. A press or a release ends the run. A relative input with a relative input on
         // the same surface after it gives its motion to the later one. The view takes one relative input for the run,
         // its motion the run's whole motion
-        const unsigned int type = (event.type == CLI_VIEW_EVENT_INPUT) ? event.input.type : GUI_INPUT_TYPES;
-        if (((type == GUI_INPUT_MOVED) || (type == GUI_INPUT_RELATIVE)) && (left != 0u) &&
+        const unsigned int type = (event.type == CLI_VIEW_EVENT_INPUT) ? event.input.type : INPUT_TYPES;
+        if (((type == INPUT_MOVED) || (type == INPUT_RELATIVE)) && (left != 0u) &&
             anularis.seg_front(&(AnularisCfg){.ring = &s_view.event_ring, .out_index = &at}))
         {
             const CliViewEvent *const next = (const CliViewEvent *)(const void *)anularis.seg_at(
                 &(AnularisCfg){.ring = &s_view.event_ring, .index = at});
             if ((next->type == CLI_VIEW_EVENT_INPUT) && (next->input.type == type) && (next->surface == event.surface))
             {
-                carried_x += (type == GUI_INPUT_RELATIVE) ? event.input.x : 0;
-                carried_y += (type == GUI_INPUT_RELATIVE) ? event.input.y : 0;
+                carried_x += (type == INPUT_RELATIVE) ? event.input.x : 0;
+                carried_y += (type == INPUT_RELATIVE) ? event.input.y : 0;
                 continue;
             }
         }
-        if (type == GUI_INPUT_RELATIVE)
+        if (type == INPUT_RELATIVE)
         {
             event.input.x += carried_x;
             event.input.y += carried_y;
@@ -829,14 +829,14 @@ static void view_events_take(void)
 // where one is due and none is on its way
 static void view_preferences_follow(void)
 {
-    GuiWindow *const window = &s_view.window;
+    WindowWindow *const window = &s_view.window;
     if (window->preferences.displayed && !s_view.preferences_opened)
     {
-        CliViewOrder order = {.type = CLI_VIEW_ORDER_PREFERENCES_OPEN, .surface = CLI_VIEW_PREFERENCES};
+        CliViewOrder order = {.type = CLI_VIEW_ORDER_PREFERENCES_OPEN, .surface = VIEW_PREFERENCES};
         const int zoomed =
             (window->system_scale * (int)EMBED_CALL(gui_preferences_step.preference_zoom_percent, GuiPreferencesStepCfg,
                                                     .step = window->preference_values.zoom_step)) /
-            GUI_SCALE_ONE;
+            SCALE_ONE;
         EMBED_CALL(gui_preferences_scale.want, GuiPreferencesScaleCfg, .glyphs = &window->glyphs,
                    .palette = window->palette, .scale = zoomed, .width_pointer = &order.width,
                    .height_pointer = &order.height);
@@ -847,7 +847,7 @@ static void view_preferences_follow(void)
     }
     else if (!window->preferences.displayed && s_view.preferences_opened)
     {
-        const CliViewOrder order = {.type = CLI_VIEW_ORDER_PREFERENCES_CLOSE, .surface = CLI_VIEW_PREFERENCES};
+        const CliViewOrder order = {.type = CLI_VIEW_ORDER_PREFERENCES_CLOSE, .surface = VIEW_PREFERENCES};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.preferences_opened = 0;
@@ -859,14 +859,14 @@ static void view_preferences_follow(void)
         EMBED_CALL(gui_window_table.preferences_draw, GuiWindowCfg, .window = window);
         if (window->preferences_raster.pixels != NULL)
         {
-            CliViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = CLI_VIEW_PREFERENCES);
+            ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_PREFERENCES);
             if (map != NULL)
             {
                 EMBED_CALL(gui_window_table.preferences_hits, GuiWindowHitsCfg, .window = window, .hits = map);
-                EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = CLI_VIEW_PREFERENCES);
+                EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = VIEW_PREFERENCES);
             }
             const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
-                                        .surface = CLI_VIEW_PREFERENCES,
+                                        .surface = VIEW_PREFERENCES,
                                         .raster = window->preferences_raster,
                                         .border_active = window->palette->signal,
                                         .border_inactive = window->palette->line};
@@ -886,11 +886,11 @@ static void view_preferences_follow(void)
 // frame, and orders it to show, where one is due and none is on its way
 static void view_dialog_follow(void)
 {
-    GuiWindow *const window = &s_view.window;
+    WindowWindow *const window = &s_view.window;
     if (window->dialog.displayed && !s_view.dialog_opened)
     {
         CliViewOrder order = {
-            .type = CLI_VIEW_ORDER_DIALOG_OPEN, .surface = CLI_VIEW_DIALOG, .owner = window->dialog_owner};
+            .type = CLI_VIEW_ORDER_DIALOG_OPEN, .surface = VIEW_DIALOG, .owner = window->dialog_owner};
         EMBED_CALL(gui_window_dialog_wanting.want, GuiWindowDialogWantCfg, .window = window,
                    .width_pointer = &order.width, .height_pointer = &order.height);
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
@@ -901,7 +901,7 @@ static void view_dialog_follow(void)
     else if (!window->dialog.displayed && s_view.dialog_opened)
     {
         const CliViewOrder order = {
-            .type = CLI_VIEW_ORDER_DIALOG_CLOSE, .surface = CLI_VIEW_DIALOG, .owner = window->dialog_owner};
+            .type = CLI_VIEW_ORDER_DIALOG_CLOSE, .surface = VIEW_DIALOG, .owner = window->dialog_owner};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.dialog_opened = 0;
@@ -913,14 +913,14 @@ static void view_dialog_follow(void)
         EMBED_CALL(gui_window_dialog_table.draw, GuiWindowCfg, .window = window);
         if (window->dialog_raster.pixels != NULL)
         {
-            CliViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = CLI_VIEW_DIALOG);
+            ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_DIALOG);
             if (map != NULL)
             {
                 EMBED_CALL(gui_window_dialog_hits_table.hits, GuiWindowHitsCfg, .window = window, .hits = map);
-                EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = CLI_VIEW_DIALOG);
+                EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = VIEW_DIALOG);
             }
             const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
-                                        .surface = CLI_VIEW_DIALOG,
+                                        .surface = VIEW_DIALOG,
                                         .raster = window->dialog_raster,
                                         .border_active = window->palette->signal,
                                         .border_inactive = window->palette->line};
@@ -941,11 +941,11 @@ static void view_dialog_follow(void)
 // its frame, and orders it to show, where one is due and none is on its way
 static void view_floated_follow(void)
 {
-    GuiWindow *const window = &s_view.window;
+    WindowWindow *const window = &s_view.window;
     const int floated = EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window);
     if (floated && !s_view.floated_opened)
     {
-        CliViewOrder order = {.type = CLI_VIEW_ORDER_FLOATED_OPEN, .surface = CLI_VIEW_FLOATED};
+        CliViewOrder order = {.type = CLI_VIEW_ORDER_FLOATED_OPEN, .surface = VIEW_FLOATED};
         EMBED_CALL(gui_window_floated.want, GuiWindowDialogWantCfg, .window = window, .width_pointer = &order.width,
                    .height_pointer = &order.height);
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
@@ -955,7 +955,7 @@ static void view_floated_follow(void)
     }
     else if (!floated && s_view.floated_opened)
     {
-        const CliViewOrder order = {.type = CLI_VIEW_ORDER_FLOATED_CLOSE, .surface = CLI_VIEW_FLOATED};
+        const CliViewOrder order = {.type = CLI_VIEW_ORDER_FLOATED_CLOSE, .surface = VIEW_FLOATED};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.floated_opened = 0;
@@ -968,14 +968,14 @@ static void view_floated_follow(void)
         EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = window);
         if ((window->floated_raster.pixels != NULL) && (window->floated_raster.width != 0u))
         {
-            CliViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = CLI_VIEW_FLOATED);
+            ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_FLOATED);
             if (map != NULL)
             {
                 EMBED_CALL(gui_window_floated.hits, GuiWindowHitsCfg, .window = window, .hits = map);
-                EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = CLI_VIEW_FLOATED);
+                EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = VIEW_FLOATED);
             }
             const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
-                                        .surface = CLI_VIEW_FLOATED,
+                                        .surface = VIEW_FLOATED,
                                         .raster = window->floated_raster,
                                         .border_active = window->palette->signal,
                                         .border_inactive = window->palette->line};
@@ -994,13 +994,13 @@ static void view_floated_follow(void)
 // a part of the raster displayed, drawn over it, ordered displayed again
 static void view_part_order(const ViewThreadCtx *args)
 {
-    const GuiWindow *const window = &s_view.window;
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part))
+    const WindowWindow *const window = &s_view.window;
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->part))
     {
         return;
     }
     const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT_PART,
-                                .surface = CLI_VIEW_MAIN,
+                                .surface = VIEW_MAIN,
                                 .part = args->part,
                                 .raster = *((window->displayed != NULL) ? window->displayed : window->raster),
                                 .border_active = window->palette->signal,
@@ -1012,16 +1012,16 @@ static void view_part_order(const ViewThreadCtx *args)
 // else the caret's ink or the circle's stage alone over the frame on the screen
 static void view_frame(void)
 {
-    GuiWindow *const window = &s_view.window;
+    WindowWindow *const window = &s_view.window;
     if (s_view.presenting_main)
     {
         return;
     }
     if (window->pending)
     {
-        const unsigned long long draw_from_us = cli_clock_microseconds();
+        const unsigned long long draw_from_us = clock_microseconds();
         EMBED_CALL(gui_window_table.draw, GuiWindowCfg, .window = window);
-        const unsigned long long drawn_us = cli_clock_microseconds();
+        const unsigned long long drawn_us = clock_microseconds();
         s_frame_telemetry.frames += 1ULL;
         s_frame_telemetry.draw_us += drawn_us - draw_from_us;
         s_frame_telemetry.draw_max_us = ((drawn_us - draw_from_us) > s_frame_telemetry.draw_max_us)
@@ -1033,14 +1033,14 @@ static void view_frame(void)
         {
             return;
         }
-        CliViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = CLI_VIEW_MAIN);
+        ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_MAIN);
         if (map != NULL)
         {
             EMBED_CALL(gui_window_table.hits, GuiWindowHitsCfg, .window = window, .hits = map);
-            EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = CLI_VIEW_MAIN);
+            EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = VIEW_MAIN);
         }
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
-                                    .surface = CLI_VIEW_MAIN,
+                                    .surface = VIEW_MAIN,
                                     .raster = *window->raster,
                                     .border_active = window->palette->signal,
                                     .border_inactive = window->palette->line};
@@ -1058,9 +1058,9 @@ static void view_frame(void)
     // the parts of the frame that changed drawn again alone, the caret and the circle with them where they are there
     if ((window->damage.width > 0) && (window->damage.height > 0))
     {
-        const unsigned long long draw_from_us = cli_clock_microseconds();
-        const GuiRect part = EMBED_CALL(gui_window_table.damage_draw, GuiWindowCfg, .window = window);
-        const unsigned long long drawn_us = cli_clock_microseconds();
+        const unsigned long long draw_from_us = clock_microseconds();
+        const Rect part = EMBED_CALL(gui_window_table.damage_draw, GuiWindowCfg, .window = window);
+        const unsigned long long drawn_us = clock_microseconds();
         s_frame_telemetry.frames += 1ULL;
         s_frame_telemetry.draw_us += drawn_us - draw_from_us;
         s_frame_telemetry.draw_max_us = ((drawn_us - draw_from_us) > s_frame_telemetry.draw_max_us)
@@ -1093,35 +1093,35 @@ static void view_frame(void)
 // picture still on its way to the system's thread lets only the place go. A full ring leaves the order to the next pass
 static void view_pointer_follow(void)
 {
-    GuiWindow *const window = &s_view.window;
-    GuiPointer *record = &window->pointer;
-    unsigned int surface = CLI_VIEW_MAIN;
+    WindowWindow *const window = &s_view.window;
+    Pointer *record = &window->pointer;
+    unsigned int surface = VIEW_MAIN;
     int scale = window->frame.scale;
     if (window->dialog_pointer.shown && window->dialog.displayed)
     {
         record = &window->dialog_pointer;
-        surface = CLI_VIEW_DIALOG;
+        surface = VIEW_DIALOG;
         scale = window->dialog.scale;
     }
     else if (window->preferences_pointer.shown && window->preferences.displayed)
     {
         record = &window->preferences_pointer;
-        surface = CLI_VIEW_PREFERENCES;
+        surface = VIEW_PREFERENCES;
         scale = window->preferences.scale;
     }
     else if (window->floated_pointer.shown && EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window))
     {
         record = &window->floated_pointer;
-        surface = CLI_VIEW_FLOATED;
+        surface = VIEW_FLOATED;
         scale = window->floated_scale;
     }
-    const GuiRect part = EMBED_CALL(gui_pointer_read.rect, GuiPointerReadCfg, .pointer_read = record, .scale = scale);
+    const Rect part = EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = record, .scale = scale);
     // a locked pointer stays in the window's middle and shows nothing
     const int shown = record->shown && !window->lock_wanted && (part.width > 0) && (part.height > 0);
     const int pictured =
         !shown || ((s_view.pointer_record == record) && (s_view.pointer_shape == record->shape) &&
                    (s_view.pointer_bakes == record->sheet.bakes) && record->sheet.made &&
-                   (record->sheet.scale == EMBED_CALL(gui_pointer_read.scale, GuiPointerReadCfg, .scale = scale)));
+                   (record->sheet.scale == EMBED_CALL(window_pointer_read.scale, PointerReadCfg, .scale = scale)));
     const int placed = (s_view.pointer_shown == shown) && (s_view.pointer_surface == surface) &&
                        (!shown || ((s_view.pointer_part.x == part.x) && (s_view.pointer_part.y == part.y)));
     if (pictured && placed)
@@ -1133,7 +1133,7 @@ static void view_pointer_follow(void)
     const int picture_sent = !pictured && !s_view.pointer_taking;
     if (picture_sent)
     {
-        order.raster.pixels = (GuiColor *)EMBED_CALL(gui_pointer_raster.picture, GuiPointerRasterCfg, .pointer = record,
+        order.raster.pixels = (Color *)EMBED_CALL(pointer_raster.picture, PointerRasterCfg, .pointer = record,
                                                      .palette = window->palette, .scale = scale);
     }
     else if (placed)
@@ -1163,17 +1163,17 @@ static void view_pointer_follow(void)
 // hand that is not in use is off its surface. A full ring leaves the order to the next pass
 static void view_hands_follow(void)
 {
-    GuiWindow *const window = &s_view.window;
+    WindowWindow *const window = &s_view.window;
     const int scale = window->frame.scale;
-    for (unsigned int at = 1u; at <= GUI_WINDOW_HANDS; at += 1u)
+    for (unsigned int at = 1u; at <= WINDOW_HANDS; at += 1u)
     {
         GuiHand *const hand = &window->hands[at - 1u];
         ViewHandSent *const sent = &s_view.hand_sent[at];
-        const GuiColor fill = window->palette->mark[at - 1u];
+        const Color fill = window->palette->mark[at - 1u];
         const int shown = hand->used && hand->shown && !window->lock_wanted;
-        const GuiRect part = shown ? EMBED_CALL(gui_pointer_hand.rect, GuiPointerHandCfg, .shape = hand->shape,
+        const Rect part = shown ? EMBED_CALL(pointer_hand.rect, PointerHandCfg, .shape = hand->shape,
                                                 .scale = scale, .x = hand->x, .y = hand->y)
-                                   : (GuiRect){0, 0, 0, 0};
+                                   : (Rect){0, 0, 0, 0};
         const int pictured =
             !shown || (sent->baked && (sent->shape == hand->shape) && (sent->scale == scale) && (sent->fill == fill));
         const int placed = (sent->shown == shown) && (!shown || ((sent->part.x == part.x) && (sent->part.y == part.y)));
@@ -1182,11 +1182,11 @@ static void view_hands_follow(void)
             continue;
         }
         CliViewOrder order = {
-            .type = CLI_VIEW_ORDER_POINTER, .surface = CLI_VIEW_MAIN, .pointer = at, .part = part, .shown = shown};
+            .type = CLI_VIEW_ORDER_POINTER, .surface = VIEW_MAIN, .pointer = at, .part = part, .shown = shown};
         const int picture_sent = !pictured && !sent->taking;
         if (picture_sent)
         {
-            EMBED_CALL(gui_pointer_hand.bake, GuiPointerHandCfg, .shape = hand->shape, .scale = scale,
+            EMBED_CALL(pointer_hand.bake, PointerHandCfg, .shape = hand->shape, .scale = scale,
                        .palette = window->palette, .fill = fill, .picture = hand->picture);
             order.raster.pixels = hand->picture;
         }
@@ -1215,11 +1215,11 @@ static void view_hands_follow(void)
 // changed. A full ring leaves the order to the next pass
 static void view_raw_follow(void)
 {
-    const GuiWindow *const window = &s_view.window;
+    const WindowWindow *const window = &s_view.window;
     if (window->raw_wanted != s_view.raw_ordered)
     {
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,
-                                    .act = window->raw_wanted ? GUI_ACT_RAW_ON : GUI_ACT_RAW_OFF};
+                                    .act = window->raw_wanted ? ACT_RAW_ON : ACT_RAW_OFF};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.raw_ordered = window->raw_wanted;
@@ -1228,7 +1228,7 @@ static void view_raw_follow(void)
     if (window->lock_wanted != s_view.lock_ordered)
     {
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,
-                                    .act = window->lock_wanted ? GUI_ACT_LOCK_ON : GUI_ACT_LOCK_OFF};
+                                    .act = window->lock_wanted ? ACT_LOCK_ON : ACT_LOCK_OFF};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.lock_ordered = window->lock_wanted;
@@ -1240,11 +1240,11 @@ static void view_raw_follow(void)
 // leaves the order to the next pass
 static void view_title_follow(void)
 {
-    const GuiWindow *const window = &s_view.window;
+    const WindowWindow *const window = &s_view.window;
     if (window->system_title != s_view.title_ordered)
     {
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,
-                                    .act = window->system_title ? GUI_ACT_DECORATED : GUI_ACT_UNDECORATED};
+                                    .act = window->system_title ? ACT_DECORATED : ACT_UNDECORATED};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.title_ordered = window->system_title;
@@ -1256,15 +1256,15 @@ static void view_title_follow(void)
 // next frame
 static void view_display_follow(void)
 {
-    const GuiWindow *const window = &s_view.window;
-    const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT, .act = GUI_ACT_DISPLAY_NEXT};
+    const WindowWindow *const window = &s_view.window;
+    const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT, .act = ACT_DISPLAY_NEXT};
     while ((s_view.displays_ordered != window->displays_moved) &&
            EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
     {
         s_view.displays_ordered += 1u;
     }
     // each minimize that a command asked for, in the same way
-    const CliViewOrder minimized = {.type = CLI_VIEW_ORDER_ACT, .act = GUI_ACT_MINIMIZE};
+    const CliViewOrder minimized = {.type = CLI_VIEW_ORDER_ACT, .act = ACT_MINIMIZE};
     while ((s_view.minimized_ordered != window->minimized_asked) &&
            EMBED_CALL(view_order_write, ViewThreadCtx, .order = &minimized))
     {
@@ -1278,18 +1278,18 @@ static void view_display_follow(void)
 static void view_run(void *context)
 {
     (void)context;
-    GuiWindow *const window = &s_view.window;
+    WindowWindow *const window = &s_view.window;
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_view.wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_view.wake);
         // A move of the pointer less than a refresh after the last pass waits for the display's next refresh. Then the
         // pass takes it with each move that came during the wait. A wake that wants a pass at once ends this rule
-        const unsigned long long since_pass_ms = cli_clock_milliseconds() - s_view.pass_ms;
+        const unsigned long long since_pass_ms = clock_milliseconds() - s_view.pass_ms;
         if ((EMBED_ATOMIC_LOAD(&s_view.move_waiting) != 0u) &&
             (EMBED_ATOMIC_LOAD(&s_view.prompt_wakes) == s_view.prompt_taken) && (since_pass_ms < s_view.frame_ms))
         {
             s_frame_telemetry.paced_passes += 1ULL;
-            if (!gui_system_refresh_wait())
+            if (!system_refresh_wait())
             {
                 // the rest of a refresh is less than frame_ms, an unsigned int
                 EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx,
@@ -1299,9 +1299,9 @@ static void view_run(void *context)
         // The pass takes the moves in the ring as it clears the mark. A move after the clear wakes the next pass
         (void)EMBED_ATOMIC_EXCHANGE_32(&s_view.move_waiting, 0u);
         s_view.prompt_taken = EMBED_ATOMIC_LOAD(&s_view.prompt_wakes);
-        s_view.pass_ms = cli_clock_milliseconds();
+        s_view.pass_ms = clock_milliseconds();
         s_frame_telemetry.passes += 1ULL;
-        const unsigned long long events_from_us = cli_clock_microseconds();
+        const unsigned long long events_from_us = clock_microseconds();
         view_resizes_take();
         view_events_take();
         EMBED_CALL(gui_window_table.step, GuiWindowCfg, .window = window);
@@ -1311,12 +1311,12 @@ static void view_run(void *context)
             view_input(&(ViewThreadCtx){.input = &window->driven[at]});
         }
         window->driven_count = 0u;
-        const unsigned long long events_took_us = cli_clock_microseconds() - events_from_us;
+        const unsigned long long events_took_us = clock_microseconds() - events_from_us;
         s_frame_telemetry.events_us += events_took_us;
         s_frame_telemetry.events_max_us =
             (events_took_us > s_frame_telemetry.events_max_us) ? events_took_us : s_frame_telemetry.events_max_us;
-        const unsigned long long frame_from_us = cli_clock_microseconds();
-        const unsigned long long now_ms = cli_clock_milliseconds();
+        const unsigned long long frame_from_us = clock_microseconds();
+        const unsigned long long now_ms = clock_milliseconds();
         if ((s_view.tick_at_ms != 0ULL) && (now_ms >= s_view.tick_at_ms))
         {
             s_view.tick_at_ms = 0ULL;
@@ -1334,7 +1334,7 @@ static void view_run(void *context)
         // a command asked the window to close
         if (window->closing && !s_view.close_ordered)
         {
-            const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT, .act = GUI_ACT_CLOSE};
+            const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT, .act = ACT_CLOSE};
             s_view.close_ordered = EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order);
         }
         view_frame();
@@ -1342,18 +1342,18 @@ static void view_run(void *context)
         {
             break;
         }
-        const unsigned long long after_from_us = cli_clock_microseconds();
+        const unsigned long long after_from_us = clock_microseconds();
         s_frame_telemetry.frame_part_us += after_from_us - frame_from_us;
         const unsigned long long after =
             EMBED_CALL(cli_window_input.timeout_ms, GuiWindowInputCfg, .window_read = window);
-        const unsigned long long scanned_us = cli_clock_microseconds();
+        const unsigned long long scanned_us = clock_microseconds();
         s_frame_telemetry.after_us += scanned_us - after_from_us;
         // a pass that draws no frame logs the telemetry too
         EMBED_CALL(view_frame_telemetry_log, ViewThreadCtx, .now_us = scanned_us);
         if (after == 0ULL)
         {
             s_view.tick_at_ms = 0ULL;
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_view.wake, .seen = seen);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_view.wake, .seen = seen);
             continue;
         }
         // While a part of the window moves, or the editor's scroll moves, each pass waits for the last frame on the
@@ -1363,20 +1363,20 @@ static void view_run(void *context)
         // the system timer
         if (window->autohide_moving || window->scroll_moving || window->buttons_moving)
         {
-            s_view.tick_at_ms = cli_clock_milliseconds();
+            s_view.tick_at_ms = clock_milliseconds();
             s_frame_telemetry.moving_passes += 1ULL;
             if (s_view.presenting_main)
             {
-                EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_view.wake, .seen = seen);
+                EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_view.wake, .seen = seen);
             }
             // A pass with no frame to show waits on the refresh too. No moving pass runs more often than the refresh
-            if (!gui_system_refresh_wait())
+            if (!system_refresh_wait())
             {
                 EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = s_view.frame_ms);
             }
             continue;
         }
-        const unsigned long long since_ms = cli_clock_milliseconds() - s_view.presented_ms;
+        const unsigned long long since_ms = clock_milliseconds() - s_view.presented_ms;
         const unsigned long long refresh_ms = (since_ms < s_view.frame_ms) ? s_view.frame_ms - since_ms : 0ULL;
         const unsigned long long wait_ms = (after > refresh_ms) ? after : refresh_ms;
         const unsigned int source = gui_window_timeout_source();
@@ -1384,8 +1384,8 @@ static void view_run(void *context)
         {
             s_frame_telemetry.woken_by[source] += 1ULL;
         }
-        s_view.tick_at_ms = cli_clock_milliseconds() + wait_ms;
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_view.wake, .seen = seen,
+        s_view.tick_at_ms = clock_milliseconds() + wait_ms;
+        (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_view.wake, .seen = seen,
                          .milliseconds_u64 = wait_ms);
     }
     s_view.icon_small.pixels = NULL;
@@ -1396,7 +1396,7 @@ static void view_run(void *context)
     s_view.icon_large.height = 0u;
     EMBED_CALL(gui_window_table.end, GuiWindowCfg, .window = window);
     (void)EMBED_ATOMIC_ADD_32(&s_view.running, (embed_u32)-1);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.ended);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_view.ended);
 }
 
 // what a module's thread brings, a command through the interface, a server's report or a line the walk colored, wakes
@@ -1404,55 +1404,55 @@ static void view_run(void *context)
 static void view_woken(void)
 {
     (void)EMBED_ATOMIC_ADD_32(&s_view.prompt_wakes, 1u);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_view.wake);
 }
 
 // the rings and the maps set out in one cell, whichever bytes each takes. 1, or 0 where the call cannot take the cell
 static int view_cell_init(void)
 {
-    const embed_word event_bytes = (embed_word)CLI_VIEW_EVENTS * CLI_VIEW_EVENT_SEGMENT;
-    const embed_word order_bytes = (embed_word)CLI_VIEW_ORDERS * CLI_VIEW_ORDER_SEGMENT;
-    const embed_word map_bytes = sizeof(CliViewHits) + (GUI_WINDOW_HIT_CLIENTS * sizeof(GuiRect));
+    const embed_word event_bytes = (embed_word)VIEW_EVENTS * VIEW_EVENT_SEGMENT;
+    const embed_word order_bytes = (embed_word)VIEW_ORDERS * VIEW_ORDER_SEGMENT;
+    const embed_word map_bytes = sizeof(ViewHits) + (WINDOW_HIT_CLIENTS * sizeof(Rect));
     // a surface's maps: one an entry of its ring, and the one the system's thread retains
-    const embed_word maps_each = (embed_word)CLI_VIEW_HITS_SLOTS + 1u;
-    const embed_word maps_bytes = (embed_word)CLI_VIEW_SURFACES * maps_each * map_bytes;
+    const embed_word maps_each = (embed_word)VIEW_HITS_SLOTS + 1u;
+    const embed_word maps_bytes = (embed_word)VIEW_SURFACES * maps_each * map_bytes;
     // the rings and the maps are the view's part of the rings block
-    s_view.cell = EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_VIEW);
+    s_view.cell = EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_VIEW);
     memor.set(&(MemoriaCfg){
-        .dst = s_view.cell + event_bytes + CLI_VIEW_EVENT_BYTES + order_bytes, .val = 0, .bytes = maps_bytes});
+        .dst = s_view.cell + event_bytes + VIEW_EVENT_BYTES + order_bytes, .val = 0, .bytes = maps_bytes});
     (void)anularis.init(&(AnularisCfg){
-        .ring = &s_view.event_ring, .buf = s_view.cell, .capacity = event_bytes, .segment_count = CLI_VIEW_EVENTS});
+        .ring = &s_view.event_ring, .buf = s_view.cell, .capacity = event_bytes, .segment_count = VIEW_EVENTS});
     (void)anularis.init(&(AnularisCfg){.ring = &s_view.event_bytes_ring,
                                        .buf = s_view.cell + event_bytes,
-                                       .capacity = CLI_VIEW_EVENT_BYTES,
+                                       .capacity = VIEW_EVENT_BYTES,
                                        .segment_count = 1u});
     (void)anularis.init(&(AnularisCfg){.ring = &s_view.order_ring,
-                                       .buf = s_view.cell + event_bytes + CLI_VIEW_EVENT_BYTES,
+                                       .buf = s_view.cell + event_bytes + VIEW_EVENT_BYTES,
                                        .capacity = order_bytes,
-                                       .segment_count = CLI_VIEW_ORDERS});
-    embed_u8 *map = s_view.cell + event_bytes + CLI_VIEW_EVENT_BYTES + order_bytes;
+                                       .segment_count = VIEW_ORDERS});
+    embed_u8 *map = s_view.cell + event_bytes + VIEW_EVENT_BYTES + order_bytes;
     // the maps lie on a boundary of the rings' segments and their rectangles after them
-    CliViewHits *const headers = (CliViewHits *)(void *)map;
-    GuiRect *const rects = (GuiRect *)(void *)(headers + ((embed_word)CLI_VIEW_SURFACES * maps_each));
+    ViewHits *const headers = (ViewHits *)(void *)map;
+    Rect *const rects = (Rect *)(void *)(headers + ((embed_word)VIEW_SURFACES * maps_each));
     // the map rings' entries after the rectangles, each surface's run of them zeros as the view begins
     EmbedTicketRingSlot *const slots =
-        (EmbedTicketRingSlot *)(void *)(rects + ((embed_word)CLI_VIEW_SURFACES * maps_each * GUI_WINDOW_HIT_CLIENTS));
+        (EmbedTicketRingSlot *)(void *)(rects + ((embed_word)VIEW_SURFACES * maps_each * WINDOW_HIT_CLIENTS));
     memor.set(&(MemoriaCfg){.dst = slots,
                             .val = 0,
-                            .bytes = (unsigned long long)CLI_VIEW_SURFACES * CLI_VIEW_HITS_SLOTS *
+                            .bytes = (unsigned long long)VIEW_SURFACES * VIEW_HITS_SLOTS *
                                      sizeof(EmbedTicketRingSlot)});
-    for (unsigned int surface = 0u; surface < CLI_VIEW_SURFACES; surface += 1u)
+    for (unsigned int surface = 0u; surface < VIEW_SURFACES; surface += 1u)
     {
         CliViewHitsTransfer *const transfer = &s_view.hits[surface];
         transfer->buffer = headers + (surface * maps_each);
-        transfer->retained = transfer->buffer + CLI_VIEW_HITS_SLOTS;
+        transfer->retained = transfer->buffer + VIEW_HITS_SLOTS;
         transfer->ticket = 0u;
         transfer->taken = 0u;
         EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &transfer->ring,
-                   slots + (surface * CLI_VIEW_HITS_SLOTS), CLI_VIEW_HITS_SHIFT);
+                   slots + (surface * VIEW_HITS_SLOTS), VIEW_HITS_SHIFT);
         for (unsigned int at = 0u; at < maps_each; at += 1u)
         {
-            transfer->buffer[at].client = rects + ((((embed_word)surface * maps_each) + at) * GUI_WINDOW_HIT_CLIENTS);
+            transfer->buffer[at].client = rects + ((((embed_word)surface * maps_each) + at) * WINDOW_HIT_CLIENTS);
         }
     }
     return 1;
@@ -1463,10 +1463,10 @@ int cli_view_begin(const CliViewBeginCfg *args)
     memor.set(&(MemoriaCfg){.dst = &s_view, .val = 0, .bytes = sizeof(s_view)});
     s_view.woken = args->woken;
     s_view.context = args->context;
-    s_view.frame_ms = GUI_VIEW_FRAME_MS;
+    s_view.frame_ms = VIEW_FRAME_MS;
     if (!view_cell_init())
     {
-        mmgr_line_put(args->err_msg, cli_message("thread.not-enough-memory-view"));
+        mmgr_line_put(args->err_msg, command_line_message("thread.not-enough-memory-view"));
         return 0;
     }
     if (!EMBED_CALL(gui_window_woken.begin, GuiWindowWokenCfg, .window = &s_view.window, .err_msg = args->err_msg,
@@ -1474,18 +1474,18 @@ int cli_view_begin(const CliViewBeginCfg *args)
     {
         return 0;
     }
-    cli_command_line_tree_begin(view_woken);
+    command_line_tree_begin(view_woken);
     EMBED_CALL(gui_window_table.start, GuiWindowCfg, .window = &s_view.window, .woken = view_woken);
     s_view.thread.run = view_run;
     s_view.thread.context = NULL;
     s_view.thread.priority = PLATFORM_PRIORITY_WORK;
     (void)EMBED_ATOMIC_ADD_32(&s_view.running, 1u);
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_view.thread))
+    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_view.thread))
     {
         (void)EMBED_ATOMIC_ADD_32(&s_view.running, (embed_u32)-1);
-        mmgr_line_put(args->err_msg, cli_message("thread.cannot-start-view-s"));
+        mmgr_line_put(args->err_msg, command_line_message("thread.cannot-start-view-s"));
         EMBED_CALL(gui_window_table.end, GuiWindowCfg, .window = &s_view.window);
-        cli_command_line_tree_end();
+        command_line_tree_end();
         return 0;
     }
     return 1;
@@ -1495,17 +1495,17 @@ void cli_view_end(void)
 {
     EMBED_ATOMIC_STORE(&s_view.ending, 1u);
     EMBED_ATOMIC_ORDERED();
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_view.wake);
     // the call reads the wake before the test. Thus a view that ends between the two ends the wait at once
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_view.ended);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_view.ended);
         if (EMBED_ATOMIC_LOAD(&s_view.running) == 0u)
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_view.ended, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_view.ended, .seen = seen);
     }
-    cli_command_line_tree_end();
+    command_line_tree_end();
     s_view.cell = NULL;
 }

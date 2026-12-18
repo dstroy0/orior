@@ -7,8 +7,8 @@
 // The runs of git are stand-ins. The one that asks for the tree's prefix gives the prefix that a case names. The
 // search gives the exit code, output and errors that a case names, and records its words. The words that trust adds
 // before git's own are a stand-in too. Thus the suite starts no process, and runs alike on each system
-#include "includes/command_line/cli_internal.h"
-#include "includes/command_line/cli_internal_calls.h"
+#include "includes/command_line/command_line_base.h"
+#include "includes/command_line/command_line_base_calls.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
@@ -35,16 +35,16 @@ static char s_folder[64];
 // `size` bytes of `text` in a cell of the runs' own, as the run stores what it reads
 static char *run_cell(const char *text, unsigned long long size)
 {
-    char *const cell = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_runs_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_runs_owner);
     TEST_ASSERT_NOT_NULL(cell);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = text, .bytes = size});
     cell[size] = '\0';
     return cell;
 }
 
-static int run_given(const CliWordsCtx *args)
+static int run_given(const WordsCtx *args)
 {
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[1], .other = "rev-parse", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[1], .other = "rev-parse", .cap = POOL_BYTES}))
     {
         if (s_prefix_starts)
         {
@@ -81,20 +81,20 @@ static unsigned int git_words_given(const CliTrustTreeWordsCfg *args)
     return 2u;
 }
 
-static const CliWordsNs s_test_words = {.run_result_free = cli_run_result_free, .run = run_given};
+static const WordsNs s_test_words = {.run_result_free = runner_run_result_free, .run = run_given};
 static const CliTrustTreeWordsNs s_test_trust = {.git_words = git_words_given};
 
-#define cli_words_internal s_test_words
+#define words_internal s_test_words
 #define cli_trust_tree_words s_test_trust
 #include "ui/cli/src/editor/files_find.c"
-#undef cli_words_internal
+#undef words_internal
 #undef cli_trust_tree_words
 
 // ---- the search ----
 
 static CliPatterns s_patterns;
 static CliPatterns s_set;
-static CliWords s_specs;
+static Words s_specs;
 static char s_written[1u << 16u];
 static VerbaLinea s_out_line;
 static char s_why[256];
@@ -170,8 +170,8 @@ void setUp(void)
     s_folder[0] = '\0';
     s_patterns = (CliPatterns){0};
     s_set = (CliPatterns){0};
-    s_specs = (CliWords){0};
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_specs,
+    s_specs = (Words){0};
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_specs,
                .word_text = ".");
     s_out_line = (VerbaLinea){s_written, sizeof(s_written), 0ULL};
     s_written[0] = '\0';
@@ -203,7 +203,7 @@ void test_the_lines_git_finds_are_written_as_hits(void)
 
 void test_a_search_by_case_and_whole_words_asks_git_for_them(void)
 {
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_specs,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_specs,
                .word_text = ":!gen");
     git_says(1LL, "", "");
     TEST_ASSERT_EQUAL_INT(CLI_GIT_SEARCH_FOUND, searched("Word", (CliSearching){.match_case = 1, .word_text = 1}, 0));
@@ -226,12 +226,12 @@ void test_no_prefix_where_git_gives_none_or_one_too_long(void)
     s_prefix_starts = 0;
     git_says(0LL, "sub/b.c:1:1:one\n", "");
     TEST_ASSERT_EQUAL_INT(CLI_GIT_SEARCH_FOUND, searched("o", (CliSearching){0}, 1));
-    static char s_long[CLI_PATH_MAX_LEN + 8u];
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN + 4u; at += 1u)
+    static char s_long[PATH_MAX_LEN + 8u];
+    for (unsigned int at = 0u; at < PATH_MAX_LEN + 4u; at += 1u)
     {
         s_long[at] = 's';
     }
-    s_long[CLI_PATH_MAX_LEN + 4u] = '\0';
+    s_long[PATH_MAX_LEN + 4u] = '\0';
     prefix_is(s_long);
     TEST_ASSERT_EQUAL_INT(CLI_GIT_SEARCH_FOUND, searched("o", (CliSearching){0}, 1));
     TEST_ASSERT_EQUAL_STRING("|sub/b.c:1:1:one|sub/b.c:1:1:one", s_hits);
@@ -249,9 +249,9 @@ void test_a_line_with_no_whole_line_or_column_is_passed_over(void)
 
 void test_a_path_too_long_to_hold_is_passed_over(void)
 {
-    static char s_lines[CLI_PATH_MAX_LEN + 64u];
+    static char s_lines[PATH_MAX_LEN + 64u];
     VerbaLinea line = {s_lines, sizeof(s_lines), 0ULL};
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'p');
     }

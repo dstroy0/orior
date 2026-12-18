@@ -264,7 +264,7 @@ static WriterRun s_life;
 static char s_error[1024];
 
 // a printed line discarded
-static void print_discarded(const CliEachLineSizeCfg *args)
+static void print_discarded(const EachLineSizeCfg *args)
 {
     (void)args;
 }
@@ -294,8 +294,8 @@ static int nothing_found(const QueryEachRolePathCapacityErrMsgCfg *args)
 // the tree's root in s_root with forward slashes. Where the search finds no tree, the test stops as ignored
 static void tree_required(void)
 {
-    char found[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    char found[PATH_MAX_LEN];
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -322,7 +322,7 @@ static void writer_built(const char *name, char *out, QueryWriter *writer)
     mmgr_line_put(&line, "build/query_test/");
     mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = under, .joined = out);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = under, .joined = out);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = out);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out));
     memor.set(&(MemoriaCfg){.dst = writer, .val = 0, .bytes = sizeof(*writer)});
@@ -333,7 +333,7 @@ static void writer_built(const char *name, char *out, QueryWriter *writer)
     (void)mmgr_line_finish(&err_msg);
     // where the build fails, the message gives the build's own error
     TEST_ASSERT_TRUE_MESSAGE(built, s_error);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "query1-test.qry", .joined = writer->qry);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = out, .relative = "query1-test.qry", .joined = writer->qry);
     memor.cpy(&(MemoriaCfg){.dst = writer->top, .src = s_root, .bytes = CLI_UNITY_LENGTH(s_root) + 1ULL});
     writer->path = s_programs.run_path(s_programs.context);
 }
@@ -565,7 +565,7 @@ void test_a_programs_exit_code_and_output_are_teed_into_the_run(void)
 
 // the writer of the run at runs/r.qry, a member of it as `member`
 static QueryWriter s_stood;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)
@@ -693,11 +693,11 @@ void test_an_append_or_a_file_outside_a_run_says_so(void)
 
 void test_a_file_left_goes_through_the_run_as_it_is_on_the_disk(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("writer_leave", folder);
     cli_unity_file(folder, "left.txt", "left");
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "left.txt", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "left.txt", .joined = path);
     stood_up(1);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.writer_leave, QueryPathBytesSizeCtx, .writer = &s_stood,
                                 .path = path, .err_msg = &s_err));

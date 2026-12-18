@@ -27,8 +27,8 @@ typedef struct GuiSignatureCfg GuiSignatureCfg;
 // rectangle where the call drew it last
 typedef struct
 {
-    const CliSignaturePanel *panel;
-    GuiRect rect;
+    const SignaturePanel *panel;
+    Rect rect;
 } GuiSignature;
 
 // a signature that shows nothing
@@ -43,11 +43,11 @@ void gui_signature_draw(const GuiSignatureRasterCfg *args);
 struct GuiSignatureRasterCfg
 {
     GuiSignature *signature;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
-    GuiRect anchor;
-    GuiRect bounds;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
+    Rect anchor;
+    Rect bounds;
     int scale;
 };
 

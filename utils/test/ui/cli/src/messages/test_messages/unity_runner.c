@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/command_line/command_line.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"

@@ -33,7 +33,7 @@ typedef struct
     float pad_x;
     float pad_y;
     float radius;
-} GuiPen;
+} Pen;
 
 // The points and the contours of the outline of an icon at most. The longest path of an icon, the eye at its largest
 // size, cuts into far fewer points
@@ -52,17 +52,17 @@ static VectorCrossing s_crossings_scratch[ICONS_POINTS];
 
 typedef struct
 {
-    const GuiPen *pen_read;
+    const Pen *pen_read;
     float x;
     float y;
     const char *d;
     const char *name;
     unsigned int *index;
-    const GuiIconShape *shape;
+    const IconShape *shape;
     unsigned int size;
     float stroke;
-    GuiMask *mask_bits;
-    GuiIcons *icons;
+    RasterMask *mask_bits;
+    Icons *icons;
     VectorOutline *outline;
     float *cover;
     unsigned int width;
@@ -121,7 +121,7 @@ EMBED_INLINE void icons_path_read(const IconsCtx *args)
 // each line of each contour of `outline` drawn by the round pen, the half width of the line of the pen from it
 EMBED_INLINE void icons_outline_stroked(const IconsCtx *args)
 {
-    const GuiPen *const pen = args->pen_read;
+    const Pen *const pen = args->pen_read;
     unsigned int first = 0u;
     for (unsigned int contour = 0u; contour < args->outline->contours_count; contour += 1u)
     {
@@ -142,7 +142,7 @@ EMBED_INLINE void icons_outline_stroked(const IconsCtx *args)
 EMBED_INLINE void icons_outline_filled(const IconsCtx *args)
 {
     unsigned char *const counts =
-        EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_FILL_WORK, .bytes = args->width);
+        EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FILL_WORK, .bytes = args->width);
     if (counts == NULL)
     {
         return;
@@ -152,7 +152,7 @@ EMBED_INLINE void icons_outline_filled(const IconsCtx *args)
                .crossings = s_crossings, .scratch = s_crossings_scratch);
 }
 
-void gui_icons_polygon_fill(const GuiIconsCoverCfg *args)
+void icons_polygon_fill(const IconsCoverCfg *args)
 {
     if (args->corners < 3u)
     {
@@ -204,24 +204,24 @@ EMBED_INLINE void pen_cog(const IconsCtx *args)
 }
 
 // the shape named `name`, or NULL. The table is in the byte order of the names, and the search halves it
-EMBED_INLINE const GuiIconShape *icons_shape(const IconsCtx *args)
+EMBED_INLINE const IconShape *icons_shape(const IconsCtx *args)
 {
     unsigned int low = 0u;
-    unsigned int high = gui_icons_shapes_count;
+    unsigned int high = icons_shapes_count;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
         // the names differ first at `apart`. The bytes there give the order, and two ends there are the same name
         const size_t apart = EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = args->name,
-                                        .other = gui_icons_shapes[middle].name, .cap = 32ULL);
+                                        .other = icons_shapes[middle].name, .cap = 32ULL);
         // Explicit casts read the two bytes as their code points
         const int order = (apart >= 32ULL) ? 0
                                            : (int)(unsigned char)args->name[apart] -
-                                                 (int)(unsigned char)gui_icons_shapes[middle].name[apart];
+                                                 (int)(unsigned char)icons_shapes[middle].name[apart];
         if (order == 0)
         {
             *args->index = middle;
-            return &gui_icons_shapes[middle];
+            return &icons_shapes[middle];
         }
         if (order < 0)
         {
@@ -235,13 +235,13 @@ EMBED_INLINE const GuiIconShape *icons_shape(const IconsCtx *args)
     return NULL;
 }
 
-int gui_icon_exists(const GuiIconsCfg *args)
+int icon_exists(const IconsCfg *args)
 {
     unsigned int index = 0u;
     return EMBED_CALL(icons_shape, IconsCtx, .name = args->name, .index = &index) != NULL;
 }
 
-void gui_icons_init(const GuiIconsCfg *args)
+void icons_init(const IconsCfg *args)
 {
     memor.set(&(MemoriaCfg){.dst = args->icons, .val = 0, .bytes = sizeof(*args->icons)});
 }
@@ -252,23 +252,23 @@ EMBED_INLINE int icons_draw(const IconsCtx *args)
 {
     const unsigned long long pixels = (unsigned long long)args->size * args->size;
     // the coverage floats lie in the icons' work part of the block, one icon's at a time
-    float *const floats = (float *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_ICON_WORK,
+    float *const floats = (float *)(void *)EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_ICON_WORK,
                                                       .bytes = pixels * sizeof(*floats));
     // the cover comes from the covers ring of the block. The cache empties that ring before it as it fills
-    unsigned char *const cover = EMBED_CALL(gui_block_part.take, GuiBlockPartCfg, .part = GUI_BLOCK_ICON_COVERS,
+    unsigned char *const cover = EMBED_CALL(block_part.take, BlockPartCfg, .part = BLOCK_ICON_COVERS,
                                             .cursor = &args->icons->covers_used, .bytes = pixels);
     if ((floats == NULL) || (cover == NULL))
     {
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = floats, .val = 0, .bytes = pixels * sizeof(*floats)});
-    GuiPen pen;
+    Pen pen;
     memor.set(&(MemoriaCfg){.dst = &pen, .val = 0, .bytes = sizeof(pen)});
     pen.cover = floats;
     pen.side = args->size;
     // a shape on its own box fits the square by the longer side of the box, centered along its shorter side. A shape
     // on no box of its own is on the square of the icon
-    static const float s_square[4] = {0.0f, 0.0f, GUI_ICON_UNITS, GUI_ICON_UNITS};
+    static const float s_square[4] = {0.0f, 0.0f, ICON_UNITS, ICON_UNITS};
     const float *const box = (args->shape->box != NULL) ? args->shape->box : s_square;
     const float box_width = box[2];
     const float box_height = box[3];
@@ -323,30 +323,30 @@ EMBED_INLINE int icons_draw(const IconsCtx *args)
     return 1;
 }
 
-const GuiMask *gui_icon_get(const GuiIconsCfg *args)
+const RasterMask *icon_get(const IconsCfg *args)
 {
     unsigned int size = args->size;
     float stroke = args->stroke;
     unsigned int index = 0u;
-    const GuiIconShape *const shape = EMBED_CALL(icons_shape, IconsCtx, .name = args->name, .index = &index);
+    const IconShape *const shape = EMBED_CALL(icons_shape, IconsCtx, .name = args->name, .index = &index);
     if ((shape == NULL) || (size == 0u))
     {
         return NULL;
     }
-    for (unsigned int at = 0u; at < GUI_ICON_CACHE_ENTRIES; at += 1u)
+    for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
     {
-        const GuiIconCacheEntry *const entry = &args->icons->entry[at];
+        const IconCacheEntry *const entry = &args->icons->entry[at];
         if (entry->used && (entry->icon == index) && (entry->size == size) && (entry->stroke == stroke))
         {
             return &entry->mask_bits;
         }
     }
     // where the cache is full of entries, or its covers ring has no room for this one, the call first empties it
-    if ((args->icons->count >= GUI_ICON_CACHE_ENTRIES) ||
+    if ((args->icons->count >= ICON_CACHE_ENTRIES) ||
         (args->icons->covers_used + ((unsigned long long)size * size) >
-         EMBED_CALL(gui_block_size.raster_bytes, GuiBlockSizeCfg)))
+         EMBED_CALL(window_block_size.raster_bytes, BlockSizeCfg)))
     {
-        for (unsigned int at = 0u; at < GUI_ICON_CACHE_ENTRIES; at += 1u)
+        for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
         {
             if (args->icons->entry[at].used)
             {
@@ -357,7 +357,7 @@ const GuiMask *gui_icon_get(const GuiIconsCfg *args)
         args->icons->count = 0u;
         args->icons->covers_used = 0ULL;
     }
-    GuiIconCacheEntry *const entry = &args->icons->entry[args->icons->count];
+    IconCacheEntry *const entry = &args->icons->entry[args->icons->count];
     if (!EMBED_CALL(icons_draw, IconsCtx, .icons = args->icons, .shape = shape, .size = size, .stroke = stroke,
                     .mask_bits = &entry->mask_bits))
     {

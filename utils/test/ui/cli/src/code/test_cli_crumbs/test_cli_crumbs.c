@@ -35,8 +35,8 @@ static const char s_text[] = "import os\n"
 void setUp(void)
 {
     cli_unity_begun();
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
                                 .size = sizeof(s_text) - 1u, .shape = &shape));
     EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = NULL);
 }
@@ -44,7 +44,7 @@ void setUp(void)
 void tearDown(void)
 {
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .path = NULL);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
 }
 
 // the crumb `at` asserted of `type` reading `text`
@@ -59,8 +59,8 @@ static void crumb_is(unsigned int at, unsigned int type, const char *text)
 // the menu row `at` asserted to read `label` and run `command` with `word`
 static void menu_row_is(unsigned int at, const char *label, const char *command, const char *word)
 {
-    CliItem row;
-    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = at, .item = &row}));
+    CommandLineItem row;
+    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = at, .item = &row}));
     TEST_ASSERT_EQUAL_STRING(label, row.label);
     TEST_ASSERT_EQUAL_STRING(command, row.command);
     TEST_ASSERT_EQUAL_STRING(word, row.args);
@@ -105,7 +105,7 @@ void test_the_menu_of_a_declaration_lists_those_at_its_depth_under_the_same_one(
 {
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = s_key, .path = s_path, .line = 4ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_crumbs.menu, CliCrumbsCfg, .at = 4u));
-    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
+    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
     menu_row_is(0u, "put", "symbol-go", "3");
     menu_row_is(1u, "take", "symbol-go", "6");
 }
@@ -114,35 +114,35 @@ void test_the_menu_of_a_declaration_at_the_top_lists_the_files(void)
 {
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = s_key, .path = s_path, .line = 4ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_crumbs.menu, CliCrumbsCfg, .at = 3u));
-    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
+    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
     menu_row_is(0u, "Box", "symbol-go", "2");
     menu_row_is(1u, "solo", "symbol-go", "9");
 }
 
 void test_the_menu_of_a_folder_lists_its_entries_each_running_file_open_with_its_path(void)
 {
-    char tree[CLI_PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     cli_unity_folder("build/harness/crumbs_tree", tree);
     // a repository of its own, so that git lists its files and not the ignored folder it is in
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(tree, init, 2u);
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .relative = "src", .joined = folder);
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .relative = "src", .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .relative = "src/code", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .relative = "src/code", .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     cli_unity_file(tree, "src/code/a.py", "x");
     cli_unity_file(tree, "src/code/b.py", "x");
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = s_path, .line = 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_crumbs.menu, CliCrumbsCfg, .root = tree, .at = 1u));
-    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
+    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
     menu_row_is(0u, "a.py", "file-open", "src/code/a.py");
     menu_row_is(1u, "b.py", "file-open", "src/code/b.py");
 }
 
 void test_go_answers_the_line_a_word_reads_as(void)
 {
-    CliPosition place = {0ULL, 0ULL};
+    Position place = {0ULL, 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_crumbs.go, CliCrumbsCfg, .text = "42", .place_out = &place));
     TEST_ASSERT_EQUAL_UINT64(42ULL, place.line);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_crumbs.go, CliCrumbsCfg, .text = "4x", .place_out = &place));
@@ -151,7 +151,7 @@ void test_go_answers_the_line_a_word_reads_as(void)
 
 void test_the_setting_off_lists_none_and_is_across_the_save_and_read(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("crumbs_home", home);
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("ORIOR_HOME", home));
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = s_key, .path = s_path, .line = 4ULL);
@@ -159,13 +159,13 @@ void test_the_setting_off_lists_none_and_is_across_the_save_and_read(void)
     EMBED_CALL(cli_crumbs.displayed_set, CliCrumbsCfg, .on = 0);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_crumbs.displayed, CliCrumbsCfg, .at = 0u));
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_crumbs.rows, CliCrumbsCfg, .at = 0u));
-    CliStateEntries entries = cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = home, .owner = g_checks_owner});
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = home, .owner = g_checks_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
     EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = &entries);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_crumbs.displayed, CliCrumbsCfg, .at = 0u));
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = s_key, .path = s_path, .line = 4ULL);
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_crumbs.rows, CliCrumbsCfg, .at = 0u));
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
     EMBED_CALL(cli_crumbs.displayed_set, CliCrumbsCfg, .on = 1);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_crumbs.displayed, CliCrumbsCfg, .at = 0u));
 }

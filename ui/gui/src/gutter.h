@@ -22,14 +22,14 @@ void gui_gutter_mark_draw(const GuiGutterCfg *args);
 int gui_gutter_mark_hit(const GuiGutterCfg *args);
 struct GuiGutterCfg
 {
-    GuiRaster *raster;
-    const GuiPalette *palette;
+    Raster *raster;
+    const Palette *palette;
     unsigned int mark;
-    GuiRect rect;
+    Rect rect;
     int text_x;
     int x;
     int scale;
-    GuiRect clip;
+    Rect clip;
 };
 typedef struct
 {

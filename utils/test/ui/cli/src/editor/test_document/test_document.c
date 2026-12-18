@@ -33,7 +33,7 @@ static unsigned long long s_start[256];
 
 static unsigned long long s_length[256];
 
-static CliLines s_lines;
+static Lines s_lines;
 
 static char s_out[1u << 14u];
 
@@ -42,44 +42,44 @@ static char s_error[256];
 static int s_begun;
 
 // `text` split into s_lines as the page splits a file
-static const CliLines *lines_of(const char *text)
+static const Lines *lines_of(const char *text)
 {
-    s_lines = (CliLines){s_units, sizeof(s_units) / sizeof(s_units[0]), 0ULL, s_start, s_length, 256u, 0u, 0};
-    EMBED_CALL(cli_document_text_size.lines_get, CliDocumentTextSizeCfg, .text = text, .size = CLI_UNITY_LENGTH(text),
+    s_lines = (Lines){s_units, sizeof(s_units) / sizeof(s_units[0]), 0ULL, s_start, s_length, 256u, 0u, 0};
+    EMBED_CALL(document_text_size.lines_get, DocumentTextSizeCfg, .text = text, .size = CLI_UNITY_LENGTH(text),
                .lines_out = &s_lines);
     return &s_lines;
 }
 
 // what is sought, as the find bar sets it
-static CliDocNeedle needle_of(const char *query, int regex, int match_case, int word)
+static DocNeedle needle_of(const char *query, int regex, int match_case, int word)
 {
-    const CliDocNeedle needle = {query, regex, match_case, word};
+    const DocNeedle needle = {query, regex, match_case, word};
     return needle;
 }
 
 // the matches of what is sought in the lines, asserted against `required`
-static void assert_found(const CliLines *lines, CliDocNeedle needle, unsigned long long max, const char *required)
+static void assert_found(const Lines *lines, DocNeedle needle, unsigned long long max, const char *required)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg, .lines = lines,
+    TEST_ASSERT_TRUE(EMBED_CALL(document_lines_out.find_in, DocumentLinesOutCfg, .lines = lines,
                                 .needle = &needle, .max = max, .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT(required, s_out, out.at);
 }
 
 void setUp(void)
 {
-    unsigned int root = CLI_JSON_NONE;
+    unsigned int root = JSON_NONE;
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     cli_unity_begun();
     if (!s_begun)
     {
         s_begun = 1;
-        const CliJson *const json = cli_unity_parsed(s_branch_grammar, sizeof(s_branch_grammar) - 1u, &root);
+        const Json *const json = cli_unity_parsed(s_branch_grammar, sizeof(s_branch_grammar) - 1u, &root);
         TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = "branch", .json = json,
                                     .def = root, .err_msg = &err_msg));
-        EMBED_CALL(cli_document_colored.colors_to, CliDocumentColoredCfg, .colored = NULL, .threaded = 0);
+        EMBED_CALL(document_colored.colors_to, DocumentColoredCfg, .colored = NULL, .threaded = 0);
     }
 }
 
@@ -92,7 +92,7 @@ static unsigned long long s_each_found[8][3];
 
 static unsigned int s_each_count;
 
-static void each_found(const CliFound3Cfg *args)
+static void each_found(const Found3Cfg *args)
 {
     if (s_each_count < 8u)
     {
@@ -105,7 +105,7 @@ static void each_found(const CliFound3Cfg *args)
 
 void test_a_text_is_split_as_the_page_splits_a_file_a_char_end_the_basic_plane_two_units(void)
 {
-    const CliLines *const lines = lines_of("one\r\ntwo\nthree\r\r\n\xF0\x9F\x98\x80");
+    const Lines *const lines = lines_of("one\r\ntwo\nthree\r\r\n\xF0\x9F\x98\x80");
     TEST_ASSERT_EQUAL_UINT(4u, lines->lines);
     TEST_ASSERT_EQUAL_UINT64(6ULL, lines->length[2]);
     TEST_ASSERT_EQUAL_UINT16('\r', lines->unit[lines->start[2] + 5u]);
@@ -138,14 +138,14 @@ void test_find_folds_the_long_s_and_the_kelvin_sign(void)
 
 void test_the_line_that_reaches_the_max_is_searched_complete(void)
 {
-    unsigned int found = CLI_JSON_NONE;
-    const CliDocNeedle max = needle_of("line", 0, 0, 0);
+    unsigned int found = JSON_NONE;
+    const DocNeedle max = needle_of("line", 0, 0, 0);
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    (void)EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg,
+    (void)EMBED_CALL(document_lines_out.find_in, DocumentLinesOutCfg,
                      .lines = lines_of("Line one line\nnoline LINE\n\xC5\xBFtar KING"), .needle = &max, .max = 1ULL,
                      .out = &out, .err_msg = &err_msg);
-    const CliJson *const json = cli_unity_parsed(s_out, out.at, &found);
+    const Json *const json = cli_unity_parsed(s_out, out.at, &found);
     TEST_ASSERT_EQUAL_UINT(2u, json->node[found].count);
 }
 
@@ -176,10 +176,10 @@ void test_a_patterns_cols_are_in_utf16_units_end_a_character_outside_the_basic_p
 
 void test_a_pattern_that_does_not_read_is_refused(void)
 {
-    const CliDocNeedle needle = needle_of("(", 1, 1, 0);
+    const DocNeedle needle = needle_of("(", 1, 1, 0);
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg, .lines = lines_of("x_1 = 10"),
+    TEST_ASSERT_FALSE(EMBED_CALL(document_lines_out.find_in, DocumentLinesOutCfg, .lines = lines_of("x_1 = 10"),
                                  .needle = &needle, .max = 100ULL, .out = &out, .err_msg = &err_msg));
 }
 
@@ -202,12 +202,12 @@ void test_nothing_found_runs_over_a_lines_end(void)
 
 void test_find_each_passes_every_match_with_its_line_and_cols(void)
 {
-    const CliLines *const lines = lines_of("one two\ntwo one\n");
-    const CliDocNeedle needle = needle_of("one", 0, 1, 0);
+    const Lines *const lines = lines_of("one two\ntwo one\n");
+    const DocNeedle needle = needle_of("one", 0, 1, 0);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_each_count = 0u;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_lines.find_each, CliDocumentLinesCfg, .lines = lines, .needle = &needle,
+    TEST_ASSERT_TRUE(EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = lines, .needle = &needle,
                                 .max = 10ULL, .err_msg = &err_msg, .each = each_found, .context = NULL));
     TEST_ASSERT_EQUAL_UINT(2u, s_each_count);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_each_found[0][0]);
@@ -218,15 +218,15 @@ void test_find_each_passes_every_match_with_its_line_and_cols(void)
     TEST_ASSERT_EQUAL_UINT64(7ULL, s_each_found[1][2]);
     // the max bounds the matches passed
     s_each_count = 0u;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_lines.find_each, CliDocumentLinesCfg, .lines = lines, .needle = &needle,
+    TEST_ASSERT_TRUE(EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = lines, .needle = &needle,
                                 .max = 1ULL, .err_msg = &err_msg, .each = each_found, .context = NULL));
     TEST_ASSERT_EQUAL_UINT(1u, s_each_count);
 }
 
 void test_the_shape_of_lines_counts_their_lines_and_units(void)
 {
-    const CliLines *const lines = lines_of("one\ntwo\n");
-    const CliShape shape = EMBED_CALL(cli_document_lines_out.shape_get, CliDocumentLinesOutCfg, .lines = lines);
+    const Lines *const lines = lines_of("one\ntwo\n");
+    const EditorShape shape = EMBED_CALL(document_lines_out.shape_get, DocumentLinesOutCfg, .lines = lines);
     TEST_ASSERT_EQUAL_UINT(3u, shape.lines);
     TEST_ASSERT_EQUAL_UINT64(6ULL, shape.units);
 }
@@ -236,21 +236,21 @@ void test_utf16_units_read_as_characters_and_write_as_utf8_and_json(void)
     // 'a', a surrogate pair for U+1F600, an unpaired low surrogate, and a quote
     const unsigned short units[5] = {'a', 0xD83Du, 0xDE00u, 0xDC00u, '"'};
     unsigned long long consumed = 0ULL;
-    TEST_ASSERT_EQUAL_UINT('a', EMBED_CALL(cli_document_units.unit_character, CliDocumentUnitsCfg, .units = units,
+    TEST_ASSERT_EQUAL_UINT('a', EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = units,
                                            .count = 5ULL, .at = 0ULL, .consumed = &consumed));
     TEST_ASSERT_EQUAL_UINT64(1ULL, consumed);
-    TEST_ASSERT_EQUAL_UINT(0x1F600u, EMBED_CALL(cli_document_units.unit_character, CliDocumentUnitsCfg, .units = units,
+    TEST_ASSERT_EQUAL_UINT(0x1F600u, EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = units,
                                                 .count = 5ULL, .at = 1ULL, .consumed = &consumed));
     TEST_ASSERT_EQUAL_UINT64(2ULL, consumed);
-    TEST_ASSERT_EQUAL_UINT(0xFFFDu, EMBED_CALL(cli_document_units.unit_character, CliDocumentUnitsCfg, .units = units,
+    TEST_ASSERT_EQUAL_UINT(0xFFFDu, EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = units,
                                                .count = 5ULL, .at = 3ULL, .consumed = &consumed));
     TEST_ASSERT_EQUAL_UINT64(1ULL, consumed);
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .units = units, .count = 3ULL,
+    EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .units = units, .count = 3ULL,
                .out = &out);
     CLI_TEST_ASSERT_TEXT("a\xF0\x9F\x98\x80", s_out, out.at);
     out.at = 0ULL;
-    EMBED_CALL(cli_document_units_count.units_write, CliDocumentUnitsCountCfg, .units = units, .count = 5ULL,
+    EMBED_CALL(document_units_count.units_write, DocumentUnitsCountCfg, .units = units, .count = 5ULL,
                .out = &out);
     TEST_ASSERT_TRUE((out.at >= 4ULL) && (s_out[0] == '"') && (s_out[out.at - 1ULL] == '"') &&
                      (s_out[out.at - 2ULL] != '\\'));

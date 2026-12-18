@@ -29,14 +29,14 @@ typedef struct
 // whether the span starts with `text`, and whether it is `text`
 EMBED_INLINE int cli_starts(const EnvsCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     return (args->span.length >= length) &&
            (memor.cmp(&(MemoriaCfg){.src = args->span.at, .other = args->text, .bytes = length}) == 0);
 }
 
 EMBED_INLINE int cli_is(const EnvsCtx *args)
 {
-    return (args->span.length == cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES})) &&
+    return (args->span.length == cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES})) &&
            cli_starts(args);
 }
 
@@ -44,7 +44,7 @@ void cli_required_alloc(const CliEnvsCtx *args)
 {
     CliRequired *required = args->required;
     const unsigned long long name_bytes = (unsigned long long)CLI_ENVS_NAMES * sizeof(CliRequiredName);
-    char *const cell = g_platform_guard->temporary_buf_alloc(name_bytes + CLI_ENVS_TEXT, g_cli_envs_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(name_bytes + CLI_ENVS_TEXT, g_envs_owner);
     *required = (CliRequired){NULL, 0u, 0u, NULL, 0u, 0u};
     if (cell != NULL)
     {
@@ -61,7 +61,7 @@ static void cli_add(const EnvsCtx *args)
     while (length < args->name.length)
     {
         unsigned int character = 0u;
-        const unsigned long long step = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        const unsigned long long step = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                    .text_bytes = (const unsigned char *)args->name.at,
                                                    .length = args->name.length, .at = length, .character = &character);
         if (!EMBED_CALL(cli_files_character_internal.hit_wordy, CliFilesLetterCtx, .character = character) &&
@@ -119,10 +119,10 @@ static void cli_add(const EnvsCtx *args)
 EMBED_INLINE const unsigned char *cli_text_map(const EnvsCtx *args)
 {
     unsigned long long *size = args->size_pointer;
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->folder, .relative = args->name_text, .joined = path);
-    return EMBED_CALL(cli_path_internal.file_alloc_utf8, CliPathCtx, .path = path, .size_pointer = size,
-                      .owner = g_cli_envs_owner);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->folder, .relative = args->name_text, .joined = path);
+    return EMBED_CALL(path_internal.file_alloc_utf8, CommandLinePathCtx, .path = path, .size_pointer = size,
+                      .owner = g_envs_owner);
 }
 
 // the next line of `size` bytes from `*at`, with `*at` moved past it. 1, or 0 where the text ended
@@ -135,8 +135,8 @@ EMBED_INLINE int cli_next_line(const EnvsCtx *args)
     {
         return 0;
     }
-    const CliTextLine bounds =
-        EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = (const char *)args->bytes, .at = *at, .size = size);
+    const TextLine bounds =
+        EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = (const char *)args->bytes, .at = *at, .size = size);
     const unsigned long long end = bounds.stop;
     *line = (CliSpan){(const char *)args->bytes + *at, end - *at};
     line->length -= bounds.stop - bounds.cut;
@@ -234,10 +234,10 @@ EMBED_INLINE void cli_pipfile_read(const EnvsCtx *args)
             // the name before the equals sign, trimmed and with its quotes left off
             CliSpan name = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
                                       .span = (CliSpan){trimmed.at, (unsigned long long)(equals - trimmed.at)});
-            const unsigned long long lead = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+            const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                        .text = name.at, .at = 0ULL, .size = name.length, .set = "\"");
             name = (CliSpan){name.at + lead, name.length - lead};
-            name.length = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = name.at,
+            name.length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = name.at,
                                      .at = name.length, .set = "\"");
             EMBED_CALL(cli_add, EnvsCtx, .required = args->required, .name = name);
         }
@@ -285,6 +285,6 @@ void cli_required_in(const CliEnvsCtx *args)
         {
             EMBED_CALL(cli_requirements_read, EnvsCtx, .required = args->required, .bytes = bytes, .size = size);
         }
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_envs_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_envs_owner);
     }
 }

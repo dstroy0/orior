@@ -6,11 +6,11 @@
 #include "../executables/executables.h"
 #include "../text/text.h"
 #include "jupyter_internal.h"
-#include "../command_line/cli_internal_calls.h"
+#include "../command_line/command_line_base_calls.h"
 
 typedef struct
 {
-    char (*folders)[CLI_PATH_MAX_LEN];
+    char (*folders)[PATH_MAX_LEN];
     unsigned int count;
     const char *folder;
     const char *name;
@@ -22,16 +22,16 @@ typedef struct
 // `name` joined under `folder` into the listing's next folder, where one is free. The count after
 EMBED_INLINE unsigned int jupyter_folder_append(const JupyterFoldersCtx *args)
 {
-    if (args->count >= CLI_KERNEL_FOLDERS)
+    if (args->count >= KERNEL_FOLDERS)
     {
         return args->count;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->folder, .relative = args->name,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->folder, .relative = args->name,
                .joined = args->folders[args->count]);
     return args->count + 1u;
 }
 
-unsigned int cli_kernel_folder_append(const CliJupyterSystemCtx *args)
+unsigned int kernel_folder_append(const JupyterSystemCtx *args)
 {
     return EMBED_CALL(jupyter_folder_append, JupyterFoldersCtx, .folders = args->folders, .count = args->count,
                       .folder = args->folder, .name = args->name);
@@ -40,16 +40,16 @@ unsigned int cli_kernel_folder_append(const CliJupyterSystemCtx *args)
 // the path list's entry from `name` up to `end`, into the listing's next folder, where one is free. The count after
 EMBED_INLINE unsigned int jupyter_entry_append(const JupyterFoldersCtx *args)
 {
-    if (args->count >= CLI_KERNEL_FOLDERS)
+    if (args->count >= KERNEL_FOLDERS)
     {
         return args->count;
     }
-    VerbaLinea line = {args->folders[args->count], CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->folders[args->count], PATH_MAX_LEN, 0ULL};
     // each run of the entry up to a quote, where the system takes quotes out of a path list's entries
     for (const char *from = args->name; from < args->end;)
     {
         const char *const quote =
-            g_cli_system_facts.list_quoted
+            g_system_facts.list_quoted
                 ? memor.chr(&(MemoriaCfg){.src = from, .val = '"', .bytes = (embed_word)(args->end - from)})
                 : NULL;
         const char *const stop = (quote != NULL) ? quote : args->end;
@@ -64,21 +64,21 @@ EMBED_INLINE unsigned int jupyter_entry_append(const JupyterFoldersCtx *args)
 // Scripts folder. 1, or 0 where it has none
 EMBED_INLINE int jupyter_python_prefix(const JupyterFoldersCtx *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char above[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->python, .out = folder) ||
-        !EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = folder, .out = above))
+    char folder[PATH_MAX_LEN];
+    char above[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->python, .out = folder) ||
+        !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = folder, .out = above))
     {
         return 0;
     }
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES});
-    const embed_word start = (embed_word)EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES});
+    const embed_word start = (embed_word)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                     .text = folder, .at = length, .set = "/\\");
     // the folder's own name is bin or Scripts, in either case
     const char *const name = folder + start;
-    const int up = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "bin", .cap = CLI_POOL_BYTES, .ci = 1}) ||
-                   cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "scripts", .cap = CLI_POOL_BYTES, .ci = 1});
-    memor.cpy(&(MemoriaCfg){.dst = args->prefix, .src = up ? above : folder, .bytes = CLI_PATH_MAX_LEN});
+    const int up = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "bin", .cap = POOL_BYTES, .ci = 1}) ||
+                   cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "scripts", .cap = POOL_BYTES, .ci = 1});
+    memor.cpy(&(MemoriaCfg){.dst = args->prefix, .src = up ? above : folder, .bytes = PATH_MAX_LEN});
     return 1;
 }
 
@@ -87,145 +87,146 @@ typedef struct
 {
     const char *lib;
     int has_kernel;
-} CliKernelLib;
+} KernelLib;
 
-static void jupyter_lib_entry(const CliEachNameIsFolderCfg *args)
+static void jupyter_lib_entry(const EachNameIsFolderCfg *args)
 {
-    CliKernelLib *const lib = (CliKernelLib *)args->context;
-    char entry[CLI_PATH_MAX_LEN];
-    char packages[CLI_PATH_MAX_LEN];
-    char kernel[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = lib->lib, .relative = args->name, .joined = entry);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = entry, .relative = "site-packages", .joined = packages);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = packages, .relative = "ipykernel", .joined = kernel);
+    KernelLib *const lib = (KernelLib *)args->context;
+    char entry[PATH_MAX_LEN];
+    char packages[PATH_MAX_LEN];
+    char kernel[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = lib->lib, .relative = args->name, .joined = entry);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = entry, .relative = "site-packages", .joined = packages);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = packages, .relative = "ipykernel", .joined = kernel);
     lib->has_kernel =
         lib->has_kernel || EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = kernel);
 }
 
-int cli_kernel_has_ipykernel(const CliJupyterCtx *args)
+int jupyter_kernel_has_ipykernel(const JupyterJupyterCtx *args)
 {
-    char prefix[CLI_PATH_MAX_LEN];
+    char prefix[PATH_MAX_LEN];
     if (!EMBED_CALL(jupyter_python_prefix, JupyterFoldersCtx, .python = args->python, .prefix = prefix))
     {
         return 0;
     }
-    char lib[CLI_PATH_MAX_LEN];
-    char packages[CLI_PATH_MAX_LEN];
-    char kernel[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = prefix, .relative = "Lib", .joined = lib);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = lib, .relative = "site-packages", .joined = packages);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = packages, .relative = "ipykernel", .joined = kernel);
+    char lib[PATH_MAX_LEN];
+    char packages[PATH_MAX_LEN];
+    char kernel[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = prefix, .relative = "Lib", .joined = lib);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = lib, .relative = "site-packages", .joined = packages);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = packages, .relative = "ipykernel", .joined = kernel);
     if (EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = kernel))
     {
         return 1;
     }
-    CliKernelLib found = {lib, 0};
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = prefix, .relative = "lib", .joined = lib);
+    KernelLib found = {lib, 0};
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = prefix, .relative = "lib", .joined = lib);
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = lib,
                      .each = jupyter_lib_entry, .context_bytess = &found);
     return found.has_kernel;
 }
 
-// What one call of cli_kernel_pythons works in, a cell of the temporary tier that the call takes and gives back
+// What one call of jupyter_kernel_pythons works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    CliTreeEnvironment environment;
-} CliKernelPythonsCell;
+    TreeEnvironment environment;
+} KernelPythonsCell;
 
-// cli_kernel_pythons, working in `cell`
-static unsigned int cli_kernel_pythons_with(const CliJupyterPythonsCtx *args, CliKernelPythonsCell *cell)
+// jupyter_kernel_pythons, working in `cell`
+static unsigned int kernel_pythons_with(const JupyterPythonsCtx *args, KernelPythonsCell *cell)
 {
     int *has_environment = args->has_environment;
     unsigned int count = 0u;
     *has_environment =
-        EMBED_CALL(cli_toolchains_table.environment, CliToolchainsCfg, .environment_out = &cell->environment);
+        EMBED_CALL(toolchains_table.environment, ToolchainsCfg, .environment_out = &cell->environment);
     if (*has_environment && cell->environment.has_python)
     {
         memor.cpy(
-            &(MemoriaCfg){.dst = args->pythons[count], .src = cell->environment.python, .bytes = CLI_PATH_MAX_LEN});
+            &(MemoriaCfg){.dst = args->pythons[count], .src = cell->environment.python, .bytes = PATH_MAX_LEN});
         count += 1u;
     }
-    char python[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char python[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "python", .name = "python",
+    if (EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "python", .name = "python",
                    .path = python, .err_msg = &err_msg) &&
         ((count == 0u) ||
-         (!cellul.eq(&(CatenaFinitaCfg){.src = args->pythons[0], .other = python, .cap = CLI_POOL_BYTES}))))
+         (!cellul.eq(&(CatenaFinitaCfg){.src = args->pythons[0], .other = python, .cap = POOL_BYTES}))))
     {
-        memor.cpy(&(MemoriaCfg){.dst = args->pythons[count], .src = python, .bytes = CLI_PATH_MAX_LEN});
+        memor.cpy(&(MemoriaCfg){.dst = args->pythons[count], .src = python, .bytes = PATH_MAX_LEN});
         count += 1u;
     }
     return count;
 }
 
-unsigned int cli_kernel_pythons(const CliJupyterPythonsCtx *args)
+unsigned int jupyter_kernel_pythons(const JupyterPythonsCtx *args)
 {
-    CliKernelPythonsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_notebook_owner);
+    KernelPythonsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_notebook_owner);
     if (cell == NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
-    const unsigned int done = cli_kernel_pythons_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_notebook_owner);
+    const unsigned int done = kernel_pythons_with(args, cell);
+    g_platform_guard->buf_release(cell, g_notebook_owner);
     return done;
 }
 
-// What one call of cli_kernel_data_folders works in, a cell of the temporary tier that the call takes and gives back
+// What one call of jupyter_kernel_data_folders works in, a cell of the temporary tier that the call takes and gives
+// back
 typedef struct
 {
-    char paths[CLI_PATH_TEXT];
-} CliKernelDataFoldersCell;
+    char paths[PATH_TEXT];
+} KernelDataFoldersCell;
 
-// cli_kernel_data_folders, working in `cell`
-static unsigned int cli_kernel_data_folders_with(const CliJupyterPythonsPythonCountCtx *args,
-                                                 CliKernelDataFoldersCell *cell)
+// jupyter_kernel_data_folders, working in `cell`
+static unsigned int kernel_data_folders_with(const JupyterPythonsPythonCountCtx *args,
+                                                 KernelDataFoldersCell *cell)
 {
-    char (*folders)[CLI_PATH_MAX_LEN] = args->folders;
+    char (*folders)[PATH_MAX_LEN] = args->folders;
     unsigned int count = 0u;
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "JUPYTER_PATH",
                    .value_out = cell->paths, .capacity = sizeof(cell->paths)))
     {
-        const char between[2] = {g_cli_system_facts.list_separator, '\0'};
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = cell->paths, .cap = CLI_POOL_BYTES});
+        const char between[2] = {g_system_facts.list_separator, '\0'};
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = cell->paths, .cap = POOL_BYTES});
         for (unsigned long long from = 0ULL; from <= size;)
         {
             // each entry of the path list, to the next separator or to the list's end
-            const unsigned long long at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+            const unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                      .text = cell->paths, .at = from, .size = size, .set = between);
             count = EMBED_CALL(jupyter_entry_append, JupyterFoldersCtx, .folders = folders, .count = count,
                                .name = cell->paths + from, .end = cell->paths + at);
             from = at + 1ULL;
         }
     }
-    char under[CLI_PATH_MAX_LEN];
-    count = EMBED_CALL(cli_jupyter_system.reader_folders, CliJupyterSystemCtx, .folders = folders, .count = count);
+    char under[PATH_MAX_LEN];
+    count = EMBED_CALL(jupyter_system.reader_folders, JupyterSystemCtx, .folders = folders, .count = count);
     for (unsigned int python = 0u; python < args->python_count; python += 1u)
     {
-        char prefix[CLI_PATH_MAX_LEN];
+        char prefix[PATH_MAX_LEN];
         if (EMBED_CALL(jupyter_python_prefix, JupyterFoldersCtx, .python = args->pythons_callback[python],
                        .prefix = prefix))
         {
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = prefix, .relative = "share", .joined = under);
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = prefix, .relative = "share", .joined = under);
             count = EMBED_CALL(jupyter_folder_append, JupyterFoldersCtx, .folders = folders, .count = count,
                                .folder = under, .name = "jupyter");
         }
     }
-    return EMBED_CALL(cli_jupyter_system.shared_folders, CliJupyterSystemCtx, .folders = folders, .count = count);
+    return EMBED_CALL(jupyter_system.shared_folders, JupyterSystemCtx, .folders = folders, .count = count);
 }
 
-unsigned int cli_kernel_data_folders(const CliJupyterPythonsPythonCountCtx *args)
+unsigned int jupyter_kernel_data_folders(const JupyterPythonsPythonCountCtx *args)
 {
-    CliKernelDataFoldersCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_notebook_owner);
+    KernelDataFoldersCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_notebook_owner);
     if (cell == NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
-    const unsigned int done = cli_kernel_data_folders_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_notebook_owner);
+    const unsigned int done = kernel_data_folders_with(args, cell);
+    g_platform_guard->buf_release(cell, g_notebook_owner);
     return done;
 }

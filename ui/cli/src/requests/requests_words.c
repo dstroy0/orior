@@ -36,7 +36,7 @@ EMBED_INLINE unsigned long long words_character(const RequestsWordsCtx *args)
 {
     unsigned long long at = args->at_value;
     unsigned int *character = args->character_pointer;
-    return EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+    return EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                       .text_bytes = (const unsigned char *)args->line, .length = args->size, .at = at,
                       .character = character);
 }
@@ -142,7 +142,7 @@ EMBED_INLINE int words_double(const RequestsWordsCtx *args)
     while (fits && (*at < args->size) && (args->line[*at] != '"'))
     {
         if ((args->line[*at] == '\\') && (*at + 1u < args->size) &&
-            (cellul.chr(&(CatenaFinitaCfg){.src = "\"\\$`", .cap = CLI_POOL_BYTES, .byte = args->line[*at + 1u]}) !=
+            (cellul.chr(&(CatenaFinitaCfg){.src = "\"\\$`", .cap = POOL_BYTES, .byte = args->line[*at + 1u]}) !=
              NULL) &&
             (args->line[*at + 1u] != '\0'))
         {
@@ -248,11 +248,11 @@ int cli_requests_words(const CliRequestsSizeCtx *args)
                                     : read;
     if (read == -1)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-words.quote-does-not-close"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-words.quote-does-not-close"));
     }
     else if (read == 0)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-curl.curl-command-larger-than"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-curl.curl-command-larger-than"));
     }
     return read == 1;
 }

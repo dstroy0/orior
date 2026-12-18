@@ -16,28 +16,28 @@
 #include "../../../../../ui/gui/src/comments.h"
 #include "../cli/cli_check.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // whether `length` bytes of `text` are `required`
 static int text_is(const char *text, unsigned long long length, const char *required)
 {
-    return (length == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = CLI_POOL_BYTES})) &&
+    return (length == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = POOL_BYTES})) &&
            (memor.cmp(&(MemoriaCfg){.src = text, .other = required, .bytes = length}) == 0);
 }
 
 // whether the zero-ended `text` is `required`
 static int same(const char *text, const char *required)
 {
-    return text_is(text, cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}), required);
+    return text_is(text, cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), required);
 }
 
 // the file `relative` of the tree written with `text`
 static void file_written(const char *relative, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
-                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})),
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})),
               relative);
 }
 
@@ -58,11 +58,11 @@ static int comment_of(const char *id, CliComment *comment)
 // the table begun again from what orior's folder saved
 static void begun_from_saved(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    cli_check(EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder), "orior has a folder");
-    CliStateEntries entries = cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_checks_owner});
+    char folder[PATH_MAX_LEN];
+    cli_check(EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder), "orior has a folder");
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_checks_owner});
     EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = s_root, .entries = &entries);
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
 // the pane's row `row` as its text, the body of a comment or the path of a file
@@ -76,7 +76,7 @@ static int row_text_is(unsigned int row, const char *required)
 // the CLI's half of the check: ids, resolve, the anchors, the save and the delete
 static void table_checked(void)
 {
-    char why_text[CLI_ERR_MSG_MAX_LEN];
+    char why_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
     const unsigned long long before = EMBED_CALL(cli_comments.changes, CliCommentsCfg, .at = 0u);
     EMBED_CALL(cli_comments.begin, CliCommentsCfg, .root = s_root, .entries = NULL);
@@ -138,7 +138,7 @@ static void table_checked(void)
 
 // The pane's half: the rows in their order, the press, the row's text and the pill. The table then holds c1 (a.txt,
 // open), c3 and c4 (b/c.txt, open), and c5 (a.txt, open)
-static void pane_checked(GuiRaster *raster, GuiGlyphs *glyphs, const GuiPalette *palette, const GuiFrame *frame)
+static void pane_checked(Raster *raster, Glyphs *glyphs, const Palette *palette, const WindowFrame *frame)
 {
     const GuiPaneTable *const table = &gui_comments_table;
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "review") == table, "the Review tool has the table");
@@ -160,14 +160,14 @@ static void pane_checked(GuiRaster *raster, GuiGlyphs *glyphs, const GuiPalette 
               "a press on a file's row opens the file");
 
     // the pill: the file's row has a count at its right end, drawn over an opaque ground
-    const GuiColor ground = 0xFF000000u;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = (GuiRect){0, 0, 1440, 920},
+    const Color ground = 0xFF000000u;
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = frame, .raster = raster,
                .glyphs = glyphs, .palette = palette, .title = "Review", .tree = "");
-    const GuiRect file_row =
+    const Rect file_row =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = frame, .pane_read = &pane, .row = 0u);
     // the pill's right end is the pane's padding in from the row's right, and its middle is the row's
     const int pill_x = file_row.x + file_row.width - GUI_PANE_PAD_LEFT - 2;
@@ -180,7 +180,7 @@ static void pane_checked(GuiRaster *raster, GuiGlyphs *glyphs, const GuiPalette 
 // table's room
 static void draft_checked(void)
 {
-    char why_text[CLI_ERR_MSG_MAX_LEN];
+    char why_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
     CliComment comment;
     unsigned long long length = 0ULL;
@@ -189,7 +189,7 @@ static void draft_checked(void)
                   (length == 0ULL) && same(comment.path, "a.txt") && (comment.line == 1u),
               "a draft begins empty on its line");
     cli_check(!EMBED_CALL(cli_comments.draft_keep, CliCommentsCfg, .err_msg = &why) &&
-                  text_is(why_text, why.at, cli_message("review-comments.empty")),
+                  text_is(why_text, why.at, command_line_message("review-comments.empty")),
               "an empty draft is not kept, and the CLI says why");
     EMBED_CALL(cli_comments.draft_type, CliCommentsCfg, .text = "h\xc3\xa9llo", .length = 6ULL);
     for (unsigned int at = 0u; at < 4u; at += 1u)
@@ -245,7 +245,7 @@ static void draft_checked(void)
     why.at = 0ULL;
     cli_check(filled && !added("fill.txt", 0u, "f", "f", &why) &&
                   (EMBED_CALL(cli_comments.count, CliCommentsCfg, .at = 0u) == CLI_COMMENTS_MAX) &&
-                  text_is(why_text, why.at, cli_message("review-comments.no-room")),
+                  text_is(why_text, why.at, command_line_message("review-comments.no-room")),
               "the table takes comments up to its bound, and refuses the next with why");
 }
 
@@ -253,25 +253,25 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     cli_check_folder("comments_tree", s_root);
 
@@ -282,7 +282,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

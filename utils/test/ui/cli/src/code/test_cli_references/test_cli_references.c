@@ -23,9 +23,9 @@ static const char s_area_text[] = "#include \"shape.h\"\nint area(int n)\n{\n   
 static const char s_use_text[] =
     "#include \"shape.h\"\nint total(int n)\n{\n    int w = area(n) + SIDES;\n    return w + area(1);\n}\n";
 
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 
 static VerbaLinea s_err_msg;
 
@@ -42,24 +42,24 @@ static void tree_begun(void)
     cli_unity_folder("build/harness/references_tree", s_tree);
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(s_tree, init, 2u);
-    char src[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "src", .joined = src);
+    char src[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "src", .joined = src);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = src);
     cli_unity_file(s_tree, "src/shape.h", s_shape_text);
     cli_unity_file(s_tree, "src/area.c", s_area_text);
     cli_unity_file(s_tree, "src/use.c", s_use_text);
     const char *const add[2] = {"add", "-A"};
     cli_unity_git(s_tree, add, 2u);
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_tree);
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_tree);
     // the tree's declarations read on the walk's thread, waited for as the window waits for them
-    EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = s_tree);
-    CliWake pause = CLI_WAKE_INIT;
-    const unsigned long long last_ms = cli_clock_milliseconds() + 10000ULL;
-    while (cli_tree_unwalked() && (cli_clock_milliseconds() < last_ms))
+    EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = s_tree);
+    Wake pause = WAKE_INIT;
+    const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
+    while (tree_unwalked() && (clock_milliseconds() < last_ms))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
     }
-    TEST_ASSERT_FALSE_MESSAGE(cli_tree_unwalked(), "the tree is walked");
+    TEST_ASSERT_FALSE_MESSAGE(tree_unwalked(), "the tree is walked");
 }
 
 void setUp(void)
@@ -78,9 +78,9 @@ void tearDown(void)
 // every view closed
 static void views_closed(void)
 {
-    while (cli_view_count() != 0u)
+    while (editor_view_count() != 0u)
     {
-        cli_view_file_close(&(CliViewAtCfg){.at = cli_view_count() - 1u});
+        view_file_close(&(ViewAtCfg){.at = editor_view_count() - 1u});
     }
 }
 
@@ -104,7 +104,7 @@ void test_the_references_of_a_name_are_listed_by_file(void)
     TEST_ASSERT_EQUAL_UINT64(4ULL, row.folder_length);
     CLI_TEST_ASSERT_TEXT("src/", row.path, row.folder_length);
     unsigned long long length = 0ULL;
-    char copied[CLI_ERR_MSG_MAX_LEN];
+    char copied[ERR_MSG_MAX_LEN];
     const char *const report =
         cli_references_report(&(CliReferencesLengthCfg){.length_out = &length, .text_out = copied});
     CLI_TEST_ASSERT_TEXT("4 references to area in 3 files", report, length);
@@ -135,7 +135,7 @@ void test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line(vo
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, found, s_why);
     TEST_ASSERT_EQUAL_UINT(2u, cli_references_rows());
     unsigned long long length = 0ULL;
-    char copied[CLI_ERR_MSG_MAX_LEN];
+    char copied[ERR_MSG_MAX_LEN];
     const char *const report =
         cli_references_report(&(CliReferencesLengthCfg){.length_out = &length, .text_out = copied});
     CLI_TEST_ASSERT_TEXT("1 caller in 1 file", report, length);
@@ -146,7 +146,7 @@ void test_the_callers_of_a_function_are_listed_by_file_with_each_callers_line(vo
     CLI_TEST_ASSERT_TEXT("int total(int n)", row.text, row.text_length);
     CLI_TEST_ASSERT_TEXT("total", row.text + row.match_at, row.match_length);
     // the report gives the name that the callers call
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     (void)cli_references_report(&(CliReferencesLengthCfg){.length_out = &length, .text_out = copied, .name_out = name});
     TEST_ASSERT_EQUAL_STRING("area", name);
 }
@@ -190,7 +190,7 @@ void test_a_place_on_no_name_gives_no_references(void)
                                  .path = "src/use.c", .line = 2u, .col = 0u, .err_msg = &s_err_msg}));
     TEST_ASSERT_EQUAL_UINT(0u, cli_references_rows());
     unsigned long long length = 0ULL;
-    char copied[CLI_ERR_MSG_MAX_LEN];
+    char copied[ERR_MSG_MAX_LEN];
     const char *const report =
         cli_references_report(&(CliReferencesLengthCfg){.length_out = &length, .text_out = copied});
     CLI_TEST_ASSERT_TEXT("No references", report, length);
@@ -199,7 +199,7 @@ void test_a_place_on_no_name_gives_no_references(void)
 void test_a_rename_writes_the_name_in_every_files_view(void)
 {
     views_closed();
-    const int opened = cli_view_file_open(s_tree, "src/use.c", 20u, 80u, NULL, &s_err_msg);
+    const int opened = view_file_open(s_tree, "src/use.c", 20u, 80u, NULL, &s_err_msg);
     (void)mmgr_line_finish(&s_err_msg);
     TEST_ASSERT_TRUE_MESSAGE(opened >= 0, s_why);
     unsigned int files = 0u;
@@ -217,18 +217,18 @@ void test_a_rename_writes_the_name_in_every_files_view(void)
                                   s_why);
     TEST_ASSERT_EQUAL_UINT(3u, files);
     // the save writes the two files with no view and closes them again; use.c stays the view displayed, changed
-    TEST_ASSERT_EQUAL_UINT(1u, cli_view_count());
-    TEST_ASSERT_EQUAL_INT(0, cli_view_displayed());
+    TEST_ASSERT_EQUAL_UINT(1u, editor_view_count());
+    TEST_ASSERT_EQUAL_INT(0, editor_view_displayed());
     TEST_ASSERT_EQUAL_UINT(0u, cli_references_rows());
-    TEST_ASSERT_TRUE(cli_view_file_open(s_tree, "src/area.c", 20u, 80u, NULL, &s_err_msg) >= 0);
-    TEST_ASSERT_TRUE(cli_view_file_open(s_tree, "src/shape.h", 20u, 80u, NULL, &s_err_msg) >= 0);
-    char path[CLI_PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(view_file_open(s_tree, "src/area.c", 20u, 80u, NULL, &s_err_msg) >= 0);
+    TEST_ASSERT_TRUE(view_file_open(s_tree, "src/shape.h", 20u, 80u, NULL, &s_err_msg) >= 0);
+    char path[PATH_MAX_LEN];
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        char key[CLI_NAME_MAX_LEN];
-        TEST_ASSERT_TRUE(cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}) &&
-                         cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path}));
-        const CliViewFrame *const frame = cli_unity_frame(key);
+        char key[NAME_MAX_LEN];
+        TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) &&
+                         view_path_at(&(ViewAtCfg){.at = at, .path_out = path}));
+        const ViewFrame *const frame = cli_unity_frame(key);
         TEST_ASSERT_NOT_NULL(frame);
         const char *const text = frame->bytes;
         int extent_found = 0;

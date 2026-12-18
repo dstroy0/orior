@@ -40,13 +40,13 @@ static int append_given(const CliQryPathCfg *args)
 
 static const CliQryPathNs s_test_append = {.append = append_given};
 
-static int thread_given(const CliThreadCtx *args)
+static int thread_given(const ThreadCtx *args)
 {
-    return !s_thread_refused && cli_thread_start(args);
+    return !s_thread_refused && system_calls_thread_start(args);
 }
 
-static const CliThreadNs s_test_thread = {
-    .thread_start = thread_given, .job_start = cli_thread_job_start, .job_waited = cli_thread_job_waited};
+static const ThreadNs s_test_thread = {
+    .thread_start = thread_given, .job_start = thread_job_start, .job_waited = thread_job_waited};
 
 static int pass_given(PlatformPoolPass *pass)
 {
@@ -62,31 +62,31 @@ static _Thread_local int t_putter;
 
 // a putter's wait for a channel's room: it lets the append that waits go on. A channel's wait for its next item lets
 // none
-static void wait_given(const CliWakeCtx *args)
+static void wait_given(const WakeCtx *args)
 {
     if (t_putter)
     {
         (void)EMBED_ATOMIC_EXCHANGE_32(&s_released, 1u);
     }
-    cli_wake_wait_seen(args);
+    system_calls_wake_wait_seen(args);
 }
 
-static const CliWakeNs s_test_wake = {.wake_all = cli_wake_all,
-                                      .wake_read = cli_wake_read,
+static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
+                                      .wake_read = system_calls_wake_read,
                                       .wake_wait_seen = wait_given,
-                                      .wake_wait_for = cli_wake_wait_for,
-                                      .wake_wait_seen_for = cli_wake_wait_seen_for};
+                                      .wake_wait_for = system_calls_wake_wait_for,
+                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // the source compiled here, with the test's appends, threads, passes and wake
 #define cli_qry_path s_test_append
-#define cli_thread_internal s_test_thread
+#define thread_internal s_test_thread
 #define platform_pool_pass_entered pass_given
-#define cli_wake_internal s_test_wake
+#define wake_internal s_test_wake
 #include "ui/cli/src/runs/qry_queue.c"
 #undef cli_qry_path
-#undef cli_thread_internal
+#undef thread_internal
 #undef platform_pool_pass_entered
-#undef cli_wake_internal
+#undef wake_internal
 
 void setUp(void)
 {

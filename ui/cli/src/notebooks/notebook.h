@@ -26,7 +26,7 @@ typedef struct CliNotebookPathBookCfg CliNotebookPathBookCfg;
 
 // whether a file is a notebook: a .ipynb, or a script whose lines mark cells with `# %%`
 int cli_notebook_is(const CliNotebookPathCfg *args);
-// the notebook at `path` read from `size` bytes of its text: its node, or CLI_JSON_NONE with why given
+// the notebook at `path` read from `size` bytes of its text: its node, or JSON_NONE with why given
 unsigned int cli_notebook_read(const CliNotebookPathCfg *args);
 // the text of the notebook `book`, to write to `path`, into `out`
 void cli_notebook_write(const CliNotebookPathBookCfg *args);
@@ -49,7 +49,7 @@ struct CliNotebookTextCfg
 {
     const char *text;
     unsigned long long size;
-    CliJson *json;
+    Json *json;
     CfgJsonToken *tokens;
     unsigned int tokens_max;
     VerbaLinea *err_msg;
@@ -61,7 +61,7 @@ struct CliNotebookPathCfg
     const char *path;
     const char *text;
     unsigned long long size;
-    CliJson *json;
+    Json *json;
     CfgJsonToken *tokens;
     unsigned int tokens_max;
     VerbaLinea *err_msg;
@@ -69,7 +69,7 @@ struct CliNotebookPathCfg
 
 struct CliNotebookCfg
 {
-    CliJson *json;
+    Json *json;
     unsigned int base;
     unsigned int ours;
     unsigned int theirs;
@@ -78,7 +78,7 @@ struct CliNotebookCfg
 struct CliNotebookPathBookCfg
 {
     const char *path;
-    CliJson *json;
+    Json *json;
     unsigned int book;
     VerbaLinea *out;
 };

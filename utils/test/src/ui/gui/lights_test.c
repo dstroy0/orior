@@ -15,15 +15,15 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    EMBED_CALL(gui_lights_table.display, GuiLightsCfg, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    EMBED_CALL(lights_table.display, LightsCfg, .width = CLI_CHECK_MONITOR_WIDTH,
                .height = CLI_CHECK_MONITOR_HEIGHT);
-    GuiLight lights[GUI_LIGHTS_MAX];
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = LIGHTS_TEST_WIDTH,
+    Light lights[LIGHTS_MAX];
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = LIGHTS_TEST_WIDTH,
                .height = LIGHTS_TEST_HEIGHT, .scale = 100);
     const unsigned int light_count =
-        EMBED_CALL(gui_lights_table.lights, GuiLightsCfg, .lights = lights, .frame = &frame);
+        EMBED_CALL(lights_table.lights, LightsCfg, .lights = lights, .frame = &frame);
     cli_check(light_count == 2u, "the window has a key light and a fill light");
     cli_check((lights[0].x > 0.0) && (lights[0].x < (double)frame.side_menu.width) && (lights[0].y > 0.0) &&
                   (lights[0].y < (double)frame.top_menu.height),
@@ -32,12 +32,12 @@ int program_main(int word_count, char **words)
     cli_check((lights[1].x > (double)CLI_CHECK_MONITOR_WIDTH) && (lights[1].y > (double)CLI_CHECK_MONITOR_HEIGHT),
               "the fill light is beyond the largest monitor's bottom right");
     cli_check((lights[1].z > 0.0) && (lights[1].strength < lights[0].strength), "above the glass, weaker");
-    GuiLight sized[GUI_LIGHTS_MAX];
-    GuiFrame other = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &other, .width = LIGHTS_TEST_NARROW,
+    Light sized[LIGHTS_MAX];
+    WindowFrame other = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &other, .width = LIGHTS_TEST_NARROW,
                .height = LIGHTS_TEST_SHORT, .scale = 100);
     const unsigned int sized_count =
-        EMBED_CALL(gui_lights_table.lights, GuiLightsCfg, .lights = sized, .frame = &other);
+        EMBED_CALL(lights_table.lights, LightsCfg, .lights = sized, .frame = &other);
     int same = sized_count == light_count;
     for (unsigned int at = 0u; same && (at < light_count); at += 1u)
     {

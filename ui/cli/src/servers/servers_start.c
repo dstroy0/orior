@@ -20,114 +20,114 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
-CliServersState g_cli_servers = {0};
+ServersState g_servers = {0};
 
 // The jobs of the servers' table, one at a time, on a claim and job ring of their own. The wake moves as a launch
 // puts its server in its place or gives its place back
-static CliJobRing s_table_jobs = CLI_JOB_RING_INIT(s_table_jobs);
-static CliWake s_placed = CLI_WAKE_INIT;
+static JobRing s_table_jobs = JOB_RING_INIT(s_table_jobs);
+static Wake s_placed = WAKE_INIT;
 
-void cli_servers_table_run(void (*run)(void *context), void *context)
+void servers_table_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_table_jobs, run, context);
+    job_ring_run(&s_table_jobs, run, context);
 }
 
 // the tree and the sink of the servers copied out, as a job of the servers' table
 static void start_tree_job(void *context)
 {
     // Explicit cast reads the context as the copy
-    CliServersTree *const tree = (CliServersTree *)context;
-    memor.cpy(&(MemoriaCfg){.dst = tree->root, .src = g_cli_servers.root, .bytes = CLI_PATH_MAX_LEN});
-    memor.cpy(&(MemoriaCfg){.dst = tree->checked_root, .src = g_cli_servers.checked_root, .bytes = CLI_PATH_MAX_LEN});
-    tree->sink = g_cli_servers.sink;
-    tree->has_sink = g_cli_servers.has_sink;
+    ServersTree *const tree = (ServersTree *)context;
+    memor.cpy(&(MemoriaCfg){.dst = tree->root, .src = g_servers.root, .bytes = PATH_MAX_LEN});
+    memor.cpy(&(MemoriaCfg){.dst = tree->checked_root, .src = g_servers.checked_root, .bytes = PATH_MAX_LEN});
+    tree->sink = g_servers.sink;
+    tree->has_sink = g_servers.has_sink;
 }
 
-void cli_servers_tree_read(CliServersTree *tree)
+void servers_tree_read(ServersTree *tree)
 {
-    cli_servers_table_run(start_tree_job, tree);
+    servers_table_run(start_tree_job, tree);
 }
 
 // the tree checked and the sink of a file that opens written, as a job of the servers' table
 static void start_checked_job(void *context)
 {
     // Explicit cast reads the context as the tree and the sink to write
-    const CliServersTree *const tree = (const CliServersTree *)context;
-    g_cli_servers.sink = tree->sink;
-    g_cli_servers.has_sink = 1;
-    VerbaLinea checked = {g_cli_servers.checked_root, CLI_PATH_MAX_LEN, 0ULL};
+    const ServersTree *const tree = (const ServersTree *)context;
+    g_servers.sink = tree->sink;
+    g_servers.has_sink = 1;
+    VerbaLinea checked = {g_servers.checked_root, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&checked, tree->checked_root);
     (void)mmgr_line_finish(&checked);
 }
 
-void cli_servers_tree_checked(const char *checked_root, const CliServersSink *sink)
+void servers_tree_checked(const char *checked_root, const ServersSink *sink)
 {
     // the checkers named read again as a file opens in another tree
-    CliServersTree before;
-    cli_servers_tree_read(&before);
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = before.checked_root, .other = checked_root, .cap = CLI_POOL_BYTES}))
+    ServersTree before;
+    servers_tree_read(&before);
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = before.checked_root, .other = checked_root, .cap = POOL_BYTES}))
     {
-        cli_servers_checkers_named();
+        servers_checkers_named();
     }
-    CliServersTree tree;
+    ServersTree tree;
     memor.set(&(MemoriaCfg){.dst = &tree, .val = 0, .bytes = sizeof(tree)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = tree.checked_root, .src = checked_root, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = tree.checked_root, .src = checked_root, .cap = PATH_MAX_LEN});
     tree.sink = *sink;
-    cli_servers_table_run(start_checked_job, &tree);
+    servers_table_run(start_checked_job, &tree);
 }
 
 // The compile database that the refresh of clangd compares with, read and written in jobs of a ring of its own
 static CliDatabase s_database;
-static CliJobRing s_database_jobs = CLI_JOB_RING_INIT(s_database_jobs);
+static JobRing s_database_jobs = JOB_RING_INIT(s_database_jobs);
 
 typedef struct
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int object;
     const char *name;
     char *out;
     unsigned long long capacity;
     unsigned int tool_u32;
     unsigned int server;
-    CliServerSpec *spec;
+    ServerSpec *spec;
     const char *tool;
     const char *err_msg;
-    char (*rows)[CLI_PATH_MAX_LEN];
+    char (*rows)[PATH_MAX_LEN];
     unsigned int *row_count;
 } ServersStartCtx;
 
 // The folders of the list `name` of the box at `object`, a map by system, copied into `rows`, their count into
-// `row_count`. 1, or 0 where the list names more than CLI_BOX_MORE
+// `row_count`. 1, or 0 where the list names more than BOX_MORE
 EMBED_INLINE int start_box_list(const ServersStartCtx *args)
 {
-    CliToolchainsPaths folders = {NULL, 0u, 0u};
-    (void)EMBED_CALL(cli_toolchains_json_count.folders_for, CliToolchainsJsonCountCfg, .json = args->json,
-                     .by_system = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    ToolchainsPaths folders = {NULL, 0u, 0u};
+    (void)EMBED_CALL(toolchains_json_count.folders_for, ToolchainsJsonCountCfg, .json = args->json,
+                     .by_system = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                              .json_read = args->json, .object = args->object, .name = args->name),
                      .paths = &folders);
-    const unsigned int retained = (folders.count < CLI_BOX_MORE) ? folders.count : CLI_BOX_MORE;
+    const unsigned int retained = (folders.count < BOX_MORE) ? folders.count : BOX_MORE;
     for (unsigned int at = 0u; at < retained; at += 1u)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = folders.cell,
-                                                                     .offset = (embed_word)at * CLI_PATH_MAX_LEN,
+                                                                     .offset = (embed_word)at * PATH_MAX_LEN,
                                                                      .dst = args->rows[at],
-                                                                     .bytes = CLI_PATH_MAX_LEN});
+                                                                     .bytes = PATH_MAX_LEN});
     }
     *args->row_count = retained;
-    const int whole = folders.count <= CLI_BOX_MORE;
-    cli_toolchains_paths_release(&(CliToolchainsPathsCfg){.paths = &folders});
+    const int whole = folders.count <= BOX_MORE;
+    toolchains_paths_release(&(ToolchainsPathsCfg){.paths = &folders});
     return whole;
 }
 // a string member of a manifest object copied into `out`, sized for `capacity`
 EMBED_INLINE void start_string(const ServersStartCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     unsigned int object = args->object;
     const char *name = args->name;
     unsigned long long size = 0ULL;
     const char *const text =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = object, .name = name),
                    .length_pointer = &size);
     const unsigned long long copied_len = ((text != NULL) && (size < args->capacity)) ? size : 0ULL;
@@ -138,16 +138,16 @@ EMBED_INLINE void start_string(const ServersStartCtx *args)
 // a JSON member of a manifest object written into `out`, sized for `capacity`, empty where it has none
 EMBED_INLINE void start_json(const ServersStartCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     unsigned int object = args->object;
     const char *name = args->name;
     char *out = args->out;
-    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                            .object = object, .name = name);
     VerbaLinea line = {out, args->capacity, 0ULL};
-    if (member != CLI_JSON_NONE)
+    if (member != JSON_NONE)
     {
-        EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = member,
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = member,
                    .out = &line, .indent = 0u, .sorted = 0);
     }
     if (!mmgr_line_ok(&line))
@@ -160,7 +160,7 @@ EMBED_INLINE void start_json(const ServersStartCtx *args)
 // a server's spec read from the manifest's tool at `tool`
 EMBED_INLINE void start_spec(const ServersStartCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     memor.set(&(MemoriaCfg){.dst = args->spec, .val = 0, .bytes = sizeof(*args->spec)});
     EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = args->tool_u32, .name = "id",
                .out = args->spec->tool, .capacity = sizeof(args->spec->tool));
@@ -168,16 +168,16 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
                .out = args->spec->name, .capacity = sizeof(args->spec->name));
     EMBED_CALL(start_string, ServersStartCtx, .json = json, .object = args->server, .name = "program",
                .out = args->spec->program, .capacity = sizeof(args->spec->program));
-    const unsigned int arguments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = args->server, .name = "args");
-    for (unsigned int at = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+    for (unsigned int at = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                       .node = arguments, .type = CFG_JSON_ARRAY)
                                ? json->node[arguments].first
-                               : CLI_JSON_NONE;
-         (at != CLI_JSON_NONE) && (args->spec->args < CLI_SERVERS_ARGS); at = json->node[at].next)
+                               : JSON_NONE;
+         (at != JSON_NONE) && (args->spec->args < SERVERS_ARGS); at = json->node[at].next)
     {
         unsigned long long size = 0ULL;
-        const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                             .json_read = json, .node = at, .length_pointer = &size);
         if ((text != NULL) && (size < sizeof(args->spec->arg[0])))
         {
@@ -186,21 +186,21 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
             args->spec->args += 1u;
         }
     }
-    const unsigned int languages = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int languages = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = args->server, .name = "languages");
     // the call reads a spec only for the tool whose array of languages names the one asked for. Thus the list is an
     // array
-    for (unsigned int at = /* GCOVR_EXCL_BR_WITHOUT_HIT: 1/4 */ EMBED_CALL(cli_json_tree_node_type.json_is,
-                                                                           CliJsonTreeNodeTypeCfg, .json_read = json,
+    for (unsigned int at = /* GCOVR_EXCL_BR_WITHOUT_HIT: 1/4 */ EMBED_CALL(json_tree_node_type.json_is,
+                                                                           JsonTreeNodeTypeCfg, .json_read = json,
                                                                            .node = languages, .type = CFG_JSON_ARRAY)
                                ? json->node[languages].first
-                               : CLI_JSON_NONE;
-         (at != CLI_JSON_NONE) && (args->spec->languages < CLI_SERVERS_LANGUAGES); at = json->node[at].next)
+                               : JSON_NONE;
+         (at != JSON_NONE) && (args->spec->languages < SERVERS_LANGUAGES); at = json->node[at].next)
     {
         unsigned long long size = 0ULL;
-        const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                             .json_read = json, .node = at, .length_pointer = &size);
-        if ((text != NULL) && (size < CLI_NAME_MAX_LEN))
+        if ((text != NULL) && (size < NAME_MAX_LEN))
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = args->spec->language[args->spec->languages], .src = text, .bytes = (embed_word)size});
@@ -208,24 +208,24 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
             args->spec->languages += 1u;
         }
     }
-    const unsigned int ids = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int ids = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                         .object = args->server, .name = "ids");
-    for (unsigned int at = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+    for (unsigned int at = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                       .node = ids, .type = CFG_JSON_OBJECT)
                                ? json->node[ids].first
-                               : CLI_JSON_NONE;
-         (at != CLI_JSON_NONE) && (args->spec->ids < CLI_SERVERS_LANGUAGES); at = json->node[at].next)
+                               : JSON_NONE;
+         (at != JSON_NONE) && (args->spec->ids < SERVERS_LANGUAGES); at = json->node[at].next)
     {
         unsigned long long size = 0ULL;
-        const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                             .json_read = json, .node = at, .length_pointer = &size);
         const char *const key = json->text + json->node[at].key;
-        if ((text != NULL) && (size < CLI_NAME_MAX_LEN) &&
-            (cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}) < sizeof(args->spec->id_extension[0])))
+        if ((text != NULL) && (size < NAME_MAX_LEN) &&
+            (cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}) < sizeof(args->spec->id_extension[0])))
         {
             memor.cpy(&(MemoriaCfg){.dst = args->spec->id_extension[args->spec->ids],
                                     .src = key,
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}) + 1u});
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}) + 1u});
             memor.cpy(
                 &(MemoriaCfg){.dst = args->spec->id_name[args->spec->ids], .src = text, .bytes = (embed_word)size});
             args->spec->id_name[args->spec->ids][size] = '\0';
@@ -242,11 +242,11 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
                .out = args->spec->blocked_args, .capacity = sizeof(args->spec->blocked_args));
     EMBED_CALL(start_json, ServersStartCtx, .json = json, .object = args->server, .name = "trusted",
                .out = args->spec->trusted, .capacity = sizeof(args->spec->trusted));
-    args->spec->slices = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
-                                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    args->spec->slices = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                        .json_read = json, .object = args->server, .name = "slices"),
                                     .type = CFG_JSON_TRUE);
-    const unsigned int box = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int box = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                         .object = args->server, .name = "box");
     const int reads_whole = EMBED_CALL(start_box_list, ServersStartCtx, .json = json, .object = box, .name = "reads",
                                        .rows = args->spec->box_read, .row_count = &args->spec->box_reads);
@@ -259,30 +259,30 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
                .out = args->spec->build_setting, .capacity = sizeof(args->spec->build_setting));
 }
 
-int cli_servers_spec_for(const CliServersLanguageCtx *args)
+int servers_spec_for(const ServersLanguageCtx *args)
 {
-    CliJson manifest_json;
-    const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
+    Json manifest_json;
+    const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = &manifest_json, .nodes_more = 0u, .text_more = 0ULL);
     int found = 0;
-    for (unsigned int tool = (manifest != CLI_JSON_NONE) ? manifest_json.node[manifest].first : CLI_JSON_NONE;
-         !found && (tool != CLI_JSON_NONE); tool = manifest_json.node[tool].next)
+    for (unsigned int tool = (manifest != JSON_NONE) ? manifest_json.node[manifest].first : JSON_NONE;
+         !found && (tool != JSON_NONE); tool = manifest_json.node[tool].next)
     {
-        const unsigned int server = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int server = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                .json_read = &manifest_json, .object = tool, .name = "server");
-        const unsigned int languages = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int languages = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                   .json_read = &manifest_json, .object = server, .name = "languages");
-        for (unsigned int at = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+        for (unsigned int at = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                           .json_read = &manifest_json, .node = languages, .type = CFG_JSON_ARRAY)
                                    ? manifest_json.node[languages].first
-                                   : CLI_JSON_NONE;
-             !found && (at != CLI_JSON_NONE); at = manifest_json.node[at].next)
+                                   : JSON_NONE;
+             !found && (at != JSON_NONE); at = manifest_json.node[at].next)
         {
             unsigned long long size = 0ULL;
-            const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+            const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                 .json_read = &manifest_json, .node = at, .length_pointer = &size);
             found = (text != NULL) &&
-                    (cellul.len(&(CatenaFinitaCfg){.src = args->language, .cap = CLI_POOL_BYTES}) == size) &&
+                    (cellul.len(&(CatenaFinitaCfg){.src = args->language, .cap = POOL_BYTES}) == size) &&
                     (memor.cmp(&(MemoriaCfg){.src = text, .other = args->language, .bytes = (embed_word)size}) == 0);
         }
         if (found)
@@ -292,34 +292,34 @@ int cli_servers_spec_for(const CliServersLanguageCtx *args)
         }
     }
     g_platform_guard->buf_release(manifest_json.node, mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&manifest_json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&manifest_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return found;
 }
 
-void cli_servers_id_get(const CliServersPathLanguageCtx *args)
+void servers_id_get(const ServersPathLanguageCtx *args)
 {
     const char *const dot = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .byte = '.');
+        text_byte.last, TextByteCfg, .text = args->path,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
     const char *const slash = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .byte = '/');
+        text_byte.last, TextByteCfg, .text = args->path,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '/');
     const char *const back = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .byte = '\\');
+        text_byte.last, TextByteCfg, .text = args->path,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '\\');
     const int named = (dot != NULL) && ((slash == NULL) || (dot > slash)) && ((back == NULL) || (dot > back));
     char extension[32] = {0};
     if (named)
     {
-        (void)EMBED_CALL(cli_text_out_capacity.lowered_into, CliTextOutCapacityCfg, .out_capacity = extension,
+        (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = extension,
                          .capacity = sizeof(extension), .text = dot + 1);
     }
-    VerbaLinea line = {args->id_out, CLI_NAME_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->id_out, NAME_MAX_LEN, 0ULL};
     for (unsigned int at = 0u; at < args->spec_read->ids; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){
-                .src = args->spec_read->id_extension[at], .other = extension, .cap = CLI_POOL_BYTES}))
+                .src = args->spec_read->id_extension[at], .other = extension, .cap = POOL_BYTES}))
         {
             mmgr_line_put(&line, args->spec_read->id_name[at]);
             (void)mmgr_line_finish(&line);
@@ -330,32 +330,32 @@ void cli_servers_id_get(const CliServersPathLanguageCtx *args)
     (void)mmgr_line_finish(&line);
 }
 
-static CliLsp *cli_servers_owner_get_run(const CliServersPathLspCtx *args)
+static Lsp *cli_servers_owner_get_run(const ServersPathLspCtx *args)
 {
     const char *path = args->path;
-    CliLsp *found = NULL;
+    Lsp *found = NULL;
     unsigned int at = 0u;
-    while ((found == NULL) && (at < CLI_SERVERS_MAX))
+    while ((found == NULL) && (at < SERVERS_MAX))
     {
-        CliServerRunning *const one = &g_cli_servers.running[at];
-        if (one->used && EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = one->lsp, .path = path))
+        ServerRunning *const one = &g_servers.running[at];
+        if (one->used && EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = one->lsp, .path = path))
         {
             found = one->lsp;
-            EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = found);
+            EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = found);
         }
         at += 1u;
     }
     return found;
 }
 
-// One call of cli_servers_owner_get as a job of the servers_table: its arguments, and its result as the job ends
+// One call of servers_owner_get as a job of the servers_table: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliServersPathLspCtx *args;
-    CliLsp *result;
+    const ServersPathLspCtx *args;
+    Lsp *result;
 } CliServersTableJobServersOwnerGet;
 
-// the job of cli_servers_owner_get, run by the thread that holds the claim of the servers_table
+// the job of servers_owner_get, run by the thread that holds the claim of the servers_table
 static void cli_servers_owner_get_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -363,32 +363,32 @@ static void cli_servers_owner_get_job(void *context)
     call->result = cli_servers_owner_get_run(call->args);
 }
 
-CliLsp *cli_servers_owner_get(const CliServersPathLspCtx *args)
+Lsp *servers_owner_get(const ServersPathLspCtx *args)
 {
     CliServersTableJobServersOwnerGet call = {args, 0};
-    cli_servers_table_run(cli_servers_owner_get_job, &call);
+    servers_table_run(cli_servers_owner_get_job, &call);
     return call.result;
 }
 
-static int cli_servers_slicing_run(const CliServersCtx *args)
+static int cli_servers_slicing_run(const ServersCtx *args)
 {
     int slicing = 0;
-    for (unsigned int at = 0u; at < CLI_SERVERS_MAX; at += 1u)
+    for (unsigned int at = 0u; at < SERVERS_MAX; at += 1u)
     {
-        const CliServerRunning *const one = &g_cli_servers.running[at];
+        const ServerRunning *const one = &g_servers.running[at];
         slicing |= one->used && (one->lsp == args->server_read) && one->spec.slices;
     }
     return slicing;
 }
 
-// One call of cli_servers_slicing as a job of the servers_table: its arguments, and its result as the job ends
+// One call of servers_slicing as a job of the servers_table: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliServersCtx *args;
+    const ServersCtx *args;
     int result;
 } CliServersTableJobServersSlicing;
 
-// the job of cli_servers_slicing, run by the thread that holds the claim of the servers_table
+// the job of servers_slicing, run by the thread that holds the claim of the servers_table
 static void cli_servers_slicing_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -396,48 +396,48 @@ static void cli_servers_slicing_job(void *context)
     call->result = cli_servers_slicing_run(call->args);
 }
 
-int cli_servers_slicing(const CliServersCtx *args)
+int servers_slicing(const ServersCtx *args)
 {
     CliServersTableJobServersSlicing call = {args, 0};
-    cli_servers_table_run(cli_servers_slicing_job, &call);
+    servers_table_run(cli_servers_slicing_job, &call);
     return call.result;
 }
 
 // a file that a server had open, kept for the one started after it
-static void start_reopen_store(const CliEachPathTextLengthCfg *args)
+static void start_reopen_store(const EachPathTextLengthCfg *args)
 {
     const char *text = args->text;
     // Explicit cast reads the context as the files of the start
-    CliKeyed *const reopen = (CliKeyed *)args->context;
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = reopen, .key = args->path,
+    Keyed *const reopen = (Keyed *)args->context;
+    (void)EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = reopen, .key = args->path,
                      .adjacent_value = "", .text = text, .size_value = args->length);
 }
 
-// the place of `tool`'s server, one that runs or one that a launch holds: its place, CLI_SERVERS_MAX where it has
+// the place of `tool`'s server, one that runs or one that a launch holds: its place, SERVERS_MAX where it has
 // none. The call runs in a job of the servers' table
 EMBED_INLINE unsigned int start_running(const ServersStartCtx *args)
 {
-    for (unsigned int at = 0u; at < CLI_SERVERS_MAX; at += 1u)
+    for (unsigned int at = 0u; at < SERVERS_MAX; at += 1u)
     {
-        if ((g_cli_servers.running[at].used || g_cli_servers.running[at].starting) &&
+        if ((g_servers.running[at].used || g_servers.running[at].starting) &&
             (cellul.eq(&(CatenaFinitaCfg){
-                .src = g_cli_servers.running[at].spec.tool, .other = args->tool, .cap = CLI_POOL_BYTES})))
+                .src = g_servers.running[at].spec.tool, .other = args->tool, .cap = POOL_BYTES})))
         {
             return at;
         }
     }
-    return CLI_SERVERS_MAX;
+    return SERVERS_MAX;
 }
 
 // why the toolchain `tool` failed, NULL where it did not. The call runs in a job of the servers' table
 EMBED_INLINE const char *start_fail(const ServersStartCtx *args)
 {
-    for (unsigned int at = 0u; at < g_cli_servers.failed; at += 1u)
+    for (unsigned int at = 0u; at < g_servers.failed; at += 1u)
     {
         if (cellul.eq(
-                &(CatenaFinitaCfg){.src = g_cli_servers.failed_tool[at], .other = args->tool, .cap = CLI_POOL_BYTES}))
+                &(CatenaFinitaCfg){.src = g_servers.failed_tool[at], .other = args->tool, .cap = POOL_BYTES}))
         {
-            return g_cli_servers.failed_msg[at];
+            return g_servers.failed_msg[at];
         }
     }
     return NULL;
@@ -447,21 +447,21 @@ EMBED_INLINE const char *start_fail(const ServersStartCtx *args)
 EMBED_INLINE void start_failure(const ServersStartCtx *args)
 {
     unsigned int at = 0u;
-    while ((at < g_cli_servers.failed) &&
+    while ((at < g_servers.failed) &&
            (!cellul.eq(
-               &(CatenaFinitaCfg){.src = g_cli_servers.failed_tool[at], .other = args->tool, .cap = CLI_POOL_BYTES})))
+               &(CatenaFinitaCfg){.src = g_servers.failed_tool[at], .other = args->tool, .cap = POOL_BYTES})))
     {
         at += 1u;
     }
-    if (at == CLI_SERVERS_FAILED)
+    if (at == SERVERS_FAILED)
     {
         return;
     }
-    g_cli_servers.failed += (at == g_cli_servers.failed) ? 1u : 0u;
-    VerbaLinea line = {g_cli_servers.failed_tool[at], CLI_NAME_MAX_LEN, 0ULL};
+    g_servers.failed += (at == g_servers.failed) ? 1u : 0u;
+    VerbaLinea line = {g_servers.failed_tool[at], NAME_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->tool);
     (void)mmgr_line_finish(&line);
-    VerbaLinea why = {g_cli_servers.failed_msg[at], sizeof(g_cli_servers.failed_msg[at]), 0ULL};
+    VerbaLinea why = {g_servers.failed_msg[at], sizeof(g_servers.failed_msg[at]), 0ULL};
     mmgr_line_put(&why, args->err_msg);
     (void)mmgr_line_finish(&why);
 }
@@ -471,28 +471,28 @@ EMBED_INLINE void start_failure(const ServersStartCtx *args)
 EMBED_INLINE int start_again(const ServersStartCtx *args)
 {
     unsigned int at = 0u;
-    while ((at < g_cli_servers.restarted) &&
+    while ((at < g_servers.restarted) &&
            (!cellul.eq(
-               &(CatenaFinitaCfg){.src = g_cli_servers.restart_tool[at], .other = args->tool, .cap = CLI_POOL_BYTES})))
+               &(CatenaFinitaCfg){.src = g_servers.restart_tool[at], .other = args->tool, .cap = POOL_BYTES})))
     {
         at += 1u;
     }
-    if (at == CLI_SERVERS_FAILED)
+    if (at == SERVERS_FAILED)
     {
         return 1;
     }
-    if (at == g_cli_servers.restarted)
+    if (at == g_servers.restarted)
     {
-        VerbaLinea line = {g_cli_servers.restart_tool[at], CLI_NAME_MAX_LEN, 0ULL};
+        VerbaLinea line = {g_servers.restart_tool[at], NAME_MAX_LEN, 0ULL};
         mmgr_line_put(&line, args->tool);
         (void)mmgr_line_finish(&line);
-        EMBED_CALL(cli_container_restarts.restarts_init, CliContainerRestartsCfg,
-                   .restarts = &g_cli_servers.restarts[at], .max = CLI_SERVERS_RESTARTS,
-                   .within = CLI_SERVERS_RESTARTS_WITHIN);
-        g_cli_servers.restarted += 1u;
+        EMBED_CALL(container_restarts.restarts_init, ContainerRestartsCfg,
+                   .restarts = &g_servers.restarts[at], .max = SERVERS_RESTARTS,
+                   .within = SERVERS_RESTARTS_WITHIN);
+        g_servers.restarted += 1u;
     }
-    return EMBED_CALL(cli_container_restarts_at.restarts_dy, CliContainerRestartsAtCfg,
-                      .restarts = &g_cli_servers.restarts[at], .at = cli_clock_milliseconds());
+    return EMBED_CALL(container_restarts_at.restarts_dy, ContainerRestartsAtCfg,
+                      .restarts = &g_servers.restarts[at], .at = clock_milliseconds());
 }
 
 // what a look at the place of a toolchain's server found
@@ -506,10 +506,10 @@ EMBED_INLINE int start_again(const ServersStartCtx *args)
 // took it out, and whether it may start again
 typedef struct
 {
-    const CliServerSpec *spec;
+    const ServerSpec *spec;
     unsigned int at;
     int state;
-    CliLsp *lsp;
+    Lsp *lsp;
     char failed[1024];
     int clangd;
     int retired;
@@ -518,21 +518,21 @@ typedef struct
 
 // the place of the toolchain's server looked at, as a job of the servers' table. A running server comes back
 // referenced. A place that a launch holds sends the caller to wait. Else a failure comes back, or the look reserves a
-// free place for the caller's launch, CLI_SERVERS_MAX where every place is in use
+// free place for the caller's launch, SERVERS_MAX where every place is in use
 static void start_looked_job(void *context)
 {
     // Explicit cast reads the context as the look
     ServersStartLook *const look = (ServersStartLook *)context;
     const char *const tool = look->spec->tool;
     look->at = EMBED_CALL(start_running, ServersStartCtx, .tool = tool);
-    if (look->at < CLI_SERVERS_MAX)
+    if (look->at < SERVERS_MAX)
     {
-        CliServerRunning *const one = &g_cli_servers.running[look->at];
+        ServerRunning *const one = &g_servers.running[look->at];
         look->state = one->starting ? SERVERS_LOOK_STARTING : SERVERS_LOOK_RUNNING;
         look->lsp = one->starting ? NULL : one->lsp;
         if (look->lsp != NULL)
         {
-            EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = look->lsp);
+            EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = look->lsp);
         }
         return;
     }
@@ -544,9 +544,9 @@ static void start_looked_job(void *context)
         return;
     }
     look->state = SERVERS_LOOK_RESERVED;
-    for (unsigned int at = 0u; (look->at == CLI_SERVERS_MAX) && (at < CLI_SERVERS_MAX); at += 1u)
+    for (unsigned int at = 0u; (look->at == SERVERS_MAX) && (at < SERVERS_MAX); at += 1u)
     {
-        CliServerRunning *const one = &g_cli_servers.running[at];
+        ServerRunning *const one = &g_servers.running[at];
         if (!one->used && !one->starting)
         {
             one->starting = 1;
@@ -564,7 +564,7 @@ static void start_retired_job(void *context)
 {
     // Explicit cast reads the context as the look
     ServersStartLook *const look = (ServersStartLook *)context;
-    CliServerRunning *const one = &g_cli_servers.running[look->at];
+    ServerRunning *const one = &g_servers.running[look->at];
     look->retired = one->used && (one->lsp == look->lsp);
     if (!look->retired)
     {
@@ -576,13 +576,13 @@ static void start_retired_job(void *context)
     one->lsp = NULL;
 }
 
-// A launch that ends: the place it holds and the server, CLI_SERVERS_MAX and NULL where it has none. Then its spec,
+// A launch that ends: the place it holds and the server, SERVERS_MAX and NULL where it has none. Then its spec,
 // and why it failed, NULL where it started
 typedef struct
 {
     unsigned int at;
-    CliLsp *lsp;
-    const CliServerSpec *spec;
+    Lsp *lsp;
+    const ServerSpec *spec;
     const char *failed;
 } ServersStartPlaced;
 
@@ -596,24 +596,24 @@ static void start_placed_job(void *context)
     {
         EMBED_CALL(start_failure, ServersStartCtx, .tool = placed->spec->tool, .err_msg = placed->failed);
     }
-    if (placed->at == CLI_SERVERS_MAX)
+    if (placed->at == SERVERS_MAX)
     {
         return;
     }
-    CliServerRunning *const one = &g_cli_servers.running[placed->at];
+    ServerRunning *const one = &g_servers.running[placed->at];
     one->starting = 0;
     one->used = (placed->lsp != NULL);
     one->lsp = placed->lsp;
     one->waits = 0u;
     one->pending_requests = 0ULL;
-    one->quiet_from = cli_clock_milliseconds();
+    one->quiet_from = clock_milliseconds();
 }
 
 // A start's look at the tree it serves: the tree, and the servers of another tree taken out, with their count
 typedef struct
 {
     const char *root;
-    CliLsp *taken[CLI_SERVERS_MAX];
+    Lsp *taken[SERVERS_MAX];
     unsigned int count;
 } ServersStartRoot;
 
@@ -623,12 +623,12 @@ static void start_rooted_job(void *context)
 {
     // Explicit cast reads the context as the look at the tree
     ServersStartRoot *const rooted = (ServersStartRoot *)context;
-    if (cellul.eq(&(CatenaFinitaCfg){.src = g_cli_servers.root, .other = rooted->root, .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = g_servers.root, .other = rooted->root, .cap = POOL_BYTES}))
     {
         return;
     }
-    rooted->count = cli_servers_running_taken(rooted->taken);
-    VerbaLinea line = {g_cli_servers.root, CLI_PATH_MAX_LEN, 0ULL};
+    rooted->count = servers_running_taken(rooted->taken);
+    VerbaLinea line = {g_servers.root, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, rooted->root);
     (void)mmgr_line_finish(&line);
 }
@@ -649,12 +649,12 @@ static void start_database_job(void *context)
                                      .root = database->root, .database = &s_database);
 }
 
-CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
+Lsp *servers_server(const ServersLanguageCtx *args)
 {
     const char *root = args->root;
-    CliServerSpec *spec = args->spec;
+    ServerSpec *spec = args->spec;
     VerbaLinea *err_msg = args->err_msg;
-    if (!EMBED_CALL(cli_servers_language_internal.spec_for, CliServersLanguageCtx, .language = args->language,
+    if (!EMBED_CALL(servers_language_internal.spec_for, ServersLanguageCtx, .language = args->language,
                     .spec = spec))
     {
         return NULL;
@@ -663,16 +663,16 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
     ServersStartRoot rooted;
     memor.set(&(MemoriaCfg){.dst = &rooted, .val = 0, .bytes = sizeof(rooted)});
     rooted.root = root;
-    cli_servers_table_run(start_rooted_job, &rooted);
+    servers_table_run(start_rooted_job, &rooted);
     for (unsigned int at = 0u; at < rooted.count; at += 1u)
     {
-        EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = rooted.taken[at]);
-        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = rooted.taken[at]);
+        EMBED_CALL(lsp_context.stop, LspContextCfg, .lsp = rooted.taken[at]);
+        EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = rooted.taken[at]);
     }
     // the files that a server had open when it ended or started afresh, for the one that this start launches
-    CliKeyed reopen;
+    Keyed reopen;
     memor.set(&(MemoriaCfg){.dst = &reopen, .val = 0, .bytes = sizeof(reopen)});
-    EMBED_CALL(cli_keyed_name.begin, CliKeyedNameCfg, .keyed_out = &reopen, .name = "files to open again",
+    EMBED_CALL(keyed_name.begin, KeyedNameCfg, .keyed_out = &reopen, .name = "files to open again",
                .entries_max = 256u);
     // the place looked at until the start holds it. The call waits outside any job for a launch of the tool that
     // goes on. It reads the wake before the look, so that no launch that ends between them goes unseen
@@ -680,19 +680,19 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
     look.state = SERVERS_LOOK_STARTING;
     while (look.state != SERVERS_LOOK_RESERVED)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_placed);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_placed);
         memor.set(&(MemoriaCfg){.dst = &look, .val = 0, .bytes = sizeof(look)});
         look.spec = spec;
-        cli_servers_table_run(start_looked_job, &look);
+        servers_table_run(start_looked_job, &look);
         if (look.state == SERVERS_LOOK_STARTING)
         {
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_placed, .seen = seen);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_placed, .seen = seen);
             continue;
         }
         if (look.state == SERVERS_LOOK_FAILED)
         {
             mmgr_line_put(err_msg, look.failed);
-            EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
+            EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
             return NULL;
         }
         if (look.state == SERVERS_LOOK_RESERVED)
@@ -700,39 +700,39 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
             continue;
         }
         // a running server: the look's reference is the caller's where it lives and needs no fresh start
-        CliLsp *const server = look.lsp;
-        const int alive = EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server);
+        Lsp *const server = look.lsp;
+        const int alive = EMBED_CALL(lsp_context.alive, LspContextCfg, .lsp = server);
         ServersStartDatabase database = {root, 0};
-        if (alive && (cellul.eq(&(CatenaFinitaCfg){.src = spec->program, .other = "clangd", .cap = CLI_POOL_BYTES})))
+        if (alive && (cellul.eq(&(CatenaFinitaCfg){.src = spec->program, .other = "clangd", .cap = POOL_BYTES})))
         {
-            cli_job_ring_run(&s_database_jobs, start_database_job, &database);
+            job_ring_run(&s_database_jobs, start_database_job, &database);
         }
         if (alive && !database.refreshed)
         {
-            EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
+            EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
             return server;
         }
         look.clangd = database.refreshed;
-        cli_servers_table_run(start_retired_job, &look);
+        servers_table_run(start_retired_job, &look);
         if (!look.retired)
         {
-            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+            EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
             continue;
         }
         if (!look.again)
         {
-            char why[CLI_LSP_COMPLAINT];
+            char why[LSP_COMPLAINT];
             VerbaLinea complaint = {why, sizeof(why), 0ULL};
-            EMBED_CALL(cli_lsp_path_out.complaint, CliLspPathOutCfg, .lsp = server, .out = &complaint);
-            cli_message_put(&(CliMessageCfg){
+            EMBED_CALL(lsp_path_out.complaint, LspPathOutCfg, .lsp = server, .out = &complaint);
+            command_line_message_put(&(MessageCfg){
                 .id = "servers-start.ended-times-within-s",
                 .out = err_msg,
                 .names = (const char *const[]){"program"},
                 .values = (const char *const[]){spec->program},
                 .count = 1u,
                 .number_names = (const char *const[]){"u", "u2"},
-                .numbers = (const unsigned long long[]){(unsigned long long)(CLI_SERVERS_RESTARTS + 1u),
-                                                        (unsigned long long)(CLI_SERVERS_RESTARTS_WITHIN / 1000u)},
+                .numbers = (const unsigned long long[]){(unsigned long long)(SERVERS_RESTARTS + 1u),
+                                                        (unsigned long long)(SERVERS_RESTARTS_WITHIN / 1000u)},
                 .number_count = 2u});
             if (complaint.at > 0u)
             {
@@ -740,49 +740,49 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
                 mmgr_line_put_n(err_msg, why, complaint.at);
             }
             (void)mmgr_line_finish(err_msg);
-            ServersStartPlaced failure = {CLI_SERVERS_MAX, NULL, spec, err_msg->out};
-            cli_servers_table_run(start_placed_job, &failure);
+            ServersStartPlaced failure = {SERVERS_MAX, NULL, spec, err_msg->out};
+            servers_table_run(start_placed_job, &failure);
             // the look's reference and the place's go back, and the server stays stopped, and its dot shows the failure
-            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
-            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+            EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
+            EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
             EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = spec->tool, .role = CLI_OVERSEER_SERVER,
                        .event = CLI_OVERSEER_FAILED);
-            EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
+            EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
             return NULL;
         }
         // the server's open files kept for the launch. clangd's stop takes the place's reference, and an ended server
         // gives it back here. The look's reference goes back after
-        EMBED_CALL(cli_lsp_context.open_each, CliLspContextCfg, .lsp = server, .each = start_reopen_store,
+        EMBED_CALL(lsp_context.open_each, LspContextCfg, .lsp = server, .each = start_reopen_store,
                    .context = &reopen);
         if (look.clangd)
         {
-            EMBED_CALL(cli_servers_path_lsp_internal.stop_later, CliServersPathLspCtx, .lsp = server);
+            EMBED_CALL(servers_path_lsp_internal.stop_later, ServersPathLspCtx, .lsp = server);
         }
         else
         {
-            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+            EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
         }
-        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+        EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
         look.state = SERVERS_LOOK_RESERVED;
     }
     // the launch, outside any job. Its server goes in the place that the start holds, with the place's reference
-    CliLsp *const server = EMBED_CALL(cli_servers_root_internal.launch, CliServersRootCtx, .root = root,
+    Lsp *const server = EMBED_CALL(servers_root_internal.launch, ServersRootCtx, .root = root,
                                       .spec_read = spec, .sink = args->sink, .err_msg = err_msg);
     if (server == NULL)
     {
         (void)mmgr_line_finish(err_msg);
         ServersStartPlaced failure = {look.at, NULL, spec, err_msg->out};
-        cli_servers_table_run(start_placed_job, &failure);
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_placed);
-        EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
+        servers_table_run(start_placed_job, &failure);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_placed);
+        EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
         return NULL;
     }
     for (unsigned int one = 0u; one < reopen.entries; one += 1u)
     {
-        CliKeyedEntry entry = {0};
+        KeyedEntry entry = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = reopen.page[one / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(one % CLI_KEYED_PAGE) * sizeof(entry),
+            &(CarcerMovableCfg){.cell = reopen.page[one / KEYED_PAGE],
+                                .offset = (embed_word)(one % KEYED_PAGE) * sizeof(entry),
                                 .dst = &entry,
                                 .bytes = sizeof(entry)});
         if (!entry.used)
@@ -790,23 +790,23 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
             continue;
         }
         // the path is the key, read out of the entry's cell; the text goes to the server out of the cell
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         const unsigned long long path_bytes = (entry.key_size < sizeof(path)) ? entry.key_size : (sizeof(path) - 1u);
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = entry.cell, .offset = 0u, .dst = path, .bytes = (embed_word)path_bytes});
         path[path_bytes] = '\0';
-        char id[CLI_NAME_MAX_LEN];
-        EMBED_CALL(cli_servers_path_language_internal.id_get, CliServersPathLanguageCtx, .spec_read = spec,
+        char id[NAME_MAX_LEN];
+        EMBED_CALL(servers_path_language_internal.id_get, ServersPathLanguageCtx, .spec_read = spec,
                    .path = path, .language = args->language, .id_out = id);
         char ignored[256];
         VerbaLinea quiet = {ignored, sizeof(ignored), 0ULL};
-        (void)EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = server, .path = path, .language_id = id,
+        (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = server, .path = path, .language_id = id,
                          .cell = entry.cell, .at = entry.text_at, .length = entry.text_size, .err_msg = &quiet);
     }
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &reopen);
+    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &reopen);
     ServersStartPlaced placed = {look.at, server, spec, NULL};
-    cli_servers_table_run(start_placed_job, &placed);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_placed);
-    EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = server);
+    servers_table_run(start_placed_job, &placed);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_placed);
+    EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = server);
     return server;
 }

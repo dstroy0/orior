@@ -4,7 +4,7 @@
 // binary search over those starts, and over its cell's outputs' starts, finds a row. The rows from the top go into a
 // frame with their texts, runs and sentences. The top moves by a wheel or to a place. Last, the sentences that the rows
 // show, each written into a cell with its size
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/messages/messages.h"
 #include "notebook_cells_internal.h"
 
@@ -29,7 +29,7 @@ typedef struct
 } RowsPart;
 
 // the bytes of a part's lines and the last line they reach, measured off the lines the document gives
-static void rows_part_measured(const CliEachTextLengthCfg *args)
+static void rows_part_measured(const EachTextLengthCfg *args)
 {
     RowsPart *const part = (RowsPart *)args->context;
     unsigned long long breaks = 0ULL;
@@ -375,10 +375,10 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
                                                "notebook-cells-rows.kernel-idle", "notebook-cells-rows.kernel-busy"};
         if ((model->kernel == NULL) || (model->state == CLI_NOTEBOOK_KERNEL_NONE))
         {
-            mmgr_line_put(out, cli_message(s_states[CLI_NOTEBOOK_KERNEL_NONE]));
+            mmgr_line_put(out, command_line_message(s_states[CLI_NOTEBOOK_KERNEL_NONE]));
             break;
         }
-        cli_message_put(&(CliMessageCfg){
+        command_line_message_put(&(MessageCfg){
             .id = s_states[model->state],
             .out = out,
             .names = (const char *const[]){"kernel"},
@@ -410,7 +410,7 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
                 continue;
             }
             mmgr_line_put(&cells_line, listed ? ", " : "");
-            cli_message_put(&(CliMessageCfg){.id = "notebook-cells-rows.cell-number",
+            command_line_message_put(&(MessageCfg){.id = "notebook-cells-rows.cell-number",
                                              .out = &cells_line,
                                              .number_names = (const char *const[]){"number"},
                                              .numbers = (const unsigned long long[]){other + 1ULL},
@@ -429,12 +429,12 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
                            .first_run = gone_cell.first_run, .last_run = gone_cell.last_run, .edited = 0u, .gone = 1))
             {
                 mmgr_line_put(&cells_line, listed ? ", " : "");
-                mmgr_line_put(&cells_line, cli_message("notebook-cells-rows.cell-deleted"));
+                mmgr_line_put(&cells_line, command_line_message("notebook-cells-rows.cell-deleted"));
                 listed = 1;
             }
         }
         (void)mmgr_line_finish(&cells_line);
-        cli_message_put(&(CliMessageCfg){.id = "notebook-cells-rows.out-of-date",
+        command_line_message_put(&(MessageCfg){.id = "notebook-cells-rows.out-of-date",
                                          .out = out,
                                          .names = (const char *const[]){"cells"},
                                          .values = (const char *const[]){cells},
@@ -446,7 +446,7 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         {
             break;
         }
-        cli_message_put(&(CliMessageCfg){.id = "notebook-cells-rows.lines-hidden",
+        command_line_message_put(&(MessageCfg){.id = "notebook-cells-rows.lines-hidden",
                                          .out = out,
                                          .number_names = (const char *const[]){"lines"},
                                          .numbers = (const unsigned long long[]){lines - (2u * CLI_NOTEBOOK_CUT_LINES)},
@@ -458,7 +458,7 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         {
             break;
         }
-        cli_message_put(&(CliMessageCfg){.id = "notebook-cells-rows.show-all-lines",
+        command_line_message_put(&(MessageCfg){.id = "notebook-cells-rows.show-all-lines",
                                          .out = out,
                                          .number_names = (const char *const[]){"lines"},
                                          .numbers = (const unsigned long long[]){(unsigned long long)(lines)},
@@ -466,7 +466,7 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         break;
     }
     case CLI_NOTEBOOK_TEXT_PLACEHOLDER: {
-        mmgr_line_put(out, cli_message("notebook-cells-rows.markdown-placeholder"));
+        mmgr_line_put(out, command_line_message("notebook-cells-rows.markdown-placeholder"));
         break;
     }
     default: {
@@ -581,7 +581,7 @@ int cli_notebook_model_frame_alloc(const CliNotebookCellsFrameCfg *args)
     // the rows, the parts they gather into and the part of each, for this take alone
     const unsigned long long scratch_bytes =
         ((unsigned long long)count * (sizeof(CliNotebookRow) + sizeof(RowsPart) + sizeof(unsigned int))) + 1ULL;
-    unsigned char *const scratch = g_platform_guard->temporary_buf_alloc(scratch_bytes, g_cli_notebook_open_owner);
+    unsigned char *const scratch = g_platform_guard->temporary_buf_alloc(scratch_bytes, g_notebook_open_owner);
     if (scratch == NULL)
     {
         return 0;
@@ -600,10 +600,10 @@ int cli_notebook_model_frame_alloc(const CliNotebookCellsFrameCfg *args)
     unsigned long long bytes = 0ULL;
     for (unsigned int at = 0u; at < parts; at += 1u)
     {
-        char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+        char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
         EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = part[at].cell,
                    .output = part[at].output, .out = key);
-        (void)EMBED_CALL(cli_document_key.lines_each, CliDocumentKeyCfg, .key = key, .first = part[at].first,
+        (void)EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = key, .first = part[at].first,
                          .last = part[at].last, .each = rows_part_measured, .context = &part[at]);
         bytes += part[at].found ? part[at].size : 0ULL;
     }
@@ -611,7 +611,7 @@ int cli_notebook_model_frame_alloc(const CliNotebookCellsFrameCfg *args)
     const unsigned long long head =
         sizeof(CliNotebookFrame) + ((unsigned long long)count * sizeof(CliNotebookFrameRow));
     // the frame is the caller's for one call, released as the caller ends with it
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(head + bytes + 1ULL, g_cli_notebook_open_owner);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(head + bytes + 1ULL, g_notebook_open_owner);
     CliNotebookFrame *const frame = (CliNotebookFrame *)(void *)cell;
     if (frame != NULL)
     {
@@ -634,13 +634,13 @@ int cli_notebook_model_frame_alloc(const CliNotebookCellsFrameCfg *args)
         if ((one != NULL) && one->found)
         {
             const unsigned long long line = one->first + (unsigned long long)(at - one->row);
-            char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+            char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
             EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = one->cell,
                        .output = one->output, .out = key);
             const unsigned long long before = positioned.at;
             if (one->whole || (line <= one->reached))
             {
-                (void)EMBED_CALL(cli_document_key.lines_read, CliDocumentKeyCfg, .key = key,
+                (void)EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = key,
                                  .first = one->whole ? one->first : line, .last = one->whole ? one->reached : line,
                                  .out = &positioned);
             }
@@ -657,17 +657,17 @@ int cli_notebook_model_frame_alloc(const CliNotebookCellsFrameCfg *args)
                    .output = row[at].output, .out = &positioned);
         framed->label_length = positioned.at - framed->label;
     }
-    g_platform_guard->buf_release(scratch, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(scratch, g_notebook_open_owner);
     if (frame == NULL)
     {
         return 0;
     }
     if (model->focused != CLI_NOTEBOOK_NONE)
     {
-        char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+        char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
         EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = model->focused,
                    .output = CLI_NOTEBOOK_NONE, .out = key);
-        frame->view_bytes = cli_view_frame_build(&(CliViewAtCfg){.key = key});
+        frame->view_bytes = view_frame_build(&(ViewAtCfg){.key = key});
     }
     *args->frame_out = frame;
     return 1;
@@ -680,6 +680,6 @@ void cli_notebook_model_frame_release(const CliNotebookCellsFrameCfg *args)
     {
         return;
     }
-    g_platform_guard->buf_release(frame, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(frame, g_notebook_open_owner);
     *args->frame_out = NULL;
 }

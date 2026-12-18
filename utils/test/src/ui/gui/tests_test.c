@@ -15,11 +15,11 @@
 // the file `relative` of the tree at `root` written with `text`, its folder put in place first
 static void file_written(const char *root, const char *relative, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = path);
     // the place past the path's last slash, 0 where it has none
     const unsigned long long past_slash =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = path,
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .set = "/");
     if (past_slash != 0ULL)
     {
@@ -28,15 +28,15 @@ static void file_written(const char *root, const char *relative, const char *tex
         path[past_slash - 1ULL] = '/';
     }
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
-                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})),
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})),
               relative);
 }
 
 // a run's report `json` passed to the pane as the run's thread passes it, then taken as the window's step takes it
 static void reported(const char *json)
 {
-    cli_tests_pane_event(&(CliEachJsonSizeCfg){
-        .context = NULL, .json = json, .size = cellul.len(&(CatenaFinitaCfg){.src = json, .cap = CLI_POOL_BYTES})});
+    cli_tests_pane_event(&(EachJsonSizeCfg){
+        .context = NULL, .json = json, .size = cellul.len(&(CatenaFinitaCfg){.src = json, .cap = POOL_BYTES})});
     cli_check(EMBED_CALL(cli_tests_pane.changed, CliTestsPaneCfg, .at = 0u), "the window takes the report");
 }
 
@@ -44,7 +44,7 @@ static void reported(const char *json)
 static int row_is(unsigned int at, unsigned int type, const char *name, CliTestsRow *row)
 {
     return EMBED_CALL(cli_tests_pane.row, CliTestsPaneCfg, .at = at, .row = row) && (row->type == type) &&
-           (row->name_length == cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES})) &&
+           (row->name_length == cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES})) &&
            (memor.cmp(&(MemoriaCfg){.src = row->name, .other = name, .bytes = row->name_length}) == 0);
 }
 
@@ -52,25 +52,25 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
 
-    static char s_root[CLI_PATH_MAX_LEN];
+    static char s_root[PATH_MAX_LEN];
     cli_check_folder("tests_tree", s_root);
     file_written(s_root, "pkg/c_test.py", "class TestThing:\n    def test_c(self):\n        pass\n");
     file_written(s_root, "tests/test_a.py", "def test_a():\n    pass\n\n\ndef test_b():\n    pass\n");
@@ -147,8 +147,8 @@ int program_main(int word_count, char **words)
 
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame);
     cli_check(rows_top ==
@@ -167,7 +167,7 @@ int program_main(int word_count, char **words)
                          .x = frame.side.x + GUI_TESTS_ACTION_PAD + 4, .y = top_menu_y) &&
                   (pane.action == CLI_TESTS_RUN) && (pane.pointed == GUI_PANE_NONE),
               "the pointer on Run All marks the action and no row");
-    const GuiRect first =
+    const Rect first =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
     unsigned int hit_row = 0u;
     cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
@@ -176,20 +176,20 @@ int program_main(int word_count, char **words)
               "a press on the first row lands on it");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Tests", .tree = "");
-    const GuiRect message =
+    const Rect message =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 4u);
     cli_check(message.y == first.y + (4 * GUI_PANE_ROW), "the message's row is four rows under the first");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
     cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 3u, .open_out = &open) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = open.path, .cap = CLI_POOL_BYTES, .other = "tests/test_a.py", .other_cap = 16u}) &&
+                      .src = open.path, .cap = POOL_BYTES, .other = "tests/test_a.py", .other_cap = 16u}) &&
                   open.placed && (open.place.line == 1ULL),
               "the failed test's row pressed opens its file where it failed");
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 4u, .open_out = &open),
               "a message's row pressed opens nothing");
     cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 7u, .open_out = &open) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = open.path, .cap = CLI_POOL_BYTES, .other = "pkg/c.py", .other_cap = 9u}) &&
+                      .src = open.path, .cap = POOL_BYTES, .other = "pkg/c.py", .other_cap = 9u}) &&
                   (open.place.line == 5ULL),
               "a covered file's row pressed opens it at its first line missed");
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .open_out = &open) &&
@@ -203,7 +203,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

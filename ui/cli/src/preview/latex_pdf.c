@@ -187,7 +187,7 @@ static int pdf_stream(PdfWrite *write, unsigned int number, const unsigned char 
 {
     // the fixed codes take 9 bits at most for each byte, and the zlib stream adds 2 bytes before and 4 after
     const unsigned long long capacity = size + (size / 8ULL) + 64ULL;
-    unsigned char *const packed = g_platform_guard->temporary_buf_alloc(capacity + 6ULL, g_cli_preview_owner);
+    unsigned char *const packed = g_platform_guard->temporary_buf_alloc(capacity + 6ULL, g_preview_owner);
     if (packed == NULL)
     {
         return 0;
@@ -223,7 +223,7 @@ static int pdf_stream(PdfWrite *write, unsigned int number, const unsigned char 
     (void)mmgr_line_put_n(out, (deflated != 0ULL) ? (const char *)packed : (const char *)data,
                           (deflated != 0ULL) ? (deflated + 6ULL) : size);
     mmgr_line_put(out, "\nendstream\nendobj\n");
-    g_platform_guard->buf_release(packed, g_cli_preview_owner);
+    g_platform_guard->buf_release(packed, g_preview_owner);
     return 1;
 }
 
@@ -541,7 +541,7 @@ static int pdf_to_unicode(PdfWrite *write, unsigned int file, unsigned int numbe
         rows += ((marks[glyph] & PDF_CHARACTER) != 0u) ? 1u : 0u;
     }
     PlatformText cmap;
-    platform_text_begun(&cmap, CLI_LATEX_PDF_BYTES, platform_place_g_cli_preview_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&cmap, CLI_LATEX_PDF_BYTES, platform_place_g_preview_owner, PLATFORM_TIER_TEMPORARY);
     if (cmap.cell == NULL)
     {
         return 0;
@@ -681,7 +681,7 @@ static int pdf_font(PdfWrite *write, unsigned int file)
     int put = 1;
     if (size != 0ULL)
     {
-        unsigned char *const cell = g_platform_guard->temporary_buf_alloc(size, g_cli_preview_owner);
+        unsigned char *const cell = g_platform_guard->temporary_buf_alloc(size, g_preview_owner);
         if (cell == NULL)
         {
             return 0;
@@ -689,7 +689,7 @@ static int pdf_font(PdfWrite *write, unsigned int file)
         memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = size});
         (void)pdf_subset(font, marks, cell);
         put = pdf_stream(write, first + 3u, cell, size, size);
-        g_platform_guard->buf_release(cell, g_cli_preview_owner);
+        g_platform_guard->buf_release(cell, g_preview_owner);
     }
     else
     {
@@ -808,7 +808,7 @@ static void pdf_page(PdfWrite *write, unsigned int page, VerbaLinea *content, Ve
 // `text` as a PDF text string in UTF-16, for the document's title
 static void pdf_title(VerbaLinea *out, const char *text)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = PATH_MAX_LEN});
     mmgr_line_put(out, "<feff");
     unsigned long long at = 0ULL;
     while (at < length)
@@ -828,8 +828,8 @@ static int pdf_pages(PdfWrite *write, unsigned int first_page, const char *resou
     VerbaLinea *const out = &write->out.line;
     PlatformText content;
     PlatformText annots;
-    platform_text_begun(&content, CLI_LATEX_PDF_BYTES, platform_place_g_cli_preview_owner, PLATFORM_TIER_TEMPORARY);
-    platform_text_begun(&annots, CLI_LATEX_PDF_BYTES, platform_place_g_cli_preview_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&content, CLI_LATEX_PDF_BYTES, platform_place_g_preview_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&annots, CLI_LATEX_PDF_BYTES, platform_place_g_preview_owner, PLATFORM_TIER_TEMPORARY);
     int put = (content.cell != NULL) && (annots.cell != NULL);
     for (unsigned int page = 0u; put && (page < items->pages); page += 1u)
     {
@@ -893,7 +893,7 @@ static int pdf_document(PdfWrite *write, const char *title)
     const unsigned int first_page = 4u + (5u * fonts);
     const unsigned int objects = first_page - 1u + (2u * items->pages);
     write->offsets = g_platform_guard->temporary_buf_alloc((unsigned long long)objects * sizeof(unsigned long long),
-                                                           g_cli_preview_owner);
+                                                           g_preview_owner);
     if (write->offsets == NULL)
     {
         return 0;
@@ -936,17 +936,17 @@ static int pdf_document(PdfWrite *write, const char *title)
     mmgr_line_put(out, " /Root 1 0 R /Info 3 0 R >>\nstartxref\n");
     mmgr_line_decimal(out, xref, 1u);
     mmgr_line_put(out, "\n%%EOF\n");
-    g_platform_guard->buf_release(write->offsets, g_cli_preview_owner);
+    g_platform_guard->buf_release(write->offsets, g_preview_owner);
     return put;
 }
 
 // why the call fails for want of memory
 static void pdf_refused(VerbaLinea *err_msg)
 {
-    cli_message_put(&(CliMessageCfg){.id = "archive-path.not-enough-memory",
+    command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
                                      .out = err_msg,
                                      .names = (const char *const[]){"what"},
-                                     .values = (const char *const[]){cli_message("menu.file.export-as-pdf")},
+                                     .values = (const char *const[]){command_line_message("menu.file.export-as-pdf")},
                                      .count = 1u});
 }
 
@@ -954,7 +954,7 @@ static void pdf_refused(VerbaLinea *err_msg)
 // once. 1, or 0 with why given
 static int pdf_items_written(const CliLatexPdfCfg *args, const CliPreviewItems *items)
 {
-    PdfWrite *const write = g_platform_guard->temporary_buf_alloc(sizeof(PdfWrite), g_cli_preview_owner);
+    PdfWrite *const write = g_platform_guard->temporary_buf_alloc(sizeof(PdfWrite), g_preview_owner);
     if (write == NULL)
     {
         pdf_refused(args->err_msg);
@@ -970,10 +970,10 @@ static int pdf_items_written(const CliLatexPdfCfg *args, const CliPreviewItems *
         glyphs += (write->files[file].font != NULL) ? write->files[file].font->glyphs : 0u;
     }
     const unsigned long long mark_bytes = ((unsigned long long)glyphs + 1ULL) * sizeof(unsigned int);
-    unsigned int *const marks = g_platform_guard->temporary_buf_alloc(mark_bytes, g_cli_preview_owner);
+    unsigned int *const marks = g_platform_guard->temporary_buf_alloc(mark_bytes, g_preview_owner);
     char *const text =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)items->text_bytes + 1ULL, g_cli_preview_owner);
-    platform_text_begun(&write->out, CLI_LATEX_PDF_BYTES, platform_place_g_cli_preview_owner, PLATFORM_TIER_MOVABLE);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)items->text_bytes + 1ULL, g_preview_owner);
+    platform_text_begun(&write->out, CLI_LATEX_PDF_BYTES, platform_place_g_preview_owner, PLATFORM_TIER_MOVABLE);
     int written = (marks != NULL) && (text != NULL);
     if (written)
     {
@@ -1002,7 +1002,7 @@ static int pdf_items_written(const CliLatexPdfCfg *args, const CliPreviewItems *
     }
     else if (!platform_file_written(args->path, bytes, platform_text_size(&write->out)))
     {
-        cli_message_put(&(CliMessageCfg){.id = "command-line-files.cannot-write",
+        command_line_message_put(&(MessageCfg){.id = "command-line-files.cannot-write",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->path},
@@ -1014,9 +1014,9 @@ static int pdf_items_written(const CliLatexPdfCfg *args, const CliPreviewItems *
         *args->pages_out = items->pages;
     }
     platform_text_ended(&write->out);
-    g_platform_guard->buf_release(text, g_cli_preview_owner);
-    g_platform_guard->buf_release(marks, g_cli_preview_owner);
-    g_platform_guard->buf_release(write, g_cli_preview_owner);
+    g_platform_guard->buf_release(text, g_preview_owner);
+    g_platform_guard->buf_release(marks, g_preview_owner);
+    g_platform_guard->buf_release(write, g_preview_owner);
     return written;
 }
 
@@ -1032,11 +1032,11 @@ int cli_latex_pdf_written(const CliLatexPdfCfg *args)
     const int written = pdf_items_written(args, &items);
     if (items.cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items.cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items.cell, g_preview_owner);
     }
     if (items.text_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items.text_cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items.text_cell, g_preview_owner);
     }
     return written;
 }
@@ -1049,7 +1049,7 @@ typedef struct
 } PdfExported;
 
 // the document's text written as the PDF
-static void pdf_text_each(const CliEachTextLengthCfg *args)
+static void pdf_text_each(const EachTextLengthCfg *args)
 {
     PdfExported *const exported = (PdfExported *)args->context;
     const CliLatexPdfCfg *const call = exported->args;
@@ -1066,10 +1066,10 @@ static void pdf_text_each(const CliEachTextLengthCfg *args)
 int cli_latex_pdf_exported(const CliLatexPdfCfg *args)
 {
     PdfExported exported = {args, 0};
-    if (!EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key, .each = pdf_text_each,
+    if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = pdf_text_each,
                     .context = &exported))
     {
-        cli_message_put(&(CliMessageCfg){.id = "editor.no-file", .out = args->err_msg});
+        command_line_message_put(&(MessageCfg){.id = "editor.no-file", .out = args->err_msg});
         return 0;
     }
     return exported.written;

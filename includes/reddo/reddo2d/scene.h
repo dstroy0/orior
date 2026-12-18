@@ -24,7 +24,7 @@ typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 
 // the sprites of a scene at most, and the images that the compositor holds for it
 #define REDDO2D_SPRITES 4096u
-#define REDDO2D_SCENE_IMAGES GUI_COMPOSITOR_IMAGES
+#define REDDO2D_SCENE_IMAGES COMPOSITOR_IMAGES
 
 // The glyphs of the words that the texts of a game draw, all together at most, and of the texts of one frame. Then the
 // texts of one frame at most. Then the figures of a value: the ten digits, the sign and the point. Then the face of the
@@ -68,8 +68,8 @@ typedef struct
 // A health bar that a frame draws, at the pixels of the window: its back, then its fill and the color of the fill
 typedef struct
 {
-    GuiCompositorRect back;
-    GuiCompositorRect fill;
+    CompositorRect back;
+    CompositorRect fill;
     embed_u32 color;
 } Reddo2dSceneBar;
 
@@ -117,24 +117,24 @@ typedef struct
     unsigned int drawn_scale;
     embed_u64 order[REDDO2D_INSTANCES];
     embed_u64 order_spare[REDDO2D_INSTANCES];
-    GuiCompositorGlyph text_glyphs[REDDO2D_TEXT_GLYPHS];
+    CompositorGlyph text_glyphs[REDDO2D_TEXT_GLYPHS];
     unsigned int text_glyphs_count;
     unsigned int text_first[REDDO2D_EVENTS];
     unsigned int text_count[REDDO2D_EVENTS];
     embed_u32 figure_entry[REDDO2D_TEXT_FIGURES];
     embed_i32 figure_advance[REDDO2D_TEXT_FIGURES];
     embed_i32 text_baseline;
-    unsigned int gui_first;
-    unsigned int gui_end;
+    unsigned int reddo_first;
+    unsigned int reddo_end;
     unsigned int text_scale;
-    GuiCompositorGlyph laid_glyphs[REDDO2D_TEXT_GLYPHS];
+    CompositorGlyph laid_glyphs[REDDO2D_TEXT_GLYPHS];
     unsigned int laid_glyphs_count;
     unsigned int laid_first[REDDO2D_TEXT_RUNS];
     unsigned int laid_count[REDDO2D_TEXT_RUNS];
     unsigned int laid_runs;
     Reddo2dSceneBar laid_bars[REDDO2D_BARS];
     unsigned int laid_bars_count;
-    GuiCompositorRect laid_box;
+    CompositorRect laid_box;
     embed_u32 laid_digest;
 } Reddo2dScene;
 
@@ -186,7 +186,7 @@ struct Reddo2dSceneCfg
     const CellOwner *owner;
     unsigned int *line_out;
     const Reddo2dWorld *world_read;
-    GuiCompositor *compositor;
+    Compositor *compositor;
     embed_u32 surface;
     embed_i32 alpha;
     const FontProgram *program;
@@ -194,9 +194,9 @@ struct Reddo2dSceneCfg
     unsigned int scale;
     embed_i32 left;
     embed_i32 top;
-    GuiRaster *raster;
-    GuiCompositorRect clip;
-    GuiCompositorRect *box_out;
+    Raster *raster;
+    CompositorRect clip;
+    CompositorRect *box_out;
     const Reddo2dAtlasRegion *region;
     unsigned int image;
     Reddo2dSceneFrame *frame_out;

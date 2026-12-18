@@ -6,47 +6,47 @@
 // leaves the old file as it was.
 //
 // Also a file written as pieces in turn, the same way
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "../pool/pool.h"
 
 // the max bytes of the name that a file has beside its place as the call writes it. That is a dot, this process's id, a
 // dot, a count of its own, and `.writing`
-#define CLI_WRITING_MAX_LEN 64u
+#define WRITING_MAX_LEN 64u
 
-int cli_file_begin(const CliPathFileCtx *args)
+int system_calls_file_begin(const PathFileCtx *args)
 {
     static embed_atomic_u64 s_count;
     const unsigned long long count = EMBED_ATOMIC_ADD_64(&s_count, 1ULL) + 1ULL;
-    char adjacent[CLI_WRITING_MAX_LEN];
+    char adjacent[WRITING_MAX_LEN];
     VerbaLinea named = {adjacent, sizeof(adjacent), 0u, NULL, NULL, 0u};
     mmgr_line_ch(&named, '.');
-    mmgr_line_decimal(&named, cli_process_own(), 1u);
+    mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '.');
     mmgr_line_decimal(&named, count, 1u);
     mmgr_line_put(&named, ".writing");
     return (mmgr_line_finish(&named) != 0u) && ksg_writing_begun(args->file, args->path, adjacent);
 }
 
-int cli_file_write_chunk(void *context, const char *bytes, size_t size)
+int file_write_chunk(void *context, const char *bytes, size_t size)
 {
     return ksg_writing_put(context, bytes, size);
 }
 
-int cli_file_end(const CliFileCtx *args)
+int command_line_file_end(const FileCtx *args)
 {
     return ksg_writing_ended(args->file, args->whole);
 }
 
-VerbaLinea cli_file_line(const CliFileStageCtx *args)
+VerbaLinea command_line_file_line(const FileStageCtx *args)
 {
-    const VerbaLinea line = {args->stage, CLI_STAGE_BYTES + 1u, 0u, cli_file_write_chunk, args->file, 0u};
+    const VerbaLinea line = {args->stage, STAGE_BYTES + 1u, 0u, file_write_chunk, args->file, 0u};
     return line;
 }
 
-int cli_file_line_end(const CliLineCtx *args)
+int command_line_file_line_end(const LineCtx *args)
 {
     const int whole = (args->line->at == 0u) || mmgr_line_flush(args->line);
-    return EMBED_CALL(cli_file_internal.file_end, CliFileCtx, .file = args->file,
+    return EMBED_CALL(file_internal.file_end, FileCtx, .file = args->file,
                       .whole = whole && mmgr_line_ok(args->line));
 }
 
@@ -55,46 +55,46 @@ int cli_file_line_end(const CliLineCtx *args)
 // Thus the cell needs no fill
 typedef struct
 {
-    char stage[CLI_STAGE_BYTES + 1u];
-    CliFileWriting file;
-} CliFileWritingScratch;
+    char stage[STAGE_BYTES + 1u];
+    FileWriting file;
+} FileWritingScratch;
 
 typedef struct
 {
-    const CliPathPutCtx *put;
-    const CliPathCountCtx *pieces;
-    CliFileWritingScratch *scratch;
+    const PathPutCtx *put;
+    const PathCountCtx *pieces;
+    FileWritingScratch *scratch;
 } FileWritingCtx;
 
 // the text of the caller's `put` written whole through the cell `scratch`. 1, or 0 where the write failed
 static int file_put_write_with(const FileWritingCtx *args)
 {
-    CliFileWriting *const file = &args->scratch->file;
-    if (!EMBED_CALL(cli_path_file_internal.file_begin, CliPathFileCtx, .file = file, .path = args->put->path))
+    FileWriting *const file = &args->scratch->file;
+    if (!EMBED_CALL(path_file_internal.file_begin, PathFileCtx, .file = file, .path = args->put->path))
     {
         return 0;
     }
     VerbaLinea line =
-        EMBED_CALL(cli_file_stage_internal.file_line, CliFileStageCtx, .file = file, .stage = args->scratch->stage);
+        EMBED_CALL(file_stage_internal.file_line, FileStageCtx, .file = file, .stage = args->scratch->stage);
     if (!args->put->put(&line, args->put->context))
     {
-        (void)EMBED_CALL(cli_file_internal.file_end, CliFileCtx, .file = file, .whole = 0);
+        (void)EMBED_CALL(file_internal.file_end, FileCtx, .file = file, .whole = 0);
         return 0;
     }
-    return EMBED_CALL(cli_line_internal.file_line_end, CliLineCtx, .file = file, .line = &line);
+    return EMBED_CALL(line_internal.file_line_end, LineCtx, .file = file, .line = &line);
 }
 
-int cli_file_put_write(const CliPathPutCtx *args)
+int command_line_file_put_write(const PathPutCtx *args)
 {
-    CliFileWritingScratch *const scratch =
-        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_cli_command_line_owner);
+    FileWritingScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
     // where the cells cannot meet the call, the write fails and changes no file
     if (scratch == NULL)
     {
         return 0;
     }
     const int written = EMBED_CALL(file_put_write_with, FileWritingCtx, .put = args, .scratch = scratch);
-    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_command_line_owner);
     return written;
 }
 
@@ -102,13 +102,13 @@ int cli_file_put_write(const CliPathPutCtx *args)
 static int file_pieces_write_with(const FileWritingCtx *args)
 {
     static const char s_zeros[4096] = {0};
-    CliFileWriting *const file = &args->scratch->file;
-    if (!EMBED_CALL(cli_path_file_internal.file_begin, CliPathFileCtx, .file = file, .path = args->pieces->path))
+    FileWriting *const file = &args->scratch->file;
+    if (!EMBED_CALL(path_file_internal.file_begin, PathFileCtx, .file = file, .path = args->pieces->path))
     {
         return 0;
     }
     VerbaLinea line =
-        EMBED_CALL(cli_file_stage_internal.file_line, CliFileStageCtx, .file = file, .stage = args->scratch->stage);
+        EMBED_CALL(file_stage_internal.file_line, FileStageCtx, .file = file, .stage = args->scratch->stage);
     for (unsigned int at = 0u; at < args->pieces->count; at += 1u)
     {
         if (args->pieces->pieces[at].bytes != NULL)
@@ -123,19 +123,19 @@ static int file_pieces_write_with(const FileWritingCtx *args)
             left -= piece;
         }
     }
-    return EMBED_CALL(cli_line_internal.file_line_end, CliLineCtx, .file = file, .line = &line);
+    return EMBED_CALL(line_internal.file_line_end, LineCtx, .file = file, .line = &line);
 }
 
-int cli_file_pieces_write(const CliPathCountCtx *args)
+int system_calls_file_pieces_write(const PathCountCtx *args)
 {
-    CliFileWritingScratch *const scratch =
-        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_cli_command_line_owner);
+    FileWritingScratch *const scratch =
+        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
     // where the cells cannot meet the call, the write fails and changes no file
     if (scratch == NULL)
     {
         return 0;
     }
     const int written = EMBED_CALL(file_pieces_write_with, FileWritingCtx, .pieces = args, .scratch = scratch);
-    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_command_line_owner);
     return written;
 }

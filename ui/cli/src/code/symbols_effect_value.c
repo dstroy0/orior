@@ -106,7 +106,7 @@ EMBED_INLINE CliEffectToken *cli_effect_tokens_get(const SymbolsEffectValueCtx *
 {
     const CliEffect *effect = args->effect;
     CliEffectToken *const tokens = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)(args->count + 1u) * sizeof(CliEffectToken), g_cli_code_owner);
+        (unsigned long long)(args->count + 1u) * sizeof(CliEffectToken), g_code_owner);
     for (unsigned int at = 0u; (tokens != NULL) && (at < args->count); at += 1u)
     {
         const CliEffectValueLeaf *const leaf = &effect->value_leaf[args->first + at];
@@ -213,8 +213,8 @@ EMBED_INLINE unsigned int cli_effect_parameter(const SymbolsEffectValueCtx *args
                                   .at_value = args->macro->params);
     for (unsigned int at = 0u; at < args->macro->param_count; at += 1u)
     {
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
-        if ((length == args->token->length) && EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = name,
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
+        if ((length == args->token->length) && EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = name,
                                                           .other_pointer = args->token->text, .size = length))
         {
             return at;
@@ -250,11 +250,11 @@ EMBED_INLINE long long cli_effect_call(const SymbolsEffectValueCtx *args)
     const unsigned long long position_bytes = (unsigned long long)capacity * sizeof(unsigned int);
     char *const cell = (value != NULL)
                            ? g_platform_guard->temporary_buf_alloc(
-                                 token_bytes + position_bytes + CLI_EFFECT_JOINED_CAPACITY, g_cli_code_owner)
+                                 token_bytes + position_bytes + CLI_EFFECT_JOINED_CAPACITY, g_code_owner)
                            : NULL;
     if (cell == NULL)
     {
-        g_platform_guard->buf_release(value, g_cli_code_owner);
+        g_platform_guard->buf_release(value, g_code_owner);
         return 0LL;
     }
     CliEffectCalled called = {(CliEffectToken *)(void *)cell,
@@ -332,8 +332,8 @@ EMBED_INLINE long long cli_effect_call(const SymbolsEffectValueCtx *args)
                                             : EMBED_CALL(cli_symbols_effect_internal.effect_value, CliSymbolsEffectCtx,
                                                          .effect = effect, .token = called.token, .count = called.count,
                                                          .through = args->read_state->through + 1u);
-    g_platform_guard->buf_release(cell, g_cli_code_owner);
-    g_platform_guard->buf_release(value, g_cli_code_owner);
+    g_platform_guard->buf_release(cell, g_code_owner);
+    g_platform_guard->buf_release(value, g_code_owner);
     return result;
 }
 
@@ -346,7 +346,7 @@ EMBED_INLINE long long cli_effect_by_name(const SymbolsEffectValueCtx *args)
     CliEffect *const effect = args->read_state->effect;
     const unsigned int macro = EMBED_CALL(cli_symbols_name_internal.effect_macro, CliSymbolsNameCtx,
                                           .effect_read = effect, .name = token->text, .length = token->length);
-    if ((macro == CLI_JSON_NONE) || (args->read_state->through >= CLI_EFFECT_THROUGH))
+    if ((macro == JSON_NONE) || (args->read_state->through >= CLI_EFFECT_THROUGH))
     {
         return 0LL;
     }
@@ -365,7 +365,7 @@ EMBED_INLINE long long cli_effect_by_name(const SymbolsEffectValueCtx *args)
             ? EMBED_CALL(cli_symbols_effect_internal.effect_value, CliSymbolsEffectCtx, .effect = effect,
                          .token = value, .count = effect->macro[macro].count, .through = args->read_state->through + 1u)
             : 0LL;
-    g_platform_guard->buf_release(value, g_cli_code_owner);
+    g_platform_guard->buf_release(value, g_code_owner);
     return result;
 }
 
@@ -427,7 +427,7 @@ static long long cli_effect_unary(const SymbolsEffectValueCtx *args)
                                     : 0u;
         return (name != NULL) && (EMBED_CALL(cli_symbols_name_internal.effect_macro, CliSymbolsNameCtx,
                                              .effect_read = args->read_state->effect, .name = name->text,
-                                             .length = name->length) != CLI_JSON_NONE);
+                                             .length = name->length) != JSON_NONE);
     }
     if ((token->is & CLI_LEAF_NUMBER) != 0u)
     {

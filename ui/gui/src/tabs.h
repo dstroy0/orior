@@ -51,13 +51,13 @@ typedef struct GuiTabsCfg GuiTabsCfg;
 const char *gui_tab_name(const GuiTabsCfg *args);
 
 // The rectangle of the tab `at` in the frame's tabs row, of no width where its group folds
-GuiRect gui_tab_rect(const GuiTabsGlyphsCfg *args);
+Rect gui_tab_rect(const GuiTabsGlyphsCfg *args);
 
 // The rectangle of the close mark of the tab `at`
-GuiRect gui_tab_close_rect(const GuiTabsGlyphsCfg *args);
+Rect gui_tab_close_rect(const GuiTabsGlyphsCfg *args);
 
 // The rectangle of the label before the tab `at`, of no width where the tab is not its group's first
-GuiRect gui_tab_group_rect(const GuiTabsGlyphsCfg *args);
+Rect gui_tab_group_rect(const GuiTabsGlyphsCfg *args);
 
 // The width of the strip of all tabs from the row's left edge, with the strip at its start, in pixels. It does not read
 // `at`
@@ -75,8 +75,8 @@ int gui_tabs_hit(const GuiTabsGlyphsFrameCountCfg *args);
 unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args);
 struct GuiTabsGlyphsFrameCountCfg
 {
-    GuiGlyphs *glyphs;
-    const GuiFrame *frame;
+    Glyphs *glyphs;
+    const WindowFrame *frame;
     int x;
     int y;
     unsigned int *at_pointer;
@@ -86,18 +86,18 @@ struct GuiTabsGlyphsFrameCountCfg
 
 struct GuiTabsGlyphsFrameCfg
 {
-    GuiGlyphs *glyphs;
-    const GuiFrame *frame;
-    GuiRaster *raster;
-    const GuiPalette *palette;
-    GuiButtons *buttons;
+    Glyphs *glyphs;
+    const WindowFrame *frame;
+    Raster *raster;
+    const Palette *palette;
+    Buttons *buttons;
     unsigned long long time_ms;
 };
 
 struct GuiTabsGlyphsCfg
 {
-    GuiGlyphs *glyphs;
-    const GuiFrame *frame;
+    Glyphs *glyphs;
+    const WindowFrame *frame;
     unsigned int at;
 };
 
@@ -118,10 +118,10 @@ EMBED_TABLE_STORAGE GuiTabsNs gui_tabs EMBED_UNUSED = {
 
 typedef struct
 {
-    GuiRect (*tab_rect)(const GuiTabsGlyphsCfg *args);
-    GuiRect (*tab_close_rect)(const GuiTabsGlyphsCfg *args);
+    Rect (*tab_rect)(const GuiTabsGlyphsCfg *args);
+    Rect (*tab_close_rect)(const GuiTabsGlyphsCfg *args);
     int (*whole)(const GuiTabsGlyphsCfg *args);
-    GuiRect (*group_rect)(const GuiTabsGlyphsCfg *args);
+    Rect (*group_rect)(const GuiTabsGlyphsCfg *args);
 } GuiTabsGlyphsNs;
 EMBED_TABLE_LAYOUT(GuiTabsGlyphsNs, tab_rect, tab_close_rect, whole, group_rect);
 EMBED_TABLE_STORAGE GuiTabsGlyphsNs gui_tabs_glyphs EMBED_UNUSED = {

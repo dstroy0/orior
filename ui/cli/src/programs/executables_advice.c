@@ -11,13 +11,13 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "../../../../includes/executables/executables_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
     QuerySink sink;
     const char *text;
-    const CliRunLines *lines;
+    const RunLines *lines;
     const char *mark;
     const char *id;
     char *script;
@@ -26,133 +26,133 @@ typedef struct
 // a line printed through `sink`
 EMBED_INLINE void cli_print(const ExecutablesAdviceCtx *args)
 {
-    EMBED_CALL(args->sink.print, CliEachLineSizeCfg, .context = args->sink.context, .line = args->text,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(args->sink.print, EachLineSizeCfg, .context = args->sink.context, .line = args->text,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
 }
 
 // whether a line of the build contains `mark`
 EMBED_INLINE int cli_has(const ExecutablesAdviceCtx *args)
 {
-    const CliRunLines *lines = args->lines;
+    const RunLines *lines = args->lines;
     const unsigned int count =
-        EMBED_CALL(cli_runner_lines_index.lines_count, CliRunnerLinesIndexCfg, .lines_read = lines);
+        EMBED_CALL(runner_lines_index.lines_count, RunnerLinesIndexCfg, .lines_read = lines);
     const unsigned long long longest =
-        EMBED_CALL(cli_runner_lines_index.lines_longest, CliRunnerLinesIndexCfg, .lines_read = lines);
+        EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = lines);
     // each line read out of the run's rings into one temporary cell sized for the longest
     char *const read =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_cli_executables_owner) : NULL;
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : NULL;
     int found = 0;
     for (unsigned int at = 0u; !found && (read != NULL) && (at < count); at += 1u)
     {
-        (void)EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg, .lines_read = lines, .index = at,
+        (void)EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines, .index = at,
                          .out = read, .capacity = longest + 1ULL);
         found = cellul.find(&(CatenaFinitaCfg){
-                    .src = read, .cap = CLI_POOL_BYTES, .other = args->mark, .other_cap = CLI_POOL_BYTES}) != NULL;
+                    .src = read, .cap = POOL_BYTES, .other = args->mark, .other_cap = POOL_BYTES}) != NULL;
     }
-    g_platform_guard->buf_release(read, g_cli_executables_owner);
+    g_platform_guard->buf_release(read, g_executables_owner);
     return found;
 }
 
-// the script of an executable's job id into `script`, sized for CLI_PATH_MAX_LEN, and its name: NULL where the id
+// the script of an executable's job id into `script`, sized for PATH_MAX_LEN, and its name: NULL where the id
 // is no executable's job's
 EMBED_INLINE const char *cli_id_parts(const ExecutablesAdviceCtx *args)
 {
     const char *const colon =
-        EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->id,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES}), .byte = ':');
-    if ((!cellul.starts(&(CatenaFinitaCfg){.src = args->id, .other = "executable/", .cap = CLI_POOL_BYTES})) ||
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->id,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES}), .byte = ':');
+    if ((!cellul.starts(&(CatenaFinitaCfg){.src = args->id, .other = "executable/", .cap = POOL_BYTES})) ||
         (colon == NULL) || (colon < (args->id + 11)))
     {
         return NULL;
     }
-    VerbaLinea line = {args->script, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->script, PATH_MAX_LEN, 0ULL};
     mmgr_line_put_n(&line, args->id + 11, (unsigned long long)(colon - (args->id + 11)));
     mmgr_line_finish(&line);
     return colon + 1;
 }
 
-void cli_executables_advice(const CliExecutablesRootCfg *args)
+void executables_advice(const ExecutablesRootCfg *args)
 {
-    const CliRunLines *lines = args->lines;
-    char script[CLI_PATH_MAX_LEN];
+    const RunLines *lines = args->lines;
+    char script[PATH_MAX_LEN];
     if (EMBED_CALL(cli_id_parts, ExecutablesAdviceCtx, .id = args->id, .script = script) == NULL)
     {
         return;
     }
     const char *const base =
-        (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = script,
-                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = script, .cap = CLI_POOL_BYTES}),
+        (EMBED_CALL(text_byte.last, TextByteCfg, .text = script,
+                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = script, .cap = POOL_BYTES}),
                     .byte = '/') != NULL)
-            ? (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = script,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = script, .cap = CLI_POOL_BYTES}),
+            ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = script,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = script, .cap = POOL_BYTES}),
                           .byte = '/') +
                1)
             : script;
     const unsigned int type =
-        EMBED_CALL(cli_executables_name_out_folder_internal.type_get, CliExecutablesNameOutFolderCtx, .name = base);
-    char print_buf[CLI_PATH_MAX_LEN * 2u];
-    if ((type == CLI_TYPE_DOTNET) && (EMBED_CALL(cli_has, ExecutablesAdviceCtx, .lines = lines, .mark = "NU1100") ||
+        EMBED_CALL(executables_name_out_folder_internal.type_get, ExecutablesNameOutFolderCtx, .name = base);
+    char print_buf[PATH_MAX_LEN * 2u];
+    if ((type == TYPE_DOTNET) && (EMBED_CALL(cli_has, ExecutablesAdviceCtx, .lines = lines, .mark = "NU1100") ||
                                       EMBED_CALL(cli_has, ExecutablesAdviceCtx, .lines = lines, .mark = "NU1101")))
     {
         const char *const arguments[5] = {"nuget", "list", "source", "--format", "short"};
-        CliRunResult *const run_result = cli_run_result_alloc();
-        char why[CLI_PATH_MAX_LEN];
+        RunResult *const run_result = run_result_alloc();
+        char why[PATH_MAX_LEN];
         VerbaLinea failed = {why, sizeof(why), 0ULL};
         const int list_entries =
-            EMBED_CALL(cli_executables_name_internal.output, CliExecutablesNameCtx, .tool = "dotnet", .name = "dotnet",
+            EMBED_CALL(executables_name_internal.output, ExecutablesNameCtx, .tool = "dotnet", .name = "dotnet",
                        .request = arguments, .count = 5u, .folder = NULL, .run_result = run_result, .err_msg = &failed);
         const char *from = run_result->out;
         unsigned long long length = run_result->out_size;
-        EMBED_CALL(cli_executables_text_length_internal.scan_trim, CliExecutablesTextLengthCtx, .text_pointer = &from,
+        EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &from,
                    .length_pointer = &length);
         if (list_entries &&
             ((length == 0ULL) || (cellul.find(&(CatenaFinitaCfg){.src = run_result->out,
-                                                                 .cap = CLI_POOL_BYTES,
+                                                                 .cap = POOL_BYTES,
                                                                  .other = "No sources found",
-                                                                 .other_cap = CLI_POOL_BYTES}) != NULL)))
+                                                                 .other_cap = POOL_BYTES}) != NULL)))
         {
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink,
-                       .text = cli_message("executables-advice.nuget-no-source"));
+                       .text = command_line_message("executables-advice.nuget-no-source"));
         }
-        EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+        EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     }
-    if (type == CLI_TYPE_CARGO)
+    if (type == TYPE_CARGO)
     {
         // the target that lacks Rust's standard library, as the line that reports so names it
         const char *target = NULL;
         unsigned long long target_length = 0ULL;
         const unsigned int count =
-            EMBED_CALL(cli_runner_lines_index.lines_count, CliRunnerLinesIndexCfg, .lines_read = lines);
+            EMBED_CALL(runner_lines_index.lines_count, RunnerLinesIndexCfg, .lines_read = lines);
         const unsigned long long longest =
-            EMBED_CALL(cli_runner_lines_index.lines_longest, CliRunnerLinesIndexCfg, .lines_read = lines);
+            EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = lines);
         // each line read out of the run's rings into one temporary cell sized for the longest. The cell holds the
         // target's name until the call prints it
         char *const read =
-            (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_cli_executables_owner) : NULL;
+            (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : NULL;
         for (unsigned int at = 0u; (target == NULL) && (read != NULL) && (at < count); at += 1u)
         {
-            (void)EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg, .lines_read = lines,
+            (void)EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines,
                              .index = at, .out = read, .capacity = longest + 1ULL);
             const char *const line = read;
             const char *const opened = cellul.find(
-                &(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES, .other = "the `", .other_cap = CLI_POOL_BYTES});
+                &(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES, .other = "the `", .other_cap = POOL_BYTES});
             if ((opened == NULL) || (cellul.find(&(CatenaFinitaCfg){.src = line,
-                                                                    .cap = CLI_POOL_BYTES,
+                                                                    .cap = POOL_BYTES,
                                                                     .other = "target may not be installed",
-                                                                    .other_cap = CLI_POOL_BYTES}) == NULL))
+                                                                    .other_cap = POOL_BYTES}) == NULL))
             {
                 continue;
             }
             target = opened + 5;
             const char *const closed =
-                cellul.chr(&(CatenaFinitaCfg){.src = target, .cap = CLI_POOL_BYTES, .byte = '`'});
+                cellul.chr(&(CatenaFinitaCfg){.src = target, .cap = POOL_BYTES, .byte = '`'});
             target_length = (closed != NULL) ? (unsigned long long)(closed - target)
-                                             : cellul.len(&(CatenaFinitaCfg){.src = target, .cap = CLI_POOL_BYTES});
+                                             : cellul.len(&(CatenaFinitaCfg){.src = target, .cap = POOL_BYTES});
         }
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
         if (target != NULL)
         {
-            cli_message_put(&(CliMessageCfg){.id = "executables-advice.rust-target-missing",
+            command_line_message_put(&(MessageCfg){.id = "executables-advice.rust-target-missing",
                                              .out = &line,
                                              .names = (const char *const[]){"target"},
                                              .values = (const char *const[]){target},
@@ -167,26 +167,26 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
                  EMBED_CALL(cli_has, ExecutablesAdviceCtx, .lines = lines, .mark = "linking with `"))
         {
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink,
-                       .text = cli_message("executables-advice.cross-linker"));
+                       .text = command_line_message("executables-advice.cross-linker"));
         }
-        g_platform_guard->buf_release(read, g_cli_executables_owner);
+        g_platform_guard->buf_release(read, g_executables_owner);
     }
-    if ((type == CLI_TYPE_PYINSTALLER) &&
+    if ((type == TYPE_PYINSTALLER) &&
         EMBED_CALL(cli_has, ExecutablesAdviceCtx, .lines = lines, .mark = "No module named PyInstaller"))
     {
-        char python[CLI_PATH_MAX_LEN];
-        char why[CLI_NAME_MAX_LEN];
+        char python[PATH_MAX_LEN];
+        char why[NAME_MAX_LEN];
         VerbaLinea failed = {why, sizeof(why), 0ULL};
-        if (!EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "python", .name = "python",
+        if (!EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "python", .name = "python",
                         .path = python, .err_msg = &failed))
         {
             memor.cpy(
                 &(MemoriaCfg){.dst = python,
                               .src = "python",
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = "python", .cap = CLI_POOL_BYTES}) + 1u});
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = "python", .cap = POOL_BYTES}) + 1u});
         }
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = "executables-advice.pyinstaller-missing",
+        command_line_message_put(&(MessageCfg){.id = "executables-advice.pyinstaller-missing",
                                          .out = &line,
                                          .names = (const char *const[]){"python"},
                                          .values = (const char *const[]){python},
@@ -196,31 +196,31 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
     }
 }
 
-char *cli_pyinstaller_warn(const CliExecutablesSpecCtx *args)
+char *executables_pyinstaller_warn(const ExecutablesSpecCtx *args)
 {
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->spec,
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->spec,
                     .out = args->folder_out))
     {
         memor.cpy(&(MemoriaCfg){.dst = args->folder_out,
                                 .src = ".",
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = POOL_BYTES}) + 1u});
     }
     const char *base;
-    if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->spec,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = CLI_POOL_BYTES}),
+    if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->spec,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = POOL_BYTES}),
                    .byte = '/') != NULL)
     {
-        base = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->spec,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = CLI_POOL_BYTES}),
+        base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->spec,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = POOL_BYTES}),
                           .byte = '/') +
                1;
     }
-    else if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->spec,
-                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = CLI_POOL_BYTES}),
+    else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->spec,
+                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = POOL_BYTES}),
                         .byte = '\\') != NULL)
     {
-        base = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->spec,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = CLI_POOL_BYTES}),
+        base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->spec,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->spec, .cap = POOL_BYTES}),
                           .byte = '\\') +
                1;
     }
@@ -231,17 +231,17 @@ char *cli_pyinstaller_warn(const CliExecutablesSpecCtx *args)
     const char *dot = NULL;
     const unsigned long long dot_end =
         (base[0] != '\0')
-            ? EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = base + 1,
-                         .at = cellul.len(&(CatenaFinitaCfg){.src = base + 1, .cap = CLI_POOL_BYTES}), .set = ".")
+            ? EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = base + 1,
+                         .at = cellul.len(&(CatenaFinitaCfg){.src = base + 1, .cap = POOL_BYTES}), .set = ".")
             : 0ULL;
     dot = (dot_end != 0ULL) ? (base + dot_end) : NULL;
-    char stem[CLI_NAME_MAX_LEN];
+    char stem[NAME_MAX_LEN];
     VerbaLinea stemmed = {stem, sizeof(stem), 0ULL};
     mmgr_line_put_n(&stemmed, base,
                     (dot != NULL) ? (unsigned long long)(dot - base)
-                                  : cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES}));
+                                  : cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}));
     mmgr_line_finish(&stemmed);
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, args->folder_out);
     mmgr_line_put(&line, "/build/");
@@ -250,11 +250,11 @@ char *cli_pyinstaller_warn(const CliExecutablesSpecCtx *args)
     mmgr_line_put(&line, stem);
     mmgr_line_put(&line, ".txt");
     return (mmgr_line_finish(&line) != 0ULL)
-               ? EMBED_CALL(cli_executables_walk_internal.text_alloc, CliExecutablesWalkCtx, .path = path)
+               ? EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = path)
                : NULL;
 }
 
-void cli_pyinstaller_missing(const CliExecutablesTextEachCtx *args)
+void executables_pyinstaller_missing(const ExecutablesTextEachCtx *args)
 {
     const char *text = args->text;
     static const char s_head[] = "missing module named ";
@@ -262,8 +262,8 @@ void cli_pyinstaller_missing(const CliExecutablesTextEachCtx *args)
     for (const char *line = text; line[0] != '\0';)
     {
         const char *stop = line;
-        stop += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = stop, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = CLI_POOL_BYTES}), .set = "\n");
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = stop, .at = 0ULL,
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = POOL_BYTES}), .set = "\n");
         const char *const end = ((stop > line) && (stop[-1] == '\r')) ? (stop - 1) : stop;
         const unsigned long long length = (unsigned long long)(end - line);
         if ((length > (sizeof(s_head) - 1u)) &&
@@ -280,19 +280,19 @@ void cli_pyinstaller_missing(const CliExecutablesTextEachCtx *args)
             {
                 const char *module = rest;
                 unsigned long long module_length = (unsigned long long)(by - rest);
-                EMBED_CALL(cli_executables_text_length_internal.scan_trim, CliExecutablesTextLengthCtx,
+                EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx,
                            .text_pointer = &module, .length_pointer = &module_length);
                 {
                     const unsigned long long lead =
-                        EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = module,
+                        EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = module,
                                    .at = 0ULL, .size = module_length, .set = "'");
                     module += lead;
                     module_length -= lead;
                 }
-                module_length = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = module,
+                module_length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = module,
                                            .at = module_length, .set = "'");
                 const char *const importers = by + sizeof(s_by) - 1u;
-                EMBED_CALL(args->each_callback, CliEachModuleImportersCfg, .context = args->context, .module = module,
+                EMBED_CALL(args->each_callback, EachModuleImportersCfg, .context = args->context, .module = module,
                            .module_length = module_length, .importers = importers,
                            .importers_length = (unsigned long long)(end - importers));
             }
@@ -311,7 +311,7 @@ typedef struct
     int found;
 } CliUnfound;
 
-static void cli_unfound_each(const CliEachModuleImportersCfg *args)
+static void cli_unfound_each(const EachModuleImportersCfg *args)
 {
     CliUnfound *const unfound = (CliUnfound *)args->context;
     unfound->found =
@@ -330,23 +330,23 @@ typedef struct
     const char *folder;
     const char *module;
     unsigned long long length;
-    char best[CLI_NAME_MAX_LEN];
+    char best[NAME_MAX_LEN];
 } CliFullest;
 
-static void cli_fullest_each(const CliEachNameIsFolderCfg *args)
+static void cli_fullest_each(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     CliFullest *const fullest = (CliFullest *)args->context;
-    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
-    char path[CLI_PATH_MAX_LEN];
+    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
+    char path[PATH_MAX_LEN];
     if (args->is_folder || (name_length < 3ULL) ||
-        (!cellul.eq(&(CatenaFinitaCfg){.src = name + name_length - 3ULL, .other = ".py", .cap = CLI_POOL_BYTES})) ||
-        !EMBED_CALL(cli_executables_name_out_folder_internal.join, CliExecutablesNameOutFolderCtx,
+        (!cellul.eq(&(CatenaFinitaCfg){.src = name + name_length - 3ULL, .other = ".py", .cap = POOL_BYTES})) ||
+        !EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx,
                     .folder = fullest->folder, .name = name, .out = path))
     {
         return;
     }
-    char *const text = EMBED_CALL(cli_executables_walk_internal.text_alloc, CliExecutablesWalkCtx, .path = path);
+    char *const text = EMBED_CALL(executables_walk_internal.text_alloc, ExecutablesWalkCtx, .path = path);
     if (text == NULL)
     {
         return;
@@ -355,15 +355,15 @@ static void cli_fullest_each(const CliEachNameIsFolderCfg *args)
     for (unsigned int quote = 0u; quote < 2u; quote += 1u)
     {
         // the pieces between each opening quote and the one that closes it
-        const char *at = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES, .byte = s_quotes[quote]});
+        const char *at = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .byte = s_quotes[quote]});
         while (at != NULL)
         {
             const char *const piece = at + 1;
             const char *const end =
-                cellul.chr(&(CatenaFinitaCfg){.src = piece, .cap = CLI_POOL_BYTES, .byte = s_quotes[quote]});
+                cellul.chr(&(CatenaFinitaCfg){.src = piece, .cap = POOL_BYTES, .byte = s_quotes[quote]});
             const unsigned long long length = (end != NULL)
                                                   ? (unsigned long long)(end - piece)
-                                                  : cellul.len(&(CatenaFinitaCfg){.src = piece, .cap = CLI_POOL_BYTES});
+                                                  : cellul.len(&(CatenaFinitaCfg){.src = piece, .cap = POOL_BYTES});
             int named = 1;
             unsigned long long character = 0ULL;
             while (named && (character < length))
@@ -380,38 +380,38 @@ static void cli_fullest_each(const CliEachNameIsFolderCfg *args)
                 (memor.cmp(&(MemoriaCfg){.src = piece, .other = fullest->module, .bytes = fullest->length}) == 0) &&
                 ((length == fullest->length) || (piece[fullest->length] == '.'));
             if (named && starts &&
-                (length > cellul.len(&(CatenaFinitaCfg){.src = fullest->best, .cap = CLI_POOL_BYTES})))
+                (length > cellul.len(&(CatenaFinitaCfg){.src = fullest->best, .cap = POOL_BYTES})))
             {
                 VerbaLinea line = {fullest->best, sizeof(fullest->best), 0ULL};
                 mmgr_line_put_n(&line, piece, length);
                 mmgr_line_finish(&line);
             }
             at = (end != NULL)
-                     ? cellul.chr(&(CatenaFinitaCfg){.src = end + 1, .cap = CLI_POOL_BYTES, .byte = s_quotes[quote]})
+                     ? cellul.chr(&(CatenaFinitaCfg){.src = end + 1, .cap = POOL_BYTES, .byte = s_quotes[quote]})
                      : NULL;
         }
     }
-    g_platform_guard->buf_release(text, g_cli_executables_owner);
+    g_platform_guard->buf_release(text, g_executables_owner);
 }
 
-// What one call of cli_executables_run_result_advice works in, a cell of the temporary tier that the call takes and
+// What one call of executables_run_result_advice works in, a cell of the temporary tier that the call takes and
 // gives back
 typedef struct
 {
     CliFullest fullest;
 } CliExecutablesRunResultAdviceCell;
 
-// cli_executables_run_result_advice, working in `cell`
-static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *args,
+// executables_run_result_advice, working in `cell`
+static void cli_executables_run_result_advice_with(const ExecutablesRootCfg *args,
                                                    CliExecutablesRunResultAdviceCell *cell)
 {
-    const CliRunLines *lines = args->lines;
-    char print_buf[CLI_PATH_MAX_LEN * 2u];
-    const char *const reason = cli_executables_host.unstarted(args);
+    const RunLines *lines = args->lines;
+    char print_buf[PATH_MAX_LEN * 2u];
+    const char *const reason = executables_host.unstarted(args);
     if (reason != NULL)
     {
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = "executables-advice.program-not-started",
+        command_line_message_put(&(MessageCfg){.id = "executables-advice.program-not-started",
                                          .out = &line,
                                          .names = (const char *const[]){"reason"},
                                          .values = (const char *const[]){reason},
@@ -419,74 +419,74 @@ static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *
         mmgr_line_finish(&line);
         EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink, .text = print_buf);
     }
-    char spec[CLI_PATH_MAX_LEN];
+    char spec[PATH_MAX_LEN];
     const unsigned long long spec_length =
         (EMBED_CALL(cli_id_parts, ExecutablesAdviceCtx, .id = args->id, .script = spec) != NULL)
-            ? cellul.len(&(CatenaFinitaCfg){.src = spec, .cap = CLI_POOL_BYTES})
+            ? cellul.len(&(CatenaFinitaCfg){.src = spec, .cap = POOL_BYTES})
             : 0ULL;
     if ((spec_length < 5ULL) ||
-        (!cellul.eq(&(CatenaFinitaCfg){.src = spec + spec_length - 5ULL, .other = ".spec", .cap = CLI_POOL_BYTES})))
+        (!cellul.eq(&(CatenaFinitaCfg){.src = spec + spec_length - 5ULL, .other = ".spec", .cap = POOL_BYTES})))
     {
         return;
     }
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_executables_name_out_folder_internal.join, CliExecutablesNameOutFolderCtx, .folder = args->root,
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = args->root,
                .name = spec, .out = path);
-    char *const warned = EMBED_CALL(cli_executables_spec_internal.pyinstaller_warn, CliExecutablesSpecCtx, .spec = path,
+    char *const warned = EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = path,
                                     .folder_out = folder);
     const char *const warn = (warned != NULL) ? warned : "";
     const unsigned int count =
-        EMBED_CALL(cli_runner_lines_index.lines_count, CliRunnerLinesIndexCfg, .lines_read = lines);
+        EMBED_CALL(runner_lines_index.lines_count, RunnerLinesIndexCfg, .lines_read = lines);
     const unsigned long long longest =
-        EMBED_CALL(cli_runner_lines_index.lines_longest, CliRunnerLinesIndexCfg, .lines_read = lines);
+        EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = lines);
     // each line read out of the run's rings into one temporary cell sized for the longest
     char *const read =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_cli_executables_owner) : NULL;
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_executables_owner) : NULL;
     for (unsigned int at = 0u; (read != NULL) && (at < count); at += 1u)
     {
-        (void)EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg, .lines_read = lines, .index = at,
+        (void)EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines, .index = at,
                          .out = read, .capacity = longest + 1ULL);
         const char *const rest = cellul.find(&(CatenaFinitaCfg){
-            .src = read, .cap = CLI_POOL_BYTES, .other = "No module named ", .other_cap = CLI_POOL_BYTES});
+            .src = read, .cap = POOL_BYTES, .other = "No module named ", .other_cap = POOL_BYTES});
         if (rest == NULL)
         {
             continue;
         }
         const char *module = rest + 16;
-        unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = module, .cap = CLI_POOL_BYTES});
-        EMBED_CALL(cli_executables_text_length_internal.scan_trim, CliExecutablesTextLengthCtx, .text_pointer = &module,
+        unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = module, .cap = POOL_BYTES});
+        EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &module,
                    .length_pointer = &length);
         {
-            const unsigned long long lead = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+            const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                        .text = module, .at = 0ULL, .size = length, .set = "'");
             module += lead;
             length -= lead;
         }
-        length = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = module, .at = length,
+        length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = module, .at = length,
                             .set = "'");
         {
-            const unsigned long long lead = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+            const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                        .text = module, .at = 0ULL, .size = length, .set = "\"");
             module += lead;
             length -= lead;
         }
-        length = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = module, .at = length,
+        length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = module, .at = length,
                             .set = "\"");
         if (length == 0ULL)
         {
             continue;
         }
         unsigned long long top = 0ULL;
-        top = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = module, .at = top,
+        top = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = module, .at = top,
                          .size = length, .set = ".");
         CliUnfound unfound = {module, length, module, top, 0};
-        EMBED_CALL(cli_executables_text_each_internal.pyinstaller_missing, CliExecutablesTextEachCtx, .text = warn,
+        EMBED_CALL(executables_text_each_internal.pyinstaller_missing, ExecutablesTextEachCtx, .text = warn,
                    .each_callback = cli_unfound_each, .context = &unfound);
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
         if (unfound.found)
         {
-            cli_message_put(&(CliMessageCfg){.id = "executables-advice.module-missing",
+            command_line_message_put(&(MessageCfg){.id = "executables-advice.module-missing",
                                              .out = &line,
                                              .names = (const char *const[]){"module"},
                                              .values = (const char *const[]){module},
@@ -503,7 +503,7 @@ static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *
             mmgr_line_finish(&best);
             EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
                        .each = cli_fullest_each, .context_bytess = &cell->fullest);
-            cli_message_put(&(CliMessageCfg){.id = "executables-advice.module-frozen-program-imports",
+            command_line_message_put(&(MessageCfg){.id = "executables-advice.module-frozen-program-imports",
                                              .out = &line,
                                              .names = (const char *const[]){"best", "spec"},
                                              .values = (const char *const[]){cell->fullest.best, spec},
@@ -512,14 +512,14 @@ static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *
         mmgr_line_finish(&line);
         EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink, .text = print_buf);
     }
-    g_platform_guard->buf_release(read, g_cli_executables_owner);
-    g_platform_guard->buf_release(warned, g_cli_executables_owner);
+    g_platform_guard->buf_release(read, g_executables_owner);
+    g_platform_guard->buf_release(warned, g_executables_owner);
 }
 
-void cli_executables_run_result_advice(const CliExecutablesRootCfg *args)
+void executables_run_result_advice(const ExecutablesRootCfg *args)
 {
     CliExecutablesRunResultAdviceCell *const cell =
-        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_executables_owner);
+        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_executables_owner);
     if (cell == NULL)
     {
         return;
@@ -527,5 +527,5 @@ void cli_executables_run_result_advice(const CliExecutablesRootCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_executables_run_result_advice_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_executables_owner);
+    g_platform_guard->buf_release(cell, g_executables_owner);
 }

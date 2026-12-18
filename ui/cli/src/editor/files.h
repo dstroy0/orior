@@ -66,7 +66,7 @@ typedef struct
 // back before it returns. Returns 1, or 0 with why given, and nothing goes to `each`.
 //
 // The entry `index` of `listed` read into `entry_out`, its name into `name_out` and its path into `path_out`, each
-// CLI_PATH_MAX_LEN bytes. The entry's name and path point at those buffers. Returns 1, or 0 past the entries
+// PATH_MAX_LEN bytes. The entry's name and path point at those buffers. Returns 1, or 0 past the entries
 typedef struct
 {
     const char *root;
@@ -169,15 +169,15 @@ int cli_files_explorer_changed(void);
 // `capacity`. Then a text's characters as a match reads them, as they are and in lower case. Last, the match of
 // characters read already, `required` in a text's `displayed` and `lower`, `count` characters each. `latest`, sized
 // for CLI_FUZZY_CHARACTERS, is for the match's own use (files_fuzzy.c)
-int cli_files_fuzzy(const CliFilesQueryCfg *args);
-unsigned int cli_files_want(const CliFilesQueryLettersCfg *args);
-unsigned int cli_files_characters(const CliFilesTextCfg *args);
-int cli_files_fuzzy_matches(const CliFilesCountCfg *args);
+int cli_files_fuzzy(const FilesQueryCfg *args);
+unsigned int cli_files_want(const FilesQueryLettersCfg *args);
+unsigned int cli_files_characters(const FilesTextCfg *args);
+int cli_files_fuzzy_matches(const FilesCountCfg *args);
 
 // The tree listed behind the window for the quick open, where it has no listing yet. Then whether it has no listing
 // yet (files_ranked.c)
-void cli_files_read_behind(const CliFilesRootPathsCfg *args);
-int cli_files_unread(const CliFilesRootPathsCfg *args);
+void cli_files_read_behind(const FilesRootPathsCfg *args);
+int cli_files_unread(const FilesRootPathsCfg *args);
 
 // the max files a ranked find answers
 #define CLI_FILES_RANKED_MAX 200u
@@ -223,13 +223,13 @@ typedef struct
 // with `context`, and the module gives the cell back before it returns. Returns 1, or 0 where the cells cannot meet
 // the answer and nothing goes to `each`.
 //
-// The row at `index` of `ranked` read into `row_out`, its path into `path_out`, CLI_PATH_MAX_LEN bytes. Its places go
+// The row at `index` of `ranked` read into `row_out`, its path into `path_out`, PATH_MAX_LEN bytes. Its places go
 // into `hits_out`, at max `hits_max` of them, and `row_out`'s `hit_count` tells how many. Returns 1, or 0 past the
 // rows
 #define CLI_FILES_RANKED_EXACT 100000.0
 #define CLI_FILES_RANKED_LATELY 6.0
-int cli_files_ranked_find(const CliFilesRootRowsCfg *args);
-int cli_files_ranked_at(const CliFilesRankedAtCfg *args);
+int cli_files_ranked_find(const FilesRootRowsCfg *args);
+int cli_files_ranked_at(const FilesRankedAtCfg *args);
 // How a search reads its query: case as given or not, whole words only or not, and a regular expression or the text.
 // Last, whether the query is a pattern of code with placeholders, as code/shape.h reads one. A pattern matches each
 // file in the file's own language, and it takes the place of the regular expression
@@ -260,7 +260,7 @@ typedef struct
 //
 // Last, every listed file whose path contains each word of the query, case aside, at max 500 of them. The list leaves
 // out the files the explorer's patterns hide, and goes out as a JSON array of paths (files_search.c, files_find.c)
-int cli_files_search(const CliFilesRootOutErrMsgCfg *args);
+int cli_files_search(const FilesRootOutErrMsgCfg *args);
 
 // What opening a file left: nothing, with why given; its text stored whole; its text paged; or a file that is not text,
 // nothing stored. Last, nothing yet: in the remote mode the far imp sends the text, and an open again after it comes
@@ -284,24 +284,24 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args);
 // already stays as it is. Then `length` bytes of `text` written beside the file and moved over it. A failed write
 // leaves it as it was, and a file within an archive goes back into it. Each returns 1, or 0 with why given
 // (files_write.c)
-int cli_files_create_file(const CliFilesRootErrMsgTextCfg *args);
-int cli_files_create_folder(const CliFilesRootOutDirCfg *args);
-int cli_files_write(const CliFilesRootErrMsgTextCfg *args);
+int cli_files_create_file(const FilesRootErrMsgTextCfg *args);
+int cli_files_create_folder(const FilesRootOutDirCfg *args);
+int cli_files_write(const FilesRootErrMsgTextCfg *args);
 // The tree's way to write a file, which every writer of one takes. The text goes beside the file at `path`, as
-// `.name.saving` in its folder, the path into `adjacent`, sized for CLI_PATH_MAX_LEN. Once whole, it moves over the
+// `.name.saving` in its folder, the path into `adjacent`, sized for PATH_MAX_LEN. Once whole, it moves over the
 // file. Where the move fails, the file stays as it was and the text beside goes. `file` names the file in what the
 // call gives. Each returns 1, or 0 with why given (files_write.c)
-int cli_files_saving_adjacent(const CliFilesPathErrMsgCfg *args);
-int cli_files_save(const CliFilesPathCfg *args);
+int cli_files_saving_adjacent(const FilesPathErrMsgCfg *args);
+int cli_files_save(const FilesPathCfg *args);
 
 // what a report says as a file comes in: the tree's path of it, the bytes copied and its size
-typedef void (*CliProgressFn)(const CliProgressCfg *args);
+typedef void (*CliProgressFn)(const ProgressCfg *args);
 
 // a call made of the tree's side on another machine: its name and its JSON arguments, the answer into `out`: 1, or 0
 // with why given
-typedef int (*CliCall)(const CliCallCfg *args);
+typedef int (*Call)(const CallCfg *args);
 
-struct CliFilesContextCfg
+struct FilesContextCfg
 {
     void *context;
     unsigned int count;
@@ -310,11 +310,11 @@ struct CliFilesContextCfg
     const char *into;
     const char *const *from;
     CliProgressFn progress;
-    CliCall call;
+    Call call;
     void *call_context;
 };
 
-struct CliFilesCountCfg
+struct FilesCountCfg
 {
     unsigned int count;
     double *score;
@@ -327,7 +327,7 @@ struct CliFilesCountCfg
     unsigned int *hit_count;
 };
 
-struct CliFilesRootCfg
+struct FilesRootCfg
 {
     const char *root;
     void *context;
@@ -339,7 +339,7 @@ struct CliFilesRootCfg
     CliProgressFn progress;
 };
 
-struct CliFilesCountOutCfg
+struct FilesCountOutCfg
 {
     unsigned int count;
     VerbaLinea *out;
@@ -351,7 +351,7 @@ struct CliFilesCountOutCfg
     const char *const *files_characters;
 };
 
-struct CliFilesRootCountCfg
+struct FilesRootCountCfg
 {
     const char *root;
     unsigned int count;
@@ -362,7 +362,7 @@ struct CliFilesRootCountCfg
     int moving;
 };
 
-struct CliFilesRootRowsCfg
+struct FilesRootRowsCfg
 {
     const char *root;
     const char *query;
@@ -374,7 +374,7 @@ struct CliFilesRootRowsCfg
     void *context;
 };
 
-struct CliFilesRankedAtCfg
+struct FilesRankedAtCfg
 {
     const CliFilesRanked *ranked;
     unsigned int index;
@@ -384,7 +384,7 @@ struct CliFilesRankedAtCfg
     unsigned int hits_max;
 };
 
-struct CliFilesQueryCfg
+struct FilesQueryCfg
 {
     const char *query;
     const char *text;
@@ -395,7 +395,7 @@ struct CliFilesQueryCfg
     const CellOwner *owner;
 };
 
-struct CliFilesRootOutErrMsgCfg
+struct FilesRootOutErrMsgCfg
 {
     const char *root;
     VerbaLinea *out;
@@ -408,7 +408,7 @@ struct CliFilesRootOutErrMsgCfg
     int located;
 };
 
-struct CliFilesRootErrMsgTextCfg
+struct FilesRootErrMsgTextCfg
 {
     const char *root;
     VerbaLinea *err_msg;
@@ -417,7 +417,7 @@ struct CliFilesRootErrMsgTextCfg
     unsigned long long length;
 };
 
-struct CliFilesTextCfg
+struct FilesTextCfg
 {
     const char *text;
     unsigned int capacity;
@@ -425,7 +425,7 @@ struct CliFilesTextCfg
     unsigned int *lower;
 };
 
-struct CliFilesPathCfg
+struct FilesPathCfg
 {
     const char *path;
     VerbaLinea *err_msg;
@@ -433,7 +433,7 @@ struct CliFilesPathCfg
     const char *adjacent_read;
 };
 
-struct CliFilesPathErrMsgCfg
+struct FilesPathErrMsgCfg
 {
     const char *path;
     VerbaLinea *err_msg;
@@ -441,7 +441,7 @@ struct CliFilesPathErrMsgCfg
     char *adjacent;
 };
 
-struct CliFilesQueryLettersCfg
+struct FilesQueryLettersCfg
 {
     const char *query;
     unsigned int *characters;
@@ -450,27 +450,27 @@ struct CliFilesQueryLettersCfg
 
 typedef struct
 {
-    int (*each)(const CliFilesRootPathsCfg *args);
-    void (*ignored_read)(const CliFilesRootPathsCfg *args);
-    int (*types_each)(const CliFilesRootPathsCfg *args);
-    void (*warm)(const CliFilesRootPathsCfg *args);
-    void (*read_behind)(const CliFilesRootPathsCfg *args);
-    int (*unread)(const CliFilesRootPathsCfg *args);
+    int (*each)(const FilesRootPathsCfg *args);
+    void (*ignored_read)(const FilesRootPathsCfg *args);
+    int (*types_each)(const FilesRootPathsCfg *args);
+    void (*warm)(const FilesRootPathsCfg *args);
+    void (*read_behind)(const FilesRootPathsCfg *args);
+    int (*unread)(const FilesRootPathsCfg *args);
 } CliFilesRootPathsNs;
 EMBED_TABLE_LAYOUT(CliFilesRootPathsNs, each, ignored_read, types_each, warm, read_behind, unread);
 EMBED_TABLE_STORAGE CliFilesRootPathsNs cli_files_root_paths EMBED_UNUSED = {
-    .each = cli_files_each,
-    .ignored_read = cli_files_ignored_read,
-    .types_each = cli_files_types_each,
-    .warm = cli_files_warm,
+    .each = files_each,
+    .ignored_read = files_ignored_read,
+    .types_each = files_types_each,
+    .warm = files_warm,
     .read_behind = cli_files_read_behind,
     .unread = cli_files_unread,
 };
 
 typedef struct
 {
-    int (*ranked_find)(const CliFilesRootRowsCfg *args);
-    int (*ranked_at)(const CliFilesRankedAtCfg *args);
+    int (*ranked_find)(const FilesRootRowsCfg *args);
+    int (*ranked_at)(const FilesRankedAtCfg *args);
 } CliFilesRootRowsNs;
 EMBED_TABLE_LAYOUT(CliFilesRootRowsNs, ranked_find, ranked_at);
 EMBED_TABLE_STORAGE CliFilesRootRowsNs cli_files_root_rows EMBED_UNUSED = {
@@ -480,69 +480,69 @@ EMBED_TABLE_STORAGE CliFilesRootRowsNs cli_files_root_rows EMBED_UNUSED = {
 
 typedef struct
 {
-    const char *(*at)(const CliFilesViewCfg *args);
-    int (*contains)(const CliFilesViewCfg *args);
+    const char *(*at)(const FilesViewCfg *args);
+    int (*contains)(const FilesViewCfg *args);
 } CliFilesViewReadNs;
 EMBED_TABLE_LAYOUT(CliFilesViewReadNs, at, contains);
 EMBED_TABLE_STORAGE CliFilesViewReadNs cli_files_view_read EMBED_UNUSED = {
-    .at = cli_files_view_at,
-    .contains = cli_files_view_contains,
+    .at = files_view_at,
+    .contains = files_view_contains,
 };
 
 typedef struct
 {
-    const char *(*at)(const CliFilesCfg *args);
+    const char *(*at)(const FilesCfg *args);
 } CliFilesNs;
 EMBED_TABLE_LAYOUT(CliFilesNs, at);
 EMBED_TABLE_STORAGE CliFilesNs cli_files EMBED_UNUSED = {
-    .at = cli_files_at,
+    .at = files_files_at,
 };
 
 typedef struct
 {
-    void (*walk)(const CliFilesRootEachContextCfg *args);
-    int (*list)(const CliFilesRootEachContextCfg *args);
+    void (*walk)(const FilesRootEachContextCfg *args);
+    int (*list)(const FilesRootEachContextCfg *args);
 } CliFilesRootEachContextNs;
 EMBED_TABLE_LAYOUT(CliFilesRootEachContextNs, walk, list);
 EMBED_TABLE_STORAGE CliFilesRootEachContextNs cli_files_root_each_context EMBED_UNUSED = {
-    .walk = cli_files_walk,
-    .list = cli_files_on_list,
+    .walk = files_walk,
+    .list = files_on_list,
 };
 
 typedef struct
 {
-    int (*folder_list)(const CliFilesRootEachCfg *args);
+    int (*folder_list)(const FilesRootEachCfg *args);
 } CliFilesRootEachNs;
 EMBED_TABLE_LAYOUT(CliFilesRootEachNs, folder_list);
 EMBED_TABLE_STORAGE CliFilesRootEachNs cli_files_root_each EMBED_UNUSED = {
-    .folder_list = cli_files_folder_list,
+    .folder_list = files_folder_list,
 };
 
 typedef struct
 {
-    void (*cells_usage_write)(const CliFilesRootOutDirCfg *args);
-    int (*create_folder)(const CliFilesRootOutDirCfg *args);
+    void (*cells_usage_write)(const FilesRootOutDirCfg *args);
+    int (*create_folder)(const FilesRootOutDirCfg *args);
 } CliFilesRootOutDirNs;
 EMBED_TABLE_LAYOUT(CliFilesRootOutDirNs, cells_usage_write, create_folder);
 EMBED_TABLE_STORAGE CliFilesRootOutDirNs cli_files_root_out_dir EMBED_UNUSED = {
-    .cells_usage_write = cli_files_cells_usage_write,
+    .cells_usage_write = files_cells_usage_write,
     .create_folder = cli_files_create_folder,
 };
 
 typedef struct
 {
-    int (*contains)(const CliFilesPathTypeCfg *args);
-    unsigned int (*index)(const CliFilesPathTypeCfg *args);
+    int (*contains)(const FilesPathTypeCfg *args);
+    unsigned int (*index)(const FilesPathTypeCfg *args);
 } CliFilesPathTypeNs;
 EMBED_TABLE_LAYOUT(CliFilesPathTypeNs, contains, index);
 EMBED_TABLE_STORAGE CliFilesPathTypeNs cli_files_path_type EMBED_UNUSED = {
-    .contains = cli_files_contains,
-    .index = cli_files_index,
+    .contains = files_contains,
+    .index = files_index,
 };
 
 typedef struct
 {
-    int (*fuzzy)(const CliFilesQueryCfg *args);
+    int (*fuzzy)(const FilesQueryCfg *args);
 } CliFilesQueryNs;
 EMBED_TABLE_LAYOUT(CliFilesQueryNs, fuzzy);
 EMBED_TABLE_STORAGE CliFilesQueryNs cli_files_query EMBED_UNUSED = {
@@ -551,7 +551,7 @@ EMBED_TABLE_STORAGE CliFilesQueryNs cli_files_query EMBED_UNUSED = {
 
 typedef struct
 {
-    unsigned int (*want)(const CliFilesQueryLettersCfg *args);
+    unsigned int (*want)(const FilesQueryLettersCfg *args);
 } CliFilesQueryLettersNs;
 EMBED_TABLE_LAYOUT(CliFilesQueryLettersNs, want);
 EMBED_TABLE_STORAGE CliFilesQueryLettersNs cli_files_query_characters EMBED_UNUSED = {
@@ -560,7 +560,7 @@ EMBED_TABLE_STORAGE CliFilesQueryLettersNs cli_files_query_characters EMBED_UNUS
 
 typedef struct
 {
-    unsigned int (*characters)(const CliFilesTextCfg *args);
+    unsigned int (*characters)(const FilesTextCfg *args);
 } CliFilesTextNs;
 EMBED_TABLE_LAYOUT(CliFilesTextNs, characters);
 EMBED_TABLE_STORAGE CliFilesTextNs cli_files_text EMBED_UNUSED = {
@@ -569,7 +569,7 @@ EMBED_TABLE_STORAGE CliFilesTextNs cli_files_text EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*fuzzy_matches)(const CliFilesCountCfg *args);
+    int (*fuzzy_matches)(const FilesCountCfg *args);
 } CliFilesCountNs;
 EMBED_TABLE_LAYOUT(CliFilesCountNs, fuzzy_matches);
 EMBED_TABLE_STORAGE CliFilesCountNs cli_files_count EMBED_UNUSED = {
@@ -578,7 +578,7 @@ EMBED_TABLE_STORAGE CliFilesCountNs cli_files_count EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*search)(const CliFilesRootOutErrMsgCfg *args);
+    int (*search)(const FilesRootOutErrMsgCfg *args);
 } CliFilesRootOutErrMsgNs;
 EMBED_TABLE_LAYOUT(CliFilesRootOutErrMsgNs, search);
 EMBED_TABLE_STORAGE CliFilesRootOutErrMsgNs cli_files_root_out_err_msg EMBED_UNUSED = {
@@ -596,8 +596,8 @@ EMBED_TABLE_STORAGE CliFilesOpenNs cli_files_opening EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*create_file)(const CliFilesRootErrMsgTextCfg *args);
-    int (*write)(const CliFilesRootErrMsgTextCfg *args);
+    int (*create_file)(const FilesRootErrMsgTextCfg *args);
+    int (*write)(const FilesRootErrMsgTextCfg *args);
 } CliFilesRootErrMsgTextNs;
 EMBED_TABLE_LAYOUT(CliFilesRootErrMsgTextNs, create_file, write);
 EMBED_TABLE_STORAGE CliFilesRootErrMsgTextNs cli_files_root_err_msg_text EMBED_UNUSED = {
@@ -607,7 +607,7 @@ EMBED_TABLE_STORAGE CliFilesRootErrMsgTextNs cli_files_root_err_msg_text EMBED_U
 
 typedef struct
 {
-    int (*saving_adjacent)(const CliFilesPathErrMsgCfg *args);
+    int (*saving_adjacent)(const FilesPathErrMsgCfg *args);
 } CliFilesPathErrMsgNs;
 EMBED_TABLE_LAYOUT(CliFilesPathErrMsgNs, saving_adjacent);
 EMBED_TABLE_STORAGE CliFilesPathErrMsgNs cli_files_path_err_msg EMBED_UNUSED = {
@@ -616,7 +616,7 @@ EMBED_TABLE_STORAGE CliFilesPathErrMsgNs cli_files_path_err_msg EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*save)(const CliFilesPathCfg *args);
+    int (*save)(const FilesPathCfg *args);
 } CliFilesPathNs;
 EMBED_TABLE_LAYOUT(CliFilesPathNs, save);
 EMBED_TABLE_STORAGE CliFilesPathNs cli_files_path EMBED_UNUSED = {
@@ -625,11 +625,11 @@ EMBED_TABLE_STORAGE CliFilesPathNs cli_files_path EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*free_in)(const CliFilesRootErrMsgCfg *args);
+    int (*free_in)(const FilesRootErrMsgCfg *args);
 } CliFilesRootErrMsgNs;
 EMBED_TABLE_LAYOUT(CliFilesRootErrMsgNs, free_in);
 EMBED_TABLE_STORAGE CliFilesRootErrMsgNs cli_files_root_err_msg EMBED_UNUSED = {
-    .free_in = cli_files_free_in,
+    .free_in = files_free_in,
 };
 
 // The Search pane as the window lists it (files_search_pane.c). It lists every line of the tree's files that contains
@@ -685,7 +685,7 @@ typedef struct
     unsigned long long match_at;
     unsigned long long match_length;
     char text_copied[CLI_SEARCH_ROW_TEXT];
-    char path_copied[CLI_PATH_MAX_LEN];
+    char path_copied[PATH_MAX_LEN];
 } CliSearchRow;
 
 typedef struct CliSearchPaneCfg CliSearchPaneCfg;
@@ -720,7 +720,7 @@ const char *cli_search_pane_report(const CliSearchPaneCfg *args);
 struct CliSearchPaneCfg
 {
     void (*woken)(void);
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     const char *text;
     unsigned long long size;
     const char *name;

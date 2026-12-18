@@ -28,7 +28,7 @@ typedef struct
     const char *value;
     const CliBuildLines *lines;
     const char *pom;
-    const CliTextEdit *edit;
+    const TextEdit *edit;
     unsigned int setting;
     VerbaLinea *err_msg;
 } MavenSetCtx;

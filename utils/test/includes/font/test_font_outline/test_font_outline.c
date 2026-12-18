@@ -19,7 +19,7 @@ static float s_cover[1u << 20u];
 
 static FontInverseCurve s_scratch[FONT_OUTLINE_POINTS];
 
-static char s_paths[4][CLI_PATH_MAX_LEN];
+static char s_paths[4][PATH_MAX_LEN];
 
 static unsigned char s_bytes[FONT_BYTES];
 

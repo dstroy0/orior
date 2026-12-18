@@ -69,7 +69,7 @@ struct Reddo2dPngArtCfg
     embed_i32 index;
     const unsigned char *bytes;
     unsigned long long size;
-    GuiRaster *raster_out;
+    Raster *raster_out;
     const CellOwner *owner;
     unsigned int persistent;
 };

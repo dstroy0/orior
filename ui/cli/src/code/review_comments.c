@@ -12,7 +12,7 @@
 #define COMMENTS_KEY "review:"
 // the bytes of the largest text of a comment: its path, its line's text or its body, each with its end
 #define COMMENTS_LARGER(one, other) (((one) > (other)) ? (one) : (other))
-#define COMMENTS_FIELD COMMENTS_LARGER(COMMENTS_LARGER(CLI_PATH_MAX_LEN, CLI_COMMENTS_LINE), CLI_COMMENTS_DRAFT)
+#define COMMENTS_FIELD COMMENTS_LARGER(COMMENTS_LARGER(PATH_MAX_LEN, CLI_COMMENTS_LINE), CLI_COMMENTS_DRAFT)
 
 // A comment as the table holds it: its id, and where its path, its line's text and its body start in the texts. Then
 // its line's number, and whether the reader resolved it
@@ -31,7 +31,7 @@ typedef struct
 // and the line's text, its body and the body's bytes
 static struct
 {
-    char root[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     CommentRecord record[CLI_COMMENTS_MAX];
     unsigned int count;
     char text[CLI_COMMENTS_TEXT];
@@ -39,7 +39,7 @@ static struct
     unsigned long long greatest;
     unsigned long long changes;
     int drafting;
-    char draft_path[CLI_PATH_MAX_LEN];
+    char draft_path[PATH_MAX_LEN];
     unsigned int draft_line;
     char draft_text[CLI_COMMENTS_LINE];
     char draft_body[CLI_COMMENTS_DRAFT];
@@ -91,15 +91,15 @@ static void comments_saved(void)
 {
     // each change saves, and thus the count of changes moves here
     s_comments.changes += 1ULL;
-    char key[CLI_PATH_MAX_LEN + sizeof(COMMENTS_KEY)];
-    char folder[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN + sizeof(COMMENTS_KEY)];
+    char folder[PATH_MAX_LEN];
     // a byte of a text becomes at most six in its JSON, and each comment's names and marks take fewer than 128
     const unsigned long long bytes = (6ULL * s_comments.used) + (128ULL * s_comments.count) + 8ULL;
-    char *const json_text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_git_owner);
+    char *const json_text = g_platform_guard->temporary_buf_alloc(bytes, g_git_owner);
     if ((json_text == NULL) || !EMBED_CALL(comments_key, CommentsCtx, .out = key, .capacity = sizeof(key)) ||
-        !EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+        !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        g_platform_guard->buf_release(json_text, g_cli_git_owner);
+        g_platform_guard->buf_release(json_text, g_git_owner);
         return;
     }
     VerbaLinea json = {json_text, bytes, 0ULL};
@@ -114,7 +114,7 @@ static void comments_saved(void)
         for (unsigned int part = 0u; part < 4u; part += 1u)
         {
             mmgr_line_put(&json, s_names[part]);
-            EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &json,
+            EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &json,
                        .text = texts[part],
                        .length = cellul.len(&(CatenaFinitaCfg){.src = texts[part], .cap = CLI_COMMENTS_TEXT}));
         }
@@ -123,14 +123,14 @@ static void comments_saved(void)
         mmgr_line_put(&json, record->done ? ",\"done\":true}" : ",\"done\":false}");
     }
     mmgr_line_ch(&json, ']');
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (mmgr_line_finish(&json) != 0ULL)
     {
-        (void)cli_state_value_save(
-            &(CliStateValueCfg){.folder = folder, .key = key, .value = json_text, .err_msg = &err_msg});
+        (void)state_value_save(
+            &(StateValueCfg){.folder = folder, .key = key, .value = json_text, .err_msg = &err_msg});
     }
-    g_platform_guard->buf_release(json_text, g_cli_git_owner);
+    g_platform_guard->buf_release(json_text, g_git_owner);
 }
 
 // the string member `name` of the object `token` into `out`, sized for `capacity`: 1, or 0 where it has none
@@ -146,19 +146,19 @@ EMBED_INLINE int comments_member(const CommentsCtx *args)
 EMBED_INLINE void comments_read(const CommentsCtx *args)
 {
     const unsigned int count =
-        EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = args->src, .size = args->length) +
+        EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = args->src, .size = args->length) +
         1u;
     CfgJsonToken *const tokens =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CfgJsonToken), g_cli_git_owner);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CfgJsonToken), g_git_owner);
     CfgJsonParse parse;
     // a saved text is far below what a size_t counts
     if ((tokens == NULL) || !cfg_json_parse_metadata(args->src, (size_t)args->length, tokens, count, &parse) ||
         (tokens[0].type != CFG_JSON_ARRAY))
     {
-        g_platform_guard->buf_release(tokens, g_cli_git_owner);
+        g_platform_guard->buf_release(tokens, g_git_owner);
         return;
     }
-    char *const value = g_platform_guard->temporary_buf_alloc(COMMENTS_FIELD, g_cli_git_owner);
+    char *const value = g_platform_guard->temporary_buf_alloc(COMMENTS_FIELD, g_git_owner);
     unsigned int token = 1u;
     for (unsigned int each = 0u; (value != NULL) && (each < tokens[0].count); each += 1u)
     {
@@ -202,8 +202,8 @@ EMBED_INLINE void comments_read(const CommentsCtx *args)
         }
         token = tokens[token].next;
     }
-    g_platform_guard->buf_release(value, g_cli_git_owner);
-    g_platform_guard->buf_release(tokens, g_cli_git_owner);
+    g_platform_guard->buf_release(value, g_git_owner);
+    g_platform_guard->buf_release(tokens, g_git_owner);
 }
 
 void cli_comments_begin(const CliCommentsCfg *args)
@@ -215,16 +215,16 @@ void cli_comments_begin(const CliCommentsCfg *args)
     s_comments.changes += 1ULL;
     (void)cellul.copy(&(CatenaFinitaCfg){
         .dst = s_comments.root, .src = (args->root != NULL) ? args->root : "", .cap = sizeof(s_comments.root)});
-    char key[CLI_PATH_MAX_LEN + sizeof(COMMENTS_KEY)];
+    char key[PATH_MAX_LEN + sizeof(COMMENTS_KEY)];
     if ((args->entries == NULL) || !EMBED_CALL(comments_key, CommentsCtx, .out = key, .capacity = sizeof(key)))
     {
         return;
     }
     // the saved text copied out of the entries for this call alone: a cell of the temporary tier
-    const unsigned long long size = cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = key});
-    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_git_owner) : NULL;
+    const unsigned long long size = state_entry_size(&(StateEntryCfg){.entries = args->entries, .key = key});
+    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_git_owner) : NULL;
     const char *const saved = (text != NULL)
-                                  ? cli_state_entry_value(&(CliStateEntryCfg){
+                                  ? state_entry_value(&(StateEntryCfg){
                                         .entries = args->entries, .key = key, .out = text, .capacity = size + 1ULL})
                                   : NULL;
     if (saved != NULL)
@@ -232,7 +232,7 @@ void cli_comments_begin(const CliCommentsCfg *args)
         EMBED_CALL(comments_read, CommentsCtx, .src = saved,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = size + 1ULL}));
     }
-    g_platform_guard->buf_release(text, g_cli_git_owner);
+    g_platform_guard->buf_release(text, g_git_owner);
 }
 
 unsigned int cli_comments_count(const CliCommentsCfg *args)
@@ -285,7 +285,7 @@ int cli_comments_add(const CliCommentsCfg *args)
     if (!fits)
     {
         s_comments.used = used;
-        mmgr_line_put(args->err_msg, cli_message("review-comments.no-room"));
+        mmgr_line_put(args->err_msg, command_line_message("review-comments.no-room"));
         return 0;
     }
     s_comments.greatest += 1ULL;
@@ -384,16 +384,16 @@ int cli_comments_anchored(const CliCommentsCfg *args)
         return 0;
     }
     const CommentRecord *const record = &s_comments.record[args->at];
-    char full[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long size = 0ULL;
     *args->line_out = record->line;
     const unsigned char *const bytes =
-        EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = args->root,
+        EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->root,
                    .relative = s_comments.text + record->path_at, .joined = full, .err_msg = &err_msg)
-            ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = &size,
-                         .owner = g_cli_git_owner)
+            ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full, .size_pointer = &size,
+                         .owner = g_git_owner)
             : NULL;
     if (bytes == NULL)
     {
@@ -405,7 +405,7 @@ int cli_comments_anchored(const CliCommentsCfg *args)
         lines += (bytes[at] == '\n') ? 1u : 0u;
     }
     const char **const starts = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)lines * (sizeof(char *) + sizeof(unsigned long long)), g_cli_git_owner);
+        (unsigned long long)lines * (sizeof(char *) + sizeof(unsigned long long)), g_git_owner);
     int anchored = 0;
     if (starts != NULL)
     {
@@ -415,8 +415,8 @@ int cli_comments_anchored(const CliCommentsCfg *args)
         unsigned int count = 0u;
         for (unsigned long long at = 0ULL; count < lines;)
         {
-            const CliTextLine line =
-                EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = at, .size = size);
+            const TextLine line =
+                EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size);
             starts[count] = text + at;
             lengths[count] = line.cut - at;
             count += 1u;
@@ -429,8 +429,8 @@ int cli_comments_anchored(const CliCommentsCfg *args)
         anchored = cli_comments_anchor(&(CliCommentsCfg){
             .at = args->at, .lines = starts, .lengths = lengths, .length = count, .line_out = args->line_out});
     }
-    g_platform_guard->buf_release((void *)starts, g_cli_git_owner);
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_git_owner);
+    g_platform_guard->buf_release((void *)starts, g_git_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_git_owner);
     return anchored;
 }
 
@@ -490,7 +490,7 @@ int cli_comments_draft_keep(const CliCommentsCfg *args)
 {
     if (!s_comments.drafting || (s_comments.draft_length == 0u))
     {
-        mmgr_line_put(args->err_msg, cli_message("review-comments.empty"));
+        mmgr_line_put(args->err_msg, command_line_message("review-comments.empty"));
         return 0;
     }
     if (!cli_comments_add(&(CliCommentsCfg){.path = s_comments.draft_path,

@@ -94,18 +94,18 @@ static const char s_stuck_manifest[] =
     "{\"id\": \"stuck\", \"name\": \"Stuck\", \"version\": \"1.0.0\", \"type\": \"script\", "
     "\"api\": 5, \"main\": \"plugin.js\", \"resources\": {\"askSeconds\": 1}}";
 
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 
 static int s_written;
 
 static char s_answer[4096];
 
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 
 static void file_written(const char *folder, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(folder) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -127,7 +127,7 @@ static void counter_written(void)
     {
         return;
     }
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("scripts_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     file_written(home, "plugins/counter/plugin.json", s_manifest);
@@ -135,7 +135,7 @@ static void counter_written(void)
     file_written(home, "plugins/stuck/plugin.json", s_stuck_manifest);
     file_written(home, "plugins/stuck/plugin.js", s_stuck_code);
     // the test tells the plugins module of the change, as the folder watch tells it in the window
-    cli_plugins_languages_changed();
+    plugins_languages_changed();
     // the tree that the plugin's files calls read and write in
     cli_unity_folder("scripts_tree", s_tree);
     file_written(s_tree, "a.txt", "hello");
@@ -149,7 +149,7 @@ static void counter_written(void)
 static void counter_answered(unsigned int right, unsigned int answer)
 {
     counter_written();
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_rights.answer_set, CliScriptsRightsCfg, .id = "counter", .right = right,
                                 .answer = answer, .err_msg = &err_msg));
@@ -178,26 +178,26 @@ static int counter_asked(const char *name, const char *value)
 // the notices at rest: Do Not Disturb off, and the notice that the status bar shows taken away
 static void notices_rested(void)
 {
-    cli_notices_focus(&(CliNoticesCfg){.on = 0});
-    (void)cli_notices_step();
-    if (cli_notice_displayed(&(CliNoticesCfg){.text_out = NULL}))
+    notices_focus(&(NoticesCfg){.on = 0});
+    (void)notices_step();
+    if (notice_displayed(&(NoticesCfg){.text_out = NULL}))
     {
-        cli_notices_press(&(CliNoticesCfg){.part = CLI_NOTICES_PRESS_NOTICE});
+        notices_press(&(NoticesCfg){.part = NOTICES_PRESS_NOTICE});
     }
 }
 
 // whether the status bar shows the notice of the end of the host of plugin `id`, once the notices that wait show
 static int ended_shown(const char *id)
 {
-    (void)cli_notices_step();
-    char ended[CLI_NAME_MAX_LEN + 16u];
+    (void)notices_step();
+    char ended[NAME_MAX_LEN + 16u];
     VerbaLinea line = {ended, sizeof(ended), 0ULL};
     mmgr_line_put(&line, id);
     mmgr_line_put(&line, " ended: ");
     (void)mmgr_line_finish(&line);
-    char notice[CLI_PATH_MAX_LEN] = "";
-    return cli_notice_displayed(&(CliNoticesCfg){.text_out = notice}) &&
-           cellul.starts(&(CatenaFinitaCfg){.src = notice, .other = ended, .cap = CLI_POOL_BYTES});
+    char notice[PATH_MAX_LEN] = "";
+    return notice_displayed(&(NoticesCfg){.text_out = notice}) &&
+           cellul.starts(&(CatenaFinitaCfg){.src = notice, .other = ended, .cap = POOL_BYTES});
 }
 
 static void scripts_set_up(void)
@@ -212,14 +212,14 @@ static void scripts_tear_down(void)
 // The test ignores the check where the machine has no keychain. A secret that the test stores and forgets tells
 static void keychain_required(void)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_err_msg_service_internal.keychain_store, CliErrMsgServiceCtx, .service = "plugin counter",
+    if (!EMBED_CALL(err_msg_service_internal.keychain_store, ErrMsgServiceCtx, .service = "plugin counter",
                     .account = "probe", .secret = "probe", .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("no keychain on this machine");
     }
-    (void)EMBED_CALL(cli_err_msg_service_internal.keychain_forget, CliErrMsgServiceCtx, .service = "plugin counter",
+    (void)EMBED_CALL(err_msg_service_internal.keychain_forget, ErrMsgServiceCtx, .service = "plugin counter",
                      .account = "probe", .err_msg = &err_msg);
 }
 
@@ -298,11 +298,11 @@ void test_the_files_of_the_tree_that_the_reader_refused_are_refused(void)
 void test_a_whole_path_in_the_tree_gives_its_path_from_the_top(void)
 {
     counter_written();
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "out/store.txt", .joined = path);
-    char value[CLI_PATH_MAX_LEN * 2u];
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "out/store.txt", .joined = path);
+    char value[PATH_MAX_LEN * 2u];
     VerbaLinea quoted = {value, sizeof(value), 0ULL};
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &quoted,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &quoted,
                .text_bytes = (const unsigned char *)path, .length = CLI_UNITY_LENGTH(path));
     (void)mmgr_line_finish(&quoted);
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("relative", value), s_why);
@@ -350,15 +350,15 @@ void test_a_write_that_the_reader_allowed_writes_the_file(void)
     counter_answered(CLI_SCRIPTS_WRITES, CLI_SCRIPTS_ALLOWED);
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("write", "null"), s_why);
     TEST_ASSERT_EQUAL_STRING("\"written\"", s_answer);
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "out/c.txt", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "out/c.txt", .joined = path);
     unsigned long long size = 0ULL;
-    const unsigned char *const text = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                 .size_pointer = &size, .owner = g_cli_scripts_owner);
+    const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                 .size_pointer = &size, .owner = g_scripts_owner);
     TEST_ASSERT_NOT_NULL(text);
     TEST_ASSERT_EQUAL_UINT64(4ULL, size);
     TEST_ASSERT_EQUAL_MEMORY("made", text, 4u);
-    g_platform_guard->buf_release((void *)(embed_word)text, g_cli_scripts_owner);
+    g_platform_guard->buf_release((void *)(embed_word)text, g_scripts_owner);
 }
 
 void test_an_unknown_command_fails(void)
@@ -406,7 +406,7 @@ void test_an_ask_past_its_seconds_ends_the_host_and_the_next_ask_starts_it_again
 void test_a_quiet_stops_the_host(void)
 {
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("count", "0"), s_why);
-    EMBED_CALL(cli_scripts.quiet, CliScriptsCfg, .now_ms = cli_clock_milliseconds() + CLI_SCRIPTS_QUIET_MS + 1ULL);
+    EMBED_CALL(cli_scripts.quiet, CliScriptsCfg, .now_ms = clock_milliseconds() + CLI_SCRIPTS_QUIET_MS + 1ULL);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts.running, CliScriptsCfg, .id = "counter"));
 }
 
@@ -415,7 +415,7 @@ static const CliScriptsTimed *timed_of(const CliScriptsTimed *timed, unsigned in
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = timed[at].id, .other = id, .cap = CLI_NAME_MAX_LEN}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = timed[at].id, .other = id, .cap = NAME_MAX_LEN}))
         {
             return &timed[at];
         }
@@ -495,15 +495,15 @@ static int scripts_server_s_written;
 
 static char scripts_server_s_answer[4096];
 
-static char scripts_server_s_why[CLI_ERR_MSG_MAX_LEN];
+static char scripts_server_s_why[ERR_MSG_MAX_LEN];
 
 // the tree that the plugin's server works in
-static char scripts_server_s_tree[CLI_PATH_MAX_LEN];
+static char scripts_server_s_tree[PATH_MAX_LEN];
 
 static void scripts_server_file_written(const char *folder, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(folder) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -526,28 +526,28 @@ static void echoer_written(void)
     {
         return;
     }
-    char home[CLI_PATH_MAX_LEN];
-    char node[CLI_PATH_MAX_LEN];
-    char server[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char node[PATH_MAX_LEN];
+    char server[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("scripts_server_home", home);
     cli_unity_folder("scripts_server_tree", scripts_server_s_tree);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "node",
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "node",
                                         .name = "node", .path = node, .err_msg = &err_msg),
                              "node is found");
     scripts_server_file_written(scripts_server_s_tree, "echo_server.js", s_server);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = scripts_server_s_tree, .relative = "echo_server.js",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = scripts_server_s_tree, .relative = "echo_server.js",
                .joined = server);
     static char s_manifest[4096];
     VerbaLinea manifest = {s_manifest, sizeof(s_manifest), 0ULL};
     mmgr_line_put(&manifest, "{\"id\": \"echoer\", \"name\": \"Echoer\", \"version\": \"1.0.0\", \"type\": \"script\", "
                              "\"api\": 5, \"main\": \"plugin.js\", \"server\": {\"program\": ");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &manifest,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &manifest,
                .text_bytes = (const unsigned char *)node, .length = CLI_UNITY_LENGTH(node));
     mmgr_line_put(&manifest, ", \"args\": [");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &manifest,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &manifest,
                .text_bytes = (const unsigned char *)server, .length = CLI_UNITY_LENGTH(server));
     mmgr_line_put(&manifest,
                   "], \"languages\": [\"plaintext\"], \"methods\": [\"echo/client_request\", \"echo/result\"]}}");
@@ -555,7 +555,7 @@ static void echoer_written(void)
     scripts_server_file_written(home, "plugins/echoer/plugin.json", s_manifest);
     scripts_server_file_written(home, "plugins/echoer/plugin.js", scripts_server_s_code);
     // the test calls the plugins module's change handler, as the folder watch calls it in the window
-    cli_plugins_languages_changed();
+    plugins_languages_changed();
     EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = scripts_server_s_tree);
     scripts_server_s_written = 1;
 }
@@ -623,21 +623,21 @@ void test_a_file_that_the_editor_opened_before_the_plugins_server_started_reache
     echoer_written();
     // a server of an earlier case can still run, and it would take the open itself
     (void)echoer_command_run("stop", "null");
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = scripts_server_s_tree, .relative = "opened.txt",
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = scripts_server_s_tree, .relative = "opened.txt",
                .joined = path);
     static const char s_opened_text[] = "a line\n";
-    const CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = scripts_server_s_tree});
-    char why_text[CLI_ERR_MSG_MAX_LEN];
+    const ServersSink sink = servers_problems_sink(&(ServersProblemsCfg){.root = scripts_server_s_tree});
+    char why_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
     int served = 0;
-    (void)EMBED_CALL(cli_servers_root.open, CliServersRootCfg, .root = scripts_server_s_tree, .path = path,
+    (void)EMBED_CALL(servers_root.open, ServersRootCfg, .root = scripts_server_s_tree, .path = path,
                      .language = "plaintext", .text = s_opened_text, .size = sizeof(s_opened_text) - 1u, .sink = &sink,
                      .served = &served, .err_msg = &why);
     TEST_ASSERT_TRUE_MESSAGE(echoer_command_run("start", "null"), scripts_server_s_why);
     TEST_ASSERT_TRUE_MESSAGE(echoer_command_run("opened", "null"), scripts_server_s_why);
     why.at = 0ULL;
-    (void)EMBED_CALL(cli_servers_close, CliServersPathOutErrMsgFromToCfg, .path = path, .err_msg = &why);
+    (void)EMBED_CALL(servers_close, ServersPathOutErrMsgFromToCfg, .path = path, .err_msg = &why);
     TEST_ASSERT_EQUAL_STRING("1", scripts_server_s_answer);
 }
 
@@ -677,7 +677,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

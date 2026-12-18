@@ -69,9 +69,9 @@ static const CliLinkSizeNs s_test_link = {.remote_run = remote_run_given};
 // the run that each internal call of a test reads
 static CliDeployRun s_run;
 static CliDeployTree s_tree;
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 // a reason may name a whole path and the words about it
-static char s_why[CLI_PATH_MAX_LEN * 2u];
+static char s_why[PATH_MAX_LEN * 2u];
 static VerbaLinea s_err_msg;
 static const CliDeployment *s_read;
 static unsigned int s_count;
@@ -131,7 +131,7 @@ void test_a_position_in_a_container_is_not_local(void)
 
 void test_a_folder_is_a_local_position(void)
 {
-    // a drive is the top of a whole path on Windows alone (cli_path_top)
+    // a drive is the top of a whole path on Windows alone (path_top)
 #if defined(_WIN32)
     TEST_ASSERT_EQUAL_INT(1, position_is_local("C:/www/site"));
     TEST_ASSERT_EQUAL_INT(1, position_is_local("C:"));
@@ -171,11 +171,11 @@ void test_a_position_is_read_without_the_white_space_rust_trims(void)
 void test_a_folder_too_long_to_join_is_refused(void)
 {
     // a text that fills the trimmed path, and one twice as long that the trimmed path cuts
-    static char s_long[CLI_PATH_MAX_LEN * 2u];
+    static char s_long[PATH_MAX_LEN * 2u];
     s_long[0] = '.';
     s_long[1] = '/';
     memor.set(&(MemoriaCfg){.dst = s_long + 2, .val = 'p', .bytes = sizeof(s_long) - 3u});
-    static const embed_word s_lengths[2] = {CLI_PATH_MAX_LEN - 1u, sizeof(s_long) - 1u};
+    static const embed_word s_lengths[2] = {PATH_MAX_LEN - 1u, sizeof(s_long) - 1u};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         s_long[s_lengths[at]] = '\0';

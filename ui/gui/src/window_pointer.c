@@ -10,8 +10,8 @@ EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args);
 // as the system's own after the step. Returns 1, or 0 where the queue is full
 EMBED_INLINE int window_driven_put(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    if (window->driven_count >= GUI_WINDOW_DRIVEN)
+    WindowWindow *const window = args->window;
+    if (window->driven_count >= WINDOW_DRIVEN)
     {
         return 0;
     }
@@ -26,8 +26,8 @@ int window_word_number(const GuiWindowCtx *args)
 {
     unsigned long long end = 0ULL;
     // a pixel of the client and a count of notches are far inside what an int represents
-    return (int)EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = args->name, .at = 0ULL,
-                           .size = CLI_POOL_BYTES, .end = &end);
+    return (int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->name, .at = 0ULL,
+                           .size = POOL_BYTES, .end = &end);
 }
 
 // the button the word `name` names: the middle, the right, or the left for any other word and for none
@@ -35,22 +35,22 @@ EMBED_INLINE unsigned int window_word_button(const GuiWindowCtx *args)
 {
     if (args->name == NULL)
     {
-        return GUI_BUTTON_LEFT;
+        return BUTTON_LEFT;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "middle"))
     {
-        return GUI_BUTTON_MIDDLE;
+        return BUTTON_MIDDLE;
     }
-    return EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "right") ? GUI_BUTTON_RIGHT : GUI_BUTTON_LEFT;
+    return EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "right") ? BUTTON_RIGHT : BUTTON_LEFT;
 }
 
 // The hand named `name`, counted from 1, 0 where there is none. A hand in use under that name answers. Else the first
 // hand not in use answers, taken for the name where `make` is 1 and the name fits
 EMBED_INLINE unsigned int window_hand_named(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     unsigned int free_hand = 0u;
-    for (unsigned int at = 0u; at < GUI_WINDOW_HANDS; at += 1u)
+    for (unsigned int at = 0u; at < WINDOW_HANDS; at += 1u)
     {
         const GuiHand *const hand = &window->hands[at];
         if (hand->used && EMBED_CALL(window_is, GuiWindowCtx, .name = hand->name, .key = args->name))
@@ -77,7 +77,7 @@ EMBED_INLINE unsigned int window_hand_named(const GuiWindowCtx *args)
     hand->shown = 0;
     hand->x = 0;
     hand->y = 0;
-    hand->shape = GUI_POINTER_ARROW;
+    hand->shape = POINTER_ARROW;
     return free_hand;
 }
 
@@ -85,8 +85,8 @@ EMBED_INLINE unsigned int window_hand_named(const GuiWindowCtx *args)
 // The view's thread moves its surface, and the frame draws nothing for it
 void window_hand_track(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    if ((args->hand == 0u) || (args->hand > GUI_WINDOW_HANDS))
+    WindowWindow *const window = args->window;
+    if ((args->hand == 0u) || (args->hand > WINDOW_HANDS))
     {
         return;
     }
@@ -109,16 +109,16 @@ void window_hand_track(const GuiWindowCtx *args)
 // If the row is out of view, scroll the pane to it first. Return 0 if no row has that text.
 EMBED_INLINE int window_pane_row_named(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const GuiPaneTable *const table = args->table_read;
     GuiPane *const pane = &window->panes[args->at];
     const GuiPaneCfg shape = {.table = table,
                               .pane_read = pane,
                               .frame = &window->frame,
                               .glyphs = &window->glyphs,
-                              .root = cli_command_line_root()};
+                              .root = command_line_root()};
     const unsigned int count = (table->rows != NULL) ? table->rows(&shape) : 0u;
-    const unsigned long long wanted = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long wanted = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = PATH_MAX_LEN});
     for (unsigned int row = 0u; row < count; row += 1u)
     {
         unsigned long long length = 0ULL;
@@ -131,9 +131,9 @@ EMBED_INLINE int window_pane_row_named(const GuiWindowCtx *args)
         {
             continue;
         }
-        const GuiRect region = gui_pane.region(&shape);
+        const Rect region = gui_pane.region(&shape);
         const int top = gui_pane.rows_top(&shape);
-        GuiRect rect = gui_pane.row_rect(&each);
+        Rect rect = gui_pane.row_rect(&each);
         if ((rect.y < top) || (rect.y + rect.height > region.y + region.height))
         {
             pane->scroll = row;
@@ -157,27 +157,27 @@ EMBED_INLINE int window_pane_row_named(const GuiWindowCtx *args)
 // foot pane goes by its text, and a pane head's action by its label.
 EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    const GuiFrame *const frame = &window->frame;
+    WindowWindow *const window = args->window;
+    const WindowFrame *const frame = &window->frame;
     const char *const type = args->key;
     const char *const name = args->name;
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "tool"))
     {
         const unsigned int at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = name);
-        if (at == g_gui_tools_count)
+        if (at == g_tools_count)
         {
             return 0;
         }
-        *args->rect_out = EMBED_CALL(gui_side_menu.button, GuiSideMenuCfg, .frame = frame, .at = at);
+        *args->rect_out = EMBED_CALL(window_side_menu.button, SideMenuCfg, .frame = frame, .at = at);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "bar"))
     {
-        for (unsigned int which = 0u; which < GUI_TOP_MENU_TOOL_NONE; which += 1u)
+        for (unsigned int which = 0u; which < TOP_MENU_TOOL_NONE; which += 1u)
         {
-            if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = g_gui_top_menu_tools[which].name))
+            if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = g_top_menu_tools[which].name))
             {
-                *args->rect_out = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = frame, .which = which);
+                *args->rect_out = EMBED_CALL(window_top_menu.tool_rect, TopMenuCfg, .frame = frame, .which = which);
                 return 1;
             }
         }
@@ -192,8 +192,8 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     {
         for (unsigned int at = 0u; at < window->menubar.titles; at += 1u)
         {
-            const char *const title = cli_menu_title_text(
-                &(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = window->menubar.title[at].menu})});
+            const char *const title = menu_title_text(
+                &(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = window->menubar.title[at].menu})});
             if ((title != NULL) && EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = title))
             {
                 *args->rect_out = window->menubar.title[at].rect;
@@ -204,7 +204,7 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "tab"))
     {
-        for (unsigned int at = 0u; at < cli_view_count(); at += 1u)
+        for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
         {
             unsigned long long length = 0ULL;
             const char *const tab = EMBED_CALL(gui_tabs.tab_name, GuiTabsCfg, .at = at, .length = &length);
@@ -219,13 +219,13 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "control"))
     {
-        static const char *const s_controls[GUI_CONTROL_NONE] = {
-            [GUI_CONTROL_MINIMIZE] = "minimize", [GUI_CONTROL_MAXIMIZE] = "maximize", [GUI_CONTROL_CLOSE] = "close"};
-        for (unsigned int which = 0u; which < GUI_CONTROL_NONE; which += 1u)
+        static const char *const s_controls[CONTROL_NONE] = {
+            [CONTROL_MINIMIZE] = "minimize", [CONTROL_MAXIMIZE] = "maximize", [CONTROL_CLOSE] = "close"};
+        for (unsigned int which = 0u; which < CONTROL_NONE; which += 1u)
         {
             if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = s_controls[which]))
             {
-                *args->rect_out = EMBED_CALL(gui_controls.rect, GuiControlsCfg, .frame = frame, .which = which);
+                *args->rect_out = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = frame, .which = which);
                 return 1;
             }
         }
@@ -233,11 +233,11 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "grip"))
     {
-        if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame->terminal))
+        if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->terminal))
         {
             return 0;
         }
-        *args->rect_out = (GuiRect){frame->terminal.x, frame->terminal.y, frame->terminal.width, 1};
+        *args->rect_out = (Rect){frame->terminal.x, frame->terminal.y, frame->terminal.width, 1};
         return 1;
     }
     const int row = EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "row");
@@ -274,9 +274,9 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
         {
             continue;
         }
-        const GuiRect rect = EMBED_CALL(
+        const Rect rect = EMBED_CALL(
             gui_pane.action_rect, GuiPaneCfg, .table = table, .pane_read = &window->panes[at], .frame = frame,
-            .glyphs = (GuiGlyphs *)&window->glyphs, .which = which, .root = cli_command_line_root());
+            .glyphs = (Glyphs *)&window->glyphs, .which = which, .root = command_line_root());
         if (rect.width != 0)
         {
             *args->rect_out = rect;
@@ -290,9 +290,9 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
 // last step. Queue a move at the place it reaches. End the glide when it arrives.
 void window_glide_step(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    const unsigned long long now_ms = cli_clock_milliseconds();
-    for (unsigned int hand = 0u; hand <= GUI_WINDOW_HANDS; hand += 1u)
+    WindowWindow *const window = args->window;
+    const unsigned long long now_ms = clock_milliseconds();
+    for (unsigned int hand = 0u; hand <= WINDOW_HANDS; hand += 1u)
     {
         GuiGlide *const glide = &window->glide[hand];
         if (!glide->active)
@@ -302,7 +302,7 @@ void window_glide_step(const GuiWindowCtx *args)
         const unsigned long long since_ms = (now_ms > glide->last_ms) ? (now_ms - glide->last_ms) : 0ULL;
         // A frame's milliseconds and a speed in pixels a second are small whole numbers.
         const float covered =
-            ((float)glide->speed * (float)((since_ms < GUI_GLIDE_STALL_MS) ? since_ms : GUI_GLIDE_STALL_MS)) / 1000.0f;
+            ((float)glide->speed * (float)((since_ms < GLIDE_STALL_MS) ? since_ms : GLIDE_STALL_MS)) / 1000.0f;
         glide->last_ms = now_ms;
         // The glide's deadline brings the next step. A step owes a frame only where its move changes what shows
         if (covered <= 0.0f)
@@ -326,7 +326,7 @@ void window_glide_step(const GuiWindowCtx *args)
         // Round the place to the client's pixel.
         (void)EMBED_CALL(
             window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-            .input = &(GuiInput){.type = GUI_INPUT_MOVED, .x = (int)(glide->x + 0.5f), .y = (int)(glide->y + 0.5f)});
+            .input = &(Input){.type = INPUT_MOVED, .x = (int)(glide->x + 0.5f), .y = (int)(glide->y + 0.5f)});
     }
 }
 
@@ -354,7 +354,7 @@ void window_glide_step(const GuiWindowCtx *args)
 // queue cannot take all of the inputs
 int window_pointer_drive(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const char *const *words = args->words;
     unsigned int count = args->count;
     unsigned int hand = 0u;
@@ -384,7 +384,7 @@ int window_pointer_drive(const GuiWindowCtx *args)
         return 1;
     }
     // the pointer is where the last input on the queue puts it, as the view's thread has not taken it yet
-    const GuiInput *last = NULL;
+    const Input *last = NULL;
     for (unsigned int at = window->driven_count; (at > 0u) && (last == NULL); at -= 1u)
     {
         last = (window->driven[at - 1u].hand == hand) ? &window->driven[at - 1u] : NULL;
@@ -403,9 +403,9 @@ int window_pointer_drive(const GuiWindowCtx *args)
             return 0;
         }
         // Join the name's words before --speed with spaces. Read the speed after it.
-        char name[CLI_PATH_MAX_LEN];
+        char name[PATH_MAX_LEN];
         VerbaLinea line = {name, sizeof(name), 0ULL};
-        unsigned int speed = GUI_GLIDE_SPEED;
+        unsigned int speed = GLIDE_SPEED;
         for (unsigned int at = 2u; at < count; at += 1u)
         {
             if (EMBED_CALL(window_is, GuiWindowCtx, .name = words[at], .key = "--speed"))
@@ -423,7 +423,7 @@ int window_pointer_drive(const GuiWindowCtx *args)
             mmgr_line_put(&line, words[at]);
         }
         (void)mmgr_line_finish(&line);
-        GuiRect rect = {0, 0, 0, 0};
+        Rect rect = {0, 0, 0, 0};
         if (!EMBED_CALL(window_control_rect, GuiWindowCtx, .window = window, .key = named, .name = name,
                         .rect_out = &rect))
         {
@@ -434,9 +434,9 @@ int window_pointer_drive(const GuiWindowCtx *args)
         if (speed == 0u)
         {
             return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                              .input = &(GuiInput){.type = GUI_INPUT_MOVED, .x = to_x, .y = to_y});
+                              .input = &(Input){.type = INPUT_MOVED, .x = to_x, .y = to_y});
         }
-        window->glide[hand] = (GuiGlide){1, to_x, to_y, speed, cli_clock_milliseconds(), (float)x, (float)y};
+        window->glide[hand] = (GuiGlide){1, to_x, to_y, speed, clock_milliseconds(), (float)x, (float)y};
         window->pending = 1;
         return 1;
     }
@@ -444,7 +444,7 @@ int window_pointer_drive(const GuiWindowCtx *args)
     const int release = EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "release");
     if (press || release || EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "click"))
     {
-        if ((window->driven_count + 3u) > GUI_WINDOW_DRIVEN)
+        if ((window->driven_count + 3u) > WINDOW_DRIVEN)
         {
             return 0;
         }
@@ -452,30 +452,30 @@ int window_pointer_drive(const GuiWindowCtx *args)
         if (!release)
         {
             (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(GuiInput){.type = GUI_INPUT_DOWN, .x = x, .y = y, .button = button});
+                             .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = button});
         }
         if (!press)
         {
             (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(GuiInput){.type = GUI_INPUT_UP, .x = x, .y = y, .button = button});
+                             .input = &(Input){.type = INPUT_UP, .x = x, .y = y, .button = button});
         }
-        if (!press && (button == GUI_BUTTON_RIGHT))
+        if (!press && (button == BUTTON_RIGHT))
         {
             // the release of the right button is the menu's gesture, after the release, as Windows gives it
             (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(GuiInput){.type = GUI_INPUT_MENU, .x = x, .y = y, .button = button});
+                             .input = &(Input){.type = INPUT_MENU, .x = x, .y = y, .button = button});
         }
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "drag"))
     {
         const unsigned int places = (count - 1u) / 2u;
-        if ((places == 0u) || (((count - 1u) % 2u) != 0u) || ((window->driven_count + places + 2u) > GUI_WINDOW_DRIVEN))
+        if ((places == 0u) || (((count - 1u) % 2u) != 0u) || ((window->driven_count + places + 2u) > WINDOW_DRIVEN))
         {
             return 0;
         }
         (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                         .input = &(GuiInput){.type = GUI_INPUT_DOWN, .x = x, .y = y, .button = GUI_BUTTON_LEFT});
+                         .input = &(Input){.type = INPUT_DOWN, .x = x, .y = y, .button = BUTTON_LEFT});
         int to_x = x;
         int to_y = y;
         for (unsigned int place = 0u; place < places; place += 1u)
@@ -483,10 +483,10 @@ int window_pointer_drive(const GuiWindowCtx *args)
             to_x = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[1u + (2u * place)]);
             to_y = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[2u + (2u * place)]);
             (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(GuiInput){.type = GUI_INPUT_MOVED, .x = to_x, .y = to_y});
+                             .input = &(Input){.type = INPUT_MOVED, .x = to_x, .y = to_y});
         }
         return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                          .input = &(GuiInput){.type = GUI_INPUT_UP, .x = to_x, .y = to_y, .button = GUI_BUTTON_LEFT});
+                          .input = &(Input){.type = INPUT_UP, .x = to_x, .y = to_y, .button = BUTTON_LEFT});
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "wheel"))
     {
@@ -498,14 +498,14 @@ int window_pointer_drive(const GuiWindowCtx *args)
         const int notches = (count > 2u) ? EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[2]) : 1;
         const int rows = up ? -notches : notches;
         return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                          .input = GUI_WHEEL_INPUT(x, y, rows, rows * GUI_WHEEL_UNITS, 0));
+                          .input = WHEEL_INPUT(x, y, rows, rows * WHEEL_UNITS, 0));
     }
     if (count < 2u)
     {
         return 0;
     }
     return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                      .input = &(GuiInput){.type = GUI_INPUT_MOVED,
+                      .input = &(Input){.type = INPUT_MOVED,
                                            .x = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[0]),
                                            .y = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[1])});
 }
@@ -514,7 +514,7 @@ int window_pointer_drive(const GuiWindowCtx *args)
 // and cell
 void window_hit_read(const GuiWindowCtx *args)
 {
-    const GuiWindow *const window = args->window_read;
+    const WindowWindow *const window = args->window_read;
     GuiWindowHit *const input = args->hit;
     const int x = args->x;
     const int y = args->y;
@@ -561,45 +561,45 @@ void window_hit_read(const GuiWindowCtx *args)
         return;
     }
     // a tool of the bar's, before the controls
-    input->index = EMBED_CALL(gui_top_menu.tools_hit, GuiTopMenuCfg, .frame = &window->frame, .x = x, .y = y);
-    if (input->index < GUI_TOP_MENU_TOOLS)
+    input->index = EMBED_CALL(window_top_menu.tools_hit, TopMenuCfg, .frame = &window->frame, .x = x, .y = y);
+    if (input->index < TOP_MENU_TOOLS)
     {
         input->hit = CLI_HIT_BAR_TOOL;
         return;
     }
     // a button of the reader's toolbar, in its row under the titles
     input->index = EMBED_CALL(gui_reader_bar.hit, GuiReaderBarCfg, .frame = &window->frame, .x = x, .y = y);
-    if (input->index < EMBED_CALL(cli_reader_menus.toolbar_count, CliReaderMenusCfg, .at = 0u))
+    if (input->index < EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u))
     {
         input->hit = CLI_HIT_READER_TOOL;
         return;
     }
     input->index = 0u;
-    if (EMBED_CALL(gui_wordmark_frame.holds, GuiWordmarkFrameCfg, .wordmark_read = &window->wordmark,
-                   .frame = &window->frame, .x = x, .y = y, .now_ms = cli_clock_milliseconds()))
+    if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg, .wordmark_read = &window->wordmark,
+                   .frame = &window->frame, .x = x, .y = y, .now_ms = clock_milliseconds()))
     {
         input->hit = CLI_HIT_WORDMARK;
         return;
     }
     // the rest of the name's pane takes a press to no view
     if (window->wordmark.exists &&
-        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.work, .x = x, .y = y))
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.work, .x = x, .y = y))
     {
         return;
     }
-    if (EMBED_CALL(gui_side_menu_frame.hit, GuiSideMenuFrameCfg, .frame = &window->frame, .x = x, .y = y,
+    if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .frame = &window->frame, .x = x, .y = y,
                    .at_pointer = &input->index))
     {
         input->hit = CLI_HIT_TOOL;
         return;
     }
     // the status bar takes every press on it, those on none of its pressable items to nothing
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.status, .x = x, .y = y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.status, .x = x, .y = y))
     {
         const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = window);
         input->hit =
-            EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .glyphs = (GuiGlyphs *)&window->glyphs,
-                       .icons = (GuiIcons *)&window->icons, .frame = &window->frame, .x = x, .y = y);
+            EMBED_CALL(gui_statusbar_x.hit, GuiStatusbarXCfg, .status = &status, .glyphs = (Glyphs *)&window->glyphs,
+                       .icons = (Icons *)&window->icons, .frame = &window->frame, .x = x, .y = y);
         // a crumb as the bar positioned it, off the bar's own items
         if ((input->hit == CLI_HIT_NONE) &&
             EMBED_CALL(gui_crumbs.hit, GuiCrumbsCfg, .x = x, .y = y, .index_out = &input->index))
@@ -610,19 +610,19 @@ void window_hit_read(const GuiWindowCtx *args)
     }
     // The panel at the foot takes every press on it. It goes to the footer tool's pane head's action or row where one
     // is in it, else to the terminal's parts. A press on none of them does nothing
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.terminal, .x = x, .y = y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.terminal, .x = x, .y = y))
     {
         const GuiPaneTable *const foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window);
         if (foot == NULL)
         {
             input->hit = EMBED_CALL(gui_terminal.hit, GuiTerminalCfg, .terminal_read = &window->terminal,
-                                    .frame = &window->frame, .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y,
+                                    .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y,
                                     .index = &input->index, .row = &input->row, .column = &input->column);
             return;
         }
         const GuiPane *const pane = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = window);
         input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = foot, .pane_read = pane,
-                                  .frame = &window->frame, .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y);
+                                  .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_FOOT_ACTION;
@@ -634,7 +634,7 @@ void window_hit_read(const GuiWindowCtx *args)
         }
         return;
     }
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.side, .x = x, .y = y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.side, .x = x, .y = y))
     {
         // the pane's head's action where the pixel is on one, else its row
         const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
@@ -644,7 +644,7 @@ void window_hit_read(const GuiWindowCtx *args)
         }
         const GuiPane *const pane = EMBED_CALL(window_pane_read, GuiWindowCtx, .window_read = window);
         input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = pane,
-                                  .frame = &window->frame, .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y);
+                                  .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_PANE_ACTION;
@@ -660,11 +660,11 @@ void window_hit_read(const GuiWindowCtx *args)
     // a row is the row's
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
     if ((definitions != NULL) &&
-        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.definitions, .x = x, .y = y))
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.definitions, .x = x, .y = y))
     {
         input->index =
             EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = definitions, .pane_read = &window->definitions_pane,
-                       .frame = &window->frame, .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y);
+                       .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_DEFINITIONS_ACTION;
@@ -680,11 +680,11 @@ void window_hit_read(const GuiWindowCtx *args)
     // action, and a press on a row is the row's
     const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
     if ((right != NULL) &&
-        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.right, .x = x, .y = y))
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.right, .x = x, .y = y))
     {
         const GuiPane *const pane = EMBED_CALL(window_right_pane_read, GuiWindowCtx, .window_read = window);
         input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = right, .pane_read = pane,
-                                  .frame = &window->frame, .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y);
+                                  .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
         if (input->index != 0u)
         {
             input->hit = CLI_HIT_RIGHT_ACTION;
@@ -698,7 +698,7 @@ void window_hit_read(const GuiWindowCtx *args)
     }
     int closing = 0;
     int grouped = 0;
-    if (EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = (GuiGlyphs *)&window->glyphs,
+    if (EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = (Glyphs *)&window->glyphs,
                    .frame = &window->frame, .x = x, .y = y, .at_pointer = &input->index, .closing = &closing,
                    .grouped = &grouped))
     {
@@ -707,15 +707,15 @@ void window_hit_read(const GuiWindowCtx *args)
     }
     // the view over the editor takes every pixel of the editor and the map while it is there
     const unsigned int work = EMBED_CALL(
-        gui_work.hit, GuiWorkCfg, .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
-        .frame = &window->frame, .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y);
-    if (work != GUI_WORK_OUTSIDE)
+        window_work.hit, WorkCfg, .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+        .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
+    if (work != WORK_OUTSIDE)
     {
         input->hit = CLI_HIT_WORK;
         input->index = work;
         return;
     }
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.preview, .x = x, .y = y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.preview, .x = x, .y = y))
     {
         input->hit = CLI_HIT_PREVIEW;
         return;
@@ -724,10 +724,10 @@ void window_hit_read(const GuiWindowCtx *args)
     {
         return;
     }
-    const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    const float cell = EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg,
-                                  .glyphs = (GuiGlyphs *)&window->glyphs, .size = size);
+    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
+                                  .glyphs = (Glyphs *)&window->glyphs, .size = size);
     // the sticky rows are over the editor's top, and a press on them is theirs before the rows under them
     if (EMBED_CALL(gui_editor_position_cell_scale.sticky_at, GuiEditorPositionCellScaleCfg,
                    .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
@@ -750,25 +750,25 @@ void window_hit_read(const GuiWindowCtx *args)
 }
 
 // The pointer's shape for what the system's hit map gives a pixel `at`. It is a resize arrow on the border and on its
-// corners, and the hand on a control. GUI_POINTER_SHAPES is for the client and the caption, which the window shapes
+// corners, and the hand on a control. POINTER_SHAPES is for the client and the caption, which the window shapes
 EMBED_INLINE unsigned int window_pointer_border_shape(const GuiWindowCtx *args)
 {
-    static const unsigned char s_shapes[GUI_HIT_CLOSE + 1u] = {
-        [GUI_HIT_CLIENT] = GUI_POINTER_SHAPES,
-        [GUI_HIT_CAPTION] = GUI_POINTER_SHAPES,
-        [GUI_HIT_LEFT] = GUI_POINTER_RESIZE_EW,
-        [GUI_HIT_RIGHT] = GUI_POINTER_RESIZE_EW,
-        [GUI_HIT_TOP] = GUI_POINTER_RESIZE_NS,
-        [GUI_HIT_BOTTOM] = GUI_POINTER_RESIZE_NS,
-        [GUI_HIT_TOP_LEFT] = GUI_POINTER_RESIZE_NWSE,
-        [GUI_HIT_BOTTOM_RIGHT] = GUI_POINTER_RESIZE_NWSE,
-        [GUI_HIT_TOP_RIGHT] = GUI_POINTER_RESIZE_NESW,
-        [GUI_HIT_BOTTOM_LEFT] = GUI_POINTER_RESIZE_NESW,
-        [GUI_HIT_MINIMIZE] = GUI_POINTER_HAND,
-        [GUI_HIT_MAXIMIZE] = GUI_POINTER_HAND,
-        [GUI_HIT_CLOSE] = GUI_POINTER_HAND,
+    static const unsigned char s_shapes[HIT_CLOSE + 1u] = {
+        [HIT_CLIENT] = POINTER_SHAPES,
+        [HIT_CAPTION] = POINTER_SHAPES,
+        [HIT_LEFT] = POINTER_RESIZE_EW,
+        [HIT_RIGHT] = POINTER_RESIZE_EW,
+        [HIT_TOP] = POINTER_RESIZE_NS,
+        [HIT_BOTTOM] = POINTER_RESIZE_NS,
+        [HIT_TOP_LEFT] = POINTER_RESIZE_NWSE,
+        [HIT_BOTTOM_RIGHT] = POINTER_RESIZE_NWSE,
+        [HIT_TOP_RIGHT] = POINTER_RESIZE_NESW,
+        [HIT_BOTTOM_LEFT] = POINTER_RESIZE_NESW,
+        [HIT_MINIMIZE] = POINTER_HAND,
+        [HIT_MAXIMIZE] = POINTER_HAND,
+        [HIT_CLOSE] = POINTER_HAND,
     };
-    return (args->at <= GUI_HIT_CLOSE) ? s_shapes[args->at] : GUI_POINTER_SHAPES;
+    return (args->at <= HIT_CLOSE) ? s_shapes[args->at] : POINTER_SHAPES;
 }
 
 // The compass of the autoscroll for the pointer at x, y. It is at rest inside the rest pixels each way. Else it is the
@@ -778,41 +778,41 @@ EMBED_INLINE unsigned int window_pointer_border_shape(const GuiWindowCtx *args)
 // tangent of an eighth of a half turn. The same test the other way gives east or west, and any other way is a diagonal
 EMBED_INLINE unsigned int window_autoscroll_compass(const GuiWindowCtx *args)
 {
-    const GuiWindow *const window = args->window_read;
+    const WindowWindow *const window = args->window_read;
     const int across = EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = args->x - window->autoscroll_x);
     const int down = EMBED_CALL(window_autoscroll_past, GuiWindowCtx, .x = args->y - window->autoscroll_y);
     if ((across == 0) && (down == 0))
     {
-        return GUI_POINTER_MOVE;
+        return POINTER_MOVE;
     }
     // a pointer's distance from the press point is a few thousand pixels at the most, far inside an int
     const long long wide = (across < 0) ? -(long long)across : (long long)across;
     const long long tall = (down < 0) ? -(long long)down : (long long)down;
     if ((wide * 1000LL) <= (tall * 414LL))
     {
-        return (down < 0) ? GUI_POINTER_GLIDE_N : GUI_POINTER_GLIDE_S;
+        return (down < 0) ? POINTER_GLIDE_N : POINTER_GLIDE_S;
     }
     if ((tall * 1000LL) <= (wide * 414LL))
     {
-        return (across < 0) ? GUI_POINTER_GLIDE_W : GUI_POINTER_GLIDE_E;
+        return (across < 0) ? POINTER_GLIDE_W : POINTER_GLIDE_E;
     }
     if (down < 0)
     {
-        return (across < 0) ? GUI_POINTER_GLIDE_NW : GUI_POINTER_GLIDE_NE;
+        return (across < 0) ? POINTER_GLIDE_NW : POINTER_GLIDE_NE;
     }
-    return (across < 0) ? GUI_POINTER_GLIDE_SW : GUI_POINTER_GLIDE_SE;
+    return (across < 0) ? POINTER_GLIDE_SW : POINTER_GLIDE_SE;
 }
 
 // Return 1 if the pixel at x, y is on the terminal's top edge, which drags its height. The edge is the panel's top
 // line and the grip's reach on each side of it.
 int window_terminal_grip(const GuiWindowCtx *args)
 {
-    const GuiFrame *const frame = &args->window_read->frame;
+    const WindowFrame *const frame = &args->window_read->frame;
     const int reach =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TERMINAL_GRIP, .scale = frame->scale);
-    return !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame->terminal) &&
-           EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
-                      .rect = (GuiRect){frame->terminal.x, frame->terminal.y - reach, frame->terminal.width, 2 * reach},
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TERMINAL_GRIP, .scale = frame->scale);
+    return !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->terminal) &&
+           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                      .rect = (Rect){frame->terminal.x, frame->terminal.y - reach, frame->terminal.width, 2 * reach},
                       .x = args->x, .y = args->y);
 }
 
@@ -820,13 +820,13 @@ int window_terminal_grip(const GuiWindowCtx *args)
 // the preview's left line and the grip's reach on each side of it.
 int window_preview_grip(const GuiWindowCtx *args)
 {
-    const GuiFrame *const frame = &args->window_read->frame;
+    const WindowFrame *const frame = &args->window_read->frame;
     const int reach =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREVIEW_GRIP, .scale = frame->scale);
-    return (frame->preview_mode == GUI_FRAME_PREVIEW_BESIDE) &&
-           !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame->preview) &&
-           EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
-                      .rect = (GuiRect){frame->preview.x - reach, frame->preview.y, 2 * reach, frame->preview.height},
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PREVIEW_GRIP, .scale = frame->scale);
+    return (frame->preview_mode == FRAME_PREVIEW_BESIDE) &&
+           !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->preview) &&
+           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                      .rect = (Rect){frame->preview.x - reach, frame->preview.y, 2 * reach, frame->preview.height},
                       .x = args->x, .y = args->y);
 }
 
@@ -839,113 +839,113 @@ int window_preview_grip(const GuiWindowCtx *args)
 // arrow, with the hourglass while the busy circle shows
 EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
 {
-    const GuiWindow *const window = args->window_read;
+    const WindowWindow *const window = args->window_read;
     if (window->autoscroll)
     {
         return EMBED_CALL(window_autoscroll_compass, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y);
     }
-    const GuiInput at = {.type = GUI_INPUT_MOVED, .x = args->x, .y = args->y};
+    const Input at = {.type = INPUT_MOVED, .x = args->x, .y = args->y};
     const unsigned int border =
         EMBED_CALL(window_pointer_border_shape, GuiWindowCtx,
                    .at = EMBED_CALL(cli_window_input.hit, GuiWindowInputCfg, .window_read = window, .input = &at));
-    if (border != GUI_POINTER_SHAPES)
+    if (border != POINTER_SHAPES)
     {
         return border;
     }
     if (window->column_drag != 0u)
     {
-        return GUI_POINTER_RESIZE_EW;
+        return POINTER_RESIZE_EW;
     }
     if (window->dragging)
     {
-        return GUI_POINTER_TEXT;
+        return POINTER_TEXT;
     }
     if (window->terminal_gripped ||
         EMBED_CALL(window_terminal_grip, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y))
     {
-        return GUI_POINTER_RESIZE_NS;
+        return POINTER_RESIZE_NS;
     }
     if (window->preview_gripped ||
         EMBED_CALL(window_preview_grip, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y))
     {
-        return GUI_POINTER_RESIZE_EW;
+        return POINTER_RESIZE_EW;
     }
     GuiWindowHit hit = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y, .hit = &hit);
     // each hit's shape, the arrow for a hit not named
     static const unsigned char s_hit_shapes[CLI_HIT_REFERENCE_PEEK + 1u] = {
-        [CLI_HIT_EDITOR] = GUI_POINTER_TEXT,
-        [CLI_HIT_TERMINAL] = GUI_POINTER_TEXT,
-        [CLI_HIT_QUICK_BOX] = GUI_POINTER_TEXT,
-        [CLI_HIT_TERMINAL_PANEL] = GUI_POINTER_RESIZE_NS,
-        [CLI_HIT_MENU_TITLE] = GUI_POINTER_HAND,
-        [CLI_HIT_MENU_ROW] = GUI_POINTER_HAND,
-        [CLI_HIT_TAB] = GUI_POINTER_HAND,
-        [CLI_HIT_TAB_CLOSE] = GUI_POINTER_HAND,
-        [CLI_HIT_TOOL] = GUI_POINTER_HAND,
-        [CLI_HIT_PANE_ROW] = GUI_POINTER_HAND,
-        [CLI_HIT_PANE_ACTION] = GUI_POINTER_HAND,
-        [CLI_HIT_SUGGEST_ROW] = GUI_POINTER_HAND,
-        [CLI_HIT_WORDMARK] = GUI_POINTER_HAND,
-        [CLI_HIT_TERMINAL_TAB] = GUI_POINTER_HAND,
-        [CLI_HIT_TERMINAL_TAB_CLOSE] = GUI_POINTER_HAND,
-        [CLI_HIT_TERMINAL_NEW] = GUI_POINTER_HAND,
-        [CLI_HIT_TERMINAL_SPLIT] = GUI_POINTER_HAND,
-        [CLI_HIT_STATUS_NOTICE] = GUI_POINTER_HAND,
-        [CLI_HIT_STATUS_SILENCE] = GUI_POINTER_HAND,
-        [CLI_HIT_STATUS_FOCUS] = GUI_POINTER_HAND,
-        [CLI_HIT_FOOT_ROW] = GUI_POINTER_HAND,
-        [CLI_HIT_FOOT_ACTION] = GUI_POINTER_HAND,
-        [CLI_HIT_QUICK_ROW] = GUI_POINTER_HAND,
-        [CLI_HIT_STATUS_CRUMB] = GUI_POINTER_HAND,
-        [CLI_HIT_CHANGE_PEEK] = GUI_POINTER_HAND,
-        [CLI_HIT_STICKY] = GUI_POINTER_HAND,
-        [CLI_HIT_BAR_TOOL] = GUI_POINTER_HAND,
-        [CLI_HIT_DEFINITIONS_ROW] = GUI_POINTER_HAND,
-        [CLI_HIT_DEFINITIONS_ACTION] = GUI_POINTER_HAND,
-        [CLI_HIT_RIGHT_ROW] = GUI_POINTER_HAND,
-        [CLI_HIT_RIGHT_ACTION] = GUI_POINTER_HAND,
-        [CLI_HIT_TAB_GROUP] = GUI_POINTER_HAND,
-        [CLI_HIT_READER_TOOL] = GUI_POINTER_HAND,
-        [CLI_HIT_REFERENCE_PEEK] = GUI_POINTER_HAND,
+        [CLI_HIT_EDITOR] = POINTER_TEXT,
+        [CLI_HIT_TERMINAL] = POINTER_TEXT,
+        [CLI_HIT_QUICK_BOX] = POINTER_TEXT,
+        [CLI_HIT_TERMINAL_PANEL] = POINTER_RESIZE_NS,
+        [CLI_HIT_MENU_TITLE] = POINTER_HAND,
+        [CLI_HIT_MENU_ROW] = POINTER_HAND,
+        [CLI_HIT_TAB] = POINTER_HAND,
+        [CLI_HIT_TAB_CLOSE] = POINTER_HAND,
+        [CLI_HIT_TOOL] = POINTER_HAND,
+        [CLI_HIT_PANE_ROW] = POINTER_HAND,
+        [CLI_HIT_PANE_ACTION] = POINTER_HAND,
+        [CLI_HIT_SUGGEST_ROW] = POINTER_HAND,
+        [CLI_HIT_WORDMARK] = POINTER_HAND,
+        [CLI_HIT_TERMINAL_TAB] = POINTER_HAND,
+        [CLI_HIT_TERMINAL_TAB_CLOSE] = POINTER_HAND,
+        [CLI_HIT_TERMINAL_NEW] = POINTER_HAND,
+        [CLI_HIT_TERMINAL_SPLIT] = POINTER_HAND,
+        [CLI_HIT_STATUS_NOTICE] = POINTER_HAND,
+        [CLI_HIT_STATUS_SILENCE] = POINTER_HAND,
+        [CLI_HIT_STATUS_FOCUS] = POINTER_HAND,
+        [CLI_HIT_FOOT_ROW] = POINTER_HAND,
+        [CLI_HIT_FOOT_ACTION] = POINTER_HAND,
+        [CLI_HIT_QUICK_ROW] = POINTER_HAND,
+        [CLI_HIT_STATUS_CRUMB] = POINTER_HAND,
+        [CLI_HIT_CHANGE_PEEK] = POINTER_HAND,
+        [CLI_HIT_STICKY] = POINTER_HAND,
+        [CLI_HIT_BAR_TOOL] = POINTER_HAND,
+        [CLI_HIT_DEFINITIONS_ROW] = POINTER_HAND,
+        [CLI_HIT_DEFINITIONS_ACTION] = POINTER_HAND,
+        [CLI_HIT_RIGHT_ROW] = POINTER_HAND,
+        [CLI_HIT_RIGHT_ACTION] = POINTER_HAND,
+        [CLI_HIT_TAB_GROUP] = POINTER_HAND,
+        [CLI_HIT_READER_TOOL] = POINTER_HAND,
+        [CLI_HIT_REFERENCE_PEEK] = POINTER_HAND,
     };
-    const unsigned int shape = (hit.hit <= CLI_HIT_REFERENCE_PEEK) ? s_hit_shapes[hit.hit] : GUI_POINTER_ARROW;
-    return ((shape == GUI_POINTER_ARROW) && window->busy.displayed) ? GUI_POINTER_BUSY : shape;
+    const unsigned int shape = (hit.hit <= CLI_HIT_REFERENCE_PEEK) ? s_hit_shapes[hit.hit] : POINTER_ARROW;
+    return ((shape == POINTER_ARROW) && window->busy.displayed) ? POINTER_BUSY : shape;
 }
 
 // The main window's pointer put at x, y in the shape it is in there where `on`, or taken off the window at its last
 // place. A pointer that changed owes a draw of its move alone
 void window_pointer_track(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const int x = args->on ? args->x : window->pointer.x;
     const int y = args->on ? args->y : window->pointer.y;
     const unsigned int shape =
         args->on ? EMBED_CALL(window_pointer_shape, GuiWindowCtx, .window_read = window, .x = x, .y = y)
                  : window->pointer.shape;
     // the view's thread moves the pointer's own surface to the place: the frame draws nothing for it
-    (void)EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &window->pointer, .x = x, .y = y,
+    (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &window->pointer, .x = x, .y = y,
                      .shape = shape, .shown = args->on);
 }
 
 static int window_pointer_surface_called(const GuiWindowPointerCfg *args)
 {
-    GuiPointer *const pointer = args->pointer;
-    const GuiInput *const input = args->input;
-    if (input->type == GUI_INPUT_LEFT)
+    Pointer *const pointer = args->pointer;
+    const Input *const input = args->input;
+    if (input->type == INPUT_LEFT)
     {
-        return EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = pointer, .x = pointer->x,
+        return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = pointer->x,
                           .y = pointer->y, .shape = pointer->shape, .shown = 0);
     }
-    const int placed = (input->type == GUI_INPUT_MOVED) || (input->type == GUI_INPUT_DOWN) ||
-                       (input->type == GUI_INPUT_UP) || (input->type == GUI_INPUT_WHEEL);
+    const int placed = (input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) ||
+                       (input->type == INPUT_UP) || (input->type == INPUT_WHEEL);
     if (!placed)
     {
         return 0;
     }
     const unsigned int border = EMBED_CALL(window_pointer_border_shape, GuiWindowCtx, .at = args->hit);
-    return EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = pointer, .x = input->x,
-                      .y = input->y, .shape = (border != GUI_POINTER_SHAPES) ? border : GUI_POINTER_ARROW, .shown = 1);
+    return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = input->x,
+                      .y = input->y, .shape = (border != POINTER_SHAPES) ? border : POINTER_ARROW, .shown = 1);
 }
 
 int gui_window_pointer_surface(const GuiWindowPointerCfg *args)
@@ -959,20 +959,20 @@ int gui_window_pointer_surface(const GuiWindowPointerCfg *args)
 // whether Shift is down on the input
 int window_shift(const GuiWindowCtx *args)
 {
-    return (args->input->mods & GUI_MOD_SHIFT) != 0u;
+    return (args->input->mods & MOD_SHIFT) != 0u;
 }
 
 // The right button pressed or the wheel turned at x, y. Away from the open menus it closes them, as menu.js closes them
 // on any press or wheel outside them. On a menu, or on the bar's titles while the bar's menu is open, it does nothing
 void window_menus_away(const GuiWindowCtx *args)
 {
-    if (cli_menus_levels() == 0u)
+    if (menus_levels() == 0u)
     {
         return;
     }
     GuiWindowHit pressed = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = args->window, .x = args->x, .y = args->y, .hit = &pressed);
-    if ((pressed.hit != CLI_HIT_MENU_ROW) && ((pressed.hit != CLI_HIT_MENU_TITLE) || (cli_menus_open_title() < 0)))
+    if ((pressed.hit != CLI_HIT_MENU_ROW) && ((pressed.hit != CLI_HIT_MENU_TITLE) || (menus_open_title() < 0)))
     {
         EMBED_CALL(window_menus_close, GuiWindowCtx, .window = args->window);
     }
@@ -984,13 +984,13 @@ unsigned int window_terminal_hit(const GuiWindowCtx *args)
 {
     const unsigned int hit = args->hit->hit;
     return ((hit >= CLI_HIT_TERMINAL) && (hit <= CLI_HIT_TERMINAL_PANEL))
-               ? (CLI_TERMINAL_HIT_PANE + (hit - CLI_HIT_TERMINAL))
+               ? (TERMINAL_HIT_PANE + (hit - CLI_HIT_TERMINAL))
                : 0u;
 }
 
 // the view displayed scrolled to put the line `row` of `hit` at its top
 void window_view_scroll(const GuiWindowCtx *args)
 {
-    const CliViewInput scrolled = {.type = CLI_VIEW_SCROLL, .top = args->hit->row};
+    const ViewInput scrolled = {.type = VIEW_SCROLL, .top = args->hit->row};
     EMBED_CALL(window_view_input, GuiWindowCtx, .window = args->window, .view_input = &scrolled, .edited = 0);
 }

@@ -4,7 +4,7 @@
 // copies the Git pane's buttons (changes.c) and the Search pane's field (search.c).
 #include "definitions.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/editor/definitions.h"
 #include "../../../includes/messages/messages.h"
@@ -12,8 +12,8 @@
 // the Write button's command and its words, and what the field reads while the search is empty
 #define DEFINITIONS_WRITE_COMMAND "write"
 #define DEFINITIONS_WRITE_WORD "bridge"
-#define DEFINITIONS_PLACEHOLDER cli_message("definitions.search")
-#define DEFINITIONS_WRITE_LABEL cli_message("definitions.write")
+#define DEFINITIONS_PLACEHOLDER command_line_message("definitions.search")
+#define DEFINITIONS_WRITE_LABEL command_line_message("definitions.write")
 
 // The look of a row's kind: the face and the color of its text, and of its second text
 typedef struct
@@ -28,17 +28,17 @@ typedef struct
 
 // the looks, one for each kind of row in the order of CLI_DEFINITIONS_*
 static const DefinitionsLook s_definitions_looks[] = {
-    {GUI_FACE_HEAD_BOLD, GUI_FACE_HEAD, 0, 0, 1, 1}, {GUI_FACE_CODE, GUI_FACE_HEAD, 0, 0, 0, 1},
-    {GUI_FACE_CODE_BOLD, GUI_FACE_CODE, 1, 0, 0, 0}, {GUI_FACE_CODE, GUI_FACE_CODE, 0, 1, 0, 0},
-    {GUI_FACE_CODE, GUI_FACE_CODE, 0, 0, 1, 1},      {GUI_FACE_HEAD, GUI_FACE_CODE, 0, 0, 1, 0},
-    {GUI_FACE_HEAD, GUI_FACE_HEAD, 0, 0, 1, 1},      {GUI_FACE_HEAD, GUI_FACE_HEAD, 0, 0, 0, 0},
-    {GUI_FACE_CODE, GUI_FACE_HEAD, 0, 0, 0, 1},
+    {FACE_HEAD_BOLD, FACE_HEAD, 0, 0, 1, 1}, {FACE_CODE, FACE_HEAD, 0, 0, 0, 1},
+    {FACE_CODE_BOLD, FACE_CODE, 1, 0, 0, 0}, {FACE_CODE, FACE_CODE, 0, 1, 0, 0},
+    {FACE_CODE, FACE_CODE, 0, 0, 1, 1},      {FACE_HEAD, FACE_CODE, 0, 0, 1, 0},
+    {FACE_HEAD, FACE_HEAD, 0, 0, 1, 1},      {FACE_HEAD, FACE_HEAD, 0, 0, 0, 0},
+    {FACE_CODE, FACE_HEAD, 0, 0, 0, 1},
 };
 
 typedef struct
 {
     const CliDefinitionsRow *row;
-    const GuiPalette *palette;
+    const Palette *palette;
     const GuiPaneCfg *pane;
     int signal;
     int quiet;
@@ -61,17 +61,17 @@ static int definitions_head(const GuiPaneCfg *args)
 }
 
 // the Write button's row, at the head's top
-EMBED_INLINE GuiRect definitions_write_rect(const DefinitionsCtx *args)
+EMBED_INLINE Rect definitions_write_rect(const DefinitionsCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    return (GuiRect){pane->rect.x, pane->rect.y, pane->rect.width,
+    return (Rect){pane->rect.x, pane->rect.y, pane->rect.width,
                      EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
 }
 
 // the field's rectangle, in the row under the Write button
-EMBED_INLINE GuiRect definitions_field_rect(const DefinitionsCtx *args)
+EMBED_INLINE Rect definitions_field_rect(const DefinitionsCtx *args)
 {
-    const GuiRect write = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args->pane);
+    const Rect write = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args->pane);
     return EMBED_CALL(gui_pane_field.field_rect, GuiPaneFieldCfg, .pane = args->pane, .y = write.y + write.height);
 }
 
@@ -79,17 +79,17 @@ EMBED_INLINE GuiRect definitions_field_rect(const DefinitionsCtx *args)
 // while a command runs. Under it is the field with the search's text
 static void definitions_head_draw(const GuiPaneCfg *args)
 {
-    const GuiPalette *const palette = args->palette;
-    const GuiRect row = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args);
+    const Palette *const palette = args->palette;
+    const Rect row = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args);
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 1);
-    const GuiRect box = {row.x + pad, row.y + one, row.width - (2 * pad), row.height - (2 * one)};
+    const Rect box = {row.x + pad, row.y + one, row.width - (2 * pad), row.height - (2 * one)};
     const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL);
     const int pointed = !runs && (args->pane_read->action == GUI_DEFINITIONS_WRITE);
     EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = args, .rect = box, .radius = GUI_PANE_RADIUS,
                .color = pointed ? palette->hover : palette->line);
     const char *const label = DEFINITIONS_WRITE_LABEL;
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_PANE_CHOICE_SIZE,
                      .x_f32 = (float)(box.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
                                                          .x = GUI_PANE_FIELD_PAD)),
@@ -97,7 +97,7 @@ static void definitions_head_draw(const GuiPaneCfg *args)
                      .color = runs ? palette->text_3 : palette->text_2, .clip = box);
     char query[CLI_DEFINITIONS_QUERY];
     const unsigned long long length = EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query);
-    const GuiRect field = EMBED_CALL(definitions_field_rect, DefinitionsCtx, .pane = args);
+    const Rect field = EMBED_CALL(definitions_field_rect, DefinitionsCtx, .pane = args);
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = field.x + field.width,
                .text = query, .length = length, .placeholder = DEFINITIONS_PLACEHOLDER, .keys = args->pane_read->keys);
 }
@@ -106,13 +106,13 @@ static void definitions_head_draw(const GuiPaneCfg *args)
 static unsigned int definitions_head_hit(const GuiPaneCfg *args)
 {
     if (!EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL) &&
-        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args), .x = args->x,
                    .y = args->y))
     {
         return GUI_DEFINITIONS_WRITE;
     }
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(definitions_field_rect, DefinitionsCtx, .pane = args), .x = args->x,
                    .y = args->y))
     {
@@ -183,7 +183,7 @@ static unsigned int definitions_action_named(const GuiPaneCfg *args)
 }
 
 // the palette's color of a look: the signal, the quiet text, or the text
-EMBED_INLINE GuiColor definitions_color(const DefinitionsCtx *args)
+EMBED_INLINE Color definitions_color(const DefinitionsCtx *args)
 {
     if (args->signal)
     {
@@ -220,14 +220,14 @@ static void definitions_row_draw(const GuiPaneCfg *args)
         return;
     }
     const DefinitionsLook *const look = &s_definitions_looks[(read.kind <= CLI_DEFINITIONS_LISTED) ? read.kind : 0u];
-    const GuiRect rect = args->rect;
+    const Rect rect = args->rect;
     const int x =
         EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = args->raster, .palette = args->palette, .frame = args->frame,
                    .table = args->table, .rect = rect, .clip = args->clip, .depth = read.depth);
     const int tall = EMBED_CALL(definitions_tall, DefinitionsCtx, .row = &read);
     const int aside_line =
         tall ? EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_DEFINITIONS_ASIDE_LINE) : 0;
-    const GuiRect first = {rect.x, rect.y, rect.width, rect.height - aside_line};
+    const Rect first = {rect.x, rect.y, rect.width, rect.height - aside_line};
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = look->face,
                      .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)x, .text = read.text,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = read.text, .cap = CLI_DEFINITIONS_TEXT}),
@@ -238,7 +238,7 @@ static void definitions_row_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const GuiRect second = tall ? (GuiRect){rect.x, rect.y + first.height, rect.width, aside_line} : first;
+    const Rect second = tall ? (Rect){rect.x, rect.y + first.height, rect.width, aside_line} : first;
     const int aside_x =
         tall ? x : (x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_DEFINITIONS_ASIDE));
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = look->aside_face,

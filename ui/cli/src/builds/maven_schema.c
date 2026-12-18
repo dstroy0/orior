@@ -162,7 +162,7 @@ const char *const *cli_maven_schema(const CliMavenSizeNameCtx *args)
     unsigned int *count = args->count_pointer;
     for (unsigned int at = 0u; at < sizeof(s_schema) / sizeof(s_schema[0]); at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = s_schema[at][0], .cap = CLI_POOL_BYTES}) == args->size) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = s_schema[at][0], .cap = POOL_BYTES}) == args->size) &&
             (memor.cmp(&(MemoriaCfg){.src = s_schema[at][0], .other = args->name, .bytes = (embed_word)args->size}) ==
              0))
         {

@@ -3,48 +3,48 @@
 // controls.h: the three window controls at the right end of the top menu: minimize, maximize and close. Each control
 // is a bead of water over its glyph on the table alone, with no pane and no shadow under them. Also the control that
 // the pointer is on (controls.c)
-#ifndef GUI_WINDOW_CONTROLS_H
-#define GUI_WINDOW_CONTROLS_H
+#ifndef WINDOW_CONTROLS_H
+#define WINDOW_CONTROLS_H
 #include "button.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "palette.h"
 
-typedef struct GuiControlsRasterCfg GuiControlsRasterCfg;
-typedef struct GuiControlsCfg GuiControlsCfg;
+typedef struct ControlsRasterCfg ControlsRasterCfg;
+typedef struct ControlsCfg ControlsCfg;
 
 // the controls, left to right, and none; and a control's glyph's box in the page's pixels
-#define GUI_CONTROL_MINIMIZE 0u
-#define GUI_CONTROL_MAXIMIZE 1u
-#define GUI_CONTROL_CLOSE 2u
-#define GUI_CONTROL_NONE 3u
-#define GUI_CONTROL_GLYPH 14
+#define CONTROL_MINIMIZE 0u
+#define CONTROL_MAXIMIZE 1u
+#define CONTROL_CLOSE 2u
+#define CONTROL_NONE 3u
+#define CONTROL_GLYPH 14
 // A control's bead is as wide as a tool of the top menu. It bends what is under it evenly out to two thirds of its side
-_Static_assert((3 * GUI_CONTROL_GLYPH) <= (2 * GUI_TOP_MENU_TOOL),
-               "GUI_CONTROL_GLYPH passes two thirds of GUI_TOP_MENU_TOOL, where the bead bends the glyph's edges");
+_Static_assert((3 * CONTROL_GLYPH) <= (2 * TOP_MENU_TOOL),
+               "CONTROL_GLYPH passes two thirds of TOP_MENU_TOOL, where the bead bends the glyph's edges");
 
 // The controls drawn at `time_ms`: the three controls in the controls rectangle of the frame, each its glyph under
 // its bead. Nothing goes under the beads. The atlas of the beads sits at the rest places of the controls. The call
 // bakes the frames of a control the first time that it draws the control. Where the frame hides the controls, it draws
 // none
-void gui_controls_draw(const GuiControlsRasterCfg *args);
-// The control the pointer at x, y is on, GUI_CONTROL_NONE off them all, and the rectangle of the control `which`. A
+void controls_draw(const ControlsRasterCfg *args);
+// The control the pointer at x, y is on, CONTROL_NONE off them all, and the rectangle of the control `which`. A
 // hidden control's rectangle has no width
-unsigned int gui_controls_hit(const GuiControlsCfg *args);
-GuiRect gui_control_rect(const GuiControlsCfg *args);
+unsigned int controls_hit(const ControlsCfg *args);
+Rect controls_rect(const ControlsCfg *args);
 
-struct GuiControlsRasterCfg
+struct ControlsRasterCfg
 {
-    GuiRaster *raster;
-    const GuiPalette *palette;
-    const GuiFrame *frame;
-    GuiButtons *buttons;
+    Raster *raster;
+    const Palette *palette;
+    const WindowFrame *frame;
+    Buttons *buttons;
     unsigned long long time_ms;
 };
 
-struct GuiControlsCfg
+struct ControlsCfg
 {
-    const GuiFrame *frame;
+    const WindowFrame *frame;
     int x;
     int y;
     unsigned int which;
@@ -52,22 +52,22 @@ struct GuiControlsCfg
 
 typedef struct
 {
-    void (*draw)(const GuiControlsRasterCfg *args);
-} GuiControlsRasterNs;
-EMBED_TABLE_LAYOUT(GuiControlsRasterNs, draw);
-EMBED_TABLE_STORAGE GuiControlsRasterNs gui_controls_raster EMBED_UNUSED = {
-    .draw = gui_controls_draw,
+    void (*draw)(const ControlsRasterCfg *args);
+} ControlsRasterNs;
+EMBED_TABLE_LAYOUT(ControlsRasterNs, draw);
+EMBED_TABLE_STORAGE ControlsRasterNs controls_raster EMBED_UNUSED = {
+    .draw = controls_draw,
 };
 
 typedef struct
 {
-    unsigned int (*hit)(const GuiControlsCfg *args);
-    GuiRect (*rect)(const GuiControlsCfg *args);
-} GuiControlsNs;
-EMBED_TABLE_LAYOUT(GuiControlsNs, hit, rect);
-EMBED_TABLE_STORAGE GuiControlsNs gui_controls EMBED_UNUSED = {
-    .hit = gui_controls_hit,
-    .rect = gui_control_rect,
+    unsigned int (*hit)(const ControlsCfg *args);
+    Rect (*rect)(const ControlsCfg *args);
+} ControlsNs;
+EMBED_TABLE_LAYOUT(ControlsNs, hit, rect);
+EMBED_TABLE_STORAGE ControlsNs window_controls EMBED_UNUSED = {
+    .hit = controls_hit,
+    .rect = controls_rect,
 };
 
 #endif

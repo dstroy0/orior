@@ -4,7 +4,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/text/text.h"
 #include "git_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the folders that a search for the tree's repositories does not go into, those that a build or a package manager
 // fills. Also how many folders deep under the tree it goes, and the max folders that it queues to look in. Then the
@@ -19,7 +19,7 @@ static const char *const s_not_searched[6] = {"node_modules", "target", "build",
 typedef struct
 {
     unsigned int depth;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
 } CliSearchFolder;
 
 // The search for the tree's repositories: the folders still to look in, and those found that contain one, each a cell
@@ -29,14 +29,14 @@ typedef struct
     CliSearchFolder *pending;
     unsigned int pending_count;
     unsigned int pending_capacity;
-    char (*nested)[CLI_PATH_MAX_LEN];
+    char (*nested)[PATH_MAX_LEN];
     unsigned int nested_count;
     unsigned int nested_capacity;
     const char *folder;
     unsigned int at_depth;
 } CliSearch;
 
-static void cli_search_each(const CliEachNameIsFolderCfg *args)
+static void cli_search_each(const EachNameIsFolderCfg *args)
 {
     CliSearch *const search = (CliSearch *)args->context;
     if (!args->is_folder || (args->name[0] == '.'))
@@ -45,13 +45,13 @@ static void cli_search_each(const CliEachNameIsFolderCfg *args)
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_not_searched[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_not_searched[at], .cap = POOL_BYTES}))
         {
             return;
         }
     }
-    char path[CLI_PATH_MAX_LEN];
-    char git[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char git[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, search->folder);
     mmgr_line_ch(&line, '/');
@@ -74,7 +74,7 @@ static void cli_search_each(const CliEachNameIsFolderCfg *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = search->nested[search->nested_count],
                                 .src = path,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
         search->nested_count += 1u;
     }
     if (((search->at_depth + 1u) < CLI_GIT_DEPTH) && (search->pending_count < search->pending_capacity))
@@ -82,7 +82,7 @@ static void cli_search_each(const CliEachNameIsFolderCfg *args)
         CliSearchFolder *const pending = &search->pending[search->pending_count];
         memor.cpy(&(MemoriaCfg){.dst = pending->path,
                                 .src = path,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
         pending->depth = search->at_depth + 1u;
         search->pending_count += 1u;
     }
@@ -103,17 +103,17 @@ EMBED_INLINE void cli_repository_append(const GitRepositoriesCtx *args)
     }
     CliRepository *const one = &args->found->item[args->found->count];
     args->found->count += 1u;
-    char name[CLI_NAME_MAX_LEN];
-    char branch[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
+    char branch[NAME_MAX_LEN];
     EMBED_CALL(cli_git_table.name, CliGitCfg, .root = args->folder, .name = name);
     one->path = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text, .from = args->relative,
-                           .length = cellul.len(&(CatenaFinitaCfg){.src = args->relative, .cap = CLI_POOL_BYTES}));
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = args->relative, .cap = POOL_BYTES}));
     one->name = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text, .from = name,
-                           .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
     one->has_branch = EMBED_CALL(cli_git_table.branch, CliGitCfg, .root = args->folder, .name = branch);
     one->branch = one->has_branch
                       ? EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text, .from = branch,
-                                   .length = cellul.len(&(CatenaFinitaCfg){.src = branch, .cap = CLI_POOL_BYTES}))
+                                   .length = cellul.len(&(CatenaFinitaCfg){.src = branch, .cap = POOL_BYTES}))
                       : 0u;
 }
 
@@ -135,7 +135,7 @@ void cli_git_repositories(const CliGitRootFoundRepositoriesCfg *args)
     CliSearch *const search = &search_copy;
     const unsigned long long pending_bytes = (unsigned long long)CLI_GIT_PENDING * sizeof(*search->pending);
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        pending_bytes + ((unsigned long long)CLI_GIT_REPOSITORIES * sizeof(*search->nested)), g_cli_git_owner);
+        pending_bytes + ((unsigned long long)CLI_GIT_REPOSITORIES * sizeof(*search->nested)), g_git_owner);
     if (cell != NULL)
     {
         search->pending = (CliSearchFolder *)(void *)cell;
@@ -145,7 +145,7 @@ void cli_git_repositories(const CliGitRootFoundRepositoriesCfg *args)
         memor.cpy(
             &(MemoriaCfg){.dst = search->pending[0].path,
                           .src = args->root,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
         search->pending[0].depth = 0u;
         search->pending_count = 1u;
     }
@@ -153,11 +153,11 @@ void cli_git_repositories(const CliGitRootFoundRepositoriesCfg *args)
     {
         search->pending_count -= 1u;
         const CliSearchFolder *const next = &search->pending[search->pending_count];
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         memor.cpy(
             &(MemoriaCfg){.dst = folder,
                           .src = next->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = next->path, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = next->path, .cap = POOL_BYTES}) + 1u});
         search->folder = folder;
         search->at_depth = next->depth;
         EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
@@ -166,34 +166,34 @@ void cli_git_repositories(const CliGitRootFoundRepositoriesCfg *args)
     // the repositories under the tree in the order of their paths
     for (unsigned int at = 1u; at < search->nested_count; at += 1u)
     {
-        char swap_path[CLI_PATH_MAX_LEN];
+        char swap_path[PATH_MAX_LEN];
         memor.cpy(&(MemoriaCfg){
             .dst = swap_path,
             .src = search->nested[at],
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = search->nested[at], .cap = CLI_POOL_BYTES}) + 1u});
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = search->nested[at], .cap = POOL_BYTES}) + 1u});
         unsigned int place = at;
-        while ((place > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
+        while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
                                            .one = search->nested[place - 1u], .other_pointer = swap_path) > 0))
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = search->nested[place],
                 .src = search->nested[place - 1u],
                 .bytes =
-                    cellul.len(&(CatenaFinitaCfg){.src = search->nested[place - 1u], .cap = CLI_POOL_BYTES}) + 1u});
+                    cellul.len(&(CatenaFinitaCfg){.src = search->nested[place - 1u], .cap = POOL_BYTES}) + 1u});
             place -= 1u;
         }
         memor.cpy(&(MemoriaCfg){.dst = search->nested[place],
                                 .src = swap_path,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = swap_path, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = swap_path, .cap = POOL_BYTES}) + 1u});
     }
     for (unsigned int at = 0u; at < search->nested_count; at += 1u)
     {
-        char relative[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = search->nested[at],
+        char relative[PATH_MAX_LEN];
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = search->nested[at],
                    .relative_out = relative);
         EMBED_CALL(cli_repository_append, GitRepositoriesCtx, .found = args->found_repositories_pointer,
                    .relative = relative, .folder = search->nested[at]);
     }
-    g_platform_guard->buf_release(cell, g_cli_git_owner);
+    g_platform_guard->buf_release(cell, g_git_owner);
     EMBED_CALL(cli_git_text.text_end, CliGitTextCfg, .text = &args->found_repositories_pointer->text);
 }

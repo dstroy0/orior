@@ -13,7 +13,7 @@
 typedef struct
 {
     void *context;
-    const CliKernelSpec *spec;
+    const KernelSpec *spec;
 } CliKernelEachCfg;
 // what the call does with each listed spec: 1 to go on, 0 to stop
 typedef int (*CliKernelEach)(const CliKernelEachCfg *args);
@@ -29,28 +29,28 @@ typedef int (*CliKernelEach)(const CliKernelEachCfg *args);
 // Also a kernels folder's entries, a spec read, and the spec made
 typedef struct
 {
-    char folders[CLI_KERNEL_FOLDERS][CLI_PATH_MAX_LEN];
-    char pythons[CLI_KERNEL_PYTHONS][CLI_PATH_MAX_LEN];
+    char folders[KERNEL_FOLDERS][PATH_MAX_LEN];
+    char pythons[KERNEL_PYTHONS][PATH_MAX_LEN];
     char (*names)[CLI_KERNEL_ENTRY];
-    char (*programs)[CLI_PATH_MAX_LEN];
+    char (*programs)[PATH_MAX_LEN];
     unsigned int list_entries;
     char entries[CLI_KERNEL_ENTRIES][CLI_KERNEL_ENTRY];
     unsigned int entry_count;
-    CliJsonNode nodes[CLI_KERNEL_SPEC_NODES];
+    JsonTreeJsonNode nodes[CLI_KERNEL_SPEC_NODES];
     CfgJsonToken tokens[CLI_KERNEL_SPEC_NODES];
     char text[CLI_KERNEL_SPEC_TEXT];
-    CliJson json;
-    CliKernelSpec spec;
+    Json json;
+    KernelSpec spec;
 } CliKernelListing;
 
-const char *cli_kernel_text(const CliJupyterSpecCtx *args)
+const char *jupyter_kernel_text(const JupyterSpecCtx *args)
 {
-    return (args->at == CLI_KERNEL_NONE) ? "" : args->spec->text + args->at;
+    return (args->at == KERNEL_NONE) ? "" : args->spec->text + args->at;
 }
 
 typedef struct
 {
-    CliKernelSpec *spec;
+    KernelSpec *spec;
     const char *text;
     unsigned long long length;
     unsigned int object;
@@ -66,16 +66,16 @@ typedef struct
     int has_environment;
     CliKernelListing *listing;
 } JupyterSpecsCtx;
-// `length` bytes put in the spec's texts: their place, CLI_KERNEL_NONE where they do not fit
+// `length` bytes put in the spec's texts: their place, KERNEL_NONE where they do not fit
 EMBED_INLINE unsigned int jupyter_append(const JupyterSpecsCtx *args)
 {
     // Each caller measures its text up to its first NUL, and the JSON reader refuses a \u0000. No text here holds a
     // NUL, and the check keeps a spec's texts whole for a caller that would pass one
-    if ((args->spec->used + args->length + 1ULL > CLI_KERNEL_TEXT) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    if ((args->spec->used + args->length + 1ULL > KERNEL_TEXT) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         (memor.chr(&(MemoriaCfg){.src = args->text, .val = '\0', .bytes = args->length}) != NULL))
     {
         args->spec->full = 1;
-        return CLI_KERNEL_NONE;
+        return KERNEL_NONE;
     }
     const unsigned int at = args->spec->used;
     memor.cpy(&(MemoriaCfg){.dst = args->spec->text + at, .src = args->text, .bytes = args->length});
@@ -85,24 +85,24 @@ EMBED_INLINE unsigned int jupyter_append(const JupyterSpecsCtx *args)
 }
 
 // an entry of a kernels folder recorded
-static void jupyter_entry(const CliEachNameIsFolderCfg *args)
+static void jupyter_entry(const EachNameIsFolderCfg *args)
 {
     // Explicit cast reads the context as the listing of the walk
     CliKernelListing *const listing = (CliKernelListing *)args->context;
     if ((listing->entry_count < CLI_KERNEL_ENTRIES) &&
-        (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) < CLI_KERNEL_ENTRY))
+        (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) < CLI_KERNEL_ENTRY))
     {
         memor.cpy(
             &(MemoriaCfg){.dst = listing->entries[listing->entry_count],
                           .src = args->name,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
         listing->entry_count += 1u;
     }
 }
 
 static int jupyter_entry_order(const void *left, const void *right)
 {
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = (const char *)left,
+    return EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = (const char *)left,
                       .other_pointer = (const char *)right);
 }
 
@@ -112,17 +112,17 @@ EMBED_INLINE int jupyter_member(const JupyterSpecsCtx *args)
     unsigned int object = args->object;
     const char *name = args->name;
     unsigned int *at = args->at;
-    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                            .json_read = &args->listing->json, .object = object, .name = name);
     unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = &args->listing->json, .node = member, .length_pointer = &length);
-    if ((member == CLI_JSON_NONE) && (args->fallback != NULL))
+    if ((member == JSON_NONE) && (args->fallback != NULL))
     {
         *at = EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = args->spec,
                          .text = args->fallback,
-                         .length = cellul.len(&(CatenaFinitaCfg){.src = args->fallback, .cap = CLI_POOL_BYTES}));
-        return *at != CLI_KERNEL_NONE;
+                         .length = cellul.len(&(CatenaFinitaCfg){.src = args->fallback, .cap = POOL_BYTES}));
+        return *at != KERNEL_NONE;
     }
     if (text == NULL)
     {
@@ -130,7 +130,7 @@ EMBED_INLINE int jupyter_member(const JupyterSpecsCtx *args)
     }
     *at = EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = args->spec, .text = text,
                      .length = length);
-    return *at != CLI_KERNEL_NONE;
+    return *at != KERNEL_NONE;
 }
 
 // the spec that a kernel.json specifies, its name `name` and its folder `folder`, read into the listing's spec. 1, or 0
@@ -139,11 +139,11 @@ EMBED_INLINE int jupyter_spec_read(const JupyterSpecsCtx *args)
 {
     const char *name = args->name;
     const char *folder = args->folder;
-    CliKernelSpec *const spec = &args->listing->spec;
+    KernelSpec *const spec = &args->listing->spec;
     memor.set(&(MemoriaCfg){.dst = spec, .val = 0, .bytes = sizeof(*spec)});
     spec->name = EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec, .text = name,
-                            .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->listing->json,
+                            .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->listing->json,
                     .node = args->root, .type = CFG_JSON_OBJECT) ||
         !EMBED_CALL(jupyter_member, JupyterSpecsCtx, .listing = args->listing, .object = args->root,
                     .name = "display_name", .fallback = NULL, .at = &spec->display_name, .spec = spec) ||
@@ -156,25 +156,25 @@ EMBED_INLINE int jupyter_spec_read(const JupyterSpecsCtx *args)
     {
         return 0;
     }
-    const unsigned int argv = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int argv = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                          .json_read = &args->listing->json, .object = args->root, .name = "argv");
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->listing->json,
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->listing->json,
                     .node = argv, .type = CFG_JSON_ARRAY))
     {
         return 0;
     }
     for (unsigned int index = 0u;
-         EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &args->listing->json,
-                    .array = argv, .index = index) != CLI_JSON_NONE;
+         EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &args->listing->json,
+                    .array = argv, .index = index) != JSON_NONE;
          index += 1u)
     {
         unsigned long long length = 0ULL;
         const char *const word_text = EMBED_CALL(
-            cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &args->listing->json,
-            .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->listing->json,
+            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                .json_read = &args->listing->json, .array = argv, .index = index),
             .length_pointer = &length);
-        if ((word_text == NULL) || (spec->argv_count == CLI_KERNEL_WORDS))
+        if ((word_text == NULL) || (spec->argv_count == KERNEL_WORDS))
         {
             return 0;
         }
@@ -182,37 +182,37 @@ EMBED_INLINE int jupyter_spec_read(const JupyterSpecsCtx *args)
                                                   .spec = spec, .text = word_text, .length = length);
         spec->argv_count += 1u;
     }
-    const unsigned int env = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int env = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                         .json_read = &args->listing->json, .object = args->root, .name = "env");
-    if ((env != CLI_JSON_NONE) && !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+    if ((env != JSON_NONE) && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                               .json_read = &args->listing->json, .node = env, .type = CFG_JSON_OBJECT))
     {
         return 0;
     }
-    for (unsigned int member = (env != CLI_JSON_NONE) ? args->listing->json.node[env].first : CLI_JSON_NONE;
-         member != CLI_JSON_NONE; member = args->listing->json.node[member].next)
+    for (unsigned int member = (env != JSON_NONE) ? args->listing->json.node[env].first : JSON_NONE;
+         member != JSON_NONE; member = args->listing->json.node[member].next)
     {
         unsigned long long length = 0ULL;
         const char *const value =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                        .json_read = &args->listing->json, .node = member, .length_pointer = &length);
-        if ((value == NULL) || (spec->env_count == CLI_KERNEL_SETTINGS))
+        if ((value == NULL) || (spec->env_count == KERNEL_SETTINGS))
         {
             return 0;
         }
         const char *const key = args->listing->json.text + args->listing->json.node[member].key;
         spec->env_name[spec->env_count] =
             EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec, .text = key,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}));
         spec->env_value[spec->env_count] = EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing,
                                                       .spec = spec, .text = value, .length = length);
         spec->env_count += 1u;
     }
-    const unsigned int install = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int install = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                             .json_read = &args->listing->json, .object = args->root, .name = "install");
-    spec->install = CLI_KERNEL_NONE;
-    if ((install != CLI_JSON_NONE) &&
-        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->listing->json,
+    spec->install = KERNEL_NONE;
+    if ((install != JSON_NONE) &&
+        !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->listing->json,
                     .node = install, .type = CFG_JSON_NULL) &&
         !EMBED_CALL(jupyter_member, JupyterSpecsCtx, .listing = args->listing, .object = args->root, .name = "install",
                     .fallback = NULL, .at = &spec->install, .spec = spec))
@@ -220,7 +220,7 @@ EMBED_INLINE int jupyter_spec_read(const JupyterSpecsCtx *args)
         return 0;
     }
     spec->folder = EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec, .text = folder,
-                              .length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES}));
+                              .length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}));
     return !spec->full;
 }
 
@@ -230,12 +230,12 @@ EMBED_INLINE int jupyter_list(const JupyterSpecsCtx *args)
     if (args->listing->list_entries < CLI_KERNEL_LISTING)
     {
         VerbaLinea name = {args->listing->names[args->listing->list_entries], CLI_KERNEL_ENTRY, 0ULL};
-        mmgr_line_put(&name, EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx,
+        mmgr_line_put(&name, EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx,
                                         .spec = &args->listing->spec, .at = args->listing->spec.name));
         mmgr_line_finish(&name);
-        VerbaLinea program = {args->listing->programs[args->listing->list_entries], CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea program = {args->listing->programs[args->listing->list_entries], PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&program, (args->listing->spec.argv_count > 0u)
-                                    ? EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx,
+                                    ? EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx,
                                                  .spec = &args->listing->spec, .at = args->listing->spec.argv[0])
                                     : "");
         mmgr_line_finish(&program);
@@ -248,8 +248,8 @@ EMBED_INLINE int jupyter_list(const JupyterSpecsCtx *args)
 // stop
 EMBED_INLINE int jupyter_folder_specs(const JupyterSpecsCtx *args)
 {
-    char kernels[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->data, .relative = "kernels", .joined = kernels);
+    char kernels[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->data, .relative = "kernels", .joined = kernels);
     args->listing->entry_count = 0u;
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = kernels,
                      .each = jupyter_entry, .context_bytess = args->listing);
@@ -262,36 +262,36 @@ EMBED_INLINE int jupyter_folder_specs(const JupyterSpecsCtx *args)
         for (unsigned int one = 0u; (one < args->listing->list_entries) && !seen; one += 1u)
         {
             seen =
-                (cellul.eq(&(CatenaFinitaCfg){.src = args->listing->names[one], .other = name, .cap = CLI_POOL_BYTES}));
+                (cellul.eq(&(CatenaFinitaCfg){.src = args->listing->names[one], .other = name, .cap = POOL_BYTES}));
         }
-        char folder[CLI_PATH_MAX_LEN];
-        char file[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = kernels, .relative = name, .joined = folder);
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "kernel.json", .joined = file);
+        char folder[PATH_MAX_LEN];
+        char file[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = kernels, .relative = name, .joined = folder);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "kernel.json", .joined = file);
         unsigned long long size = 0ULL;
         const unsigned char *const bytes = seen ? NULL
-                                                : EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = file,
-                                                             .size_pointer = &size, .owner = g_cli_notebook_owner);
+                                                : EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = file,
+                                                             .size_pointer = &size, .owner = g_notebook_owner);
         if (bytes == NULL)
         {
             continue;
         }
-        EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &args->listing->json,
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &args->listing->json,
                    .node_json_node_pointer = args->listing->nodes, .nodes_max = CLI_KERNEL_SPEC_NODES,
                    .text_out = args->listing->text, .text_max = CLI_KERNEL_SPEC_TEXT);
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea unread = {why, sizeof(why), 0ULL};
         // the call reads a spec as a text, which is UTF-8 whole
         const unsigned int root =
-            EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size)
-                ? EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg,
+            EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size)
+                ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
                              .json = &args->listing->json, .text = (const char *)bytes, .size = size,
                              .tokens = args->listing->tokens, .tokens_max = CLI_KERNEL_SPEC_NODES, .err_msg = &unread)
-                : CLI_JSON_NONE;
+                : JSON_NONE;
         const int read =
-            (root != CLI_JSON_NONE) && EMBED_CALL(jupyter_spec_read, JupyterSpecsCtx, .listing = args->listing,
+            (root != JSON_NONE) && EMBED_CALL(jupyter_spec_read, JupyterSpecsCtx, .listing = args->listing,
                                                   .root = root, .name = name, .folder = folder);
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_notebook_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_notebook_owner);
         if (read && !jupyter_list(args))
         {
             return 0;
@@ -306,7 +306,7 @@ EMBED_INLINE void jupyter_python_specs(const JupyterSpecsCtx *args)
     for (unsigned int index = 0u; index < args->pythons; index += 1u)
     {
         const char *const python = args->listing->pythons[index];
-        CliKernelSpec *const spec = &args->listing->spec;
+        KernelSpec *const spec = &args->listing->spec;
         memor.set(&(MemoriaCfg){.dst = spec, .val = 0, .bytes = sizeof(*spec)});
         char name[32];
         VerbaLinea name_line = {name, sizeof(name), 0ULL};
@@ -320,7 +320,7 @@ EMBED_INLINE void jupyter_python_specs(const JupyterSpecsCtx *args)
             mmgr_line_decimal(&name_line, index + 1u, 1u);
         }
         mmgr_line_finish(&name_line);
-        char displayed[CLI_PATH_MAX_LEN + 16u];
+        char displayed[PATH_MAX_LEN + 16u];
         VerbaLinea displayed_line = {displayed, sizeof(displayed), 0ULL};
         mmgr_line_put(&displayed_line, "Python (");
         mmgr_line_put(&displayed_line, python);
@@ -328,30 +328,30 @@ EMBED_INLINE void jupyter_python_specs(const JupyterSpecsCtx *args)
         mmgr_line_finish(&displayed_line);
         static const char *const words[4] = {"-m", "ipykernel_launcher", "-f", "{connection_file}"};
         spec->name = EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec, .text = name,
-                                .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+                                .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
         spec->display_name =
             EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec, .text = displayed,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = displayed, .cap = CLI_POOL_BYTES}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = displayed, .cap = POOL_BYTES}));
         spec->language = EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec,
                                     .text = "python", .length = 6u);
         spec->argv[0] =
             EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec, .text = python,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = python, .cap = CLI_POOL_BYTES}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = python, .cap = POOL_BYTES}));
         for (unsigned int word_text = 0u; word_text < 4u; word_text += 1u)
         {
             spec->argv[word_text + 1u] = EMBED_CALL(
                 jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec, .text = words[word_text],
-                .length = cellul.len(&(CatenaFinitaCfg){.src = words[word_text], .cap = CLI_POOL_BYTES}));
+                .length = cellul.len(&(CatenaFinitaCfg){.src = words[word_text], .cap = POOL_BYTES}));
         }
         spec->argv_count = 5u;
         spec->interrupt_mode = EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec,
                                           .text = "signal", .length = 6u);
         spec->folder = EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec, .text = "",
                                   .length = 0ULL);
-        spec->install = CLI_KERNEL_NONE;
-        if (!EMBED_CALL(cli_jupyter_internal.kernel_has_ipykernel, CliJupyterCtx, .python = python))
+        spec->install = KERNEL_NONE;
+        if (!EMBED_CALL(jupyter_internal.kernel_has_ipykernel, JupyterJupyterCtx, .python = python))
         {
-            char install[CLI_PATH_MAX_LEN + 48u];
+            char install[PATH_MAX_LEN + 48u];
             VerbaLinea line = {install, sizeof(install), 0ULL};
             mmgr_line_ch(&line, '"');
             mmgr_line_put(&line, python);
@@ -359,13 +359,13 @@ EMBED_INLINE void jupyter_python_specs(const JupyterSpecsCtx *args)
             mmgr_line_finish(&line);
             spec->install =
                 EMBED_CALL(jupyter_append, JupyterSpecsCtx, .listing = args->listing, .spec = spec, .text = install,
-                           .length = cellul.len(&(CatenaFinitaCfg){.src = install, .cap = CLI_POOL_BYTES}));
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = install, .cap = POOL_BYTES}));
         }
         int runs = 0;
         for (unsigned int one = 0u; (one < args->listing->list_entries) && !runs; one += 1u)
         {
             runs = (cellul.eq(
-                &(CatenaFinitaCfg){.src = args->listing->programs[one], .other = python, .cap = CLI_POOL_BYTES}));
+                &(CatenaFinitaCfg){.src = args->listing->programs[one], .other = python, .cap = POOL_BYTES}));
         }
         if (!runs && !jupyter_list(args))
         {
@@ -379,8 +379,8 @@ EMBED_INLINE void jupyter_specs_each(const JupyterSpecsCtx *args)
 {
     // one cell of the walk: the listing, then the names and the programs of the listed specs
     CliKernelListing *const listing = g_platform_guard->temporary_buf_alloc(
-        sizeof(CliKernelListing) + ((unsigned long long)CLI_KERNEL_LISTING * (CLI_KERNEL_ENTRY + CLI_PATH_MAX_LEN)),
-        g_cli_notebook_owner);
+        sizeof(CliKernelListing) + ((unsigned long long)CLI_KERNEL_LISTING * (CLI_KERNEL_ENTRY + PATH_MAX_LEN)),
+        g_notebook_owner);
     if (listing == NULL)
     {
         return;
@@ -388,13 +388,13 @@ EMBED_INLINE void jupyter_specs_each(const JupyterSpecsCtx *args)
     memor.set(&(MemoriaCfg){.dst = listing, .val = 0, .bytes = sizeof(*listing)});
     // Explicit casts read the bytes after the listing as the names, then the programs
     listing->names = (char (*)[CLI_KERNEL_ENTRY])(void *)(listing + 1);
-    listing->programs = (char (*)[CLI_PATH_MAX_LEN])(void *)(listing->names + CLI_KERNEL_LISTING);
+    listing->programs = (char (*)[PATH_MAX_LEN])(void *)(listing->names + CLI_KERNEL_LISTING);
     int has_environment = 0;
-    const unsigned int pythons = EMBED_CALL(cli_jupyter_pythons_internal.kernel_pythons, CliJupyterPythonsCtx,
+    const unsigned int pythons = EMBED_CALL(jupyter_pythons_internal.kernel_pythons, JupyterPythonsCtx,
                                             .pythons = listing->pythons, .has_environment = &has_environment);
     const unsigned int folders =
-        EMBED_CALL(cli_jupyter_pythons_python_count_internal.kernel_data_folders, CliJupyterPythonsPythonCountCtx,
-                   .pythons_callback = (const char (*)[CLI_PATH_MAX_LEN])listing->pythons, .python_count = pythons,
+        EMBED_CALL(jupyter_pythons_python_count_internal.kernel_data_folders, JupyterPythonsPythonCountCtx,
+                   .pythons_callback = (const char (*)[PATH_MAX_LEN])listing->pythons, .python_count = pythons,
                    .folders = listing->folders);
     int going = 1;
     unsigned int folder = 0u;
@@ -409,53 +409,53 @@ EMBED_INLINE void jupyter_specs_each(const JupyterSpecsCtx *args)
         EMBED_CALL(jupyter_python_specs, JupyterSpecsCtx, .listing = listing, .pythons = pythons,
                    .has_environment = has_environment, .each = args->each, .context = args->context);
     }
-    g_platform_guard->buf_release(listing, g_cli_notebook_owner);
+    g_platform_guard->buf_release(listing, g_notebook_owner);
 }
 
 // a spec written as serde writes one, a comma before it where it is not the first
 static int jupyter_spec_write(const CliKernelEachCfg *args)
 {
-    const CliKernelSpec *spec = args->spec;
+    const KernelSpec *spec = args->spec;
     VerbaLinea *const out = (VerbaLinea *)args->context;
     const char last = (out->at > 0ULL) ? out->out[out->at - 1ULL] : '[';
     mmgr_line_put(out, (last == '[') ? "{\"name\":" : ",{\"name\":");
     const char *const texts[3] = {
-        EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec, .at = spec->name),
-        EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec, .at = spec->display_name),
-        EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec, .at = spec->language)};
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = texts[0],
-               .length = cellul.len(&(CatenaFinitaCfg){.src = texts[0], .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->name),
+        EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->display_name),
+        EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->language)};
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = texts[0],
+               .length = cellul.len(&(CatenaFinitaCfg){.src = texts[0], .cap = POOL_BYTES}));
     mmgr_line_put(out, ",\"display_name\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = texts[1],
-               .length = cellul.len(&(CatenaFinitaCfg){.src = texts[1], .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = texts[1],
+               .length = cellul.len(&(CatenaFinitaCfg){.src = texts[1], .cap = POOL_BYTES}));
     mmgr_line_put(out, ",\"language\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = texts[2],
-               .length = cellul.len(&(CatenaFinitaCfg){.src = texts[2], .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = texts[2],
+               .length = cellul.len(&(CatenaFinitaCfg){.src = texts[2], .cap = POOL_BYTES}));
     mmgr_line_put(out, ",\"argv\":[");
     for (unsigned int word_text = 0u; word_text < spec->argv_count; word_text += 1u)
     {
-        const char *const text = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec,
+        const char *const text = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
                                             .at = spec->argv[word_text]);
         mmgr_line_put(out, (word_text > 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = text,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = text,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}));
     }
     const char *const mode =
-        EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec, .at = spec->interrupt_mode);
+        EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->interrupt_mode);
     mmgr_line_put(out, "],\"interrupt_mode\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = mode,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = mode, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = mode,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = mode, .cap = POOL_BYTES}));
     mmgr_line_put(out, ",\"env\":{");
-    unsigned int order[CLI_KERNEL_SETTINGS] = {0u};
+    unsigned int order[KERNEL_SETTINGS] = {0u};
     for (unsigned int at = 0u; at < spec->env_count; at += 1u)
     {
         // the names in their bytes' order, as a BTreeMap orders them
         unsigned int place = at;
         while ((place > 0u) &&
-               (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
-                           .one = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec,
+               (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
+                           .one = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
                                              .at = spec->env_name[order[place - 1u]]),
-                           .other_pointer = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx,
+                           .other_pointer = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx,
                                                        .spec = spec, .at = spec->env_name[at])) > 0))
         {
             order[place] = order[place - 1u];
@@ -465,39 +465,39 @@ static int jupyter_spec_write(const CliKernelEachCfg *args)
     }
     for (unsigned int at = 0u; at < spec->env_count; at += 1u)
     {
-        const char *const name = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec,
+        const char *const name = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
                                             .at = spec->env_name[order[at]]);
-        const char *const value = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec,
+        const char *const value = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
                                              .at = spec->env_value[order[at]]);
         mmgr_line_put(out, (at > 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = name,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = name,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
         mmgr_line_ch(out, ':');
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = value,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = value,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES}));
     }
     const char *const folder =
-        EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec, .at = spec->folder);
+        EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->folder);
     mmgr_line_put(out, "},\"folder\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = folder,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = folder,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}));
     mmgr_line_put(out, ",\"install\":");
-    if (spec->install == CLI_KERNEL_NONE)
+    if (spec->install == KERNEL_NONE)
     {
         mmgr_line_put(out, "null");
     }
     else
     {
         const char *const install =
-            EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec, .at = spec->install);
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = install,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = install, .cap = CLI_POOL_BYTES}));
+            EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->install);
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = install,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = install, .cap = POOL_BYTES}));
     }
     mmgr_line_ch(out, '}');
     return 1;
 }
 
-void cli_jupyter_specs_write(const CliJupyterOutCfg *args)
+void jupyter_specs_write(const JupyterOutCfg *args)
 {
     mmgr_line_ch(args->out, '[');
     EMBED_CALL(jupyter_specs_each, JupyterSpecsCtx, .each = jupyter_spec_write, .context = args->out);
@@ -508,18 +508,18 @@ void cli_jupyter_specs_write(const CliJupyterOutCfg *args)
 typedef struct
 {
     const char *name;
-    CliKernelSpec *spec;
+    KernelSpec *spec;
     int found;
 } CliKernelNeedle;
 
 static int jupyter_spec_find(const CliKernelEachCfg *args)
 {
-    const CliKernelSpec *spec = args->spec;
+    const KernelSpec *spec = args->spec;
     CliKernelNeedle *const needle = (CliKernelNeedle *)args->context;
     if (!cellul.eq(&(CatenaFinitaCfg){
-            .src = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = spec, .at = spec->name),
+            .src = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->name),
             .other = needle->name,
-            .cap = CLI_POOL_BYTES}))
+            .cap = POOL_BYTES}))
     {
         return 1;
     }
@@ -528,7 +528,7 @@ static int jupyter_spec_find(const CliKernelEachCfg *args)
     return 0;
 }
 
-int cli_jupyter_spec_by_name(const CliJupyterNameCfg *args)
+int jupyter_spec_by_name(const JupyterNameCfg *args)
 {
     CliKernelNeedle needle = {args->name, args->spec, 0};
     EMBED_CALL(jupyter_specs_each, JupyterSpecsCtx, .each = jupyter_spec_find, .context = &needle);

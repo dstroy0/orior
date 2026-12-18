@@ -26,14 +26,14 @@ typedef struct
 // a line printed through `sink`
 EMBED_INLINE void sea_print(const PosixSeaCtx *args)
 {
-    EMBED_CALL(args->sink.print, CliEachLineSizeCfg, .context = args->sink.context, .line = args->text,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(args->sink.print, EachLineSizeCfg, .context = args->sink.context, .line = args->text,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
 }
 
 // the report that a read or a write of `path` failed
 EMBED_INLINE int sea_fail(const PosixSeaCtx *args)
 {
-    cli_message_put(&(CliMessageCfg){.id = args->how,
+    command_line_message_put(&(MessageCfg){.id = args->how,
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"path"},
                                      .values = &args->path,
@@ -41,31 +41,31 @@ EMBED_INLINE int sea_fail(const PosixSeaCtx *args)
     return 0;
 }
 
-const char *cli_sea_program_extension(void)
+const char *sea_program_extension(void)
 {
     return NULL;
 }
 
 // the copy of node with the blob added, as Linux takes it: a note in a segment of its own, the fuse turned
-int cli_sea_copy(const CliSeaSystemCfg *args)
+int sea_copy(const SeaSystemCfg *args)
 {
     const unsigned char *program = args->program;
     unsigned long long size = args->size;
     unsigned long long data_size = args->data_size;
     VerbaLinea *err_msg = args->err_msg;
-    static CliSeaNote s_note;
+    static SeaNote s_note;
     unsigned long long fuse = 0ULL;
-    if (!EMBED_CALL(cli_sea_err_msg.note, CliSeaErrMsgCfg, .program = program, .size = size, .data_size = data_size,
+    if (!EMBED_CALL(sea_err_msg.note, SeaErrMsgCfg, .program = program, .size = size, .data_size = data_size,
                     .note = &s_note, .err_msg = err_msg) ||
-        !EMBED_CALL(cli_sea_err_msg_program_size.fuse_at, CliSeaErrMsgProgramSizeCfg, .program = program, .size = size,
+        !EMBED_CALL(sea_err_msg_program_size.fuse_at, SeaErrMsgProgramSizeCfg, .program = program, .size = size,
                     .at = &fuse, .err_msg = err_msg))
     {
         return 0;
     }
-    char print_line[CLI_NAME_MAX_LEN];
+    char print_line[NAME_MAX_LEN];
     VerbaLinea line = {print_line, sizeof(print_line), 0ULL};
     const unsigned long long added = data_size;
-    cli_message_put(&(CliMessageCfg){.id = "sea.blob-note-added",
+    command_line_message_put(&(MessageCfg){.id = "sea.blob-note-added",
                                      .out = &line,
                                      .number_names = (const char *const[]){"bytes"},
                                      .numbers = &added,
@@ -81,11 +81,11 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
         head[0x20u + byte] = (unsigned char)(s_note.region >> (8u * byte));
     }
     const unsigned long long count = s_note.table_size / 56ULL;
-    // the count of headers, below 65536 as CLI_SEA_HEADERS bounds it, its two bytes
+    // the count of headers, below 65536 as SEA_HEADERS bounds it, its two bytes
     head[0x38] = (unsigned char)count;
     head[0x39] = (unsigned char)(count >> 8u);
     static const unsigned char s_turned = '1';
-    const CliFilePiece pieces[9] = {{head, 64ULL},
+    const FilePiece pieces[9] = {{head, 64ULL},
                                     {program + 64, fuse - 64ULL},
                                     {&s_turned, 1ULL},
                                     {program + fuse + 1, size - fuse - 1ULL},
@@ -95,16 +95,16 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
                                     {s_note.head, s_note.head_size},
                                     {args->data, data_size}};
     static const unsigned char s_pad[4] = {0u, 0u, 0u, 0u};
-    const CliFilePiece padding = {s_pad, (4ULL - (data_size % 4ULL)) % 4ULL};
-    CliFilePiece all[10];
+    const FilePiece padding = {s_pad, (4ULL - (data_size % 4ULL)) % 4ULL};
+    FilePiece all[10];
     memor.cpy(&(MemoriaCfg){.dst = all, .src = pieces, .bytes = sizeof(pieces)});
     all[9] = padding;
-    if ((fuse < 64ULL) || !EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = args->output,
+    if ((fuse < 64ULL) || !EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = args->output,
                                       .pieces = all, .count = 10u))
     {
         return EMBED_CALL(sea_fail, PosixSeaCtx, .path = args->output, .how = "files.not-written", .err_msg = err_msg);
     }
-    EMBED_CALL(cli_path_file_internal.file_runnable, CliPathFileCtx, .path = args->output);
+    EMBED_CALL(path_file_internal.file_runnable, PathFileCtx, .path = args->output);
     return 1;
 }
 #endif

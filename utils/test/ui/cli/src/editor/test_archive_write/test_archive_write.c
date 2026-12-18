@@ -23,13 +23,13 @@ static unsigned char s_run[4096];
 
 static char s_read[1u << 16u];
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 static char s_error[1024];
 
 static unsigned long long s_run_size;
 
-static char s_python[CLI_PATH_MAX_LEN];
+static char s_python[PATH_MAX_LEN];
 
 // `value` written little-endian in `width` bytes at `out` from `at`, `at` moved past them
 static void le_written(unsigned char *out, unsigned long long *at, unsigned long long value, unsigned int width)
@@ -67,8 +67,8 @@ static unsigned long long record_written(unsigned long long at, const char *name
 // a file of s_dir written, asserted
 static void bytes_written(const char *name, const void *bytes, unsigned long long size)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                         .bytes = bytes, .size = size),
                              name);
@@ -103,8 +103,8 @@ static int python_run_result(const char *code, char *out, unsigned long long cap
     const char *const words[5] = {s_python, "-c", code, s_dir, NULL};
     char why[1024];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliRunResult *const run_result = cli_run_result_alloc();
-    const int whole = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = NULL, .settings = NULL,
+    RunResult *const run_result = run_result_alloc();
+    const int whole = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
                                  .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
                       (run_result->code == 0LL);
     VerbaLinea line = {out, capacity, 0ULL};
@@ -121,7 +121,7 @@ static int python_run_result(const char *code, char *out, unsigned long long cap
         }
     }
     (void)mmgr_line_finish(&line);
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return whole;
 }
 
@@ -135,7 +135,7 @@ static void python_archives_created(void)
         "tarfile.TarInfo('pkg/a.txt'); info.size = len(data); t.addfile(info, io.BytesIO(data))\n";
     char out[1024];
     cli_unity_folder("archive_python", s_dir);
-    EMBED_CALL(cli_runner_name.python, CliRunnerNameCfg, .path = s_python);
+    EMBED_CALL(runner_name.python, RunnerNameCfg, .path = s_python);
     if (!python_run_result(s_make, out, sizeof(out)))
     {
         TEST_IGNORE_MESSAGE("no Python to write the archives with");
@@ -153,11 +153,11 @@ void tearDown(void)
 
 void test_a_runs_record_is_not_written_back_and_its_file_is_unchanged(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     run_written();
     TEST_ASSERT_FALSE(text_saved("query1-x.qry/questions.txt", "changed"));
     CLI_TEST_ASSERT_CONTAINS("not written back", s_error);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "query1-x.qry", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "query1-x.qry", .joined = path);
     const unsigned long long read = qry_member_file_read(path, (unsigned char *)s_read, sizeof(s_read));
     TEST_ASSERT_EQUAL_UINT64(s_run_size, read);
     TEST_ASSERT_EQUAL_MEMORY(s_run, s_read, s_run_size);

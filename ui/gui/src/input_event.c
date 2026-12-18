@@ -3,11 +3,11 @@
 // input_event.c: the one dispatch of an input by its type: each window has a table, and this reads it
 #include "../../../includes/window/input_event.h"
 
-void gui_input_event_handle(const GuiInputEventCfg *args)
+void input_event_handle(const InputEventCfg *args)
 {
-    if ((args->input->type < GUI_INPUT_TYPES) && (args->handlers->by_type[args->input->type] != NULL))
+    if ((args->input->type < INPUT_TYPES) && (args->handlers->by_type[args->input->type] != NULL))
     {
-        EMBED_CALL(args->handlers->by_type[args->input->type], GuiInputHandlerCfg, .window = args->window,
+        EMBED_CALL(args->handlers->by_type[args->input->type], InputHandlerCfg, .window = args->window,
                    .input = args->input);
     }
 }

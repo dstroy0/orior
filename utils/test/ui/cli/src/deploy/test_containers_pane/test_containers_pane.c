@@ -46,7 +46,7 @@ static int tool_given(const CliContainersVariableCtx *args)
         return 0;
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_tool_out);
-    char *const out = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_runs_owner);
+    char *const out = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_runs_owner);
     memor.cpy(&(MemoriaCfg){.dst = out, .src = s_tool_out, .bytes = size + 1ULL});
     args->run_result->out = out;
     args->run_result->out_size = size;
@@ -69,13 +69,13 @@ static int act_given(const CliContainersCfg *args)
 
 // whether the jobs' ring starts a thread for a job, which the case runs itself, and the job that it holds
 static int s_threads;
-static CliThread *s_pending;
+static Thread *s_pending;
 
-static int job_start_given(const CliThreadCtx *args)
+static int job_start_given(const ThreadCtx *args)
 {
     if (s_tree_own)
     {
-        return cli_thread_internal.job_start(args);
+        return thread_internal.job_start(args);
     }
     if (s_threads)
     {
@@ -84,11 +84,11 @@ static int job_start_given(const CliThreadCtx *args)
     return s_threads;
 }
 
-static void job_waited_given(const CliThreadCtx *args)
+static void job_waited_given(const ThreadCtx *args)
 {
     if (s_tree_own)
     {
-        cli_thread_internal.job_waited(args);
+        thread_internal.job_waited(args);
     }
 }
 
@@ -104,15 +104,15 @@ static int pass_entered_given(PlatformPoolPass *pass)
 static const char *const *s_variable_words;
 static unsigned int s_variable_count;
 
-static int program_words_given(const CliRunnerVariableCfg *args)
+static int program_words_given(const RunnerVariableCfg *args)
 {
     if (s_tree_own)
     {
-        return cli_runner_variable.program_words(args);
+        return runner_variable.program_words(args);
     }
     for (unsigned int at = 0u; at < s_variable_count; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = s_variable_words[at]);
     }
     return s_variable_words != NULL;
@@ -125,16 +125,16 @@ static void menu_begin_given(void)
 {
     if (s_tree_own)
     {
-        cli_menus_own_begin();
+        menus_own_begin();
     }
     s_menu[0] = '\0';
 }
 
-static int menu_named_given(const CliMenusCfg *args)
+static int menu_named_given(const MenusCfg *args)
 {
     if (s_tree_own)
     {
-        return cli_menus_own_named(args);
+        return menus_own_named(args);
     }
     VerbaLinea line = {s_menu, sizeof(s_menu), CLI_UNITY_LENGTH(s_menu)};
     mmgr_line_ch(&line, ' ');
@@ -149,7 +149,7 @@ static void menu_line_given(void)
 {
     if (s_tree_own)
     {
-        cli_menus_own_line();
+        menus_own_line();
         return;
     }
     VerbaLinea line = {s_menu, sizeof(s_menu), CLI_UNITY_LENGTH(s_menu)};
@@ -160,11 +160,11 @@ static void menu_line_given(void)
 // what another thread does at a wait for the room of the ring, in place of the sleep
 static void (*s_at_wait)(void);
 
-static void wait_seen_given(const CliWakeCtx *args)
+static void wait_seen_given(const WakeCtx *args)
 {
     if (s_tree_own)
     {
-        cli_wake_internal.wake_wait_seen(args);
+        wake_internal.wake_wait_seen(args);
         return;
     }
     called("waited");
@@ -183,26 +183,26 @@ static void woken(void)
 // whether the pool refuses the cells of a tree of JSON, as another thread filled it
 static int s_json_refused;
 
-static unsigned int json_alloc_given(const CliJsonTreeTextSizeErrMsgCfg *args)
+static unsigned int json_alloc_given(const JsonTreeTextSizeErrMsgCfg *args)
 {
     if (s_json_refused)
     {
         mmgr_line_put(args->err_msg, "the pool is full");
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    return cli_json_alloc(args);
+    return json_tree_json_alloc(args);
 }
 
-static const CliJsonTreeTextSizeErrMsgNs s_test_json = {.json_alloc = json_alloc_given};
+static const JsonTreeTextSizeErrMsgNs s_test_json = {.json_alloc = json_alloc_given};
 static const CliContainersVariableNs s_test_tool = {.tool = tool_given};
 static const CliContainersNs s_test_containers = {.act = act_given};
-static const CliThreadNs s_test_thread = {.job_start = job_start_given, .job_waited = job_waited_given};
-static const CliRunnerVariableNs s_test_variable = {.program_words = program_words_given};
-static const CliWakeNs s_test_wake = {.wake_all = cli_wake_all,
-                                      .wake_read = cli_wake_read,
+static const ThreadNs s_test_thread = {.job_start = job_start_given, .job_waited = job_waited_given};
+static const RunnerVariableNs s_test_variable = {.program_words = program_words_given};
+static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
+                                      .wake_read = system_calls_wake_read,
                                       .wake_wait_seen = wait_seen_given,
-                                      .wake_wait_for = cli_wake_wait_for,
-                                      .wake_wait_seen_for = cli_wake_wait_seen_for};
+                                      .wake_wait_for = system_calls_wake_wait_for,
+                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
 static const MinimumSecurityGuard *pool_guard(void)
@@ -225,26 +225,26 @@ static const CarcerMovableEntry *movable_refused(size_t size, const CellOwner *o
 #define g_platform_guard s_test_guard
 #define cli_containers_variable_internal s_test_tool
 #define cli_containers s_test_containers
-#define cli_thread_internal s_test_thread
+#define thread_internal s_test_thread
 #define platform_pool_pass_entered pass_entered_given
-#define cli_runner_variable s_test_variable
-#define cli_menus_own_begin menu_begin_given
-#define cli_menus_own_named menu_named_given
-#define cli_menus_own_line menu_line_given
-#define cli_wake_internal s_test_wake
-#define cli_json_tree_text_size_err_msg s_test_json
+#define runner_variable s_test_variable
+#define menus_own_begin menu_begin_given
+#define menus_own_named menu_named_given
+#define menus_own_line menu_line_given
+#define wake_internal s_test_wake
+#define json_tree_text_size_err_msg s_test_json
 #include "ui/cli/src/deploy/containers_pane.c"
-#undef cli_json_tree_text_size_err_msg
+#undef json_tree_text_size_err_msg
 #undef g_platform_guard
 #undef cli_containers_variable_internal
 #undef cli_containers
-#undef cli_thread_internal
+#undef thread_internal
 #undef platform_pool_pass_entered
-#undef cli_runner_variable
-#undef cli_menus_own_begin
-#undef cli_menus_own_named
-#undef cli_menus_own_line
-#undef cli_wake_internal
+#undef runner_variable
+#undef menus_own_begin
+#undef menus_own_named
+#undef menus_own_line
+#undef wake_internal
 
 // the status line of the pane, ended
 static const char *status_read(void)
@@ -351,9 +351,9 @@ void tearDown(void)
     const CarcerMovableEntry *cell = NULL;
     while (pane_report_taken(&cell))
     {
-        (void)pool_guard()->movable_buf_release(cell, g_cli_containers_pane_owner);
+        (void)pool_guard()->movable_buf_release(cell, g_containers_pane_owner);
     }
-    (void)pool_guard()->movable_buf_release(s_pane.list, g_cli_containers_pane_owner);
+    (void)pool_guard()->movable_buf_release(s_pane.list, g_containers_pane_owner);
     memor.set(&(MemoriaCfg){.dst = &s_pane, .val = 0, .bytes = sizeof(s_pane)});
     cli_unity_pool_emptied();
 }
@@ -376,7 +376,7 @@ void test_the_first_look_reads_docker_s_list_and_counts_what_runs(void)
     TEST_ASSERT_EQUAL_UINT(0u, cli_containers_pane_rows(&(CliContainersPaneCfg){0}));
     TEST_ASSERT_EQUAL_STRING(" docker", s_calls);
     TEST_ASSERT_EQUAL_UINT(1u, s_woken);
-    TEST_ASSERT_TRUE(status_holds(cli_message("containers-pane.reading-docker-s-containers")));
+    TEST_ASSERT_TRUE(status_holds(command_line_message("containers-pane.reading-docker-s-containers")));
     TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
     TEST_ASSERT_EQUAL_UINT(4u, cli_containers_pane_rows(&(CliContainersPaneCfg){0}));
     CliContainersPaneRow row;
@@ -424,7 +424,7 @@ void test_the_status_line_counts_one_container_or_none(void)
     TEST_ASSERT_EQUAL_UINT(1u, cli_containers_pane_rows(&(CliContainersPaneCfg){0}));
     TEST_ASSERT_TRUE(row_read(0u, &row));
     TEST_ASSERT_EQUAL_UINT(CLI_CONTAINERS_ROW_NOTICE, row.type);
-    TEST_ASSERT_EQUAL_STRING(cli_message("containers-pane.no-containers"), row.text);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("containers-pane.no-containers"), row.text);
     TEST_ASSERT_FALSE(row_read(1u, &row));
 }
 
@@ -448,7 +448,7 @@ void test_a_report_with_no_cell_says_the_pool_had_no_room(void)
     s_tool_runs = 0;
     s_movable_refused = sizeof(ContainersReport);
     TEST_ASSERT_EQUAL_UINT(0u, read_over(""));
-    TEST_ASSERT_TRUE(status_holds(cli_message("containers-pane.pool-no-room-list")));
+    TEST_ASSERT_TRUE(status_holds(command_line_message("containers-pane.pool-no-room-list")));
 }
 
 // ---- the acts ----
@@ -524,7 +524,7 @@ void test_the_kind_of_pods_reads_the_cluster_s_pods_with_their_containers(void)
     s_tool_out = "{\"items\":[" TEST_POD("ns", "web", "Running", "{\"name\":\"app\"},{\"name\":\"side\"}") "," TEST_POD(
         "ns", "job", "Succeeded", "") ",{\"metadata\":{\"name\":\"bare\"}}]}";
     cli_containers_pane_kind_set(&(CliContainersPaneCfg){.kind = CLI_CONTAINERS_PODS});
-    TEST_ASSERT_TRUE(status_holds(cli_message("containers-pane.reading-cluster-s-pods")));
+    TEST_ASSERT_TRUE(status_holds(command_line_message("containers-pane.reading-cluster-s-pods")));
     TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
     TEST_ASSERT_EQUAL_STRING(" kubectl", s_calls);
     TEST_ASSERT_EQUAL_UINT(3u, s_pane.taken.count);
@@ -581,7 +581,7 @@ void test_a_text_that_is_no_list_of_pods_fails_and_says_why(void)
     TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
     TEST_ASSERT_TRUE(s_pane.failed);
     TEST_ASSERT_EQUAL_UINT(0u, read_over("{\"items\":5}"));
-    TEST_ASSERT_TRUE(status_holds(cli_message("containers-pane.kubectl-wrote-no-list")));
+    TEST_ASSERT_TRUE(status_holds(command_line_message("containers-pane.kubectl-wrote-no-list")));
     s_movable_refused = PANE_ROW_AT(0u);
     TEST_ASSERT_EQUAL_UINT(0u, read_over("{\"items\":[]}"));
     TEST_ASSERT_TRUE(s_pane.failed);
@@ -603,7 +603,7 @@ void test_a_kind_set_while_a_job_is_out_reads_the_new_kind_once_the_job_ends(voi
     TEST_ASSERT_EQUAL_STRING(" docker kubectl", s_calls);
     CliContainersPaneRow row;
     TEST_ASSERT_TRUE(row_read(0u, &row));
-    TEST_ASSERT_EQUAL_STRING(cli_message("containers-pane.no-pods"), row.text);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("containers-pane.no-pods"), row.text);
     // an act on a pod says kubectl on the status line
     TEST_ASSERT_TRUE(cli_containers_pane_act(&(CliContainersPaneCfg){.name = "ns/web", .act = "restart"}));
     TEST_ASSERT_TRUE(status_holds("kubectl restart ns/web"));
@@ -789,7 +789,7 @@ void test_the_menu_of_no_item_offers_the_read_and_the_kind(void)
 // The pane's list read on its thread from a fake docker and a fake kubectl, one Python file that the case
 // writes. ORIOR_DOCKER and ORIOR_KUBECTL name it with its kind, and the stand-ins call the tree's own parts
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // The fake tool. Its first word is its kind. docker's ps writes a JSON object a line. A start of db writes started.txt,
 // and db runs while it is there. An act on `missing` fails. kubectl's get writes one object with its pods in `items`
@@ -823,7 +823,7 @@ static const char s_fake[] =
 // path in single quotes. Unity ignores the test where ORIOR_TEST_PYTHON names no Python
 static void fake_line(char *text, unsigned long long capacity, const char *kind)
 {
-    char python[CLI_PATH_MAX_LEN];
+    char python[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TEST_PYTHON",
                     .value_out = python, .capacity = sizeof(python)))
     {
@@ -845,8 +845,8 @@ static void fake_named(void)
     s_tree_own = 1;
     cli_unity_folder("containers_pane_tree", s_root);
     cli_unity_file(s_root, "fake.py", s_fake);
-    static char s_docker[(2u * CLI_PATH_MAX_LEN) + 64u];
-    static char s_kubectl[(2u * CLI_PATH_MAX_LEN) + 64u];
+    static char s_docker[(2u * PATH_MAX_LEN) + 64u];
+    static char s_kubectl[(2u * PATH_MAX_LEN) + 64u];
     fake_line(s_docker, sizeof(s_docker), "docker");
     fake_line(s_kubectl, sizeof(s_kubectl), "kubectl");
     TEST_ASSERT_TRUE(
@@ -858,10 +858,10 @@ static void fake_named(void)
 // 1 where the menu's own rows hold the command `command` with the args `words`
 static int own_has(const char *command, const char *words)
 {
-    for (unsigned int at = 0u; at < cli_menus_own_count(); at += 1u)
+    for (unsigned int at = 0u; at < menus_own_count(); at += 1u)
     {
-        CliItem row;
-        if (cli_menus_own_read(&(CliMenusCfg){.at = at, .item = &row}) && (row.command != NULL) && (row.args != NULL) &&
+        CommandLineItem row;
+        if (menus_own_read(&(MenusCfg){.at = at, .item = &row}) && (row.command != NULL) && (row.args != NULL) &&
             cellul.eq(&(CatenaFinitaCfg){.src = row.command, .other = command, .cap = 64ULL}) &&
             cellul.eq(&(CatenaFinitaCfg){.src = row.args, .other = words, .cap = 512ULL}))
         {
@@ -976,7 +976,7 @@ void test_a_row_menu_holds_the_commands_of_its_kind(void)
 {
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     docker_read();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.menu, CliContainersPaneCfg, .at = 0u));
     TEST_ASSERT_TRUE(own_has("container-stop", "web"));

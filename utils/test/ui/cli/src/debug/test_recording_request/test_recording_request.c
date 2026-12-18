@@ -18,7 +18,7 @@
 // the messages sent to the client, each after a `|`
 static char s_sent[1u << 14u];
 
-static int message_send_given(const CliDapMessageCfg *args)
+static int message_send_given(const DapMessageCfg *args)
 {
     VerbaLinea line = {s_sent, sizeof(s_sent), CLI_UNITY_LENGTH(s_sent)};
     mmgr_line_ch(&line, '|');
@@ -27,12 +27,12 @@ static int message_send_given(const CliDapMessageCfg *args)
     return 1;
 }
 
-static const CliDapMessageNs s_test_message = {.send = message_send_given};
+static const DapMessageNs s_test_message = {.send = message_send_given};
 
 // the source compiled here, with the case's client
-#define cli_dap_message s_test_message
+#define dap_message s_test_message
 #include "ui/cli/src/debug/recording_request.c"
-#undef cli_dap_message
+#undef dap_message
 
 // ---- the fixture ----
 
@@ -51,7 +51,7 @@ void tearDown(void)
 static int served(const char *text)
 {
     return cli_recording_serve(
-        &(CliDapServeCfg){.context = NULL, .dap = NULL, .request = text, .size = CLI_UNITY_LENGTH(text)});
+        &(DapServeCfg){.context = NULL, .dap = NULL, .request = text, .size = CLI_UNITY_LENGTH(text)});
 }
 
 // a request `{"seq":1,"type":"request","command":<command>,"arguments":<arguments>}` into `out`
@@ -111,10 +111,10 @@ void test_a_launch_keeps_its_program_and_python_and_sends_initialized(void)
 
 void test_a_launch_whose_program_or_python_passes_a_paths_room_fails_and_keeps_neither(void)
 {
-    static char s_path[CLI_PATH_MAX_LEN + 1u];
-    static char s_arguments[CLI_PATH_MAX_LEN * 2u];
-    static char s_request[CLI_PATH_MAX_LEN * 3u];
-    (void)long_of(s_path, CLI_PATH_MAX_LEN, '/');
+    static char s_path[PATH_MAX_LEN + 1u];
+    static char s_arguments[PATH_MAX_LEN * 2u];
+    static char s_request[PATH_MAX_LEN * 3u];
+    (void)long_of(s_path, PATH_MAX_LEN, '/');
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         s_sent[0] = '\0';
@@ -127,7 +127,7 @@ void test_a_launch_whose_program_or_python_passes_a_paths_room_fails_and_keeps_n
         (void)mmgr_line_finish(&arguments);
         TEST_ASSERT_TRUE(served(request_of(s_request, sizeof(s_request), "launch", s_arguments)));
         CLI_TEST_ASSERT_CONTAINS("\"command\":\"launch\",\"success\":false", s_sent);
-        CLI_TEST_ASSERT_CONTAINS(cli_message("recording.launch-path-too-long"), s_sent);
+        CLI_TEST_ASSERT_CONTAINS(command_line_message("recording.launch-path-too-long"), s_sent);
         CLI_TEST_ASSERT_NOT_CONTAINS("initialized", s_sent);
         TEST_ASSERT_EQUAL_STRING("", g_cli_replay->program);
         TEST_ASSERT_EQUAL_STRING("", g_cli_replay->python);

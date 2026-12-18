@@ -23,49 +23,49 @@
 #include "../json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliSettingsRootCfg CliSettingsRootCfg;
-typedef struct CliSettingsPathCfg CliSettingsPathCfg;
-typedef struct CliSettingsKeyCfg CliSettingsKeyCfg;
-typedef struct CliSettingsCfg CliSettingsCfg;
-typedef struct CliSettingsOutCfg CliSettingsOutCfg;
+typedef struct SettingsRootCfg SettingsRootCfg;
+typedef struct SettingsPathCfg SettingsPathCfg;
+typedef struct SettingsKeyCfg SettingsKeyCfg;
+typedef struct SettingsCfg SettingsCfg;
+typedef struct SettingsOutCfg SettingsOutCfg;
 
 // the tree's settings file, from its top folder; the max files one chain of `takes` reads; and the max settings one
 // `${setting:name}` reads through
-#define CLI_SETTINGS_TREE ".orior/settings.json"
+#define SETTINGS_TREE ".orior/settings.json"
 
-#define CLI_SETTINGS_DEEPEST 16u
+#define SETTINGS_DEEPEST 16u
 
-#define CLI_SETTINGS_NAMES_DEEP 8u
+#define SETTINGS_NAMES_DEEP 8u
 
 // the max bytes of the layers' texts, and the max problems a chain or the layers report
-#define CLI_SETTINGS_TEXT (1u << 21u)
+#define SETTINGS_TEXT (1u << 21u)
 
-#define CLI_SETTINGS_PROBLEMS 64u
+#define SETTINGS_PROBLEMS 64u
 
 // The files of one chain, the first taken by the second and so on to the last. The code reads them into one tree in a
 // cell of their tokens and bytes. For each, the path that the chain shows it by, and the object of every key it
 // contains. Also what the code could not read
 typedef struct
 {
-    CliJson json;
-    char file[CLI_SETTINGS_DEEPEST][CLI_PATH_MAX_LEN];
-    unsigned int values[CLI_SETTINGS_DEEPEST];
+    Json json;
+    char file[SETTINGS_DEEPEST][PATH_MAX_LEN];
+    unsigned int values[SETTINGS_DEEPEST];
     unsigned int files;
-    char problem[CLI_SETTINGS_PROBLEMS][CLI_PATH_MAX_LEN * 2u];
+    char problem[SETTINGS_PROBLEMS][PATH_MAX_LEN * 2u];
     unsigned int problems;
-} CliChain;
+} MachineChain;
 
 // the max keys the layers set, and the max parts of files that set them
-#define CLI_LAYERS_KEYS 4096u
+#define LAYERS_KEYS 4096u
 
-#define CLI_LAYERS_SOURCES 8192u
+#define LAYERS_SOURCES 8192u
 
 // A key's text in force, both places in the layers' texts
 typedef struct
 {
     unsigned int key;
     unsigned int text;
-} CliLayerText;
+} LayerText;
 
 // A part of a file that sets a setting: the key it sets, and the file. Also the system that the part is for, where it
 // is for one, and the text it sets the setting to
@@ -76,7 +76,7 @@ typedef struct
     unsigned int part;
     int has_part;
     unsigned int text;
-} CliLayerSource;
+} LayerSource;
 
 // A setting of a type of file: the type, its key and its text
 typedef struct
@@ -84,7 +84,7 @@ typedef struct
     unsigned int type;
     unsigned int key;
     unsigned int text;
-} CliTypeText;
+} TypeText;
 
 // The settings in force, as the page reads them over its own entries, each by its key without `orior.`. The field
 // `over` holds the text of each setting by which a file is over the reader's own settings.json. It also holds the text
@@ -96,116 +96,116 @@ typedef struct
 // the problems met and the system
 typedef struct
 {
-    char own_file[CLI_PATH_MAX_LEN];
+    char own_file[PATH_MAX_LEN];
     int has_own_file;
-    CliLayerText over[CLI_LAYERS_KEYS];
+    LayerText over[LAYERS_KEYS];
     unsigned int overs;
-    CliLayerText under[CLI_LAYERS_KEYS];
+    LayerText under[LAYERS_KEYS];
     unsigned int unders;
-    unsigned int own[CLI_LAYERS_KEYS];
+    unsigned int own[LAYERS_KEYS];
     unsigned int owner;
-    CliLayerSource from[CLI_LAYERS_SOURCES];
+    LayerSource from[LAYERS_SOURCES];
     unsigned int froms;
-    CliTypeText type[CLI_LAYERS_KEYS];
+    TypeText type[LAYERS_KEYS];
     unsigned int types;
-    unsigned int file[CLI_SETTINGS_DEEPEST * 2u];
+    unsigned int file[SETTINGS_DEEPEST * 2u];
     unsigned int files;
-    unsigned int problem[CLI_SETTINGS_PROBLEMS * 2u];
+    unsigned int problem[SETTINGS_PROBLEMS * 2u];
     unsigned int problems;
     const char *system;
     char *text;
     unsigned long long used;
     unsigned long long capacity;
     PlatformText grown;
-} CliLayers;
+} Layers;
 
 // the system that impero runs on, as a settings file names it
-const char *cli_settings_system(void);
+const char *settings_system(void);
 // whether `key` is one of a settings file's own keys and no setting: `takes`, a system's, `machine` or a type's
-int cli_settings_is_file_key(const CliSettingsKeyCfg *args);
+int settings_is_file_key(const SettingsKeyCfg *args);
 // the file at `path` and each file it takes, the one taken first, into `chain`, which contains nothing before. Each
 // shows by its path from `root` where it is under it, else as it is. A file not there gives none. A file taken that is
 // not there, or that a chain takes twice, is a problem. The chain's tree goes back through buf_release
 // (settings.c)
-void cli_settings_chain(const CliSettingsPathCfg *args);
+void settings_chain(const SettingsPathCfg *args);
 // the tree's settings, its file and each file it takes, shown from the tree's top folder, into `chain` as
-// cli_settings_chain puts them (settings.c)
-void cli_settings_tree(const CliSettingsPathCfg *args);
-// the reader's settings, settings.json in orior's own folder and each file it takes, into `chain` as cli_settings_chain
+// settings_chain puts them (settings.c)
+void settings_tree(const SettingsPathCfg *args);
+// the reader's settings, settings.json in orior's own folder and each file it takes, into `chain` as settings_chain
 // puts them (settings.c)
-void cli_settings_reader(const CliSettingsPathCfg *args);
+void settings_reader(const SettingsPathCfg *args);
 // the settings in force from the reader's chain and the tree's, for the tree at `root`, into `layers`, which contain
 // nothing before. Their texts go in a cell at their max (settings_layers.c)
-void cli_settings_layers(const CliSettingsRootCfg *args);
+void settings_layers(const SettingsRootCfg *args);
 // the text of `key` that the layers set over the reader's own, or under it, NULL where they set none
 // (settings_written.c)
-const char *cli_settings_layer(const CliSettingsKeyCfg *args);
+const char *settings_layer(const SettingsKeyCfg *args);
 
-struct CliSettingsRootCfg
+struct SettingsRootCfg
 {
     const char *root;
-    const CliChain *reader;
-    const CliChain *tree;
-    CliLayers *layers;
+    const MachineChain *reader;
+    const MachineChain *tree;
+    Layers *layers;
 };
 
-struct CliSettingsPathCfg
+struct SettingsPathCfg
 {
     const char *path;
     const char *root;
-    CliChain *chain;
+    MachineChain *chain;
 };
 
-struct CliSettingsKeyCfg
+struct SettingsKeyCfg
 {
     const char *key;
-    const CliLayers *layers_read;
+    const Layers *layers_read;
     int over;
 };
 
-struct CliSettingsCfg
+struct SettingsCfg
 {
-    const CliChain *chain_read;
+    const MachineChain *chain_read;
     VerbaLinea *out;
 };
 
-struct CliSettingsOutCfg
+struct SettingsOutCfg
 {
     VerbaLinea *out;
-    const CliLayers *layers_read;
+    const Layers *layers_read;
 };
 
 typedef struct
 {
-    int (*is_file_key)(const CliSettingsKeyCfg *args);
-    const char *(*layer)(const CliSettingsKeyCfg *args);
-} CliSettingsKeyNs;
-EMBED_TABLE_LAYOUT(CliSettingsKeyNs, is_file_key, layer);
-EMBED_TABLE_STORAGE CliSettingsKeyNs cli_settings_key EMBED_UNUSED = {
-    .is_file_key = cli_settings_is_file_key,
-    .layer = cli_settings_layer,
+    int (*is_file_key)(const SettingsKeyCfg *args);
+    const char *(*layer)(const SettingsKeyCfg *args);
+} SettingsKeyNs;
+EMBED_TABLE_LAYOUT(SettingsKeyNs, is_file_key, layer);
+EMBED_TABLE_STORAGE SettingsKeyNs settings_key EMBED_UNUSED = {
+    .is_file_key = settings_is_file_key,
+    .layer = settings_layer,
 };
 
 typedef struct
 {
-    void (*chain)(const CliSettingsPathCfg *args);
-    void (*tree)(const CliSettingsPathCfg *args);
-    void (*reader)(const CliSettingsPathCfg *args);
-} CliSettingsPathNs;
-EMBED_TABLE_LAYOUT(CliSettingsPathNs, chain, tree, reader);
-EMBED_TABLE_STORAGE CliSettingsPathNs cli_settings_path_table EMBED_UNUSED = {
-    .chain = cli_settings_chain,
-    .tree = cli_settings_tree,
-    .reader = cli_settings_reader,
+    void (*chain)(const SettingsPathCfg *args);
+    void (*tree)(const SettingsPathCfg *args);
+    void (*reader)(const SettingsPathCfg *args);
+} SettingsPathNs;
+EMBED_TABLE_LAYOUT(SettingsPathNs, chain, tree, reader);
+EMBED_TABLE_STORAGE SettingsPathNs settings_path_table EMBED_UNUSED = {
+    .chain = settings_chain,
+    .tree = settings_tree,
+    .reader = settings_reader,
 };
 
 typedef struct
 {
-    void (*layers)(const CliSettingsRootCfg *args);
-} CliSettingsRootNs;
-EMBED_TABLE_LAYOUT(CliSettingsRootNs, layers);
-EMBED_TABLE_STORAGE CliSettingsRootNs cli_settings_root EMBED_UNUSED = {
-    .layers = cli_settings_layers,
+    void (*layers)(const SettingsRootCfg *args);
+} SettingsRootNs;
+EMBED_TABLE_LAYOUT(SettingsRootNs, layers);
+EMBED_TABLE_STORAGE SettingsRootNs settings_root EMBED_UNUSED = {
+    .layers = settings_layers,
 };
 
 #endif

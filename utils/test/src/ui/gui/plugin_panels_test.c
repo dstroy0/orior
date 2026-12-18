@@ -48,9 +48,9 @@ static CliScriptsPanelRow row_made(const char *name, int failed)
 }
 
 // the pixel of `raster` at the dot of the row `row`
-static GuiColor dot_read(const GuiRaster *raster, const GuiFrame *frame, const GuiPane *pane, unsigned int row)
+static Color dot_read(const Raster *raster, const WindowFrame *frame, const GuiPane *pane, unsigned int row)
 {
-    const GuiRect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = &gui_plugin_panels_table, .frame = frame,
+    const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = &gui_plugin_panels_table, .frame = frame,
                                     .pane_read = pane, .row = row);
     // the dot is inside the raster
     const unsigned int x = (unsigned int)(rect.x + GUI_PANE_PAD_LEFT + (GUI_PLUGIN_PANELS_DOT / 2));
@@ -63,25 +63,25 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.terminal, GuiFrameDisplayedCfg, .frame = &frame, .height = 300, .away = 0);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = 300, .away = 0);
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
@@ -112,12 +112,12 @@ int program_main(int word_count, char **words)
               "a panel of tabs, actions and rows draws a head of three rows and its rows");
 
     // the dots: an opaque ground under the pane, and the pixel at each item's dot read after the draw
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0xFF000000u);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Plugins", .tree = "");
-    const GuiColor kept_dot = dot_read(&raster, &frame, &pane, 0u);
-    const GuiColor failed_dot = dot_read(&raster, &frame, &pane, 1u);
+    const Color kept_dot = dot_read(&raster, &frame, &pane, 0u);
+    const Color failed_dot = dot_read(&raster, &frame, &pane, 1u);
     // the draw fades the dots by the panel's share over the ground. The check tells each dot by the nearer of its two
     // colors
     const int kept_red = (int)((kept_dot >> 16u) & 0xFFu);
@@ -192,7 +192,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

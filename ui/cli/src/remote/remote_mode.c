@@ -10,7 +10,7 @@
 #include "remote_symbols.h"
 #include "remote_tree.h"
 #include "remote_views.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // The mode: whether it runs, what it joins and the way it joins it, its link, and its ssh. Over docker, wsl or this
 // machine, the program of the way carries the link on its pipes, and `piped_ended` is 1 once a pipe ended. Then the
@@ -21,11 +21,11 @@ static struct
     embed_atomic_u32 running;
     embed_atomic_u32 thread_live;
     unsigned int way;
-    char host[CLI_PATH_MAX_LEN];
+    char host[PATH_MAX_LEN];
     char user[64];
     char command[512];
-    char program[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     unsigned long long rekey_bytes;
     CliRemoteLink link;
     CliRemoteSsh ssh;
@@ -33,9 +33,9 @@ static struct
     int piped_ended;
     int joined;
     unsigned long long retry_ms;
-    CliThread thread;
-    char key_path[CLI_PATH_MAX_LEN];
-    char known_path[CLI_PATH_MAX_LEN];
+    Thread thread;
+    char key_path[PATH_MAX_LEN];
+    char known_path[PATH_MAX_LEN];
 } s_mode;
 
 // the state of the link as the mode's thread read it at the end of its last turn, which other threads read
@@ -53,12 +53,12 @@ static EmbedTicketRing s_out = {.mask = (1u << MODE_OUT_SHIFT) - 1u, .slots = s_
 static EmbedTurnstiles s_out_turnstiles;
 static embed_atomic_u32 s_out_ticket;
 static embed_u32 s_out_taken;
-static CliWake s_out_wake = CLI_WAKE_INIT;
+static Wake s_out_wake = WAKE_INIT;
 static const CarcerMovableEntry *s_out_waiting;
 
 // the wake that the mode's thread rests on: a push of a message and the end of the mode move it. The end of the mode's
 // thread moves it too, for the wait of cli_remote_mode_ended
-static CliWake s_mode_wake = CLI_WAKE_INIT;
+static Wake s_mode_wake = WAKE_INIT;
 
 // One message's cell: its channel and its bytes, then the bytes
 typedef struct
@@ -72,12 +72,12 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
 {
     if (EMBED_ATOMIC_LOAD(&s_mode.running) == 0u)
     {
-        mmgr_line_put(err_msg, cli_message("remote-mode.remote-mode-does-not"));
+        mmgr_line_put(err_msg, command_line_message("remote-mode.remote-mode-does-not"));
         return CLI_REMOTE_REFUSED;
     }
     const ModeOutHead head = {channel, size};
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(sizeof(head) + ((size != 0ULL) ? size : 1ULL), g_cli_remote_owner);
+        g_platform_guard->movable_buf_alloc(sizeof(head) + ((size != 0ULL) ? size : 1ULL), g_remote_owner);
     // The writes land in this call's cell, sized to both. MMgr refuses a write only past a cell's end or on a free
     // entry, and neither write fails. The coverage report drops their tests
     const int written =
@@ -88,20 +88,20 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
                                &(CarcerMovableCfg){.cell = cell, .offset = sizeof(head), .src = bytes, .bytes = size}));
     if (!written)
     {
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_remote_owner);
-        mmgr_line_put(err_msg, cli_message("remote-mode.not-enough-memory-message"));
+        (void)g_platform_guard->movable_buf_release(cell, g_remote_owner);
+        mmgr_line_put(err_msg, command_line_message("remote-mode.not-enough-memory-message"));
         return CLI_REMOTE_REFUSED;
     }
     // the sender waits while the place of its ticket holds the ticket of one lap before
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_out_ticket, 1u);
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_out_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_out_wake);
         if (ticket_order_room(&s_out, ticket))
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_out_wake, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_out_wake, .seen = seen);
     }
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
@@ -111,7 +111,7 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
                      stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_out_turnstiles, address, &s_out, stamp,
                      (void *)(embed_word)cell, &found);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_mode_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_mode_wake);
     return CLI_REMOTE_QUEUED;
 }
 
@@ -134,7 +134,7 @@ static const CarcerMovableEntry *mode_out_taken(void)
                      &found);
     s_out_taken += 1u;
     // the sender that waits for the room of its place
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_out_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_out_wake);
     // Explicit cast reads the job of the place as the token of the cell that the sender pushed
     return (const CarcerMovableEntry *)popped;
 }
@@ -156,7 +156,7 @@ static int mode_out_step(void)
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
         unsigned char *const bytes =
-            g_platform_guard->temporary_buf_alloc((head.size != 0ULL) ? head.size : 1ULL, g_cli_remote_owner);
+            g_platform_guard->temporary_buf_alloc((head.size != 0ULL) ? head.size : 1ULL, g_remote_owner);
         if (bytes == NULL)
         {
             s_out_waiting = cell;
@@ -174,13 +174,13 @@ static int mode_out_step(void)
         {
             cli_remote_programs_went(bytes, head.size);
         }
-        g_platform_guard->buf_release(bytes, g_cli_remote_owner);
+        g_platform_guard->buf_release(bytes, g_remote_owner);
         if (answer == CLI_REMOTE_BUSY)
         {
             s_out_waiting = cell;
             return worked;
         }
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_remote_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_remote_owner);
         worked = 1;
     }
 }
@@ -188,11 +188,11 @@ static int mode_out_step(void)
 // every message that waits for the link given back unsent, on the mode's thread or once it ended
 static void mode_out_dropped(void)
 {
-    (void)g_platform_guard->movable_buf_release(s_out_waiting, g_cli_remote_owner);
+    (void)g_platform_guard->movable_buf_release(s_out_waiting, g_remote_owner);
     s_out_waiting = NULL;
     for (const CarcerMovableEntry *cell = mode_out_taken(); cell != NULL; cell = mode_out_taken())
     {
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_remote_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_remote_owner);
     }
 }
 
@@ -289,17 +289,17 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
     {
         // The words of the way's program take a cell of the call, and the call gives it back once the program starts.
         // Its errors go to nothing, as no reader drains them
-        CliWords *const words = g_platform_guard->temporary_buf_alloc(sizeof(*words), g_cli_remote_owner);
+        Words *const words = g_platform_guard->temporary_buf_alloc(sizeof(*words), g_remote_owner);
         if (words == NULL)
         {
-            mmgr_line_put(err_msg, cli_message("remote-mode.not-enough-memory-start"));
+            mmgr_line_put(err_msg, command_line_message("remote-mode.not-enough-memory-start"));
             return 0;
         }
-        CliLinkAddress *const address = g_platform_guard->temporary_buf_alloc(sizeof(*address), g_cli_remote_owner);
+        CliLinkAddress *const address = g_platform_guard->temporary_buf_alloc(sizeof(*address), g_remote_owner);
         if (address == NULL)
         {
-            g_platform_guard->buf_release(words, g_cli_remote_owner);
-            mmgr_line_put(err_msg, cli_message("remote-mode.not-enough-memory-start"));
+            g_platform_guard->buf_release(words, g_remote_owner);
+            mmgr_line_put(err_msg, command_line_message("remote-mode.not-enough-memory-start"));
             return 0;
         }
         memor.set(&(MemoriaCfg){.dst = address, .val = 0, .bytes = sizeof(*address)});
@@ -312,7 +312,7 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
             const char *const serve[4] = {s_mode.program, "sessions", "remote-serve", s_mode.folder};
             for (unsigned int at = 0u; at < 4u; at += 1u)
             {
-                EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+                EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                            .word_text = serve[at]);
             }
         }
@@ -333,10 +333,10 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
         const int started = !words->full && platform_program_started(&start, &s_mode.piped);
         if (words->full)
         {
-            mmgr_line_put(err_msg, cli_message("remote-mode.command-remote-host-longer"));
+            mmgr_line_put(err_msg, command_line_message("remote-mode.command-remote-host-longer"));
         }
-        g_platform_guard->buf_release(address, g_cli_remote_owner);
-        g_platform_guard->buf_release(words, g_cli_remote_owner);
+        g_platform_guard->buf_release(address, g_remote_owner);
+        g_platform_guard->buf_release(words, g_remote_owner);
         if (!started)
         {
             return 0;
@@ -382,7 +382,7 @@ static int mode_joined(unsigned long long now_ms)
 // part. 1 where it did work, and 0 where the mode ends
 static int mode_turn(int *worked)
 {
-    const unsigned long long now_ms = cli_clock_milliseconds();
+    const unsigned long long now_ms = clock_milliseconds();
     if (s_mode.joined && (mode_way_lost() || !s_mode.link.attached))
     {
         mode_way_ended();
@@ -420,17 +420,17 @@ static void mode_thread(void *context)
     while (going)
     {
         int worked = 0;
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_mode_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_mode_wake);
         going = mode_turn(&worked);
         if (going && !worked)
         {
-            (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_mode_wake, .seen = seen,
+            (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_mode_wake, .seen = seen,
                              .milliseconds_u64 = CLI_REMOTE_MODE_REST_MS);
         }
     }
     // the last act of the thread: the mark that it ended, and the wake for the wait of cli_remote_mode_ended
     EMBED_ATOMIC_STORE(&s_mode.thread_live, 0u);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_mode_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_mode_wake);
 }
 
 // the wait until the mode's thread ended. The call reads the wake before the test. An end between the two thus ends
@@ -439,12 +439,12 @@ static void mode_thread_waited(void)
 {
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_mode_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_mode_wake);
         if (EMBED_ATOMIC_LOAD(&s_mode.thread_live) == 0u)
         {
             return;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_mode_wake, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_mode_wake, .seen = seen);
     }
 }
 
@@ -452,7 +452,7 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
 {
     if (EMBED_ATOMIC_LOAD(&s_mode.running) != 0u)
     {
-        mmgr_line_put(args->err_msg, cli_message("remote-mode.remote-mode-runs-already"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-mode.remote-mode-runs-already"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = &s_mode, .val = 0, .bytes = sizeof(s_mode)});
@@ -476,12 +476,12 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
         !EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = s_mode.key_path,
                     .known_hosts_path_out = s_mode.known_path))
     {
-        mmgr_line_put(args->err_msg, cli_message("remote-mode.system-no-home-folder"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-mode.system-no-home-folder"));
         return 0;
     }
     // the link's name: `user@host` over ssh, else the way and the container or the distribution
     static const char *const s_ways[4] = {"", "docker:", "wsl:", "local:"};
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     VerbaLinea named = {name, sizeof(name), 0ULL};
     if (s_mode.way == CLI_LINK_SSH)
     {
@@ -502,7 +502,7 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     char why[512];
     VerbaLinea first = {why, sizeof(why), 0ULL};
     // the first join reports why it failed, and the thread tries again after it
-    if (!mode_way_begun(cli_clock_milliseconds(), &first))
+    if (!mode_way_begun(clock_milliseconds(), &first))
     {
         (void)mmgr_line_finish(&first);
         mmgr_line_put(args->err_msg, why);
@@ -515,16 +515,16 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
     // the ask for the far tree waits in the link until the far host takes it
     (void)cli_remote_tree_asked(&s_mode.link);
     EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = &s_mode.link);
-    s_mode.thread = (CliThread){mode_thread, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_mode.thread = (Thread){mode_thread, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     EMBED_ATOMIC_STORE(&s_mode.thread_live, 1u);
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_mode.thread))
+    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_mode.thread))
     {
         EMBED_ATOMIC_STORE(&s_mode.thread_live, 0u);
         EMBED_ATOMIC_STORE(&s_mode.running, 0u);
         EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
         mode_way_ended();
         EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
-        mmgr_line_put(args->err_msg, cli_message("remote-mode.thread-remote-mode-did"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-mode.thread-remote-mode-did"));
         return 0;
     }
     return 1;
@@ -538,7 +538,7 @@ void cli_remote_mode_ended(void)
     }
     // the mode ends at the end of the turn under way, and every part ends once the mode's thread ended
     EMBED_ATOMIC_STORE(&s_mode.running, 0u);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_mode_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_mode_wake);
     mode_thread_waited();
     EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
     mode_out_dropped();

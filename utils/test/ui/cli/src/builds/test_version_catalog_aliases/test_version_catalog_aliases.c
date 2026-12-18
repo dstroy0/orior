@@ -39,7 +39,7 @@ static const CliVersionsAlias *first_alias(unsigned int section)
 }
 
 // what completes the end of `text`
-static const CliCompletions *completed(const char *text)
+static const Completions *completed(const char *text)
 {
     return cli_unity_build_completed("/tree", CATALOG_PATH, text);
 }
@@ -62,8 +62,8 @@ void test_a_librarys_alias_reads_its_module_and_version(void)
     CLI_TEST_ASSERT_TEXT("groovy-core", s_aliases.text + library->alias_at, library->alias_size);
     CLI_TEST_ASSERT_TEXT("org.codehaus.groovy:groovy, version groovy", s_aliases.text + library->about_at,
                          library->about_size);
-    g_platform_guard->buf_release(s_aliases.text, g_cli_versions_owner);
-    g_platform_guard->buf_release(s_aliases.alias, g_cli_versions_owner);
+    g_platform_guard->buf_release(s_aliases.text, g_versions_owner);
+    g_platform_guard->buf_release(s_aliases.alias, g_versions_owner);
     s_aliases.alias = NULL;
     s_aliases.text = NULL;
     s_aliases.count = 0u;
@@ -78,8 +78,8 @@ void test_a_bundles_alias_reads_its_libraries(void)
                                 .aliases = &s_aliases));
     const CliVersionsAlias *const bundle = first_alias(CLI_VERSIONS_BUNDLES);
     CLI_TEST_ASSERT_TEXT("groovy-core, groovy-jsn", s_aliases.text + bundle->about_at, bundle->about_size);
-    g_platform_guard->buf_release(s_aliases.text, g_cli_versions_owner);
-    g_platform_guard->buf_release(s_aliases.alias, g_cli_versions_owner);
+    g_platform_guard->buf_release(s_aliases.text, g_versions_owner);
+    g_platform_guard->buf_release(s_aliases.alias, g_versions_owner);
     s_aliases.alias = NULL;
     s_aliases.text = NULL;
     s_aliases.count = 0u;
@@ -94,7 +94,7 @@ void test_a_sections_name_completes(void)
 
 void test_a_version_reference_completes(void)
 {
-    const CliCompletions *const items =
+    const Completions *const items =
         completed("[versions]\ngroovy = \"1\"\n[libraries]\nx = { module = \"a:b\", version.ref = \"gr");
     TEST_ASSERT_EQUAL_UINT(1u, items->count);
     TEST_ASSERT_TRUE(cli_unity_completes(items, "groovy"));
@@ -107,14 +107,14 @@ void test_a_tables_key_completes(void)
 
 void test_a_tables_key_completes_after_a_dot(void)
 {
-    const CliCompletions *const items = completed("[libraries]\nx = { module = \"a:b\", version.");
+    const Completions *const items = completed("[libraries]\nx = { module = \"a:b\", version.");
     TEST_ASSERT_EQUAL_UINT(1u, items->count);
     TEST_ASSERT_TRUE(cli_unity_completes(items, "ref"));
 }
 
 void test_a_bundles_library_completes(void)
 {
-    const CliCompletions *const items = completed("[libraries]\ngroovy-core = \"a:b:1\"\n[bundles]\nall = [\"gro");
+    const Completions *const items = completed("[libraries]\ngroovy-core = \"a:b:1\"\n[bundles]\nall = [\"gro");
     TEST_ASSERT_EQUAL_UINT(1u, items->count);
     TEST_ASSERT_TRUE(cli_unity_completes(items, "groovy-core"));
 }

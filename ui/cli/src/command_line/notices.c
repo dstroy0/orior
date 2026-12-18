@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // notices.c: the notices, as the status bar shows them. A notice that answers what the reader did, a press or a key
-// that gives a command within CLI_NOTICES_ANSWERS_MS, shows at once. Any other needs nothing done, and waits for a
-// break in the work. A break is a save, or the keys at rest for CLI_NOTICES_REST_MS. Then every notice that waits but
+// that gives a command within NOTICES_ANSWERS_MS, shows at once. Any other needs nothing done, and waits for a
+// break in the work. A break is a save, or the keys at rest for NOTICES_REST_MS. Then every notice that waits but
 // the last goes to the list, and the last shows. Do Not Disturb stops every notice until it ends.
 //
 // A notice's type is its first line, with each run of digits read as any count. A type put away shows no more, and the
 // list still takes it. Every notice that showed or went aside is in the list that the bell opens, the newest last,
-// CLI_NOTICES_LISTED at max.
+// NOTICES_LISTED at max.
 //
 // A notice's text and the types put away are movable cells, each read by a copy into a temporary cell. The two rings
 // are MMgr's, each in one fixed cell.
@@ -29,7 +29,7 @@
 typedef struct
 {
     mmgr_ring ring;
-    CliNotice *notice;
+    Notice *notice;
 } CliNoticesRing;
 
 // The notices: the list, a ring, NULL until the first notice, and how many came since the bell last opened. Also those
@@ -47,8 +47,8 @@ typedef struct
     unsigned int unseen;
     CliNoticesRing *waiting;
     const CarcerMovableEntry *displayed;
-    char displayed_text[CLI_PATH_MAX_LEN];
-    char displayed_type[CLI_PATH_MAX_LEN];
+    char displayed_text[PATH_MAX_LEN];
+    char displayed_type[PATH_MAX_LEN];
     int displayed_failed;
     unsigned long long displayed_until_ms;
     int focus;
@@ -64,7 +64,7 @@ typedef struct
 static CliNotices s_notices;
 
 // The jobs of the notices, on a claim and job ring of their own. Only a job reads and writes them
-static CliJobRing s_notices_jobs = CLI_JOB_RING_INIT(s_notices_jobs);
+static JobRing s_notices_jobs = JOB_RING_INIT(s_notices_jobs);
 
 typedef struct
 {
@@ -73,46 +73,46 @@ typedef struct
     const char *type;
     int failed;
     int seen;
-    CliNotice *notice;
-    const CliNotice *notice_read;
+    Notice *notice;
+    const Notice *notice_read;
     CliNoticesRing *ring;
     unsigned int at;
 } CliNoticesCtx;
 
 // the ring `at` set in place where none is: the list's ring at 0, and the ring of notices that wait at 1. Each ring's
-// notices are its own CLI_NOTICES_RING_BYTES of the rings block's part. Thus neither punches a hole in the persistent
+// notices are its own NOTICES_RING_BYTES of the rings block's part. Thus neither punches a hole in the persistent
 // tier
 EMBED_INLINE CliNoticesRing *notices_ring_taken(const CliNoticesCtx *args)
 {
-    static CliNoticesRing s_rings[CLI_NOTICES_RINGS];
+    static CliNoticesRing s_rings[NOTICES_RINGS];
     if (args->ring != NULL)
     {
         return args->ring;
     }
     CliNoticesRing *const ring = &s_rings[args->at];
-    ring->notice = (CliNotice *)(void *)(EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_NOTICES) +
-                                         ((unsigned long long)args->at * CLI_NOTICES_RING_BYTES));
+    ring->notice = (Notice *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_NOTICES) +
+                                         ((unsigned long long)args->at * NOTICES_RING_BYTES));
     (void)anularis.init(&(AnularisCfg){.ring = &ring->ring,
                                        .buf = (embed_u8 *)(void *)ring->notice,
-                                       .capacity = CLI_NOTICES_RING_BYTES,
-                                       .segment_count = CLI_NOTICES_RING,
-                                       .segment_bytes = sizeof(CliNotice)});
+                                       .capacity = NOTICES_RING_BYTES,
+                                       .segment_count = NOTICES_RING,
+                                       .segment_bytes = sizeof(Notice)});
     return ring;
 }
 
 // the notices a ring holds, 0 for a ring not yet taken
 EMBED_INLINE unsigned int notices_count(const CliNoticesCtx *args)
 {
-    // the segments in flight are at max CLI_NOTICES_LISTED, inside an unsigned int
+    // the segments in flight are at max NOTICES_LISTED, inside an unsigned int
     return (args->ring != NULL) ? (unsigned int)anularis.seg_inflight(&(AnularisCfg){.ring = &args->ring->ring}) : 0u;
 }
 
 // the notice `at` past a ring's oldest
-EMBED_INLINE CliNotice *notices_at(const CliNoticesCtx *args)
+EMBED_INLINE Notice *notices_at(const CliNoticesCtx *args)
 {
     size_t front = 0u;
     (void)anularis.seg_front(&(AnularisCfg){.ring = &args->ring->ring, .out_index = &front});
-    return &args->ring->notice[MMGR_RING_WRAP(front + args->at, CLI_NOTICES_RING)];
+    return &args->ring->notice[MMGR_RING_WRAP(front + args->at, NOTICES_RING)];
 }
 
 // the notice put after a ring's newest
@@ -128,7 +128,7 @@ EMBED_INLINE void notices_put(const CliNoticesCtx *args)
 // its type at `type_at`. NULL where the call could not take the cell. The caller gives the copy back
 EMBED_INLINE char *notices_text_copy(const CliNoticesCtx *args)
 {
-    char *const copy = g_platform_guard->temporary_buf_alloc(args->notice_read->size, g_cli_command_line_owner);
+    char *const copy = g_platform_guard->temporary_buf_alloc(args->notice_read->size, g_command_line_owner);
     if (copy != NULL)
     {
         (void)g_platform_guard->movable_buf_read(
@@ -144,7 +144,7 @@ EMBED_INLINE char *notices_away_copy(const CliNoticesCtx *args)
     (void)args;
     if (s_notices.away_owned)
     {
-        char *const copy = g_platform_guard->temporary_buf_alloc(s_notices.away_size + 1ULL, g_cli_command_line_owner);
+        char *const copy = g_platform_guard->temporary_buf_alloc(s_notices.away_size + 1ULL, g_command_line_owner);
         if (copy != NULL)
         {
             (void)g_platform_guard->movable_buf_read(
@@ -157,8 +157,8 @@ EMBED_INLINE char *notices_away_copy(const CliNoticesCtx *args)
     {
         return NULL;
     }
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_notices.away_read, .cap = CLI_POOL_BYTES});
-    char *const copy = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_command_line_owner);
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_notices.away_read, .cap = POOL_BYTES});
+    char *const copy = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_command_line_owner);
     if (copy != NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = copy, .src = s_notices.away_read, .bytes = size + 1ULL});
@@ -169,8 +169,8 @@ EMBED_INLINE char *notices_away_copy(const CliNoticesCtx *args)
 // the bytes of `text`'s first line
 EMBED_INLINE unsigned long long notices_first_line(const CliNoticesCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
-    return EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
+    return EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
                       .size = size, .set = "\n");
 }
 
@@ -179,15 +179,15 @@ EMBED_INLINE unsigned long long notices_first_line(const CliNoticesCtx *args)
 // digits written as '#'. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int notices_built(const CliNoticesCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     const unsigned long long first = EMBED_CALL(notices_first_line, CliNoticesCtx, .text = args->text);
     const unsigned long long bytes = size + first + 2ULL;
-    char *const positioned = g_platform_guard->temporary_buf_alloc(bytes, g_cli_command_line_owner);
+    char *const positioned = g_platform_guard->temporary_buf_alloc(bytes, g_command_line_owner);
     const CarcerMovableEntry *const cell =
-        (positioned != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_command_line_owner) : NULL;
+        (positioned != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_command_line_owner) : NULL;
     if (cell == NULL)
     {
-        g_platform_guard->buf_release(positioned, g_cli_command_line_owner);
+        g_platform_guard->buf_release(positioned, g_command_line_owner);
         return 0;
     }
     // the newline that ends the first line becomes its NUL, the lines after it located where they was
@@ -198,17 +198,17 @@ EMBED_INLINE int notices_built(const CliNoticesCtx *args)
     for (unsigned long long at = 0ULL; at < first;)
     {
         const unsigned long long digit =
-            EMBED_CALL(cli_text_at_size_classes.to_class, CliTextAtSizeClassesCfg, .text = args->text, .at = at,
-                       .size = first, .classes = CLI_TEXT_DIGITS, .set = "");
+            EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text, .at = at,
+                       .size = first, .classes = TEXT_DIGITS, .set = "");
         mmgr_line_put_n(&type, args->text + at, digit - at);
-        at = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->text, .at = digit,
-                        .size = first, .classes = CLI_TEXT_DIGITS, .set = "");
+        at = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text, .at = digit,
+                        .size = first, .classes = TEXT_DIGITS, .set = "");
         mmgr_line_put(&type, (digit < first) ? "#" : "");
     }
     (void)mmgr_line_finish(&type);
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = positioned, .bytes = bytes});
-    g_platform_guard->buf_release(positioned, g_cli_command_line_owner);
-    *args->notice = (CliNotice){cell, bytes, rest_at, size + 1ULL, args->failed, cli_clock_milliseconds()};
+    g_platform_guard->buf_release(positioned, g_command_line_owner);
+    *args->notice = (Notice){cell, bytes, rest_at, size + 1ULL, args->failed, clock_milliseconds()};
     return 1;
 }
 
@@ -229,7 +229,7 @@ EMBED_INLINE void notices_released(const CliNoticesCtx *args)
     {
         EMBED_CALL(notices_hidden, CliNoticesCtx, .seen = 0);
     }
-    (void)g_platform_guard->movable_buf_release(args->notice_read->cell, g_cli_command_line_owner);
+    (void)g_platform_guard->movable_buf_release(args->notice_read->cell, g_command_line_owner);
 }
 
 // the notice put last in the list, with the oldest let go where the list is full. The call counts it as unseen where it
@@ -242,9 +242,9 @@ EMBED_INLINE int notices_listed(const CliNoticesCtx *args)
         EMBED_CALL(notices_released, CliNoticesCtx, .notice_read = args->notice_read);
         return 0;
     }
-    if (EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.list) == CLI_NOTICES_LISTED)
+    if (EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.list) == NOTICES_LISTED)
     {
-        const CliNotice oldest = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.list, .at = 0u);
+        const Notice oldest = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.list, .at = 0u);
         EMBED_CALL(notices_released, CliNoticesCtx, .notice_read = &oldest);
         anularis.seg_release(&(AnularisCfg){.ring = &s_notices.list->ring});
     }
@@ -257,7 +257,7 @@ EMBED_INLINE int notices_listed(const CliNoticesCtx *args)
 // until its time is out
 EMBED_INLINE void notices_displayed(const CliNoticesCtx *args)
 {
-    const CliNotice notice = *args->notice_read;
+    const Notice notice = *args->notice_read;
     if (!EMBED_CALL(notices_listed, CliNoticesCtx, .notice_read = &notice, .seen = 0))
     {
         return;
@@ -273,11 +273,11 @@ EMBED_INLINE void notices_displayed(const CliNoticesCtx *args)
     VerbaLinea type = {s_notices.displayed_type, sizeof(s_notices.displayed_type), 0ULL};
     mmgr_line_put(&type, text + notice.type_at);
     (void)mmgr_line_finish(&type);
-    g_platform_guard->buf_release(text, g_cli_command_line_owner);
+    g_platform_guard->buf_release(text, g_command_line_owner);
     s_notices.displayed = notice.cell;
     s_notices.displayed_failed = notice.failed;
     s_notices.displayed_until_ms =
-        cli_clock_milliseconds() + (notice.failed ? CLI_NOTICES_FAILED_MS : CLI_NOTICES_DISPLAYED_MS);
+        clock_milliseconds() + (notice.failed ? NOTICES_FAILED_MS : NOTICES_DISPLAYED_MS);
 }
 
 // whether the reader put away the type `type`
@@ -285,25 +285,25 @@ EMBED_INLINE int notices_away(const CliNoticesCtx *args)
 {
     char *const away = notices_away_copy(args);
     const char *line = away;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES});
     int found = 0;
     while (!found && (line != NULL) && (*line != '\0'))
     {
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES});
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES});
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = line, .at = 0ULL, .size = size, .set = "\n");
         found = (end == length) && (memor.cmp(&(MemoriaCfg){.src = line, .other = args->type, .bytes = length}) == 0);
         line += (end < size) ? (end + 1ULL) : end;
     }
-    g_platform_guard->buf_release(away, g_cli_command_line_owner);
+    g_platform_guard->buf_release(away, g_command_line_owner);
     return found;
 }
 
 // the types put away, the text `owned` written into a movable cell of the notices' own, and saved in orior's folder
 EMBED_INLINE void notices_away_set(const CliNoticesCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->owned, .cap = CLI_POOL_BYTES});
-    const CarcerMovableEntry *const away = g_platform_guard->movable_buf_alloc(size + 1ULL, g_cli_command_line_owner);
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->owned, .cap = POOL_BYTES});
+    const CarcerMovableEntry *const away = g_platform_guard->movable_buf_alloc(size + 1ULL, g_command_line_owner);
     if (away == NULL)
     {
         return;
@@ -312,18 +312,18 @@ EMBED_INLINE void notices_away_set(const CliNoticesCtx *args)
         &(CarcerMovableCfg){.cell = away, .src = args->owned, .bytes = size + 1ULL});
     if (s_notices.away_owned)
     {
-        (void)g_platform_guard->movable_buf_release(s_notices.away, g_cli_command_line_owner);
+        (void)g_platform_guard->movable_buf_release(s_notices.away, g_command_line_owner);
     }
     s_notices.away = away;
     s_notices.away_size = size;
     s_notices.away_read = NULL;
     s_notices.away_owned = 1;
-    char folder[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        (void)cli_state_value_save(&(CliStateValueCfg){
+        (void)state_value_save(&(StateValueCfg){
             .folder = folder, .key = CLI_NOTICES_AWAY_KEY, .value = args->owned, .err_msg = &err_msg});
     }
 }
@@ -340,10 +340,10 @@ EMBED_INLINE void notices_break(const CliNoticesCtx *args)
     }
     for (unsigned int at = 0u; (at + 1u) < count; at += 1u)
     {
-        const CliNotice waiting = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = at);
+        const Notice waiting = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = at);
         (void)EMBED_CALL(notices_listed, CliNoticesCtx, .notice_read = &waiting, .seen = 0);
     }
-    const CliNotice last = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = count - 1u);
+    const Notice last = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = count - 1u);
     // the ring of notices that wait, emptied, with each segment released
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -353,23 +353,23 @@ EMBED_INLINE void notices_break(const CliNoticesCtx *args)
     EMBED_CALL(notices_displayed, CliNoticesCtx, .notice_read = &last);
 }
 
-static void cli_notice_post_run(const CliNoticesCfg *args)
+static void cli_notice_post_run(const NoticesCfg *args)
 {
-    CliNotice notice;
+    Notice notice;
     if (!EMBED_CALL(notices_built, CliNoticesCtx, .text = args->text, .failed = args->failed, .notice = &notice))
     {
         return;
     }
     char *const copy = EMBED_CALL(notices_text_copy, CliNoticesCtx, .notice_read = &notice);
     const int away = (copy != NULL) && EMBED_CALL(notices_away, CliNoticesCtx, .type = copy + notice.type_at);
-    g_platform_guard->buf_release(copy, g_cli_command_line_owner);
+    g_platform_guard->buf_release(copy, g_command_line_owner);
     if (away)
     {
         (void)EMBED_CALL(notices_listed, CliNoticesCtx, .notice_read = &notice, .seen = 1);
         return;
     }
-    const unsigned long long now = cli_clock_milliseconds();
-    if (!s_notices.focus && ((now - s_notices.commanded_ms) <= CLI_NOTICES_ANSWERS_MS))
+    const unsigned long long now = clock_milliseconds();
+    if (!s_notices.focus && ((now - s_notices.commanded_ms) <= NOTICES_ANSWERS_MS))
     {
         EMBED_CALL(notices_displayed, CliNoticesCtx, .notice_read = &notice);
         return;
@@ -381,9 +381,9 @@ static void cli_notice_post_run(const CliNoticesCfg *args)
         return;
     }
     // with the ring of notices that wait full, the oldest of them goes to the list
-    if (EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.waiting) == CLI_NOTICES_LISTED)
+    if (EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.waiting) == NOTICES_LISTED)
     {
-        const CliNotice oldest = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = 0u);
+        const Notice oldest = *EMBED_CALL(notices_at, CliNoticesCtx, .ring = s_notices.waiting, .at = 0u);
         (void)EMBED_CALL(notices_listed, CliNoticesCtx, .notice_read = &oldest, .seen = 0);
         anularis.seg_release(&(AnularisCfg){.ring = &s_notices.waiting->ring});
     }
@@ -394,10 +394,10 @@ static void cli_notice_post_run(const CliNoticesCfg *args)
     }
 }
 
-// One cli_notice_post as a job: what the caller asks
+// One notice_post as a job: what the caller asks
 typedef struct
 {
-    const CliNoticesCfg *args;
+    const NoticesCfg *args;
 } CliNoticePostJob;
 
 static void cli_notice_post_job(void *context)
@@ -406,72 +406,72 @@ static void cli_notice_post_job(void *context)
     cli_notice_post_run(job->args);
 }
 
-void cli_notice_post(const CliNoticesCfg *args)
+void notice_post(const NoticesCfg *args)
 {
     CliNoticePostJob job = {args};
-    cli_job_ring_run(&s_notices_jobs, cli_notice_post_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notice_post_job, &job);
 }
 
 static void cli_notices_input_run(void)
 {
-    s_notices.input_ms = cli_clock_milliseconds();
+    s_notices.input_ms = clock_milliseconds();
 }
 
-// cli_notices_input as a job, with no context
+// notices_input as a job, with no context
 static void cli_notices_input_job(void *context)
 {
     (void)context;
     cli_notices_input_run();
 }
 
-void cli_notices_input(void)
+void notices_input(void)
 {
-    cli_job_ring_run(&s_notices_jobs, cli_notices_input_job, NULL);
+    job_ring_run(&s_notices_jobs, cli_notices_input_job, NULL);
 }
 
 static void cli_notices_pointer_run(void)
 {
-    const unsigned long long now = cli_clock_milliseconds();
+    const unsigned long long now = clock_milliseconds();
     s_notices.input_ms = now;
     s_notices.commanded_ms = now;
 }
 
-// cli_notices_pointer as a job, with no context
+// notices_pointer as a job, with no context
 static void cli_notices_pointer_job(void *context)
 {
     (void)context;
     cli_notices_pointer_run();
 }
 
-void cli_notices_pointer(void)
+void notices_pointer(void)
 {
-    cli_job_ring_run(&s_notices_jobs, cli_notices_pointer_job, NULL);
+    job_ring_run(&s_notices_jobs, cli_notices_pointer_job, NULL);
 }
 
-static void cli_notices_key_run(const CliNoticesCfg *args)
+static void cli_notices_key_run(const NoticesCfg *args)
 {
-    const unsigned long long now = cli_clock_milliseconds();
+    const unsigned long long now = clock_milliseconds();
     s_notices.input_ms = now;
     // a key with a modifier, a function key, or any key the editor does not take, gives a command; the rest type
     const char *const key = (args->name != NULL) ? args->name : "";
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_LABEL_MAX_LEN});
-    const int modified = cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Ctrl+", .cap = CLI_LABEL_MAX_LEN}) ||
-                         cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Alt+", .cap = CLI_LABEL_MAX_LEN}) ||
-                         cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Meta+", .cap = CLI_LABEL_MAX_LEN}) ||
-                         cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Mod+", .cap = CLI_LABEL_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = LABEL_MAX_LEN});
+    const int modified = cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Ctrl+", .cap = LABEL_MAX_LEN}) ||
+                         cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Alt+", .cap = LABEL_MAX_LEN}) ||
+                         cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Meta+", .cap = LABEL_MAX_LEN}) ||
+                         cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Mod+", .cap = LABEL_MAX_LEN});
     const int function = (length >= 2ULL) && (key[0] == 'F') &&
-                         (EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = key,
-                                     .at = 1ULL, .size = length, .classes = CLI_TEXT_DIGITS, .set = "") == length);
+                         (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = key,
+                                     .at = 1ULL, .size = length, .classes = TEXT_DIGITS, .set = "") == length);
     if (modified || function || !args->editing)
     {
         s_notices.commanded_ms = now;
     }
 }
 
-// One cli_notices_key as a job: what the caller asks
+// One notices_key as a job: what the caller asks
 typedef struct
 {
-    const CliNoticesCfg *args;
+    const NoticesCfg *args;
 } CliNoticesKeyJob;
 
 static void cli_notices_key_job(void *context)
@@ -480,10 +480,10 @@ static void cli_notices_key_job(void *context)
     cli_notices_key_run(job->args);
 }
 
-void cli_notices_key(const CliNoticesCfg *args)
+void notices_key(const NoticesCfg *args)
 {
     CliNoticesKeyJob job = {args};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_key_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_key_job, &job);
 }
 
 static void cli_notices_break_run(void)
@@ -491,34 +491,34 @@ static void cli_notices_break_run(void)
     EMBED_CALL(notices_break, CliNoticesCtx, .seen = 0);
 }
 
-// cli_notices_break as a job, with no context
+// command_line_notices_break as a job, with no context
 static void cli_notices_break_job(void *context)
 {
     (void)context;
     cli_notices_break_run();
 }
 
-void cli_notices_break(void)
+void command_line_notices_break(void)
 {
-    cli_job_ring_run(&s_notices_jobs, cli_notices_break_job, NULL);
+    job_ring_run(&s_notices_jobs, cli_notices_break_job, NULL);
 }
 
-static void cli_notices_press_run(const CliNoticesCfg *args)
+static void cli_notices_press_run(const NoticesCfg *args)
 {
-    if (args->part == CLI_NOTICES_PRESS_FOCUS)
+    if (args->part == NOTICES_PRESS_FOCUS)
     {
-        cli_notices_focus(&(CliNoticesCfg){.on = 0});
+        notices_focus(&(NoticesCfg){.on = 0});
         return;
     }
     const char *const type = (s_notices.displayed != NULL) ? s_notices.displayed_type : NULL;
-    if ((args->part == CLI_NOTICES_PRESS_SILENCE) && (type != NULL) &&
+    if ((args->part == NOTICES_PRESS_SILENCE) && (type != NULL) &&
         !EMBED_CALL(notices_away, CliNoticesCtx, .type = type))
     {
         char *const away = EMBED_CALL(notices_away_copy, CliNoticesCtx, .seen = 0);
         const unsigned long long had =
-            (away != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = away, .cap = CLI_POOL_BYTES}) : 0ULL;
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = CLI_POOL_BYTES});
-        char *const joined = g_platform_guard->temporary_buf_alloc(had + length + 2ULL, g_cli_command_line_owner);
+            (away != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = away, .cap = POOL_BYTES}) : 0ULL;
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = POOL_BYTES});
+        char *const joined = g_platform_guard->temporary_buf_alloc(had + length + 2ULL, g_command_line_owner);
         if (joined != NULL)
         {
             VerbaLinea line = {joined, had + length + 2ULL, 0ULL};
@@ -528,19 +528,19 @@ static void cli_notices_press_run(const CliNoticesCfg *args)
             (void)mmgr_line_finish(&line);
             EMBED_CALL(notices_away_set, CliNoticesCtx, .owned = joined);
         }
-        g_platform_guard->buf_release(joined, g_cli_command_line_owner);
-        g_platform_guard->buf_release(away, g_cli_command_line_owner);
+        g_platform_guard->buf_release(joined, g_command_line_owner);
+        g_platform_guard->buf_release(away, g_command_line_owner);
     }
-    if ((args->part == CLI_NOTICES_PRESS_NOTICE) || (args->part == CLI_NOTICES_PRESS_SILENCE))
+    if ((args->part == NOTICES_PRESS_NOTICE) || (args->part == NOTICES_PRESS_SILENCE))
     {
         EMBED_CALL(notices_hidden, CliNoticesCtx, .seen = 0);
     }
 }
 
-// One cli_notices_press as a job: what the caller asks
+// One notices_press as a job: what the caller asks
 typedef struct
 {
-    const CliNoticesCfg *args;
+    const NoticesCfg *args;
 } CliNoticesPressJob;
 
 static void cli_notices_press_job(void *context)
@@ -549,13 +549,13 @@ static void cli_notices_press_job(void *context)
     cli_notices_press_run(job->args);
 }
 
-void cli_notices_press(const CliNoticesCfg *args)
+void notices_press(const NoticesCfg *args)
 {
     CliNoticesPressJob job = {args};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_press_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_press_job, &job);
 }
 
-static void cli_notices_focus_run(const CliNoticesCfg *args)
+static void cli_notices_focus_run(const NoticesCfg *args)
 {
     s_notices.focus = args->on;
     s_notices.focus_waiting = args->on ? EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.waiting) : 0u;
@@ -565,10 +565,10 @@ static void cli_notices_focus_run(const CliNoticesCfg *args)
     }
 }
 
-// One cli_notices_focus as a job: what the caller asks
+// One notices_focus as a job: what the caller asks
 typedef struct
 {
-    const CliNoticesCfg *args;
+    const NoticesCfg *args;
 } CliNoticesFocusJob;
 
 static void cli_notices_focus_job(void *context)
@@ -577,10 +577,10 @@ static void cli_notices_focus_job(void *context)
     cli_notices_focus_run(job->args);
 }
 
-void cli_notices_focus(const CliNoticesCfg *args)
+void notices_focus(const NoticesCfg *args)
 {
     CliNoticesFocusJob job = {args};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_focus_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_focus_job, &job);
 }
 
 static char *cli_notices_away_alloc_run(void)
@@ -588,7 +588,7 @@ static char *cli_notices_away_alloc_run(void)
     return EMBED_CALL(notices_away_copy, CliNoticesCtx, .seen = 0);
 }
 
-// One cli_notices_away_alloc as a job: what the job gives back
+// One notices_away_alloc as a job: what the job gives back
 typedef struct
 {
     char *out;
@@ -600,38 +600,38 @@ static void cli_notices_away_alloc_job(void *context)
     job->out = cli_notices_away_alloc_run();
 }
 
-char *cli_notices_away_alloc(void)
+char *notices_away_alloc(void)
 {
     CliNoticesAwayAllocJob job = {NULL};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_away_alloc_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_away_alloc_job, &job);
     return job.out;
 }
 
-void cli_notices_away_end(const CliNoticesCfg *args)
+void notices_away_end(const NoticesCfg *args)
 {
-    g_platform_guard->buf_release(args->away, g_cli_command_line_owner);
+    g_platform_guard->buf_release(args->away, g_command_line_owner);
 }
 
-static void cli_notices_show_again_run(const CliNoticesCfg *args)
+static void cli_notices_show_again_run(const NoticesCfg *args)
 {
     char *const away = EMBED_CALL(notices_away_copy, CliNoticesCtx, .seen = 0);
     if ((away == NULL) || !EMBED_CALL(notices_away, CliNoticesCtx, .type = args->type))
     {
-        g_platform_guard->buf_release(away, g_cli_command_line_owner);
+        g_platform_guard->buf_release(away, g_command_line_owner);
         return;
     }
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = away, .cap = CLI_POOL_BYTES});
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_POOL_BYTES});
-    char *const left = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_command_line_owner);
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = away, .cap = POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES});
+    char *const left = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_command_line_owner);
     if (left == NULL)
     {
-        g_platform_guard->buf_release(away, g_cli_command_line_owner);
+        g_platform_guard->buf_release(away, g_command_line_owner);
         return;
     }
     VerbaLinea line = {left, size + 1ULL, 0ULL};
     for (unsigned long long at = 0ULL; at < size;)
     {
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = away, .at = at, .size = size, .set = "\n");
         const int same = ((end - at) == length) &&
                          (memor.cmp(&(MemoriaCfg){.src = away + at, .other = args->type, .bytes = length}) == 0);
@@ -644,14 +644,14 @@ static void cli_notices_show_again_run(const CliNoticesCfg *args)
     }
     (void)mmgr_line_finish(&line);
     EMBED_CALL(notices_away_set, CliNoticesCtx, .owned = left);
-    g_platform_guard->buf_release(left, g_cli_command_line_owner);
-    g_platform_guard->buf_release(away, g_cli_command_line_owner);
+    g_platform_guard->buf_release(left, g_command_line_owner);
+    g_platform_guard->buf_release(away, g_command_line_owner);
 }
 
-// One cli_notices_show_again as a job: what the caller asks
+// One notices_show_again as a job: what the caller asks
 typedef struct
 {
-    const CliNoticesCfg *args;
+    const NoticesCfg *args;
 } CliNoticesShowAgainJob;
 
 static void cli_notices_show_again_job(void *context)
@@ -660,15 +660,15 @@ static void cli_notices_show_again_job(void *context)
     cli_notices_show_again_run(job->args);
 }
 
-void cli_notices_show_again(const CliNoticesCfg *args)
+void notices_show_again(const NoticesCfg *args)
 {
     CliNoticesShowAgainJob job = {args};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_show_again_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_show_again_job, &job);
 }
 
 static int cli_notices_step_run(void)
 {
-    const unsigned long long now = cli_clock_milliseconds();
+    const unsigned long long now = clock_milliseconds();
     int did = 0;
     if ((s_notices.displayed != NULL) && (now >= s_notices.displayed_until_ms))
     {
@@ -676,7 +676,7 @@ static int cli_notices_step_run(void)
         did = 1;
     }
     if (!s_notices.focus && (EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.waiting) != 0u) &&
-        ((now - s_notices.input_ms) >= CLI_NOTICES_REST_MS))
+        ((now - s_notices.input_ms) >= NOTICES_REST_MS))
     {
         EMBED_CALL(notices_break, CliNoticesCtx, .seen = 0);
         did = 1;
@@ -684,7 +684,7 @@ static int cli_notices_step_run(void)
     return did;
 }
 
-// One cli_notices_step as a job: what the job gives back
+// One notices_step as a job: what the job gives back
 typedef struct
 {
     int out;
@@ -696,10 +696,10 @@ static void cli_notices_step_job(void *context)
     job->out = cli_notices_step_run();
 }
 
-int cli_notices_step(void)
+int notices_step(void)
 {
     CliNoticesStepJob job = {0};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_step_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_step_job, &job);
     return job.out;
 }
 
@@ -708,7 +708,7 @@ static unsigned long long cli_notices_due_ms_run(void)
     const unsigned long long displayed = (s_notices.displayed != NULL) ? s_notices.displayed_until_ms : 0ULL;
     const unsigned long long rest =
         (!s_notices.focus && (EMBED_CALL(notices_count, CliNoticesCtx, .ring = s_notices.waiting) != 0u))
-            ? (s_notices.input_ms + CLI_NOTICES_REST_MS)
+            ? (s_notices.input_ms + NOTICES_REST_MS)
             : 0ULL;
     if ((displayed == 0ULL) || ((rest != 0ULL) && (rest < displayed)))
     {
@@ -717,7 +717,7 @@ static unsigned long long cli_notices_due_ms_run(void)
     return displayed;
 }
 
-// One cli_notices_due_ms as a job: what the job gives back
+// One notices_due_ms as a job: what the job gives back
 typedef struct
 {
     unsigned long long out;
@@ -729,43 +729,43 @@ static void cli_notices_due_ms_job(void *context)
     job->out = cli_notices_due_ms_run();
 }
 
-unsigned long long cli_notices_due_ms(void)
+unsigned long long notices_due_ms(void)
 {
     CliNoticesDueMsJob job = {0};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_due_ms_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_due_ms_job, &job);
     return job.out;
 }
 
-static void cli_notices_restore_run(const CliNoticesCfg *args)
+static void cli_notices_restore_run(const NoticesCfg *args)
 {
     // the types put away read out of the args->entries' cell into a cell of this call, then into a cell of the notices'
     // own
     const unsigned long long size =
-        cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = CLI_NOTICES_AWAY_KEY});
-    if (size == CLI_STATE_NONE)
+        state_entry_size(&(StateEntryCfg){.entries = args->entries, .key = CLI_NOTICES_AWAY_KEY});
+    if (size == STATE_NONE)
     {
         return;
     }
-    char *const away_text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_command_line_owner);
-    const CarcerMovableEntry *const away = g_platform_guard->movable_buf_alloc(size + 1ULL, g_cli_command_line_owner);
+    char *const away_text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_command_line_owner);
+    const CarcerMovableEntry *const away = g_platform_guard->movable_buf_alloc(size + 1ULL, g_command_line_owner);
     if ((away_text == NULL) || (away == NULL) ||
-        (cli_state_entry_value(&(CliStateEntryCfg){
+        (state_entry_value(&(StateEntryCfg){
              .entries = args->entries, .key = CLI_NOTICES_AWAY_KEY, .out = away_text, .capacity = size + 1ULL}) ==
          NULL))
     {
-        g_platform_guard->buf_release(away_text, g_cli_command_line_owner);
+        g_platform_guard->buf_release(away_text, g_command_line_owner);
         if (away != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(away, g_cli_command_line_owner);
+            (void)g_platform_guard->movable_buf_release(away, g_command_line_owner);
         }
         return;
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = away, .src = away_text, .bytes = size + 1ULL});
-    g_platform_guard->buf_release(away_text, g_cli_command_line_owner);
+    g_platform_guard->buf_release(away_text, g_command_line_owner);
     if (s_notices.away_owned)
     {
-        (void)g_platform_guard->movable_buf_release(s_notices.away, g_cli_command_line_owner);
+        (void)g_platform_guard->movable_buf_release(s_notices.away, g_command_line_owner);
     }
     s_notices.away = away;
     s_notices.away_size = size;
@@ -773,10 +773,10 @@ static void cli_notices_restore_run(const CliNoticesCfg *args)
     s_notices.away_owned = 1;
 }
 
-// One cli_notices_restore as a job: what the caller asks
+// One notices_restore as a job: what the caller asks
 typedef struct
 {
-    const CliNoticesCfg *args;
+    const NoticesCfg *args;
 } CliNoticesRestoreJob;
 
 static void cli_notices_restore_job(void *context)
@@ -785,10 +785,10 @@ static void cli_notices_restore_job(void *context)
     cli_notices_restore_run(job->args);
 }
 
-void cli_notices_restore(const CliNoticesCfg *args)
+void notices_restore(const NoticesCfg *args)
 {
     CliNoticesRestoreJob job = {args};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_restore_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_restore_job, &job);
 }
 
 static void cli_notices_end_run(void)
@@ -800,41 +800,41 @@ static void cli_notices_end_run(void)
         for (unsigned int at = 0u; at < count; at += 1u)
         {
             (void)g_platform_guard->movable_buf_release(
-                EMBED_CALL(notices_at, CliNoticesCtx, .ring = rings[ring], .at = at)->cell, g_cli_command_line_owner);
+                EMBED_CALL(notices_at, CliNoticesCtx, .ring = rings[ring], .at = at)->cell, g_command_line_owner);
         }
     }
     if (s_notices.away_owned)
     {
-        (void)g_platform_guard->movable_buf_release(s_notices.away, g_cli_command_line_owner);
+        (void)g_platform_guard->movable_buf_release(s_notices.away, g_command_line_owner);
     }
     s_notices = (CliNotices){0};
 }
 
-// cli_notices_end as a job, with no context
+// notices_end as a job, with no context
 static void cli_notices_end_job(void *context)
 {
     (void)context;
     cli_notices_end_run();
 }
 
-void cli_notices_end(void)
+void notices_end(void)
 {
-    cli_job_ring_run(&s_notices_jobs, cli_notices_end_job, NULL);
+    job_ring_run(&s_notices_jobs, cli_notices_end_job, NULL);
 }
 
-static int cli_notice_displayed_run(const CliNoticesCfg *args)
+static int cli_notice_displayed_run(const NoticesCfg *args)
 {
     if ((s_notices.displayed != NULL) && (args->text_out != NULL))
     {
-        memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = s_notices.displayed_text, .bytes = CLI_PATH_MAX_LEN});
+        memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = s_notices.displayed_text, .bytes = PATH_MAX_LEN});
     }
     return s_notices.displayed != NULL;
 }
 
-// One cli_notice_displayed as a job: what the caller asks, and what the job gives back
+// One notice_displayed as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliNoticesCfg *args;
+    const NoticesCfg *args;
     int out;
 } CliNoticeDisplayedJob;
 
@@ -844,10 +844,10 @@ static void cli_notice_displayed_job(void *context)
     job->out = cli_notice_displayed_run(job->args);
 }
 
-int cli_notice_displayed(const CliNoticesCfg *args)
+int notice_displayed(const NoticesCfg *args)
 {
     CliNoticeDisplayedJob job = {args, 0};
-    cli_job_ring_run(&s_notices_jobs, cli_notice_displayed_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notice_displayed_job, &job);
     return job.out;
 }
 
@@ -856,7 +856,7 @@ static int cli_notice_failed_run(void)
     return s_notices.displayed_failed;
 }
 
-// One cli_notice_failed as a job: what the job gives back
+// One command_line_notice_failed as a job: what the job gives back
 typedef struct
 {
     int out;
@@ -868,10 +868,10 @@ static void cli_notice_failed_job(void *context)
     job->out = cli_notice_failed_run();
 }
 
-int cli_notice_failed(void)
+int command_line_notice_failed(void)
 {
     CliNoticeFailedJob job = {0};
-    cli_job_ring_run(&s_notices_jobs, cli_notice_failed_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notice_failed_job, &job);
     return job.out;
 }
 
@@ -880,7 +880,7 @@ static int cli_notices_focused_run(void)
     return s_notices.focus;
 }
 
-// One cli_notices_focused as a job: what the job gives back
+// One notices_focused as a job: what the job gives back
 typedef struct
 {
     int out;
@@ -892,10 +892,10 @@ static void cli_notices_focused_job(void *context)
     job->out = cli_notices_focused_run();
 }
 
-int cli_notices_focused(void)
+int notices_focused(void)
 {
     CliNoticesFocusedJob job = {0};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_focused_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_focused_job, &job);
     return job.out;
 }
 
@@ -904,7 +904,7 @@ static unsigned int cli_notices_waiting_run(void)
     return s_notices.focus_waiting;
 }
 
-// One cli_notices_waiting as a job: what the job gives back
+// One notices_waiting as a job: what the job gives back
 typedef struct
 {
     unsigned int out;
@@ -916,9 +916,9 @@ static void cli_notices_waiting_job(void *context)
     job->out = cli_notices_waiting_run();
 }
 
-unsigned int cli_notices_waiting(void)
+unsigned int notices_waiting(void)
 {
     CliNoticesWaitingJob job = {0};
-    cli_job_ring_run(&s_notices_jobs, cli_notices_waiting_job, &job);
+    job_ring_run(&s_notices_jobs, cli_notices_waiting_job, &job);
     return job.out;
 }

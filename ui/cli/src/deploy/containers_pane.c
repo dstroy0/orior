@@ -12,7 +12,7 @@
 #include "../../../../includes/json_tree/json_tree.h"
 #include "containers.h"
 #include "containers_internal.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // the bytes of the status line, of an act's name, and the seconds that kubectl waits for the cluster. Also the places
 // of the ring of the reports as a shift
@@ -33,7 +33,7 @@ typedef struct
     unsigned int count;
     unsigned int refused;
     unsigned long long why_length;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
 } ContainersReport;
 
 // the offset of the record `at` in a job's cell, after the report
@@ -47,7 +47,7 @@ typedef struct
     unsigned int kind;
     char act[PANE_ACT];
     char name[CLI_CONTAINERS_TEXT];
-    CliThread thread;
+    Thread thread;
     const CarcerMovableEntry *cell;
     ContainersReport report;
 } ContainersRun;
@@ -78,11 +78,11 @@ static EmbedTicketRing s_reports = {.mask = (1u << PANE_REPORTS_SHIFT) - 1u, .sl
 static EmbedTurnstiles s_report_turnstiles;
 static embed_atomic_u32 s_report_ticket;
 static embed_u32 s_report_taken;
-static CliWake s_report_wake = CLI_WAKE_INIT;
+static Wake s_report_wake = WAKE_INIT;
 
 typedef struct
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     const char *name;
     char *text_out;
@@ -100,8 +100,8 @@ EMBED_INLINE int pane_member_text(const ContainersPaneCtx *args)
 {
     unsigned long long length = 0ULL;
     const char *const text =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = args->name),
                    .length_pointer = &length);
     if (text == NULL)
@@ -118,10 +118,10 @@ EMBED_INLINE int pane_member_text(const ContainersPaneCtx *args)
     return 1;
 }
 
-// the member `name` of the object `node`, CLI_JSON_NONE where it is none
+// the member `name` of the object `node`, JSON_NONE where it is none
 EMBED_INLINE unsigned int pane_member(const ContainersPaneCtx *args)
 {
-    return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                       .object = args->node, .name = args->name);
 }
 
@@ -130,16 +130,16 @@ EMBED_INLINE unsigned int pane_member(const ContainersPaneCtx *args)
 EMBED_INLINE int pane_docker_row(const ContainersPaneCtx *args)
 {
     CliContainersPaneRow *const row = args->row;
-    CliJson json = {0};
-    char why[CLI_NAME_MAX_LEN];
+    Json json = {0};
+    char why[NAME_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = args->text, .size = args->size, .err_msg = &err_msg, .owner = g_cli_containers_pane_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
+                   .text = args->text, .size = args->size, .err_msg = &err_msg, .owner = g_containers_pane_owner);
     char state[CLI_CONTAINERS_TEXT];
     unsigned long long state_length = 0ULL;
-    const int read = (root != CLI_JSON_NONE) &&
-                     EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json,
+    const int read = (root != JSON_NONE) &&
+                     EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                 .node = root, .type = CFG_JSON_OBJECT) &&
                      EMBED_CALL(pane_member_text, ContainersPaneCtx, .json = &json, .node = root, .name = "Names",
                                 .text_out = row->text, .length_out = &row->text_length) &&
@@ -151,7 +151,7 @@ EMBED_INLINE int pane_docker_row(const ContainersPaneCtx *args)
                                 .text_out = state, .length_out = &state_length);
     if (json.node != NULL)
     {
-        g_platform_guard->buf_release(json.node, g_cli_containers_pane_owner);
+        g_platform_guard->buf_release(json.node, g_containers_pane_owner);
     }
     if (!read || (row->text_length == 0ULL))
     {
@@ -181,7 +181,7 @@ EMBED_INLINE int pane_docker_read(const ContainersPaneCtx *args)
         lines += (after > line) ? 1u : 0u;
         line = after + 1;
     }
-    run->cell = g_platform_guard->movable_buf_alloc(PANE_ROW_AT(lines), g_cli_containers_pane_owner);
+    run->cell = g_platform_guard->movable_buf_alloc(PANE_ROW_AT(lines), g_containers_pane_owner);
     if (run->cell == NULL)
     {
         return 0;
@@ -214,7 +214,7 @@ EMBED_INLINE int pane_docker_read(const ContainersPaneCtx *args)
 EMBED_INLINE int pane_pod_row(const ContainersPaneCtx *args)
 {
     CliContainersPaneRow *const row = args->row;
-    const CliJson *const json = args->json;
+    const Json *const json = args->json;
     const unsigned int metadata =
         EMBED_CALL(pane_member, ContainersPaneCtx, .json = json, .node = args->node, .name = "metadata");
     char space[CLI_CONTAINERS_TEXT];
@@ -244,10 +244,10 @@ EMBED_INLINE int pane_pod_row(const ContainersPaneCtx *args)
         EMBED_CALL(pane_member, ContainersPaneCtx, .json = json, .node = args->node, .name = "spec");
     const unsigned int containers =
         EMBED_CALL(pane_member, ContainersPaneCtx, .json = json, .node = spec, .name = "containers");
-    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = containers,
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = containers,
                    .type = CFG_JSON_ARRAY))
     {
-        for (unsigned int child = json->node[containers].first; child != CLI_JSON_NONE; child = json->node[child].next)
+        for (unsigned int child = json->node[containers].first; child != JSON_NONE; child = json->node[child].next)
         {
             char one[CLI_CONTAINERS_TEXT];
             unsigned long long one_length = 0ULL;
@@ -285,32 +285,33 @@ EMBED_INLINE int pane_pod_row(const ContainersPaneCtx *args)
 EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
 {
     ContainersRun *const run = args->run;
-    CliJson json = {0};
+    Json json = {0};
     VerbaLinea err_msg = {run->report.why, sizeof(run->report.why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = args->text, .size = args->size, .err_msg = &err_msg, .owner = g_cli_containers_pane_owner);
-    const unsigned int items = (root != CLI_JSON_NONE) ? EMBED_CALL(pane_member, ContainersPaneCtx, .json = &json,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
+                   .text = args->text, .size = args->size, .err_msg = &err_msg, .owner = g_containers_pane_owner);
+    const unsigned int items = (root != JSON_NONE) ? EMBED_CALL(pane_member, ContainersPaneCtx, .json = &json,
                                                                     .node = root, .name = "items")
-                                                       : CLI_JSON_NONE;
-    int read = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json, .node = items,
+                                                       : JSON_NONE;
+    int read = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = items,
                           .type = CFG_JSON_ARRAY);
     if (!read)
     {
-        mmgr_line_put(&err_msg, (root != CLI_JSON_NONE) ? cli_message("containers-pane.kubectl-wrote-no-list") : "");
+        mmgr_line_put(&err_msg,
+                      (root != JSON_NONE) ? command_line_message("containers-pane.kubectl-wrote-no-list") : "");
     }
     unsigned int pods = 0u;
-    for (unsigned int child = read ? json.node[items].first : CLI_JSON_NONE; child != CLI_JSON_NONE;
+    for (unsigned int child = read ? json.node[items].first : JSON_NONE; child != JSON_NONE;
          child = json.node[child].next)
     {
         pods += 1u;
     }
     if (read)
     {
-        run->cell = g_platform_guard->movable_buf_alloc(PANE_ROW_AT(pods), g_cli_containers_pane_owner);
+        run->cell = g_platform_guard->movable_buf_alloc(PANE_ROW_AT(pods), g_containers_pane_owner);
         read = run->cell != NULL;
     }
-    for (unsigned int child = read ? json.node[items].first : CLI_JSON_NONE; child != CLI_JSON_NONE;
+    for (unsigned int child = read ? json.node[items].first : JSON_NONE; child != JSON_NONE;
          child = json.node[child].next)
     {
         CliContainersPaneRow row;
@@ -327,7 +328,7 @@ EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
     }
     if (json.node != NULL)
     {
-        g_platform_guard->buf_release(json.node, g_cli_containers_pane_owner);
+        g_platform_guard->buf_release(json.node, g_containers_pane_owner);
     }
     run->report.why_length = err_msg.at;
     return read;
@@ -341,12 +342,12 @@ EMBED_INLINE void pane_report_pushed(const ContainersPaneCtx *args)
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_report_ticket, 1u);
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_report_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_report_wake);
         if (ticket_order_room(&s_reports, ticket))
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_report_wake, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_report_wake, .seen = seen);
     }
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the job as the place that the passes enter at
@@ -382,7 +383,7 @@ EMBED_INLINE int pane_report_taken(const CarcerMovableEntry **cell_out)
                      stamp, &found);
     s_report_taken += 1u;
     // the job that waits for the room of its place
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_report_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_report_wake);
     // Explicit cast reads the job of the place as the token of the cell that the job pushed
     *cell_out = (const CarcerMovableEntry *)popped;
     return 1;
@@ -410,7 +411,7 @@ static void pane_run_job(void *context)
     }
     static const char *const s_docker_words[] = {"ps", "-a", "--format", "{{json .}}"};
     static const char *const s_pods_words[] = {"get", "pods", "--all-namespaces", "-o", "json", PANE_KUBECTL_WAIT};
-    CliRunResult *const run_result = cli_run_result_alloc();
+    RunResult *const run_result = run_result_alloc();
     report->read =
         acted && EMBED_CALL(cli_containers_variable_internal.tool, CliContainersVariableCtx,
                             .variable = docker ? "ORIOR_DOCKER" : "ORIOR_KUBECTL",
@@ -424,11 +425,11 @@ static void pane_run_job(void *context)
                               : EMBED_CALL(pane_pods_read, ContainersPaneCtx, .text = run_result->out,
                                            .size = run_result->out_size, .run = run);
     }
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     if (run->cell == NULL)
     {
         // the report alone, where no list read or the read took no cell
-        run->cell = g_platform_guard->movable_buf_alloc(sizeof(ContainersReport), g_cli_containers_pane_owner);
+        run->cell = g_platform_guard->movable_buf_alloc(sizeof(ContainersReport), g_containers_pane_owner);
     }
     // The cell holds the report at its start, sized for it or for it and the rows. MMgr refuses a write only past a
     // cell's end or on a free entry, and this write never fails. The coverage report drops its arm
@@ -436,7 +437,7 @@ static void pane_run_job(void *context)
         !g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = run->cell, .offset = 0ULL, .src = report, .bytes = sizeof(*report)}))
     { // GCOVR_EXCL_START
-        (void)g_platform_guard->movable_buf_release(run->cell, g_cli_containers_pane_owner);
+        (void)g_platform_guard->movable_buf_release(run->cell, g_containers_pane_owner);
         run->cell = NULL;
     }
     // GCOVR_EXCL_STOP
@@ -461,8 +462,8 @@ EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
         }
         else
         {
-            mmgr_line_put(&line, docker ? cli_message("containers-pane.reading-docker-s-containers")
-                                        : cli_message("containers-pane.reading-cluster-s-pods"));
+            mmgr_line_put(&line, docker ? command_line_message("containers-pane.reading-docker-s-containers")
+                                        : command_line_message("containers-pane.reading-cluster-s-pods"));
         }
     }
     else if (s_pane.failed)
@@ -490,7 +491,7 @@ EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
         VerbaLinea counted_line = {counted, sizeof(counted), 0ULL};
         const char *const containers = (count == 1u) ? "containers-pane.container" : "containers-pane.containers";
         const char *const pods = (count == 1u) ? "containers-pane.pod" : "containers-pane.pods";
-        cli_message_put(&(CliMessageCfg){.id = docker ? containers : pods,
+        command_line_message_put(&(MessageCfg){.id = docker ? containers : pods,
                                          .out = &counted_line,
                                          .number_names = (const char *const[]){"count"},
                                          .numbers = (const unsigned long long[]){count},
@@ -499,7 +500,7 @@ EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
         const char *const listed = docker ? "containers-pane.docker-running" : "containers-pane.kubernetes-running";
         const char *const dropped =
             docker ? "containers-pane.docker-running-dropped" : "containers-pane.kubernetes-running-dropped";
-        cli_message_put(&(CliMessageCfg){.id = (s_pane.taken.refused != 0u) ? dropped : listed,
+        command_line_message_put(&(MessageCfg){.id = (s_pane.taken.refused != 0u) ? dropped : listed,
                                          .out = &line,
                                          .names = (const char *const[]){"counted"},
                                          .values = (const char *const[]){counted},
@@ -530,8 +531,8 @@ EMBED_INLINE int pane_run_start(const ContainersPaneCtx *args)
     s_pane.out = 1;
     s_pane.read_once = 1;
     EMBED_CALL(pane_status_write, ContainersPaneCtx, .run = run);
-    run->thread = (CliThread){pane_run_job, run, PLATFORM_PRIORITY_WORK, {0}, 0u};
-    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &run->thread))
+    run->thread = (Thread){pane_run_job, run, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &run->thread))
     {
         pane_run_job(run);
     }
@@ -550,7 +551,7 @@ void cli_containers_pane_waited(const CliContainersPaneCfg *args)
     (void)args;
     if (s_pane.out)
     {
-        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_pane.run.thread);
+        EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_pane.run.thread);
     }
 }
 
@@ -563,7 +564,7 @@ int cli_containers_pane_step(const CliContainersPaneCfg *args)
         return 0;
     }
     // the job pushed its cell as its last act, and its ticket ends at once after
-    EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_pane.run.thread);
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_pane.run.thread);
     s_pane.out = 0;
     ContainersReport report = {0};
     // A job's cell holds its report at its start, and MMgr refuses a read only past a cell's end or on a free entry.
@@ -573,14 +574,14 @@ int cli_containers_pane_step(const CliContainersPaneCfg *args)
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &report, .bytes = sizeof(report)}))
     {
         VerbaLinea why = {report.why, sizeof(report.why), 0ULL};
-        mmgr_line_put(&why, cli_message("containers-pane.pool-no-room-list"));
+        mmgr_line_put(&why, command_line_message("containers-pane.pool-no-room-list"));
         report.why_length = why.at;
         report.kind = s_pane.kind;
     }
     if (report.kind != s_pane.kind)
     {
         // the kind changed while the job was out: its list is of the other kind, and a read of this one follows
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_containers_pane_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_containers_pane_owner);
         (void)EMBED_CALL(pane_run_start, ContainersPaneCtx, .act = "", .name = "");
         return 1;
     }
@@ -588,7 +589,7 @@ int cli_containers_pane_step(const CliContainersPaneCfg *args)
     if (report.read || !acted)
     {
         // a list read, or a read that failed, takes the place of the last list
-        (void)g_platform_guard->movable_buf_release(s_pane.list, g_cli_containers_pane_owner);
+        (void)g_platform_guard->movable_buf_release(s_pane.list, g_containers_pane_owner);
         s_pane.list = cell;
         const unsigned int count = report.read ? report.count : 0u;
         s_pane.taken = report;
@@ -597,7 +598,7 @@ int cli_containers_pane_step(const CliContainersPaneCfg *args)
     else
     {
         // an act that failed keeps the last list, and its why goes on the status line
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_containers_pane_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_containers_pane_owner);
         memor.cpy(&(MemoriaCfg){.dst = s_pane.taken.why, .src = report.why, .bytes = sizeof(report.why)});
         s_pane.taken.why_length = report.why_length;
     }
@@ -614,7 +615,7 @@ void cli_containers_pane_kind_set(const CliContainersPaneCfg *args)
         // the job that is out reads the other kind, and its step starts a read of this one
         return;
     }
-    (void)g_platform_guard->movable_buf_release(s_pane.list, g_cli_containers_pane_owner);
+    (void)g_platform_guard->movable_buf_release(s_pane.list, g_containers_pane_owner);
     s_pane.list = NULL;
     memor.set(&(MemoriaCfg){.dst = &s_pane.taken, .val = 0, .bytes = sizeof(s_pane.taken)});
     s_pane.failed = 0;
@@ -667,7 +668,7 @@ int cli_containers_pane_row(const CliContainersPaneCfg *args)
     row->type = CLI_CONTAINERS_ROW_NOTICE;
     row->running = 0;
     VerbaLinea text = {row->text, sizeof(row->text), 0ULL};
-    mmgr_line_put(&text, cli_message((s_pane.kind == CLI_CONTAINERS_DOCKER) ? "containers-pane.no-containers"
+    mmgr_line_put(&text, command_line_message((s_pane.kind == CLI_CONTAINERS_DOCKER) ? "containers-pane.no-containers"
                                                                             : "containers-pane.no-pods"));
     row->text_length = text.at;
     (void)mmgr_line_finish(&text);
@@ -690,21 +691,21 @@ int cli_containers_pane_line(const CliContainersPaneCfg *args)
     CliContainersLine *const line = args->line_out;
     const int docker = args->kind == CLI_CONTAINERS_DOCKER;
     // the variable's words, its program first, or the tool's name where it names none
-    static CliWords s_words;
+    static Words s_words;
     s_words.count = 0u;
     s_words.used = 0u;
     s_words.full = 0;
-    if (!EMBED_CALL(cli_runner_variable.program_words, CliRunnerVariableCfg,
+    if (!EMBED_CALL(runner_variable.program_words, RunnerVariableCfg,
                     .variable = docker ? "ORIOR_DOCKER" : "ORIOR_KUBECTL", .words = &s_words))
     {
         s_words.count = 0u;
         s_words.used = 0u;
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_words,
                    .word_text = docker ? "docker" : "kubectl");
     }
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &s_words,
                    .word_text = args->words[at]);
     }
     if (s_words.full || (s_words.count > CLI_CONTAINERS_WORDS))
@@ -735,9 +736,9 @@ int cli_containers_pane_line(const CliContainersPaneCfg *args)
 int cli_containers_pane_command(const CliContainersPaneCfg *args)
 {
     const char *const name = (args->count != 0u) ? args->words[0] : "";
-    const int logs = cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "logs", .cap = CLI_POOL_BYTES});
-    const int terminal = cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "terminal", .cap = CLI_POOL_BYTES});
-    const int run = cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "run", .cap = CLI_POOL_BYTES});
+    const int logs = cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "logs", .cap = POOL_BYTES});
+    const int terminal = cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "terminal", .cap = POOL_BYTES});
+    const int run = cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "run", .cap = POOL_BYTES});
     // Docker refuses a slash in a container's name. Thus a slash names a pod as `namespace/name`
     const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = name, .cap = CLI_CONTAINERS_TEXT, .byte = '/'});
     if ((name[0] == '\0') || !(logs || terminal || run) || (run && ((slash != NULL) || (args->count < 2u))))
@@ -816,7 +817,7 @@ int cli_containers_pane_menu(const CliContainersPaneCfg *args)
     const int item = EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = args->at, .row = &row) &&
                      (row.type == CLI_CONTAINERS_ROW_ITEM);
     const int docker = s_pane.kind == CLI_CONTAINERS_DOCKER;
-    cli_menus_own_begin();
+    menus_own_begin();
     if (item)
     {
         // a tab parts a pod's name from its first container, two words of the command
@@ -829,26 +830,26 @@ int cli_containers_pane_menu(const CliContainersPaneCfg *args)
             mmgr_line_put(&line, row.container);
         }
         (void)mmgr_line_finish(&line);
-        (void)cli_menus_own_named(&(CliMenusCfg){.command = "container-logs", .item_args = words});
-        (void)cli_menus_own_named(&(CliMenusCfg){.command = "container-terminal", .item_args = words});
+        (void)menus_own_named(&(MenusCfg){.command = "container-logs", .item_args = words});
+        (void)menus_own_named(&(MenusCfg){.command = "container-terminal", .item_args = words});
         if (docker)
         {
-            (void)cli_menus_own_named(&(CliMenusCfg){.command = "container-run", .item_args = row.text});
-            (void)cli_menus_own_named(&(CliMenusCfg){.command = "container-open", .item_args = row.text});
-            cli_menus_own_line();
+            (void)menus_own_named(&(MenusCfg){.command = "container-run", .item_args = row.text});
+            (void)menus_own_named(&(MenusCfg){.command = "container-open", .item_args = row.text});
+            menus_own_line();
             if (row.running)
             {
-                (void)cli_menus_own_named(&(CliMenusCfg){.command = "container-stop", .item_args = row.text});
-                (void)cli_menus_own_named(&(CliMenusCfg){.command = "container-restart", .item_args = row.text});
+                (void)menus_own_named(&(MenusCfg){.command = "container-stop", .item_args = row.text});
+                (void)menus_own_named(&(MenusCfg){.command = "container-restart", .item_args = row.text});
             }
             else
             {
-                (void)cli_menus_own_named(&(CliMenusCfg){.command = "container-start", .item_args = row.text});
+                (void)menus_own_named(&(MenusCfg){.command = "container-start", .item_args = row.text});
             }
         }
-        cli_menus_own_line();
+        menus_own_line();
     }
-    (void)cli_menus_own_named(&(CliMenusCfg){.command = "containers-read", .item_args = ""});
-    (void)cli_menus_own_named(&(CliMenusCfg){.command = "containers-type", .item_args = docker ? "pods" : "docker"});
+    (void)menus_own_named(&(MenusCfg){.command = "containers-read", .item_args = ""});
+    (void)menus_own_named(&(MenusCfg){.command = "containers-type", .item_args = docker ? "pods" : "docker"});
     return 1;
 }

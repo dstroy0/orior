@@ -20,7 +20,7 @@
 #include "includes/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliCompletions s_items;
+static Completions s_items;
 
 static char s_out[1u << 16u];
 
@@ -28,9 +28,9 @@ static char s_events[16][4096];
 
 static unsigned int s_event_count;
 
-static const CliJson *s_json;
+static const Json *s_json;
 
-static CliServersSink s_sink;
+static ServersSink s_sink;
 
 static char s_passed_on[256];
 
@@ -43,7 +43,7 @@ static unsigned long long s_check_done;
 static unsigned long long s_check_total;
 
 // an event received recorded as `event json`
-static void event_recorded(const CliEachEventJsonSizeCfg *args)
+static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
@@ -57,7 +57,7 @@ static void event_recorded(const CliEachEventJsonSizeCfg *args)
 }
 
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
-static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
+static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
     VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
@@ -67,7 +67,7 @@ static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
 }
 
 // the progress of the tree's check, at its last move
-static void check_counted(const CliServerCheckCfg *args)
+static void check_counted(const ServerCheckCfg *args)
 {
     s_check_moves += 1u;
     s_check_done = args->done;
@@ -77,7 +77,7 @@ static void check_counted(const CliServerCheckCfg *args)
 // `text` read into the shared tree: its root
 static unsigned int text_parsed(const char *text)
 {
-    unsigned int read = CLI_JSON_NONE;
+    unsigned int read = JSON_NONE;
     s_json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &read);
     return read;
 }
@@ -85,7 +85,7 @@ static unsigned int text_parsed(const char *text)
 void setUp(void)
 {
     cli_unity_begun();
-    s_sink = (CliServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
+    s_sink = (ServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
     s_event_count = 0u;
     s_check_moves = 0u;
 }
@@ -100,9 +100,9 @@ void test_params_that_did_not_fit_their_line_are_refused_with_no_server_reached(
     char why[128];
     VerbaLinea params = {params_text, sizeof(params_text), 0ULL};
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliLspAnswer answer;
+    LspAnswer answer;
     mmgr_line_put(&params, "{\"longer\":1}");
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_servers_err_msg_internal.request, CliServersErrMsgCtx, .server = NULL,
+    TEST_ASSERT_FALSE(EMBED_CALL(servers_err_msg_internal.request, ServersErrMsgCtx, .server = NULL,
                                  .method = "textDocument/hover", .params = &params, .wait = 0ULL, .answer = &answer,
                                  .err_msg = &err_msg));
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, err_msg.at);
@@ -113,7 +113,7 @@ void test_a_hover_of_markdown_reads_as_markdown(void)
 {
     const unsigned int read = text_parsed("{\"type\":\"markdown\",\"value\":\"**x**\"}");
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(cli_servers_json_out_internal.markdown_get, CliServersJsonOutCtx, .json = s_json, .contents = read,
+    EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = s_json, .contents = read,
                .out = &out);
     CLI_TEST_ASSERT_TEXT("**x**", s_out, out.at);
 }
@@ -122,7 +122,7 @@ void test_a_hover_of_code_and_words_reads_as_markdown(void)
 {
     const unsigned int read = text_parsed("[{\"language\":\"cpp\",\"value\":\"int x\"},\"a note\"]");
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(cli_servers_json_out_internal.markdown_get, CliServersJsonOutCtx, .json = s_json, .contents = read,
+    EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = s_json, .contents = read,
                .out = &out);
     CLI_TEST_ASSERT_TEXT("```cpp\nint x\n```\n\na note", s_out, out.at);
 }
@@ -132,10 +132,10 @@ void test_a_completion_is_named_by_what_it_inserts(void)
     const unsigned int read =
         text_parsed("{\"label\":\" printf(const char *, ...)\",\"type\":3,\"detail\":\"int\",\"filterText\":"
                     "\"printf\",\"insertText\":\"printf\"}");
-    EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
-    EMBED_CALL(cli_servers_json_one_internal.item_get, CliServersJsonOneCtx, .json = s_json, .one = read,
+    EMBED_CALL(edits_items.completions_begin, EditsItemsCfg, .items = &s_items);
+    EMBED_CALL(servers_json_one_internal.item_get, ServersJsonOneCtx, .json = s_json, .one = read,
                .items = &s_items);
-    const CliCompletion *const item = &s_items.item[0];
+    const Completion *const item = &s_items.item[0];
     TEST_ASSERT_EQUAL_UINT(1u, s_items.count);
     TEST_ASSERT_TRUE(cli_unity_completes(&s_items, "printf"));
     TEST_ASSERT_EQUAL_STRING("function", item->type);

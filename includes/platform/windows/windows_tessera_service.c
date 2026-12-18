@@ -23,7 +23,7 @@
 #include "platform_windows.h"
 
 // the service's name and the name that the manager shows, and the account that it runs as
-#define WINDOWS_TESSERA_SHOWN cli_message("tessera-service.display-name")
+#define WINDOWS_TESSERA_SHOWN command_line_message("tessera-service.display-name")
 #define WINDOWS_TESSERA_ACCOUNT "NT AUTHORITY\\LocalService"
 // The security of the daemon's folder and all in it: the system and the administrators have every right, and
 // LocalService reads, writes and deletes. No right comes down from the folder above it
@@ -50,16 +50,16 @@ typedef struct
 // the folders and the program of the service: under %ProgramFiles% and %ProgramData%
 typedef struct
 {
-    char programs[CLI_PATH_MAX_LEN];
-    char daemon[CLI_PATH_MAX_LEN];
-    char state[CLI_PATH_MAX_LEN];
+    char programs[PATH_MAX_LEN];
+    char daemon[PATH_MAX_LEN];
+    char state[PATH_MAX_LEN];
 } WindowsTesseraPlaces;
 
 // why a call of the system failed: the message `id` of the catalog, with the system's code
-static void windows_tessera_failed(const CliTesseraServiceCfg *args, const char *id)
+static void windows_tessera_failed(const TesseraServiceCfg *args, const char *id)
 {
     const unsigned long long error = GetLastError();
-    cli_message_put(&(CliMessageCfg){.id = id,
+    command_line_message_put(&(MessageCfg){.id = id,
                                      .out = args->err_msg,
                                      .number_names = (const char *const[]){"code"},
                                      .numbers = &error,
@@ -67,14 +67,14 @@ static void windows_tessera_failed(const CliTesseraServiceCfg *args, const char 
 }
 
 // `name` of the environment with `part` after it into `path`: 1, or 0 with why
-static int windows_tessera_place(const CliTesseraServiceCfg *args, const char *name, const char *part, char *path)
+static int windows_tessera_place(const TesseraServiceCfg *args, const char *name, const char *part, char *path)
 {
-    char value[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {path, CLI_PATH_MAX_LEN, 0ULL};
+    char value[PATH_MAX_LEN];
+    VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = name, .value_out = value,
                     .capacity = sizeof(value)))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.variable-not-set",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.variable-not-set",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = &name,
@@ -86,7 +86,7 @@ static int windows_tessera_place(const CliTesseraServiceCfg *args, const char *n
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-static int windows_tessera_places(const CliTesseraServiceCfg *args, WindowsTesseraPlaces *places)
+static int windows_tessera_places(const TesseraServiceCfg *args, WindowsTesseraPlaces *places)
 {
     return windows_tessera_place(args, "ProgramFiles", "\\tessera", places->programs) &&
            windows_tessera_place(args, "ProgramFiles", "\\tessera\\tessera_daemon.exe", places->daemon) &&
@@ -96,7 +96,7 @@ static int windows_tessera_places(const CliTesseraServiceCfg *args, WindowsTesse
 // the service opened with `access`, or NULL where the system has none of that name
 static SC_HANDLE windows_tessera_opened(SC_HANDLE manager, DWORD access)
 {
-    return OpenServiceA(manager, CLI_TESSERA_SERVICE_NAME, access);
+    return OpenServiceA(manager, PLATFORM_TESSERA_SERVICE_NAME, access);
 }
 
 // the state that the manager reports for `service`, or 0 where it reports none
@@ -107,7 +107,7 @@ static DWORD windows_tessera_state(SC_HANDLE service)
 }
 
 // The service stopped where it runs, and waited for. The daemon ends once the jobs that it holds end. 1, or 0 with why
-static int windows_tessera_stopped(const CliTesseraServiceCfg *args, SC_HANDLE manager)
+static int windows_tessera_stopped(const TesseraServiceCfg *args, SC_HANDLE manager)
 {
     const SC_HANDLE service = windows_tessera_opened(manager, SERVICE_STOP | SERVICE_QUERY_STATUS);
     if (service == NULL)
@@ -117,7 +117,7 @@ static int windows_tessera_stopped(const CliTesseraServiceCfg *args, SC_HANDLE m
     DWORD state = windows_tessera_state(service);
     if ((state != SERVICE_STOPPED) && (state != 0u))
     {
-        cli_tessera_service_said(args, cli_message("tessera-service.stopping"));
+        tessera_service_said(args, command_line_message("tessera-service.stopping"));
         SERVICE_STATUS status;
         if ((state != SERVICE_STOP_PENDING) && !ControlService(service, SERVICE_CONTROL_STOP, &status))
         {
@@ -129,7 +129,7 @@ static int windows_tessera_stopped(const CliTesseraServiceCfg *args, SC_HANDLE m
         {
             if ((looks % WINDOWS_TESSERA_LOOKS_SAID) == 0u)
             {
-                cli_tessera_service_said(args, cli_message("tessera-service.still-waiting"));
+                tessera_service_said(args, command_line_message("tessera-service.still-waiting"));
             }
             if (state == 0u)
             {
@@ -146,33 +146,33 @@ static int windows_tessera_stopped(const CliTesseraServiceCfg *args, SC_HANDLE m
 }
 
 // the service started, where it does not run already
-static int windows_tessera_started(const CliTesseraServiceCfg *args, SC_HANDLE service)
+static int windows_tessera_started(const TesseraServiceCfg *args, SC_HANDLE service)
 {
     if (!StartServiceA(service, 0u, NULL) && (GetLastError() != ERROR_SERVICE_ALREADY_RUNNING))
     {
         windows_tessera_failed(args, "tessera-service.start-failed");
         return 0;
     }
-    cli_tessera_service_said(args, cli_message("tessera-service.started"));
+    tessera_service_said(args, command_line_message("tessera-service.started"));
     return 1;
 }
 
 // The daemon of the tree's build put in its folder, and its own folder made. Then the service made or changed to run it
 // as LocalService, and started. `made` is 1 where the service is new
-static int windows_tessera_placed(const CliTesseraServiceCfg *args, SC_HANDLE manager, int made)
+static int windows_tessera_placed(const TesseraServiceCfg *args, SC_HANDLE manager, int made)
 {
     WindowsTesseraPlaces places;
-    char built[CLI_PATH_MAX_LEN];
+    char built[PATH_MAX_LEN];
     if (!windows_tessera_places(args, &places) ||
-        !EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args,
-                    .part = CLI_TESSERA_SERVICE_BUILT "/tessera_daemon.exe", .path = built))
+        !EMBED_CALL(tessera_service_path, TesseraServicePathCfg, .job = args,
+                    .part = TESSERA_SERVICE_BUILT "/tessera_daemon.exe", .path = built))
     {
         return 0;
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = built))
     {
         const char *const path = built;
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.no-daemon",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.no-daemon",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &path,
@@ -208,8 +208,8 @@ static int windows_tessera_placed(const CliTesseraServiceCfg *args, SC_HANDLE ma
         windows_tessera_failed(args, "tessera-service.copy-failed");
         return 0;
     }
-    cli_tessera_service_said(args, places.daemon);
-    char command[(3u * CLI_PATH_MAX_LEN) + 64u];
+    tessera_service_said(args, places.daemon);
+    char command[(3u * PATH_MAX_LEN) + 64u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_ch(&line, '"');
     mmgr_line_put(&line, places.daemon);
@@ -218,13 +218,13 @@ static int windows_tessera_placed(const CliTesseraServiceCfg *args, SC_HANDLE ma
     mmgr_line_ch(&line, '"');
     if ((mmgr_line_finish(&line) == 0ULL) || !platform_wide(command, wide.command, PLATFORM_WIDE_PATH))
     {
-        mmgr_line_put(args->err_msg, cli_message("tessera-service.command-too-long"));
+        mmgr_line_put(args->err_msg, command_line_message("tessera-service.command-too-long"));
         return 0;
     }
-    if (!platform_wide(CLI_TESSERA_SERVICE_NAME, wide.name, PLATFORM_WIDE_PATH) ||
+    if (!platform_wide(PLATFORM_TESSERA_SERVICE_NAME, wide.name, PLATFORM_WIDE_PATH) ||
         !platform_wide(WINDOWS_TESSERA_SHOWN, wide.shown, PLATFORM_WIDE_PATH) ||
         !platform_wide(WINDOWS_TESSERA_ACCOUNT, wide.account, PLATFORM_WIDE_PATH) ||
-        !platform_wide(cli_message("tessera-service.description"), wide.described, PLATFORM_WIDE_PATH))
+        !platform_wide(command_line_message("tessera-service.description"), wide.described, PLATFORM_WIDE_PATH))
     {
         windows_tessera_failed(args, made ? "tessera-service.create-failed" : "tessera-service.configure-failed");
         return 0;
@@ -254,7 +254,7 @@ static int windows_tessera_placed(const CliTesseraServiceCfg *args, SC_HANDLE ma
 
 // The service and everything of it removed, once it stops: the service, the daemon's folder and its own folder. 1, or 0
 // with why
-static int windows_tessera_cleaned(const CliTesseraServiceCfg *args, SC_HANDLE manager)
+static int windows_tessera_cleaned(const TesseraServiceCfg *args, SC_HANDLE manager)
 {
     WindowsTesseraPlaces places;
     if (!windows_tessera_places(args, &places) || !windows_tessera_stopped(args, manager))
@@ -271,15 +271,15 @@ static int windows_tessera_cleaned(const CliTesseraServiceCfg *args, SC_HANDLE m
             windows_tessera_failed(args, "tessera-service.remove-failed");
             return 0;
         }
-        char removed[CLI_PATH_MAX_LEN];
+        char removed[PATH_MAX_LEN];
         VerbaLinea removed_line = {removed, sizeof(removed), 0ULL};
-        const char *const name = CLI_TESSERA_SERVICE_NAME;
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.removed",
+        const char *const name = PLATFORM_TESSERA_SERVICE_NAME;
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.removed",
                                          .out = &removed_line,
                                          .names = (const char *const[]){"name"},
                                          .values = &name,
                                          .count = 1u});
-        cli_tessera_service_said(args, (mmgr_line_finish(&removed_line) != 0ULL) ? removed : name);
+        tessera_service_said(args, (mmgr_line_finish(&removed_line) != 0ULL) ? removed : name);
     }
     const char *const folders[2] = {places.programs, places.state};
     for (unsigned int at = 0u; at < 2u; at += 1u)
@@ -287,13 +287,13 @@ static int windows_tessera_cleaned(const CliTesseraServiceCfg *args, SC_HANDLE m
         if (EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = folders[at]))
         {
             EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folders[at]);
-            cli_tessera_service_said(args, folders[at]);
+            tessera_service_said(args, folders[at]);
         }
     }
     return 1;
 }
 
-int cli_tessera_service_raised(const CliTesseraServiceCfg *args)
+int tessera_service_raised(const TesseraServiceCfg *args)
 {
     const SC_HANDLE manager = OpenSCManagerA(NULL, NULL, SC_MANAGER_ALL_ACCESS);
     if (manager == NULL)
@@ -303,38 +303,38 @@ int cli_tessera_service_raised(const CliTesseraServiceCfg *args)
     }
     const SC_HANDLE present = windows_tessera_opened(manager, SERVICE_QUERY_STATUS | SERVICE_START);
     int done = 0;
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "install", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "install", .cap = POOL_BYTES}))
     {
         if (present != NULL)
         {
-            mmgr_line_put(args->err_msg, cli_message("tessera-service.already-installed"));
+            mmgr_line_put(args->err_msg, command_line_message("tessera-service.already-installed"));
         }
         done = (present == NULL) && windows_tessera_placed(args, manager, 1);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "reinstall", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "reinstall", .cap = POOL_BYTES}))
     {
         done = windows_tessera_stopped(args, manager) && windows_tessera_placed(args, manager, present == NULL);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "clean", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "clean", .cap = POOL_BYTES}))
     {
         done = windows_tessera_cleaned(args, manager);
     }
     else if (present == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("tessera-service.not-installed"));
+        mmgr_line_put(args->err_msg, command_line_message("tessera-service.not-installed"));
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "start", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "start", .cap = POOL_BYTES}))
     {
         done = windows_tessera_started(args, present);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "stop", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "stop", .cap = POOL_BYTES}))
     {
         done = windows_tessera_stopped(args, manager);
     }
     else
     {
-        const char *const jobs = CLI_TESSERA_SERVICE_JOBS;
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.jobs",
+        const char *const jobs = TESSERA_SERVICE_JOBS;
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.jobs",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"jobs"},
                                          .values = &jobs,

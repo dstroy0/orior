@@ -76,8 +76,8 @@ static struct
     embed_atomic_u32 next_key;
     RemoteNearProgram programs[CLI_REMOTE_PROGRAMS_MAX];
     EmbedTurnstiles turnstiles;
-    CliWake finished;
-} s_near = {.finished = CLI_WAKE_INIT};
+    Wake finished;
+} s_near = {.finished = WAKE_INIT};
 
 // the pass of this thread through the turnstiles of the records begun, at the address of a local of its caller
 static unsigned int near_entered(const void *address)
@@ -119,7 +119,7 @@ int cli_remote_program_is(const PlatformProgram *program)
 }
 
 // the jobs of the states of the records, on a claim and job ring of their own
-static CliJobRing s_state_jobs = CLI_JOB_RING_INIT(s_state_jobs);
+static JobRing s_state_jobs = JOB_RING_INIT(s_state_jobs);
 
 // One job on the states of the records: the record, and the key that a find looks for. Then the state that a move or
 // a find expects, and the state that a move or a set writes. Last, whether the move landed, and the state of a read
@@ -192,7 +192,7 @@ static void near_taken_job(void *context)
 static embed_u32 near_state(RemoteNearProgram *program)
 {
     RemoteStateJob job = {program, 0u, 0u, 0u, 0, 0u};
-    cli_job_ring_run(&s_state_jobs, near_state_read_job, &job);
+    job_ring_run(&s_state_jobs, near_state_read_job, &job);
     return job.state;
 }
 
@@ -200,14 +200,14 @@ static embed_u32 near_state(RemoteNearProgram *program)
 static void near_state_set(RemoteNearProgram *program, embed_u32 to)
 {
     RemoteStateJob job = {program, 0u, 0u, to, 0, 0u};
-    cli_job_ring_run(&s_state_jobs, near_state_set_job, &job);
+    job_ring_run(&s_state_jobs, near_state_set_job, &job);
 }
 
 // the state of the record `program` moved from `from` to `to`: 1, or 0 where it was not `from`
 static int near_state_moved(RemoteNearProgram *program, embed_u32 from, embed_u32 to)
 {
     RemoteStateJob job = {program, 0u, from, to, 0, 0u};
-    cli_job_ring_run(&s_state_jobs, near_state_moved_job, &job);
+    job_ring_run(&s_state_jobs, near_state_moved_job, &job);
     return job.moved;
 }
 
@@ -215,7 +215,7 @@ static int near_state_moved(RemoteNearProgram *program, embed_u32 from, embed_u3
 static RemoteNearProgram *near_found(unsigned int key, embed_u32 state)
 {
     RemoteStateJob job = {NULL, key, state, 0u, 0, 0u};
-    cli_job_ring_run(&s_state_jobs, near_found_job, &job);
+    job_ring_run(&s_state_jobs, near_found_job, &job);
     return job.program;
 }
 
@@ -294,13 +294,13 @@ static void near_freed(RemoteNearProgram *program)
             platform_pipe_closed(ends[at]);
         }
     }
-    g_platform_guard->buf_release(program->held, g_cli_remote_owner);
+    g_platform_guard->buf_release(program->held, g_remote_owner);
     // every member after the state is zero, and the move to free gives the record back last
     memor.set(&(MemoriaCfg){.dst = (unsigned char *)program + offsetof(RemoteNearProgram, key),
                             .val = 0,
                             .bytes = sizeof(*program) - offsetof(RemoteNearProgram, key)});
     near_state_set(program, NEAR_FREE);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_near.finished);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_near.finished);
 }
 
 // the record `program` freed where the caller's move from closing takes it. Thus one thread alone frees it
@@ -316,7 +316,7 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
 {
     const PlatformStart *const start = args->start;
     RemoteStateJob taken = {NULL, 0u, 0u, 0u, 0, 0u};
-    cli_job_ring_run(&s_state_jobs, near_taken_job, &taken);
+    job_ring_run(&s_state_jobs, near_taken_job, &taken);
     RemoteNearProgram *const program = taken.program;
     if ((program == NULL) || (near_link() == NULL))
     {
@@ -324,12 +324,12 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
         {
             near_freed(program);
         }
-        mmgr_line_put(args->err_msg, (program == NULL) ? cli_message("remote-programs.far-host-runs-no")
-                                                       : cli_message("remote-programs.remote-mode-no-link"));
+        mmgr_line_put(args->err_msg, (program == NULL) ? command_line_message("remote-programs.far-host-runs-no")
+                                                       : command_line_message("remote-programs.remote-mode-no-link"));
         return 0;
     }
     // the message of the start, in a cell of the call's own: its flags, its size, its folder, its words and settings
-    char *const s_message = g_platform_guard->temporary_buf_alloc(CLI_REMOTE_SMALL, g_cli_remote_owner);
+    char *const s_message = g_platform_guard->temporary_buf_alloc(CLI_REMOTE_SMALL, g_remote_owner);
     // the key of the next start, below 2^31
     EMBED_ATOMIC_STORE(&program->key, EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg,
                                                  .word = &s_near.next_key, .value = 1u) &
@@ -339,7 +339,7 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
     program->has_in = args->terminal || start->input_piped;
     program->input_credit = CLI_REMOTE_INPUT_HELD;
     // the kept output lives with the program, two streams of it
-    program->held = g_platform_guard->persistent_buf_alloc(2ULL * CLI_REMOTE_HELD_OUTPUT, g_cli_remote_owner);
+    program->held = g_platform_guard->persistent_buf_alloc(2ULL * CLI_REMOTE_HELD_OUTPUT, g_remote_owner);
     int made = (s_message != NULL) && (program->held != NULL) &&
                platform_pipe_pair(&program->out_read, &program->out_write, 1);
     made = made && (!program->has_err || platform_pipe_pair(&program->err_read, &program->err_write, 1));
@@ -398,7 +398,7 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
     const int sent = made && whole &&
                      (cli_remote_mode_sent(CLI_REMOTE_PROGRAMS, (const unsigned char *)s_message, line.at, &refused) ==
                       CLI_REMOTE_QUEUED);
-    g_platform_guard->buf_release(s_message, g_cli_remote_owner);
+    g_platform_guard->buf_release(s_message, g_remote_owner);
     if (!sent)
     {
         // no start went, and so the mode's thread touches none of the record
@@ -412,9 +412,9 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
         }
         memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = sizeof(*out)});
         near_freed(program);
-        mmgr_line_put(args->err_msg, !made    ? cli_message("remote-programs.pipes-not-created")
-                                     : !whole ? cli_message("remote-programs.start-too-long")
-                                              : cli_message("remote-programs.link-busy"));
+        mmgr_line_put(args->err_msg, !made    ? command_line_message("remote-programs.pipes-not-created")
+                                     : !whole ? command_line_message("remote-programs.start-too-long")
+                                              : command_line_message("remote-programs.link-busy"));
         return 0;
     }
     return 1;
@@ -461,7 +461,7 @@ static void near_writes_closed(RemoteNearProgram *program)
     }
     program->writes_closed = 1;
     EMBED_ATOMIC_STORE(&program->finished, 1u);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_near.finished);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_near.finished);
 }
 
 // The kept output of `stream` given to its pipe, as far as the pipe takes it now. A pipe whose reader closed it takes
@@ -614,7 +614,7 @@ static int cli_remote_programs_step_with(CliRemoteProgramsStepCell *cell)
 
 int cli_remote_programs_step(void)
 {
-    CliRemoteProgramsStepCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_remote_owner);
+    CliRemoteProgramsStepCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_remote_owner);
     if (cell == NULL)
     {
         return 0;
@@ -622,7 +622,7 @@ int cli_remote_programs_step(void)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_remote_programs_step_with(cell);
-    g_platform_guard->buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_remote_owner);
     return done;
 }
 
@@ -670,13 +670,13 @@ long long cli_remote_program_waited(const CliRemoteProgramsCfg *args)
     long long code = 0LL;
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_near.finished);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_near.finished);
         if (EMBED_CALL(cli_remote_program_polled, CliRemoteProgramsCfg, .program_read = args->program_read,
                        .code = &code))
         {
             return code;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_near.finished, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_near.finished, .seen = seen);
     }
 }
 
@@ -741,7 +741,7 @@ void cli_remote_program_closed(const CliRemoteProgramsCfg *args)
     near_left(place);
     if (closing)
     {
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_near.finished);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_near.finished);
     }
     if (closing && !message_given(PROGRAMS_CLOSE, key, NULL, 0ULL))
     {
@@ -805,9 +805,9 @@ static void far_started(CliRemoteFarPrograms *far, CliRemoteLink *link, unsigned
     if ((program == NULL) || (size < (PROGRAMS_HEAD + 6ULL)))
     {
         // the refusal from the catalog, with the line end that the near host reads it to
-        char full[CLI_ERR_MSG_MAX_LEN];
+        char full[ERR_MSG_MAX_LEN];
         VerbaLinea full_line = {full, sizeof(full), 0ULL};
-        mmgr_line_put(&full_line, cli_message("remote-programs.host-busy"));
+        mmgr_line_put(&full_line, command_line_message("remote-programs.host-busy"));
         mmgr_line_ch(&full_line, '\n');
         far_refused(link, key, full, mmgr_line_finish(&full_line));
         return;
@@ -856,7 +856,7 @@ static void far_started(CliRemoteFarPrograms *far, CliRemoteLink *link, unsigned
                                            : platform_program_started(&start, &program->program));
     if (!started)
     {
-        mmgr_line_put(&err_msg, whole ? "" : cli_message("remote-programs.start-breaks-protocol"));
+        mmgr_line_put(&err_msg, whole ? "" : command_line_message("remote-programs.start-breaks-protocol"));
         mmgr_line_ch(&err_msg, '\n');
         far_refused(link, key, why, err_msg.at);
         return;
@@ -994,7 +994,7 @@ static int far_output_sent_with(CliRemoteFarProgram *program, CliRemoteLink *lin
 // sent any. A stream that reaches its end sends no more
 static int far_output_sent(CliRemoteFarProgram *program, CliRemoteLink *link, unsigned int stream)
 {
-    CliFarOutputSentCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_remote_owner);
+    CliFarOutputSentCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_remote_owner);
     if (cell == NULL)
     {
         return 0;
@@ -1002,7 +1002,7 @@ static int far_output_sent(CliRemoteFarProgram *program, CliRemoteLink *link, un
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = far_output_sent_with(program, link, stream, cell);
-    g_platform_guard->buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_remote_owner);
     return done;
 }
 

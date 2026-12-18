@@ -13,7 +13,7 @@
 #define DOTS_TEST_HEIGHT 20u
 
 // whether the pixel at x, y of `raster` is not `ground`
-static int lit_at(const GuiRaster *raster, int x, int y, GuiColor ground)
+static int lit_at(const Raster *raster, int x, int y, Color ground)
 {
     // the place lies inside the raster
     return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x] != ground;
@@ -23,11 +23,11 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     cli_check((EMBED_CALL(gui_dots_color_of.color, GuiDotsCfg, .palette = palette, .state = CLI_OVERSEER_STARTING) ==
                palette->dot_up) &&
                   (EMBED_CALL(gui_dots_color_of.color, GuiDotsCfg, .palette = palette, .state = CLI_OVERSEER_UP) ==
@@ -39,13 +39,13 @@ int program_main(int word_count, char **words)
                   (EMBED_CALL(gui_dots_color_of.color, GuiDotsCfg, .palette = palette,
                               .state = CLI_OVERSEER_CRITICAL) == palette->dot_failed),
               "each state has its palette color: green, yellow and red");
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = DOTS_TEST_WIDTH,
-                         .height = DOTS_TEST_HEIGHT, .part = GUI_BLOCK_ICON_WORK),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = DOTS_TEST_WIDTH,
+                         .height = DOTS_TEST_HEIGHT, .part = BLOCK_ICON_WORK),
               "a raster is made");
-    const GuiColor ground = GUI_RGB(0x20u, 0x20u, 0x40u);
-    const GuiRect all = {0, 0, (int)DOTS_TEST_WIDTH, (int)DOTS_TEST_HEIGHT};
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = all, .color = ground);
+    const Color ground = FORMATS_RGB(0x20u, 0x20u, 0x40u);
+    const Rect all = {0, 0, (int)DOTS_TEST_WIDTH, (int)DOTS_TEST_HEIGHT};
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = all, .color = ground);
     cli_check(EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = &raster, .palette = palette, .clip = all, .right = 110,
                          .top = 0, .height = (int)DOTS_TEST_HEIGHT, .scale = 100, .role = CLI_OVERSEER_SERVER,
                          .now_ms = 0ULL) == 110,
@@ -68,7 +68,7 @@ int program_main(int word_count, char **words)
 
     // a server that starts blinks: it shows in one half of the blink and not in the other
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = "clangd", .event = CLI_OVERSEER_CONNECTING);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = all, .color = ground);
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = all, .color = ground);
     (void)EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = &raster, .palette = palette, .clip = all, .right = 110,
                      .top = 0, .height = (int)DOTS_TEST_HEIGHT, .scale = 100, .role = CLI_OVERSEER_SERVER,
                      .now_ms = CLI_OVERSEER_BLINK_MS);
@@ -84,7 +84,7 @@ int program_main(int word_count, char **words)
     // a script plugin's host has a dot of its own role. The servers' row does not show it
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = "counter", .role = CLI_OVERSEER_PLUGIN,
                .event = CLI_OVERSEER_READY);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = all, .color = ground);
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = all, .color = ground);
     const int servers_left = EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = &raster, .palette = palette, .clip = all,
                                         .right = 110, .top = 0, .height = (int)DOTS_TEST_HEIGHT, .scale = 100,
                                         .role = CLI_OVERSEER_SERVER, .now_ms = 0ULL);
@@ -101,7 +101,7 @@ int program_main(int word_count, char **words)
                .event = CLI_OVERSEER_READY);
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = "b", .role = CLI_OVERSEER_REMOTE,
                .event = CLI_OVERSEER_LINK_LOST);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = all, .color = ground);
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = all, .color = ground);
     const int remote_left = EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = &raster, .palette = palette, .clip = all,
                                        .right = 30, .top = 0, .height = (int)DOTS_TEST_HEIGHT, .scale = 100,
                                        .role = CLI_OVERSEER_REMOTE, .worst = 1, .now_ms = 0ULL);
@@ -109,6 +109,6 @@ int program_main(int word_count, char **words)
                   !lit_at(&raster, 30 - GUI_DOTS_SIDE - 2, middle, ground),
               "the remote link draws one dot, for the heaviest state of its sessions");
     cli_overseer_end();
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

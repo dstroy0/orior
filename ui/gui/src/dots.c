@@ -7,7 +7,7 @@
 #include "../../../includes/window/frame.h"
 #include "../../cli/src/machine/overseer.h"
 
-GuiColor gui_dots_color(const GuiDotsCfg *args)
+Color gui_dots_color(const GuiDotsCfg *args)
 {
     switch (args->state)
     {
@@ -20,7 +20,7 @@ GuiColor gui_dots_color(const GuiDotsCfg *args)
     case CLI_OVERSEER_CRITICAL:
         return args->palette->dot_failed;
     default:
-        return GUI_RGBA(0u, 0u, 0u, 0u);
+        return RGBA(0u, 0u, 0u, 0u);
     }
 }
 
@@ -29,15 +29,15 @@ GuiColor gui_dots_color(const GuiDotsCfg *args)
 EMBED_INLINE void dots_one_draw(const GuiDotsCfg *args)
 {
     const int side =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_DOTS_SIDE, .scale = args->scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_DOTS_SIDE, .scale = args->scale);
     if (!EMBED_CALL(cli_overseer.lit, CliOverseerCfg, .state = args->state, .now_ms = args->now_ms))
     {
         return;
     }
-    const GuiRect dot = {args->right - side, args->top + ((args->height - side) / 2), side, side};
+    const Rect dot = {args->right - side, args->top + ((args->height - side) / 2), side, side};
     // the side is a few pixels, far below what an unsigned int counts
-    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = dot, .other = args->clip),
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = dot, .other = args->clip),
                .color = EMBED_CALL(gui_dots_color_of.color, GuiDotsCfg, .palette = args->palette, .state = args->state),
                .radius = (unsigned int)(side / 2));
 }
@@ -45,8 +45,8 @@ EMBED_INLINE void dots_one_draw(const GuiDotsCfg *args)
 int gui_dots_draw(const GuiDotsCfg *args)
 {
     const int side =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_DOTS_SIDE, .scale = args->scale);
-    const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_DOTS_GAP, .scale = args->scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_DOTS_SIDE, .scale = args->scale);
+    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_DOTS_GAP, .scale = args->scale);
     GuiDotsCfg one = *args;
     if (args->worst)
     {

@@ -117,7 +117,7 @@ const char *const *cli_gradle_block_words(const CliGradleSizeCtx *args)
     }
     for (unsigned int at = 0u; at < sizeof(s_block_words) / sizeof(s_block_words[0]); at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = s_block_words[at][0], .cap = CLI_POOL_BYTES}) == args->size) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = s_block_words[at][0], .cap = POOL_BYTES}) == args->size) &&
             (memor.cmp(&(MemoriaCfg){
                  .src = s_block_words[at][0], .other = args->name, .bytes = (embed_word)args->size}) == 0))
         {
@@ -144,24 +144,24 @@ void cli_gradle_classes(const CliGradleTextSizeClassOfCtx *args)
         unsigned char type = CLI_GRADLE_CODE;
         unsigned long long end = at;
         unsigned long long found = 0ULL;
-        if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = rest, .size = left, .prefix = "//"))
+        if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = rest, .size = left, .prefix = "//"))
         {
             type = CLI_GRADLE_COMMENT;
-            end = EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = rest, .length_value = left,
+            end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = rest, .length_value = left,
                              .required = "\n", .size = 1u, .at_pointer = &found)
                       ? at + found
                       : args->size;
         }
-        else if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = rest, .size = left,
+        else if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = rest, .size = left,
                             .prefix = "/*"))
         {
             type = CLI_GRADLE_COMMENT;
-            end = EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = rest + 2u, .length_value = left - 2u,
+            end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = rest + 2u, .length_value = left - 2u,
                              .required = "*/", .size = 2u, .at_pointer = &found)
                       ? at + 2u + found + 2u
                       : args->size;
         }
-        else if (EMBED_CALL(cli_text_at_size.quoted_end, CliTextAtSizeCfg, .text = args->text, .size = args->size,
+        else if (EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = args->text, .size = args->size,
                             .at = at, .end = &end))
         {
             type = CLI_GRADLE_STRING;
@@ -233,7 +233,7 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
-    CliGradleScript *const script = g_platform_guard->temporary_buf_alloc(sizeof(*script), g_cli_gradle_owner);
+    CliGradleScript *const script = g_platform_guard->temporary_buf_alloc(sizeof(*script), g_gradle_owner);
     if (script == NULL)
     {
         return NULL;
@@ -245,10 +245,10 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
     script->declares = 0u;
     // a byte past the text. Thus a script of no bytes is a cell too
     script->class_of =
-        (size <= CLI_GRADLE_TEXT) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_gradle_owner) : NULL;
+        (size <= CLI_GRADLE_TEXT) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_gradle_owner) : NULL;
     if (script->class_of == NULL)
     {
-        g_platform_guard->buf_release(script, g_cli_gradle_owner);
+        g_platform_guard->buf_release(script, g_gradle_owner);
         return NULL;
     }
     EMBED_CALL(cli_gradle_text_size_class_of_internal.classes, CliGradleTextSizeClassOfCtx, .text = text, .size = size,
@@ -263,14 +263,14 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
     }
     opens = (opens < CLI_GRADLE_BLOCKS) ? opens : CLI_GRADLE_BLOCKS;
     closes = (closes < CLI_GRADLE_BLOCKS) ? closes : CLI_GRADLE_BLOCKS;
-    script->block = g_platform_guard->temporary_buf_alloc((opens + 1ULL) * sizeof(CliGradleBlock), g_cli_gradle_owner);
+    script->block = g_platform_guard->temporary_buf_alloc((opens + 1ULL) * sizeof(CliGradleBlock), g_gradle_owner);
     script->stray =
-        g_platform_guard->temporary_buf_alloc((closes + 1ULL) * sizeof(unsigned long long), g_cli_gradle_owner);
+        g_platform_guard->temporary_buf_alloc((closes + 1ULL) * sizeof(unsigned long long), g_gradle_owner);
     unsigned int *const opened =
-        g_platform_guard->temporary_buf_alloc((opens + 1ULL) * sizeof(unsigned int), g_cli_gradle_owner);
+        g_platform_guard->temporary_buf_alloc((opens + 1ULL) * sizeof(unsigned int), g_gradle_owner);
     if ((script->block == NULL) || (script->stray == NULL) || (opened == NULL))
     {
-        g_platform_guard->buf_release(opened, g_cli_gradle_owner);
+        g_platform_guard->buf_release(opened, g_gradle_owner);
         cli_gradle_release(script);
         return NULL;
     }
@@ -303,7 +303,7 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
             script->strays += 1u;
         }
     }
-    g_platform_guard->buf_release(opened, g_cli_gradle_owner);
+    g_platform_guard->buf_release(opened, g_gradle_owner);
     return script;
 }
 
@@ -311,11 +311,11 @@ void cli_gradle_release(CliGradleScript *script)
 {
     if (script != NULL)
     {
-        g_platform_guard->buf_release(script->stray, g_cli_gradle_owner);
-        g_platform_guard->buf_release(script->block, g_cli_gradle_owner);
-        g_platform_guard->buf_release(script->class_of, g_cli_gradle_owner);
+        g_platform_guard->buf_release(script->stray, g_gradle_owner);
+        g_platform_guard->buf_release(script->block, g_gradle_owner);
+        g_platform_guard->buf_release(script->class_of, g_gradle_owner);
     }
-    g_platform_guard->buf_release(script, g_cli_gradle_owner);
+    g_platform_guard->buf_release(script, g_gradle_owner);
 }
 
 unsigned int cli_gradle_block_at(const CliGradleTextCtx *args)
@@ -334,7 +334,7 @@ unsigned int cli_gradle_block_at(const CliGradleTextCtx *args)
 
 int cli_gradle_block_by_name(const CliGradleCtx *args)
 {
-    return (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) == args->block->name_size) &&
+    return (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) == args->block->name_size) &&
            (memor.cmp(&(MemoriaCfg){.src = args->script->text + args->block->name,
                                     .other = args->name,
                                     .bytes = (embed_word)args->block->name_size}) == 0);
@@ -357,7 +357,7 @@ void cli_gradle_statements(const CliGradleLinesCtx *args)
         start = (start > block_at->open + 1u) ? start : block_at->open + 1u;
         unsigned long long found = 0ULL;
         unsigned long long line_end =
-            (start < args->script->size) && EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text + start,
+            (start < args->script->size) && EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + start,
                                                        .length_value = args->script->size - start, .required = "\n",
                                                        .size = 1u, .at_pointer = &found)
                 ? start + found
@@ -367,7 +367,7 @@ void cli_gradle_statements(const CliGradleLinesCtx *args)
         {
             continue;
         }
-        const unsigned long long at = start + EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg,
+        const unsigned long long at = start + EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg,
                                                          .text = text + start, .size = line_end - start);
         if ((at >= line_end) || (args->script->class_of[at] != CLI_GRADLE_CODE) ||
             (EMBED_CALL(cli_gradle_text_internal.block_at, CliGradleTextCtx, .script = args->script, .at = at) !=
@@ -379,9 +379,9 @@ void cli_gradle_statements(const CliGradleLinesCtx *args)
         while (word_text < line_end)
         {
             unsigned long long length = 0ULL;
-            if (!EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg,
-                            .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = line_end,
-                                                    .at = word_text, .length = &length)))
+            if (!EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg,
+                            .character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text,
+                                                    .size = line_end, .at = word_text, .length = &length)))
             {
                 break;
             }
@@ -389,7 +389,7 @@ void cli_gradle_statements(const CliGradleLinesCtx *args)
         }
         if (word_text > at)
         {
-            EMBED_CALL(args->each, CliGradleStatementCfg, .context = args->context, .word_text = at,
+            EMBED_CALL(args->each, GradleStatementCfg, .context = args->context, .word_text = at,
                        .word_size = word_text - at, .rest = word_text, .remainder_end = line_end);
         }
     }
@@ -408,7 +408,7 @@ EMBED_INLINE void gradle_declare(const GradleCtx *args)
 }
 
 // a statement of a `configurations` block declared where it is no word the block takes
-static void gradle_declared_statement(const CliGradleStatementCfg *args)
+static void gradle_declared_statement(const GradleStatementCfg *args)
 {
     // Explicit cast reads the context as the script that the statements are of
     CliGradleScript *const script = (CliGradleScript *)args->context;
@@ -417,7 +417,7 @@ static void gradle_declared_statement(const CliGradleStatementCfg *args)
                                                 .name = "configurations", .size = 14u, .count = &count);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = CLI_POOL_BYTES}) == args->word_size) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = POOL_BYTES}) == args->word_size) &&
             (memor.cmp(&(MemoriaCfg){.src = words[at],
                                      .other = script->text + args->word_text,
                                      .bytes = (embed_word)args->word_size}) == 0))
@@ -439,13 +439,13 @@ void cli_gradle_declare(const CliGradleLinesCtx *args)
         for (unsigned int call = 0u; call < 3u; call += 1u)
         {
             const unsigned long long length =
-                cellul.len(&(CatenaFinitaCfg){.src = s_calls[call], .cap = CLI_POOL_BYTES});
+                cellul.len(&(CatenaFinitaCfg){.src = s_calls[call], .cap = POOL_BYTES});
             unsigned long long before = 0ULL;
-            if (!EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = text + at, .size = size - at,
+            if (!EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text + at, .size = size - at,
                             .prefix = s_calls[call]) ||
                 (args->script->class_of[at] != CLI_GRADLE_CODE) ||
-                ((at > 0u) && EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg,
-                                         .character = EMBED_CALL(cli_text_length.character_before, CliTextLengthCfg,
+                ((at > 0u) && EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg,
+                                         .character = EMBED_CALL(text_text_length.character_before, TextLengthCfg,
                                                                  .text = text, .end_value = at, .length = &before))))
             {
                 continue;
@@ -454,7 +454,7 @@ void cli_gradle_declare(const CliGradleLinesCtx *args)
             if ((rest < size) && ((text[rest] == '"') || (text[rest] == '\'')))
             {
                 unsigned long long end = rest + 1u;
-                end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = end,
+                end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end,
                                  .size = size, .set = "\"'");
                 EMBED_CALL(gradle_declare, GradleCtx, .script = args->script, .name_text = text + rest + 1u,
                            .size = end - rest - 1u);
@@ -464,27 +464,27 @@ void cli_gradle_declare(const CliGradleLinesCtx *args)
     for (unsigned long long start = 0ULL; start < size;)
     {
         const unsigned long long end =
-            EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = start, .size = size).stop;
+            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = start, .size = size).stop;
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = text + start, .size = end - start,
+        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + start, .size = end - start,
                    .from_u64s = &from, .to_u64s = &to);
         const char *const line = text + start + from;
         const unsigned long long line_size = to - from;
         unsigned long long found = 0ULL;
-        if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = line, .size = line_size,
+        if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = line, .size = line_size,
                        .prefix = "val ") &&
-            (EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = line + 4u, .length_value = line_size - 4u,
+            (EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = line + 4u, .length_value = line_size - 4u,
                         .required = "by configurations.creating", .size = 26u, .at_pointer = &found) ||
-             EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = line + 4u, .length_value = line_size - 4u,
+             EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = line + 4u, .length_value = line_size - 4u,
                         .required = "by configurations.registering", .size = 29u, .at_pointer = &found) ||
-             EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = line + 4u, .length_value = line_size - 4u,
+             EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = line + 4u, .length_value = line_size - 4u,
                         .required = "by creating", .size = 11u, .at_pointer = &found)))
         {
             unsigned long long walk = 0ULL;
             unsigned long long word_text = 0ULL;
             unsigned long long length = 0ULL;
-            if (EMBED_CALL(cli_text_size_length.word_text, CliTextSizeLengthCfg, .text = line + 4u,
+            if (EMBED_CALL(text_size_length.word_text, TextSizeLengthCfg, .text = line + 4u,
                            .size = line_size - 4u, .at_pointer = &walk, .word_text = &word_text, .length = &length))
             {
                 EMBED_CALL(gradle_declare, GradleCtx, .script = args->script, .name_text = line + 4u + word_text,

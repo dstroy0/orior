@@ -21,8 +21,8 @@ typedef struct
 {
     const CliBuildLines *lines;
     CliBuildFindings *found;
-    char folder[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     const CliGradleScript *script;
 } CliGradleCheck;
 
@@ -62,24 +62,24 @@ EMBED_INLINE void check_snapshot(const GradleCheckCtx *args)
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     mmgr_line_ch(&msg, '`');
     mmgr_line_put_n(&msg, args->supplied, args->size);
-    mmgr_line_put(&msg, cli_message("gradle-check.snapshot-whose-newest-build"));
+    mmgr_line_put(&msg, command_line_message("gradle-check.snapshot-whose-newest-build"));
     const unsigned int finding =
         EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                    .lines = args->check->lines, .from = from, .to = to, .severity = CLI_BUILD_NOTE, .code = "snapshot");
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    cli_message_put(&(CliMessageCfg){.id = "gradle-check.update-snapshot",
+    command_line_message_put(&(MessageCfg){.id = "gradle-check.update-snapshot",
                                      .out = &title,
                                      .names = (const char *const[]){"supplied"},
                                      .values = (const char *const[]){args->supplied},
                                      .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
                                      .count = 1u});
-    char line[CLI_PATH_MAX_LEN + 64u];
+    char line[PATH_MAX_LEN + 64u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
     mmgr_line_put(&command, " --refresh-dependencies dependencies");
     EMBED_CALL(cli_builds_found.build_run_fix, CliBuildsFoundCfg, .found = args->check->found, .finding = finding,
                .title = &title, .folder = args->check->folder,
-               .folder_size = cellul.len(&(CatenaFinitaCfg){.src = args->check->folder, .cap = CLI_POOL_BYTES}),
+               .folder_size = cellul.len(&(CatenaFinitaCfg){.src = args->check->folder, .cap = POOL_BYTES}),
                .line_text = line, .line_size = command.at);
 }
 
@@ -103,7 +103,7 @@ EMBED_INLINE unsigned int check_parts(const GradleCheckCtx *args)
         }
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = text + start, .size = at - start,
+        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + start, .size = at - start,
                    .from_u64s = &from, .to_u64s = &to);
         if (to == from)
         {
@@ -135,15 +135,15 @@ EMBED_INLINE void check_notation(const GradleCheckCtx *args)
         (newline != NULL) ? (unsigned long long)(newline - text) : args->check->script->size;
     unsigned long long at = args->after;
     static const char *const s_wrappers[3] = {"platform", "enforcedPlatform", "testFixtures"};
-    at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = at, .size = line_end,
+    at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at, .size = line_end,
                     .set = " \t(");
     for (unsigned int wrapper = 0u; wrapper < 3u; wrapper += 1u)
     {
-        if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = text + at, .size = line_end - at,
+        if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text + at, .size = line_end - at,
                        .prefix = s_wrappers[wrapper]))
         {
-            at += cellul.len(&(CatenaFinitaCfg){.src = s_wrappers[wrapper], .cap = CLI_POOL_BYTES});
-            at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
+            at += cellul.len(&(CatenaFinitaCfg){.src = s_wrappers[wrapper], .cap = POOL_BYTES});
+            at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
                             .size = line_end, .set = " \t(");
         }
     }
@@ -173,7 +173,7 @@ EMBED_INLINE void check_notation(const GradleCheckCtx *args)
     if ((parts < 2u) || (parts > 4u))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        cli_message_put(&(CliMessageCfg){.id = "gradle-check.no-dependency-dependency-written",
+        command_line_message_put(&(MessageCfg){.id = "gradle-check.no-dependency-dependency-written",
                                          .out = &msg,
                                          .names = (const char *const[]){"supplied"},
                                          .values = (const char *const[]){supplied},
@@ -192,21 +192,21 @@ EMBED_INLINE void check_notation(const GradleCheckCtx *args)
 }
 
 // a statement of a `dependencies` block checked by the configuration it names
-static void check_dependency(const CliGradleStatementCfg *args)
+static void check_dependency(const GradleStatementCfg *args)
 {
     unsigned long long word_text = args->word_text;
     CliGradleCheck *const check = args->context;
     const char *const text = check->script->text;
     const char *const name = text + word_text;
     const unsigned long long lead =
-        args->rest + EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg, .text = text + args->rest,
+        args->rest + EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = text + args->rest,
                                 .size = args->remainder_end - args->rest);
     const char next = (lead < args->remainder_end) ? text[lead] : '\0';
     unsigned int removed = 5u;
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         removed =
-            ((cellul.len(&(CatenaFinitaCfg){.src = s_removed[at][0], .cap = CLI_POOL_BYTES}) == args->word_size) &&
+            ((cellul.len(&(CatenaFinitaCfg){.src = s_removed[at][0], .cap = POOL_BYTES}) == args->word_size) &&
              (memor.cmp(&(MemoriaCfg){.src = s_removed[at][0], .other = name, .bytes = (embed_word)args->word_size}) ==
               0))
                 ? at
@@ -219,13 +219,13 @@ static void check_dependency(const CliGradleStatementCfg *args)
     if (removed < 5u)
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        cli_message_put(&(CliMessageCfg){.id = "gradle-check.configuration-removed",
+        command_line_message_put(&(MessageCfg){.id = "gradle-check.configuration-removed",
                                          .out = &msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
                                          .sizes = (const unsigned long long[]){args->word_size},
                                          .count = 1u});
-        cli_message_put(&(CliMessageCfg){.id = "gradle-check.place",
+        command_line_message_put(&(MessageCfg){.id = "gradle-check.place",
                                          .out = &msg,
                                          .names = (const char *const[]){"removed"},
                                          .values = (const char *const[]){s_removed[removed][1]},
@@ -235,7 +235,7 @@ static void check_dependency(const CliGradleStatementCfg *args)
                        .lines = check->lines, .from = word_text, .to = word_text + args->word_size,
                        .severity = CLI_BUILD_WARNING, .code = "gradle-configuration");
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        cli_message_put(&(CliMessageCfg){.id = "gradle-check.change",
+        command_line_message_put(&(MessageCfg){.id = "gradle-check.change",
                                          .out = &title,
                                          .names = (const char *const[]){"removed"},
                                          .values = (const char *const[]){s_removed[removed][1]},
@@ -243,7 +243,7 @@ static void check_dependency(const CliGradleStatementCfg *args)
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = check->found, .finding = finding,
                    .title = &title, .lines = check->lines, .from = word_text, .to = word_text + args->word_size,
                    .text = s_removed[removed][1],
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = s_removed[removed][1], .cap = CLI_POOL_BYTES}));
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = s_removed[removed][1], .cap = POOL_BYTES}));
         return;
     }
     if (next == '{')
@@ -254,9 +254,9 @@ static void check_dependency(const CliGradleStatementCfg *args)
                     .word_text = name, .size = args->word_size))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, cli_message("gradle-check.no-configuration"));
+        mmgr_line_put(&msg, command_line_message("gradle-check.no-configuration"));
         mmgr_line_put_n(&msg, name, args->word_size);
-        mmgr_line_put(&msg, cli_message("gradle-check.declared-here-gradle-script"));
+        mmgr_line_put(&msg, command_line_message("gradle-check.declared-here-gradle-script"));
         const unsigned int finding =
             EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                        .lines = check->lines, .from = word_text, .to = word_text + args->word_size,
@@ -269,7 +269,7 @@ static void check_dependency(const CliGradleStatementCfg *args)
             EMBED_CALL(
                 cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
                 .one = g_cli_gradle_configurations[at],
-                .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_configurations[at], .cap = CLI_POOL_BYTES}));
+                .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_configurations[at], .cap = POOL_BYTES}));
         }
         for (unsigned int at = 0u; at < check->script->declares; at += 1u)
         {
@@ -279,7 +279,7 @@ static void check_dependency(const CliGradleStatementCfg *args)
         for (unsigned int at = 0u; at < adjacent.count; at += 1u)
         {
             VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            cli_message_put(&(CliMessageCfg){
+            command_line_message_put(&(MessageCfg){
                 .id = "gradle-check.change-2",
                 .out = &title,
                 .names = (const char *const[]){"adjacent"},
@@ -302,7 +302,7 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
     CliBuildFindings *found = args->found;
     CliGradleScript *const script = cli_gradle_text_size_internal.read(args);
     CliGradleCheckWork *const work =
-        (script != NULL) ? g_platform_guard->temporary_buf_alloc(sizeof(*work), g_cli_gradle_owner) : NULL;
+        (script != NULL) ? g_platform_guard->temporary_buf_alloc(sizeof(*work), g_gradle_owner) : NULL;
     if (work == NULL)
     {
         cli_gradle_release(script);
@@ -314,7 +314,7 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
     for (unsigned int at = 0u; at < script->strays; at += 1u)
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
-        mmgr_line_put(&msg, cli_message("gradle-check.closes-no-block"));
+        mmgr_line_put(&msg, command_line_message("gradle-check.closes-no-block"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = found, .message = &msg,
                          .lines = lines, .from = script->stray[at], .to = script->stray[at] + 1u,
                          .severity = CLI_BUILD_ERROR, .code = "gradle-brace");
@@ -327,7 +327,7 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
-        cli_message_put(&(CliMessageCfg){.id = (block->name_size > 0u) ? "gradle-check.block-named-not-closed"
+        command_line_message_put(&(MessageCfg){.id = (block->name_size > 0u) ? "gradle-check.block-named-not-closed"
                                                                        : "gradle-check.block-not-closed",
                                          .out = &msg,
                                          .names = (const char *const[]){"name"},
@@ -338,7 +338,7 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
                          .lines = lines, .from = block->open, .to = block->open + 1u, .severity = CLI_BUILD_ERROR,
                          .code = "gradle-brace");
     }
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     EMBED_CALL(cli_gradle_root_internal.build_root, CliGradleRootCtx, .root = root, .path = args->path, .out = folder);
     EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = root, .folder = folder,
                .out_capacity = work->check.folder);
@@ -362,34 +362,34 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
         // check against a catalog whose aliases the cellblock could not meet
         unsigned long long read = 0ULL;
         const unsigned char *const catalog =
-            EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = work->catalogs.path[at], .size_pointer = &read,
-                       .owner = g_cli_gradle_owner);
+            EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = work->catalogs.path[at],
+                       .size_pointer = &read, .owner = g_gradle_owner);
         CliVersionsAliases aliases;
         const int whole = (catalog != NULL) && (read <= CLI_GRADLE_CATALOG_TEXT) &&
-                          EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)catalog,
+                          EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)catalog,
                                      .size = read) &&
                           EMBED_CALL(cli_version_catalog_text_size_aliases_internal.versions_aliases,
                                      CliVersionCatalogTextSizeAliasesCtx, .text = (const char *)catalog, .size = read,
                                      .aliases = &aliases);
-        g_platform_guard->buf_release((void *)(embed_word)catalog, g_cli_gradle_owner);
+        g_platform_guard->buf_release((void *)(embed_word)catalog, g_gradle_owner);
         if (!whole)
         {
             continue;
         }
-        char displayed[CLI_PATH_MAX_LEN];
+        char displayed[PATH_MAX_LEN];
         EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = root, .folder = work->catalogs.path[at],
                    .out_capacity = displayed);
         EMBED_CALL(cli_version_catalog_lines_internal.gradle_references, CliVersionCatalogLinesCtx, .script = script,
                    .lines = lines, .found = found, .name = work->catalogs.name[at], .displayed = displayed,
                    .aliases_read = &aliases);
-        g_platform_guard->buf_release(aliases.text, g_cli_versions_owner);
-        g_platform_guard->buf_release(aliases.alias, g_cli_versions_owner);
+        g_platform_guard->buf_release(aliases.text, g_versions_owner);
+        g_platform_guard->buf_release(aliases.alias, g_versions_owner);
         aliases.alias = NULL;
         aliases.text = NULL;
         aliases.count = 0u;
         aliases.used = 0u;
         aliases.capacity = 0u;
     }
-    g_platform_guard->buf_release(work, g_cli_gradle_owner);
+    g_platform_guard->buf_release(work, g_gradle_owner);
     cli_gradle_release(script);
 }

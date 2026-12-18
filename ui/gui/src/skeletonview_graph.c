@@ -23,10 +23,10 @@ static const unsigned int s_steps[GRAPH_STEPS] = {1u, 2u, 5u, 10u, 20u, 50u, 100
 // The color of the curve `at` of a key of `length` curves. One curve takes the link color. Else x and red take the
 // red of a failed dot, and y and green the green of a dot that is up. Blue takes the link color, and alpha the second
 // text color
-EMBED_INLINE GuiColor graph_color(const SkeletonviewCtx *args)
+EMBED_INLINE Color graph_color(const SkeletonviewCtx *args)
 {
-    const GuiPalette *const palette = args->work->palette;
-    const GuiColor colors[4] = {palette->dot_failed, palette->dot_up, palette->link, palette->text_2};
+    const Palette *const palette = args->work->palette;
+    const Color colors[4] = {palette->dot_failed, palette->dot_up, palette->link, palette->text_2};
     return (args->length <= 1ULL) ? palette->link : colors[args->at % 4u];
 }
 
@@ -42,21 +42,21 @@ EMBED_INLINE unsigned int graph_row_at(const SkeletonviewCtx *args)
 
 int skeletonview_graph_hit(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
     const CliSkeletonEditorShown *const shown = args->shown;
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid->ruler, .x = work->x, .y = work->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->ruler, .x = work->x, .y = work->y))
     {
         *work->index_out = GUI_SKELETONVIEW_PLOT_RULER;
         return 1;
     }
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid->keys, .x = work->x, .y = work->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->keys, .x = work->x, .y = work->y))
     {
         *work->index_out = GUI_SKELETONVIEW_PLOT;
         (void)EMBED_CALL(skeletonview_plot_hit, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
         return 1;
     }
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid->names, .x = work->x, .y = work->y))
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->names, .x = work->x, .y = work->y))
     {
         return 0;
     }
@@ -69,7 +69,7 @@ int skeletonview_graph_hit(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_graph_press(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const CliSkeletonEditorShown *const shown = args->shown;
     const unsigned int index = work->index;
     if (index == GUI_SKELETONVIEW_PLOT_RULER)
@@ -80,34 +80,34 @@ unsigned int skeletonview_graph_press(const SkeletonviewCtx *args)
         // a frame of the ruler is a few thousand at most, far inside an unsigned int
         (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg,
                          .at = (frame > 0.0f) ? (unsigned int)frame : 0u);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     if ((index >= GUI_SKELETONVIEW_DOTS) && (index < GUI_SKELETONVIEW_DOTS + shown->graph_rows))
     {
         EMBED_CALL(cli_skeleton_graph.dotted, CliSkeletonEditorCfg, .at = index - GUI_SKELETONVIEW_DOTS);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     if ((index >= GUI_SKELETONVIEW_CURVES) && (index < GUI_SKELETONVIEW_CURVES + shown->graph_rows))
     {
-        const CliViewInput placed = {.type = CLI_VIEW_POSITION,
+        const ViewInput placed = {.type = VIEW_POSITION,
                                      .row = shown->graph[index - GUI_SKELETONVIEW_CURVES].line - 1ULL,
                                      .column = 0ULL};
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = shown->key, .input = &placed,
+        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = shown->key, .input = &placed,
                          .err_msg = &err_msg);
-        return GUI_WORK_CURSOR;
+        return WORK_CURSOR;
     }
     const unsigned int plotted =
         EMBED_CALL(skeletonview_plot_press, SkeletonviewCtx, .work = work, .shown = shown, .laid = args->laid);
-    return ((plotted != GUI_WORK_PASSED) || (index != GUI_SKELETONVIEW_SHEET)) ? plotted : GUI_WORK_TAKEN;
+    return ((plotted != WORK_PASSED) || (index != GUI_SKELETONVIEW_SHEET)) ? plotted : WORK_TAKEN;
 }
 
 int skeletonview_graph_wheel(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid->keys, .x = work->x, .y = work->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->keys, .x = work->x, .y = work->y))
     {
         const SkeletonviewPlotPlace place = EMBED_CALL(skeletonview_plot_place, SkeletonviewCtx, .shown = args->shown,
                                                        .laid = laid, .x = work->x, .y = work->y);
@@ -115,7 +115,7 @@ int skeletonview_graph_wheel(const SkeletonviewCtx *args)
                    .rows = work->rows);
         return 1;
     }
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid->names, .x = work->x, .y = work->y))
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid->names, .x = work->x, .y = work->y))
     {
         return 0;
     }
@@ -129,7 +129,7 @@ int skeletonview_graph_wheel(const SkeletonviewCtx *args)
 // the place x, y of `work` as a share of the plot, across from its left and up from its foot
 EMBED_INLINE SkeletonviewPlotPlace graph_share(const SkeletonviewCtx *args)
 {
-    const GuiRect plot = args->laid->keys;
+    const Rect plot = args->laid->keys;
     // a place in the view is a few thousand pixels, far inside a float
     const float across = (float)((plot.width > 0) ? plot.width : 1);
     const float down = (float)((plot.height > 0) ? plot.height : 1);
@@ -139,21 +139,21 @@ EMBED_INLINE SkeletonviewPlotPlace graph_share(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->laid->keys, .x = work->x, .y = work->y))
+    const WorkCfg *const work = args->work;
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->laid->keys, .x = work->x, .y = work->y))
     {
-        return GUI_WORK_PASSED;
+        return WORK_PASSED;
     }
     const SkeletonviewPlotPlace share = EMBED_CALL(graph_share, SkeletonviewCtx, .work = work, .laid = args->laid);
     EMBED_CALL(cli_skeleton_graph.held, CliSkeletonEditorCfg, .x = share.frame, .y = share.value);
-    return GUI_WORK_TAKEN;
+    return WORK_TAKEN;
 }
 
 int skeletonview_graph_dragged(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const SkeletonviewPlotPlace share = EMBED_CALL(graph_share, SkeletonviewCtx, .work = work, .laid = args->laid);
-    return ((work->mods & GUI_MOD_ALT) != 0u)
+    return ((work->mods & MOD_ALT) != 0u)
                ? EMBED_CALL(cli_skeleton_graph.stretched, CliSkeletonEditorCfg, .x = share.frame, .y = share.value)
                : EMBED_CALL(cli_skeleton_graph.panned, CliSkeletonEditorCfg, .x = share.frame, .y = share.value);
 }
@@ -187,9 +187,9 @@ static void graph_number_put(VerbaLinea *line, float value, unsigned int places)
 // 1, 2 and 5 times a power of 10 whose lines stand GUI_SKELETONVIEW_TICKS apart
 EMBED_INLINE void graph_grid_draw(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiPalette *const palette = work->palette;
-    const GuiRect plot = args->laid->keys;
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const Rect plot = args->laid->keys;
     const float *const box = args->shown->plot;
     const int apart = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_TICKS);
     // a height in pixels is far inside a float
@@ -214,13 +214,13 @@ EMBED_INLINE void graph_grid_draw(const SkeletonviewCtx *args)
         {
             break;
         }
-        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (GuiRect){plot.x, y, plot.width, 1},
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){plot.x, y, plot.width, 1},
                    .color = palette->line);
         char number[32];
         VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
         graph_number_put(&line, value, places);
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work,
-                   .rect = (GuiRect){plot.x, y - args->laid->row, plot.width, args->laid->row}, .x = plot.x + pad,
+                   .rect = (Rect){plot.x, y - args->laid->row, plot.width, args->laid->row}, .x = plot.x + pad,
                    .text = number, .length = line.at, .color = palette->text_2);
     }
 }
@@ -229,9 +229,9 @@ EMBED_INLINE void graph_grid_draw(const SkeletonviewCtx *args)
 // whose numbers stand GUI_SKELETONVIEW_TICKS apart
 EMBED_INLINE void graph_ruler_draw(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiPalette *const palette = work->palette;
-    const GuiRect ruler = args->laid->ruler;
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const Rect ruler = args->laid->ruler;
     const float *const box = args->shown->plot;
     const int apart = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_TICKS);
     // a width in pixels is far inside a float
@@ -254,13 +254,13 @@ EMBED_INLINE void graph_ruler_draw(const SkeletonviewCtx *args)
             break;
         }
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-                   .rect = (GuiRect){x, foot - (ruler.height / 2), 1, ruler.height / 2}, .color = palette->line);
+                   .rect = (Rect){x, foot - (ruler.height / 2), 1, ruler.height / 2}, .color = palette->line);
         char number[24];
         VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
         // a frame of the ruler is a few thousand at most, far inside an unsigned long long
         mmgr_line_decimal(&line, (unsigned long long)frame, 1u);
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work,
-                   .rect = (GuiRect){ruler.x, ruler.y, ruler.width, ruler.height / 2}, .x = x + 2, .text = number,
+                   .rect = (Rect){ruler.x, ruler.y, ruler.width, ruler.height / 2}, .x = x + 2, .text = number,
                    .length = line.at, .color = palette->text_2);
     }
 }
@@ -268,7 +268,7 @@ EMBED_INLINE void graph_ruler_draw(const SkeletonviewCtx *args)
 // the line from the frame and value `from` to `to` of the plot, in `color`, clipped to the plot
 EMBED_INLINE void graph_line_draw(const SkeletonviewCtx *args, const float *from, const float *to)
 {
-    EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = args->work->raster,
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = args->work->raster,
                .x0 = EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
                                 .place = from[0]),
                .y0 = EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
@@ -287,10 +287,10 @@ EMBED_INLINE void graph_square_draw(const SkeletonviewCtx *args, const float *at
         EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid, .place = at[0]);
     const int y =
         EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = args->shown, .laid = args->laid, .place = at[1]);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->work->raster,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
                .rect =
-                   EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                              .one = (GuiRect){x - (side / 2), y - (side / 2), side, side}, .other = args->laid->keys),
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                              .one = (Rect){x - (side / 2), y - (side / 2), side, side}, .other = args->laid->keys),
                .color = args->color);
 }
 
@@ -298,11 +298,11 @@ EMBED_INLINE void graph_square_draw(const SkeletonviewCtx *args, const float *at
 // each key
 EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiPalette *const palette = work->palette;
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
     const CliSkeletonEditorShown *const shown = args->shown;
     const CliSkeletonGraphRow *const row = &shown->graph[args->at];
-    const GuiColor color =
+    const Color color =
         EMBED_CALL(graph_color, SkeletonviewCtx, .work = work, .at = row->value, .length = row->curves);
     const SkeletonviewCtx drawn = {.work = work, .shown = shown, .laid = args->laid, .color = color};
     for (unsigned int at = 1u; at < row->points; at += 1u)
@@ -344,24 +344,24 @@ EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
 // stands in its color
 EMBED_INLINE void graph_name_draw(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiPalette *const palette = work->palette;
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
     const CliSkeletonGraphRow *const row = &args->shown->graph[args->at];
-    const GuiRect rect = args->rect;
+    const Rect rect = args->rect;
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
     const int indent =
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_INDENT);
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_KEY);
-    const GuiRect dot = {rect.x + ((rect.height - side) / 2), rect.y + ((rect.height - side) / 2), side, side};
+    const Rect dot = {rect.x + ((rect.height - side) / 2), rect.y + ((rect.height - side) / 2), side, side};
     const int curve = row->kind == REDDO2D_DOPESHEET_TIMELINE;
-    const GuiColor color =
+    const Color color =
         curve ? EMBED_CALL(graph_color, SkeletonviewCtx, .work = work, .at = row->value, .length = row->curves)
               : palette->text;
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = dot, .color = palette->line);
     if (row->shown != 0u)
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-                   .rect = (GuiRect){dot.x + 1, dot.y + 1, dot.width - 2, dot.height - 2}, .color = color);
+                   .rect = (Rect){dot.x + 1, dot.y + 1, dot.width - 2, dot.height - 2}, .color = color);
     }
     const int depth = (row->kind == REDDO2D_DOPESHEET_OVERVIEW) ? 0 : (curve ? 2 : 1);
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect,
@@ -371,13 +371,13 @@ EMBED_INLINE void graph_name_draw(const SkeletonviewCtx *args)
 
 void skeletonview_graph_draw(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiPalette *const palette = work->palette;
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
     const SkeletonviewLaid *const laid = args->laid;
     const CliSkeletonEditorShown *const shown = args->shown;
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->keys, .color = palette->well);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (GuiRect){laid->ruler.x, laid->ruler.y, 1, laid->ruler.height + laid->keys.height},
+               .rect = (Rect){laid->ruler.x, laid->ruler.y, 1, laid->ruler.height + laid->keys.height},
                .color = palette->line);
     EMBED_CALL(graph_grid_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     EMBED_CALL(graph_ruler_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
@@ -390,7 +390,7 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
         }
     }
     const int bottom = laid->names.y + laid->names.height;
-    GuiRect rect = {laid->names.x, laid->names.y, laid->names.width, laid->row};
+    Rect rect = {laid->names.x, laid->names.y, laid->names.width, laid->row};
     for (unsigned int at = shown->graph_first; (at < shown->graph_rows) && (rect.y < bottom); at += 1u)
     {
         if ((unsigned long long)shown->graph[at].line == args->lit)
@@ -406,7 +406,7 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
     const int x =
         EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = shown, .laid = laid, .place = (float)shown->at);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (GuiRect){x, laid->ruler.y, 1, laid->ruler.height + laid->keys.height},
+               .rect = (Rect){x, laid->ruler.y, 1, laid->ruler.height + laid->keys.height},
                .color = palette->signal);
     if (shown->plot_boxing)
     {

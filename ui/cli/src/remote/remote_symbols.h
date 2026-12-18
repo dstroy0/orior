@@ -22,14 +22,14 @@
 #define CLI_REMOTE_SYMBOLS_WAIT_MS 3000ULL
 
 // The far tree's declarations of `query`, `max` at most, each passed to `each` with `context`, as
-// cli_tree_declarations_each passes them. 1 where the far tree's first read still runs, else 0
-int cli_remote_symbols_declarations(const CliSymbolsQueryMaxCfg *args);
+// code_tree_declarations_each passes them. 1 where the far tree's first read still runs, else 0
+int cli_remote_symbols_declarations(const SymbolsQueryMaxCfg *args);
 // The names the far tree holds for the file at `path`, each passed to `each` with `context`. 1, or 0 where no answer
 // came
-int cli_remote_symbols_names(const CliSymbolsPathEachCfg *args);
-// The far tree's signature of the call at `line`, `col` of the text, into `store`, as cli_symbols_signature_read
+int cli_remote_symbols_names(const SymbolsPathEachCfg *args);
+// The far tree's signature of the call at `line`, `col` of the text, into `store`, as symbols_signature_read
 // writes it. 1 where it found one, else 0
-int cli_remote_symbols_signature(const CliSymbolsPathTextSizeOutCfg *args);
+int cli_remote_symbols_signature(const SymbolsPathTextSizeOutCfg *args);
 // A body of the channel that came to the near end, on the mode's thread under its gate. Then the near end's answers
 // let go, as the mode ends. Last, each ask that waits woken to read the state of the link again, as the state moves
 void cli_remote_symbols_taken(const unsigned char *bytes, unsigned long long size);

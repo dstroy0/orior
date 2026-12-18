@@ -28,19 +28,19 @@ static int pytest_line_is(const char *line, const char *id, const char *outcome)
     }
     return (id != NULL) && (size == CLI_UNITY_LENGTH(id)) &&
            (memor.cmp(&(MemoriaCfg){.src = line + at, .other = id, .bytes = size}) == 0) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = read, .other = outcome, .cap = CLI_POOL_BYTES});
+           cellul.eq(&(CatenaFinitaCfg){.src = read, .other = outcome, .cap = POOL_BYTES});
 }
 
 // whether a unittest verbose line reads as `id` with `outcome`
 static int unittest_line_is(const char *line, const char *id, const char *outcome)
 {
-    char read_id[CLI_PATH_MAX_LEN];
+    char read_id[PATH_MAX_LEN];
     const char *read = NULL;
     return EMBED_CALL(cli_test_runs_size_line_internal.test_unittest_line, CliTestRunsSizeLineCtx, .line = line,
                       .size = CLI_UNITY_LENGTH(line), .id_out = read_id, .capacity = sizeof(read_id),
                       .outcome_pointer = &read) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = read_id, .other = id, .cap = CLI_POOL_BYTES}) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = read, .other = outcome, .cap = CLI_POOL_BYTES});
+           cellul.eq(&(CatenaFinitaCfg){.src = read_id, .other = id, .cap = POOL_BYTES}) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = read, .other = outcome, .cap = POOL_BYTES});
 }
 
 void setUp(void)
@@ -83,7 +83,7 @@ void test_unittests_verbose_line_reads_a_skipped_test(void)
 
 void test_a_test_is_named_as_unittest_accepts_it(void)
 {
-    static CliWords s_words;
+    static Words s_words;
     EMBED_CALL(cli_test_runs_internal.test_dot, CliTestRunsCtx, .words = &s_words,
                .id = "pkg/test_b.py::Checks::test_three");
     TEST_ASSERT_EQUAL_UINT(1u, s_words.count);

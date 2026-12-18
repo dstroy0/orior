@@ -11,29 +11,29 @@
 #include "window_internal.h"
 
 // the host of the main window's editor while the view floats, which holds no view
-static GuiWork s_work_away;
+static Work s_work_away;
 
 int gui_window_floated_open(const GuiWindowCfg *args)
 {
-    return (args->window->floated_tool != GUI_SIDE_MENU_NONE) || (args->window->floated_part != GUI_FLOATED_TOOL);
+    return (args->window->floated_tool != SIDE_MENU_NONE) || (args->window->floated_part != GUI_FLOATED_TOOL);
 }
 
 // The view or the preview takes the client under the title row, as the editor's rect and the preview's rect. The
 // preview shows as it shows beside the text
 void window_floated_part_frame(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    GuiFrame *const frame = &window->floated_frame;
-    const int title = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANE_SIDE_HEAD,
+    WindowWindow *const window = args->window;
+    WindowFrame *const frame = &window->floated_frame;
+    const int title = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PANE_SIDE_HEAD,
                                  .scale = window->floated_scale);
     const int below = (frame->inside.height > title) ? (frame->inside.height - title) : 0;
-    const GuiRect part = {0, title, frame->inside.width, below};
+    const Rect part = {0, title, frame->inside.width, below};
     frame->editor = part;
     frame->preview = part;
-    frame->preview_mode = GUI_FRAME_PREVIEW_BESIDE;
+    frame->preview_mode = FRAME_PREVIEW_BESIDE;
 }
 
-GuiWork *window_work_here(const GuiWindowCtx *args)
+Work *window_work_here(const GuiWindowCtx *args)
 {
     return (args->window_read->floated_part == GUI_FLOATED_WORK) ? &s_work_away : &g_window_work;
 }
@@ -43,13 +43,13 @@ GuiWork *window_work_here(const GuiWindowCtx *args)
 // window lays out its preview again at its next step
 void window_floated_part_set(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    if (window->floated_tool != GUI_SIDE_MENU_NONE)
+    WindowWindow *const window = args->window;
+    if (window->floated_tool != SIDE_MENU_NONE)
     {
-        EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = g_gui_tools_count);
+        EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = g_tools_count);
     }
     if ((args->at == GUI_FLOATED_PREVIEW) &&
-        (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = cli_clock_milliseconds()) == CLI_PREVIEW_OFF))
+        (EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = clock_milliseconds()) == CLI_PREVIEW_OFF))
     {
         EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "beside");
     }
@@ -63,40 +63,40 @@ void window_floated_part_set(const GuiWindowCtx *args)
 // The title row: the name of the tab on display, in the face of a pane's head, as the floated terminal names itself
 EMBED_INLINE void window_floated_part_title(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    const int displayed = cli_view_displayed();
-    char path[CLI_PATH_MAX_LEN];
+    WindowWindow *const window = args->window;
+    const int displayed = editor_view_displayed();
+    char path[PATH_MAX_LEN];
     // the view on display is not negative, as tested
     const char *const name =
-        (displayed >= 0) ? cli_view_name_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) : NULL;
+        (displayed >= 0) ? view_name_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) : NULL;
     if (name == NULL)
     {
         return;
     }
-    const int head = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANE_SIDE_HEAD,
+    const int head = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PANE_SIDE_HEAD,
                                 .scale = window->floated_scale);
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE,
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE,
                                  .scale = window->floated_scale);
-    (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = &window->floated_raster,
-                     .glyphs = &window->glyphs, .face = GUI_FACE_HEAD, .size = size,
-                     .x_f32 = (float)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 15,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = &window->floated_raster,
+                     .glyphs = &window->glyphs, .face = FACE_HEAD, .size = size,
+                     .x_f32 = (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 15,
                                                 .scale = window->floated_scale),
-                     .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = &window->glyphs,
-                                     .face = GUI_FACE_HEAD, .size = size, .top = 0, .pixel_height = head),
-                     .text = name, .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_PATH_MAX_LEN}),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = &window->glyphs,
+                                     .face = FACE_HEAD, .size = size, .top = 0, .pixel_height = head),
+                     .text = name, .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = PATH_MAX_LEN}),
                      .color = window->palette->text_2, .clip = window->floated_frame.inside);
 }
 
 // the title row, then the view over the editor or the preview under it
 void window_floated_part_draw(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     EMBED_CALL(window_floated_part_title, GuiWindowCtx, .window = window);
     if (window->floated_part == GUI_FLOATED_WORK)
     {
-        EMBED_CALL(gui_work.draw, GuiWorkCfg, .work_read = &g_window_work, .frame = &window->floated_frame,
+        EMBED_CALL(window_work.draw, WorkCfg, .work_read = &g_window_work, .frame = &window->floated_frame,
                    .raster = &window->floated_raster, .glyphs = &window->glyphs, .icons = &window->icons,
                    .palette = window->palette);
         return;
@@ -109,23 +109,23 @@ void window_floated_part_draw(const GuiWindowCtx *args)
 // window takes the tab's view anew
 EMBED_INLINE void window_floated_part_answered(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    if ((args->at == GUI_WORK_CURSOR) || (args->at == GUI_WORK_EDITED))
+    WindowWindow *const window = args->window;
+    if ((args->at == WORK_CURSOR) || (args->at == WORK_EDITED))
     {
-        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = args->at == GUI_WORK_EDITED);
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = args->at == WORK_EDITED);
     }
     window->pending = 1;
     window->floated_pending = 1;
 }
 
 // a move of the pointer while a press on the view holds goes to the view
-static void window_floated_part_move(const GuiInputHandlerCfg *args)
+static void window_floated_part_move(const InputHandlerCfg *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     if ((window->floated_dragged != 0u) && (window->floated_part == GUI_FLOATED_WORK))
     {
         EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window,
-                   .at = EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
+                   .at = EMBED_CALL(window_work.moved, WorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
                                     .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y,
                                     .mods = args->input->mods));
     }
@@ -136,17 +136,17 @@ static void window_floated_part_move(const GuiInputHandlerCfg *args)
 // A press on the preview gives the focus to its game, and opens a link as the main window opens it
 EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    const GuiFrame *const frame = &window->floated_frame;
+    WindowWindow *const window = args->window;
+    const WindowFrame *const frame = &window->floated_frame;
     EMBED_CALL(cli_preview_game.focus, CliPreviewGameCfg,
-               .focused = EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = frame->preview, .x = args->x,
+               .focused = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = frame->preview, .x = args->x,
                                      .y = args->y));
     CliPreviewOpen open;
     const unsigned int target =
         EMBED_CALL(gui_preview.press, GuiPreviewCfg, .frame = frame, .x = args->x, .y = args->y, .open_out = &open);
     if (target == CLI_PREVIEW_OPEN_FILE)
     {
-        const CliPosition place = {open.line, 0ULL};
+        const Position place = {open.line, 0ULL};
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
                    .place = open.placed ? &place : NULL);
     }
@@ -162,15 +162,15 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
 // button. Each move goes to the view
 EMBED_INLINE void window_floated_part_right_press(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const unsigned int index =
-        EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &g_window_work, .frame = &window->floated_frame,
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &g_window_work, .frame = &window->floated_frame,
                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
     const unsigned int answer =
-        EMBED_CALL(gui_work.right_press, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
+        EMBED_CALL(window_work.right_press, WorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
                    .glyphs = &window->glyphs, .index = index, .x = args->input->x, .y = args->input->y,
                    .mods = args->input->mods, .clicks = 1u);
-    if (answer != GUI_WORK_PASSED)
+    if (answer != WORK_PASSED)
     {
         window->floated_dragged = GUI_FLOATED_HELD_RIGHT;
         EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = answer);
@@ -179,16 +179,16 @@ EMBED_INLINE void window_floated_part_right_press(const GuiWindowCtx *args)
 
 // A press of the left button on the view holds it until the release, and each move goes to it. A press on the preview
 // goes to the preview
-static void window_floated_part_press(const GuiInputHandlerCfg *args)
+static void window_floated_part_press(const InputHandlerCfg *args)
 {
-    GuiWindow *const window = args->window;
-    if ((args->input->button == GUI_BUTTON_RIGHT) && (window->floated_part == GUI_FLOATED_WORK) &&
+    WindowWindow *const window = args->window;
+    if ((args->input->button == BUTTON_RIGHT) && (window->floated_part == GUI_FLOATED_WORK) &&
         (window->floated_dragged == 0u))
     {
         EMBED_CALL(window_floated_part_right_press, GuiWindowCtx, .window = window, .input = args->input);
         return;
     }
-    if (args->input->button != GUI_BUTTON_LEFT)
+    if (args->input->button != BUTTON_LEFT)
     {
         return;
     }
@@ -200,13 +200,13 @@ static void window_floated_part_press(const GuiInputHandlerCfg *args)
     }
     EMBED_CALL(window_clicks_counted, GuiWindowCtx, .window = window, .input = args->input);
     const unsigned int index =
-        EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &g_window_work, .frame = &window->floated_frame,
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &g_window_work, .frame = &window->floated_frame,
                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
-    if (index == GUI_WORK_OUTSIDE)
+    if (index == WORK_OUTSIDE)
     {
         return;
     }
-    const int answer = EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
+    const int answer = EMBED_CALL(window_work.press, WorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
                                   .glyphs = &window->glyphs, .index = index, .x = args->input->x, .y = args->input->y,
                                   .mods = args->input->mods, .clicks = window->clicks);
     window->floated_dragged = 1u;
@@ -215,29 +215,29 @@ static void window_floated_part_press(const GuiInputHandlerCfg *args)
 }
 
 // The release of the button that holds the view ends the hold. The release of another button does nothing
-static void window_floated_part_release(const GuiInputHandlerCfg *args)
+static void window_floated_part_release(const InputHandlerCfg *args)
 {
-    GuiWindow *const window = args->window;
-    const unsigned int held = (args->input->button == GUI_BUTTON_RIGHT) ? GUI_FLOATED_HELD_RIGHT : 1u;
+    WindowWindow *const window = args->window;
+    const unsigned int held = (args->input->button == BUTTON_RIGHT) ? GUI_FLOATED_HELD_RIGHT : 1u;
     if (window->floated_dragged != held)
     {
         return;
     }
     if (window->floated_part == GUI_FLOATED_WORK)
     {
-        EMBED_CALL(gui_work.released, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
+        EMBED_CALL(window_work.released, WorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
     }
     window->floated_dragged = 0u;
 }
 
 // the wheel turns the rows of the view, or the items of the preview with the view beside them led along
-static void window_floated_part_wheel(const GuiInputHandlerCfg *args)
+static void window_floated_part_wheel(const InputHandlerCfg *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     if (window->floated_part == GUI_FLOATED_WORK)
     {
-        window->floated_pending = EMBED_CALL(gui_work.wheel, GuiWorkCfg, .work = &g_window_work,
+        window->floated_pending = EMBED_CALL(window_work.wheel, WorkCfg, .work = &g_window_work,
                                              .frame = &window->floated_frame, .glyphs = &window->glyphs,
                                              .x = args->input->x, .y = args->input->y, .rows = args->input->rows) ||
                                   window->floated_pending;
@@ -251,12 +251,12 @@ static void window_floated_part_wheel(const GuiInputHandlerCfg *args)
 }
 
 // the view takes its keys, and each key that it passes goes on to the main window
-static void window_floated_part_key(const GuiInputHandlerCfg *args)
+static void window_floated_part_key(const InputHandlerCfg *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const int answer =
         (window->floated_part == GUI_FLOATED_WORK)
-            ? EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
+            ? EMBED_CALL(window_work.key, WorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
                          .glyphs = &window->glyphs, .name = args->input->name)
             : 0;
     if (answer != 0)
@@ -269,12 +269,12 @@ static void window_floated_part_key(const GuiInputHandlerCfg *args)
 }
 
 // the view takes its typed text, and text that it passes goes on to the main window
-static void window_floated_part_text(const GuiInputHandlerCfg *args)
+static void window_floated_part_text(const InputHandlerCfg *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const int answer =
         (window->floated_part == GUI_FLOATED_WORK)
-            ? EMBED_CALL(gui_work.text, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
+            ? EMBED_CALL(window_work.text, WorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
                          .glyphs = &window->glyphs, .text = args->input->text, .length = args->input->size)
             : 0;
     if (answer != 0)
@@ -287,26 +287,26 @@ static void window_floated_part_text(const GuiInputHandlerCfg *args)
 }
 
 // the pointer gone off the window: the close mark dims
-static void window_floated_part_leave(const GuiInputHandlerCfg *args)
+static void window_floated_part_leave(const InputHandlerCfg *args)
 {
     args->window->floated_pending = 1;
 }
 
-static void window_floated_part_focus(const GuiInputHandlerCfg *args)
+static void window_floated_part_focus(const InputHandlerCfg *args)
 {
-    args->window->floated_focused = args->input->type == GUI_INPUT_FOCUS;
+    args->window->floated_focused = args->input->type == INPUT_FOCUS;
     args->window->floated_pending = 1;
 }
 
-static const GuiInputHandlers s_part_handlers = {{[GUI_INPUT_MOVED] = window_floated_part_move,
-                                                  [GUI_INPUT_DOWN] = window_floated_part_press,
-                                                  [GUI_INPUT_UP] = window_floated_part_release,
-                                                  [GUI_INPUT_WHEEL] = window_floated_part_wheel,
-                                                  [GUI_INPUT_KEY] = window_floated_part_key,
-                                                  [GUI_INPUT_TEXT] = window_floated_part_text,
-                                                  [GUI_INPUT_LEFT] = window_floated_part_leave,
-                                                  [GUI_INPUT_FOCUS] = window_floated_part_focus,
-                                                  [GUI_INPUT_BLUR] = window_floated_part_focus}};
+static const InputHandlers s_part_handlers = {{[INPUT_MOVED] = window_floated_part_move,
+                                                  [INPUT_DOWN] = window_floated_part_press,
+                                                  [INPUT_UP] = window_floated_part_release,
+                                                  [INPUT_WHEEL] = window_floated_part_wheel,
+                                                  [INPUT_KEY] = window_floated_part_key,
+                                                  [INPUT_TEXT] = window_floated_part_text,
+                                                  [INPUT_LEFT] = window_floated_part_leave,
+                                                  [INPUT_FOCUS] = window_floated_part_focus,
+                                                  [INPUT_BLUR] = window_floated_part_focus}};
 
 // The input of the floated view or preview. The game of the floated preview takes its keys, its text and its pads
 // while it has the focus
@@ -317,6 +317,6 @@ void window_floated_part_input(const GuiWindowCtx *args)
     {
         return;
     }
-    EMBED_CALL(gui_input_event.handle, GuiInputEventCfg, .handlers = &s_part_handlers, .window = args->window,
+    EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_part_handlers, .window = args->window,
                .input = args->input);
 }

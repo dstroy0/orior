@@ -16,9 +16,9 @@ static _Alignas(64) unsigned char s_region[1u << 16u];
 
 static unsigned long long s_tail;
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 
-static char s_path[CLI_PATH_MAX_LEN];
+static char s_path[PATH_MAX_LEN];
 
 static unsigned char s_read[256];
 
@@ -65,8 +65,8 @@ static const char *path_of(const char *leaf)
 // the file `leaf` in the folder of the cases, written with `text`
 static void disk_written(const char *leaf, const char *text)
 {
-    const CliFilePiece piece[1] = {{text, CLI_UNITY_LENGTH(text)}};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = path_of(leaf),
+    const FilePiece piece[1] = {{text, CLI_UNITY_LENGTH(text)}};
+    TEST_ASSERT_TRUE(EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = path_of(leaf),
                                 .pieces = piece, .count = 1u));
 }
 

@@ -50,7 +50,7 @@ static int history_stamp_add(const HistoryCtx *args)
     {
         const unsigned int capacity = (args->stamps->capacity != 0u) ? args->stamps->capacity * 2u : 16u;
         const CarcerMovableEntry *const grown =
-            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(args->stamp), g_cli_editor_owner);
+            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(args->stamp), g_editor_owner);
         if (grown == NULL)
         {
             return 0;
@@ -67,7 +67,7 @@ static int history_stamp_add(const HistoryCtx *args)
         }
         if (args->stamps->cell != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(args->stamps->cell, g_cli_editor_owner);
+            (void)g_platform_guard->movable_buf_release(args->stamps->cell, g_editor_owner);
         }
         args->stamps->cell = grown;
         args->stamps->capacity = capacity;
@@ -86,7 +86,7 @@ static void history_stamps_release(const HistoryCtx *args)
 {
     if (args->stamps->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(args->stamps->cell, g_cli_editor_owner);
+        (void)g_platform_guard->movable_buf_release(args->stamps->cell, g_editor_owner);
     }
     *args->stamps = (HistoryStamps){NULL, 0u, 0u};
 }
@@ -96,12 +96,12 @@ EMBED_INLINE int cli_snapshot_same(const HistoryCtx *args)
     unsigned long long size = args->size;
     unsigned long long read = 0ULL;
     const unsigned char *const snapshot_bytes =
-        EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->snapshot, .size_pointer = &read,
-                   .owner = g_cli_editor_owner);
+        EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->snapshot, .size_pointer = &read,
+                   .owner = g_editor_owner);
     const int same =
         (snapshot_bytes != NULL) && (read == size) &&
         (memor.cmp(&(MemoriaCfg){.src = snapshot_bytes, .other = args->text, .bytes = (embed_word)size}) == 0);
-    g_platform_guard->buf_release((void *)(embed_word)snapshot_bytes, g_cli_editor_owner);
+    g_platform_guard->buf_release((void *)(embed_word)snapshot_bytes, g_editor_owner);
     return same;
 }
 
@@ -116,9 +116,9 @@ EMBED_INLINE void cli_hash_append(const HistoryCtx *args)
     mmgr_line_hex(args->line, value, 16u);
 }
 
-// the folder of a file's snapshots under orior's folder `home` into `folder`, sized for CLI_PATH_MAX_LEN: 1, or 0
+// the folder of a file's snapshots under orior's folder `home` into `folder`, sized for PATH_MAX_LEN: 1, or 0
 // where it does not fit
-EMBED_INLINE int cli_folder_get(const HistoryCtx *args)
+EMBED_INLINE int executables_folder_get(const HistoryCtx *args)
 {
     // the tree's top names the folder of a file's history, and a window with no tree passes none
     if (args->root == NULL)
@@ -127,15 +127,15 @@ EMBED_INLINE int cli_folder_get(const HistoryCtx *args)
         return 0;
     }
     const char *const slash = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .byte = '/');
+        text_byte.last, TextByteCfg, .text = args->path,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '/');
     const char *const name = (slash != NULL) ? (slash + 1) : args->path;
-    unsigned int characters[CLI_PATH_MAX_LEN];
+    unsigned int characters[PATH_MAX_LEN];
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = name,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .characters = characters,
-                   .capacity_u64 = CLI_PATH_MAX_LEN);
-    VerbaLinea line = {args->folder_out, CLI_PATH_MAX_LEN, 0ULL};
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .characters = characters,
+                   .capacity_u64 = PATH_MAX_LEN);
+    VerbaLinea line = {args->folder_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->home);
     mmgr_line_put(&line, "/history/");
     EMBED_CALL(cli_hash_append, HistoryCtx, .line = &line, .text = args->root);
@@ -150,7 +150,7 @@ EMBED_INLINE int cli_folder_get(const HistoryCtx *args)
             EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_NUMBER, .character = character) ||
             (character == '.') || (character == '_') || (character == '-'))
         {
-            EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line,
+            EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
                        .character = character);
         }
     }
@@ -159,10 +159,10 @@ EMBED_INLINE int cli_folder_get(const HistoryCtx *args)
     return fits;
 }
 
-// the path of the snapshot at `at` in `folder` into `path`, sized for CLI_PATH_MAX_LEN
+// the path of the snapshot at `at` in `folder` into `path`, sized for PATH_MAX_LEN
 EMBED_INLINE int cli_snapshot_path(const HistoryCtx *args)
 {
-    VerbaLinea line = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->path_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_decimal(&line, args->at, 1u);
@@ -173,12 +173,12 @@ EMBED_INLINE int cli_snapshot_path(const HistoryCtx *args)
 }
 
 // one file of the folder read where it names a snapshot, `<number>.txt`: its stamp added to the stamps
-static void cli_stamp_each(const CliEachNameIsFolderCfg *args)
+static void cli_stamp_each(const EachNameIsFolderCfg *args)
 {
     HistoryStamps *const stamps = (HistoryStamps *)args->context;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     if (args->is_folder || (length <= 4u) ||
-        (!cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4u, .other = ".txt", .cap = CLI_POOL_BYTES})))
+        (!cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4u, .other = ".txt", .cap = POOL_BYTES})))
     {
         return;
     }
@@ -241,17 +241,18 @@ EMBED_INLINE int cli_snapshot_save(const HistoryCtx *args)
 {
     const char *path = args->path;
     unsigned long long size = args->size;
-    char home[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, cli_message("history.no-home-folder"));
+        mmgr_line_put(args->err_msg, command_line_message("history.no-home-folder"));
         return 0;
     }
-    if (!EMBED_CALL(cli_folder_get, HistoryCtx, .home = home, .root = args->root, .path = path, .folder_out = folder) ||
+    if (!EMBED_CALL(executables_folder_get, HistoryCtx, .home = home, .root = args->root, .path = path,
+                    .folder_out = folder) ||
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
-        cli_message_put(&(CliMessageCfg){.id = "history.cannot-make",
+        command_line_message_put(&(MessageCfg){.id = "history.cannot-make",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"folder"},
                                          .values = (const char *const[]){folder},
@@ -273,10 +274,10 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
 {
     const char *const folder = args->folder;
     const unsigned long long size = args->size;
-    char snapshot[CLI_PATH_MAX_LEN];
+    char snapshot[PATH_MAX_LEN];
     HistoryStamps *const stamps = args->stamps;
     unsigned int stamp_count = EMBED_CALL(cli_stamps, HistoryCtx, .folder = folder, .stamps = stamps);
-    unsigned long long at = cli_wall_milliseconds();
+    unsigned long long at = wall_milliseconds();
     const int before_differs =
         (args->before != NULL) &&
         ((args->before_size != size) ||
@@ -287,7 +288,7 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
             !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = snapshot,
                         .bytes = args->before, .size = args->before_size))
         {
-            cli_message_put(&(CliMessageCfg){.id = "history.cannot-write",
+            command_line_message_put(&(MessageCfg){.id = "history.cannot-write",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"snapshot"},
                                              .values = (const char *const[]){snapshot},
@@ -316,7 +317,7 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
         !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = snapshot,
                     .bytes = args->text, .size = size))
     {
-        cli_message_put(&(CliMessageCfg){.id = "history.cannot-write",
+        command_line_message_put(&(MessageCfg){.id = "history.cannot-write",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"snapshot"},
                                          .values = (const char *const[]){snapshot},
@@ -349,10 +350,10 @@ int cli_history_save(const CliHistoryBeforeCfg *args)
 
 unsigned int cli_history_stamps(const CliHistoryStampsCfg *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home) ||
-        !EMBED_CALL(cli_folder_get, HistoryCtx, .home = home, .root = args->root, .path = args->path,
+    char home[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home) ||
+        !EMBED_CALL(executables_folder_get, HistoryCtx, .home = home, .root = args->root, .path = args->path,
                     .folder_out = folder))
     {
         return 0u;
@@ -372,28 +373,28 @@ unsigned int cli_history_stamps(const CliHistoryStampsCfg *args)
 int cli_history_read(const CliHistoryCfg *args)
 {
     unsigned long long at = args->at;
-    char home[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    char snapshot[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char snapshot[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, cli_message("history.no-home-folder"));
+        mmgr_line_put(args->err_msg, command_line_message("history.no-home-folder"));
         return 0;
     }
     unsigned long long file_size = 0ULL;
     const unsigned long long capacity = mmgr_line_ok(args->out) ? (args->out->capacity - args->out->at) : 0ULL;
     const int found =
-        EMBED_CALL(cli_folder_get, HistoryCtx, .home = home, .root = args->root, .path = args->path,
+        EMBED_CALL(executables_folder_get, HistoryCtx, .home = home, .root = args->root, .path = args->path,
                    .folder_out = folder) &&
         EMBED_CALL(cli_snapshot_path, HistoryCtx, .folder = folder, .at = at, .path_out = snapshot) &&
-        EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = snapshot, .size_pointer = &file_size) &&
+        EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = snapshot, .size_pointer = &file_size) &&
         (capacity > file_size);
     const unsigned long long size =
         found ? qry_member_file_read(snapshot, (unsigned char *)(args->out->out + args->out->at), capacity)
               : QRY_MEMBER_UNREAD;
     if (size == QRY_MEMBER_UNREAD)
     {
-        cli_message_put(&(CliMessageCfg){.id = "history.no-snapshot",
+        command_line_message_put(&(MessageCfg){.id = "history.no-snapshot",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){args->path},

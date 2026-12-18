@@ -23,7 +23,7 @@ typedef struct
 } WindowsConnectCtx;
 // a connection made to one address within `milliseconds`, with the socket in no-wait mode for the wait alone. The
 // return is the socket, or INVALID_SOCKET where the address refused it or it took too long
-EMBED_INLINE SOCKET cli_connect_one(const WindowsConnectCtx *args)
+EMBED_INLINE SOCKET connect_one(const WindowsConnectCtx *args)
 {
     SOCKET made = socket(args->address->ai_family, args->address->ai_socktype, args->address->ai_protocol);
     if (made == INVALID_SOCKET)
@@ -56,7 +56,7 @@ EMBED_INLINE SOCKET cli_connect_one(const WindowsConnectCtx *args)
 
 // the sockets of the system started once: 1, or 0 where they did not start. Windows counts the starts of its
 // sockets. Thus this start, beside the own start of windows.c, goes only as the process ends
-static int cli_connect_start(void)
+static int connect_start(void)
 {
     static int s_started;
     if (!s_started)
@@ -68,11 +68,11 @@ static int cli_connect_start(void)
     return started;
 }
 
-int cli_socket_listening(const CliErrMsgPortCtx *args)
+int command_line_socket_listening(const ErrMsgPortCtx *args)
 {
     unsigned int *port = args->port_pointer;
     args->listener->handle = 0ULL;
-    SOCKET made = cli_connect_start() ? socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) : INVALID_SOCKET;
+    SOCKET made = connect_start() ? socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) : INVALID_SOCKET;
     struct sockaddr_in address;
     memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = sizeof(address)});
     address.sin_family = AF_INET;
@@ -86,7 +86,7 @@ int cli_socket_listening(const CliErrMsgPortCtx *args)
         {
             closesocket(made);
         }
-        mmgr_line_put(args->err_msg, cli_message("connect.no-port-listened"));
+        mmgr_line_put(args->err_msg, command_line_message("connect.no-port-listened"));
         return 0;
     }
     *port = ntohs(address.sin_port);
@@ -95,7 +95,7 @@ int cli_socket_listening(const CliErrMsgPortCtx *args)
     return 1;
 }
 
-int cli_socket_accept(const CliListenerCtx *args)
+int command_line_socket_accept(const ListenerCtx *args)
 {
     args->peer->handle = 0ULL;
     const SOCKET made = (args->listener_read->handle != 0ULL)
@@ -110,7 +110,7 @@ int cli_socket_accept(const CliListenerCtx *args)
     return 1;
 }
 
-int cli_socket_connected_time(const CliErrMsgCtx *args)
+int platform_socket_connected_time(const ErrMsgCtx *args)
 {
     unsigned long long *resolved = args->resolved;
     args->sock_out->handle = 0ULL;
@@ -118,22 +118,22 @@ int cli_socket_connected_time(const CliErrMsgCtx *args)
     VerbaLinea service_line = {service, sizeof(service), 0ULL};
     mmgr_line_decimal(&service_line, args->port, 0u);
     mmgr_line_finish(&service_line);
-    (void)cli_connect_start();
+    (void)connect_start();
     ADDRINFOA hints;
     memor.set(&(MemoriaCfg){.dst = &hints, .val = 0, .bytes = sizeof(hints)});
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
     ADDRINFOA *found = NULL;
-    const unsigned long long began = cli_clock_microseconds();
+    const unsigned long long began = clock_microseconds();
     const int named = (getaddrinfo(args->host, service, &hints, &found) == 0) && (found != NULL);
     if (resolved != NULL)
     {
-        *resolved = cli_clock_microseconds() - began;
+        *resolved = clock_microseconds() - began;
     }
     if (!named)
     {
         const char *const where[2] = {args->host, service};
-        cli_message_put(&(CliMessageCfg){.id = "connect.no-address",
+        command_line_message_put(&(MessageCfg){.id = "connect.no-address",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"host", "port"},
                                          .values = where,
@@ -143,13 +143,13 @@ int cli_socket_connected_time(const CliErrMsgCtx *args)
     SOCKET made = INVALID_SOCKET;
     for (const ADDRINFOA *address = found; (made == INVALID_SOCKET) && (address != NULL); address = address->ai_next)
     {
-        made = EMBED_CALL(cli_connect_one, WindowsConnectCtx, .address = address, .milliseconds = args->milliseconds);
+        made = EMBED_CALL(connect_one, WindowsConnectCtx, .address = address, .milliseconds = args->milliseconds);
     }
     freeaddrinfo(found);
     if (made == INVALID_SOCKET)
     {
         const char *const where[2] = {args->host, service};
-        cli_message_put(&(CliMessageCfg){.id = "connect.refused-or-timed-out",
+        command_line_message_put(&(MessageCfg){.id = "connect.refused-or-timed-out",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"host", "port"},
                                          .values = where,
@@ -163,9 +163,9 @@ int cli_socket_connected_time(const CliErrMsgCtx *args)
     return 1;
 }
 
-int cli_socket_connected_within(const CliErrMsgCtx *args)
+int platform_socket_connected_within(const ErrMsgCtx *args)
 {
-    return EMBED_CALL(cli_err_msg_internal.socket_connected_time, CliErrMsgCtx, .sock_out = args->sock_out,
+    return EMBED_CALL(err_msg_internal.socket_connected_time, ErrMsgCtx, .sock_out = args->sock_out,
                       .host = args->host, .port = args->port, .milliseconds = args->milliseconds, .resolved = NULL,
                       .err_msg = args->err_msg);
 }

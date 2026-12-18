@@ -20,7 +20,7 @@
 static long long score_of(const char *query, const char *name)
 {
     long long points = 0LL;
-    return EMBED_CALL(cli_symbols_query.score, CliSymbolsQueryCfg, .query = query, .name = name,
+    return EMBED_CALL(symbols_query.score, SymbolsQueryCfg, .query = query, .name = name,
                       .name_length = CLI_UNITY_LENGTH(name), .points = &points)
                ? points
                : -1LL;

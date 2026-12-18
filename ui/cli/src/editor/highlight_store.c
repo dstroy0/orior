@@ -34,7 +34,7 @@ typedef struct
 // sets the parts out over the copy. Thus no pointer reads the cell
 typedef struct
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     int used;
     const CarcerMovableEntry *region;
     unsigned long long size;
@@ -85,7 +85,7 @@ typedef struct
 
 void cli_highlight_cells_usage_write(const CliHighlightCfg *args)
 {
-    cli_pool_owner_usage_write(g_cli_grammars_owner, args->out);
+    pool_owner_usage_write(g_grammars_owner, args->out);
 }
 
 typedef struct
@@ -97,7 +97,7 @@ typedef struct
     const CliGrammar *read;
     CliGrammar *copy;
     const char *key;
-    const CliJson *json;
+    const Json *json;
     unsigned int def;
     CliGrammarWorkState *work_state;
     VerbaLinea *err_msg;
@@ -251,16 +251,16 @@ EMBED_INLINE void cli_grammar_names_lay(const HighlightStoreCtx *args)
     {
         const char *const name = read->text + read->name[at];
         EMBED_CALL(cli_grammar_name_lay, HighlightStoreCtx, .laid = args->laid, .text = name,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
     }
     for (unsigned int at = 0u; at < read->names; at += 1u)
     {
         const char *const name = read->text + read->name[at];
-        if ((EMBED_CALL(cli_symbols_query.name_roles, CliSymbolsQueryCfg, .name = name) & CLI_ROLE_PAIR) == 0u)
+        if ((EMBED_CALL(symbols_query.name_roles, SymbolsQueryCfg, .name = name) & ROLE_PAIR) == 0u)
         {
             continue;
         }
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
         for (unsigned int depth = 0u; depth < CLI_HIGHLIGHT_DEPTHS; depth += 1u)
         {
             EMBED_CALL(cli_grammar_name_lay, HighlightStoreCtx, .laid = args->laid, .text = name, .size = size,
@@ -278,9 +278,9 @@ EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
     EMBED_CALL(cli_grammar_names_lay, HighlightStoreCtx, .read = args->read, .laid = &counted);
     const unsigned long long text_at = (unsigned long long)counted.count * sizeof(unsigned int);
     const unsigned long long bytes = text_at + counted.bytes;
-    unsigned char *const table = g_platform_guard->temporary_buf_alloc(bytes, g_cli_grammars_owner);
+    unsigned char *const table = g_platform_guard->temporary_buf_alloc(bytes, g_grammars_owner);
     const CarcerMovableEntry *const cell =
-        (table != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_grammars_owner) : NULL;
+        (table != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_grammars_owner) : NULL;
     if (cell != NULL)
     {
         CliGrammarNamesLaid laid = {0u, 0ULL, table, text_at};
@@ -292,7 +292,7 @@ EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
                                                   .word = &s_name_serial, .value = 1u) +
                                        1u;
     }
-    g_platform_guard->buf_release(table, g_cli_grammars_owner);
+    g_platform_guard->buf_release(table, g_grammars_owner);
     return cell != NULL;
 }
 
@@ -308,7 +308,7 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
     const unsigned long long bytes = (unsigned long long)CLI_GRAMMARS_MAX * sizeof(CliGrammarEntry);
     // Explicit cast reads the temporary cell as the entries of the table that the store makes
     CliGrammarEntry *const entries =
-        (CliGrammarEntry *)g_platform_guard->temporary_buf_alloc(bytes, g_cli_grammars_owner);
+        (CliGrammarEntry *)g_platform_guard->temporary_buf_alloc(bytes, g_grammars_owner);
     if (entries == NULL)
     {
         return 0;
@@ -335,7 +335,7 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
         {
             entry_at =
                 (entries[at].used && (entry_at == CLI_GRAMMARS_MAX) &&
-                 cellul.eq(&(CatenaFinitaCfg){.src = entries[at].key, .other = grammar->key, .cap = CLI_NAME_MAX_LEN}))
+                 cellul.eq(&(CatenaFinitaCfg){.src = entries[at].key, .other = grammar->key, .cap = NAME_MAX_LEN}))
                     ? at
                     : entry_at;
             free_at = (!entries[at].used && (free_at == CLI_GRAMMARS_MAX)) ? at : free_at;
@@ -347,7 +347,7 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
         if (!full)
         {
             entries[to] = *grammar;
-            table = g_platform_guard->movable_buf_alloc(bytes, g_cli_grammars_owner);
+            table = g_platform_guard->movable_buf_alloc(bytes, g_grammars_owner);
             full = (table == NULL) || !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                                           .cell = table, .offset = 0ULL, .src = entries, .bytes = bytes});
         }
@@ -358,19 +358,19 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
         EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
         if (!published)
         {
-            (void)g_platform_guard->movable_buf_release(table, g_cli_grammars_owner);
+            (void)g_platform_guard->movable_buf_release(table, g_grammars_owner);
             continue;
         }
         // the passes that began before the swap end before the old table and the old grammar go back
         EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_grammars_turnstiles);
-        (void)g_platform_guard->movable_buf_release(old, g_cli_grammars_owner);
+        (void)g_platform_guard->movable_buf_release(old, g_grammars_owner);
         if (replaced.used)
         {
-            (void)g_platform_guard->movable_buf_release(replaced.region, g_cli_grammars_owner);
-            (void)g_platform_guard->movable_buf_release(replaced.name_table, g_cli_grammars_owner);
+            (void)g_platform_guard->movable_buf_release(replaced.region, g_grammars_owner);
+            (void)g_platform_guard->movable_buf_release(replaced.name_table, g_grammars_owner);
         }
     }
-    g_platform_guard->buf_release(entries, g_cli_grammars_owner);
+    g_platform_guard->buf_release(entries, g_grammars_owner);
     return published;
 }
 
@@ -378,7 +378,7 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
 // that the store kept under that key before. 1, or 0 with why
 EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     unsigned int def = args->def;
     CliGrammarWorkState *work_state = args->work_state;
     VerbaLinea *err_msg = args->err_msg;
@@ -390,46 +390,46 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     }
     CliGrammar positioned = read;
     const unsigned long long size = EMBED_CALL(cli_layout, HighlightStoreCtx, .grammar = &positioned, .region = NULL);
-    if (cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES}) >= CLI_NAME_MAX_LEN)
+    if (cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES}) >= NAME_MAX_LEN)
     {
-        mmgr_line_put(err_msg, cli_message("highlight-store.grammar-s-key-longer"));
+        mmgr_line_put(err_msg, command_line_message("highlight-store.grammar-s-key-longer"));
         return 0;
     }
     // the parts arranged in a temporary cell, then written whole into a movable cell sized to them
-    unsigned char *const arranged = g_platform_guard->temporary_buf_alloc(size, g_cli_grammars_owner);
+    unsigned char *const arranged = g_platform_guard->temporary_buf_alloc(size, g_grammars_owner);
     const CarcerMovableEntry *const region =
-        (arranged != NULL) ? g_platform_guard->movable_buf_alloc(size, g_cli_grammars_owner) : NULL;
+        (arranged != NULL) ? g_platform_guard->movable_buf_alloc(size, g_grammars_owner) : NULL;
     if (region == NULL)
     {
-        g_platform_guard->buf_release(arranged, g_cli_grammars_owner);
-        mmgr_line_put(err_msg, cli_message("highlight-store.stored-grammars-larger-than"));
+        g_platform_guard->buf_release(arranged, g_grammars_owner);
+        mmgr_line_put(err_msg, command_line_message("highlight-store.stored-grammars-larger-than"));
         return 0;
     }
     CliGrammarEntry grammar;
     memor.set(&(MemoriaCfg){.dst = &grammar, .val = 0, .bytes = sizeof(grammar)});
     memor.cpy(&(MemoriaCfg){.dst = grammar.key,
                             .src = args->key,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES}) + 1u});
     grammar.region = region;
     grammar.size = size;
     if (!EMBED_CALL(cli_grammar_names_build, HighlightStoreCtx, .read = &read, .entry_out = &grammar))
     {
-        (void)g_platform_guard->movable_buf_release(region, g_cli_grammars_owner);
-        g_platform_guard->buf_release(arranged, g_cli_grammars_owner);
-        mmgr_line_put(err_msg, cli_message("highlight-store.stored-grammars-larger-than"));
+        (void)g_platform_guard->movable_buf_release(region, g_grammars_owner);
+        g_platform_guard->buf_release(arranged, g_grammars_owner);
+        mmgr_line_put(err_msg, command_line_message("highlight-store.stored-grammars-larger-than"));
         return 0;
     }
     EMBED_CALL(cli_copy, HighlightStoreCtx, .read = &read, .region = arranged, .copy = &grammar.grammar);
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = region, .src = arranged, .bytes = size});
-    g_platform_guard->buf_release(arranged, g_cli_grammars_owner);
+    g_platform_guard->buf_release(arranged, g_grammars_owner);
     // the entry retains the parts' counts; a reader positions the pointers out over its own copy
     grammar.grammar = positioned;
     grammar.used = 1;
     if (!cli_grammar_published(&grammar))
     {
-        (void)g_platform_guard->movable_buf_release(grammar.region, g_cli_grammars_owner);
-        (void)g_platform_guard->movable_buf_release(grammar.name_table, g_cli_grammars_owner);
-        mmgr_line_put(err_msg, cli_message("highlight-store.stored-grammars-larger-than"));
+        (void)g_platform_guard->movable_buf_release(grammar.region, g_grammars_owner);
+        (void)g_platform_guard->movable_buf_release(grammar.name_table, g_grammars_owner);
+        mmgr_line_put(err_msg, command_line_message("highlight-store.stored-grammars-larger-than"));
         return 0;
     }
     return 1;
@@ -437,7 +437,7 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
 
 static unsigned char *cli_grammar_copied(const HighlightStoreCtx *args)
 {
-    unsigned char *const copy = g_platform_guard->temporary_buf_alloc(args->listed->size, g_cli_grammars_owner);
+    unsigned char *const copy = g_platform_guard->temporary_buf_alloc(args->listed->size, g_grammars_owner);
     if (copy == NULL)
     {
         return NULL;
@@ -445,7 +445,7 @@ static unsigned char *cli_grammar_copied(const HighlightStoreCtx *args)
     if (!g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->listed->region, .dst = copy, .bytes = args->listed->size}))
     {
-        g_platform_guard->buf_release(copy, g_cli_grammars_owner);
+        g_platform_guard->buf_release(copy, g_grammars_owner);
         return NULL;
     }
     *args->grammar = args->listed->grammar;
@@ -551,7 +551,7 @@ EMBED_INLINE unsigned char *cli_grammar_capacity(const HighlightStoreCtx *args)
         EMBED_CALL(cli_bound, HighlightStoreCtx, .bound = (4ULL * bytes) + nodes + 1ULL, .limit = CLI_GRAMMAR_TEXT);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
         EMBED_CALL(cli_grammar_parts, HighlightStoreCtx, .work_state = args->work_state, .cell = NULL),
-        g_cli_grammars_owner);
+        g_grammars_owner);
     if (cell != NULL)
     {
         (void)EMBED_CALL(cli_grammar_parts, HighlightStoreCtx, .work_state = args->work_state, .cell = cell);
@@ -580,7 +580,7 @@ EMBED_INLINE unsigned long long cli_coloring_parts(const HighlightStoreCtx *args
         .bytes = (args->highlight_work_state_pointer->max + 3ULL + CLI_HIGHLIGHT_STACK) * sizeof(unsigned int));
     args->highlight_work_state_pointer->stack =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
-                   .bytes = (unsigned long long)CLI_HIGHLIGHT_STACK * CLI_NAME_MAX_LEN);
+                   .bytes = (unsigned long long)CLI_HIGHLIGHT_STACK * NAME_MAX_LEN);
     args->highlight_work_state_pointer->picked =
         EMBED_CALL(cli_work_state_part, HighlightStoreCtx, .cell = args->cell, .at_pointer = &at,
                    .bytes = (4ULL * args->highlight_work_state_pointer->max) + 1ULL);
@@ -604,7 +604,7 @@ EMBED_INLINE CliHighlightWorkState *cli_coloring_capacity(const HighlightStoreCt
     unsigned long long max = 0ULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const unsigned long long bytes = cellul.len(&(CatenaFinitaCfg){.src = args->lines[at], .cap = CLI_POOL_BYTES});
+        const unsigned long long bytes = cellul.len(&(CatenaFinitaCfg){.src = args->lines[at], .cap = POOL_BYTES});
         max = (bytes > max) ? bytes : max;
     }
     args->highlight_work_state_pointer->max = (max < CLI_HIGHLIGHT_CHARACTERS) ? max : CLI_HIGHLIGHT_CHARACTERS;
@@ -615,7 +615,7 @@ EMBED_INLINE CliHighlightWorkState *cli_coloring_capacity(const HighlightStoreCt
     *cell = g_platform_guard->temporary_buf_alloc(
         EMBED_CALL(cli_coloring_parts, HighlightStoreCtx,
                    .highlight_work_state_pointer = args->highlight_work_state_pointer, .cell = NULL),
-        g_cli_grammars_owner);
+        g_grammars_owner);
     if (*cell == NULL)
     {
         return NULL;
@@ -633,10 +633,10 @@ int cli_highlight_store(const CliHighlightKeyJsonCfg *args)
     const int stored =
         (cell != NULL) && EMBED_CALL(cli_grammar_store, HighlightStoreCtx, .key = args->key, .json = args->json,
                                      .def = args->def, .work_state = &work_state, .err_msg = args->err_msg);
-    g_platform_guard->buf_release(cell, g_cli_grammars_owner);
+    g_platform_guard->buf_release(cell, g_grammars_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("highlight-store.no-capacity-read-grammar"));
+        mmgr_line_put(args->err_msg, command_line_message("highlight-store.no-capacity-read-grammar"));
     }
     return stored;
 }
@@ -650,7 +650,7 @@ EMBED_INLINE int cli_grammar_entry_get(const HighlightStoreCtx *args)
     {
         cli_grammars_entry_read(table, at, args->entry_out);
         if (args->entry_out->used &&
-            cellul.eq(&(CatenaFinitaCfg){.src = args->entry_out->key, .other = args->key, .cap = CLI_POOL_BYTES}))
+            cellul.eq(&(CatenaFinitaCfg){.src = args->entry_out->key, .other = args->key, .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -677,7 +677,7 @@ static int cli_color(const HighlightStoreCtx *args)
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
     if (!has_entry)
     {
-        cli_message_put(&(CliMessageCfg){.id = "highlight-store.no-grammar-stored-under",
+        command_line_message_put(&(MessageCfg){.id = "highlight-store.no-grammar-stored-under",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"key"},
                                          .values = (const char *const[]){args->key},
@@ -686,7 +686,7 @@ static int cli_color(const HighlightStoreCtx *args)
     }
     if (region == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("highlight-store.not-enough-memory-grammar"));
+        mmgr_line_put(args->err_msg, command_line_message("highlight-store.not-enough-memory-grammar"));
         return 0;
     }
     CliHighlightWorkState reserved;
@@ -707,11 +707,11 @@ static int cli_color(const HighlightStoreCtx *args)
                    .work_state = work_state, .state = args->colored->state, .lines = args->colored->lines,
                    .count = args->colored->count, .out = args->colored->out);
     }
-    g_platform_guard->buf_release(cell, g_cli_grammars_owner);
-    g_platform_guard->buf_release(region, g_cli_grammars_owner);
+    g_platform_guard->buf_release(cell, g_grammars_owner);
+    g_platform_guard->buf_release(region, g_grammars_owner);
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("highlight-store.not-enough-memory-syntax"));
+        mmgr_line_put(args->err_msg, command_line_message("highlight-store.not-enough-memory-syntax"));
         return 0;
     }
     return 1;
@@ -748,10 +748,10 @@ unsigned int cli_highlight_names_each(const CliHighlightKeyContextCfg *args)
     }
     for (unsigned int at = 0u; at < grammar.names; at += 1u)
     {
-        EMBED_CALL(args->each_name_each, CliNameEachCfg, .context = args->context, .place = at,
+        EMBED_CALL(args->each_name_each, NameEachCfg, .context = args->context, .place = at,
                    .name = grammar.text + grammar.name[at]);
     }
-    g_platform_guard->buf_release(region, g_cli_grammars_owner);
+    g_platform_guard->buf_release(region, g_grammars_owner);
     return grammar.names;
 }
 
@@ -825,7 +825,7 @@ int cli_highlight_name_read(const CliHighlightNamesCfg *args)
 // pass
 static unsigned int cli_grammar_name_found(const CliHighlightNamesCfg *args, const CliGrammarEntry *listed)
 {
-    const unsigned long long bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}) + 1ULL;
+    const unsigned long long bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1ULL;
     for (unsigned int at = 0u; at < listed->name_count; at += 1u)
     {
         unsigned int place = 0u;
@@ -873,7 +873,7 @@ unsigned int cli_highlight_state(const CliHighlightNameCtx *args)
     for (unsigned int at = 0u; at < args->grammar->states; at += 1u)
     {
         const char *const named = args->grammar->text + args->grammar->state[at].name;
-        if ((cellul.len(&(CatenaFinitaCfg){.src = named, .cap = CLI_POOL_BYTES}) == args->length) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}) == args->length) &&
             (memor.cmp(&(MemoriaCfg){.src = named, .other = args->name, .bytes = args->length}) == 0))
         {
             return at;

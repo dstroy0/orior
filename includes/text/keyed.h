@@ -12,15 +12,15 @@
 // of a ring of its own (keyed.c).
 #ifndef KEYED_H
 #define KEYED_H
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "../pool/pool.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliKeyedKeyAdjacentCfg CliKeyedKeyAdjacentCfg;
-typedef struct CliKeyedKeyCfg CliKeyedKeyCfg;
-typedef struct CliKeyedNameCfg CliKeyedNameCfg;
-typedef struct CliKeyedEachCfg CliKeyedEachCfg;
-typedef struct CliKeyedCfg CliKeyedCfg;
+typedef struct KeyedKeyAdjacentCfg KeyedKeyAdjacentCfg;
+typedef struct KeyedKeyCfg KeyedKeyCfg;
+typedef struct KeyedNameCfg KeyedNameCfg;
+typedef struct KeyedEachCfg KeyedEachCfg;
+typedef struct KeyedCfg KeyedCfg;
 
 // An entry: whether it contains one, the hash of its key, its cell and the cell's size. Also its key's size, with the
 // key at 0 in the cell, and its second text's size, with that text at `key_size` + 1. Last, its text's size, with the
@@ -35,61 +35,61 @@ typedef struct
     unsigned int adjacent_size;
     unsigned long long text_at;
     unsigned long long text_size;
-} CliKeyedEntry;
+} KeyedEntry;
 
 // what `each` gets for each entry of a store: the caller's context and the entry
 typedef struct
 {
     void *context;
-    CliKeyedEntry entry;
-} CliEachKeyedEntryCfg;
+    KeyedEntry entry;
+} EachKeyedEntryCfg;
 
 // the entries a page of a store's contains, the max pages a store takes, and no place
-#define CLI_KEYED_PAGE 256u
-#define CLI_KEYED_PAGES 256u
-#define CLI_KEYED_NONE 0xffffffffu
+#define KEYED_PAGE 256u
+#define KEYED_PAGES 256u
+#define KEYED_NONE 0xffffffffu
 
 // Texts stored by a key: the store's name, which the report of a refused put names. Also the entries in pages of
-// CLI_KEYED_PAGE. Each page is a movable cell, taken when the store takes its first place, and given back as the store
-// empties. Then how many places the store ever took, and the max there are, at max CLI_KEYED_PAGE pages of them.
+// KEYED_PAGE. Each page is a movable cell, taken when the store takes its first place, and given back as the store
+// empties. Then how many places the store ever took, and the max there are, at max KEYED_PAGE pages of them.
 //
 // The order is a movable cell of `ordered` records, one for each entry in use, sorted by the hash and the size of its
 // key. Each change to the entries sorts it again, and a binary search of it finds a key
 typedef struct
 {
     const char *name;
-    const CarcerMovableEntry *page[CLI_KEYED_PAGES];
+    const CarcerMovableEntry *page[KEYED_PAGES];
     unsigned int entries;
     unsigned int entries_max;
     const CarcerMovableEntry *order;
     unsigned int ordered;
-} CliKeyed;
+} Keyed;
 
 // the bytes of every key and the text beside it, each ended by a 0; and the entry at `at` taken out
-unsigned long long cli_keyed_listing_size(const CliKeyedCfg *args);
-void cli_keyed_remove_at(const CliKeyedCfg *args);
+unsigned long long keyed_listing_size(const KeyedCfg *args);
+void keyed_remove_at(const KeyedCfg *args);
 // the texts made empty, at max `entries_max` of them
-void cli_keyed_begin(const CliKeyedNameCfg *args);
+void keyed_begin(const KeyedNameCfg *args);
 // `size` bytes of `text`, or of `text_cell` from `text_at` where the caller gives that, stored under `key` with
 // `adjacent`. They take the place of what it contained. 1, or 0 with a report where they do not fit
-int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args);
-// the place of the entry stored under `key`, CLI_KEYED_NONE where none is
-unsigned int cli_keyed_find(const CliKeyedKeyAdjacentCfg *args);
+int keyed_append(const KeyedKeyAdjacentCfg *args);
+// the place of the entry stored under `key`, KEYED_NONE where none is
+unsigned int text_keyed_find(const KeyedKeyAdjacentCfg *args);
 // the hash that finds a key, for a key that the caller looks up more than once
-unsigned int cli_keyed_hash(const CliKeyedKeyAdjacentCfg *args);
-// the same find as cli_keyed_find, with that hash
-unsigned int cli_keyed_find_hash(const CliKeyedKeyCfg *args);
+unsigned int keyed_hash(const KeyedKeyAdjacentCfg *args);
+// the same find as text_keyed_find, with that hash
+unsigned int keyed_find_hash(const KeyedKeyCfg *args);
 // the text under `key` taken out
-void cli_keyed_remove(const CliKeyedKeyAdjacentCfg *args);
+void keyed_remove(const KeyedKeyAdjacentCfg *args);
 // every text taken out
-void cli_keyed_clear(const CliKeyedNameCfg *args);
+void keyed_clear(const KeyedNameCfg *args);
 // each entry that contains one passed to `each`
-void cli_keyed_each(const CliKeyedEachCfg *args);
+void keyed_each(const KeyedEachCfg *args);
 
-struct CliKeyedKeyAdjacentCfg
+struct KeyedKeyAdjacentCfg
 {
-    const CliKeyed *keyed;
-    CliKeyed *keyed_out;
+    const Keyed *keyed;
+    Keyed *keyed_out;
     const char *key;
     const char *adjacent_value;
     const char *text;
@@ -98,87 +98,87 @@ struct CliKeyedKeyAdjacentCfg
     unsigned long long size_value;
 };
 
-struct CliKeyedKeyCfg
+struct KeyedKeyCfg
 {
-    const CliKeyed *keyed;
+    const Keyed *keyed;
     const char *key;
     unsigned int hash;
 };
 
-struct CliKeyedNameCfg
+struct KeyedNameCfg
 {
-    CliKeyed *keyed_out;
+    Keyed *keyed_out;
     const char *name;
     unsigned int entries_max;
 };
 
-struct CliKeyedEachCfg
+struct KeyedEachCfg
 {
-    const CliKeyed *keyed;
-    void (*each)(const CliEachKeyedEntryCfg *args);
+    const Keyed *keyed;
+    void (*each)(const EachKeyedEntryCfg *args);
     void *context;
 };
 
-struct CliKeyedCfg
+struct KeyedCfg
 {
-    const CliKeyed *keyed;
-    CliKeyed *keyed_out;
+    const Keyed *keyed;
+    Keyed *keyed_out;
     unsigned int at;
 };
 
 typedef struct
 {
-    unsigned long long (*listed_size)(const CliKeyedCfg *args);
-    void (*remove_at)(const CliKeyedCfg *args);
-} CliKeyedNs;
-EMBED_TABLE_LAYOUT(CliKeyedNs, listed_size, remove_at);
-EMBED_TABLE_STORAGE CliKeyedNs cli_keyed_table EMBED_UNUSED = {
-    .listed_size = cli_keyed_listing_size,
-    .remove_at = cli_keyed_remove_at,
+    unsigned long long (*listed_size)(const KeyedCfg *args);
+    void (*remove_at)(const KeyedCfg *args);
+} KeyedNs;
+EMBED_TABLE_LAYOUT(KeyedNs, listed_size, remove_at);
+EMBED_TABLE_STORAGE KeyedNs keyed_table EMBED_UNUSED = {
+    .listed_size = keyed_listing_size,
+    .remove_at = keyed_remove_at,
 };
 
 typedef struct
 {
-    void (*begin)(const CliKeyedNameCfg *args);
-    void (*clear)(const CliKeyedNameCfg *args);
-} CliKeyedNameNs;
-EMBED_TABLE_LAYOUT(CliKeyedNameNs, begin, clear);
-EMBED_TABLE_STORAGE CliKeyedNameNs cli_keyed_name EMBED_UNUSED = {
-    .begin = cli_keyed_begin,
-    .clear = cli_keyed_clear,
+    void (*begin)(const KeyedNameCfg *args);
+    void (*clear)(const KeyedNameCfg *args);
+} KeyedNameNs;
+EMBED_TABLE_LAYOUT(KeyedNameNs, begin, clear);
+EMBED_TABLE_STORAGE KeyedNameNs keyed_name EMBED_UNUSED = {
+    .begin = keyed_begin,
+    .clear = keyed_clear,
 };
 
 typedef struct
 {
-    int (*put)(const CliKeyedKeyAdjacentCfg *args);
-    unsigned int (*find)(const CliKeyedKeyAdjacentCfg *args);
-    unsigned int (*hash)(const CliKeyedKeyAdjacentCfg *args);
-    void (*remove)(const CliKeyedKeyAdjacentCfg *args);
-} CliKeyedKeyAdjacentNs;
-EMBED_TABLE_LAYOUT(CliKeyedKeyAdjacentNs, put, find, hash, remove);
-EMBED_TABLE_STORAGE CliKeyedKeyAdjacentNs cli_keyed_key_adjacent EMBED_UNUSED = {
-    .put = cli_keyed_append,
-    .find = cli_keyed_find,
-    .hash = cli_keyed_hash,
-    .remove = cli_keyed_remove,
+    int (*put)(const KeyedKeyAdjacentCfg *args);
+    unsigned int (*find)(const KeyedKeyAdjacentCfg *args);
+    unsigned int (*hash)(const KeyedKeyAdjacentCfg *args);
+    void (*remove)(const KeyedKeyAdjacentCfg *args);
+} KeyedKeyAdjacentNs;
+EMBED_TABLE_LAYOUT(KeyedKeyAdjacentNs, put, find, hash, remove);
+EMBED_TABLE_STORAGE KeyedKeyAdjacentNs keyed_key_adjacent EMBED_UNUSED = {
+    .put = keyed_append,
+    .find = text_keyed_find,
+    .hash = keyed_hash,
+    .remove = keyed_remove,
 };
 
 typedef struct
 {
-    unsigned int (*find_hash)(const CliKeyedKeyCfg *args);
-} CliKeyedKeyNs;
-EMBED_TABLE_LAYOUT(CliKeyedKeyNs, find_hash);
-EMBED_TABLE_STORAGE CliKeyedKeyNs cli_keyed_key EMBED_UNUSED = {
-    .find_hash = cli_keyed_find_hash,
+    unsigned int (*find_hash)(const KeyedKeyCfg *args);
+} KeyedKeyNs;
+EMBED_TABLE_LAYOUT(KeyedKeyNs, find_hash);
+EMBED_TABLE_STORAGE KeyedKeyNs keyed_key EMBED_UNUSED = {
+    .find_hash = keyed_find_hash,
 };
 
 typedef struct
 {
-    void (*each)(const CliKeyedEachCfg *args);
-} CliKeyedEachNs;
-EMBED_TABLE_LAYOUT(CliKeyedEachNs, each);
-EMBED_TABLE_STORAGE CliKeyedEachNs cli_keyed_each_table EMBED_UNUSED = {
-    .each = cli_keyed_each,
+    void (*each)(const KeyedEachCfg *args);
+} KeyedEachNs;
+EMBED_TABLE_LAYOUT(KeyedEachNs, each);
+EMBED_TABLE_STORAGE KeyedEachNs keyed_each_table EMBED_UNUSED = {
+    .each = keyed_each,
 };
 
 #endif

@@ -244,7 +244,7 @@ glyph, and the window draws its text with that frame.
 
 ## The pen face of the window
 
-The window puts a chain of programs as its pen faces (`gui_glyphs_pen_put` in `includes/window/glyphs.c`). A
+The window puts a chain of programs as its pen faces (`glyphs_pen_put` in `includes/window/glyphs.c`). A
 character that no face of the system holds then comes from the first program that holds it. A text in the pen face
 takes each character from the first program that holds it. Where no program holds a character, the code face draws
 it. The mask of a glyph is its cell, with its top at the baseline and its advance the cell's width.

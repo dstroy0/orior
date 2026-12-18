@@ -8,7 +8,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 // `count` pixels of `row` set to `color`
-static void scaled_filled(GuiColor *row, unsigned int count, GuiColor color)
+static void scaled_filled(Color *row, unsigned int count, Color color)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -19,31 +19,31 @@ static void scaled_filled(GuiColor *row, unsigned int count, GuiColor color)
 // The rectangle `part` of the source, cut to the source, put into the target at `factor` with the picture's top left
 // at `left`, `top`. Each row of a square comes once from its row of the source, and the rows under it copy it. The
 // target rectangle that it wrote goes into `written`
-static void scaled_part(const GuiRasterScaledCfg *args, unsigned int factor, unsigned int left, unsigned int top,
-                        GuiRect *written)
+static void scaled_part(const RasterScaledCfg *args, unsigned int factor, unsigned int left, unsigned int top,
+                        Rect *written)
 {
-    GuiRaster *const target = args->target;
-    const GuiRaster *const source = args->source;
-    const GuiRect *const part = args->part;
+    Raster *const target = args->target;
+    const Raster *const source = args->source;
+    const Rect *const part = args->part;
     // a raster's sides are far inside an int
     const int from_x = (part->x > 0) ? part->x : 0;
     const int from_y = (part->y > 0) ? part->y : 0;
     const int to_x = ((part->x + part->width) < (int)source->width) ? (part->x + part->width) : (int)source->width;
     const int to_y = ((part->y + part->height) < (int)source->height) ? (part->y + part->height) : (int)source->height;
-    *written = (GuiRect){0, 0, 0, 0};
+    *written = (Rect){0, 0, 0, 0};
     if ((to_x <= from_x) || (to_y <= from_y))
     {
         return;
     }
     // the cut part lies inside the source, and thus each place is not negative
     const unsigned int columns = (unsigned int)(to_x - from_x) * factor;
-    const unsigned long long row_bytes = (unsigned long long)columns * sizeof(GuiColor);
+    const unsigned long long row_bytes = (unsigned long long)columns * sizeof(Color);
     for (unsigned int y = (unsigned int)from_y; y < (unsigned int)to_y; y += 1u)
     {
-        const GuiColor *const from = source->pixels + ((unsigned long long)y * source->width) + (unsigned int)from_x;
-        GuiColor *const first = target->pixels + ((unsigned long long)(top + (y * factor)) * target->width) + left +
+        const Color *const from = source->pixels + ((unsigned long long)y * source->width) + (unsigned int)from_x;
+        Color *const first = target->pixels + ((unsigned long long)(top + (y * factor)) * target->width) + left +
                                 ((unsigned int)from_x * factor);
-        GuiColor *at = first;
+        Color *at = first;
         for (unsigned int x = 0u; x < (unsigned int)(to_x - from_x); x += 1u)
         {
             scaled_filled(at, factor, from[x]);
@@ -56,14 +56,14 @@ static void scaled_part(const GuiRasterScaledCfg *args, unsigned int factor, uns
         }
     }
     // the written part lies inside the target, whose sides are far inside an int
-    *written = (GuiRect){(int)(left + ((unsigned int)from_x * factor)), (int)(top + ((unsigned int)from_y * factor)),
+    *written = (Rect){(int)(left + ((unsigned int)from_x * factor)), (int)(top + ((unsigned int)from_y * factor)),
                          (int)columns, (int)((unsigned int)(to_y - from_y) * factor)};
 }
 
-unsigned int gui_raster_scaled(const GuiRasterScaledCfg *args)
+unsigned int raster_scaled(const RasterScaledCfg *args)
 {
-    GuiRaster *const target = args->target;
-    const GuiRaster *const source = args->source;
+    Raster *const target = args->target;
+    const Raster *const source = args->source;
     if ((target->pixels == NULL) || (source->pixels == NULL) || (source->width == 0u) || (source->height == 0u) ||
         (source->width > target->width) || (source->height > target->height))
     {
@@ -74,7 +74,7 @@ unsigned int gui_raster_scaled(const GuiRasterScaledCfg *args)
     const unsigned int factor = (across < down) ? across : down;
     const unsigned int left = (target->width - (source->width * factor)) / 2u;
     const unsigned int top = (target->height - (source->height * factor)) / 2u;
-    GuiRect written = {0, 0, 0, 0};
+    Rect written = {0, 0, 0, 0};
     if (args->part != NULL)
     {
         scaled_part(args, factor, left, top, &written);
@@ -87,13 +87,13 @@ unsigned int gui_raster_scaled(const GuiRasterScaledCfg *args)
     if (args->written_out != NULL)
     {
         // a raster's sides are far inside an int
-        *args->written_out = (GuiRect){0, 0, (int)target->width, (int)target->height};
+        *args->written_out = (Rect){0, 0, (int)target->width, (int)target->height};
     }
     const unsigned int bottom = top + (source->height * factor);
     const unsigned int right = target->width - left - (source->width * factor);
     for (unsigned int y = 0u; y < target->height; y += 1u)
     {
-        GuiColor *const row = target->pixels + ((unsigned long long)y * target->width);
+        Color *const row = target->pixels + ((unsigned long long)y * target->width);
         if ((y < top) || (y >= bottom))
         {
             scaled_filled(row, target->width, args->clear);
@@ -103,12 +103,12 @@ unsigned int gui_raster_scaled(const GuiRasterScaledCfg *args)
         {
             // the row repeats the row above it, the first row of its square
             memor.cpy(&(MemoriaCfg){
-                .dst = row, .src = row - target->width, .bytes = (unsigned long long)target->width * sizeof(GuiColor)});
+                .dst = row, .src = row - target->width, .bytes = (unsigned long long)target->width * sizeof(Color)});
             continue;
         }
-        const GuiColor *const from = source->pixels + ((unsigned long long)((y - top) / factor) * source->width);
+        const Color *const from = source->pixels + ((unsigned long long)((y - top) / factor) * source->width);
         scaled_filled(row, left, args->clear);
-        GuiColor *at = row + left;
+        Color *at = row + left;
         for (unsigned int x = 0u; x < source->width; x += 1u)
         {
             scaled_filled(at, factor, from[x]);

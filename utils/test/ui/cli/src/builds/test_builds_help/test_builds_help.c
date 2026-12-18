@@ -14,13 +14,13 @@
 #include "includes/pool/pool.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliCompletions s_items;
+static Completions s_items;
 
 // what completes `typed` among two property names
-static const CliCompletions *completed(const char *typed)
+static const Completions *completed(const char *typed)
 {
     static const char *const s_values[2] = {"maven.compiler.source", "project.version"};
-    EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
+    EMBED_CALL(edits_items.completions_begin, EditsItemsCfg, .items = &s_items);
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = &s_items, .token = typed,
@@ -31,7 +31,7 @@ static const CliCompletions *completed(const char *typed)
 }
 
 // the item `at` inserts `required`
-static void assert_inserts(const char *required, const CliCompletions *items, unsigned int at)
+static void assert_inserts(const char *required, const Completions *items, unsigned int at)
 {
     TEST_ASSERT_LESS_THAN_UINT(items->count, at);
     CLI_TEST_ASSERT_TEXT(required, items->text + items->item[at].insert_at, items->item[at].insert_size);
@@ -48,7 +48,7 @@ void tearDown(void)
 
 void test_a_value_completes_after_what_was_typed(void)
 {
-    const CliCompletions *const items = completed("maven.compiler.so");
+    const Completions *const items = completed("maven.compiler.so");
     TEST_ASSERT_EQUAL_UINT(1u, items->count);
     assert_inserts("source", items, 0u);
 }
@@ -70,11 +70,11 @@ void test_a_position_counts_its_column_in_utf16(void)
     CliBuildLines lines;
     EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = s_text, .size = sizeof(s_text) - 1u,
                .starts = s_starts, .max = 8u, .lines_out = &lines);
-    const char *const z = cellul.chr(&(CatenaFinitaCfg){.src = s_text, .cap = CLI_POOL_BYTES, .byte = 'z'});
+    const char *const z = cellul.chr(&(CatenaFinitaCfg){.src = s_text, .cap = POOL_BYTES, .byte = 'z'});
     TEST_ASSERT_NOT_NULL(z);
     // `z` lies in the text, past its start
     const unsigned long long at = (unsigned long long)(z - s_text);
-    const CliTextPosition place =
+    const TextPosition place =
         EMBED_CALL(cli_builds_lines_at.build_position, CliBuildsLinesAtCfg, .lines = &lines, .at = at);
     TEST_ASSERT_EQUAL_UINT(1u, place.line);
     TEST_ASSERT_EQUAL_UINT(4u, place.col);
@@ -88,7 +88,7 @@ void test_names_are_measured_a_folder_placed_in_its_tree_and_a_snapshot_version_
                                               .b = "sitting", .b_size = 7ULL));
     TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_builds_a.build_distance, CliBuildsACfg, .a = "same", .a_size = 4ULL,
                                               .b = "same", .b_size = 4ULL));
-    char inside[CLI_PATH_MAX_LEN];
+    char inside[PATH_MAX_LEN];
     EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = "D:/trees/root",
                .folder = "D:/trees/root\\sub\\deep", .out_capacity = inside);
     TEST_ASSERT_EQUAL_STRING("sub/deep", inside);
@@ -103,10 +103,10 @@ void test_names_are_measured_a_folder_placed_in_its_tree_and_a_snapshot_version_
 
 void test_a_words_characters_and_the_run_of_them_before_a_place(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg, .character = 'a'));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg, .character = '_'));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg, .character = '$'));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg, .character = '-'));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg, .character = 'a'));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg, .character = '_'));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg, .character = '$'));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg, .character = '-'));
     // the run of word characters that ends at the bracket is `bar_9`, from byte 6; one that ends at byte 1 is `x`
     const char text[] = "x foo.bar_9(";
     TEST_ASSERT_EQUAL_UINT64(6ULL, EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg, .text = text,
@@ -185,7 +185,7 @@ void test_findings_and_their_fixes_are_written_as_the_protocols_diagnostics(void
 void test_plain_items_show_without_their_brackets_and_insert_whole(void)
 {
     static const char *const s_words[2] = {"get()", "set"};
-    EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
+    EMBED_CALL(edits_items.completions_begin, EditsItemsCfg, .items = &s_items);
     EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = &s_items, .type = "method",
                .detail = "d", .words = s_words, .count = 2u);
     TEST_ASSERT_EQUAL_UINT(2u, s_items.count);

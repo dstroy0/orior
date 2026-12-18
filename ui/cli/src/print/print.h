@@ -75,7 +75,7 @@ typedef struct
 // in the capacity's cell, up to CLI_PRINT_LINES lines, CLI_PRINT_RUNS runs and CLI_PRINT_TEXT bytes of text
 typedef struct
 {
-    char title[CLI_PATH_MAX_LEN];
+    char title[PATH_MAX_LEN];
     CliPrintLine *line;
     unsigned int lines;
     unsigned int lines_capacity;
@@ -95,7 +95,7 @@ typedef struct
     char paper[16];
     int landscape;
     int gray;
-    char pages[CLI_NAME_MAX_LEN];
+    char pages[NAME_MAX_LEN];
     int has_pages;
     unsigned int copies;
 } CliPrintLayout;
@@ -257,7 +257,7 @@ struct CliPrintLayoutListingOutCfg
 
 struct CliPrintJsonCfg
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     CliPrintListing **listing_pointer;
     VerbaLinea *err_msg;
@@ -273,7 +273,7 @@ struct CliPrintLayoutLowCfg
 
 struct CliPrintJsonNodeCfg
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     CliPrintLayout *layout_out;
     VerbaLinea *err_msg;

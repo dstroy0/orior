@@ -19,7 +19,7 @@
 // One file's leaves read: where its declarations go, and the line read
 typedef struct
 {
-    CliDeclared each;
+    Declared each;
     void *context;
     unsigned int line;
 } CliSymbolsLine;
@@ -28,12 +28,12 @@ const char *cli_symbols_declares(const CliSymbolsNameCtx *args)
 {
     static const char s_segment[] = "declaration.";
     const unsigned long long size = sizeof(s_segment) - 1u;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     unsigned long long from = 0ULL;
     while ((from + size) < length)
     {
         unsigned long long found = 0ULL;
-        if (!EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = args->name + from,
+        if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->name + from,
                         .length_value = length - from, .required = s_segment, .size = size, .at_pointer = &found))
         {
             return NULL;
@@ -106,7 +106,7 @@ static void cli_symbols_line(const CliLeavesEachCfg *args)
 {
     CliSymbolsLine *const read_state = (CliSymbolsLine *)args->context;
     const char *const line = args->leaves->line;
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES});
     unsigned long long byte = 0ULL;
     unsigned int at = 0u;
     for (unsigned int run = 0u; run < args->leaves->runs; run += 1u)
@@ -124,7 +124,7 @@ static void cli_symbols_line(const CliLeavesEachCfg *args)
                        .name = args->leaves->text + args->leaves->name_at[args->leaves->name[run]]);
         if ((type != NULL) && (type[0] != '\0') && (to > from))
         {
-            EMBED_CALL(read_state->each, CliDeclaredCfg, .context = read_state->context, .name = line + from,
+            EMBED_CALL(read_state->each, DeclaredCfg, .context = read_state->context, .name = line + from,
                        .length = to - from, .type = type, .line = read_state->line);
         }
     }
@@ -133,24 +133,24 @@ static void cli_symbols_line(const CliLeavesEachCfg *args)
 
 int cli_symbols_reads_in(const CliSymbolsReadLanguagesCtx *args)
 {
-    CliLanguageGrammar grammar;
-    return EMBED_CALL(cli_plugins_languages_path.grammar_of, CliPluginsGrammarOfCfg, .path = args->path, .id = NULL,
+    LanguageGrammar grammar;
+    return EMBED_CALL(plugins_languages_path.grammar_of, PluginsGrammarOfCfg, .path = args->path, .id = NULL,
                       .store = 0, .grammar_out = &grammar) &&
            grammar.declares;
 }
 
 int cli_symbols_grammar_read(const CliSymbolsGrammarReadCtx *args)
 {
-    return EMBED_CALL(cli_plugins_languages_path.grammar_of, CliPluginsGrammarOfCfg, .path = args->path, .id = NULL,
+    return EMBED_CALL(plugins_languages_path.grammar_of, PluginsGrammarOfCfg, .path = args->path, .id = NULL,
                       .store = 0, .grammar_out = args->grammar_out);
 }
 
-int cli_symbols_reads(const CliSymbolsPathNameCfg *args)
+int symbols_reads(const SymbolsPathNameCfg *args)
 {
     return EMBED_CALL(cli_symbols_read_languages_internal.reads_in, CliSymbolsReadLanguagesCtx, .path = args->path);
 }
 
-void cli_symbols_declare(const CliSymbolsPathTextSizeCfg *args)
+void symbols_declare(const SymbolsPathTextSizeCfg *args)
 {
     EMBED_CALL(cli_symbols_path_read_languages_internal.declared_in, CliSymbolsPathReadLanguagesCtx, .path = args->path,
                .text = args->text, .size = args->size, .each = args->each_declared, .context = args->context);
@@ -184,16 +184,16 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
     unsigned long long size = args->size;
     CliLeavesEach each = args->each;
     void *context = args->context;
-    CliLanguageGrammar read;
-    CliLanguageGrammar *const grammar = &read;
-    if (!EMBED_CALL(cli_plugins_languages_path.grammar_of, CliPluginsGrammarOfCfg, .path = args->path, .id = args->id,
+    LanguageGrammar read;
+    LanguageGrammar *const grammar = &read;
+    if (!EMBED_CALL(plugins_languages_path.grammar_of, PluginsGrammarOfCfg, .path = args->path, .id = args->id,
                     .store = 1, .grammar_out = grammar))
     {
         return 0;
     }
     // the text's lines in a cell of their own, each ended by a NUL in place of its line's end. The call drops the
     // carriage return before it
-    char *const lines = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_code_owner);
+    char *const lines = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_code_owner);
     if (lines == NULL)
     {
         return 0;
@@ -213,7 +213,7 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
         }
     }
     // the state that the first line starts in, root where it is longer than the room of a saved state
-    const unsigned long long supplied = cellul.len(&(CatenaFinitaCfg){.src = state, .cap = CLI_POOL_BYTES});
+    const unsigned long long supplied = cellul.len(&(CatenaFinitaCfg){.src = state, .cap = POOL_BYTES});
     char starting[CLI_SYMBOLS_STATE] = "root";
     if ((supplied != 0ULL) && (supplied < CLI_SYMBOLS_STATE))
     {
@@ -229,13 +229,13 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
         {
             batch[count] = lines + at;
             count += 1u;
-            at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
+            at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
                             .size = size, .set = "\n");
             at += 1ULL;
         }
         char ended_text[CLI_SYMBOLS_STATE];
         VerbaLinea ended = {ended_text, sizeof(ended_text), 0ULL};
-        char why[CLI_PATH_MAX_LEN];
+        char why[PATH_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         colored = EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = grammar->key, .state = starting,
                              .lines = batch, .count = count, .ends = at >= size, .each = each, .context = context,
@@ -245,7 +245,7 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
                                 .src = (length != 0ULL) ? ended_text : "root",
                                 .bytes = (length != 0ULL) ? (length + 1u) : 5u});
     }
-    g_platform_guard->buf_release(lines, g_cli_code_owner);
+    g_platform_guard->buf_release(lines, g_code_owner);
     return colored;
 }
 

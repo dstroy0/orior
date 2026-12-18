@@ -24,7 +24,7 @@ static char s_events[16][4096];
 
 static unsigned int s_event_count;
 
-static CliServersSink s_sink;
+static ServersSink s_sink;
 
 static char s_passed_on[256];
 
@@ -37,7 +37,7 @@ static unsigned long long s_check_done;
 static unsigned long long s_check_total;
 
 // an event received recorded as `event json`
-static void event_recorded(const CliEachEventJsonSizeCfg *args)
+static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
@@ -51,7 +51,7 @@ static void event_recorded(const CliEachEventJsonSizeCfg *args)
 }
 
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
-static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
+static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
     VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
@@ -61,7 +61,7 @@ static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
 }
 
 // the progress of the tree's check, at its last move
-static void check_counted(const CliServerCheckCfg *args)
+static void check_counted(const ServerCheckCfg *args)
 {
     s_check_moves += 1u;
     s_check_done = args->done;
@@ -71,7 +71,7 @@ static void check_counted(const CliServerCheckCfg *args)
 void setUp(void)
 {
     cli_unity_begun();
-    s_sink = (CliServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
+    s_sink = (ServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
     s_event_count = 0u;
     s_check_moves = 0u;
 }
@@ -86,14 +86,14 @@ void test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order(v
                                              "target/Cargo.toml",  "c/d/e/f/g/h/i/Cargo.toml",
                                              ".hidden/Cargo.toml", "Cargo.toml"};
     static const char *const s_found[3] = {"Cargo.toml", "a/x/Cargo.toml", "b/Cargo.toml"};
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char list_entries[4096];
     char required[4096];
     cli_unity_folder("servers_projects", root);
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = s_created[at], .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = s_created[at], .joined = path);
         for (char *step = path + CLI_UNITY_LENGTH(root) + 1u; step[0] != '\0'; step += 1)
         {
             if (step[0] == '/')
@@ -108,19 +108,19 @@ void test_the_projects_a_server_is_sent_are_found_to_six_folders_down_in_order(v
                                  s_created[at]);
     }
     VerbaLinea out = {list_entries, sizeof(list_entries), 0ULL};
-    EMBED_CALL(cli_servers_root_out_internal.projects_in, CliServersRootOutCtx, .root = root, .name = "Cargo.toml",
+    EMBED_CALL(servers_root_out_internal.projects_in, ServersRootOutCtx, .root = root, .name = "Cargo.toml",
                .out = &out);
     VerbaLinea want = {required, sizeof(required), 0ULL};
     mmgr_line_ch(&want, '[');
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = s_found[at], .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = s_found[at], .joined = path);
         mmgr_line_put(&want, (at > 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &want,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &want,
                    .text_bytes = (const unsigned char *)path, .length = CLI_UNITY_LENGTH(path));
     }
     mmgr_line_ch(&want, ']');
     (void)mmgr_line_finish(&want);
     CLI_TEST_ASSERT_TEXT(required, list_entries, out.at);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_servers_launch_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_servers_launch_owner));
 }

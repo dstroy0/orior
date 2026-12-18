@@ -9,7 +9,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_internal.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -25,7 +25,7 @@ typedef struct
 EMBED_INLINE int results_flush(const DbResultsCtx *args)
 {
     const int written = (args->results->pending_size == 0ULL) ||
-                        EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = args->results->path,
+                        EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = args->results->path,
                                    .bytes = args->results->pending, .size = args->results->pending_size, .fresh = 0);
     args->results->size += args->results->pending_size;
     args->results->pending_size = 0ULL;
@@ -46,7 +46,7 @@ EMBED_INLINE void results_row_write(const DbResultsCtx *args)
         }
         else
         {
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                        .text_bytes = (const unsigned char *)args->values[at].text, .length = args->values[at].size);
         }
     }
@@ -83,7 +83,7 @@ EMBED_INLINE int results_real(const DbResultsCtx *args)
     static const char *const s_words[3] = {"inf", "infinity", "nan"};
     for (unsigned int word_text = 0u; word_text < 3u; word_text += 1u)
     {
-        int same = (rest == cellul.len(&(CatenaFinitaCfg){.src = s_words[word_text], .cap = CLI_POOL_BYTES}));
+        int same = (rest == cellul.len(&(CatenaFinitaCfg){.src = s_words[word_text], .cap = POOL_BYTES}));
         unsigned long long one = 0ULL;
         while (same && (one < rest))
         {
@@ -98,16 +98,16 @@ EMBED_INLINE int results_real(const DbResultsCtx *args)
         }
     }
     unsigned long long digits = 0ULL;
-    digits = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = text, .at = at,
-                        .size = size, .classes = CLI_TEXT_DIGITS, .set = "") -
+    digits = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = at,
+                        .size = size, .classes = TEXT_DIGITS, .set = "") -
              at;
     at += digits;
     if ((at < size) && (text[at] == '.'))
     {
         at += 1ULL;
         const unsigned long long more =
-            EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = text, .at = at,
-                       .size = size, .classes = CLI_TEXT_DIGITS, .set = "") -
+            EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = at,
+                       .size = size, .classes = TEXT_DIGITS, .set = "") -
             at;
         at += more;
         digits += more;
@@ -117,8 +117,8 @@ EMBED_INLINE int results_real(const DbResultsCtx *args)
         at += ((at + 1u < size) && ((text[at + 1u] == '-') || (text[at + 1u] == '+'))) ? 2ULL : 1ULL;
         unsigned long long exponent = 0ULL;
         const unsigned long long more =
-            EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = text, .at = at,
-                       .size = size, .classes = CLI_TEXT_DIGITS, .set = "") -
+            EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = at,
+                       .size = size, .classes = TEXT_DIGITS, .set = "") -
             at;
         at += more;
         exponent += more;
@@ -202,7 +202,7 @@ static int results_row(const CliDbRowCfg *args)
         memor.cpy(
             &(MemoriaCfg){.dst = column->type,
                           .src = column_type,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = column_type, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = column_type, .cap = POOL_BYTES}) + 1u});
         column->numeric = integer || real;
         reader->typed[at] = 1;
     }
@@ -224,19 +224,19 @@ int cli_db_results_begin(const CliDbLinkFailureDoneCtx *args)
     results->beyond = 0ULL;
     if (results->path[0] == '\0')
     {
-        char temporary[CLI_PATH_MAX_LEN];
+        char temporary[PATH_MAX_LEN];
         char name[64];
         VerbaLinea named = {name, sizeof(name), 0ULL};
         mmgr_line_put(&named, "orior-db-");
-        mmgr_line_decimal(&named, cli_process_own(), 1u);
+        mmgr_line_decimal(&named, process_own(), 1u);
         mmgr_line_ch(&named, '-');
         mmgr_line_decimal(&named, (unsigned long long)(embed_word)args->open % 100000ULL, 1u);
         mmgr_line_put(&named, ".jsonl");
         mmgr_line_finish(&named);
-        EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = temporary);
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = temporary, .relative = name, .joined = results->path);
+        EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = temporary);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = temporary, .relative = name, .joined = results->path);
     }
-    (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = results->path, .bytes = "",
+    (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = results->path, .bytes = "",
                      .size = 0ULL, .fresh = 1);
     CliDbResultsReader reader = {args->open, args->out, 0ULL, args->link->type == CLI_DB_LINK_LITE, {0}};
     mmgr_line_ch(args->out, '[');
@@ -250,7 +250,7 @@ int cli_db_results_begin(const CliDbLinkFailureDoneCtx *args)
         .dst = results->done,
         .src = results->has_done ? args->tag : "",
         .bytes =
-            cellul.len(&(CatenaFinitaCfg){.src = results->has_done ? args->tag : "", .cap = CLI_POOL_BYTES}) + 1u});
+            cellul.len(&(CatenaFinitaCfg){.src = results->has_done ? args->tag : "", .cap = POOL_BYTES}) + 1u});
     return read;
 }
 
@@ -283,10 +283,10 @@ void cli_db_results_lines(const CliDbContextCtx *args)
     CliDbResults *results = args->results;
     (void)EMBED_CALL(results_flush, DbResultsCtx, .results = results);
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = (args->start < args->end)
-                                           ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = results->path,
-                                                        .size_pointer = &size, .owner = g_cli_db_owner)
-                                           : NULL;
+    const unsigned char *const bytes =
+        (args->start < args->end) ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = results->path,
+                                               .size_pointer = &size, .owner = g_db_owner)
+                                  : NULL;
     if (bytes == NULL)
     {
         return;
@@ -297,20 +297,20 @@ void cli_db_results_lines(const CliDbContextCtx *args)
     for (unsigned long long at = results->marks[mark]; (at < size) && (row < args->end);)
     {
         const unsigned long long line_end =
-            EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = (const char *)bytes, .at = at, .size = size).stop;
+            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = (const char *)bytes, .at = at, .size = size).stop;
         if (row >= args->start)
         {
-            EMBED_CALL(args->each_callback, CliEachLineSizeCfg, .context = args->context,
+            EMBED_CALL(args->each_callback, EachLineSizeCfg, .context = args->context,
                        .line = (const char *)bytes + at, .size = line_end - at);
         }
         row += 1ULL;
         at = line_end + 1ULL;
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_db_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_db_owner);
 }
 
 // a buffered row's line written into the page after those before it
-static void results_show(const CliEachLineSizeCfg *args)
+static void results_show(const EachLineSizeCfg *args)
 {
     VerbaLinea *const out = (VerbaLinea *)args->context;
     mmgr_line_put(out, (out->out[out->at - 1u] == '[') ? "" : ",");
@@ -355,9 +355,9 @@ int cli_db_rows(const CliDbOutFailureOpenCfg *args)
     mmgr_line_put(args->out, ",\"done\":");
     if (results->has_done)
     {
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)results->done,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = results->done, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = results->done, .cap = POOL_BYTES}));
     }
     else
     {

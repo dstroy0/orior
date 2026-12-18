@@ -17,7 +17,7 @@
 #define COMPILE_DB_H
 #include "../../../../includes/compile_db/compile_db_calls.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCompileDbRootCfg CliCompileDbRootCfg;
@@ -36,9 +36,9 @@ typedef struct CliCompileDbCfg CliCompileDbCfg;
 // compilers it names, in order, each once. Also whether one of them is MSVC's cl
 typedef struct
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     int has_folder;
-    char compiler[CLI_COMPILERS][CLI_PATH_MAX_LEN];
+    char compiler[CLI_COMPILERS][PATH_MAX_LEN];
     unsigned int compilers;
     int msvc;
 } CliDatabase;
@@ -49,11 +49,11 @@ typedef struct
 typedef struct
 {
     char tool[16];
-    char build[CLI_PATH_MAX_LEN];
-    char target[CLI_NAME_MAX_LEN];
-    char config[CLI_NAME_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
-    char compiler[CLI_NAME_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char target[NAME_MAX_LEN];
+    char config[NAME_MAX_LEN];
+    char program[PATH_MAX_LEN];
+    char compiler[NAME_MAX_LEN];
 } CliProgram;
 
 // the database of the tree at `root` into `database`, gathered and written where the tree's builds changed since the
@@ -118,7 +118,7 @@ void cli_compile_db_defines_get(const CliCompileDbRootCfg *args);
 #define CLI_INCLUDE_FORCED 4u
 // what the code passes each include folder or file to: its whole path with `/` slashes, a text that stays valid while
 // `each` runs, and its type
-typedef void (*CliIncludeEach)(const CliEachPathTypeCfg *args);
+typedef void (*CliIncludeEach)(const EachPathTypeCfg *args);
 // each include folder and file of the file at `path`, from the top of the tree at `root`, from the tree's compilation
 // database, passed to `each`. The folders come in the order that a compiler searches them, and then the files included
 // before its first line. They are its own entry's. Else a file that no entry names takes those of the entry that shares
@@ -162,7 +162,7 @@ struct CliCompileDbRootDatabaseCfg
 struct CliCompileDbDatabaseCfg
 {
     const CliDatabase *database_read;
-    CliWords *words;
+    Words *words;
 };
 
 struct CliCompileDbCfg

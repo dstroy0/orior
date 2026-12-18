@@ -4,7 +4,7 @@
 // settings, and writes them again as the reader sets them (maven_settings.c, maven_set.c)
 #ifndef MAVEN_H
 #define MAVEN_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliMavenKeyCfg CliMavenKeyCfg;

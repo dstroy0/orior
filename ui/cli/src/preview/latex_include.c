@@ -82,7 +82,7 @@ EMBED_INLINE void include_put(const IncludeCtx *args)
     }
     *args->at += args->count;
     // a text that the preview sets out is far shorter than four gigabytes, and so is its count of lines
-    *args->lines += (unsigned int)EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = args->bytes,
+    *args->lines += (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = args->bytes,
                                              .size = args->count, .byte = '\n');
 }
 
@@ -105,7 +105,7 @@ static unsigned int include_argument(unsigned int from, unsigned int to, int bar
         range_out[1] = at;
         return at;
     }
-    const unsigned int end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+    const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                       .text = text, .at = at, .size = to, .set = " \t\n%{}\\");
     range_out[0] = at;
     range_out[1] = end;
@@ -158,13 +158,13 @@ static unsigned int include_command(unsigned int at, unsigned int to, IncludeCom
 static unsigned int include_list_next(unsigned int at, unsigned int to, unsigned int name_out[2])
 {
     const char *const text = g_cli_latex.text;
-    const unsigned int start = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+    const unsigned int start = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                         .text = text, .at = at, .size = to, .set = " \t\n");
-    const unsigned int comma = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+    const unsigned int comma = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                         .text = text, .at = start, .size = to, .set = ", \t\n");
     name_out[0] = start;
     name_out[1] = comma;
-    const unsigned int after = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+    const unsigned int after = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                         .text = text, .at = comma, .size = to, .set = ",");
     return (after < to) ? after + 1u : to;
 }
@@ -179,7 +179,7 @@ static IncludeFile include_lines_read(const char *table, const char *name, unsig
     {
         return (IncludeFile){NULL, 0u};
     }
-    char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_preview_owner);
+    char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
     unsigned long long got = 0ULL;
     if ((bytes == NULL) ||
         !latex_lines_read(&(LatexLinesCfg){.table = table,
@@ -190,7 +190,7 @@ static IncludeFile include_lines_read(const char *table, const char *name, unsig
                                            .bytes_out = &got}) ||
         (got != size))
     {
-        g_platform_guard->buf_release(bytes, g_cli_preview_owner);
+        g_platform_guard->buf_release(bytes, g_preview_owner);
         return (IncludeFile){NULL, 0u};
     }
     // the size is under the bound above, inside a word
@@ -219,11 +219,11 @@ static void include_file_read(const IncludeCtx *args)
 static void include_folder_read(const IncludeCtx *args, IncludeFile *file)
 {
     const unsigned int name_length = args->command->name[1] - args->command->name[0];
-    if ((args->folder == NULL) || (name_length + 6u >= CLI_PATH_MAX_LEN))
+    if ((args->folder == NULL) || (name_length + 6u >= PATH_MAX_LEN))
     {
         return;
     }
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     for (unsigned int ending = 0u; (ending < 2u) && (file->bytes == NULL); ending += 1u)
     {
         VerbaLinea line = {path, sizeof(path), 0ULL};
@@ -236,7 +236,7 @@ static void include_folder_read(const IncludeCtx *args, IncludeFile *file)
         {
             continue;
         }
-        char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_preview_owner);
+        char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
         unsigned long long got = 0ULL;
         if ((bytes != NULL) && platform_file_read(path, bytes, size + 1ULL, &got))
         {
@@ -245,7 +245,7 @@ static void include_folder_read(const IncludeCtx *args, IncludeFile *file)
         }
         else
         {
-            g_platform_guard->buf_release(bytes, g_cli_preview_owner);
+            g_platform_guard->buf_release(bytes, g_preview_owner);
         }
     }
 }
@@ -322,7 +322,7 @@ static void include_read(const IncludeCtx *args)
     {
         g_cli_latex.text = text;
         g_cli_latex.length = args->length;
-        at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
                                       .size = args->length, .set = "\\%");
         if (at >= args->length)
         {
@@ -330,7 +330,7 @@ static void include_read(const IncludeCtx *args)
         }
         if (text[at] == '%')
         {
-            at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                           .at = at, .size = args->length, .set = "\n");
             continue;
         }
@@ -417,11 +417,11 @@ static void include_join(const IncludeCtx *args)
     {
         g_cli_latex.text = text;
         g_cli_latex.length = args->length;
-        unsigned int next = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        unsigned int next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                      .text = text, .at = at, .size = args->length, .set = "\\%");
         if ((next < args->length) && (text[next] == '%'))
         {
-            next = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+            next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                             .at = next, .size = args->length, .set = "\n");
             EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
                        .bytes = text + at, .count = next - at);
@@ -502,10 +502,10 @@ static void include_files_released(void)
     while (s_file_count != 0u)
     {
         s_file_count -= 1u;
-        g_platform_guard->buf_release(s_files[s_file_count].bytes, g_cli_preview_owner);
+        g_platform_guard->buf_release(s_files[s_file_count].bytes, g_preview_owner);
         s_files[s_file_count] = (IncludeFile){NULL, 0u};
     }
-    g_platform_guard->buf_release(s_kernel.bytes, g_cli_preview_owner);
+    g_platform_guard->buf_release(s_kernel.bytes, g_preview_owner);
     s_kernel = (IncludeFile){NULL, 0u};
 }
 
@@ -558,7 +558,7 @@ char *latex_joined(const char *text, unsigned int length, const char *folder, un
     unsigned long long counted = 0ULL;
     include_whole_joined(text, length, NULL, &counted);
     char *const joined =
-        (counted < 0xfffffff0ULL) ? g_platform_guard->temporary_buf_alloc(counted + 1ULL, g_cli_preview_owner) : NULL;
+        (counted < 0xfffffff0ULL) ? g_platform_guard->temporary_buf_alloc(counted + 1ULL, g_preview_owner) : NULL;
     if (joined == NULL)
     {
         include_files_released();

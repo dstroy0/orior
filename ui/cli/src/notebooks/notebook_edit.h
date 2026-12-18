@@ -7,7 +7,7 @@
 // with the commands that its rows run
 #ifndef NOTEBOOK_EDIT_H
 #define NOTEBOOK_EDIT_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/editor/view.h"
 #include "embed_dispatch_layout.h"
 
@@ -65,7 +65,7 @@ struct CliNotebookEditFocusCfg
     unsigned int cell;
     unsigned long long line;
     unsigned long long column;
-    const CliViewInput *input;
+    const ViewInput *input;
     VerbaLinea *err_msg;
 };
 

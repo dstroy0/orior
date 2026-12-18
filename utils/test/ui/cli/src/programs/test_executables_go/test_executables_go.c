@@ -10,15 +10,15 @@
 #include "includes/executables/executables_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliNames s_names;
+static Names s_names;
 
 // a file of the tree `dir` written at `path`, its folder made
 static void file_written(const char *dir, const char *path, const char *text)
 {
-    char file[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = path, .joined = file);
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = file, .out = folder))
+    char file[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = path, .joined = file);
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = file, .out = folder))
     {
         (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     }
@@ -58,8 +58,8 @@ void tearDown(void)
 void test_go_lists_its_main_packages_by_folder(void)
 {
     static const char s_module[] = "module example.com/top/thing\n\ngo 1.22\n";
-    char dir[CLI_PATH_MAX_LEN];
-    char manifest[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char manifest[PATH_MAX_LEN];
     cli_unity_folder("executables_go", dir);
     file_written(dir, "go.mod", s_module);
     file_written(dir, "main.go", "// Command thing.\n//go:build linux || windows\n\npackage main\n");
@@ -68,8 +68,8 @@ void test_go_lists_its_main_packages_by_folder(void)
     file_written(dir, "lib/lib.go", "package lib\n");
     file_written(dir, "inner/go.mod", "module example.com/inner\n");
     file_written(dir, "inner/main.go", "package main\n");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "go.mod", .joined = manifest);
-    EMBED_CALL(cli_executables_text_module_internal.go_mains, CliExecutablesTextModuleCtx, .module_text = manifest,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "go.mod", .joined = manifest);
+    EMBED_CALL(executables_text_module_internal.go_mains, ExecutablesTextModuleCtx, .module_text = manifest,
                .text = s_module, .mains = &s_names);
     assert_names(1, "serve=./cmd/serve|thing=.");
 }

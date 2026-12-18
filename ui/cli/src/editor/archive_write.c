@@ -5,7 +5,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "archive_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -41,7 +41,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
     CliLevels *const levels = args->levels;
     if (type == CLI_ARCHIVE_QRY)
     {
-        cli_message_put(&(CliMessageCfg){.id = "archive-write.run-s-record-what",
+        command_line_message_put(&(MessageCfg){.id = "archive-write.run-s-record-what",
                                          .out = err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
@@ -50,14 +50,14 @@ static int cli_replace(const ArchiveWriteCtx *args)
     }
     if (args->depth >= CLI_ARCHIVE_DEPTH)
     {
-        cli_message_put(&(CliMessageCfg){.id = "archive-write.too-deep-archives-impero",
+        command_line_message_put(&(MessageCfg){.id = "archive-write.too-deep-archives-impero",
                                          .out = err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
                                          .count = 1u});
         return 0;
     }
-    char inner[CLI_NAME_MAX_LEN];
+    char inner[NAME_MAX_LEN];
     unsigned long long unpacked = 0ULL;
     EMBED_CALL(cli_archive_name_out_internal.gz_inner, CliArchiveNameOutCtx, .name = name, .out_capacity = inner);
     if (!EMBED_CALL(cli_archive_bytes_size_err_msg_internal.members_get, CliArchiveBytesSizeErrMsgCtx, .bytes = bytes,
@@ -69,7 +69,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
     }
     for (unsigned int cut = parts->count; cut > from; cut -= 1u)
     {
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         EMBED_CALL(cli_archive_out_internal.join, CliArchiveOutCtx, .parts_read = parts, .from = from, .to = cut,
                    .out_capacity = path);
         const CliMember *const member = EMBED_CALL(cli_archive_internal.file_by_name, CliArchiveCtx,
@@ -85,7 +85,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
             const unsigned int nested = EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = path);
             if (nested == CLI_ARCHIVE_NONE)
             {
-                cli_message_put(&(CliMessageCfg){.id = "archive-write.file-contains-nothing",
+                command_line_message_put(&(MessageCfg){.id = "archive-write.file-contains-nothing",
                                                  .out = err_msg,
                                                  .names = (const char *const[]){"path"},
                                                  .values = (const char *const[]){path},
@@ -94,7 +94,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
             }
             if (args->depth >= (CLI_ARCHIVE_DEPTH - 1u))
             {
-                cli_message_put(&(CliMessageCfg){.id = "archive-write.too-deep-archives-impero-2",
+                command_line_message_put(&(MessageCfg){.id = "archive-write.too-deep-archives-impero-2",
                                                  .out = err_msg,
                                                  .names = (const char *const[]){"path"},
                                                  .values = (const char *const[]){path},
@@ -123,7 +123,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
                         .buffer_pointer = written,
                         .need = EMBED_CALL(cli_archive_bytes_size_at_internal.grow, CliArchiveBytesSizeAtCtx,
                                            .size = whole + changed_size),
-                        .what = cli_message("archive-write.archive"), .err_msg = err_msg))
+                        .what = command_line_message("archive-write.archive"), .err_msg = err_msg))
         {
             return 0;
         }
@@ -147,7 +147,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
                          .buffer_pointer = &levels->tar,
                          .need = EMBED_CALL(cli_archive_bytes_size_at_internal.grow, CliArchiveBytesSizeAtCtx,
                                             .size = unpacked + changed_size),
-                         .what = cli_message("archive-write.tar"), .err_msg = err_msg) ||
+                         .what = command_line_message("archive-write.tar"), .err_msg = err_msg) ||
              !EMBED_CALL(cli_archive_bytes_size_internal.tar_with, CliArchiveBytesSizeCtx,
                          .bytes = levels->unpacked[args->depth].bytes, .size = unpacked, .target = member,
                          .data = changed, .data_size = changed_size, .out = levels->tar.bytes,
@@ -162,7 +162,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
                                  .out = written->bytes, .capacity = written->capacity);
         if (*size == 0ULL)
         {
-            cli_message_put(&(CliMessageCfg){.id = "archive.larger-than-impero-supports",
+            command_line_message_put(&(MessageCfg){.id = "archive.larger-than-impero-supports",
                                              .out = err_msg,
                                              .names = (const char *const[]){"name"},
                                              .values = (const char *const[]){name},
@@ -171,10 +171,10 @@ static int cli_replace(const ArchiveWriteCtx *args)
         }
         return 1;
     }
-    char required[CLI_PATH_MAX_LEN];
+    char required[PATH_MAX_LEN];
     EMBED_CALL(cli_archive_out_internal.join, CliArchiveOutCtx, .parts_read = parts, .from = from, .to = parts->count,
                .out_capacity = required);
-    cli_message_put(&(CliMessageCfg){.id = "archive-path.contains-no",
+    command_line_message_put(&(MessageCfg){.id = "archive-path.contains-no",
                                      .out = err_msg,
                                      .names = (const char *const[]){"name", "required"},
                                      .values = (const char *const[]){name, required},
@@ -185,7 +185,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
 int cli_archive_write(const CliArchiveSizeDataCfg *args)
 {
     CliDescent descent;
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     CliLevels *const levels = cli_archive_levels_taken(args->err_msg);
     if (levels == NULL)
     {
@@ -204,12 +204,12 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
                           .type = descent.type, .name = descent.name, .parts = parts, .from = 0u, .data = args->data,
                           .data_size = args->size, .size = &written, .err_msg = args->err_msg, .levels = levels,
                           .page = descent.page);
-    g_platform_guard->buf_release((void *)(embed_word)descent.bytes, g_cli_editor_owner);
+    g_platform_guard->buf_release((void *)(embed_word)descent.bytes, g_editor_owner);
     // the archive written beside the old one as `.<name>.saving`, then put in its place
-    char adjacent[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    char adjacent[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     VerbaLinea line = {adjacent, sizeof(adjacent), 0ULL};
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = file, .out = folder))
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = file, .out = folder))
     {
         mmgr_line_put(&line, folder);
         mmgr_line_ch(&line, '/');
@@ -221,7 +221,7 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
                  !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = adjacent,
                              .bytes = levels->written[0].bytes, .size = written)))
     {
-        cli_message_put(&(CliMessageCfg){.id = "archive-write.cannot-write",
+        command_line_message_put(&(MessageCfg){.id = "archive-write.cannot-write",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"adjacent"},
                                          .values = (const char *const[]){adjacent},
@@ -231,7 +231,7 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
     if (done && !EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = adjacent, .to = file))
     {
         EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = adjacent);
-        cli_message_put(&(CliMessageCfg){.id = "archive-write.cannot-replace",
+        command_line_message_put(&(MessageCfg){.id = "archive-write.cannot-replace",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){file},

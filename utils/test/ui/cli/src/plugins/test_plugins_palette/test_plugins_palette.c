@@ -28,7 +28,7 @@ void tearDown(void)
 }
 
 // a color of a palette written `name=value` on a line of the line `context`
-static void color_listed(const CliPluginColorCfg *args)
+static void color_listed(const PluginColorCfg *args)
 {
     VerbaLinea *const line = args->context;
     mmgr_line_put(line, args->name);
@@ -38,7 +38,7 @@ static void color_listed(const CliPluginColorCfg *args)
 }
 
 // the id of a plugin with a palette written on a line of the line `context`
-static void palette_id_listed(const CliPluginIdCfg *args)
+static void palette_id_listed(const PluginIdCfg *args)
 {
     VerbaLinea *const line = args->context;
     mmgr_line_put(line, args->id);
@@ -48,31 +48,31 @@ static void palette_id_listed(const CliPluginIdCfg *args)
 void test_every_plugin_with_a_palette_is_listed_and_the_c_palette_names_its_keyword_color(void)
 {
     VerbaLinea ids = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(cli_plugins_each_id.palettes_each, CliPluginsEachIdCfg, .each = palette_id_listed, .context = &ids);
+    EMBED_CALL(plugins_each_id.palettes_each, PluginsEachIdCfg, .each = palette_id_listed, .context = &ids);
     (void)mmgr_line_finish(&ids);
     CLI_TEST_ASSERT_CONTAINS("c\n", s_out);
     CLI_TEST_ASSERT_CONTAINS("python\n", s_out);
     VerbaLinea colors = {s_out, sizeof(s_out), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg, .id = "c", .each = color_listed,
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = "c", .each = color_listed,
                                 .context = &colors));
     (void)mmgr_line_finish(&colors);
     CLI_TEST_ASSERT_CONTAINS("keyword=#a48cffff\n", s_out);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg, .id = "no-such-plugin",
+    TEST_ASSERT_FALSE(EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = "no-such-plugin",
                                  .each = color_listed, .context = &colors));
 }
 
 void test_a_palette_color_set_is_written_into_the_readers_copy_of_the_plugin(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("plugins_palette_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_name_value.palette_set, CliPluginsIdNameValueCfg, .id = "c",
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_name_value.palette_set, PluginsIdNameValueCfg, .id = "c",
                                 .name = "keyword", .value = "#11223344"));
     VerbaLinea colors = {s_out, sizeof(s_out), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg, .id = "c", .each = color_listed,
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = "c", .each = color_listed,
                                 .context = &colors));
     (void)mmgr_line_finish(&colors);
     CLI_TEST_ASSERT_CONTAINS("keyword=#11223344\n", s_out);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_id_name_value.palette_set, CliPluginsIdNameValueCfg,
+    TEST_ASSERT_FALSE(EMBED_CALL(plugins_id_name_value.palette_set, PluginsIdNameValueCfg,
                                  .id = "no-such-plugin", .name = "keyword", .value = "#11223344"));
 }

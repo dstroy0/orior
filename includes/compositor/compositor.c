@@ -12,20 +12,20 @@
 #define COMPOSITOR_ALIGN 64ULL
 #define COMPOSITOR_ALIGNED(bytes_) ((((embed_u64)(bytes_)) + COMPOSITOR_ALIGN - 1ULL) & ~(COMPOSITOR_ALIGN - 1ULL))
 // the pixels of a tile
-#define COMPOSITOR_TILE_PIXELS (GUI_COMPOSITOR_TILE * GUI_COMPOSITOR_TILE)
+#define COMPOSITOR_TILE_PIXELS (COMPOSITOR_TILE * COMPOSITOR_TILE)
 
 typedef struct
 {
-    GuiCompositor *compositor;
-    GuiCompositorSurface *surface;
-    const GuiCompositorSurface *surface_read;
-    GuiCompositorLayer *layer;
-    const GuiCompositorLimitsCfg *limits;
-    const GuiCompositorCommand *command;
-    const GuiCompositorCommand *other;
-    GuiCompositorCommand *range;
+    Compositor *compositor;
+    CompositorSurface *surface;
+    const CompositorSurface *surface_read;
+    CompositorLayer *layer;
+    const CompositorLimitsCfg *limits;
+    const CompositorCommand *command;
+    const CompositorCommand *other;
+    CompositorCommand *range;
     embed_u64 *bits;
-    const GuiCompositorGlyph *glyphs;
+    const CompositorGlyph *glyphs;
     embed_u32 *target;
     embed_u32 stride;
     embed_u32 color;
@@ -35,14 +35,14 @@ typedef struct
     embed_i32 top;
     embed_i32 right;
     embed_i32 bottom;
-    GuiCompositorRect rect;
+    CompositorRect rect;
 } CompositorCtx;
 
 // the cells of a surface's grid at the widest and tallest the limits allow, and the words of one set of its bits
 EMBED_INLINE embed_u32 compositor_cells_max(const CompositorCtx *args)
 {
-    const embed_u32 columns = (args->limits->width_max + GUI_COMPOSITOR_TILE - 1u) >> GUI_COMPOSITOR_TILE_SHIFT;
-    const embed_u32 rows = (args->limits->height_max + GUI_COMPOSITOR_TILE - 1u) >> GUI_COMPOSITOR_TILE_SHIFT;
+    const embed_u32 columns = (args->limits->width_max + COMPOSITOR_TILE - 1u) >> COMPOSITOR_TILE_SHIFT;
+    const embed_u32 rows = (args->limits->height_max + COMPOSITOR_TILE - 1u) >> COMPOSITOR_TILE_SHIFT;
     return columns * rows;
 }
 
@@ -52,40 +52,40 @@ EMBED_INLINE embed_u64 compositor_surface_bytes(const CompositorCtx *args)
 {
     const embed_u64 cells = EMBED_CALL(compositor_cells_max, CompositorCtx, .limits = args->limits);
     const embed_u64 words = (cells + 63ULL) >> 6u;
-    return COMPOSITOR_ALIGNED(words * (GUI_COMPOSITOR_LAYERS + 1ULL) * sizeof(embed_u64)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->ring_max * sizeof(GuiCompositorRect)) +
-           COMPOSITOR_ALIGNED(cells * GUI_COMPOSITOR_LAYERS * sizeof(embed_u16)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->commands_max * GUI_COMPOSITOR_LAYERS * 2ULL *
-                              sizeof(GuiCompositorCommand)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->items_max * GUI_COMPOSITOR_LAYERS * 2ULL *
-                              sizeof(GuiCompositorGlyph));
+    return COMPOSITOR_ALIGNED(words * (COMPOSITOR_LAYERS + 1ULL) * sizeof(embed_u64)) +
+           COMPOSITOR_ALIGNED((embed_u64)args->limits->ring_max * sizeof(CompositorRect)) +
+           COMPOSITOR_ALIGNED(cells * COMPOSITOR_LAYERS * sizeof(embed_u16)) +
+           COMPOSITOR_ALIGNED((embed_u64)args->limits->commands_max * COMPOSITOR_LAYERS * 2ULL *
+                              sizeof(CompositorCommand)) +
+           COMPOSITOR_ALIGNED((embed_u64)args->limits->items_max * COMPOSITOR_LAYERS * 2ULL *
+                              sizeof(CompositorGlyph));
 }
 
-embed_u64 gui_compositor_bytes(const GuiCompositorLimitsCfg *args)
+embed_u64 compositor_bytes(const CompositorLimitsCfg *args)
 {
-    const embed_u64 atlas = gui_compositor_atlas_bytes(args);
+    const embed_u64 atlas = compositor_atlas_bytes(args);
     if ((args->width_max == 0u) || (args->height_max == 0u) || (args->commands_max == 0u) || (args->ring_max == 0u) ||
-        (args->tiles_max == 0u) || (args->tiles_max >= GUI_COMPOSITOR_NONE) || (atlas == 0ULL))
+        (args->tiles_max == 0u) || (args->tiles_max >= COMPOSITOR_NONE) || (atlas == 0ULL))
     {
         return 0ULL;
     }
     return COMPOSITOR_ALIGN +
            COMPOSITOR_ALIGNED((embed_u64)args->tiles_max * COMPOSITOR_TILE_PIXELS * sizeof(embed_u32)) +
            COMPOSITOR_ALIGNED((embed_u64)args->tiles_max * sizeof(embed_u16)) + atlas +
-           (GUI_COMPOSITOR_SURFACES * EMBED_CALL(compositor_surface_bytes, CompositorCtx, .limits = args));
+           (COMPOSITOR_SURFACES * EMBED_CALL(compositor_surface_bytes, CompositorCtx, .limits = args));
 }
 
-int gui_compositor_init(const GuiCompositorInitCfg *args)
+int compositor_init(const CompositorInitCfg *args)
 {
-    GuiCompositor *const compositor = args->compositor;
-    const embed_u64 needed = gui_compositor_bytes(&args->limits);
+    Compositor *const compositor = args->compositor;
+    const embed_u64 needed = compositor_bytes(&args->limits);
     if ((needed == 0ULL) || (args->block == NULL) || (args->bytes < needed))
     {
         return 0;
     }
     __builtin_memset(compositor, 0, sizeof(*compositor));
     compositor->limits = args->limits;
-    const GuiCompositorLimitsCfg *const limits = &compositor->limits;
+    const CompositorLimitsCfg *const limits = &compositor->limits;
     // the block's first byte on a cache line: the block is the caller's, its address a plain number here
     unsigned char *place = (unsigned char *)(void *)(((embed_word)args->block + COMPOSITOR_ALIGN - 1ULL) &
                                                      ~(embed_word)(COMPOSITOR_ALIGN - 1ULL));
@@ -95,30 +95,30 @@ int gui_compositor_init(const GuiCompositorInitCfg *args)
     place += COMPOSITOR_ALIGNED((embed_u64)limits->tiles_max * sizeof(embed_u16));
     for (embed_u32 at = 0u; at < limits->tiles_max; at += 1u)
     {
-        // a tile's number is below GUI_COMPOSITOR_NONE, which the limits keep inside 16 bits
+        // a tile's number is below COMPOSITOR_NONE, which the limits keep inside 16 bits
         compositor->free_tiles[at] = (embed_u16)(limits->tiles_max - 1u - at);
     }
     compositor->free_count = limits->tiles_max;
-    place = gui_compositor_atlas_place(compositor, place);
+    place = compositor_atlas_place(compositor, place);
     const embed_u32 cells = EMBED_CALL(compositor_cells_max, CompositorCtx, .limits = limits);
     const embed_u32 words = (cells + 63u) >> 6u;
-    for (embed_u32 at = 0u; at < GUI_COMPOSITOR_SURFACES; at += 1u)
+    for (embed_u32 at = 0u; at < COMPOSITOR_SURFACES; at += 1u)
     {
-        GuiCompositorSurface *const surface = &compositor->surface[at];
+        CompositorSurface *const surface = &compositor->surface[at];
         embed_u64 *const bits = (embed_u64 *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)words * (GUI_COMPOSITOR_LAYERS + 1ULL) * sizeof(embed_u64));
+        place += COMPOSITOR_ALIGNED((embed_u64)words * (COMPOSITOR_LAYERS + 1ULL) * sizeof(embed_u64));
         surface->dirty = bits;
-        surface->ring = (GuiCompositorRect *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)limits->ring_max * sizeof(GuiCompositorRect));
+        surface->ring = (CompositorRect *)(void *)place;
+        place += COMPOSITOR_ALIGNED((embed_u64)limits->ring_max * sizeof(CompositorRect));
         embed_u16 *const slots = (embed_u16 *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)cells * GUI_COMPOSITOR_LAYERS * sizeof(embed_u16));
-        GuiCompositorCommand *const commands = (GuiCompositorCommand *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)limits->commands_max * GUI_COMPOSITOR_LAYERS * 2ULL *
-                                    sizeof(GuiCompositorCommand));
-        GuiCompositorGlyph *const glyphs = (GuiCompositorGlyph *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)limits->items_max * GUI_COMPOSITOR_LAYERS * 2ULL *
-                                    sizeof(GuiCompositorGlyph));
-        for (embed_u32 layer = 0u; layer < GUI_COMPOSITOR_LAYERS; layer += 1u)
+        place += COMPOSITOR_ALIGNED((embed_u64)cells * COMPOSITOR_LAYERS * sizeof(embed_u16));
+        CompositorCommand *const commands = (CompositorCommand *)(void *)place;
+        place += COMPOSITOR_ALIGNED((embed_u64)limits->commands_max * COMPOSITOR_LAYERS * 2ULL *
+                                    sizeof(CompositorCommand));
+        CompositorGlyph *const glyphs = (CompositorGlyph *)(void *)place;
+        place += COMPOSITOR_ALIGNED((embed_u64)limits->items_max * COMPOSITOR_LAYERS * 2ULL *
+                                    sizeof(CompositorGlyph));
+        for (embed_u32 layer = 0u; layer < COMPOSITOR_LAYERS; layer += 1u)
         {
             surface->layer[layer].dirty = bits + ((embed_u64)words * (layer + 1u));
             surface->layer[layer].slots = slots + ((embed_u64)cells * layer);
@@ -131,13 +131,13 @@ int gui_compositor_init(const GuiCompositorInitCfg *args)
     return 1;
 }
 
-int gui_compositor_image(const GuiCompositorImageCfg *args)
+int compositor_image(const CompositorImageCfg *args)
 {
-    if (args->image >= GUI_COMPOSITOR_IMAGES)
+    if (args->image >= COMPOSITOR_IMAGES)
     {
         return 0;
     }
-    GuiCompositorImage *const image = &args->compositor->image[args->image];
+    CompositorImage *const image = &args->compositor->image[args->image];
     image->pixels = args->pixels;
     image->width = (args->pixels != NULL) ? args->width : 0u;
     image->height = (args->pixels != NULL) ? args->height : 0u;
@@ -153,7 +153,7 @@ EMBED_INLINE void compositor_bit_set(const CompositorCtx *args)
 // every tile of the command's range set in `bits`
 EMBED_INLINE void compositor_command_mark(const CompositorCtx *args)
 {
-    const GuiCompositorCommand *const command = args->command;
+    const CompositorCommand *const command = args->command;
     for (embed_u32 row = command->tile_top; row <= command->tile_bottom; row += 1u)
     {
         for (embed_u32 column = command->tile_left; column <= command->tile_right; column += 1u)
@@ -168,7 +168,7 @@ EMBED_INLINE void compositor_command_mark(const CompositorCtx *args)
 // them to the surface and puts them in the command. The result is 1, or 0 where none of them is on the surface
 EMBED_INLINE int compositor_range(const CompositorCtx *args)
 {
-    const GuiCompositorSurface *const surface = args->surface_read;
+    const CompositorSurface *const surface = args->surface_read;
     // a surface's sides are below the limits, far inside an int
     if ((args->right < 0) || (args->bottom < 0) || (args->left >= (embed_i32)surface->width) ||
         (args->top >= (embed_i32)surface->height) || (args->right < args->left) || (args->bottom < args->top))
@@ -180,19 +180,19 @@ EMBED_INLINE int compositor_range(const CompositorCtx *args)
     const embed_i32 right = (args->right >= (embed_i32)surface->width) ? ((embed_i32)surface->width - 1) : args->right;
     const embed_i32 bottom =
         (args->bottom >= (embed_i32)surface->height) ? ((embed_i32)surface->height - 1) : args->bottom;
-    GuiCompositorCommand *const command = args->range;
+    CompositorCommand *const command = args->range;
     // the code cut the pixels to the surface. They are not negative, and the number of a tile fits 16 bits
-    command->tile_left = (embed_u16)((embed_u32)left >> GUI_COMPOSITOR_TILE_SHIFT);
-    command->tile_top = (embed_u16)((embed_u32)top >> GUI_COMPOSITOR_TILE_SHIFT);
-    command->tile_right = (embed_u16)((embed_u32)right >> GUI_COMPOSITOR_TILE_SHIFT);
-    command->tile_bottom = (embed_u16)((embed_u32)bottom >> GUI_COMPOSITOR_TILE_SHIFT);
+    command->tile_left = (embed_u16)((embed_u32)left >> COMPOSITOR_TILE_SHIFT);
+    command->tile_top = (embed_u16)((embed_u32)top >> COMPOSITOR_TILE_SHIFT);
+    command->tile_right = (embed_u16)((embed_u32)right >> COMPOSITOR_TILE_SHIFT);
+    command->tile_bottom = (embed_u16)((embed_u32)bottom >> COMPOSITOR_TILE_SHIFT);
     return 1;
 }
 
 // the layer `layer` of `surface`, NULL where either is past its table or the surface is not open
-static GuiCompositorLayer *compositor_layer(GuiCompositor *compositor, embed_u32 surface, embed_u32 layer)
+static CompositorLayer *compositor_layer(Compositor *compositor, embed_u32 surface, embed_u32 layer)
 {
-    if ((surface >= GUI_COMPOSITOR_SURFACES) || (layer >= GUI_COMPOSITOR_LAYERS) || !compositor->surface[surface].open)
+    if ((surface >= COMPOSITOR_SURFACES) || (layer >= COMPOSITOR_LAYERS) || !compositor->surface[surface].open)
     {
         return NULL;
     }
@@ -202,10 +202,10 @@ static GuiCompositorLayer *compositor_layer(GuiCompositor *compositor, embed_u32
 // The command, put last on the recorded list of the layer, with its tiles found from its place and size in 16.16. The
 // result is 1, or 0 where the layer does not record or its list is full. A command off the surface records nothing
 // and is 1
-static int compositor_record(GuiCompositor *compositor, embed_u32 surface_index, embed_u32 layer_index,
-                             const GuiCompositorCommand *command)
+static int compositor_record(Compositor *compositor, embed_u32 surface_index, embed_u32 layer_index,
+                             const CompositorCommand *command)
 {
-    GuiCompositorLayer *const layer = compositor_layer(compositor, surface_index, layer_index);
+    CompositorLayer *const layer = compositor_layer(compositor, surface_index, layer_index);
     if ((layer == NULL) || !layer->recording || (layer->recorded_count >= compositor->limits.commands_max))
     {
         return 0;
@@ -214,13 +214,13 @@ static int compositor_record(GuiCompositor *compositor, embed_u32 surface_index,
     {
         return 1;
     }
-    GuiCompositorCommand *const put = &layer->recorded[layer->recorded_count];
+    CompositorCommand *const put = &layer->recorded[layer->recorded_count];
     *put = *command;
     const int on =
         EMBED_CALL(compositor_range, CompositorCtx, .surface_read = &compositor->surface[surface_index], .range = put,
-                   .left = GUI_COMPOSITOR_PIXEL(command->x), .top = GUI_COMPOSITOR_PIXEL(command->y),
-                   .right = GUI_COMPOSITOR_PIXEL(command->x + command->width - 1),
-                   .bottom = GUI_COMPOSITOR_PIXEL(command->y + command->height - 1));
+                   .left = COMPOSITOR_PIXEL(command->x), .top = COMPOSITOR_PIXEL(command->y),
+                   .right = COMPOSITOR_PIXEL(command->x + command->width - 1),
+                   .bottom = COMPOSITOR_PIXEL(command->y + command->height - 1));
     layer->recorded_count += on ? 1u : 0u;
     return 1;
 }
@@ -229,29 +229,29 @@ static int compositor_record(GuiCompositor *compositor, embed_u32 surface_index,
 EMBED_INLINE void compositor_slot_free(const CompositorCtx *args)
 {
     embed_u16 *const slot = &args->layer->slots[args->cell];
-    if (*slot != GUI_COMPOSITOR_NONE)
+    if (*slot != COMPOSITOR_NONE)
     {
         args->compositor->free_tiles[args->compositor->free_count] = *slot;
         args->compositor->free_count += 1u;
-        *slot = GUI_COMPOSITOR_NONE;
+        *slot = COMPOSITOR_NONE;
     }
 }
 
-int gui_compositor_surface_open(const GuiCompositorSurfaceCfg *args)
+int compositor_surface_open(const CompositorSurfaceCfg *args)
 {
-    GuiCompositor *const compositor = args->compositor;
-    if ((args->surface >= GUI_COMPOSITOR_SURFACES) || (args->width == 0u) || (args->height == 0u) ||
+    Compositor *const compositor = args->compositor;
+    if ((args->surface >= COMPOSITOR_SURFACES) || (args->width == 0u) || (args->height == 0u) ||
         (args->width > compositor->limits.width_max) || (args->height > compositor->limits.height_max))
     {
         return 0;
     }
-    gui_compositor_surface_shut(args);
-    GuiCompositorSurface *const surface = &compositor->surface[args->surface];
+    compositor_surface_shut(args);
+    CompositorSurface *const surface = &compositor->surface[args->surface];
     surface->open = 1;
     surface->width = args->width;
     surface->height = args->height;
-    surface->columns = (args->width + GUI_COMPOSITOR_TILE - 1u) >> GUI_COMPOSITOR_TILE_SHIFT;
-    surface->rows = (args->height + GUI_COMPOSITOR_TILE - 1u) >> GUI_COMPOSITOR_TILE_SHIFT;
+    surface->columns = (args->width + COMPOSITOR_TILE - 1u) >> COMPOSITOR_TILE_SHIFT;
+    surface->rows = (args->height + COMPOSITOR_TILE - 1u) >> COMPOSITOR_TILE_SHIFT;
     surface->clear = args->clear;
     surface->retained = args->retained;
     surface->ring_count = 0u;
@@ -264,9 +264,9 @@ int gui_compositor_surface_open(const GuiCompositorSurfaceCfg *args)
     {
         EMBED_CALL(compositor_bit_set, CompositorCtx, .bits = surface->dirty, .cell = cell);
     }
-    for (embed_u32 at = 0u; at < GUI_COMPOSITOR_LAYERS; at += 1u)
+    for (embed_u32 at = 0u; at < COMPOSITOR_LAYERS; at += 1u)
     {
-        GuiCompositorLayer *const layer = &surface->layer[at];
+        CompositorLayer *const layer = &surface->layer[at];
         layer->shown_count = 0u;
         layer->recorded_count = 0u;
         layer->glyphs_shown_count = 0u;
@@ -275,24 +275,24 @@ int gui_compositor_surface_open(const GuiCompositorSurfaceCfg *args)
         __builtin_memset(layer->dirty, 0, (embed_u64)surface->words * sizeof(embed_u64));
         for (embed_u32 cell = 0u; cell < cells; cell += 1u)
         {
-            layer->slots[cell] = GUI_COMPOSITOR_NONE;
+            layer->slots[cell] = COMPOSITOR_NONE;
         }
     }
     return 1;
 }
 
-void gui_compositor_surface_shut(const GuiCompositorSurfaceCfg *args)
+void compositor_surface_shut(const CompositorSurfaceCfg *args)
 {
-    if (args->surface >= GUI_COMPOSITOR_SURFACES)
+    if (args->surface >= COMPOSITOR_SURFACES)
     {
         return;
     }
-    GuiCompositorSurface *const surface = &args->compositor->surface[args->surface];
+    CompositorSurface *const surface = &args->compositor->surface[args->surface];
     if (!surface->open)
     {
         return;
     }
-    for (embed_u32 at = 0u; at < GUI_COMPOSITOR_LAYERS; at += 1u)
+    for (embed_u32 at = 0u; at < COMPOSITOR_LAYERS; at += 1u)
     {
         for (embed_u32 cell = 0u; cell < (surface->columns * surface->rows); cell += 1u)
         {
@@ -303,9 +303,9 @@ void gui_compositor_surface_shut(const GuiCompositorSurfaceCfg *args)
     surface->open = 0;
 }
 
-void gui_compositor_record_begin(const GuiCompositorLayerCfg *args)
+void compositor_record_begin(const CompositorLayerCfg *args)
 {
-    GuiCompositorLayer *const layer = compositor_layer(args->compositor, args->surface, args->layer);
+    CompositorLayer *const layer = compositor_layer(args->compositor, args->surface, args->layer);
     if (layer != NULL)
     {
         layer->recording = 1;
@@ -317,8 +317,8 @@ void gui_compositor_record_begin(const GuiCompositorLayerCfg *args)
 // whether two commands draw the same: every field the same, the tiles they cover with them
 EMBED_INLINE int compositor_same(const CompositorCtx *args)
 {
-    const GuiCompositorCommand *const one = args->command;
-    const GuiCompositorCommand *const other = args->other;
+    const CompositorCommand *const one = args->command;
+    const CompositorCommand *const other = args->other;
     return (one->type == other->type) && (one->color == other->color) && (one->x == other->x) && (one->y == other->y) &&
            (one->width == other->width) && (one->height == other->height) && (one->image == other->image) &&
            (one->count == other->count) && (one->digest == other->digest) && (one->tile_left == other->tile_left) &&
@@ -344,14 +344,14 @@ static embed_u32 compositor_bits_count(const embed_u64 *bits, embed_u32 words)
     return count;
 }
 
-embed_u32 gui_compositor_record_end(const GuiCompositorLayerCfg *args)
+embed_u32 compositor_record_end(const CompositorLayerCfg *args)
 {
-    GuiCompositorLayer *const layer = compositor_layer(args->compositor, args->surface, args->layer);
+    CompositorLayer *const layer = compositor_layer(args->compositor, args->surface, args->layer);
     if ((layer == NULL) || !layer->recording)
     {
         return 0u;
     }
-    const GuiCompositorSurface *const surface = &args->compositor->surface[args->surface];
+    const CompositorSurface *const surface = &args->compositor->surface[args->surface];
     const embed_u32 before = compositor_bits_count(layer->dirty, surface->words);
     // The commands that the two lists share at their starts and at their ends draw the same, and mark nothing. A
     // command put in or taken out then marks only itself, and not each command after it. A dirty tile draws each of its
@@ -378,8 +378,8 @@ embed_u32 gui_compositor_record_end(const GuiCompositorLayerCfg *args)
     const embed_u32 most = (recorded_middle > shown_middle) ? recorded_middle : shown_middle;
     for (embed_u32 at = 0u; at < most; at += 1u)
     {
-        const GuiCompositorCommand *const recorded = (at < recorded_middle) ? &layer->recorded[head + at] : NULL;
-        const GuiCompositorCommand *const shown = (at < shown_middle) ? &layer->shown[head + at] : NULL;
+        const CompositorCommand *const recorded = (at < recorded_middle) ? &layer->recorded[head + at] : NULL;
+        const CompositorCommand *const shown = (at < shown_middle) ? &layer->shown[head + at] : NULL;
         if (paired && EMBED_CALL(compositor_same, CompositorCtx, .command = recorded, .other = shown))
         {
             continue;
@@ -395,12 +395,12 @@ embed_u32 gui_compositor_record_end(const GuiCompositorLayerCfg *args)
                        .command = shown);
         }
     }
-    GuiCompositorCommand *const swapped = layer->shown;
+    CompositorCommand *const swapped = layer->shown;
     layer->shown = layer->recorded;
     layer->recorded = swapped;
     layer->shown_count = layer->recorded_count;
     layer->recorded_count = 0u;
-    GuiCompositorGlyph *const glyphs_swapped = layer->glyphs_shown;
+    CompositorGlyph *const glyphs_swapped = layer->glyphs_shown;
     layer->glyphs_shown = layer->glyphs_recorded;
     layer->glyphs_recorded = glyphs_swapped;
     layer->glyphs_shown_count = layer->glyphs_recorded_count;
@@ -409,9 +409,9 @@ embed_u32 gui_compositor_record_end(const GuiCompositorLayerCfg *args)
     return compositor_bits_count(layer->dirty, surface->words) - before;
 }
 
-int gui_compositor_fill(const GuiCompositorFillCfg *args)
+int compositor_fill(const CompositorFillCfg *args)
 {
-    const GuiCompositorCommand command = {.type = GUI_COMPOSITOR_FILL,
+    const CompositorCommand command = {.type = COMPOSITOR_FILL,
                                           .color = args->color,
                                           .x = args->x,
                                           .y = args->y,
@@ -420,39 +420,39 @@ int gui_compositor_fill(const GuiCompositorFillCfg *args)
     return compositor_record(args->compositor, args->surface, args->layer, &command);
 }
 
-int gui_compositor_put(const GuiCompositorPutCfg *args)
+int compositor_put(const CompositorPutCfg *args)
 {
-    if ((args->image >= GUI_COMPOSITOR_IMAGES) || (args->compositor->image[args->image].pixels == NULL))
+    if ((args->image >= COMPOSITOR_IMAGES) || (args->compositor->image[args->image].pixels == NULL))
     {
         return 0;
     }
-    const GuiCompositorImage *const image = &args->compositor->image[args->image];
-    const GuiCompositorCommand command = {.type = GUI_COMPOSITOR_IMAGE,
-                                          .x = GUI_COMPOSITOR_FIXED(GUI_COMPOSITOR_PIXEL(args->x)),
-                                          .y = GUI_COMPOSITOR_FIXED(GUI_COMPOSITOR_PIXEL(args->y)),
-                                          .width = GUI_COMPOSITOR_FIXED(image->width),
-                                          .height = GUI_COMPOSITOR_FIXED(image->height),
+    const CompositorImage *const image = &args->compositor->image[args->image];
+    const CompositorCommand command = {.type = COMPOSITOR_IMAGE,
+                                          .x = COMPOSITOR_FIXED(COMPOSITOR_PIXEL(args->x)),
+                                          .y = COMPOSITOR_FIXED(COMPOSITOR_PIXEL(args->y)),
+                                          .width = COMPOSITOR_FIXED(image->width),
+                                          .height = COMPOSITOR_FIXED(image->height),
                                           .image = args->image};
     return compositor_record(args->compositor, args->surface, args->layer, &command);
 }
 
-int gui_compositor_region(const GuiCompositorRegionCfg *args)
+int compositor_region(const CompositorRegionCfg *args)
 {
-    if ((args->image >= GUI_COMPOSITOR_IMAGES) || (args->compositor->image[args->image].pixels == NULL) ||
-        (args->mode >= GUI_COMPOSITOR_MODES) ||
-        (args->flip > (GUI_COMPOSITOR_FLIP_ACROSS | GUI_COMPOSITOR_FLIP_DOWN)) || (args->source_x > 0xffffu) ||
+    if ((args->image >= COMPOSITOR_IMAGES) || (args->compositor->image[args->image].pixels == NULL) ||
+        (args->mode >= COMPOSITOR_MODES) ||
+        (args->flip > (COMPOSITOR_FLIP_ACROSS | COMPOSITOR_FLIP_DOWN)) || (args->source_x > 0xffffu) ||
         (args->source_y > 0xffffu) || (args->width > 0xffffu) || (args->height > 0xffffu))
     {
         return 0;
     }
-    const GuiCompositorImage *const image = &args->compositor->image[args->image];
+    const CompositorImage *const image = &args->compositor->image[args->image];
     if (((args->source_x + args->width) > image->width) || ((args->source_y + args->height) > image->height))
     {
         return 0;
     }
     // a lit region reads its normals from an image of the layout of its own
     if (args->lit &&
-        ((args->normals >= GUI_COMPOSITOR_IMAGES) || (args->compositor->image[args->normals].pixels == NULL) ||
+        ((args->normals >= COMPOSITOR_IMAGES) || (args->compositor->image[args->normals].pixels == NULL) ||
          (args->compositor->image[args->normals].width != image->width) ||
          (args->compositor->image[args->normals].height != image->height)))
     {
@@ -460,12 +460,12 @@ int gui_compositor_region(const GuiCompositorRegionCfg *args)
     }
     // The sides are 65535 at most, and their 16.16 fits an int. The places fit 16 bits, and the mode and the flip fit a
     // byte. A handle of the normals plus 1 fits 16 bits
-    const GuiCompositorCommand command = {.type = GUI_COMPOSITOR_REGION,
+    const CompositorCommand command = {.type = COMPOSITOR_REGION,
                                           .color = args->light,
-                                          .x = GUI_COMPOSITOR_FIXED(GUI_COMPOSITOR_PIXEL(args->x)),
-                                          .y = GUI_COMPOSITOR_FIXED(GUI_COMPOSITOR_PIXEL(args->y)),
-                                          .width = (embed_i32)(args->width << GUI_COMPOSITOR_FIXED_SHIFT),
-                                          .height = (embed_i32)(args->height << GUI_COMPOSITOR_FIXED_SHIFT),
+                                          .x = COMPOSITOR_FIXED(COMPOSITOR_PIXEL(args->x)),
+                                          .y = COMPOSITOR_FIXED(COMPOSITOR_PIXEL(args->y)),
+                                          .width = (embed_i32)(args->width << COMPOSITOR_FIXED_SHIFT),
+                                          .height = (embed_i32)(args->height << COMPOSITOR_FIXED_SHIFT),
                                           .image = args->image,
                                           .dark = args->dark & 0x00ffffffu,
                                           .source_x = (embed_u16)args->source_x,
@@ -479,7 +479,7 @@ int gui_compositor_region(const GuiCompositorRegionCfg *args)
 // the reach of a place of a capsule in pixels, inside which its box and its sums fit 32 bits in 16.16
 #define COMPOSITOR_CAPSULE_REACH 32767LL
 
-int gui_compositor_capsule(const GuiCompositorCapsuleCfg *args)
+int compositor_capsule(const CompositorCapsuleCfg *args)
 {
     // the box reaches the radius and half a pixel past each end, where the share of a pixel comes to 0
     const embed_i64 out = (embed_i64)args->radius + 32768LL;
@@ -487,7 +487,7 @@ int gui_compositor_capsule(const GuiCompositorCapsuleCfg *args)
     const embed_i64 right = ((args->x0 < args->x1) ? args->x1 : args->x0) + out;
     const embed_i64 top = ((args->y0 < args->y1) ? args->y0 : args->y1) - out;
     const embed_i64 bottom = ((args->y0 < args->y1) ? args->y1 : args->y0) + out;
-    const embed_i64 reach = COMPOSITOR_CAPSULE_REACH << GUI_COMPOSITOR_FIXED_SHIFT;
+    const embed_i64 reach = COMPOSITOR_CAPSULE_REACH << COMPOSITOR_FIXED_SHIFT;
     if ((args->radius < 0) || (left < -reach) || (top < -reach) || (right > reach) || (bottom > reach))
     {
         return 0;
@@ -495,25 +495,25 @@ int gui_compositor_capsule(const GuiCompositorCapsuleCfg *args)
     // the top end is at the right where the line goes down to the left
     const int turned = (args->y0 < args->y1) ? (args->x0 > args->x1) : (args->x1 > args->x0);
     // each side of the box lies inside the reach, and its 16.16 fits an int
-    const GuiCompositorCommand command = {.type = GUI_COMPOSITOR_CAPSULE,
+    const CompositorCommand command = {.type = COMPOSITOR_CAPSULE,
                                           .color = args->color,
                                           .x = (embed_i32)left,
                                           .y = (embed_i32)top,
                                           .width = (embed_i32)(right - left),
                                           .height = (embed_i32)(bottom - top),
                                           .count = (embed_u32)args->radius,
-                                          .flip = turned ? (embed_u8)GUI_COMPOSITOR_FLIP_ACROSS : 0u};
+                                          .flip = turned ? (embed_u8)COMPOSITOR_FLIP_ACROSS : 0u};
     return compositor_record(args->compositor, args->surface, args->layer, &command);
 }
 
-int gui_compositor_lights(const GuiCompositorLightsCfg *args)
+int compositor_lights(const CompositorLightsCfg *args)
 {
-    if ((args->surface >= GUI_COMPOSITOR_SURFACES) || !args->compositor->surface[args->surface].open ||
-        (args->count > GUI_COMPOSITOR_LIGHTS))
+    if ((args->surface >= COMPOSITOR_SURFACES) || !args->compositor->surface[args->surface].open ||
+        (args->count > COMPOSITOR_LIGHTS))
     {
         return 0;
     }
-    GuiCompositorSurface *const surface = &args->compositor->surface[args->surface];
+    CompositorSurface *const surface = &args->compositor->surface[args->surface];
     for (embed_u32 at = 0u; at < args->count; at += 1u)
     {
         surface->light[at] = args->lights[at];
@@ -521,9 +521,9 @@ int gui_compositor_lights(const GuiCompositorLightsCfg *args)
     surface->lights = args->count;
     surface->ambient = args->ambient & 0x00ffffffu;
     // each lit region that a layer shows draws again with the new lights
-    for (embed_u32 at = 0u; at < GUI_COMPOSITOR_LAYERS; at += 1u)
+    for (embed_u32 at = 0u; at < COMPOSITOR_LAYERS; at += 1u)
     {
-        GuiCompositorLayer *const layer = &surface->layer[at];
+        CompositorLayer *const layer = &surface->layer[at];
         for (embed_u32 command = 0u; command < layer->shown_count; command += 1u)
         {
             if (layer->shown[command].normals != 0u)
@@ -537,7 +537,7 @@ int gui_compositor_lights(const GuiCompositorLightsCfg *args)
 }
 
 // the 32-bit FNV-1a digest of `count` glyphs, their pens and entries
-static embed_u32 compositor_glyphs_digest(const GuiCompositorGlyph *glyphs, embed_u32 count)
+static embed_u32 compositor_glyphs_digest(const CompositorGlyph *glyphs, embed_u32 count)
 {
     embed_u32 digest = 2166136261u;
     for (embed_u32 at = 0u; at < count; at += 1u)
@@ -555,10 +555,10 @@ static embed_u32 compositor_glyphs_digest(const GuiCompositorGlyph *glyphs, embe
     return digest;
 }
 
-int gui_compositor_glyphs(const GuiCompositorGlyphsCfg *args)
+int compositor_glyphs(const CompositorGlyphsCfg *args)
 {
-    GuiCompositor *const compositor = args->compositor;
-    GuiCompositorLayer *const layer = compositor_layer(compositor, args->surface, args->layer);
+    Compositor *const compositor = args->compositor;
+    CompositorLayer *const layer = compositor_layer(compositor, args->surface, args->layer);
     if ((layer == NULL) || !layer->recording ||
         ((layer->glyphs_recorded_count + args->count) > compositor->limits.items_max))
     {
@@ -570,18 +570,18 @@ int gui_compositor_glyphs(const GuiCompositorGlyphsCfg *args)
     embed_i32 bottom = -0x7fffffff;
     for (embed_u32 at = 0u; at < args->count; at += 1u)
     {
-        const GuiCompositorGlyph *const glyph = &args->glyphs[at];
+        const CompositorGlyph *const glyph = &args->glyphs[at];
         if ((glyph->entry >= compositor->limits.glyphs_max) || !compositor->entry[glyph->entry].baked)
         {
             return 0;
         }
-        const GuiCompositorGlyphEntry *const entry = &compositor->entry[glyph->entry];
+        const CompositorGlyphEntry *const entry = &compositor->entry[glyph->entry];
         if ((entry->width == 0u) || (entry->height == 0u))
         {
             continue;
         }
-        const embed_i32 x = GUI_COMPOSITOR_PIXEL(glyph->x) + entry->left;
-        const embed_i32 y = GUI_COMPOSITOR_PIXEL(glyph->y) - entry->top;
+        const embed_i32 x = COMPOSITOR_PIXEL(glyph->x) + entry->left;
+        const embed_i32 y = COMPOSITOR_PIXEL(glyph->y) - entry->top;
         left = (x < left) ? x : left;
         top = (y < top) ? y : top;
         right = ((x + (embed_i32)entry->width) > right) ? (x + (embed_i32)entry->width) : right;
@@ -592,14 +592,14 @@ int gui_compositor_glyphs(const GuiCompositorGlyphsCfg *args)
         return 1;
     }
     const embed_u32 first = layer->glyphs_recorded_count;
-    __builtin_memcpy(layer->glyphs_recorded + first, args->glyphs, (embed_u64)args->count * sizeof(GuiCompositorGlyph));
+    __builtin_memcpy(layer->glyphs_recorded + first, args->glyphs, (embed_u64)args->count * sizeof(CompositorGlyph));
     layer->glyphs_recorded_count += args->count;
-    const GuiCompositorCommand command = {.type = GUI_COMPOSITOR_GLYPH_RUN,
+    const CompositorCommand command = {.type = COMPOSITOR_GLYPH_RUN,
                                           .color = args->color,
-                                          .x = GUI_COMPOSITOR_FIXED(left),
-                                          .y = GUI_COMPOSITOR_FIXED(top),
-                                          .width = GUI_COMPOSITOR_FIXED(right - left),
-                                          .height = GUI_COMPOSITOR_FIXED(bottom - top),
+                                          .x = COMPOSITOR_FIXED(left),
+                                          .y = COMPOSITOR_FIXED(top),
+                                          .width = COMPOSITOR_FIXED(right - left),
+                                          .height = COMPOSITOR_FIXED(bottom - top),
                                           .image = first,
                                           .count = args->count,
                                           .digest = compositor_glyphs_digest(args->glyphs, args->count)};
@@ -611,10 +611,10 @@ int gui_compositor_glyphs(const GuiCompositorGlyphsCfg *args)
     return 1;
 }
 
-int gui_compositor_replay(const GuiCompositorReplayCfg *args)
+int compositor_replay(const CompositorReplayCfg *args)
 {
-    GuiCompositor *const compositor = args->compositor;
-    GuiCompositorLayer *const layer = compositor_layer(compositor, args->surface, args->layer);
+    Compositor *const compositor = args->compositor;
+    CompositorLayer *const layer = compositor_layer(compositor, args->surface, args->layer);
     if ((layer == NULL) || !layer->recording ||
         ((layer->glyphs_recorded_count + args->glyph_count) > compositor->limits.items_max))
     {
@@ -625,13 +625,13 @@ int gui_compositor_replay(const GuiCompositorReplayCfg *args)
     if (args->glyph_count != 0u)
     {
         __builtin_memcpy(layer->glyphs_recorded + base, args->glyphs,
-                         (embed_u64)args->glyph_count * sizeof(GuiCompositorGlyph));
+                         (embed_u64)args->glyph_count * sizeof(CompositorGlyph));
         layer->glyphs_recorded_count += args->glyph_count;
     }
     for (embed_u32 at = 0u; at < args->count; at += 1u)
     {
-        GuiCompositorCommand command = args->commands[at];
-        command.image += (command.type == GUI_COMPOSITOR_GLYPH_RUN) ? base : 0u;
+        CompositorCommand command = args->commands[at];
+        command.image += (command.type == COMPOSITOR_GLYPH_RUN) ? base : 0u;
         if (!compositor_record(compositor, args->surface, args->layer, &command))
         {
             return 0;
@@ -643,11 +643,11 @@ int gui_compositor_replay(const GuiCompositorReplayCfg *args)
 // the rectangles of the surface's clip ring set in its bits, the ring empty after
 EMBED_INLINE void compositor_ring_fold(const CompositorCtx *args)
 {
-    GuiCompositorSurface *const surface = args->surface;
+    CompositorSurface *const surface = args->surface;
     for (embed_u32 at = 0u; at < surface->ring_count; at += 1u)
     {
-        const GuiCompositorRect rect = surface->ring[at];
-        GuiCompositorCommand range = {.type = 0u};
+        const CompositorRect rect = surface->ring[at];
+        CompositorCommand range = {.type = 0u};
         if (EMBED_CALL(compositor_range, CompositorCtx, .surface_read = surface, .range = &range, .left = rect.x,
                        .top = rect.y, .right = rect.x + rect.width - 1, .bottom = rect.y + rect.height - 1))
         {
@@ -658,14 +658,14 @@ EMBED_INLINE void compositor_ring_fold(const CompositorCtx *args)
     surface->ring_count = 0u;
 }
 
-void gui_compositor_damage(const GuiCompositorDamageCfg *args)
+void compositor_damage(const CompositorDamageCfg *args)
 {
-    if ((args->surface >= GUI_COMPOSITOR_SURFACES) || !args->compositor->surface[args->surface].open ||
+    if ((args->surface >= COMPOSITOR_SURFACES) || !args->compositor->surface[args->surface].open ||
         (args->rect.width <= 0) || (args->rect.height <= 0))
     {
         return;
     }
-    GuiCompositorSurface *const surface = &args->compositor->surface[args->surface];
+    CompositorSurface *const surface = &args->compositor->surface[args->surface];
     if (surface->ring_count >= args->compositor->limits.ring_max)
     {
         EMBED_CALL(compositor_ring_fold, CompositorCtx, .surface = surface);
@@ -705,7 +705,7 @@ EMBED_INLINE CompositorBytes compositor_over_four(CompositorBytes target, Compos
 }
 #endif
 
-void gui_compositor_over_scalar(const GuiCompositorOverCfg *args)
+void compositor_over_scalar(const CompositorOverCfg *args)
 {
     for (embed_u32 at = 0u; at < args->count; at += 1u)
     {
@@ -713,7 +713,7 @@ void gui_compositor_over_scalar(const GuiCompositorOverCfg *args)
     }
 }
 
-void gui_compositor_over(const GuiCompositorOverCfg *args)
+void compositor_over(const CompositorOverCfg *args)
 {
     embed_u32 at = 0u;
 #if COMPOSITOR_VECTOR
@@ -770,7 +770,7 @@ EMBED_INLINE void compositor_over_color(const CompositorCtx *args)
 // the share of 256 of the pixel `pixel` that the span `from` to `to` in 16.16 covers
 EMBED_INLINE embed_u32 compositor_share(embed_i32 pixel, embed_i32 from, embed_i32 to)
 {
-    const embed_i32 start = GUI_COMPOSITOR_FIXED(pixel);
+    const embed_i32 start = COMPOSITOR_FIXED(pixel);
     const embed_i32 low = (from > start) ? from : start;
     const embed_i32 high = (to < (start + 65536)) ? to : (start + 65536);
     // a share inside one pixel is 0 to 65536, and 256 after the shift
@@ -782,14 +782,14 @@ EMBED_INLINE embed_u32 compositor_share(embed_i32 pixel, embed_i32 from, embed_i
 // row. Each pixel takes the color scaled by the share of it that the rectangle covers across, times the share down
 EMBED_INLINE void compositor_fill_draw(const CompositorCtx *args)
 {
-    const GuiCompositorCommand *const command = args->command;
+    const CompositorCommand *const command = args->command;
     const embed_i32 from_x = command->x;
     const embed_i32 to_x = command->x + command->width;
     const embed_i32 from_y = command->y;
     const embed_i32 to_y = command->y + command->height;
     // the full columns: those the rectangle covers whole across
-    const embed_i32 full_left = GUI_COMPOSITOR_PIXEL(from_x + 65535);
-    const embed_i32 full_right = GUI_COMPOSITOR_PIXEL(to_x) - 1;
+    const embed_i32 full_left = COMPOSITOR_PIXEL(from_x + 65535);
+    const embed_i32 full_right = COMPOSITOR_PIXEL(to_x) - 1;
     for (embed_i32 row = args->top; row <= args->bottom; row += 1)
     {
         const embed_u32 down = compositor_share(row, from_y, to_y);
@@ -826,21 +826,21 @@ EMBED_INLINE void compositor_fill_draw(const CompositorCtx *args)
 // it draws goes over the row of the target in one blend
 EMBED_INLINE void compositor_image_draw(const CompositorCtx *args)
 {
-    const GuiCompositorCommand *const command = args->command;
-    const GuiCompositorImage *const image = &args->compositor->image[command->image];
+    const CompositorCommand *const command = args->command;
+    const CompositorImage *const image = &args->compositor->image[command->image];
     if (image->pixels == NULL)
     {
         return;
     }
-    const embed_i32 image_x = GUI_COMPOSITOR_PIXEL(command->x);
-    const embed_i32 image_y = GUI_COMPOSITOR_PIXEL(command->y);
+    const embed_i32 image_x = COMPOSITOR_PIXEL(command->x);
+    const embed_i32 image_y = COMPOSITOR_PIXEL(command->y);
     for (embed_i32 row = args->top; row <= args->bottom; row += 1)
     {
         // the rows and columns drawn lie inside both the image and the target: no place here is negative
         embed_u32 *const line = args->target + ((embed_u64)(embed_u32)(row - args->rect.y) * args->stride);
         const embed_u32 *const source =
             image->pixels + ((embed_u64)(embed_u32)(row - image_y) * image->width) + (embed_u32)(args->left - image_x);
-        gui_compositor_over(&(GuiCompositorOverCfg){.target = line + (embed_u32)(args->left - args->rect.x),
+        compositor_over(&(CompositorOverCfg){.target = line + (embed_u32)(args->left - args->rect.x),
                                                     .source = source,
                                                     .count = (embed_u32)(args->right - args->left + 1)});
     }
@@ -860,8 +860,8 @@ EMBED_INLINE embed_u32 compositor_brightness(embed_u32 color)
 // page that it draws from with the stamp of the compose
 EMBED_INLINE void compositor_run_draw(const CompositorCtx *args)
 {
-    GuiCompositor *const compositor = args->compositor;
-    const GuiCompositorCommand *const command = args->command;
+    Compositor *const compositor = args->compositor;
+    const CompositorCommand *const command = args->command;
     embed_u32 ground = 0u;
     embed_u32 samples = 0u;
     for (embed_i32 row = args->top; row <= args->bottom; row += 4)
@@ -882,15 +882,15 @@ EMBED_INLINE void compositor_run_draw(const CompositorCtx *args)
     const embed_u32 side = compositor->limits.atlas_side;
     for (embed_u32 at = 0u; at < command->count; at += 1u)
     {
-        const GuiCompositorGlyph *const glyph = &args->glyphs[at];
-        const GuiCompositorGlyphEntry *const entry = &compositor->entry[glyph->entry];
+        const CompositorGlyph *const glyph = &args->glyphs[at];
+        const CompositorGlyphEntry *const entry = &compositor->entry[glyph->entry];
         if (!entry->baked || (entry->width == 0u) || (entry->height == 0u))
         {
             continue;
         }
         compositor->page[entry->page].stamp = compositor->stamp;
-        const embed_i32 x = GUI_COMPOSITOR_PIXEL(glyph->x) + entry->left;
-        const embed_i32 y = GUI_COMPOSITOR_PIXEL(glyph->y) - entry->top;
+        const embed_i32 x = COMPOSITOR_PIXEL(glyph->x) + entry->left;
+        const embed_i32 y = COMPOSITOR_PIXEL(glyph->y) - entry->top;
         const embed_i32 from_x = (x > args->left) ? x : args->left;
         const embed_i32 from_y = (y > args->top) ? y : args->top;
         const embed_i32 to_x =
@@ -921,13 +921,13 @@ EMBED_INLINE void compositor_run_draw(const CompositorCtx *args)
 // target's top left is the tile's, `stride` pixels a row
 EMBED_INLINE void compositor_layer_draw(const CompositorCtx *args)
 {
-    const GuiCompositorLayer *const layer = args->layer;
+    const CompositorLayer *const layer = args->layer;
     // a tile's place is not negative and its number fits 16 bits
-    const embed_u32 column = (embed_u32)args->rect.x >> GUI_COMPOSITOR_TILE_SHIFT;
-    const embed_u32 row = (embed_u32)args->rect.y >> GUI_COMPOSITOR_TILE_SHIFT;
+    const embed_u32 column = (embed_u32)args->rect.x >> COMPOSITOR_TILE_SHIFT;
+    const embed_u32 row = (embed_u32)args->rect.y >> COMPOSITOR_TILE_SHIFT;
     for (embed_u32 at = 0u; at < layer->shown_count; at += 1u)
     {
-        const GuiCompositorCommand *const command = &layer->shown[at];
+        const CompositorCommand *const command = &layer->shown[at];
         if ((column < command->tile_left) || (column > command->tile_right) || (row < command->tile_top) ||
             (row > command->tile_bottom))
         {
@@ -935,47 +935,47 @@ EMBED_INLINE void compositor_layer_draw(const CompositorCtx *args)
         }
         const embed_i32 tile_right = args->rect.x + args->rect.width - 1;
         const embed_i32 tile_bottom = args->rect.y + args->rect.height - 1;
-        const embed_i32 command_right = GUI_COMPOSITOR_PIXEL(command->x + command->width - 1);
-        const embed_i32 command_bottom = GUI_COMPOSITOR_PIXEL(command->y + command->height - 1);
+        const embed_i32 command_right = COMPOSITOR_PIXEL(command->x + command->width - 1);
+        const embed_i32 command_bottom = COMPOSITOR_PIXEL(command->y + command->height - 1);
         const embed_i32 left =
-            (GUI_COMPOSITOR_PIXEL(command->x) > args->rect.x) ? GUI_COMPOSITOR_PIXEL(command->x) : args->rect.x;
+            (COMPOSITOR_PIXEL(command->x) > args->rect.x) ? COMPOSITOR_PIXEL(command->x) : args->rect.x;
         const embed_i32 top =
-            (GUI_COMPOSITOR_PIXEL(command->y) > args->rect.y) ? GUI_COMPOSITOR_PIXEL(command->y) : args->rect.y;
+            (COMPOSITOR_PIXEL(command->y) > args->rect.y) ? COMPOSITOR_PIXEL(command->y) : args->rect.y;
         const embed_i32 right = (command_right < tile_right) ? command_right : tile_right;
         const embed_i32 bottom = (command_bottom < tile_bottom) ? command_bottom : tile_bottom;
         if ((right < left) || (bottom < top))
         {
             continue;
         }
-        if (command->type == GUI_COMPOSITOR_FILL)
+        if (command->type == COMPOSITOR_FILL)
         {
             EMBED_CALL(compositor_fill_draw, CompositorCtx, .command = command, .target = args->target,
                        .stride = args->stride, .rect = args->rect, .left = left, .top = top, .right = right,
                        .bottom = bottom);
         }
-        else if (command->type == GUI_COMPOSITOR_IMAGE)
+        else if (command->type == COMPOSITOR_IMAGE)
         {
             EMBED_CALL(compositor_image_draw, CompositorCtx, .compositor = args->compositor, .command = command,
                        .target = args->target, .stride = args->stride, .rect = args->rect, .left = left, .top = top,
                        .right = right, .bottom = bottom);
         }
-        else if (command->type == GUI_COMPOSITOR_GLYPH_RUN)
+        else if (command->type == COMPOSITOR_GLYPH_RUN)
         {
             EMBED_CALL(compositor_run_draw, CompositorCtx, .compositor = args->compositor,
                        .glyphs = layer->glyphs_shown + command->image, .command = command, .target = args->target,
                        .stride = args->stride, .rect = args->rect, .left = left, .top = top, .right = right,
                        .bottom = bottom);
         }
-        else if (command->type == GUI_COMPOSITOR_REGION)
+        else if (command->type == COMPOSITOR_REGION)
         {
-            EMBED_CALL(gui_compositor_region_draw, GuiCompositorDrawCfg, .compositor_read = args->compositor,
+            EMBED_CALL(compositor_region_draw, CompositorDrawCfg, .compositor_read = args->compositor,
                        .surface_read = args->surface_read, .command = command, .target = args->target,
                        .stride = args->stride, .rect = args->rect, .left = left, .top = top, .right = right,
                        .bottom = bottom);
         }
-        else if (command->type == GUI_COMPOSITOR_CAPSULE)
+        else if (command->type == COMPOSITOR_CAPSULE)
         {
-            EMBED_CALL(gui_compositor_capsule_draw, GuiCompositorDrawCfg, .command = command, .target = args->target,
+            EMBED_CALL(compositor_capsule_draw, CompositorDrawCfg, .command = command, .target = args->target,
                        .stride = args->stride, .rect = args->rect, .left = left, .top = top, .right = right,
                        .bottom = bottom);
         }
@@ -987,11 +987,11 @@ EMBED_INLINE void compositor_layer_draw(const CompositorCtx *args)
 // A layer with no tile left in the pool draws its commands straight into the raster, which gives the same pixels
 EMBED_INLINE void compositor_retained_compose(const CompositorCtx *args)
 {
-    GuiCompositor *const compositor = args->compositor;
-    GuiCompositorLayer *const layer = args->layer;
+    Compositor *const compositor = args->compositor;
+    CompositorLayer *const layer = args->layer;
     embed_u16 *const slot = &layer->slots[args->cell];
     int draw = (layer->dirty[args->cell >> 6u] >> (args->cell & 63u)) & 1u;
-    if (*slot == GUI_COMPOSITOR_NONE)
+    if (*slot == COMPOSITOR_NONE)
     {
         if (compositor->free_count == 0u)
         {
@@ -1009,27 +1009,27 @@ EMBED_INLINE void compositor_retained_compose(const CompositorCtx *args)
     {
         __builtin_memset(tile, 0, COMPOSITOR_TILE_PIXELS * sizeof(embed_u32));
         EMBED_CALL(compositor_layer_draw, CompositorCtx, .compositor = compositor, .surface_read = args->surface_read,
-                   .layer = layer, .target = tile, .stride = GUI_COMPOSITOR_TILE, .rect = args->rect);
+                   .layer = layer, .target = tile, .stride = COMPOSITOR_TILE, .rect = args->rect);
     }
     // the tile's rows lie inside the raster's: its height is not negative
     for (embed_u32 row = 0u; row < (embed_u32)args->rect.height; row += 1u)
     {
-        gui_compositor_over(&(GuiCompositorOverCfg){.target = args->target + ((embed_u64)row * args->stride),
-                                                    .source = tile + ((embed_u64)row * GUI_COMPOSITOR_TILE),
+        compositor_over(&(CompositorOverCfg){.target = args->target + ((embed_u64)row * args->stride),
+                                                    .source = tile + ((embed_u64)row * COMPOSITOR_TILE),
                                                     .count = (embed_u32)args->rect.width});
     }
 }
 
-embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args)
+embed_u32 compositor_compose(const CompositorComposeCfg *args)
 {
-    GuiCompositor *const compositor = args->compositor;
-    GuiRaster *const raster = args->raster;
-    if ((args->surface >= GUI_COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open || (raster == NULL) ||
+    Compositor *const compositor = args->compositor;
+    Raster *const raster = args->raster;
+    if ((args->surface >= COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open || (raster == NULL) ||
         (raster->pixels == NULL))
     {
         return 0u;
     }
-    GuiCompositorSurface *const surface = &compositor->surface[args->surface];
+    CompositorSurface *const surface = &compositor->surface[args->surface];
     if ((raster->width != surface->width) || (raster->height != surface->height))
     {
         return 0u;
@@ -1045,7 +1045,7 @@ embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args)
     for (embed_u32 word = 0u; word < surface->words; word += 1u)
     {
         embed_u64 marked = surface->dirty[word];
-        for (embed_u32 at = 0u; at < GUI_COMPOSITOR_LAYERS; at += 1u)
+        for (embed_u32 at = 0u; at < COMPOSITOR_LAYERS; at += 1u)
         {
             marked |= surface->layer[at].dirty[word];
         }
@@ -1056,14 +1056,14 @@ embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args)
             marked &= marked - 1ULL;
             const embed_u32 column = cell % surface->columns;
             const embed_u32 row = cell / surface->columns;
-            const embed_u32 x = column << GUI_COMPOSITOR_TILE_SHIFT;
-            const embed_u32 y = row << GUI_COMPOSITOR_TILE_SHIFT;
+            const embed_u32 x = column << COMPOSITOR_TILE_SHIFT;
+            const embed_u32 y = row << COMPOSITOR_TILE_SHIFT;
             const embed_u32 width =
-                ((x + GUI_COMPOSITOR_TILE) > surface->width) ? (surface->width - x) : GUI_COMPOSITOR_TILE;
+                ((x + COMPOSITOR_TILE) > surface->width) ? (surface->width - x) : COMPOSITOR_TILE;
             const embed_u32 height =
-                ((y + GUI_COMPOSITOR_TILE) > surface->height) ? (surface->height - y) : GUI_COMPOSITOR_TILE;
+                ((y + COMPOSITOR_TILE) > surface->height) ? (surface->height - y) : COMPOSITOR_TILE;
             // a tile's place and size are below the surface's, far inside an int
-            const GuiCompositorRect rect = {(embed_i32)x, (embed_i32)y, (embed_i32)width, (embed_i32)height};
+            const CompositorRect rect = {(embed_i32)x, (embed_i32)y, (embed_i32)width, (embed_i32)height};
             made_left = (x < made_left) ? x : made_left;
             made_top = (y < made_top) ? y : made_top;
             made_right = ((x + width) > made_right) ? (x + width) : made_right;
@@ -1076,9 +1076,9 @@ embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args)
                     target[((embed_u64)line * raster->width) + at] = surface->clear;
                 }
             }
-            for (embed_u32 at = 0u; at < GUI_COMPOSITOR_LAYERS; at += 1u)
+            for (embed_u32 at = 0u; at < COMPOSITOR_LAYERS; at += 1u)
             {
-                GuiCompositorLayer *const layer = &surface->layer[at];
+                CompositorLayer *const layer = &surface->layer[at];
                 if (layer->shown_count == 0u)
                 {
                     EMBED_CALL(compositor_slot_free, CompositorCtx, .compositor = compositor, .layer = layer,
@@ -1100,7 +1100,7 @@ embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args)
             made += 1u;
         }
         surface->dirty[word] = 0ULL;
-        for (embed_u32 at = 0u; at < GUI_COMPOSITOR_LAYERS; at += 1u)
+        for (embed_u32 at = 0u; at < COMPOSITOR_LAYERS; at += 1u)
         {
             surface->layer[at].dirty[word] = 0ULL;
         }
@@ -1108,18 +1108,18 @@ embed_u32 gui_compositor_compose(const GuiCompositorComposeCfg *args)
     if (args->made_out != NULL)
     {
         // the box lies inside the surface, far inside an int, and it is empty where the compose made no tile
-        *args->made_out = (made == 0u) ? (GuiCompositorRect){0, 0, 0, 0}
-                                       : (GuiCompositorRect){(embed_i32)made_left, (embed_i32)made_top,
+        *args->made_out = (made == 0u) ? (CompositorRect){0, 0, 0, 0}
+                                       : (CompositorRect){(embed_i32)made_left, (embed_i32)made_top,
                                                              (embed_i32)(made_right - made_left),
                                                              (embed_i32)(made_bottom - made_top)};
     }
     return made;
 }
 
-int gui_compositor_glyphs_over(const GuiCompositorGlyphsCfg *args)
+int compositor_glyphs_over(const CompositorGlyphsCfg *args)
 {
-    GuiCompositor *const compositor = args->compositor;
-    GuiRaster *const raster = args->raster;
+    Compositor *const compositor = args->compositor;
+    Raster *const raster = args->raster;
     if ((raster == NULL) || (raster->pixels == NULL))
     {
         return 0;
@@ -1137,14 +1137,14 @@ int gui_compositor_glyphs_over(const GuiCompositorGlyphsCfg *args)
     embed_i32 run_bottom = top - 1;
     for (embed_u32 at = 0u; at < args->count; at += 1u)
     {
-        const GuiCompositorGlyph *const glyph = &args->glyphs[at];
+        const CompositorGlyph *const glyph = &args->glyphs[at];
         if ((glyph->entry >= compositor->limits.glyphs_max) || !compositor->entry[glyph->entry].baked)
         {
             return 0;
         }
-        const GuiCompositorGlyphEntry *const entry = &compositor->entry[glyph->entry];
-        const embed_i32 x = GUI_COMPOSITOR_PIXEL(glyph->x) + entry->left;
-        const embed_i32 y = GUI_COMPOSITOR_PIXEL(glyph->y) - entry->top;
+        const CompositorGlyphEntry *const entry = &compositor->entry[glyph->entry];
+        const embed_i32 x = COMPOSITOR_PIXEL(glyph->x) + entry->left;
+        const embed_i32 y = COMPOSITOR_PIXEL(glyph->y) - entry->top;
         // a glyph's box is far inside an int
         run_left = (x < run_left) ? x : run_left;
         run_top = (y < run_top) ? y : run_top;
@@ -1160,7 +1160,7 @@ int gui_compositor_glyphs_over(const GuiCompositorGlyphsCfg *args)
     {
         return 1;
     }
-    const GuiCompositorCommand command = {.type = GUI_COMPOSITOR_GLYPH_RUN, .color = args->color, .count = args->count};
+    const CompositorCommand command = {.type = COMPOSITOR_GLYPH_RUN, .color = args->color, .count = args->count};
     EMBED_CALL(compositor_run_draw, CompositorCtx, .compositor = compositor, .glyphs = args->glyphs,
                .command = &command, .target = raster->pixels, .stride = raster->width,
                .rect = {0, 0, (embed_i32)raster->width, (embed_i32)raster->height}, .left = left, .top = top,

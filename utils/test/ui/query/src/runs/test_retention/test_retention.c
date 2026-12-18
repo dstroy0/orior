@@ -40,7 +40,7 @@ static unsigned char s_blob[48];
 static QueryAccount s_account;
 
 // a line printed, recorded
-static void line_printed(const CliEachLineSizeCfg *args)
+static void line_printed(const EachLineSizeCfg *args)
 {
     if (s_line_count < 8u)
     {
@@ -57,7 +57,7 @@ static int printed_contains(const char *text)
     for (unsigned int at = 0u; at < s_line_count; at += 1u)
     {
         if (cellul.find(&(CatenaFinitaCfg){
-                .src = s_lines[at], .cap = CLI_POOL_BYTES, .other = text, .other_cap = CLI_POOL_BYTES}) != NULL)
+                .src = s_lines[at], .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) != NULL)
         {
             return 1;
         }
@@ -81,9 +81,9 @@ static void account_written(void)
 
 void setUp(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -147,23 +147,23 @@ void test_folders_with_runs_skip_gits_and_the_restored(void)
     static char s_found[64][QUERY_PATH_MAX_LEN];
     char base[QUERY_PATH_MAX_LEN];
     char path[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/folders",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/folders",
                .joined = base);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = base);
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = s_folders[at], .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = s_folders[at], .joined = path);
         TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
     }
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = s_files[at], .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = s_files[at], .joined = path);
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                     .bytes = "", .size = 0ULL));
     }
     const unsigned int count = EMBED_CALL(query_retention_root_found_internal.folders_with_runs,
                                           QueryRetentionRootFoundCtx, .root = base, .found = s_found, .capacity = 64u);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "a/qry", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "a/qry", .joined = path);
     TEST_ASSERT_EQUAL_UINT(1u, count);
     TEST_ASSERT_EQUAL_STRING(path, s_found[0]);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = base);
@@ -235,15 +235,15 @@ void test_a_folder_whose_newest_writer_runs_is_left(void)
     char base[QUERY_PATH_MAX_LEN];
     char folder[QUERY_PATH_MAX_LEN];
     char old[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/retained_live",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/retained_live",
                .joined = base);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = base);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "qry", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "qry", .joined = folder);
     err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.run_start, QueryFolderContextCtx, .run = &s_live,
                                 .root = s_root, .folder = folder, .programs = &s_programs, .context = &s_context,
                                 .err_msg = &err_msg));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "query0-20250101T000000.qry",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "query0-20250101T000000.qry",
                .joined = old);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = old,
                                 .bytes = "", .size = 0ULL));
@@ -321,7 +321,7 @@ static int refused(const char *step, VerbaLinea *err_msg)
 static int names(const char *text, const char *word)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = CLI_POOL_BYTES, .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != NULL;
+               .src = text, .cap = POOL_BYTES, .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != NULL;
 }
 
 // a line printed: a step, and the tree's own print where the context has somewhere to print
@@ -505,7 +505,7 @@ static void tree_file(const char *relative)
     char folder[QUERY_PATH_MAX_LEN];
     (void)in_tree(relative, path);
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder));
+        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "x", .size = 1ULL));
@@ -554,7 +554,7 @@ void test_the_folders_found_are_sorted_and_those_past_the_room_are_left(void)
                                       .root = s_tree, .found = s_found, .capacity = 5u));
     for (unsigned int at = 1u; at < 5u; at += 1u)
     {
-        TEST_ASSERT_TRUE(EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = s_found[at - 1u],
+        TEST_ASSERT_TRUE(EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = s_found[at - 1u],
                                     .other_pointer = s_found[at]) < 0);
     }
     TEST_ASSERT_EQUAL_UINT(2u,

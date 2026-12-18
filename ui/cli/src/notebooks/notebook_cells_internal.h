@@ -5,7 +5,7 @@
 #ifndef NOTEBOOK_CELLS_INTERNAL_H
 #define NOTEBOOK_CELLS_INTERNAL_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
@@ -32,7 +32,7 @@ typedef struct CliNotebookModelCtx CliNotebookModelCtx;
 #define CLI_NOTEBOOK_MESSAGES_SHIFT 8u
 
 // A cell of a model: the serial that its document's key holds, and its type. Also its node among the cells of the tree
-// read, CLI_JSON_NONE for one added. Also its source's lines, its outputs' place among the model's and how many, and
+// read, JSON_NONE for one added. Also its source's lines, its outputs' place among the model's and how many, and
 // the rows its outputs take. Also its run count, CLI_NOTEBOOK_NONE before one, and the clock of its last edit, of its
 // first and of its last run, 0 for none. Also whether it runs, failed and is out of date, and the id that its run's
 // messages answer, empty for none
@@ -52,7 +52,7 @@ typedef struct
     int running;
     int failed;
     int stale;
-    char run_id[CLI_KERNEL_ID];
+    char run_id[KERNEL_ID];
 } CliNotebookCell;
 
 // An output: the serial that its document's key holds, its type, whether it is a stream written to stderr, and its
@@ -107,11 +107,11 @@ typedef struct
 typedef struct
 {
     int reserved;
-    char key_text[CLI_PATH_MAX_LEN];
-    char path_text[CLI_PATH_MAX_LEN];
+    char key_text[PATH_MAX_LEN];
+    char path_text[PATH_MAX_LEN];
     const char *key;
     const char *path;
-    CliJson json;
+    Json json;
     unsigned int root;
     const CarcerMovableEntry *cells_cell;
     unsigned long long first_row_at;
@@ -129,11 +129,11 @@ typedef struct
     unsigned int focused;
     unsigned int menu_cell;
     int dirty;
-    CliKernel *kernel;
+    JupyterKernel *kernel;
     unsigned int state;
-    char kernel_name[CLI_NAME_MAX_LEN];
-    char kernel_display[CLI_NAME_MAX_LEN];
-    char kernel_language[CLI_NAME_MAX_LEN];
+    char kernel_name[NAME_MAX_LEN];
+    char kernel_display[NAME_MAX_LEN];
+    char kernel_language[NAME_MAX_LEN];
     char sentence[CLI_NOTEBOOK_SENTENCE];
     unsigned long long sentence_length;
     // The messages of the kernel's receiver: a ticket ring of embedded_types over its places, behind its turnstiles.
@@ -145,7 +145,7 @@ typedef struct
     EmbedTurnstiles message_turnstiles;
     embed_atomic_u32 message_ticket;
     embed_u32 message_taken;
-    CliWake message_wake;
+    Wake message_wake;
     const CarcerMovableEntry *ring_cell;
     unsigned long long ring_used;
     unsigned long long ring_capacity;
@@ -197,7 +197,7 @@ int cli_notebook_model_cells_positioned(const CliNotebookModelCtx *args);
 void cli_notebook_model_bound(const CliNotebookModelCtx *args);
 // What a kernel sent, pushed on the ring of the model that is its context, and the view's thread woken. Every kernel
 // of a notebook starts with this receiver
-void cli_notebook_model_received(const CliKernelRecvCfg *args);
+void cli_notebook_model_received(const KernelRecvCfg *args);
 
 struct CliNotebookModelCtx
 {

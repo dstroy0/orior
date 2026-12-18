@@ -32,12 +32,12 @@ EMBED_INLINE int vim_begun(const CliVimCtx *args)
     {
         return 1;
     }
-    state->part = g_platform_guard->movable_buf_alloc(CLI_VIM_PARTS * sizeof(CliVimPart), g_cli_vim_owner);
-    state->view = g_platform_guard->movable_buf_alloc(CLI_VIM_VIEWS * sizeof(CliVimView), g_cli_vim_owner);
+    state->part = g_platform_guard->movable_buf_alloc(CLI_VIM_PARTS * sizeof(CliVimPart), g_vim_owner);
+    state->view = g_platform_guard->movable_buf_alloc(CLI_VIM_VIEWS * sizeof(CliVimView), g_vim_owner);
     if ((state->part == NULL) || (state->view == NULL))
     {
-        (void)g_platform_guard->movable_buf_release(state->part, g_cli_vim_owner);
-        (void)g_platform_guard->movable_buf_release(state->view, g_cli_vim_owner);
+        (void)g_platform_guard->movable_buf_release(state->part, g_vim_owner);
+        (void)g_platform_guard->movable_buf_release(state->view, g_vim_owner);
         state->part = NULL;
         state->view = NULL;
         return 0;
@@ -66,7 +66,7 @@ int cli_vim_part_put(const CliVimCtx *args)
                             .bytes = sizeof(CliVimPart)});
     // the call takes the text's new cell before it gives the old one back. Thus a refusal leaves the part as it was
     const CarcerMovableEntry *const cell =
-        (args->length != 0ULL) ? g_platform_guard->movable_buf_alloc(args->length, g_cli_vim_owner) : NULL;
+        (args->length != 0ULL) ? g_platform_guard->movable_buf_alloc(args->length, g_vim_owner) : NULL;
     if ((args->length != 0ULL) && (cell == NULL))
     {
         return 0;
@@ -76,7 +76,7 @@ int cli_vim_part_put(const CliVimCtx *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = args->text, .bytes = args->length});
     }
-    (void)g_platform_guard->movable_buf_release(was.cell, g_cli_vim_owner);
+    (void)g_platform_guard->movable_buf_release(was.cell, g_vim_owner);
     const CliVimPart put = {cell, args->length};
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = g_cli_vim_state.part,
@@ -112,7 +112,7 @@ char *cli_vim_part_alloc(const CliVimCtx *args)
                             .offset = (unsigned long long)(args->part) * sizeof(CliVimPart),
                             .dst = &part,
                             .bytes = sizeof(CliVimPart)});
-    char *const copy = g_platform_guard->temporary_buf_alloc(part.length + 1ULL, g_cli_vim_owner);
+    char *const copy = g_platform_guard->temporary_buf_alloc(part.length + 1ULL, g_vim_owner);
     if (copy == NULL)
     {
         *args->length_out = 0ULL;
@@ -178,23 +178,23 @@ void cli_vim_mode_set(const CliVimCtx *args)
 // whether the key's own name `text` is `required`
 EMBED_INLINE int vim_named(const CliVimCtx *args)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->text, .other = args->required, .cap = CLI_NAME_MAX_LEN});
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->text, .other = args->required, .cap = NAME_MAX_LEN});
 }
 
 // whether the key's name `text` starts with `required`
 EMBED_INLINE int vim_starts(const CliVimCtx *args)
 {
-    return cellul.starts(&(CatenaFinitaCfg){.src = args->text, .other = args->required, .cap = CLI_NAME_MAX_LEN});
+    return cellul.starts(&(CatenaFinitaCfg){.src = args->text, .other = args->required, .cap = NAME_MAX_LEN});
 }
 
 // the order of the key `key` against the view `at`'s: below 0 before it, 0 the same, above 0 after it
 EMBED_INLINE int vim_key_compared(const CliVimCtx *args)
 {
-    char own[CLI_NAME_MAX_LEN];
+    char own[NAME_MAX_LEN];
     const unsigned long long length =
         EMBED_CALL(cli_vim_internal.part_copy, CliVimCtx, .bytes_out = own, .length = sizeof(own),
                    .part = EMBED_CALL(cli_vim_internal.part_of, CliVimCtx, .at = args->at, .part = CLI_VIM_PART_KEY));
-    const unsigned long long key_length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long key_length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = NAME_MAX_LEN});
     const unsigned long long shorter = (key_length < length) ? key_length : length;
     const long long compared =
         (shorter != 0ULL) ? (long long)memor.cmp(&(MemoriaCfg){.src = args->key, .other = own, .bytes = shorter}) : 0LL;
@@ -290,7 +290,7 @@ EMBED_INLINE int vim_view_added(const CliVimCtx *args)
     (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx,
                      .part = EMBED_CALL(cli_vim_internal.part_of, CliVimCtx, .at = args->at, .part = CLI_VIM_PART_KEY),
                      .text = args->key,
-                     .length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_NAME_MAX_LEN}));
+                     .length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = NAME_MAX_LEN}));
     EMBED_CALL(cli_vim_internal.label_settled, CliVimCtx, .at = args->at);
     return 1;
 }
@@ -406,7 +406,7 @@ EMBED_INLINE int vim_part_added(const CliVimCtx *args)
                             .dst = &part,
                             .bytes = sizeof(part)});
     const unsigned long long length = part.length;
-    char *const joined = g_platform_guard->temporary_buf_alloc(length + args->length + 1ULL, g_cli_vim_owner);
+    char *const joined = g_platform_guard->temporary_buf_alloc(length + args->length + 1ULL, g_vim_owner);
     if (joined == NULL)
     {
         return 0;
@@ -419,7 +419,7 @@ EMBED_INLINE int vim_part_added(const CliVimCtx *args)
     }
     const int put = EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = args->part, .text = joined,
                                .length = length + args->length);
-    g_platform_guard->buf_release(joined, g_cli_vim_owner);
+    g_platform_guard->buf_release(joined, g_vim_owner);
     return put;
 }
 
@@ -433,7 +433,7 @@ EMBED_INLINE void vim_part_copied(const CliVimCtx *args)
     (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx,
                      .part = EMBED_CALL(cli_vim_internal.part_of, CliVimCtx, .at = args->at, .part = args->part),
                      .text = (from != NULL) ? from : "", .length = length);
-    g_platform_guard->buf_release(from, g_cli_vim_owner);
+    g_platform_guard->buf_release(from, g_vim_owner);
 }
 
 // whether the command `name` changes the text, so that `.` does it again
@@ -542,13 +542,13 @@ EMBED_INLINE void vim_played(const CliVimCtx *args)
                                                   .bytes = (args->length > start) ? (args->length - start) : 0ULL,
                                                   .val = (embed_u8)(keyed ? CLI_VIM_KEY_CLOSE : CLI_VIM_KEY_OPEN)});
         const unsigned long long end = (ended != NULL) ? (unsigned long long)(ended - text) : args->length;
-        char name[CLI_NAME_MAX_LEN];
+        char name[NAME_MAX_LEN];
         VerbaLinea named = {name, sizeof(name), 0ULL};
         mmgr_line_put_n(&named, keyed ? text + start : "", keyed ? end - start : 0ULL);
         (void)mmgr_line_finish(&named);
-        const CliViewInput input = {
-            .type = keyed ? CLI_VIEW_KEY : CLI_VIEW_TEXT, .name = name, .text = text + start, .length = end - start};
-        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = args->key, .input = &input,
+        const ViewInput input = {
+            .type = keyed ? EDITOR_VIEW_KEY : VIEW_TEXT, .name = name, .text = text + start, .length = end - start};
+        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &input,
                          .err_msg = args->err_msg);
         at = keyed ? end + 1ULL : end;
     }
@@ -581,7 +581,7 @@ EMBED_INLINE void vim_repeated(const CliVimCtx *args)
         return;
     }
     // the keys and the input copied out of the text cell, side by side, which the run writes anew
-    char *const copied = g_platform_guard->temporary_buf_alloc(keys_length + insert_length + 2ULL, g_cli_vim_owner);
+    char *const copied = g_platform_guard->temporary_buf_alloc(keys_length + insert_length + 2ULL, g_vim_owner);
     if (copied == NULL)
     {
         return;
@@ -619,7 +619,7 @@ EMBED_INLINE void vim_repeated(const CliVimCtx *args)
         .offset = ((unsigned long long)(args->at) * sizeof(CliVimView)) + offsetof(CliVimView, replaying),
         .src = &(int){0},
         .bytes = sizeof(int)});
-    g_platform_guard->buf_release(copied, g_cli_vim_owner);
+    g_platform_guard->buf_release(copied, g_vim_owner);
 }
 
 unsigned long long cli_vim_character_written(const CliVimCtx *args)
@@ -758,7 +758,7 @@ EMBED_INLINE unsigned int vim_token(const CliVimCtx *args)
         }
     }
     // a key of one character types it, and the text carries it
-    return (cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_NAME_MAX_LEN}) == 1ULL) ? 0u : CLI_VIM_LINE_END;
+    return (cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = NAME_MAX_LEN}) == 1ULL) ? 0u : CLI_VIM_LINE_END;
 }
 
 // a key while the prompt is open on the view `at`. Escape closes it, and Enter closes it and searches for its text.
@@ -789,13 +789,13 @@ EMBED_INLINE void vim_prompt_key(const CliVimCtx *args)
         }
         cut -= (cut > 0ULL) ? 1ULL : 0ULL;
         (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = prompt_part, .text = prompt, .length = cut);
-        g_platform_guard->buf_release(prompt, g_cli_vim_owner);
+        g_platform_guard->buf_release(prompt, g_vim_owner);
         return;
     }
     const int entered = EMBED_CALL(vim_named, CliVimCtx, .text = args->text, .required = "Enter");
     if (!entered && !EMBED_CALL(vim_named, CliVimCtx, .text = args->text, .required = "Escape"))
     {
-        g_platform_guard->buf_release(prompt, g_cli_vim_owner);
+        g_platform_guard->buf_release(prompt, g_vim_owner);
         return;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -809,14 +809,14 @@ EMBED_INLINE void vim_prompt_key(const CliVimCtx *args)
                    .length = length, .back = view.prompt_back, .word_text = 0);
     }
     (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = prompt_part, .text = "", .length = 0ULL);
-    g_platform_guard->buf_release(prompt, g_cli_vim_owner);
+    g_platform_guard->buf_release(prompt, g_vim_owner);
 }
 
 void cli_vim_begin(const CliVimCfg *args)
 {
     char value_text[16];
-    const char *const value = cli_state_entry_value(
-        &(CliStateEntryCfg){.entries = args->entries, .key = "vim", .out = value_text, .capacity = sizeof(value_text)});
+    const char *const value = state_entry_value(
+        &(StateEntryCfg){.entries = args->entries, .key = "vim", .out = value_text, .capacity = sizeof(value_text)});
     g_cli_vim_state.on =
         (value != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = value, .other = s_setting_on, .cap = 8u});
 }
@@ -925,7 +925,7 @@ int cli_vim_key(const CliVimCfg *args)
             const char close = CLI_VIM_KEY_CLOSE;
             (void)EMBED_CALL(vim_part_added, CliVimCtx, .part = taking, .text = &open, .length = 1ULL);
             (void)EMBED_CALL(vim_part_added, CliVimCtx, .part = taking, .text = name,
-                             .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN}));
+                             .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = NAME_MAX_LEN}));
             (void)EMBED_CALL(vim_part_added, CliVimCtx, .part = taking, .text = &close, .length = 1ULL);
         }
         return 0;
@@ -995,13 +995,13 @@ int cli_vim_text(const CliVimCfg *args)
         }
         if (view.mode == CLI_VIM_INSERT)
         {
-            const CliViewInput rest = {.type = CLI_VIEW_TEXT, .text = args->text + read, .length = args->length - read};
-            (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = args->key, .input = &rest,
+            const ViewInput rest = {.type = VIEW_TEXT, .text = args->text + read, .length = args->length - read};
+            (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &rest,
                              .err_msg = args->err_msg);
             break;
         }
         unsigned long long bytes = 0ULL;
-        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->text,
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->text,
                                                   .size = args->length, .at = read, .length = &bytes);
         read += (bytes != 0ULL) ? bytes : 1ULL;
         EMBED_CALL(vim_taken, CliVimCtx, .at = at, .key = args->key, .character = character, .err_msg = args->err_msg);

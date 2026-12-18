@@ -23,12 +23,12 @@ void setUp(void)
         "[\"call\",3,1,0,\"grow\",1]\n[\"line\",3,2,{\"n\":\"2\"},[]]\n[\"line\",3,3,{\"n\":\"3\"},[]]\n"
         "[\"raise\",3,3,\"ValueError\",\"too big\"]\n[\"return\",3,\"None\"]\n[\"line\",1,7,{\"b\":\"3\"},[]]\n"
         "[\"end\",0]\n";
-    char dir[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("recording", dir);
     cli_unity_file(dir, "r.jsonl", s_lines);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
     memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
     g_cli_replay->break_file_count = 0u;

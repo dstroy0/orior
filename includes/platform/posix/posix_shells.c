@@ -6,10 +6,10 @@
 
 #if !defined(_WIN32)
 
-void cli_terminal_shell_system(const CliTerminalShellSystemCtx *args)
+void terminal_shell_system(const TerminalShellSystemCtx *args)
 {
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "SHELL",
-                    .value_out = args->program, .capacity = CLI_PATH_MAX_LEN) ||
+                    .value_out = args->program, .capacity = PATH_MAX_LEN) ||
         (args->program[0] == '\0'))
     {
         args->words[0] = "bash";

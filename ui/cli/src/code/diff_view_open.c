@@ -25,19 +25,19 @@
 #define DIFF_VIEW_TEXT_MAX (1ULL << 20u)
 #define DIFF_VIEW_KEY "diff:"
 #define DIFF_VIEW_SHORT_ID 7ULL
-#define DIFF_VIEW_SENTENCE_MAX ((4ULL * CLI_PATH_MAX_LEN) + (4ULL * CLI_NAME_MAX_LEN) + 256ULL)
+#define DIFF_VIEW_SENTENCE_MAX ((4ULL * PATH_MAX_LEN) + (4ULL * NAME_MAX_LEN) + 256ULL)
 
 // the max bytes of one side of the sides sentence: a short id, and the name of who made the commit
-#define DIFF_VIEW_SIDE_MAX (CLI_NAME_MAX_LEN + 64u)
+#define DIFF_VIEW_SIDE_MAX (NAME_MAX_LEN + 64u)
 
 CliDiffView g_cli_diff_view;
 
 // The jobs of the view, on a claim and job ring of their own. Only a job reads and writes the view
-static CliJobRing s_diff_view_jobs = CLI_JOB_RING_INIT(s_diff_view_jobs);
+static JobRing s_diff_view_jobs = JOB_RING_INIT(s_diff_view_jobs);
 
 void cli_diff_view_jobs_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_diff_view_jobs, run, context);
+    job_ring_run(&s_diff_view_jobs, run, context);
 }
 
 // A side as the code reads it: the key that its text is under, else `size` bytes of `text`, none where `absent`. Also
@@ -51,7 +51,7 @@ typedef struct
     int absent;
     int own;
     char *scratch;
-    char keyed[CLI_PATH_MAX_LEN + sizeof(DIFF_VIEW_KEY)];
+    char keyed[PATH_MAX_LEN + sizeof(DIFF_VIEW_KEY)];
 } DiffViewSide;
 
 // The changes that the diff passes: four numbers each, the newer text's first line and the line after its last, then
@@ -75,8 +75,8 @@ typedef struct
     unsigned int count;
     VerbaLinea *out;
     VerbaLinea *err_msg;
-    CliLines *lines;
-    const CliLines *lines_read;
+    Lines *lines;
+    const Lines *lines_read;
     unsigned char **cell_out;
     unsigned int file;
     int on;
@@ -92,7 +92,7 @@ EMBED_INLINE void cell_released(const DiffViewCtx *args)
 {
     if (args->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(args->cell, g_cli_diff_view_owner);
+        (void)g_platform_guard->movable_buf_release(args->cell, g_diff_view_owner);
     }
 }
 
@@ -115,7 +115,7 @@ EMBED_INLINE void view_released(const DiffViewCtx *args)
 // the bytes of `path`, none for NULL
 EMBED_INLINE unsigned long long text_bytes(const DiffViewCtx *args)
 {
-    return (args->path != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) : 0ULL;
+    return (args->path != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) : 0ULL;
 }
 
 // the text `path` retained in `dst` of `capacity` bytes with its end, cut to fit, empty for NULL: its bytes retained
@@ -138,14 +138,14 @@ EMBED_INLINE unsigned long long text_retained(const DiffViewCtx *args)
 EMBED_INLINE void commit_by(const DiffViewCtx *args)
 {
     const unsigned long long length = EMBED_CALL(text_bytes, DiffViewCtx, .path = args->id);
-    char author[CLI_NAME_MAX_LEN];
-    char subject[CLI_ERR_MSG_MAX_LEN];
+    char author[NAME_MAX_LEN];
+    char subject[ERR_MSG_MAX_LEN];
     VerbaLinea author_line = {author, sizeof(author), 0ULL};
     VerbaLinea subject_line = {subject, sizeof(subject), 0ULL};
     const int by = EMBED_CALL(cli_git_root_id.new_by, CliGitRootIdCfg, .root = args->root, .id = args->id,
                               .name_verba_linea_pointer = &author_line, .subject = &subject_line) &&
                    mmgr_line_ok(&author_line) && (author_line.at != 0ULL);
-    cli_message_put(&(CliMessageCfg){
+    command_line_message_put(&(MessageCfg){
         .id = by ? "diff-view-open.commit-by" : "diff-view-open.commit",
         .out = args->out,
         .names = (const char *const[]){"commit", "author"},
@@ -158,7 +158,7 @@ EMBED_INLINE void commit_by(const DiffViewCtx *args)
 // git run at `root` with the words of `request`, `count` of them, its words into `out`: 1, or 0 where git refuses
 EMBED_INLINE int git_asked(const DiffViewCtx *args)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->root,
                       .out = args->out, .count = args->count, .err_msg = &err_msg, .request = args->request);
@@ -167,11 +167,11 @@ EMBED_INLINE int git_asked(const DiffViewCtx *args)
 // the first parent of commit `id` as the bar shows it after `out`, its short id, or `nothing` where it has none
 EMBED_INLINE void parent_put(const DiffViewCtx *args)
 {
-    char parent[CLI_NAME_MAX_LEN];
+    char parent[NAME_MAX_LEN];
     VerbaLinea parent_line = {parent, sizeof(parent), 0ULL};
     mmgr_line_put(&parent_line, args->id);
     mmgr_line_ch(&parent_line, '^');
-    char answer[CLI_NAME_MAX_LEN];
+    char answer[NAME_MAX_LEN];
     VerbaLinea answer_line = {answer, sizeof(answer), 0ULL};
     const char *const request[3] = {"rev-parse", "--short=7", parent};
     const int found =
@@ -183,7 +183,7 @@ EMBED_INLINE void parent_put(const DiffViewCtx *args)
         answered - cellul.span_last(&(CatenaFinitaCfg){.src = answer, .cap = answered, .other = "\r\n"});
     if (length == 0ULL)
     {
-        mmgr_line_put(args->out, cli_message("diff-view-open.nothing"));
+        mmgr_line_put(args->out, command_line_message("diff-view-open.nothing"));
         return;
     }
     mmgr_line_put_n(args->out, answer, length);
@@ -192,7 +192,7 @@ EMBED_INLINE void parent_put(const DiffViewCtx *args)
 // whether commit `id` is among the commits before commit `other`, which sets it on the left
 EMBED_INLINE int commit_older(const DiffViewCtx *args)
 {
-    char answer[CLI_NAME_MAX_LEN];
+    char answer[NAME_MAX_LEN];
     VerbaLinea answer_line = {answer, sizeof(answer), 0ULL};
     const char *const request[4] = {"merge-base", "--is-ancestor", args->id, args->other};
     return EMBED_CALL(git_asked, DiffViewCtx, .root = args->root, .out = &answer_line, .request = request, .count = 4u);
@@ -202,9 +202,9 @@ EMBED_INLINE int commit_older(const DiffViewCtx *args)
 // zone
 EMBED_INLINE void stamp_put(const DiffViewCtx *args)
 {
-    CliCivil civil;
+    Civil civil;
     // the milliseconds since 1970 of a snapshot are far inside what a long long counts in seconds
-    EMBED_CALL(cli_clock_civil, CliClockCivilCtx, .seconds = (long long)(args->source->at_ms / 1000ULL),
+    EMBED_CALL(clock_civil, ClockCivilCtx, .seconds = (long long)(args->source->at_ms / 1000ULL),
                .civil_out = &civil);
     mmgr_line_decimal(args->out, civil.year, 4u);
     mmgr_line_ch(args->out, '-');
@@ -275,14 +275,14 @@ EMBED_INLINE void sentences_written(const DiffViewCtx *args)
     (void)mmgr_line_finish(&right_line);
     if (sides != NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = sides,
+        command_line_message_put(&(MessageCfg){.id = sides,
                                          .out = out,
                                          .names = (const char *const[]){"left", "right"},
                                          .values = (const char *const[]){left, right},
                                          .count = 2u});
     }
     mmgr_line_ch(out, '\0');
-    cli_message_put(&(CliMessageCfg){.id = same,
+    command_line_message_put(&(MessageCfg){.id = same,
                                      .out = out,
                                      .names = (const char *const[]){"left"},
                                      .values = (const char *const[]){left},
@@ -301,7 +301,7 @@ EMBED_INLINE int sources_copied(const DiffViewCtx *args)
     CliDiffView *const view = &g_cli_diff_view;
     if (source->size != 0ULL)
     {
-        view->text_cell = g_platform_guard->movable_buf_alloc(source->size, g_cli_diff_view_owner);
+        view->text_cell = g_platform_guard->movable_buf_alloc(source->size, g_diff_view_owner);
         if (view->text_cell == NULL)
         {
             return 0;
@@ -340,14 +340,14 @@ EMBED_INLINE int sources_copied(const DiffViewCtx *args)
 EMBED_INLINE void file_side(const DiffViewCtx *args)
 {
     DiffViewSide *const side = args->side;
-    const unsigned int views = cli_view_count();
-    char open[CLI_PATH_MAX_LEN];
+    const unsigned int views = editor_view_count();
+    char open[PATH_MAX_LEN];
     for (unsigned int at = 0u; (side->key == NULL) && (at < views); at += 1u)
     {
         // the open view's key copied into the side's own buffer
-        side->key = (cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = open}) &&
-                     cellul.eq(&(CatenaFinitaCfg){.src = open, .other = args->path, .cap = CLI_PATH_MAX_LEN}) &&
-                     cli_view_key(&(CliViewAtCfg){.at = at, .key_out = side->keyed}))
+        side->key = (view_path_at(&(ViewAtCfg){.at = at, .path_out = open}) &&
+                     cellul.eq(&(CatenaFinitaCfg){.src = open, .other = args->path, .cap = PATH_MAX_LEN}) &&
+                     editor_view_key(&(ViewAtCfg){.at = at, .key_out = side->keyed}))
                         ? side->keyed
                         : NULL;
     }
@@ -358,7 +358,7 @@ EMBED_INLINE void file_side(const DiffViewCtx *args)
     VerbaLinea keyed = {side->keyed, sizeof(side->keyed), 0ULL};
     mmgr_line_put(&keyed, DIFF_VIEW_KEY);
     mmgr_line_put(&keyed, args->path);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (mmgr_line_finish(&keyed) &&
         (EMBED_CALL(cli_files_opening.open, CliFilesOpenCfg, .root = args->root, .file = args->path, .key = side->keyed,
@@ -380,13 +380,13 @@ EMBED_INLINE int read_side(const DiffViewCtx *args)
 {
     DiffViewSide *const side = args->side;
     side->absent = 1;
-    side->scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_TEXT_MAX, g_cli_diff_view_owner);
+    side->scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_TEXT_MAX, g_diff_view_owner);
     if (side->scratch == NULL)
     {
         return 0;
     }
     VerbaLinea out = {side->scratch, DIFF_VIEW_TEXT_MAX, 0ULL};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea quiet = {why, sizeof(why), 0ULL};
     VerbaLinea *const err_msg = (args->err_msg != NULL) ? args->err_msg : &quiet;
     int read = 0;
@@ -424,7 +424,7 @@ EMBED_INLINE void clipboard_side(const DiffViewCtx *args)
 {
     DiffViewSide *const side = args->side;
     const CliDiffView *const view = &g_cli_diff_view;
-    side->scratch = g_platform_guard->temporary_buf_alloc(view->size + 1ULL, g_cli_diff_view_owner);
+    side->scratch = g_platform_guard->temporary_buf_alloc(view->size + 1ULL, g_diff_view_owner);
     if (side->scratch == NULL)
     {
         side->text = "";
@@ -446,8 +446,8 @@ EMBED_INLINE void clipboard_side(const DiffViewCtx *args)
 EMBED_INLINE int side_positioned(const DiffViewCtx *args)
 {
     const DiffViewSide *const side = args->side;
-    CliLines *const lines = args->lines;
-    *lines = (CliLines){0};
+    Lines *const lines = args->lines;
+    *lines = (Lines){0};
     *args->cell_out = NULL;
     if (side->absent)
     {
@@ -457,8 +457,8 @@ EMBED_INLINE int side_positioned(const DiffViewCtx *args)
     unsigned long long units = side->size;
     if (side->key != NULL)
     {
-        CliShape shape = {0ULL, 0ULL};
-        if (!EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = side->key, .shape = &shape))
+        EditorShape shape = {0ULL, 0ULL};
+        if (!EMBED_CALL(document_text.shape, DocumentTextCfg, .key = side->key, .shape = &shape))
         {
             return 0;
         }
@@ -481,7 +481,7 @@ EMBED_INLINE int side_positioned(const DiffViewCtx *args)
         }
     }
     unsigned char *const cell =
-        g_platform_guard->temporary_buf_alloc((16ULL * count) + (2ULL * units) + 2ULL, g_cli_diff_view_owner);
+        g_platform_guard->temporary_buf_alloc((16ULL * count) + (2ULL * units) + 2ULL, g_diff_view_owner);
     if (cell == NULL)
     {
         return 0;
@@ -495,7 +495,7 @@ EMBED_INLINE int side_positioned(const DiffViewCtx *args)
     lines->lines_max = (unsigned int)count;
     if (side->key == NULL)
     {
-        EMBED_CALL(cli_document_text_size.lines_get, CliDocumentTextSizeCfg, .text = side->text, .size = side->size,
+        EMBED_CALL(document_text_size.lines_get, DocumentTextSizeCfg, .text = side->text, .size = side->size,
                    .lines_out = lines);
         return !lines->full;
     }
@@ -503,7 +503,7 @@ EMBED_INLINE int side_positioned(const DiffViewCtx *args)
     {
         // the line's units copied into the view's units after those used, where they fit
         unsigned long long length = 0ULL;
-        (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = side->key, .line = line,
+        (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = side->key, .line = line,
                          .count = &length, .dst = lines->unit + lines->used, .capacity = units - lines->used);
         const unsigned long long fits = (lines->used + length <= units) ? length : 0ULL;
         lines->start[line] = lines->used;
@@ -518,7 +518,7 @@ EMBED_INLINE int side_positioned(const DiffViewCtx *args)
 // units. Their places go into `side_out`, and the place after them into `offset`
 EMBED_INLINE void side_written(const DiffViewCtx *args)
 {
-    const CliLines *const from = args->lines_read;
+    const Lines *const from = args->lines_read;
     CliDiffViewSide *const side = args->side_out;
     unsigned long long at = *args->offset;
     side->lines = from->lines;
@@ -603,11 +603,11 @@ EMBED_INLINE void sides_released(const DiffViewCtx *args)
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         DiffViewSide *const side = &args->side[at];
-        g_platform_guard->buf_release(side->scratch, g_cli_diff_view_owner);
+        g_platform_guard->buf_release(side->scratch, g_diff_view_owner);
         side->scratch = NULL;
         if (side->own)
         {
-            EMBED_CALL(cli_document.release, CliDocumentCfg, .key = side->key);
+            EMBED_CALL(editor_document.release, DocumentCfg, .key = side->key);
             side->own = 0;
         }
     }
@@ -630,7 +630,7 @@ EMBED_INLINE int lines_positioned(const DiffViewCtx *args)
     EMBED_CALL(sides_released, DiffViewCtx, .side = sides);
     if (read && !fits)
     {
-        cli_message_put(&(CliMessageCfg){.id = "diff-view-open.not-enough-memory-two",
+        command_line_message_put(&(MessageCfg){.id = "diff-view-open.not-enough-memory-two",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){g_cli_diff_view.path},
@@ -647,11 +647,11 @@ EMBED_INLINE int lines_positioned(const DiffViewCtx *args)
 // That is each side's starts and lengths, then its units. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int lines_stored(const DiffViewCtx *args)
 {
-    const CliLines *const positioned = args->lines;
+    const Lines *const positioned = args->lines;
     const unsigned long long bytes = (16ULL * ((unsigned long long)positioned[0].lines + positioned[1].lines)) +
                                      (((2ULL * positioned[0].used) + 7ULL) & ~7ULL) +
                                      (((2ULL * positioned[1].used) + 7ULL) & ~7ULL) + 8ULL;
-    g_cli_diff_view.lines_cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_diff_view_owner);
+    g_cli_diff_view.lines_cell = g_platform_guard->movable_buf_alloc(bytes, g_diff_view_owner);
     if (g_cli_diff_view.lines_cell == NULL)
     {
         return 0;
@@ -668,11 +668,11 @@ EMBED_INLINE int lines_stored(const DiffViewCtx *args)
 // run of white space becomes one space, and none stays at a line's ends. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int lines_loosened(const DiffViewCtx *args)
 {
-    const CliLines *const from = args->lines_read;
-    CliLines *const to = args->lines;
-    *to = (CliLines){0};
+    const Lines *const from = args->lines_read;
+    Lines *const to = args->lines;
+    *to = (Lines){0};
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        (16ULL * from->lines) + (2ULL * from->used) + 8ULL, g_cli_diff_view_owner);
+        (16ULL * from->lines) + (2ULL * from->used) + 8ULL, g_diff_view_owner);
     *args->cell_out = cell;
     if (cell == NULL)
     {
@@ -714,7 +714,7 @@ EMBED_INLINE int lines_loosened(const DiffViewCtx *args)
 }
 
 // a change passed by the diff put after the changes found
-static void hunk_found(const CliEachHunkCfg *args)
+static void hunk_found(const EachHunkCfg *args)
 {
     DiffViewHunks *const found = args->context;
     if (found->hunks >= found->capacity)
@@ -755,7 +755,7 @@ EMBED_INLINE int rows_positioned(const DiffViewCtx *args)
     const unsigned int left_after = last[3] + (view->right.lines - last[1]);
     rows += (view->left.lines > left_after) ? view->left.lines - left_after : 0u;
     const unsigned long long bytes = CLI_DIFF_VIEW_ROW_AT(rows) + (4ULL * found->hunks);
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_diff_view_owner);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_diff_view_owner);
     if (cell == NULL)
     {
         return 0;
@@ -802,7 +802,7 @@ EMBED_INLINE int rows_positioned(const DiffViewCtx *args)
         positioned += 1u;
         left += 1u;
     }
-    view->rows_cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_diff_view_owner);
+    view->rows_cell = g_platform_guard->movable_buf_alloc(bytes, g_diff_view_owner);
     if (view->rows_cell != NULL)
     {
         (void)g_platform_guard->movable_buf_write(
@@ -811,7 +811,7 @@ EMBED_INLINE int rows_positioned(const DiffViewCtx *args)
         view->changes = found->hunks;
         view->rows = positioned;
     }
-    g_platform_guard->buf_release(cell, g_cli_diff_view_owner);
+    g_platform_guard->buf_release(cell, g_diff_view_owner);
     return view->rows_cell != NULL;
 }
 
@@ -820,8 +820,8 @@ EMBED_INLINE int rows_positioned(const DiffViewCtx *args)
 EMBED_INLINE int compared(const DiffViewCtx *args)
 {
     CliDiffView *const view = &g_cli_diff_view;
-    const CliLines *const positioned_lines = args->lines;
-    CliLines loose[2];
+    const Lines *const positioned_lines = args->lines;
+    Lines loose[2];
     unsigned char *cells[2] = {NULL, NULL};
     const int space = view->space && !view->structure;
     int ready = 1;
@@ -834,34 +834,34 @@ EMBED_INLINE int compared(const DiffViewCtx *args)
     }
     const unsigned long long capacity = (unsigned long long)view->left.lines + view->right.lines + 1ULL;
     DiffViewHunks found = {NULL, 0u, 0u};
-    found.hunk = ready ? g_platform_guard->temporary_buf_alloc(16ULL * capacity, g_cli_diff_view_owner) : NULL;
+    found.hunk = ready ? g_platform_guard->temporary_buf_alloc(16ULL * capacity, g_diff_view_owner) : NULL;
     // the changes of two texts are fewer than their lines and one, far inside an unsigned int
     found.capacity = (unsigned int)capacity;
     int positioned = 0;
     if (found.hunk != NULL)
     {
         const int changed = EMBED_CALL(
-            cli_document_out_then.line_changes, CliDocumentOutThenCfg, .then = space ? &loose[0] : &positioned_lines[0],
+            document_out_then.line_changes, DocumentOutThenCfg, .then = space ? &loose[0] : &positioned_lines[0],
             .now = space ? &loose[1] : &positioned_lines[1], .each = hunk_found, .context = &found);
         view->refused = !changed;
         positioned =
-            !changed || EMBED_CALL(rows_positioned, DiffViewCtx, .lines_read = (const CliLines *)(const void *)&found);
+            !changed || EMBED_CALL(rows_positioned, DiffViewCtx, .lines_read = (const Lines *)(const void *)&found);
     }
-    g_platform_guard->buf_release(found.hunk, g_cli_diff_view_owner);
-    g_platform_guard->buf_release(cells[0], g_cli_diff_view_owner);
-    g_platform_guard->buf_release(cells[1], g_cli_diff_view_owner);
+    g_platform_guard->buf_release(found.hunk, g_diff_view_owner);
+    g_platform_guard->buf_release(cells[0], g_diff_view_owner);
+    g_platform_guard->buf_release(cells[1], g_diff_view_owner);
     return positioned;
 }
 
 static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
 {
     // the file: the one asked for, else the displayed view's
-    const int displayed = cli_view_displayed();
+    const int displayed = editor_view_displayed();
     // the view displayed is among the views. The code copies its path out of the views table
-    char displayed_path[CLI_PATH_MAX_LEN];
+    char displayed_path[PATH_MAX_LEN];
     const int displayed_named =
         (args->path == NULL) && (displayed >= 0) &&
-        cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
+        view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
     const char *const path = (args->path != NULL) ? args->path : (displayed_named ? displayed_path : NULL);
     if ((args->root == NULL) || (path == NULL) ||
         ((args->source == CLI_DIFF_VIEW_FILES) && (args->other_path == NULL)) ||
@@ -870,26 +870,26 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
          (args->id == NULL)) ||
         ((args->source == CLI_DIFF_VIEW_COMMITS) && (args->other_id == NULL)))
     {
-        mmgr_line_put(args->err_msg, cli_message("diff-view-open.open-file-compare"));
+        mmgr_line_put(args->err_msg, command_line_message("diff-view-open.open-file-compare"));
         EMBED_CALL(view_released, DiffViewCtx, .on = 0);
         return 0;
     }
     // which of two commits is the older
     const int on = (args->source != CLI_DIFF_VIEW_COMMITS) ||
                    EMBED_CALL(commit_older, DiffViewCtx, .root = args->root, .id = args->id, .other = args->other_id);
-    char *const scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_SENTENCE_MAX, g_cli_diff_view_owner);
+    char *const scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_SENTENCE_MAX, g_diff_view_owner);
     if (scratch == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("diff-view-open.not-enough-memory-sentences"));
+        mmgr_line_put(args->err_msg, command_line_message("diff-view-open.not-enough-memory-sentences"));
         return 0;
     }
     VerbaLinea sentences = {scratch, DIFF_VIEW_SENTENCE_MAX, 0ULL};
     EMBED_CALL(sentences_written, DiffViewCtx, .source = args, .path = path, .out = &sentences, .on = on);
     const int copied = mmgr_line_ok(&sentences) &&
                        EMBED_CALL(sources_copied, DiffViewCtx, .source = args, .path = path, .out = &sentences);
-    g_platform_guard->buf_release(scratch, g_cli_diff_view_owner);
+    g_platform_guard->buf_release(scratch, g_diff_view_owner);
     // the two sides' lines in cells of this call, compared, then retained in the view's lines cell
-    CliLines positioned[2];
+    Lines positioned[2];
     memor.set(&(MemoriaCfg){.dst = positioned, .val = 0, .bytes = sizeof(positioned)});
     unsigned char *cells[2] = {NULL, NULL};
     const int opened = copied &&
@@ -897,13 +897,13 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
                                   .lines = positioned, .cell_out = cells) &&
                        EMBED_CALL(compared, DiffViewCtx, .on = on, .lines = positioned) &&
                        EMBED_CALL(lines_stored, DiffViewCtx, .lines = positioned);
-    g_platform_guard->buf_release(cells[0], g_cli_diff_view_owner);
-    g_platform_guard->buf_release(cells[1], g_cli_diff_view_owner);
+    g_platform_guard->buf_release(cells[0], g_diff_view_owner);
+    g_platform_guard->buf_release(cells[1], g_diff_view_owner);
     if (!opened)
     {
         if (copied && (args->err_msg->at == 0ULL))
         {
-            cli_message_put(&(CliMessageCfg){.id = "diff-view-open.not-enough-memory-changes",
+            command_line_message_put(&(MessageCfg){.id = "diff-view-open.not-enough-memory-changes",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"path"},
                                              .values = (const char *const[]){g_cli_diff_view.path},
@@ -917,7 +917,7 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
     {
         g_cli_diff_view.sides_length = EMBED_CALL(text_retained, DiffViewCtx, .dst = g_cli_diff_view.sides,
                                                   .capacity = sizeof(g_cli_diff_view.sides),
-                                                  .path = cli_message("diff-view-open.not-in-last-commit"));
+                                                  .path = command_line_message("diff-view-open.not-in-last-commit"));
     }
     g_cli_diff_view.open = 1;
     g_cli_diff_view.change_at = 0u;

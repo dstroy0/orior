@@ -13,107 +13,107 @@
 #include "../system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliTlsCfg CliTlsCfg;
-typedef struct CliTlsOutCfg CliTlsOutCfg;
-typedef struct CliTlsDataCfg CliTlsDataCfg;
-typedef struct CliTlsPlaceCfg CliTlsPlaceCfg;
+typedef struct TlsCfg TlsCfg;
+typedef struct TlsOutCfg TlsOutCfg;
+typedef struct TlsDataCfg TlsDataCfg;
+typedef struct TlsPlaceCfg TlsPlaceCfg;
 
 // the max sessions open at once, a power of two for the ring of their places
-#define CLI_TLS_MAX 32u
+#define TLS_MAX 32u
 
 // A TLS session over a socket: what the call writes to it goes out sealed, and each read opens what came
-typedef struct CliTls CliTls;
+typedef struct Tls Tls;
 
 // TLS opened to `host` over `socket`, which the session uses until it closes. The system checks the peer's certificate
 // where `verify` is 1. The session, or NULL with why given
-CliTls *cli_tls_connect(const CliTlsCfg *args);
-// what came, opened, at max `capacity` bytes into `out`. Its count, or 0 where the peer closed. CLI_SOCKET_WAITED where
-// the wait ran out, and CLI_SOCKET_FAILED with why given
-long long cli_tls_read(const CliTlsOutCfg *args);
-// `size` bytes of `data` written sealed: the bytes taken, which may be fewer, or CLI_SOCKET_FAILED with why given
-long long cli_tls_write(const CliTlsDataCfg *args);
+Tls *tls_connect(const TlsCfg *args);
+// what came, opened, at max `capacity` bytes into `out`. Its count, or 0 where the peer closed. SOCKET_WAITED where
+// the wait ran out, and SOCKET_FAILED with why given
+long long tls_read(const TlsOutCfg *args);
+// `size` bytes of `data` written sealed: the bytes taken, which may be fewer, or SOCKET_FAILED with why given
+long long tls_write(const TlsDataCfg *args);
 // `size` bytes written sealed whole: 1, or 0 with why given
-int cli_tls_on_write(const CliTlsDataCfg *args);
+int tls_on_write(const TlsDataCfg *args);
 // the session closed and its capacity given back; the socket stays the caller's
-void cli_tls_close(const CliTlsOutCfg *args);
+void tls_close(const TlsOutCfg *args);
 
 // A place of the sessions taken for a session that opens. The sessions' records lie in `records`, `record_bytes` each,
-// one for each place. The index of the place, or CLI_TLS_MAX where a session holds each place (tls.c)
-unsigned int cli_tls_place_taken(const CliTlsPlaceCfg *args);
+// one for each place. The index of the place, or TLS_MAX where a session holds each place (tls.c)
+unsigned int tls_place_taken(const TlsPlaceCfg *args);
 // the place `place` given back as its session closes (tls.c)
-void cli_tls_place_given(const CliTlsPlaceCfg *args);
+void tls_place_given(const TlsPlaceCfg *args);
 
-struct CliTlsPlaceCfg
+struct TlsPlaceCfg
 {
     unsigned char *records;
     unsigned long long record_bytes;
     unsigned int place;
 };
 
-struct CliTlsCfg
+struct TlsCfg
 {
-    CliSocket *socket;
+    Socket *socket;
     const char *host;
     int verify;
     VerbaLinea *err_msg;
 };
 
-struct CliTlsOutCfg
+struct TlsOutCfg
 {
     VerbaLinea *err_msg;
-    CliTls *tls;
+    Tls *tls;
     void *out;
     unsigned long long capacity;
 };
 
-struct CliTlsDataCfg
+struct TlsDataCfg
 {
     VerbaLinea *err_msg;
-    CliTls *tls;
+    Tls *tls;
     const void *data;
     unsigned long long size;
 };
 
 typedef struct
 {
-    CliTls *(*connect)(const CliTlsCfg *args);
-} CliTlsNs;
-EMBED_TABLE_LAYOUT(CliTlsNs, connect);
-EMBED_TABLE_STORAGE CliTlsNs cli_tls_table EMBED_UNUSED = {
-    .connect = cli_tls_connect,
+    Tls *(*connect)(const TlsCfg *args);
+} TlsNs;
+EMBED_TABLE_LAYOUT(TlsNs, connect);
+EMBED_TABLE_STORAGE TlsNs tls_table EMBED_UNUSED = {
+    .connect = tls_connect,
 };
 
 typedef struct
 {
-    long long (*read)(const CliTlsOutCfg *args);
-    void (*close)(const CliTlsOutCfg *args);
-} CliTlsOutNs;
-EMBED_TABLE_LAYOUT(CliTlsOutNs, read, close);
-EMBED_TABLE_STORAGE CliTlsOutNs cli_tls_out EMBED_UNUSED = {
-    .read = cli_tls_read,
-    .close = cli_tls_close,
+    long long (*read)(const TlsOutCfg *args);
+    void (*close)(const TlsOutCfg *args);
+} TlsOutNs;
+EMBED_TABLE_LAYOUT(TlsOutNs, read, close);
+EMBED_TABLE_STORAGE TlsOutNs tls_out EMBED_UNUSED = {
+    .read = tls_read,
+    .close = tls_close,
 };
 
 typedef struct
 {
-    unsigned int (*taken)(const CliTlsPlaceCfg *args);
-    void (*given)(const CliTlsPlaceCfg *args);
-} CliTlsPlaceNs;
-EMBED_TABLE_LAYOUT(CliTlsPlaceNs, taken, given);
-EMBED_TABLE_STORAGE CliTlsPlaceNs cli_tls_place EMBED_UNUSED = {
-    .taken = cli_tls_place_taken,
-    .given = cli_tls_place_given,
+    unsigned int (*taken)(const TlsPlaceCfg *args);
+    void (*given)(const TlsPlaceCfg *args);
+} TlsPlaceNs;
+EMBED_TABLE_LAYOUT(TlsPlaceNs, taken, given);
+EMBED_TABLE_STORAGE TlsPlaceNs tls_place EMBED_UNUSED = {
+    .taken = tls_place_taken,
+    .given = tls_place_given,
 };
 
 typedef struct
 {
-    long long (*write)(const CliTlsDataCfg *args);
-    int (*written)(const CliTlsDataCfg *args);
-} CliTlsDataNs;
-EMBED_TABLE_LAYOUT(CliTlsDataNs, write, written);
-EMBED_TABLE_STORAGE CliTlsDataNs cli_tls_data EMBED_UNUSED = {
-    .write = cli_tls_write,
-    .written = cli_tls_on_write,
+    long long (*write)(const TlsDataCfg *args);
+    int (*written)(const TlsDataCfg *args);
+} TlsDataNs;
+EMBED_TABLE_LAYOUT(TlsDataNs, write, written);
+EMBED_TABLE_STORAGE TlsDataNs tls_data EMBED_UNUSED = {
+    .write = tls_write,
+    .written = tls_on_write,
 };
 
 #endif

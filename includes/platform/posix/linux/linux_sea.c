@@ -6,7 +6,7 @@
 
 #if defined(__linux__)
 
-int cli_sea_older_node(const CliSeaSystemCfg *args)
+int sea_older_node(const SeaSystemCfg *args)
 {
     // a Linux copy of node takes the blob as a note, whatever node's version
     (void)args;

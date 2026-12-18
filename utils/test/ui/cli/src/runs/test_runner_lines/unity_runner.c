@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/cli_internal.h"
-#include "includes/command_line/cli_internal_calls.h"
+#include "includes/command_line/command_line_base.h"
+#include "includes/command_line/command_line_base_calls.h"
 #include "includes/runner/runner.h"
 #include "ui/cli/src/runs/runner_internal.h"
 #include "includes/platform/posix/posix_kernel.h"

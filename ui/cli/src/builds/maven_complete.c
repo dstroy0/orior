@@ -21,7 +21,7 @@ static const char *const s_maven_input[6] = {
     "basedir", "maven.build.timestamp", "env.", "settings.localRepository", "java.version", "user.home"};
 
 // whether a character goes in an element's name, and in a word
-static int complete_name_character(const CliEachLetterCfg *args)
+static int complete_name_character(const EachLetterCfg *args)
 {
     unsigned int character = args->character;
     return EMBED_CALL(cli_maven_internal.xml_name_character, CliMavenCtx, .character = character);
@@ -34,7 +34,7 @@ typedef struct
     unsigned long long size;
     const char *token;
     unsigned long long token_size;
-    CliCompletions *items;
+    Completions *items;
     unsigned long long end;
     int follows;
     const char *folder;
@@ -61,7 +61,7 @@ EMBED_INLINE void complete_properties_with(const MavenCompleteCtx *args, CliComp
     unsigned long long size = args->size;
     const char *token = args->token;
     unsigned long long token_size = args->token_size;
-    CliCompletions *items = args->items;
+    Completions *items = args->items;
     EMBED_CALL(cli_maven_text_size_model_internal.model_get, CliMavenTextSizeModelCtx, .path = path, .text = text,
                .size = size, .model = &cell->model);
     for (unsigned int at = 0u; at < cell->model.properties; at += 1u)
@@ -71,21 +71,21 @@ EMBED_INLINE void complete_properties_with(const MavenCompleteCtx *args, CliComp
                    .value_size = cell->model.name_size[at], .type = "constant",
                    .detail = cell->model.text + cell->model.value_at[at], .detail_size = cell->model.value_size[at]);
     }
-    g_platform_guard->buf_release(cell->model.name_at, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(cell->model.name_at, g_maven_model_owner);
     cell->model = (CliMavenModel){NULL, NULL, NULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, 0, 0, NULL, 0u, 0u};
     for (unsigned int at = 0u; at < 11u; at += 1u)
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
                    .token_size = token_size, .value = g_cli_maven_project_properties[at],
                    .value_size =
-                       cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_project_properties[at], .cap = CLI_POOL_BYTES}),
+                       cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_project_properties[at], .cap = POOL_BYTES}),
                    .type = "constant", .detail = "Maven", .detail_size = 5u);
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
                    .token_size = token_size, .value = s_maven_input[at],
-                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = s_maven_input[at], .cap = CLI_POOL_BYTES}),
+                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = s_maven_input[at], .cap = POOL_BYTES}),
                    .type = "constant", .detail = "Maven", .detail_size = 5u);
     }
 }
@@ -94,7 +94,7 @@ EMBED_INLINE void complete_properties_with(const MavenCompleteCtx *args, CliComp
 EMBED_INLINE void complete_properties(const MavenCompleteCtx *args)
 {
     CliCompletePropertiesCell *const cell =
-        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_maven_model_owner);
+        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_maven_model_owner);
     if (cell == NULL)
     {
         return;
@@ -102,7 +102,7 @@ EMBED_INLINE void complete_properties(const MavenCompleteCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     complete_properties_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(cell, g_maven_model_owner);
 }
 
 // the elements the element left open before `end` may contain, put after `token`, each written with its closing tag
@@ -112,8 +112,8 @@ EMBED_INLINE void complete_elements(const MavenCompleteCtx *args)
     const char *text = args->text;
     const char *token = args->token;
     unsigned long long token_size = args->token_size;
-    CliCompletions *items = args->items;
-    g_platform_guard->buf_release(args->xml->element, g_cli_xml_owner);
+    Completions *items = args->items;
+    g_platform_guard->buf_release(args->xml->element, g_xml_owner);
     *args->xml = (CliXml){args->xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
     EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = text, .size = args->end,
                .xml_out = args->xml);
@@ -160,13 +160,13 @@ EMBED_INLINE void complete_elements(const MavenCompleteCtx *args)
         const unsigned int first = items->count;
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
                    .token_size = token_size, .value = names[at],
-                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = names[at], .cap = CLI_POOL_BYTES}),
+                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = names[at], .cap = POOL_BYTES}),
                    .type = "keyword", .detail = detail_text, .detail_size = detail.at);
         if ((items->count == first) || args->follows)
         {
             continue;
         }
-        const CliCompletion *const item = &items->item[first];
+        const Completion *const item = &items->item[first];
         char insert_text[1u << 13u];
         VerbaLinea insert = {insert_text, sizeof(insert_text), 0ULL};
         mmgr_line_put_n(&insert, items->text + item->insert_at, item->insert_size);
@@ -174,9 +174,9 @@ EMBED_INLINE void complete_elements(const MavenCompleteCtx *args)
         mmgr_line_put_n(&insert, token, base);
         mmgr_line_put_n(&insert, items->text + item->insert_at, item->insert_size);
         mmgr_line_ch(&insert, '>');
-        const CliCompletion pivot = *item;
+        const Completion pivot = *item;
         items->count = first;
-        (void)EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = items,
+        (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = items,
                          .label = items->text + pivot.label_at, .label_size = pivot.label_size, .type = pivot.type,
                          .detail = items->text + pivot.detail_at, .detail_size = pivot.detail_size,
                          .insert = insert_text, .insert_size = insert.at, .snippet = 1);
@@ -197,10 +197,10 @@ typedef struct
 } CliMavenFolders;
 
 // a folder of the repository recorded, its name after the base
-static void complete_folder_visit(const CliEachNameIsFolderCfg *args)
+static void complete_folder_visit(const EachNameIsFolderCfg *args)
 {
     CliMavenFolders *const folders = args->context;
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     if (!args->is_folder || (folders->count == CLI_MAVEN_FOLDERS) ||
         (folders->base_size + length + 1u > CLI_MAVEN_FOLDERS_TEXT - folders->used))
     {
@@ -219,7 +219,7 @@ static void complete_folder_visit(const CliEachNameIsFolderCfg *args)
 // two folders in the order of their names
 static int complete_folder_order(const void *one, const void *other)
 {
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = *(const char *const *)one,
+    return EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = *(const char *const *)one,
                       .other_pointer = *(const char *const *)other);
 }
 
@@ -230,9 +230,9 @@ EMBED_INLINE void complete_repository(const MavenCompleteCtx *args)
     unsigned long long base_size = args->base_size;
     const char *token = args->token;
     unsigned long long token_size = args->token_size;
-    CliCompletions *items = args->items;
+    Completions *items = args->items;
     // the folders, a cell of this call that starts zero
-    CliMavenFolders *const folders = g_platform_guard->temporary_buf_alloc(sizeof(*folders), g_cli_maven_model_owner);
+    CliMavenFolders *const folders = g_platform_guard->temporary_buf_alloc(sizeof(*folders), g_maven_model_owner);
     if (folders == NULL)
     {
         return;
@@ -249,23 +249,23 @@ EMBED_INLINE void complete_repository(const MavenCompleteCtx *args)
         const char *const value = folders->at[at];
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
                    .token_size = token_size, .value = value,
-                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_POOL_BYTES}), .type = "module",
-                   .detail = cli_message("maven-complete.local-repository"), .detail_size = 16u);
+                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES}), .type = "module",
+                   .detail = command_line_message("maven-complete.local-repository"), .detail_size = 16u);
     }
-    g_platform_guard->buf_release(folders, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(folders, g_maven_model_owner);
 }
 
 // `size` bytes of a group joined to `repository` with its dots as slashes into `out`
 EMBED_INLINE void complete_group_path(const MavenCompleteCtx *args)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     for (unsigned long long at = 0ULL; at < args->size; at += 1u)
     {
         mmgr_line_ch(&line, (args->group[at] == '.') ? '/' : args->group[at]);
     }
     (void)mmgr_line_finish(&line);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->repository, .relative = path, .joined = args->out);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->repository, .relative = path, .joined = args->out);
 }
 
 // the groups, artifacts or versions of the local repository an element `name` of the POM takes, put after `token`
@@ -273,12 +273,12 @@ EMBED_INLINE void complete_coordinates(const MavenCompleteCtx *args)
 {
     const char *text = args->text;
     const char *name = args->name;
-    char repository[CLI_PATH_MAX_LEN];
+    char repository[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_maven_out_internal.local_repository, CliMavenOutCtx, .out_capacity = repository))
     {
         return;
     }
-    g_platform_guard->buf_release(args->xml->element, g_cli_xml_owner);
+    g_platform_guard->buf_release(args->xml->element, g_xml_owner);
     *args->xml = (CliXml){args->xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
     EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = text, .size = args->tag_end,
                .xml_out = args->xml);
@@ -293,11 +293,11 @@ EMBED_INLINE void complete_coordinates(const MavenCompleteCtx *args)
     const int has_artifact = EMBED_CALL(cli_maven_xml_out_internal.xml_text_get, CliMavenXmlOutCtx, .xml = args->xml,
                                         .of = open, .name = "artifactId", .out = &artifact) &&
                              mmgr_line_ok(&artifact);
-    char folder[CLI_PATH_MAX_LEN];
-    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "groupId", .cap = CLI_POOL_BYTES}))
+    char folder[PATH_MAX_LEN];
+    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "groupId", .cap = POOL_BYTES}))
     {
         unsigned long long typed = args->token_size;
-        typed = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->token, .at = typed,
+        typed = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->token, .at = typed,
                            .set = ".");
         EMBED_CALL(complete_group_path, MavenCompleteCtx, .repository = repository, .group = args->token, .size = typed,
                    .out = folder);
@@ -306,17 +306,17 @@ EMBED_INLINE void complete_coordinates(const MavenCompleteCtx *args)
         return;
     }
     if (!has_group ||
-        ((cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "version", .cap = CLI_POOL_BYTES})) && !has_artifact))
+        ((cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "version", .cap = POOL_BYTES})) && !has_artifact))
     {
         return;
     }
     EMBED_CALL(complete_group_path, MavenCompleteCtx, .repository = repository, .group = group_text, .size = group.at,
                .out = folder);
-    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "version", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "version", .cap = POOL_BYTES}))
     {
-        char version_folder[CLI_PATH_MAX_LEN];
+        char version_folder[PATH_MAX_LEN];
         (void)mmgr_line_finish(&artifact);
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = artifact_text,
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = artifact_text,
                    .joined = version_folder);
         EMBED_CALL(complete_repository, MavenCompleteCtx, .folder = version_folder, .base = "", .base_size = 0ULL,
                    .token = args->token, .token_size = args->token_size, .items = args->items);
@@ -332,7 +332,7 @@ EMBED_INLINE int complete_values(const MavenCompleteCtx *args)
     const char *name = args->name;
     const char *token = args->token;
     unsigned long long token_size = args->token_size;
-    CliCompletions *items = args->items;
+    Completions *items = args->items;
     static const char *const s_version[1] = {"4.0.0"};
     static const char *const s_update[4] = {"always", "daily", "never", "interval:"};
     static const char *const s_checksum[3] = {"fail", "warn", "ignore"};
@@ -352,13 +352,13 @@ EMBED_INLINE int complete_values(const MavenCompleteCtx *args)
                     {"checksumPolicy", s_checksum, 3u},        {"layout", s_layout, 2u}};
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = s_lists[at].name, .cap = CLI_POOL_BYTES}) == args->size) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = s_lists[at].name, .cap = POOL_BYTES}) == args->size) &&
             (memor.cmp(&(MemoriaCfg){.src = s_lists[at].name, .other = name, .bytes = (embed_word)args->size}) == 0))
         {
             list = s_lists[at].list;
             count = s_lists[at].count;
         }
-        if ((cellul.len(&(CatenaFinitaCfg){.src = s_boolean_names[at], .cap = CLI_POOL_BYTES}) == args->size) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = s_boolean_names[at], .cap = POOL_BYTES}) == args->size) &&
             (memor.cmp(&(MemoriaCfg){.src = s_boolean_names[at], .other = name, .bytes = (embed_word)args->size}) == 0))
         {
             list = g_cli_maven_booleans;
@@ -378,7 +378,7 @@ EMBED_INLINE int complete_values(const MavenCompleteCtx *args)
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
                    .token_size = token_size, .value = list[at],
-                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = list[at], .cap = CLI_POOL_BYTES}),
+                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = list[at], .cap = POOL_BYTES}),
                    .type = "value", .detail = detail_text, .detail_size = detail.at);
     }
     return 1;
@@ -390,22 +390,22 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
     const unsigned long long token = EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg,
                                                 .text = args->text, .at = args->at_u64, .of = complete_name_character);
     unsigned long long line_start = token;
-    line_start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->text,
+    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->text,
                             .at = line_start, .set = "\n");
     const char *const lead = args->text + line_start;
     const unsigned long long comment_prefix_size = token - line_start;
     const char *const typed = args->text + token;
     const unsigned long long typed_size = args->at_u64 - token;
-    if (EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = lead, .size = comment_prefix_size,
+    if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lead, .size = comment_prefix_size,
                    .suffix = "${"))
     {
         EMBED_CALL(complete_properties, MavenCompleteCtx, .path = args->path, .text = args->text, .size = args->size,
                    .token = typed, .token_size = typed_size, .items = args->items);
     }
-    else if (EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = lead, .size = comment_prefix_size,
+    else if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lead, .size = comment_prefix_size,
                         .suffix = "</"))
     {
-        g_platform_guard->buf_release(xml->element, g_cli_xml_owner);
+        g_platform_guard->buf_release(xml->element, g_xml_owner);
         *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
         EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = args->text, .size = token - 2u,
                    .xml_out = xml);
@@ -416,13 +416,13 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
             VerbaLinea insert = {insert_text, sizeof(insert_text), 0ULL};
             mmgr_line_put_n(&insert, args->text + open->from, open->to - open->from);
             mmgr_line_ch(&insert, '>');
-            (void)EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = args->items,
+            (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = args->items,
                              .label = args->text + open->from, .label_size = open->to - open->from, .type = "keyword",
                              .detail = "close", .detail_size = 5u, .insert = insert_text, .insert_size = insert.at,
                              .snippet = 0);
         }
     }
-    else if (EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = lead, .size = comment_prefix_size,
+    else if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lead, .size = comment_prefix_size,
                         .suffix = "<"))
     {
         EMBED_CALL(complete_elements, MavenCompleteCtx, .xml = xml, .text = args->text, .end = token - 1u,
@@ -433,7 +433,7 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
     {
         unsigned long long tag = comment_prefix_size;
         tag =
-            EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = lead, .at = tag, .set = "<");
+            EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = lead, .at = tag, .set = "<");
         if ((tag > 0u) && (tag < comment_prefix_size) && (lead[tag] != '/') &&
             (memor.chr(&(MemoriaCfg){
                  .src = lead + tag, .val = '>', .bytes = (embed_word)(comment_prefix_size - tag)}) != NULL))
@@ -444,7 +444,7 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
                 unsigned long long length = 0ULL;
                 lettered =
                     EMBED_CALL(cli_maven_internal.xml_name_character, CliMavenCtx,
-                               .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = lead,
+                               .character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = lead,
                                                        .size = comment_prefix_size, .at = name_end, .length = &length));
                 name_end += lettered ? length : 0ULL;
             }
@@ -454,9 +454,9 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
             name_text[name_size] = '\0';
             if (!EMBED_CALL(complete_values, MavenCompleteCtx, .name = name_text, .size = name_size, .token = typed,
                             .token_size = typed_size, .items = args->items) &&
-                ((cellul.eq(&(CatenaFinitaCfg){.src = name_text, .other = "groupId", .cap = CLI_POOL_BYTES})) ||
-                 (cellul.eq(&(CatenaFinitaCfg){.src = name_text, .other = "artifactId", .cap = CLI_POOL_BYTES})) ||
-                 (cellul.eq(&(CatenaFinitaCfg){.src = name_text, .other = "version", .cap = CLI_POOL_BYTES}))))
+                ((cellul.eq(&(CatenaFinitaCfg){.src = name_text, .other = "groupId", .cap = POOL_BYTES})) ||
+                 (cellul.eq(&(CatenaFinitaCfg){.src = name_text, .other = "artifactId", .cap = POOL_BYTES})) ||
+                 (cellul.eq(&(CatenaFinitaCfg){.src = name_text, .other = "version", .cap = POOL_BYTES}))))
             {
                 EMBED_CALL(complete_coordinates, MavenCompleteCtx, .xml = xml, .text = args->text,
                            .tag_end = line_start + tag - 1u, .name = name_text, .token = typed,
@@ -464,13 +464,13 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
             }
         }
     }
-    g_platform_guard->buf_release(xml->element, g_cli_xml_owner);
+    g_platform_guard->buf_release(xml->element, g_xml_owner);
     *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
 }
 
 void cli_maven_complete(const CliMavenTextSizeCtx *args)
 {
-    CliXml *const xml = g_platform_guard->temporary_buf_alloc(sizeof(*xml), g_cli_xml_owner);
+    CliXml *const xml = g_platform_guard->temporary_buf_alloc(sizeof(*xml), g_xml_owner);
     if (xml == NULL)
     {
         return;
@@ -479,6 +479,6 @@ void cli_maven_complete(const CliMavenTextSizeCtx *args)
     memor.set(&(MemoriaCfg){.dst = xml, .val = 0, .bytes = sizeof(*xml)});
     cli_maven_complete_with(args, xml);
     // the call gives back the lists of its last parse, then the cell
-    g_platform_guard->buf_release(xml->element, g_cli_xml_owner);
-    g_platform_guard->buf_release(xml, g_cli_xml_owner);
+    g_platform_guard->buf_release(xml->element, g_xml_owner);
+    g_platform_guard->buf_release(xml, g_xml_owner);
 }

@@ -53,7 +53,7 @@ typedef struct
 } CliTreeBranch;
 
 // the folder that the tree reads, its top, written by a job of the tree as a tree opens (symbols.c)
-extern char g_cli_tree_root[CLI_PATH_MAX_LEN];
+extern char g_cli_tree_root[PATH_MAX_LEN];
 // how many of the CLI_BRANCHES_MAX places the branches took (symbols_table.c)
 extern unsigned int g_cli_branch_count;
 // whether a walk goes (symbols.c)
@@ -76,7 +76,7 @@ char *cli_branch_copy_alloc(void);
 const char *cli_branch_copy_path(const CliSymbolsTreeBranchScratchCfg *args);
 // a copy's declarations
 const CliDeclaration *cli_branch_copy_declarations(const CliSymbolsTreeBranchScratchCfg *args);
-// a stored file's path, copied into `path`, sized for CLI_PATH_MAX_LEN
+// a stored file's path, copied into `path`, sized for PATH_MAX_LEN
 void cli_branch_path_read(const CliSymbolsTreeBranchPathCfg *args);
 // a cell's bytes, counted toward the largest stored
 void cli_branch_cell_count(const CliSymbolsTreeCfg *args);

@@ -27,29 +27,29 @@ static void remote_cell_released(const CarcerMovableEntry *cell)
 {
     if (cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_remote_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_remote_owner);
     }
 }
 
 // the name `key` put in the store `keyed`, with the `size` bytes of `bytes` as its text: 1, or 0 where it does not fit
-static int remote_keyed_put(CliKeyed *keyed, const char *key, const unsigned char *bytes, unsigned long long size)
+static int remote_keyed_put(Keyed *keyed, const char *key, const unsigned char *bytes, unsigned long long size)
 {
-    return EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = keyed, .key = key,
+    return EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = keyed, .key = key,
                       .adjacent_value = "", .text = (const char *)bytes, .size_value = size);
 }
 
 // 1 where the store `keyed` holds the name `key`
-static int remote_holds(const CliKeyed *keyed, const char *key)
+static int remote_holds(const Keyed *keyed, const char *key)
 {
-    return EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = keyed, .key = key) !=
-           CLI_KEYED_NONE;
+    return EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = keyed, .key = key) !=
+           KEYED_NONE;
 }
 
 void remote_payloads_begun(CliRemoteLink *link)
 {
-    EMBED_CALL(cli_keyed_name.begin, CliKeyedNameCfg, .keyed_out = &link->held, .name = "remote_held",
+    EMBED_CALL(keyed_name.begin, KeyedNameCfg, .keyed_out = &link->held, .name = "remote_held",
                .entries_max = REMOTE_HELD_MAX);
-    EMBED_CALL(cli_keyed_name.begin, CliKeyedNameCfg, .keyed_out = &link->peer_holds, .name = "remote_peer_holds",
+    EMBED_CALL(keyed_name.begin, KeyedNameCfg, .keyed_out = &link->peer_holds, .name = "remote_peer_holds",
                .entries_max = REMOTE_HELD_MAX);
 }
 
@@ -65,14 +65,14 @@ static void remote_flights_ended(CliRemoteLink *link)
 void remote_payloads_fresh(CliRemoteLink *link)
 {
     remote_flights_ended(link);
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &link->peer_holds);
+    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &link->peer_holds);
 }
 
 void remote_payloads_ended(CliRemoteLink *link)
 {
     remote_flights_ended(link);
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &link->peer_holds);
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &link->held);
+    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &link->peer_holds);
+    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &link->held);
 }
 
 // the frame that names a payload, its channel, its name and its size: 1, or 0 where the ring has no room now
@@ -91,7 +91,7 @@ unsigned int remote_payload_sent(CliRemoteLink *link, unsigned int channel, cons
 {
     if (size > CLI_REMOTE_PAYLOAD_MAX)
     {
-        mmgr_line_put(err_msg, cli_message("remote-payload.payload-link-holds-64"));
+        mmgr_line_put(err_msg, command_line_message("remote-payload.payload-link-holds-64"));
         return CLI_REMOTE_REFUSED;
     }
     unsigned char name[CLI_REMOTE_NAME];
@@ -104,22 +104,22 @@ unsigned int remote_payload_sent(CliRemoteLink *link, unsigned int channel, cons
     }
     // the packed bytes are temporary here, and they wait in a movable cell until their last piece goes
     const unsigned long long bound = zstd_encode_bound(size);
-    unsigned char *const packed = g_platform_guard->temporary_buf_alloc(bound, g_cli_remote_owner);
+    unsigned char *const packed = g_platform_guard->temporary_buf_alloc(bound, g_remote_owner);
     const long long count =
         (packed == NULL)
             ? ENGINE_BYTES_ERROR
             : zstd_encode(&(EngineBytesRequest){.in = bytes, .in_bytes = size, .out = packed, .out_capacity = bound});
     const CarcerMovableEntry *const cell =
-        (count > 0LL) ? g_platform_guard->movable_buf_alloc((unsigned long long)count, g_cli_remote_owner) : NULL;
+        (count > 0LL) ? g_platform_guard->movable_buf_alloc((unsigned long long)count, g_remote_owner) : NULL;
     if (cell != NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = 0u, .src = packed, .bytes = (unsigned long long)count});
     }
-    g_platform_guard->buf_release(packed, g_cli_remote_owner);
+    g_platform_guard->buf_release(packed, g_remote_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(err_msg, cli_message("remote-payload.not-enough-memory-payload"));
+        mmgr_line_put(err_msg, command_line_message("remote-payload.not-enough-memory-payload"));
         return CLI_REMOTE_REFUSED;
     }
     // a count that zstd_encode gave, above 0
@@ -138,7 +138,7 @@ int remote_payload_step(CliRemoteLink *link)
     }
     int put = 0;
     // a piece is temporary here, read out of the packed bytes and put in the ring
-    unsigned char *const piece = g_platform_guard->temporary_buf_alloc(CLI_REMOTE_PIECE, g_cli_remote_owner);
+    unsigned char *const piece = g_platform_guard->temporary_buf_alloc(CLI_REMOTE_PIECE, g_remote_owner);
     while ((piece != NULL) && (out->sent < out->packed))
     {
         const unsigned long long left = out->packed - out->sent;
@@ -158,7 +158,7 @@ int remote_payload_step(CliRemoteLink *link)
         out->sent += size;
         put = 1;
     }
-    g_platform_guard->buf_release(piece, g_cli_remote_owner);
+    g_platform_guard->buf_release(piece, g_remote_owner);
     if ((out->sent == out->packed) && remote_named_put(link, out->channel, out->name, out->size))
     {
         char key[(2u * CLI_REMOTE_NAME) + 1u];
@@ -177,9 +177,9 @@ static void remote_incoming_whole(CliRemoteLink *link)
 {
     CliRemoteIncoming *const in = &link->incoming;
     // the packed bytes and the payload are temporary here, and the store copies the payload
-    unsigned char *const packed = g_platform_guard->temporary_buf_alloc(in->packed, g_cli_remote_owner);
+    unsigned char *const packed = g_platform_guard->temporary_buf_alloc(in->packed, g_remote_owner);
     unsigned char *const bytes =
-        g_platform_guard->temporary_buf_alloc((in->size != 0ULL) ? in->size : 1ULL, g_cli_remote_owner);
+        g_platform_guard->temporary_buf_alloc((in->size != 0ULL) ? in->size : 1ULL, g_remote_owner);
     if ((packed != NULL) && (bytes != NULL))
     {
         (void)g_platform_guard->movable_buf_read(
@@ -198,8 +198,8 @@ static void remote_incoming_whole(CliRemoteLink *link)
             (void)remote_keyed_put(&link->peer_holds, key, (const unsigned char *)"", 0ULL);
         }
     }
-    g_platform_guard->buf_release(bytes, g_cli_remote_owner);
-    g_platform_guard->buf_release(packed, g_cli_remote_owner);
+    g_platform_guard->buf_release(bytes, g_remote_owner);
+    g_platform_guard->buf_release(packed, g_remote_owner);
     remote_cell_released(in->cell);
     memor.set(&(MemoriaCfg){.dst = in, .val = 0, .bytes = sizeof(*in)});
 }
@@ -219,7 +219,7 @@ void remote_piece_taken(CliRemoteLink *link, const unsigned char *body, unsigned
     {
         remote_cell_released(in->cell);
         *in = (CliRemoteIncoming){
-            g_platform_guard->movable_buf_alloc(packed, g_cli_remote_owner), packed, 0ULL, whole, {0}};
+            g_platform_guard->movable_buf_alloc(packed, g_remote_owner), packed, 0ULL, whole, {0}};
         memor.cpy(&(MemoriaCfg){.dst = in->name, .src = body, .bytes = CLI_REMOTE_NAME});
     }
     if ((in->cell == NULL) || (at != in->got) || ((at + piece) > in->packed))
@@ -246,20 +246,20 @@ void remote_named_taken(CliRemoteLink *link, const unsigned char *body, unsigned
     char key[(2u * CLI_REMOTE_NAME) + 1u];
     remote_name_key(&body[4], key);
     const unsigned int place =
-        EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &link->held, .key = key);
-    if (place == CLI_KEYED_NONE)
+        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &link->held, .key = key);
+    if (place == KEYED_NONE)
     {
         return;
     }
     (void)remote_keyed_put(&link->peer_holds, key, (const unsigned char *)"", 0ULL);
-    CliKeyedEntry one = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = link->held.page[place / CLI_KEYED_PAGE],
-                                                                 .offset = (place % CLI_KEYED_PAGE) * sizeof(one),
+    KeyedEntry one = {0};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = link->held.page[place / KEYED_PAGE],
+                                                                 .offset = (place % KEYED_PAGE) * sizeof(one),
                                                                  .dst = &one,
                                                                  .bytes = sizeof(one)});
     // the payload is temporary here: the receiver reads it before it returns
     unsigned char *const bytes =
-        g_platform_guard->temporary_buf_alloc((one.text_size != 0ULL) ? one.text_size : 1ULL, g_cli_remote_owner);
+        g_platform_guard->temporary_buf_alloc((one.text_size != 0ULL) ? one.text_size : 1ULL, g_remote_owner);
     if (bytes == NULL)
     {
         return;
@@ -267,5 +267,5 @@ void remote_named_taken(CliRemoteLink *link, const unsigned char *body, unsigned
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = one.cell, .offset = one.text_at, .dst = bytes, .bytes = one.text_size});
     link->recv(link->context, channel, bytes, one.text_size);
-    g_platform_guard->buf_release(bytes, g_cli_remote_owner);
+    g_platform_guard->buf_release(bytes, g_remote_owner);
 }

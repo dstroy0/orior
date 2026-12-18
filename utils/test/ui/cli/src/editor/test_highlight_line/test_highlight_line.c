@@ -19,8 +19,8 @@ static char s_state[4096];
 // the grammar `text` stored under `key`: 1, or 0
 static int grammar_stored(const char *key, const char *text, unsigned long long size)
 {
-    unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(text, size, &root);
+    unsigned int root = JSON_NONE;
+    const Json *const json = cli_unity_parsed(text, size, &root);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key, .json = json, .def = root,
@@ -40,12 +40,12 @@ static int line_colored(const char *key, const char *line, const char *state)
     {
         return 0;
     }
-    unsigned int found = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_out, colored.at, &found);
+    unsigned int found = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_out, colored.at, &found);
     const char *const ended = EMBED_CALL(
-        cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-        .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
-                           .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                           .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                .json_read = json, .object = found, .name = "states"),
                            .index = 0u),
         .length_pointer = NULL);
@@ -72,7 +72,7 @@ void test_a_state_past_the_room_of_a_name_is_pushed_on_no_row(void)
 {
     VerbaLinea line = {s_grammar, sizeof(s_grammar), 0ULL};
     mmgr_line_put(&line, "{\"tokenizer\": {\"root\": [[\"x\", \"word\", \"@");
-    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'l');
     }

@@ -49,7 +49,7 @@ static int skeleton_read(void)
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_text, .length = length,
-                      .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ;
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
 }
 
 // whether `one` is within a thousandth of `other`
@@ -82,7 +82,7 @@ static int sheet_made(GraphSheet *sheet, unsigned int animation)
     return EMBED_CALL(reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = animation,
                       .expanded = &hero, .expansions = 1u, .rows_out = sheet->rows, .rows_room = 8u,
                       .keys_out = sheet->keys, .keys_room = 32u, .rows_count_out = &sheet->rows_count,
-                      .keys_count_out = &sheet->keys_count, .owner = g_cli_view_owner) == REDDO2D_READ;
+                      .keys_count_out = &sheet->keys_count, .owner = g_view_owner) == REDDO2D_READ;
 }
 
 // The curve `value` of the row `row` of `sheet` traced at the room of `room` points. The answer is that of the trace
@@ -141,7 +141,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     graph_checked();
     return cli_on_check();
 }

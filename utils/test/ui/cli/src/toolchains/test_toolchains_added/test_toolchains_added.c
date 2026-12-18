@@ -12,7 +12,7 @@
 // as numbers; a folder on the PATH is not added twice; a tool in a chosen folder is found there first; and the PATH a
 // step runs with begins with the folders put ahead of it
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/text/text.h"
 #include "includes/toolchains/toolchains_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -25,7 +25,7 @@ static int s_reader_run_result;
 
 static int s_zig_added;
 
-static char s_zig_id[CLI_NAME_MAX_LEN];
+static char s_zig_id[NAME_MAX_LEN];
 
 static int s_zig_added_again;
 
@@ -56,10 +56,10 @@ static char s_groups_after[1024];
 // the reader's toolchain added: 1, its id into `id`, or 0 with why into `why`, which is sized for `capacity`
 static int toolchain_added(const char *tool, char *id, char *why, unsigned long long capacity)
 {
-    unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(tool, CLI_UNITY_LENGTH(tool), &root);
+    unsigned int root = JSON_NONE;
+    const Json *const json = cli_unity_parsed(tool, CLI_UNITY_LENGTH(tool), &root);
     VerbaLinea err_msg = {why, capacity, 0ULL};
-    const int added = EMBED_CALL(cli_toolchains_err_msg.add, CliToolchainsErrMsgCfg, .supplied = json, .tool = root,
+    const int added = EMBED_CALL(toolchains_err_msg.add, ToolchainsErrMsgCfg, .supplied = json, .tool = root,
                                  .id_out = id, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return added;
@@ -68,33 +68,33 @@ static int toolchain_added(const char *tool, char *id, char *why, unsigned long 
 // the groups of the reader's file, joined by `|`, into `out`, which is sized for `capacity`
 static void reader_groups_read(char *out, unsigned long long capacity)
 {
-    CliJson json;
-    char path[CLI_PATH_MAX_LEN];
+    Json json;
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {out, capacity, 0ULL};
-    (void)EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "user_toolchains.json", .path = path);
-    const unsigned int read = EMBED_CALL(cli_toolchains_json_internal.file_read, CliToolchainsJsonCtx, .json = &json,
+    (void)EMBED_CALL(toolchains_internal.file, ToolchainsToolchainsCtx, .name = "user_toolchains.json", .path = path);
+    const unsigned int read = EMBED_CALL(toolchains_json_internal.file_read, ToolchainsJsonCtx, .json = &json,
                                          .path_read = path, .nodes_more = 0u, .text_more = 0ULL);
-    const unsigned int groups = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+    const unsigned int groups = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                            .object = read, .name = "groups");
-    for (unsigned int item = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json,
+    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                         .node = groups, .type = CFG_JSON_ARRAY)
                                  ? json.node[groups].first
-                                 : CLI_JSON_NONE;
-         item != CLI_JSON_NONE; item = json.node[item].next)
+                                 : JSON_NONE;
+         item != JSON_NONE; item = json.node[item].next)
     {
-        const char *const group = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const group = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                              .json_read = &json, .node = item, .length_pointer = NULL);
         mmgr_line_put(&line, (line.at > 0ULL) ? "|" : "");
         mmgr_line_put(&line, (group != NULL) ? group : "");
     }
     (void)mmgr_line_finish(&line);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
 // a group written after the others, joined by `|`
-static void group_recorded(const CliEachGroupCfg *args)
+static void group_recorded(const EachGroupCfg *args)
 {
     VerbaLinea *const out = args->context;
     mmgr_line_put(out, (out->at > 0ULL) ? "|" : "");
@@ -108,7 +108,7 @@ static void reader_run_result(void)
         "{\"id\":\"\",\"name\":\"Zig 0.13\",\"group\":\"Systems\",\"for\":\"\",\"programs\":[\"zig\"]}";
     static const char s_git[] =
         "{\"id\":\"\",\"name\":\"Git\",\"group\":\"Systems\",\"for\":\"\",\"programs\":[\"zig\"]}";
-    char id[CLI_NAME_MAX_LEN];
+    char id[NAME_MAX_LEN];
     char why[1024];
     if (s_reader_run_result)
     {
@@ -119,31 +119,31 @@ static void reader_run_result(void)
     s_zig_added_again = toolchain_added(s_zig, id, s_zig_again_error, sizeof(s_zig_again_error));
     s_named_git_added = toolchain_added(s_git, id, why, sizeof(why));
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    s_empty_group_added = EMBED_CALL(cli_toolchains_err_msg_name.add_group, CliToolchainsErrMsgNameCfg,
+    s_empty_group_added = EMBED_CALL(toolchains_err_msg_name.add_group, ToolchainsErrMsgNameCfg,
                                      .name = "Proof assistants", .err_msg = &err_msg);
     reader_groups_read(s_groups_stored, sizeof(s_groups_stored));
     VerbaLinea every = {s_groups_every, sizeof(s_groups_every), 0ULL};
-    EMBED_CALL(cli_toolchains_each.groups, CliToolchainsEachCfg, .each = group_recorded, .context = &every);
+    EMBED_CALL(toolchains_each.groups, ToolchainsEachCfg, .each = group_recorded, .context = &every);
     s_groups_every_size = mmgr_line_finish(&every);
     err_msg.at = 0ULL;
-    s_used_group_removed = EMBED_CALL(cli_toolchains_err_msg_name.remove_group, CliToolchainsErrMsgNameCfg,
+    s_used_group_removed = EMBED_CALL(toolchains_err_msg_name.remove_group, ToolchainsErrMsgNameCfg,
                                       .name = "Systems", .err_msg = &err_msg);
     VerbaLinea git_error = {s_git_removed_error, sizeof(s_git_removed_error), 0ULL};
     s_git_removed =
-        EMBED_CALL(cli_toolchains_id_err_msg.remove, CliToolchainsIdErrMsgCfg, .id = "git", .err_msg = &git_error);
+        EMBED_CALL(toolchains_id_err_msg.remove, ToolchainsIdErrMsgCfg, .id = "git", .err_msg = &git_error);
     (void)mmgr_line_finish(&git_error);
     err_msg.at = 0ULL;
     s_zig_removed =
-        EMBED_CALL(cli_toolchains_id_err_msg.remove, CliToolchainsIdErrMsgCfg, .id = "zig-0-13", .err_msg = &err_msg);
+        EMBED_CALL(toolchains_id_err_msg.remove, ToolchainsIdErrMsgCfg, .id = "zig-0-13", .err_msg = &err_msg);
     err_msg.at = 0ULL;
-    s_empty_group_removed = EMBED_CALL(cli_toolchains_err_msg_name.remove_group, CliToolchainsErrMsgNameCfg,
+    s_empty_group_removed = EMBED_CALL(toolchains_err_msg_name.remove_group, ToolchainsErrMsgNameCfg,
                                        .name = "Systems", .err_msg = &err_msg);
     reader_groups_read(s_groups_after, sizeof(s_groups_after));
 }
 
 void setUp(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_begun();
     if (!s_home_set)
     {
@@ -159,11 +159,11 @@ void tearDown(void)
 
 void test_a_check_stores_what_each_search_found_in_oriors_folder(void)
 {
-    char found_file[CLI_PATH_MAX_LEN];
+    char found_file[PATH_MAX_LEN];
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(cli_toolchains_versions.check, CliToolchainsVersionsCfg, .versions = 0, .seen = NULL,
+    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 0, .seen = NULL,
                .context_read = NULL, .out = &out);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "toolchains_found.json",
+    TEST_ASSERT_TRUE(EMBED_CALL(toolchains_internal.file, ToolchainsToolchainsCtx, .name = "toolchains_found.json",
                                 .path = found_file));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = found_file));
 }
@@ -227,19 +227,19 @@ void test_a_readers_toolchain_and_its_empty_group_are_removed_and_the_other_grou
 void test_a_group_of_the_readers_file_past_a_names_room_goes_unlisted(void)
 {
     // the reader's file as the case writes it, its own put back after
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "user_toolchains.json", .path = path));
+        EMBED_CALL(toolchains_internal.file, ToolchainsToolchainsCtx, .name = "user_toolchains.json", .path = path));
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder));
+        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     unsigned long long kept_size = 0ULL;
-    unsigned char *const kept = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                           .size_pointer = &kept_size, .owner = g_cli_toolchains_owner);
-    static char s_file[CLI_NAME_MAX_LEN * 4u];
+    unsigned char *const kept = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                           .size_pointer = &kept_size, .owner = g_toolchains_owner);
+    static char s_file[NAME_MAX_LEN * 4u];
     VerbaLinea text = {s_file, sizeof(s_file), 0ULL};
     mmgr_line_put(&text, "{\"toolchains\":[],\"groups\":[\"");
-    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&text, 'g');
     }
@@ -249,13 +249,13 @@ void test_a_group_of_the_readers_file_past_a_names_room_goes_unlisted(void)
     cli_unity_file(folder, "user_toolchains.json", s_file);
     static char s_listed[1u << 14u];
     VerbaLinea listed = {s_listed, sizeof(s_listed), 0ULL};
-    EMBED_CALL(cli_toolchains_each.groups, CliToolchainsEachCfg, .each = group_recorded, .context = &listed);
+    EMBED_CALL(toolchains_each.groups, ToolchainsEachCfg, .each = group_recorded, .context = &listed);
     (void)mmgr_line_finish(&listed);
     if (kept != NULL)
     {
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                     .bytes = kept, .size = kept_size));
-        g_platform_guard->buf_release(kept, g_cli_toolchains_owner);
+        g_platform_guard->buf_release(kept, g_toolchains_owner);
     }
     CLI_TEST_ASSERT_CONTAINS("Fits", s_listed);
     CLI_TEST_ASSERT_NOT_CONTAINS("ggggg", s_listed);

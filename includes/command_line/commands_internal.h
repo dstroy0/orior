@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // commands_internal.h: what the files of the commands share. It holds their defines and types, their state
-// that two files read, and the calls that one file makes into another (cli_commands.c)
-#ifndef CLI_COMMANDS_INTERNAL_H
-#define CLI_COMMANDS_INTERNAL_H
+// that two files read, and the calls that one file makes into another (commands.c)
+#ifndef COMMANDS_INTERNAL_H
+#define COMMANDS_INTERNAL_H
 #include "../formats/cfg_json/cfg_json.h"
 #include "../json_tree/json_tree.h"
 #include "../text/text.h"
@@ -14,7 +14,7 @@
 #include "../pool/pool.h"
 
 // the place that commands_cell_claim returns where the cells refuse the growth
-#define CLI_TEXT_NONE 0xffffffffffffffffULL
+#define TEXT_NONE 0xffffffffffffffffULL
 
 typedef struct CommandsCell CommandsCell;
 
@@ -32,10 +32,10 @@ typedef struct
     char *out;
     embed_word capacity;
     unsigned int at;
-    CliItem *item;
+    CommandLineItem *item;
     unsigned int list;
     const char *word_text;
-    CliItem *items;
+    CommandLineItem *items;
     unsigned int count;
     unsigned int capacity_u32;
     const char *keys_tail;
@@ -47,10 +47,10 @@ typedef struct
     unsigned int level;
     int from;
     int by;
-    const CliItem *own;
+    const CommandLineItem *own;
     unsigned int rows;
     unsigned long long cap;
-    CliItem *chosen;
+    CommandLineItem *chosen;
     char character;
     const char *required;
     int *alt;
@@ -70,14 +70,14 @@ extern unsigned int g_commands_count;
 extern const char **g_commands_string;
 extern const CarcerMovableEntry *g_commands_menu;
 extern unsigned int g_commands_menus;
-extern CliJobRing g_commands_menus_jobs;
-extern char g_commands_row_label[CLI_LABEL_MAX_LEN];
-extern char g_commands_row_args[CLI_PATH_MAX_LEN];
+extern JobRing g_commands_menus_jobs;
+extern char g_commands_row_label[LABEL_MAX_LEN];
+extern char g_commands_row_args[PATH_MAX_LEN];
 
 // The calls that one of the commands files makes into another. The file that defines each one describes it
-const char *cli_member_string(const CommandsCtx *args);
+const char *member_string(const CommandsCtx *args);
 unsigned long long commands_cell_claim(const CommandsCtx *args);
 unsigned long long commands_text_put(const CommandsCtx *args);
-void cli_item_read(const CommandsCtx *args);
+void command_line_item_read(const CommandsCtx *args);
 
 #endif

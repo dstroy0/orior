@@ -26,7 +26,7 @@ static QueryContext s_context;
 static unsigned char s_blob[48];
 
 // a line printed, recorded
-static void line_printed(const CliEachLineSizeCfg *args)
+static void line_printed(const EachLineSizeCfg *args)
 {
     if (s_line_count < 8u)
     {
@@ -53,9 +53,9 @@ static void account_written(void)
 
 void setUp(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -160,15 +160,15 @@ static void tree_file(const char *name, const char *text, int runnable, char *pa
 {
     char made[QUERY_PATH_MAX_LEN];
     char *const out = (path != NULL) ? path : made;
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = name, .joined = out);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = name, .joined = out);
     char folder[QUERY_PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = out, .out = folder));
+    TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = out, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = out,
                                 .bytes = text, .size = CLI_UNITY_LENGTH(text)));
     if (runnable)
     {
-        TEST_ASSERT_TRUE(EMBED_CALL(cli_path_file_internal.file_runnable, CliPathFileCtx, .path = out));
+        TEST_ASSERT_TRUE(EMBED_CALL(path_file_internal.file_runnable, PathFileCtx, .path = out));
     }
 }
 
@@ -280,7 +280,7 @@ void test_the_runs_of_a_folder_but_the_newest_are_kept_as_their_crystals_where_t
               "*query2-*) mkdir -p \"$3/sub\"; head -c 4096 /dev/zero > \"$3/sub/c\"; echo big;;\n*) exit 1;;\nesac\n",
               1, crystal);
     char folder[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "runs", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "runs", .joined = folder);
     static const QueryWriter s_writer;
     s_line_count = 0u;
     EMBED_CALL(query_retention_context_own_internal.crystals, QueryRetentionContextOwnCtx, .context = &s_own,
@@ -314,7 +314,7 @@ void test_the_crystals_program_builds_once_and_again_only_where_its_sources_chan
     const int no_engine = EMBED_CALL(query_retention_context_internal.crystal_build, QueryRetentionContextCtx,
                                      .context = &s_own, .binary = binary);
     char build[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "build", .joined = build);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "build", .joined = build);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = build);
     // The engine's build fails, then builds, and the program builds. A second build finds it current
     tree_file("src/build_engine.sh", "exit 1\n", 0, NULL);

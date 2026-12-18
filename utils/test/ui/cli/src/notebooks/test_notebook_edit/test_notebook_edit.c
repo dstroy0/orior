@@ -60,7 +60,7 @@ static void focused(unsigned int cell, unsigned long long line, unsigned long lo
 }
 
 // the input `input` passed to the cell of edit:a that has the keys
-static void passed(const CliViewInput *input)
+static void passed(const ViewInput *input)
 {
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_edit_focus.input, CliNotebookEditFocusCfg, .key = "edit:a",
                                         .input = input, .err_msg = &s_err_msg));
@@ -75,10 +75,10 @@ static unsigned int rows_of(void)
 // whether the cell `cell` of `model` has a view open under its key
 static int cell_viewed(CliNotebookModel *model, unsigned int cell)
 {
-    char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+    char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
-    return EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key);
+    return EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key);
 }
 
 void test_one_cell_at_a_time_has_a_view(void)
@@ -103,12 +103,12 @@ void test_a_line_put_in_grows_the_cells_rows_and_a_character_typed_does_not(void
     focused(0u, 1ULL, 8ULL);
     const unsigned int rows = rows_of();
     const unsigned int after = notebook_first_row_at(model, 2u);
-    const CliViewInput character = {.type = CLI_VIEW_TEXT, .text = "z", .length = 1ULL};
+    const ViewInput character = {.type = VIEW_TEXT, .text = "z", .length = 1ULL};
     passed(&character);
     TEST_ASSERT_EQUAL_UINT(rows, rows_of());
     TEST_ASSERT_EQUAL_UINT(after, notebook_first_row_at(model, 2u));
     TEST_ASSERT_TRUE(notebook_cell_at(model, 0u).edited != 0u);
-    const CliViewInput line = {.type = CLI_VIEW_KEY, .name = "Enter"};
+    const ViewInput line = {.type = EDITOR_VIEW_KEY, .name = "Enter"};
     passed(&line);
     TEST_ASSERT_EQUAL_UINT(3u, notebook_cell_at(model, 0u).lines);
     TEST_ASSERT_EQUAL_UINT(rows + 1u, rows_of());
@@ -188,13 +188,13 @@ void test_the_cell_menu_refuses_a_move_past_either_end(void)
     unsigned int count = 0u;
     TEST_ASSERT_EQUAL_INT(1,
                           EMBED_CALL(cli_notebook_edit_menu.menu, CliNotebookEditMenuCfg, .key = "edit:a", .cell = 0u));
-    count = cli_menus_own_count();
+    count = menus_own_count();
     int up_refused = 0;
     int down_refused = 0;
-    CliItem row;
+    CommandLineItem row;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (!cli_menus_own_read(&(CliMenusCfg){.at = at, .item = &row}) || row.line || (row.label == NULL))
+        if (!menus_own_read(&(MenusCfg){.at = at, .item = &row}) || row.line || (row.label == NULL))
         {
             continue;
         }
@@ -210,10 +210,10 @@ void test_the_cell_menu_refuses_a_move_past_either_end(void)
     TEST_ASSERT_EQUAL_INT(0, down_refused);
     TEST_ASSERT_EQUAL_INT(1,
                           EMBED_CALL(cli_notebook_edit_menu.menu, CliNotebookEditMenuCfg, .key = "edit:a", .cell = 2u));
-    count = cli_menus_own_count();
+    count = menus_own_count();
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (!cli_menus_own_read(&(CliMenusCfg){.at = at, .item = &row}) || row.line || (row.label == NULL))
+        if (!menus_own_read(&(MenusCfg){.at = at, .item = &row}) || row.line || (row.label == NULL))
         {
             continue;
         }

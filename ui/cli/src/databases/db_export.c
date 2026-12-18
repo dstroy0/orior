@@ -6,7 +6,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/servers/lsp.h"
 #include "db_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -49,7 +49,7 @@ EMBED_INLINE void export_flush(const DbExportCtx *args)
     if ((args->export->pending_size > 0u) && !args->export->broke)
     {
         args->export->broke =
-            !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = args->export->path,
+            !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = args->export->path,
                         .bytes = args->export->pending, .size = args->export->pending_size, .fresh = 0);
     }
     args->export->pending_size = 0ULL;
@@ -66,7 +66,7 @@ EMBED_INLINE void export_append(const DbExportCtx *args)
     if (size > CLI_DB_EXPORT_CAPACITY)
     {
         args->export->broke = args->export->broke ||
-                              !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx,
+                              !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx,
                                           .path = args->export->path, .bytes = args->text, .size = size, .fresh = 0);
         return;
     }
@@ -87,7 +87,7 @@ EMBED_INLINE void export_csv_value(const DbExportCtx *args)
     // between the quotes go out in runs, found a word at a time
     const char *const text = args->value->text;
     const unsigned long long size = args->value->size;
-    if (EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = 0ULL, .size = size,
+    if (EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = 0ULL, .size = size,
                    .set = ",\"\n\r") >= size)
     {
         EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = text, .size = size);
@@ -95,14 +95,14 @@ EMBED_INLINE void export_csv_value(const DbExportCtx *args)
     }
     EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = "\"", .size = 1ULL);
     unsigned long long run = 0ULL;
-    unsigned long long at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+    unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                        .at = 0ULL, .size = size, .set = "\"");
     while (at < size)
     {
         EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = text + run, .size = at - run);
         EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = "\"\"", .size = 2ULL);
         run = at + 1ULL;
-        at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = run, .size = size,
+        at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = run, .size = size,
                         .set = "\"");
     }
     EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = text + run, .size = size - run);
@@ -113,7 +113,7 @@ EMBED_INLINE void export_csv_value(const DbExportCtx *args)
 static void export_line(const DbExportCtx *args)
 {
     char piece[CLI_DB_FIELD];
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->export->format, .other = "json", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->export->format, .other = "json", .cap = POOL_BYTES}))
     {
         // an object of each column's name and value, the names in order. A name named twice keeps its last value
         EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = "{", .size = 1ULL);
@@ -123,9 +123,9 @@ static void export_line(const DbExportCtx *args)
             const char *const name = args->export->open->results.columns[column].name;
             VerbaLinea line = {piece, sizeof(piece), 0ULL};
             mmgr_line_put(&line, (at > 0u) ? "," : "");
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &line,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &line,
                        .text_bytes = (const unsigned char *)name,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
             mmgr_line_ch(&line, ':');
             EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = line.out, .size = line.at);
             if ((column >= args->count) || args->values[column].null)
@@ -134,21 +134,21 @@ static void export_line(const DbExportCtx *args)
                 continue;
             }
             const unsigned long long value_capacity = (args->values[column].size * 6ULL) + CLI_DB_EXPORT_VALUE_MORE;
-            char *const value_cell = g_platform_guard->temporary_buf_alloc(value_capacity, g_cli_db_owner);
+            char *const value_cell = g_platform_guard->temporary_buf_alloc(value_capacity, g_db_owner);
             VerbaLinea value = mmgr_line_over(value_cell, value_capacity);
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &value,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &value,
                        .text_bytes = (const unsigned char *)args->values[column].text,
                        .length = args->values[column].size);
             args->export->broke = args->export->broke || !mmgr_line_ok(&value);
             EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = value.out,
                        .size = mmgr_line_ok(&value) ? value.at : 0ULL);
-            g_platform_guard->buf_release(value.out, g_cli_db_owner);
+            g_platform_guard->buf_release(value.out, g_db_owner);
         }
         EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = "}\n", .size = 2ULL);
         return;
     }
     const int tabs =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->export->format, .other = "tsv", .cap = CLI_POOL_BYTES}));
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->export->format, .other = "tsv", .cap = POOL_BYTES}));
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const char *const parting = tabs ? "\t" : ",";
@@ -171,14 +171,14 @@ static void export_line(const DbExportCtx *args)
 }
 
 // a buffered row's line, a JSON array of strings and nulls, read back into values and written
-static void export_results_line(const CliEachLineSizeCfg *args)
+static void export_results_line(const EachLineSizeCfg *args)
 {
     unsigned long long size = args->size;
     CliDbExport *const export = (CliDbExport *)args->context;
     // the values read back take no more bytes than the line writes them in, each string's quotes capacity for its
     // terminator
     const unsigned long long capacity = (size < CLI_DB_EXPORT_ROW) ? (size + 1ULL) : CLI_DB_EXPORT_ROW;
-    char *const texts = g_platform_guard->temporary_buf_alloc(capacity, g_cli_db_owner);
+    char *const texts = g_platform_guard->temporary_buf_alloc(capacity, g_db_owner);
     if (texts == NULL)
     {
         export->broke = 1;
@@ -189,7 +189,7 @@ static void export_results_line(const CliEachLineSizeCfg *args)
     for (unsigned long long at = 1ULL; (at < size) && (count < export->columns);)
     {
         while ((at < size) &&
-               (cellul.chr(&(CatenaFinitaCfg){.src = " ,", .cap = CLI_POOL_BYTES, .byte = args->line[at]}) != NULL))
+               (cellul.chr(&(CatenaFinitaCfg){.src = " ,", .cap = POOL_BYTES, .byte = args->line[at]}) != NULL))
         {
             at += 1ULL;
         }
@@ -205,20 +205,20 @@ static void export_results_line(const CliEachLineSizeCfg *args)
             continue;
         }
         unsigned long long end = at + 1ULL;
-        end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->line, .at = end,
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->line, .at = end,
                          .size = size, .set = "\"\\");
         while ((end < size) && (args->line[end] == '\\'))
         {
-            end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->line,
+            end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->line,
                              .at = end + 2ULL, .size = size, .set = "\"\\");
         }
         char *const text = texts + used;
-        if (!EMBED_CALL(cli_lsp_capacity.string, CliLspCapacityCfg, .text = args->line + at, .length = end + 1u - at,
+        if (!EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = args->line + at, .length = end + 1u - at,
                         .out_capacity = text, .capacity = capacity - used))
         {
             text[0] = '\0';
         }
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
         export->values[count] = (CliDbValue){text, length, 0};
         used += length + 1ULL;
         count += 1u;
@@ -226,7 +226,7 @@ static void export_results_line(const CliEachLineSizeCfg *args)
     }
     EMBED_CALL(export_line, DbExportCtx, .export = export, .values = export->values, .count = count);
     export->written += 1ULL;
-    g_platform_guard->buf_release(texts, g_cli_db_owner);
+    g_platform_guard->buf_release(texts, g_db_owner);
 }
 
 // a row read on from the run written, and counted past those buffered
@@ -267,7 +267,7 @@ EMBED_INLINE void export_order(const DbExportCtx *args)
     for (unsigned int column = 0u; column < results->column_count; column += 1u)
     {
         unsigned int at = count;
-        while ((at > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
+        while ((at > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
                                         .one = results->columns[args->export->order[at - 1u]].name,
                                         .other_pointer = results->columns[column].name) > 0))
         {
@@ -275,7 +275,7 @@ EMBED_INLINE void export_order(const DbExportCtx *args)
         }
         if ((at > 0u) && (cellul.eq(&(CatenaFinitaCfg){.src = results->columns[args->export->order[at - 1u]].name,
                                                        .other = results->columns[column].name,
-                                                       .cap = CLI_POOL_BYTES})))
+                                                       .cap = POOL_BYTES})))
         {
             args->export->order[at - 1u] = column;
             continue;
@@ -298,7 +298,7 @@ int cli_db_export(const CliDbOutCfg *args)
     if (!results->has_columns)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = cli_message("db-export.no-statement-given-rows"));
+                   .message = command_line_message("db-export.no-statement-given-rows"));
         return 0;
     }
     // a row's values, the columns' order, then the bytes not yet written, each list on its type's boundary
@@ -306,11 +306,11 @@ int cli_db_export(const CliDbOutCfg *args)
     const unsigned long long values_bytes = columns * sizeof(CliDbValue);
     const unsigned long long order_bytes = columns * sizeof(unsigned int);
     char *const cell =
-        g_platform_guard->temporary_buf_alloc(values_bytes + order_bytes + CLI_DB_EXPORT_CAPACITY, g_cli_db_owner);
+        g_platform_guard->temporary_buf_alloc(values_bytes + order_bytes + CLI_DB_EXPORT_CAPACITY, g_db_owner);
     if (cell == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = cli_message("db-export.cells-cannot-meet-export"));
+                   .message = command_line_message("db-export.cells-cannot-meet-export"));
         return 0;
     }
     CliDbExport results_export = {args->open,
@@ -318,7 +318,7 @@ int cli_db_export(const CliDbOutCfg *args)
                                   args->format,
                                   cell + values_bytes + order_bytes,
                                   0ULL,
-                                  !EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path,
+                                  !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
                                               .bytes = "", .size = 0ULL, .fresh = 1),
                                   0ULL,
                                   (unsigned int *)(void *)(cell + values_bytes),
@@ -327,13 +327,13 @@ int cli_db_export(const CliDbOutCfg *args)
                                   columns};
     CliDbExport *const export = &results_export;
     EMBED_CALL(export_order, DbExportCtx, .export = export);
-    if (!export->broke && (!cellul.eq(&(CatenaFinitaCfg){.src = args->format, .other = "json", .cap = CLI_POOL_BYTES})))
+    if (!export->broke && (!cellul.eq(&(CatenaFinitaCfg){.src = args->format, .other = "json", .cap = POOL_BYTES})))
     {
         for (unsigned int at = 0u; at < results->column_count; at += 1u)
         {
             export->values[at] = (CliDbValue){
                 results->columns[at].name,
-                cellul.len(&(CatenaFinitaCfg){.src = results->columns[at].name, .cap = CLI_POOL_BYTES}), 0};
+                cellul.len(&(CatenaFinitaCfg){.src = results->columns[at].name, .cap = POOL_BYTES}), 0};
         }
         EMBED_CALL(export_line, DbExportCtx, .export = export, .values = export->values,
                    .count = results->column_count);
@@ -356,22 +356,22 @@ int cli_db_export(const CliDbOutCfg *args)
             .dst = results->done, .bytes = sizeof(results->done), .src = results->has_done ? read_state.tag : ""});
         if (read && (args->progress != NULL))
         {
-            EMBED_CALL(args->progress, CliEachWrittenCfg, .context = args->context, .written = export->written);
+            EMBED_CALL(args->progress, EachWrittenCfg, .context = args->context, .written = export->written);
         }
     }
     EMBED_CALL(export_flush, DbExportCtx, .export = export);
     const int broke = export->broke;
     const unsigned long long written = export->written;
-    g_platform_guard->buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_db_owner);
     if (!read)
     {
         return 0;
     }
     if (broke)
     {
-        char msg_buf[CLI_PATH_MAX_LEN + 64u];
+        char msg_buf[PATH_MAX_LEN + 64u];
         VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = "db-export.file-could-not-written",
+        command_line_message_put(&(MessageCfg){.id = "db-export.file-could-not-written",
                                          .out = &line,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){path},
@@ -383,9 +383,9 @@ int cli_db_export(const CliDbOutCfg *args)
     mmgr_line_put(out, "{\"written\":");
     mmgr_line_decimal(out, written, 1u);
     mmgr_line_put(out, ",\"path\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                .text_bytes = (const unsigned char *)path,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
     mmgr_line_ch(out, '}');
     return 1;
 }

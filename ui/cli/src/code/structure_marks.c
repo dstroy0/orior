@@ -42,7 +42,7 @@ EMBED_INLINE void cli_mark(const StructureMarksCtx *args)
 }
 
 // whether a token's text and another's are in order, by their bytes, the shorter first where one starts the other
-EMBED_INLINE int cli_text_order(const StructureMarksCtx *args)
+EMBED_INLINE int text_text_order(const StructureMarksCtx *args)
 {
     const CliSide *other = args->other;
     const CliToken *const left = &args->one->token[args->at];
@@ -113,14 +113,14 @@ unsigned int cli_structure_renames_find(const CliStructureCompareRenamesCtx *arg
         while (place > 0u)
         {
             const unsigned int before = args->state->renames[place - 1u];
-            int order = EMBED_CALL(cli_text_order, StructureMarksCtx, .state = args->state, .one = &args->state->old,
+            int order = EMBED_CALL(text_text_order, StructureMarksCtx, .state = args->state, .one = &args->state->old,
                                    .at = args->state->became_from[before], .other = &args->state->old,
                                    .other_at = args->state->became_from[from]);
             // Two renames have two old names, and two names of one side have two texts. Thus the old texts always
             // order two renames
             order = (order != 0) ? order // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
                                          // GCOVR_EXCL_START
-                                 : EMBED_CALL(cli_text_order, StructureMarksCtx, .state = args->state,
+                                 : EMBED_CALL(text_text_order, StructureMarksCtx, .state = args->state,
                                               .one = &args->state->new, .at = args->state->became_to[before],
                                               .other = &args->state->new, .other_at = args->state->became_to[from]);
             // GCOVR_EXCL_STOP

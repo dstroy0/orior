@@ -19,7 +19,7 @@ static char s_error[1024];
 // a clone of `url` under work makes the folder work/orior
 static void assert_clone_folder(const char *url)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_git_err_msg_folder.clone_folder, CliGitErrMsgFolderCfg, .url = url,
                                         .parent = "work", .folder = folder, .err_msg = &err_msg),
@@ -30,7 +30,7 @@ static void assert_clone_folder(const char *url)
 // a clone of `url` names no folder
 static void assert_no_clone_folder(const char *url)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(cli_git_err_msg_folder.clone_folder, CliGitErrMsgFolderCfg, .url = url,
                                          .parent = "work", .folder = folder, .err_msg = &err_msg),
@@ -83,13 +83,13 @@ void test_blanks_name_no_folder(void)
 
 void test_clones_go_under_the_home_folder_and_opened_repositories_under_its_repositories(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_git_err_msg_folder.clone_parent, CliGitErrMsgFolderCfg, .folder = folder, .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0, folder[0]);
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_git_err_msg_folder.opened_parent, CliGitErrMsgFolderCfg, .folder = folder, .err_msg = &err_msg));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = folder,
+    TEST_ASSERT_TRUE(EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = folder,
                                 .size = CLI_UNITY_LENGTH(folder), .suffix = "/repositories"));
 }

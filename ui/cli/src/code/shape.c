@@ -67,7 +67,7 @@ EMBED_INLINE int shape_hole_at(const ShapeCtx *args)
     CliShapeHole *hole = args->hole;
     unsigned long long close = 0ULL;
     if ((args->start + 1u >= size) ||
-        !EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = src + args->start + 1u,
+        !EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = src + args->start + 1u,
                     .length_value = size - args->start - 1u, .required = "$", .size = 1u, .at_pointer = &close))
     {
         return 0;
@@ -77,7 +77,7 @@ EMBED_INLINE int shape_hole_at(const ShapeCtx *args)
     const char *type = inside + close;
     unsigned long long type_size = 0ULL;
     unsigned long long colon = 0ULL;
-    if (EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = inside, .length_value = close, .required = ":",
+    if (EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = inside, .length_value = close, .required = ":",
                    .size = 1u, .at_pointer = &colon))
     {
         name_size = colon;
@@ -91,9 +91,9 @@ EMBED_INLINE int shape_hole_at(const ShapeCtx *args)
     for (unsigned long long walk = 0ULL; walk < name_size;)
     {
         unsigned long long length = 0ULL;
-        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = inside,
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = inside,
                                                   .size = name_size, .at = walk, .length = &length);
-        if (!EMBED_CALL(cli_text_table.alphanumeric, CliTextCfg, .character = character) && (character != '_'))
+        if (!EMBED_CALL(text_table.alphanumeric, TextCfg, .character = character) && (character != '_'))
         {
             return 0;
         }
@@ -258,7 +258,7 @@ int cli_shape_tokens(const CliShapeLanguagesCtx *args)
     CliShapeHolePosition positions[CLI_SHAPE_HOLES];
     // the pattern's copy, its placeholders blank, which its grammar reads
     char *const blank =
-        (args->holes != NULL) ? g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_cli_shape_owner) : NULL;
+        (args->holes != NULL) ? g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_shape_owner) : NULL;
     if ((args->holes != NULL) && (blank == NULL))
     {
         return 0;
@@ -280,10 +280,10 @@ int cli_shape_tokens(const CliShapeLanguagesCtx *args)
         EMBED_CALL(shape_leaves_append, ShapeCtx, .tokens = args->tokens, .src = src, .size = args->size, .read = &read,
                    .holes = args->holes, .positions_read = positions);
     }
-    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_leaves_owner);
     read.leaf = NULL;
     read.count = 0u;
     read.capacity = 0u;
-    g_platform_guard->buf_release(blank, g_cli_shape_owner);
+    g_platform_guard->buf_release(blank, g_shape_owner);
     return leaved;
 }

@@ -17,28 +17,28 @@
 static unsigned int s_lights_width;
 static unsigned int s_lights_height;
 
-void gui_lights_display(const GuiLightsCfg *args)
+void lights_display(const LightsCfg *args)
 {
     s_lights_width = args->width;
     s_lights_height = args->height;
 }
 
-unsigned int gui_lights_placed(const GuiLightsCfg *args)
+unsigned int lights_placed(const LightsCfg *args)
 {
     const double width = (double)s_lights_width;
     const double height = (double)s_lights_height;
     const double larger = (width > height) ? width : height;
-    args->lights[0] = (GuiLight){args->key_x, args->key_y, LIGHTS_KEY_Z * larger, 1.0};
+    args->lights[0] = (Light){args->key_x, args->key_y, LIGHTS_KEY_Z * larger, 1.0};
     args->lights[1] =
-        (GuiLight){LIGHTS_FILL_X * width, LIGHTS_FILL_Y * height, LIGHTS_FILL_Z * larger, LIGHTS_FILL_STRENGTH};
+        (Light){LIGHTS_FILL_X * width, LIGHTS_FILL_Y * height, LIGHTS_FILL_Z * larger, LIGHTS_FILL_STRENGTH};
     return 2u;
 }
 
-unsigned int gui_lights(const GuiLightsCfg *args)
+unsigned int window_lights(const LightsCfg *args)
 {
-    const GuiFrame *const frame = args->frame;
+    const WindowFrame *const frame = args->frame;
     // the key light over the wordmark's eye: the middle of the side menu's width across and of the top menu's height
     // down
-    return EMBED_CALL(gui_lights_placed, GuiLightsCfg, .lights = args->lights,
+    return EMBED_CALL(lights_placed, LightsCfg, .lights = args->lights,
                       .key_x = (double)frame->side_menu.width / 2.0, .key_y = (double)frame->top_menu.height / 2.0);
 }

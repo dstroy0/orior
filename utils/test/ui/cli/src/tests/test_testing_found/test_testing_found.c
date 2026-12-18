@@ -48,9 +48,9 @@ static void found_cleared(void)
 // the file `name` of the folder written with `text`, its folder made
 static void tree_file(const char *dir, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = name, .joined = path);
-    char *const slash = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path,
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = name, .joined = path);
+    char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = path,
                                    .length_value = CLI_UNITY_LENGTH(path), .byte = '/');
     if (slash != NULL)
     {
@@ -101,7 +101,7 @@ void test_a_found_test_reports_the_line_of_its_name(void)
 
 void test_a_trees_tests_are_found_and_its_environment_is_skipped(void)
 {
-    char dir[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
     tree_written(dir);
     EMBED_CALL(cli_testing_root.tests_find, CliTestingRootCfg, .root = dir, .each = found_recorded, .context = NULL);
     CLI_TEST_ASSERT_TEXT("pkg/b_test.py::test_b|tests/test_a.py::test_a", s_ids, s_found.at);
@@ -109,7 +109,7 @@ void test_a_trees_tests_are_found_and_its_environment_is_skipped(void)
 
 void test_only_the_folders_a_trees_rules_name_are_searched(void)
 {
-    char dir[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
     tree_written(dir);
     tree_file(dir, "pytest.ini", "[pytest]\ntestpaths = tests\n");
     EMBED_CALL(cli_testing_root.tests_find, CliTestingRootCfg, .root = dir, .each = found_recorded, .context = NULL);

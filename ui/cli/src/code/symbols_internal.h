@@ -33,7 +33,7 @@ typedef struct CliSymbolsArgumentCtx CliSymbolsArgumentCtx;
 // whether the languages read the file at `path` for its declarations, that is, whether its grammar names one
 // (symbols_read.c)
 int cli_symbols_reads_in(const CliSymbolsReadLanguagesCtx *args);
-// the grammar of the file at `path`, read into the caller's record `grammar_out` as cli_plugins_grammar_of reads it.
+// the grammar of the file at `path`, read into the caller's record `grammar_out` as plugins_grammar_of reads it.
 // Returns 1, or 0 where the file opens as no language with a grammar (symbols_read.c)
 int cli_symbols_grammar_read(const CliSymbolsGrammarReadCtx *args);
 // the declarations that the languages read in the file at `path`, each passed to `each` with its type. The type's text
@@ -170,7 +170,7 @@ typedef struct
     unsigned int lines;
     const char *first;
     int refused;
-    CliDeclared declared;
+    Declared declared;
     void *declared_context;
     int temporary;
     unsigned long long size;
@@ -220,7 +220,7 @@ typedef struct
 // arguments that differ, how many, and whether their count fits
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int line;
     char label[CLI_SYMBOLS_LABEL];
     unsigned int params;
@@ -280,7 +280,7 @@ typedef struct
 // whether the walk met it at an undefine, and whether it takes arguments like a call. If so, its parameters'
 // names, each ended by a zero, a place among the texts, how many, and whether it takes the arguments past them. Also
 // its value's leaves, a run among the walk's value leaves. Also its directive among what a slice's walk met,
-// CLI_JSON_NONE where the walk is no slice's or the database gives it
+// JSON_NONE where the walk is no slice's or the database gives it
 typedef struct
 {
     unsigned int name;
@@ -374,7 +374,7 @@ typedef int (*CliEffectReached)(const CliEffectReachedCfg *args);
 // nowhere. Also whether the cells refused it
 typedef struct
 {
-    char root[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     const char *start;
     const char *start_text;
     unsigned long long start_size;
@@ -421,11 +421,11 @@ typedef struct
 
 // the text at `at` among the walk's texts (symbols_effect.c)
 const char *cli_effect_text(const CliSymbolsCtx *args);
-// the macro of `name`, `length` bytes, that the walk met last, by its place. It is CLI_JSON_NONE where the walk met
+// the macro of `name`, `length` bytes, that the walk met last, by its place. It is JSON_NONE where the walk met
 // none or met it at an undefine (symbols_effect.c)
 unsigned int cli_effect_macro(const CliSymbolsNameCtx *args);
 // the `length` bytes of `text` that the code puts after the walk's texts with a zero after them, by their place. Else
-// CLI_JSON_NONE, and the walk refused, where the line is full (symbols_effect.c)
+// JSON_NONE, and the walk refused, where the line is full (symbols_effect.c)
 unsigned int cli_effect_append(const CliSymbolsTextLengthCtx *args);
 // the max entries a walk's list takes, and its values' and one branch's declarations'
 #define CLI_EFFECT_LIST_MAX (1u << 15u)
@@ -465,7 +465,7 @@ struct CliSymbolsPathCtx
     const char *path;
     const char *text;
     unsigned long long size;
-    CliDeclared each;
+    Declared each;
     void *context;
     const char *state;
     CliLeafRead *read;
@@ -496,7 +496,7 @@ struct CliSymbolsPathReadLanguagesCtx
     const char *path;
     const char *text;
     unsigned long long size;
-    CliDeclared each;
+    Declared each;
     void *context;
 };
 
@@ -594,7 +594,7 @@ struct CliSymbolsCtx
 struct CliSymbolsGrammarReadCtx
 {
     const char *path;
-    CliLanguageGrammar *grammar_out;
+    LanguageGrammar *grammar_out;
 };
 
 struct CliSymbolsReadLanguagesCtx

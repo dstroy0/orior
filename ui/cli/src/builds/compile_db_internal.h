@@ -33,7 +33,7 @@ typedef struct CliCompileDbCtx CliCompileDbCtx;
 // A file a look reads, and when it last changed, in milliseconds since 1970
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long time;
 } CliStamped;
 
@@ -50,7 +50,7 @@ typedef struct
 // Folders a search below a build finds, in a cell at their max, released through buf_release
 typedef struct
 {
-    char (*path)[CLI_PATH_MAX_LEN];
+    char (*path)[PATH_MAX_LEN];
     unsigned int count;
     unsigned int capacity;
 } CliFoundFolders;
@@ -69,14 +69,14 @@ void cli_compile_files_by_name(const CliCompileDbFoundTopCtx *args);
 int cli_compile_newest_index(const CliCompileDbReplyCtx *args);
 
 // whether a character is whitespace to the read of a command line. The words of a command line, a word in double
-// quotes kept whole. The first goes into `first`, with room for CLI_PATH_MAX_LEN: 1, or 0 where it has none. Each
+// quotes kept whole. The first goes into `first`, with room for PATH_MAX_LEN: 1, or 0 where it has none. Each
 // word goes to `each` (compile_db.c)
 int cli_compile_white(const CliCompileDbCtx *args);
 int cli_compile_first_word(const CliCompileDbTextLengthCtx *args);
 void cli_compile_words_each(const CliCompileDbTextCtx *args);
 
 // the JSON file at `path`, as a tree in `json`. Its tokens take a cell of their count, which the read gives back as it
-// ends. The return is its root, or CLI_JSON_NONE where the file is not there or is no JSON (compile_db.c)
+// ends. The return is its root, or JSON_NONE where the file is not there or is no JSON (compile_db.c)
 unsigned int cli_compile_json_read(const CliCompileDbPathCtx *args);
 // what a look at the tree at `root` reads into `inputs` (compile_db_look.c)
 void cli_compile_inputs(const CliCompileDbInputsCtx *args);
@@ -93,7 +93,7 @@ void cli_compile_inputs(const CliCompileDbInputsCtx *args);
 // The entries of a project: its folder, the time that its configuration last changed, and its entries in the tree
 typedef struct
 {
-    char project[CLI_PATH_MAX_LEN];
+    char project[PATH_MAX_LEN];
     unsigned long long time;
     unsigned int entries;
 } CliProject;
@@ -101,16 +101,16 @@ typedef struct
 // A language's compiler as a CMake build gives it: its language, its path and its id
 typedef struct
 {
-    char language[CLI_NAME_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char id[CLI_NAME_MAX_LEN];
+    char language[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char id[NAME_MAX_LEN];
 } CliCompilerOf;
 
 // The gather: the tree of entries, in a cell of its own, the projects, and the flags of a compile group. Their text is
 // a line that grows to them, each after another with its zero after it. The line starts and ends with one gather
 typedef struct
 {
-    CliJson json;
+    Json json;
     CliProject project[CLI_GATHER_PROJECTS];
     unsigned int projects;
     CliCompilerOf compiler[CLI_GATHER_LANGUAGES];
@@ -121,7 +121,7 @@ typedef struct
 } CliGathering;
 
 // the entries of the CMake build whose file API reply is `index`, in the gathered tree. The source folder of the
-// project goes into `source`. The entries, or CLI_JSON_NONE where the reply does not read (compile_db_cmake.c)
+// project goes into `source`. The entries, or JSON_NONE where the reply does not read (compile_db_cmake.c)
 unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args);
 
 // the database that `inputs` make, in `database`: the tree's own, read for its compilers, or the builds' together. A
@@ -140,7 +140,7 @@ struct CliCompileDbTextCtx
 {
     const char *text;
     unsigned long long length;
-    void (*each)(const CliEachWordSizeCfg *args);
+    void (*each)(const EachWordSizeCfg *args);
     void *context;
 };
 
@@ -181,7 +181,7 @@ struct CliCompileDbInputsCtx
 struct CliCompileDbPathCtx
 {
     const char *path;
-    CliJson *json;
+    Json *json;
 };
 
 struct CliCompileDbReplyCtx

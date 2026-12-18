@@ -7,7 +7,7 @@
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the records that the cell grows by at once
 #define OVERSEER_GROWTH 8u
@@ -17,7 +17,7 @@
 // the processor time and its time, and the working set. Last, the share of a processor and the ticks past its limit
 typedef struct
 {
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     unsigned int role;
     unsigned int state;
     unsigned long long pid;
@@ -89,7 +89,7 @@ static OverseerRecord *overseer_copied(const CarcerMovableEntry *cell, unsigned 
     }
     // Explicit cast reads the temporary cell as the records that the copy holds
     OverseerRecord *const records = (OverseerRecord *)g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)(count + room) * sizeof(OverseerRecord), g_cli_overseer_owner);
+        (unsigned long long)(count + room) * sizeof(OverseerRecord), g_overseer_owner);
     if ((records != NULL) && (count != 0u))
     {
         (void)g_platform_guard->movable_buf_read(
@@ -107,7 +107,7 @@ static unsigned int overseer_find(const OverseerRecord *records, unsigned int co
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = records[at].name, .other = name, .cap = CLI_NAME_MAX_LEN}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = records[at].name, .other = name, .cap = NAME_MAX_LEN}))
         {
             return at;
         }
@@ -145,7 +145,7 @@ static void overseer_changed(OverseerChange *change)
         const unsigned long long counted = count;
         const CarcerMovableEntry *const cell =
             (changed && (count != 0u)) ? g_platform_guard->movable_buf_alloc(
-                                             OVERSEER_HEAD + (counted * sizeof(OverseerRecord)), g_cli_overseer_owner)
+                                             OVERSEER_HEAD + (counted * sizeof(OverseerRecord)), g_overseer_owner)
                                        : NULL;
         const int made =
             changed &&
@@ -161,10 +161,10 @@ static void overseer_changed(OverseerChange *change)
             made && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_records,
                                .expected = &expected, .value = (embed_atomic_word_value)(embed_word)cell);
         EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_records_turnstiles, place);
-        g_platform_guard->buf_release(records, g_cli_overseer_owner);
+        g_platform_guard->buf_release(records, g_overseer_owner);
         if (!swapped)
         {
-            (void)g_platform_guard->movable_buf_release(cell, g_cli_overseer_owner);
+            (void)g_platform_guard->movable_buf_release(cell, g_overseer_owner);
         }
         if (!made)
         {
@@ -174,7 +174,7 @@ static void overseer_changed(OverseerChange *change)
         {
             // the passes that began before the swap end before the old cell goes back
             EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_records_turnstiles);
-            (void)g_platform_guard->movable_buf_release(old, g_cli_overseer_owner);
+            (void)g_platform_guard->movable_buf_release(old, g_overseer_owner);
             if (change->state_changed)
             {
                 EMBED_ATOMIC_STORE(&s_changed, 1u);
@@ -234,7 +234,7 @@ static int overseer_reported(OverseerChange *change, OverseerRecord *records, un
                    (args->event == CLI_OVERSEER_LINK_LOST))
                       ? 0ULL
                       : record->pid;
-    record->asked_ms = (args->event == CLI_OVERSEER_ASKED) ? cli_clock_milliseconds() : record->asked_ms;
+    record->asked_ms = (args->event == CLI_OVERSEER_ASKED) ? clock_milliseconds() : record->asked_ms;
     record->asked_ms = (args->event == CLI_OVERSEER_ANSWERED) ? 0ULL : record->asked_ms;
     return 1;
 }
@@ -278,10 +278,10 @@ void cli_overseer_limits(const CliOverseerCfg *args)
 EMBED_INLINE int overseer_measure(const OverseerCtx *args)
 {
     OverseerRecord *const record = args->record;
-    CliProcessMemory measured;
+    ProcessMemory measured;
     memor.set(&(MemoriaCfg){.dst = &measured, .val = 0, .bytes = sizeof(measured)});
     // a pid the system gives is below what an unsigned int counts
-    const int read = (record->pid != 0ULL) && EMBED_CALL(cli_pid_internal.process_memory, CliPidCtx,
+    const int read = (record->pid != 0ULL) && EMBED_CALL(pid_internal.process_memory, PidCtx,
                                                          .pid = (unsigned int)record->pid, .memory = &measured);
     record->working = read ? measured.working : 0ULL;
     const unsigned long long elapsed_us = (args->now_ms - record->read_ms) * 1000ULL;
@@ -305,8 +305,8 @@ EMBED_INLINE int overseer_past(const OverseerCtx *args)
         ((record->cpu_percent != 0u) && (record->cpu_now > record->cpu_percent)) ? record->cpu_over + 1u : 0u;
     if ((record->memory_bytes != 0ULL) && (record->working > record->memory_bytes))
     {
-        cli_message_put(
-            &(CliMessageCfg){.id = "overseer.memory-mib-past-limit",
+        command_line_message_put(
+            &(MessageCfg){.id = "overseer.memory-mib-past-limit",
                              .out = line,
                              .number_names = (const char *const[]){"u", "u2"},
                              .numbers = (const unsigned long long[]){(unsigned long long)(record->working >> 20u),
@@ -316,8 +316,8 @@ EMBED_INLINE int overseer_past(const OverseerCtx *args)
     }
     if (record->cpu_over >= CLI_OVERSEER_CPU_TICKS)
     {
-        cli_message_put(
-            &(CliMessageCfg){.id = "overseer.processor-past-limit",
+        command_line_message_put(
+            &(MessageCfg){.id = "overseer.processor-past-limit",
                              .out = line,
                              .number_names = (const char *const[]){"cpu_now", "cpu_percent"},
                              .numbers = (const unsigned long long[]){(unsigned long long)(record->cpu_now),
@@ -327,7 +327,7 @@ EMBED_INLINE int overseer_past(const OverseerCtx *args)
     }
     if ((record->ask_ms != 0ULL) && (record->asked_ms != 0ULL) && (args->now_ms > record->asked_ms + record->ask_ms))
     {
-        cli_message_put(&(CliMessageCfg){
+        command_line_message_put(&(MessageCfg){
             .id = "overseer.ask-ms-past-limit",
             .out = line,
             .number_names = (const char *const[]){"asked_ms", "ask_ms"},
@@ -344,7 +344,7 @@ EMBED_INLINE void overseer_telemetry(const OverseerCtx *args)
 {
     static const char *const s_names[CLI_OVERSEER_CRITICAL + 1u] = {"none",     "starting", "up",
                                                                     "stopping", "error",    "critical"};
-    char text[CLI_NAME_MAX_LEN + 96u];
+    char text[NAME_MAX_LEN + 96u];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "overseer ");
     mmgr_line_put(&line, args->record->name);
@@ -408,7 +408,7 @@ int cli_overseer_tick(const CliOverseerCfg *args)
         {
             cli_overseer_report(&(CliOverseerCfg){.name = record.name, .event = CLI_OVERSEER_LINK_LOST});
         }
-        char why[CLI_NAME_MAX_LEN + 96u];
+        char why[NAME_MAX_LEN + 96u];
         VerbaLinea line = {why, sizeof(why), 0ULL};
         const int past =
             (record.end != NULL) && (record.pid != 0ULL) &&
@@ -424,16 +424,16 @@ int cli_overseer_tick(const CliOverseerCfg *args)
             // the end runs on the thread of the tick, because it can report the process's end back here
             record.end(record.context);
             cli_overseer_report(&(CliOverseerCfg){.name = record.name, .event = CLI_OVERSEER_ENDED});
-            char text[CLI_NAME_MAX_LEN * 2u + 128u];
+            char text[NAME_MAX_LEN * 2u + 128u];
             VerbaLinea notice = {text, sizeof(text), 0ULL};
             mmgr_line_put(&notice, record.name);
             mmgr_line_put(&notice, " ended: ");
             mmgr_line_put_n(&notice, why, mmgr_line_ok(&line) ? line.at : 0ULL);
             (void)mmgr_line_finish(&notice);
-            cli_notice_post(&(CliNoticesCfg){.text = text, .failed = 1, .name = record.name});
+            notice_post(&(NoticesCfg){.text = text, .failed = 1, .name = record.name});
         }
     }
-    g_platform_guard->buf_release(records, g_cli_overseer_owner);
+    g_platform_guard->buf_release(records, g_overseer_owner);
     // whether a state changed since the last tick, and the mark cleared, in one exchange
     return EMBED_CALL(embed_atomic_u32_table.exchange, EmbedAtomicU32ExchangeCfg, .word = &s_changed, .value = 0u) !=
            0u;
@@ -443,8 +443,8 @@ int cli_overseer_tick(const CliOverseerCfg *args)
 // orders a name before every longer name that starts with it
 EMBED_INLINE int overseer_after(const char *name, const char *other)
 {
-    const unsigned long long name_bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN});
-    const unsigned long long other_bytes = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long name_bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = NAME_MAX_LEN});
+    const unsigned long long other_bytes = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = NAME_MAX_LEN});
     const unsigned long long bytes = ((name_bytes < other_bytes) ? name_bytes : other_bytes) + 1ULL;
     return memor.cmp(&(MemoriaCfg){.src = name, .other = other, .bytes = bytes}) > 0;
 }
@@ -477,7 +477,7 @@ unsigned int cli_overseer_seen(const CliOverseerCfg *args)
         seen->cpu_percent = record.cpu_now;
         count += 1u;
     }
-    g_platform_guard->buf_release(records, g_cli_overseer_owner);
+    g_platform_guard->buf_release(records, g_overseer_owner);
     return count;
 }
 
@@ -491,7 +491,7 @@ unsigned int cli_overseer_worst(const CliOverseerCfg *args)
     {
         worst = ((records[at].role == args->role) && (records[at].state > worst)) ? records[at].state : worst;
     }
-    g_platform_guard->buf_release(records, g_cli_overseer_owner);
+    g_platform_guard->buf_release(records, g_overseer_owner);
     return worst;
 }
 
@@ -520,7 +520,7 @@ int cli_overseer_blinking(void)
     {
         blinking = overseer_blinks(records[at].state);
     }
-    g_platform_guard->buf_release(records, g_cli_overseer_owner);
+    g_platform_guard->buf_release(records, g_overseer_owner);
     return blinking;
 }
 
@@ -547,7 +547,7 @@ unsigned long long cli_overseer_due_ms(const CliOverseerCfg *args)
 
 // The ring of the log's jobs. Each append to the log, with the move of a full log to its kept copy, is one job of it.
 // A thread of any process's reader appends to the log
-static CliJobRing s_log_jobs = CLI_JOB_RING_INIT(s_log_jobs);
+static JobRing s_log_jobs = JOB_RING_INIT(s_log_jobs);
 
 // one append to the log given to its owner: its folder, its path and its kept copy, and the line
 typedef struct
@@ -566,12 +566,12 @@ static void overseer_log_appended_job(void *context)
     const OverseerLogLine *const log = context;
     EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = log->folder);
     unsigned long long size = 0ULL;
-    if (EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = log->path, .size_pointer = &size) &&
+    if (EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = log->path, .size_pointer = &size) &&
         ((size + log->size) > CLI_OVERSEER_LOG_MAX))
     {
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea unmoved = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .err_msg = &unmoved, .from_text = log->path,
+        (void)EMBED_CALL(err_msg_from_internal.move, ErrMsgFromCtx, .err_msg = &unmoved, .from_text = log->path,
                          .to = log->retained);
     }
     // the open in `ab` makes a log that is not there, and writes after the end of one that is, in one call
@@ -585,10 +585,10 @@ static void overseer_log_appended_job(void *context)
 
 void cli_overseer_logged(const CliOverseerCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char retained[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char retained[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         return;
     }
@@ -608,15 +608,15 @@ void cli_overseer_logged(const CliOverseerCfg *args)
     char text[CLI_OVERSEER_LOG_LINE];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "{\"at\":");
-    mmgr_line_decimal(&line, cli_wall_milliseconds(), 1u);
+    mmgr_line_decimal(&line, wall_milliseconds(), 1u);
     mmgr_line_put(&line, ",\"process\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line, .text = name,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = name,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = NAME_MAX_LEN}));
     mmgr_line_put(&line, ",\"event\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line, .text = kind,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = kind, .cap = CLI_NAME_MAX_LEN}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = kind,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = kind, .cap = NAME_MAX_LEN}));
     mmgr_line_put(&line, ",\"detail\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line, .text = detail,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = detail,
                .length = cellul.len(&(CatenaFinitaCfg){.src = detail, .cap = CLI_OVERSEER_LOG_LINE}));
     mmgr_line_put(&line, "}\n");
     if (!mmgr_line_ok(&line))
@@ -624,7 +624,7 @@ void cli_overseer_logged(const CliOverseerCfg *args)
         return;
     }
     OverseerLogLine log = {folder, path, retained, text, line.at};
-    cli_job_ring_run(&s_log_jobs, overseer_log_appended_job, &log);
+    job_ring_run(&s_log_jobs, overseer_log_appended_job, &log);
 }
 
 void cli_overseer_end(void)
@@ -633,7 +633,7 @@ void cli_overseer_end(void)
     const CarcerMovableEntry *const old = (const CarcerMovableEntry *)(embed_word)EMBED_CALL(
         embed_atomic_word_table.exchange, EmbedAtomicWordExchangeCfg, .word = &s_records, .value = 0u);
     EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_records_turnstiles);
-    (void)g_platform_guard->movable_buf_release(old, g_cli_overseer_owner);
+    (void)g_platform_guard->movable_buf_release(old, g_overseer_owner);
     EMBED_ATOMIC_STORE(&s_changed, 0u);
     s_next_tick_ms = 0ULL;
 }

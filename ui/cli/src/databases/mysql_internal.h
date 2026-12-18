@@ -44,7 +44,7 @@ typedef struct CliMysqlBigOutCtx CliMysqlBigOutCtx;
 struct CliMysql
 {
     unsigned int place;
-    CliSocket socket;
+    Socket socket;
     unsigned char in[CLI_MYSQL_READ];
     unsigned long long start;
     unsigned long long end;
@@ -52,7 +52,7 @@ struct CliMysql
     unsigned long long size;
     unsigned char sequence;
     CliMysqlCancel cancel;
-    char version[CLI_NAME_MAX_LEN];
+    char version[NAME_MAX_LEN];
     unsigned int status;
     unsigned int warnings;
     unsigned char codes[CLI_DB_COLUMNS];

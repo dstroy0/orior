@@ -49,14 +49,14 @@ typedef struct
     unsigned int part_capacity;
 } ShapeSearchCtx;
 // the walk moved forward to `byte`: the place it is at
-EMBED_INLINE CliTextPosition search_walk(const ShapeSearchCtx *args)
+EMBED_INLINE TextPosition search_walk(const ShapeSearchCtx *args)
 {
     unsigned long long size = args->size;
     while (args->walk->at < args->byte)
     {
         unsigned long long length = 0ULL;
-        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->src, .size = size,
-                                                  .at = args->walk->at, .length = &length);
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->src,
+                                                  .size = size, .at = args->walk->at, .length = &length);
         args->walk->at += length;
         if (character == '\n')
         {
@@ -69,7 +69,7 @@ EMBED_INLINE CliTextPosition search_walk(const ShapeSearchCtx *args)
             args->walk->col += (character >= 0x10000u) ? 2u : 1u;
         }
     }
-    return (CliTextPosition){args->walk->line, args->walk->col};
+    return (TextPosition){args->walk->line, args->walk->col};
 }
 
 // the pattern read as its parts into the matcher's storage: their count, 0 where its language is none read here
@@ -112,12 +112,12 @@ EMBED_INLINE void search_fill(const ShapeSearchCtx *args)
 {
     const CliShapeTokens *const code = args->work_state->matcher.tokens;
     const char *rest = args->template_text;
-    for (const char *open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '$'});
-         open != NULL; open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '$'}))
+    for (const char *open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '$'});
+         open != NULL; open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '$'}))
     {
         mmgr_line_put_n(args->out, rest, (unsigned long long)(open - rest));
         const char *const after = open + 1;
-        const char *const close = cellul.chr(&(CatenaFinitaCfg){.src = after, .cap = CLI_POOL_BYTES, .byte = '$'});
+        const char *const close = cellul.chr(&(CatenaFinitaCfg){.src = after, .cap = POOL_BYTES, .byte = '$'});
         if (close == NULL)
         {
             mmgr_line_ch(args->out, '$');
@@ -161,7 +161,7 @@ EMBED_INLINE CliShapeSearchWorkState *search_work_state_alloc(const ShapeSearchC
     const unsigned long long bytes = 2ULL * ((unsigned long long)args->code_capacity + args->part_capacity);
     // the work state lives for the one search: a cell of the temporary tier
     CliShapeSearchWorkState *const work_state = g_platform_guard->temporary_buf_alloc(
-        sizeof(*work_state) + (words * sizeof(unsigned int)) + bytes, g_cli_shape_owner);
+        sizeof(*work_state) + (words * sizeof(unsigned int)) + bytes, g_shape_owner);
     if (work_state == NULL)
     {
         return NULL;
@@ -193,8 +193,8 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
     const char *pattern = args->pattern;
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = pattern,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = CLI_POOL_BYTES}), .from_u64s = &from,
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = pattern,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = POOL_BYTES}), .from_u64s = &from,
                .to_u64s = &to);
     // a token takes a byte at the least. Thus the code contains no more tokens than bytes, and nor does the pattern.
     // Each stays below its max, which an unsigned int stores
@@ -218,11 +218,11 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
         !EMBED_CALL(cli_shape_languages_internal.tokens, CliShapeLanguagesCtx, .language = args->language, .src = src,
                     .size = args->size, .tokens = &work_state->code, .holes = NULL))
     {
-        g_platform_guard->buf_release(work_state->matcher.ends, g_cli_shape_owner);
+        g_platform_guard->buf_release(work_state->matcher.ends, g_shape_owner);
         work_state->matcher.ends = NULL;
         work_state->matcher.ends_top = 0u;
         work_state->matcher.ends_capacity = 0u;
-        g_platform_guard->buf_release(work_state, g_cli_shape_owner);
+        g_platform_guard->buf_release(work_state, g_shape_owner);
         return;
     }
     work_state->matcher.src = src;
@@ -252,11 +252,11 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
         found.from = EMBED_CALL(search_walk, ShapeSearchCtx, .src = src, .size = args->size, .walk = &walk,
                                 .byte = work_state->code.start[at]);
         found.line = src + walk.line_start;
-        const unsigned long long line_size = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = found.line,
+        const unsigned long long line_size = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = found.line,
                                                         .at = 0ULL, .size = args->size - walk.line_start)
                                                  .stop;
         found.line_size =
-            EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = found.line, .size = line_size);
+            EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = found.line, .size = line_size);
         found.to = EMBED_CALL(search_walk, ShapeSearchCtx, .src = src, .size = args->size, .walk = &walk,
                               .byte = work_state->code.end[end - 1u]);
         VerbaLinea with = {NULL, 0ULL, 0ULL, NULL, NULL, 0ULL};
@@ -264,12 +264,12 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
         {
             // the template's bytes, and for each placeholder, 3 bytes of it at the least, what the match spans at max
             const unsigned long long template_length =
-                cellul.len(&(CatenaFinitaCfg){.src = args->template_text, .cap = CLI_POOL_BYTES});
+                cellul.len(&(CatenaFinitaCfg){.src = args->template_text, .cap = POOL_BYTES});
             const unsigned long long span =
                 (unsigned long long)(work_state->code.end[end - 1u] - work_state->code.start[at]);
             const unsigned long long with_capacity =
                 template_length + (((template_length / 3ULL) + 1ULL) * span) + 1ULL;
-            char *const with_cell = g_platform_guard->temporary_buf_alloc(with_capacity, g_cli_shape_owner);
+            char *const with_cell = g_platform_guard->temporary_buf_alloc(with_capacity, g_shape_owner);
             with = mmgr_line_over(with_cell, with_capacity);
             EMBED_CALL(search_fill, ShapeSearchCtx, .work_state = work_state, .template_text = args->template_text,
                        .out = &with);
@@ -278,12 +278,12 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
             found.with_size = with.at;
         }
         EMBED_CALL(args->each, CliShapeEachCfg, .context = args->context, .found = &found);
-        g_platform_guard->buf_release(with.out, g_cli_shape_owner);
+        g_platform_guard->buf_release(with.out, g_shape_owner);
         at = end;
     }
-    g_platform_guard->buf_release(work_state->matcher.ends, g_cli_shape_owner);
+    g_platform_guard->buf_release(work_state->matcher.ends, g_shape_owner);
     work_state->matcher.ends = NULL;
     work_state->matcher.ends_top = 0u;
     work_state->matcher.ends_capacity = 0u;
-    g_platform_guard->buf_release(work_state, g_cli_shape_owner);
+    g_platform_guard->buf_release(work_state, g_shape_owner);
 }

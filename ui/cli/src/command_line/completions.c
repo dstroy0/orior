@@ -5,7 +5,7 @@
 #include "../../../../includes/text/edits.h"
 #include "../../../../includes/json_tree/json_tree.h"
 
-void cli_completions_begin(const CliEditsItemsCfg *args)
+void text_completions_begin(const EditsItemsCfg *args)
 {
     args->items->count = 0u;
     args->items->used = 0u;
@@ -14,18 +14,18 @@ void cli_completions_begin(const CliEditsItemsCfg *args)
 
 typedef struct
 {
-    CliCompletions *items;
+    Completions *items;
     const char *bytes;
     unsigned long long size;
 } CompletionsCtx;
-// `size` bytes of `bytes` stored in the items' capacity: where they start, or CLI_COMPLETIONS_TEXT where they do not
+// `size` bytes of `bytes` stored in the items' capacity: where they start, or COMPLETIONS_TEXT where they do not
 // fit
 EMBED_INLINE unsigned int completions_text_store(const CompletionsCtx *args)
 {
     const char *bytes = args->bytes;
-    if (args->size + 1u > CLI_COMPLETIONS_TEXT - args->items->used)
+    if (args->size + 1u > COMPLETIONS_TEXT - args->items->used)
     {
-        return CLI_COMPLETIONS_TEXT;
+        return COMPLETIONS_TEXT;
     }
     const unsigned int at = args->items->used;
     memor.cpy(&(MemoriaCfg){.dst = args->items->text + at, .src = bytes, .bytes = (embed_word)args->size});
@@ -34,9 +34,9 @@ EMBED_INLINE unsigned int completions_text_store(const CompletionsCtx *args)
     return at;
 }
 
-int cli_completion_append(const CliEditsItemsCfg *args)
+int text_completion_append(const EditsItemsCfg *args)
 {
-    if (args->items->count == CLI_COMPLETIONS_MAX)
+    if (args->items->count == COMPLETIONS_MAX)
     {
         args->items->full = 1;
         return 0;
@@ -48,31 +48,31 @@ int cli_completion_append(const CliEditsItemsCfg *args)
                                               .bytes = args->detail, .size = args->detail_size);
     const unsigned int insert_at = EMBED_CALL(completions_text_store, CompletionsCtx, .items = args->items,
                                               .bytes = args->insert, .size = args->insert_size);
-    if ((label_at == CLI_COMPLETIONS_TEXT) || (detail_at == CLI_COMPLETIONS_TEXT) ||
-        (insert_at == CLI_COMPLETIONS_TEXT))
+    if ((label_at == COMPLETIONS_TEXT) || (detail_at == COMPLETIONS_TEXT) ||
+        (insert_at == COMPLETIONS_TEXT))
     {
         args->items->used = used;
         args->items->full = 1;
         return 0;
     }
-    args->items->item[args->items->count] = (CliCompletion){
+    args->items->item[args->items->count] = (Completion){
         label_at,  (unsigned int)args->label_size,  args->type,   detail_at, (unsigned int)args->detail_size,
         insert_at, (unsigned int)args->insert_size, args->snippet};
     args->items->count += 1u;
     return 1;
 }
 
-void cli_completions_unique(const CliEditsItemsCfg *args)
+void text_completions_unique(const EditsItemsCfg *args)
 {
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < args->items->count; at += 1u)
     {
-        const CliCompletion *const one = &args->items->item[at];
+        const Completion *const one = &args->items->item[at];
         int seen = 0;
         unsigned int before = 0u;
         while (!seen && (before < count))
         {
-            const CliCompletion *const other = &args->items->item[before];
+            const Completion *const other = &args->items->item[before];
             seen = (other->label_size == one->label_size) &&
                    (memor.cmp(&(MemoriaCfg){.src = args->items->text + other->label_at,
                                             .other = args->items->text + one->label_at,

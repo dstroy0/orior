@@ -4,13 +4,13 @@
 // with
 #include "font_families.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 typedef struct
 {
     const char *one;
     const char *other;
-    char (*folders)[CLI_PATH_MAX_LEN];
+    char (*folders)[PATH_MAX_LEN];
     unsigned int count;
     const char *name;
     char *found;
@@ -31,10 +31,10 @@ typedef struct
 EMBED_INLINE int cli_same_name(const FamiliesCtx *args)
 {
     const char *other = args->other;
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->one, .other = other, .cap = CLI_POOL_BYTES, .ci = 1});
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->one, .other = other, .cap = POOL_BYTES, .ci = 1});
 }
 
-static void cli_walk_each(const CliEachNameIsFolderCfg *args)
+static void cli_walk_each(const EachNameIsFolderCfg *args)
 {
     void *context = args->context;
     CliFontWalk *const walk = (CliFontWalk *)context;
@@ -42,7 +42,7 @@ static void cli_walk_each(const CliEachNameIsFolderCfg *args)
     {
         return;
     }
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, walk->folder);
     mmgr_line_ch(&line, '/');
@@ -61,7 +61,7 @@ static void cli_walk_each(const CliEachNameIsFolderCfg *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = walk->found,
                                 .src = path,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
     }
 }
 
@@ -76,7 +76,7 @@ EMBED_INLINE int cli_find(const FamiliesCtx *args)
     }
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        VerbaLinea line = {args->found, CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea line = {args->found, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, args->folders[at]);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, args->name);
@@ -86,7 +86,7 @@ EMBED_INLINE int cli_find(const FamiliesCtx *args)
             return 1;
         }
         args->found[0] = '\0';
-        if (g_cli_system_facts.fonts_nested)
+        if (g_system_facts.fonts_nested)
         {
             CliFontWalk walk = {args->name, args->found, args->folders[at], 4u};
             EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folders[at],
@@ -104,7 +104,7 @@ EMBED_INLINE int cli_find(const FamiliesCtx *args)
 EMBED_INLINE void cli_folder(const FamiliesCtx *args)
 {
     unsigned int *count = args->count_pointer;
-    VerbaLinea line = {args->folders[*count], CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->folders[*count], PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->base);
     mmgr_line_put(&line, args->under);
     *count += (mmgr_line_finish(&line) != 0ULL) ? 1u : 0u;
@@ -114,11 +114,11 @@ EMBED_INLINE void cli_folder(const FamiliesCtx *args)
 EMBED_INLINE unsigned int cli_font_folders(const FamiliesCtx *args)
 {
     unsigned int count = 0u;
-    char named[CLI_PATH_MAX_LEN];
-    for (unsigned int at = 0u; (at < g_cli_system_facts.font_folder_count) && (count < 4u); at += 1u)
+    char named[PATH_MAX_LEN];
+    for (unsigned int at = 0u; (at < g_system_facts.font_folder_count) && (count < 4u); at += 1u)
     {
         // a folder under a variable's folder, where the system sets the variable, or a folder named whole
-        const CliSystemFolder *const folder = &g_cli_system_facts.font_folders[at];
+        const SystemFolder *const folder = &g_system_facts.font_folders[at];
         if (folder->variable == NULL)
         {
             EMBED_CALL(cli_folder, FamiliesCtx, .folders = args->folders, .count_pointer = &count, .base = folder->path,
@@ -137,7 +137,7 @@ EMBED_INLINE unsigned int cli_font_folders(const FamiliesCtx *args)
 void cli_font_find(const CliFontFamiliesCfg *args)
 {
     unsigned int count = args->count;
-    char folders[4][CLI_PATH_MAX_LEN];
+    char folders[4][PATH_MAX_LEN];
     const unsigned int folder_count = EMBED_CALL(cli_font_folders, FamiliesCtx, .folders = folders);
     for (unsigned int face = 0u; face < 4u; face += 1u)
     {

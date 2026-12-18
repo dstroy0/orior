@@ -75,7 +75,7 @@ typedef struct
 // found. The text's lines end with zero bytes, and each is one text at the place that its step names
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     const CarcerMovableEntry *cell;
     unsigned long long text_at;
     unsigned long long size;
@@ -115,12 +115,12 @@ typedef struct
 // breakpoints by file, and whether it stops at raises
 typedef struct
 {
-    char root[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
-    char python[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
+    char python[PATH_MAX_LEN];
     CliRecording recording;
     unsigned int at;
-    char break_files[CLI_RECORDING_BREAK_FILES][CLI_PATH_MAX_LEN];
+    char break_files[CLI_RECORDING_BREAK_FILES][PATH_MAX_LEN];
     unsigned int break_lines[CLI_RECORDING_BREAK_FILES][CLI_RECORDING_BREAK_LINES];
     unsigned int break_count[CLI_RECORDING_BREAK_FILES];
     unsigned int break_file_count;
@@ -162,7 +162,7 @@ unsigned int cli_recording_thread_name(const CliRecordingIndexCtx *args);
 CliRecordedRaise cli_recording_raise(const CliRecordingIndexCtx *args);
 // the line record that starts at byte `at` of the recorded run, read into `json`, a tree sized to it in a cell of the
 // call's own. The caller gives the cell back with g_platform_guard->buf_release. The record's array goes
-// into `record`, CLI_JSON_NONE where it is none (recording_read.c)
+// into `record`, JSON_NONE where it is none (recording_read.c)
 void cli_recording_record(const CliRecordingCtx *args);
 // the last step of frame `serial` at or before step `at`, CLI_RECORDING_NO_STEP for none (recording_replay.c)
 unsigned int cli_recording_last_get(const CliRecordingAtCtx *args);
@@ -203,7 +203,7 @@ int cli_replay_at_raise(const CliRecordingSerialStepCtx *args);
 void cli_replay_key(const CliRecordingPathCtx *args);
 // the full path of tree path `relative`, into `full` (recording_replay.c)
 void cli_replay_full(const CliRecordingRelativeCtx *args);
-// the tree path of frame `serial`'s file, into `path_out`, sized CLI_PATH_MAX_LEN, `""` where the recorded run saw
+// the tree path of frame `serial`'s file, into `path_out`, sized PATH_MAX_LEN, `""` where the recorded run saw
 // none. Returns `path_out` (recording_replay.c)
 const char *cli_replay_file_get(const CliRecordingSerialStepCtx *args);
 // the thread of a step, 0 where it names none (recording_replay.c)
@@ -221,9 +221,9 @@ unsigned int cli_replay_frame_get(const CliRecordingJsonCtx *args);
 
 struct CliRecordingDapCtx
 {
-    CliDap *dap;
+    Dap *dap;
     VerbaLinea *err_msg;
-    const CliJson *json;
+    const Json *json;
     const char *command;
     unsigned int arguments;
     VerbaLinea *body;
@@ -242,14 +242,14 @@ struct CliRecordingSerialCtx
 {
     unsigned int serial;
     const char *name;
-    void (*each)(const CliEachStepLineValueCfg *args);
+    void (*each)(const EachStepLineValueCfg *args);
     void *context;
 };
 
 struct CliRecordingDapJsonCtx
 {
-    CliDap *dap;
-    const CliJson *json;
+    Dap *dap;
+    const Json *json;
     unsigned int message;
 };
 
@@ -277,7 +277,7 @@ struct CliRecordingIndexCtx
 
 struct CliRecordingJsonCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int id;
     unsigned long long *value;
 };
@@ -286,7 +286,7 @@ struct CliRecordingCtx
 {
     unsigned long long at_u64;
     unsigned int *record;
-    CliJson *json;
+    Json *json;
 };
 
 struct CliRecordingRelativeCtx
@@ -309,7 +309,7 @@ struct CliRecordingPathCtx
 
 struct CliRecordingDapReasonCtx
 {
-    CliDap *dap;
+    Dap *dap;
     const char *reason;
 };
 

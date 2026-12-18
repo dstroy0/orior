@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // icons_internal.h: what the draw of the icons reaches of their shapes. The shape of an icon, and the table of the
 // shapes with its count. The icons' own sources alone include this (icons.c, icons_shapes.c)
-#ifndef GUI_ICONS_INTERNAL_H
-#define GUI_ICONS_INTERNAL_H
+#ifndef ICONS_INTERNAL_H
+#define ICONS_INTERNAL_H
 
 // the paths of an icon at most
 #define ICONS_PATHS 3u
@@ -22,10 +22,10 @@ typedef struct
     int cog;
     const float *box;
     const char *filled;
-} GuiIconShape;
+} IconShape;
 
 // the shapes of the icons, and their count (icons_shapes.c)
-extern const GuiIconShape gui_icons_shapes[];
-extern const unsigned int gui_icons_shapes_count;
+extern const IconShape icons_shapes[];
+extern const unsigned int icons_shapes_count;
 
 #endif

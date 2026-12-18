@@ -9,19 +9,19 @@
 #include "../../../../includes/pool/pool.h"
 #include "files_internal.h"
 
-void cli_files_read_behind(const CliFilesRootPathsCfg *args)
+void cli_files_read_behind(const FilesRootPathsCfg *args)
 {
     const char *root = args->root;
-    if (!EMBED_CALL(cli_symbols_root.tree_is_list, CliSymbolsRootCfg, .root = root))
+    if (!EMBED_CALL(symbols_root.tree_is_list, SymbolsRootCfg, .root = root))
     {
-        EMBED_CALL(cli_files_root_paths.warm, CliFilesRootPathsCfg, .root = root);
+        EMBED_CALL(cli_files_root_paths.warm, FilesRootPathsCfg, .root = root);
     }
 }
 
-int cli_files_unread(const CliFilesRootPathsCfg *args)
+int cli_files_unread(const FilesRootPathsCfg *args)
 {
     const char *root = args->root;
-    return !EMBED_CALL(cli_symbols_root.tree_is_list, CliSymbolsRootCfg, .root = root);
+    return !EMBED_CALL(symbols_root.tree_is_list, SymbolsRootCfg, .root = root);
 }
 
 // A find's lists, one take sized to the find. First the bounded list of `max` places, each with its score. A place
@@ -43,7 +43,7 @@ typedef struct
 
 typedef struct
 {
-    const CliFilesRootRowsCfg *find;
+    const FilesRootRowsCfg *find;
     const FilesRankedLists *lists;
     const char *path;
     unsigned int required;
@@ -59,10 +59,10 @@ typedef struct
 // characters that matched into the lists' `hit`, their count into `hits_out`, else 0
 EMBED_INLINE int ranked_matched(const FilesRankedCtx *args)
 {
-    const CliFilesRootRowsCfg *const find = args->find;
+    const FilesRootRowsCfg *const find = args->find;
     const FilesRankedLists *const lists = args->lists;
     const unsigned int characters =
-        EMBED_CALL(cli_files_text.characters, CliFilesTextCfg, .text = args->path, .displayed = lists->displayed,
+        EMBED_CALL(cli_files_text.characters, FilesTextCfg, .text = args->path, .displayed = lists->displayed,
                    .lower = lists->lower, .capacity = lists->path_bytes);
     unsigned int name = 0u;
     for (unsigned int at = 0u; at < characters; at += 1u)
@@ -117,7 +117,7 @@ EMBED_INLINE int ranked_matched(const FilesRankedCtx *args)
     int lately = 0;
     for (unsigned int at = 0u; !lately && (at < find->recents); at += 1u)
     {
-        lately = cellul.eq(&(CatenaFinitaCfg){.src = find->recent[at], .other = args->path, .cap = CLI_PATH_MAX_LEN});
+        lately = cellul.eq(&(CatenaFinitaCfg){.src = find->recent[at], .other = args->path, .cap = PATH_MAX_LEN});
     }
     score += lately ? CLI_FILES_RANKED_LATELY : 0.0;
     *args->score_out = score;
@@ -125,52 +125,52 @@ EMBED_INLINE int ranked_matched(const FilesRankedCtx *args)
     return 1;
 }
 
-int cli_files_ranked_find(const CliFilesRootRowsCfg *args)
+int cli_files_ranked_find(const FilesRootRowsCfg *args)
 {
     const unsigned int max = (args->max < CLI_FILES_RANKED_MAX) ? args->max : CLI_FILES_RANKED_MAX;
     const int unread =
-        (args->root == NULL) || EMBED_CALL(cli_files_root_paths.unread, CliFilesRootPathsCfg, .root = args->root);
-    const CliFiles *const files =
-        unread ? NULL : EMBED_CALL(cli_files_view_internal.view, CliFilesRootPathsCfg, .root = args->root);
+        (args->root == NULL) || EMBED_CALL(cli_files_root_paths.unread, FilesRootPathsCfg, .root = args->root);
+    const Files *const files =
+        unread ? NULL : EMBED_CALL(cli_files_view_internal.view, FilesRootPathsCfg, .root = args->root);
     const unsigned int candidates = (files != NULL) ? files->count : (unread ? args->recents : 0u);
     // the longest candidate's bytes bound a path's characters, and the query's bytes bound its characters
     unsigned long long longest = 0ULL;
     for (unsigned int at = 0u; (max != 0u) && (at < candidates); at += 1u)
     {
         const char *const path =
-            (files != NULL) ? EMBED_CALL(cli_files.at, CliFilesCfg, .files = files, .index = at) : args->recent[at];
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+            (files != NULL) ? EMBED_CALL(cli_files.at, FilesCfg, .files = files, .index = at) : args->recent[at];
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
         longest = (length > longest) ? length : longest;
     }
-    const unsigned long long query_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES});
+    const unsigned long long query_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = POOL_BYTES});
     const unsigned long long top_bytes = (unsigned long long)max * sizeof(CliTopPlace);
     const unsigned long long list_bytes =
         top_bytes + (((3ULL * query_bytes) + (2ULL * longest)) * sizeof(unsigned int));
     unsigned char *const list_cell =
-        (list_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(list_bytes, g_cli_files_views_owner) : NULL;
+        (list_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(list_bytes, g_files_views_owner) : NULL;
     if ((list_bytes != 0ULL) && (list_cell == NULL))
     {
         if (files != NULL)
         {
-            EMBED_CALL(cli_files_let_internal.let, CliFilesCfg, .files = files);
+            EMBED_CALL(cli_files_let_internal.let, FilesCfg, .files = files);
         }
         return 0;
     }
     // The bounded list lies first in the take, which keeps it aligned. The query's three lists come after it, and
-    // the path's two last. A text's bytes are below CLI_POOL_BYTES, which an unsigned int stores
+    // the path's two last. A text's bytes are below POOL_BYTES, which an unsigned int stores
     unsigned int *const query_lists = (unsigned int *)(void *)(list_cell + top_bytes);
     const FilesRankedLists lists = {(CliTopPlace *)(void *)list_cell,   query_lists,
                                     query_lists + query_bytes,          query_lists + (2ULL * query_bytes),
                                     query_lists + (3ULL * query_bytes), query_lists + (3ULL * query_bytes) + longest,
                                     (unsigned int)query_bytes,          (unsigned int)longest};
     const unsigned int required =
-        EMBED_CALL(cli_files_query_characters.want, CliFilesQueryLettersCfg, .query = args->query,
+        EMBED_CALL(cli_files_query_characters.want, FilesQueryLettersCfg, .query = args->query,
                    .characters = lists.required, .capacity = lists.query_bytes);
     unsigned int count = 0u;
     for (unsigned int at = 0u; (max != 0u) && (at < candidates); at += 1u)
     {
         const char *const path =
-            (files != NULL) ? EMBED_CALL(cli_files.at, CliFilesCfg, .files = files, .index = at) : args->recent[at];
+            (files != NULL) ? EMBED_CALL(cli_files.at, FilesCfg, .files = files, .index = at) : args->recent[at];
         double score = 0.0;
         unsigned int hits = 0u;
         if (EMBED_CALL(ranked_matched, FilesRankedCtx, .find = args, .lists = &lists, .path = path,
@@ -186,26 +186,26 @@ int cli_files_ranked_find(const CliFilesRootRowsCfg *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const char *const path = (files != NULL)
-                                     ? EMBED_CALL(cli_files.at, CliFilesCfg, .files = files, .index = lists.top[at].at)
+                                     ? EMBED_CALL(cli_files.at, FilesCfg, .files = files, .index = lists.top[at].at)
                                      : args->recent[lists.top[at].at];
         double score = 0.0;
         unsigned int hits = 0u;
         (void)EMBED_CALL(ranked_matched, FilesRankedCtx, .find = args, .lists = &lists, .path = path,
                          .required = required, .score_out = &score, .hits_out = &hits);
         places += hits;
-        text += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+        text += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) + 1ULL;
     }
     const unsigned long long row_bytes = (unsigned long long)count * sizeof(CliFileRanked);
     const unsigned long long place_bytes = places * sizeof(unsigned int);
     const CarcerMovableEntry *const cell =
-        (count != 0u) ? g_platform_guard->movable_buf_alloc(row_bytes + place_bytes + text, g_cli_files_views_owner)
+        (count != 0u) ? g_platform_guard->movable_buf_alloc(row_bytes + place_bytes + text, g_files_views_owner)
                       : NULL;
     if ((count != 0u) && (cell == NULL))
     {
-        g_platform_guard->buf_release(list_cell, g_cli_files_views_owner);
+        g_platform_guard->buf_release(list_cell, g_files_views_owner);
         if (files != NULL)
         {
-            EMBED_CALL(cli_files_let_internal.let, CliFilesCfg, .files = files);
+            EMBED_CALL(cli_files_let_internal.let, FilesCfg, .files = files);
         }
         return 0;
     }
@@ -217,13 +217,13 @@ int cli_files_ranked_find(const CliFilesRootRowsCfg *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const char *const path = (files != NULL)
-                                     ? EMBED_CALL(cli_files.at, CliFilesCfg, .files = files, .index = lists.top[at].at)
+                                     ? EMBED_CALL(cli_files.at, FilesCfg, .files = files, .index = lists.top[at].at)
                                      : args->recent[lists.top[at].at];
         double score = 0.0;
         unsigned int hits = 0u;
         (void)EMBED_CALL(ranked_matched, FilesRankedCtx, .find = args, .lists = &lists, .path = path,
                          .required = required, .score_out = &score, .hits_out = &hits);
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = paths_at + used, .src = path, .bytes = length + 1ULL});
         if (hits != 0u)
@@ -241,21 +241,21 @@ int cli_files_ranked_find(const CliFilesRootRowsCfg *args)
         used += length + 1ULL;
     }
     // the module lets its work go before the answer goes to the caller
-    g_platform_guard->buf_release(list_cell, g_cli_files_views_owner);
+    g_platform_guard->buf_release(list_cell, g_files_views_owner);
     if (files != NULL)
     {
-        EMBED_CALL(cli_files_let_internal.let, CliFilesCfg, .files = files);
+        EMBED_CALL(cli_files_let_internal.let, FilesCfg, .files = files);
     }
     const CliFilesRanked ranked = {cell, count, row_bytes, paths_at, unread && (args->root != NULL)};
     args->each(&(CliFilesRankedEachCfg){.context = args->context, .ranked = &ranked});
     if (cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_files_views_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_files_views_owner);
     }
     return 1;
 }
 
-int cli_files_ranked_at(const CliFilesRankedAtCfg *args)
+int cli_files_ranked_at(const FilesRankedAtCfg *args)
 {
     const CliFilesRanked *const ranked = args->ranked;
     char *const out = args->path_out;
@@ -273,7 +273,7 @@ int cli_files_ranked_at(const CliFilesRankedAtCfg *args)
     const unsigned long long path_at = ranked->text_at + row->path_at;
     const unsigned long long length =
         g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = ranked->cell, .offset = path_at});
-    const unsigned long long bytes = (length < CLI_PATH_MAX_LEN - 1ULL) ? length : CLI_PATH_MAX_LEN - 1ULL;
+    const unsigned long long bytes = (length < PATH_MAX_LEN - 1ULL) ? length : PATH_MAX_LEN - 1ULL;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = ranked->cell, .offset = path_at, .dst = out, .bytes = bytes});
     out[bytes] = '\0';

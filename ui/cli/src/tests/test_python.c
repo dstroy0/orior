@@ -4,7 +4,7 @@
 // that the code spreads the tests over. Also a process of pytest or unittest to each share, read on a thread of its own
 #include "../../../../includes/pool/pool.h"
 #include "test_runs_internal.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -12,63 +12,63 @@
 // What one call of cli_test_python works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    CliTreeEnvironment environment;
-    CliFound found;
+    TreeEnvironment environment;
+    Found found;
 } CliTestPythonCell;
 
 // cli_test_python, working in `cell`
 static int cli_test_python_with(const CliTestRunsCfg *args, CliTestPythonCell *cell)
 {
-    int found = EMBED_CALL(cli_toolchains_table.environment, CliToolchainsCfg, .environment_out = &cell->environment) &&
+    int found = EMBED_CALL(toolchains_table.environment, ToolchainsCfg, .environment_out = &cell->environment) &&
                 cell->environment.has_python;
     if (found)
     {
-        memor.cpy(&(MemoriaCfg){.dst = args->python, .src = cell->environment.python, .bytes = CLI_PATH_MAX_LEN});
+        memor.cpy(&(MemoriaCfg){.dst = args->python, .src = cell->environment.python, .bytes = PATH_MAX_LEN});
     }
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int manifest =
-        found ? CLI_JSON_NONE
-              : EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &json,
+        found ? JSON_NONE
+              : EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg, .json_out = &json,
                            .nodes_more = 0u, .text_more = 0ULL);
     for (unsigned int index = 0u;
-         !found && (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &json,
-                               .array = manifest, .index = index) != CLI_JSON_NONE);
+         !found && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                               .array = manifest, .index = index) != JSON_NONE);
          index += 1u)
     {
-        const unsigned int tool = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int tool = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                              .json_read = &json, .array = manifest, .index = index);
         const char *const id =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = tool, .name = "id"),
                        .length_pointer = NULL);
-        if ((id == NULL) || (!cellul.eq(&(CatenaFinitaCfg){.src = id, .other = "python", .cap = CLI_POOL_BYTES})))
+        if ((id == NULL) || (!cellul.eq(&(CatenaFinitaCfg){.src = id, .other = "python", .cap = POOL_BYTES})))
         {
             continue;
         }
         unsigned int count = 0u;
-        char (*const folders)[CLI_PATH_MAX_LEN] = cli_toolchains_path_allocated(&count, g_cli_tests_owner);
-        EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &json, .tool = tool,
-                   .path_callback = (const char (*)[CLI_PATH_MAX_LEN])folders, .count = count, .found = &cell->found);
-        g_platform_guard->buf_release(folders, g_cli_tests_owner);
+        char (*const folders)[PATH_MAX_LEN] = toolchains_path_allocated(&count, g_tests_owner);
+        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
+                   .path_callback = (const char (*)[PATH_MAX_LEN])folders, .count = count, .found = &cell->found);
+        g_platform_guard->buf_release(folders, g_tests_owner);
         found = cell->found.has_program;
         if (found)
         {
-            memor.cpy(&(MemoriaCfg){.dst = args->python, .src = cell->found.program, .bytes = CLI_PATH_MAX_LEN});
+            memor.cpy(&(MemoriaCfg){.dst = args->python, .src = cell->found.program, .bytes = PATH_MAX_LEN});
         }
         break;
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return found;
 }
 
 int cli_test_python(const CliTestRunsCfg *args)
 {
-    CliTestPythonCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_tests_owner);
+    CliTestPythonCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_tests_owner);
     if (cell == NULL)
     {
         return 0;
@@ -76,36 +76,36 @@ int cli_test_python(const CliTestRunsCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_test_python_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_tests_owner);
+    g_platform_guard->buf_release(cell, g_tests_owner);
     return done;
 }
 
 // What one call of cli_test_has_pytest works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    char path[CLI_PATH_TEXT];
+    char path[PATH_TEXT];
 } CliTestHasPytestCell;
 
 // cli_test_has_pytest, working in `cell`
 static int cli_test_has_pytest_with(const CliTestRunsPythonCtx *args, CliTestHasPytestCell *cell)
 {
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->path,
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
                .size = sizeof(cell->path));
     const PlatformSetting settings[1] = {{"PATH", cell->path}};
     const char *const words[4] = {args->python, "-c", "import pytest", NULL};
-    CliRunResult *const run_result = cli_run_result_alloc();
-    char why[CLI_ERR_MSG_MAX_LEN];
+    RunResult *const run_result = run_result_alloc();
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int has = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = args->root,
+    const int has = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->root,
                                .settings = settings, .count = 1u, .run_result = run_result, .err_msg = &err_msg) &&
                     (run_result->code == 0LL);
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return has;
 }
 
 int cli_test_has_pytest(const CliTestRunsPythonCtx *args)
 {
-    CliTestHasPytestCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_tests_owner);
+    CliTestHasPytestCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_tests_owner);
     if (cell == NULL)
     {
         return 0;
@@ -113,7 +113,7 @@ int cli_test_has_pytest(const CliTestRunsPythonCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_test_has_pytest_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_tests_owner);
+    g_platform_guard->buf_release(cell, g_tests_owner);
     return done;
 }
 
@@ -162,9 +162,9 @@ typedef struct
 EMBED_INLINE unsigned long long test_file_length(const TestPythonCtx *args)
 {
     const char *const path = cellul.find(
-        &(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES, .other = "::", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
     return (path != NULL) ? (unsigned long long)(path - args->id)
-                          : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES});
+                          : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
 }
 
 // the `count` supplied tests of `run`, grouped by the file that their names begin with, into the tables' file of each.
@@ -179,7 +179,7 @@ EMBED_INLINE unsigned int test_files_grouped(const TestPythonCtx *args)
         while ((file < files) &&
                !((EMBED_CALL(test_file_length, TestPythonCtx,
                              .id = args->run->supplied[args->file_tables->file_first[file]]) == length) &&
-                 EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg,
+                 EMBED_CALL(text_size_one.same, TextSizeOneCfg,
                             .one = args->run->supplied[args->file_tables->file_first[file]],
                             .other_pointer = args->run->supplied[at], .size = length)))
         {
@@ -281,7 +281,7 @@ void cli_test_shares(const CliTestRunsRunCountCtx *args)
     // the tables in one cell of the call, each sized to the tests, given back once the code lays out the shares
     const unsigned long long counted = (args->count != 0u) ? args->count : 1u;
     unsigned int *const cells =
-        g_platform_guard->temporary_buf_alloc(CLI_TEST_TABLES * counted * sizeof(unsigned int), g_cli_tests_owner);
+        g_platform_guard->temporary_buf_alloc(CLI_TEST_TABLES * counted * sizeof(unsigned int), g_tests_owner);
     if (cells == NULL)
     {
         return;
@@ -310,7 +310,7 @@ void cli_test_shares(const CliTestRunsRunCountCtx *args)
     }
     EMBED_CALL(test_shares_positioned, TestPythonCtx, .run_out = run, .count = args->count, .files = files,
                .shares = shares, .file_tables = &tables, .sizes = sizes);
-    g_platform_guard->buf_release(cells, g_cli_tests_owner);
+    g_platform_guard->buf_release(cells, g_tests_owner);
 }
 
 // a result received of a Python process: counted where it is new, and reported
@@ -319,7 +319,7 @@ EMBED_INLINE void python_result_visit(const TestPythonCtx *args)
     CliTestWorker *worker = args->worker;
     const char *id = args->id;
     const char *outcome = args->outcome;
-    char named[CLI_PATH_MAX_LEN * 2u];
+    char named[PATH_MAX_LEN * 2u];
     VerbaLinea line = {named, sizeof(named), 0ULL};
     mmgr_line_put_n(&line, id, args->size);
     mmgr_line_finish(&line);
@@ -365,15 +365,15 @@ EMBED_INLINE void python_tail_message(const TestPythonCtx *args)
         while (at < text_sizes[which])
         {
             const char *const text = texts[which];
-            const CliTextLine bounds =
-                EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = at, .size = text_sizes[which]);
+            const TextLine bounds =
+                EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = text_sizes[which]);
             const unsigned long long end = bounds.cut;
             const unsigned long long start = at;
             at = bounds.next;
             unsigned long long character = start;
             while ((character < end) &&
                    (cellul.chr(&(CatenaFinitaCfg){
-                        .src = " \t\r\n\f\v", .cap = CLI_POOL_BYTES, .byte = text[character]}) != NULL))
+                        .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = text[character]}) != NULL))
             {
                 character += 1ULL;
             }
@@ -419,20 +419,20 @@ static void python_worker(void *context)
         unsigned long long at = 0ULL;
         while (at < errors_size)
         {
-            const CliTextLine bounds =
-                EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = errors, .at = at, .size = errors_size);
+            const TextLine bounds =
+                EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = errors, .at = at, .size = errors_size);
             unsigned long long end = bounds.stop;
             const unsigned long long start = at;
             at = bounds.next;
             end -= bounds.stop - bounds.cut;
-            char id[CLI_PATH_MAX_LEN * 2u];
+            char id[PATH_MAX_LEN * 2u];
             const char *outcome = NULL;
             if (EMBED_CALL(cli_test_runs_size_line_internal.test_unittest_line, CliTestRunsSizeLineCtx,
                            .line = errors + start, .size = end - start, .id_out = id, .capacity = sizeof(id),
                            .outcome_pointer = &outcome))
             {
                 EMBED_CALL(python_result_visit, TestPythonCtx, .worker = worker, .id = id,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_POOL_BYTES}),
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}),
                            .outcome = outcome);
             }
         }
@@ -470,7 +470,7 @@ static void python_worker(void *context)
     platform_pool_pass_left(&pass);
 }
 
-// a file of the run's folder named for a share into `path`, sized for CLI_PATH_MAX_LEN
+// a file of the run's folder named for a share into `path`, sized for PATH_MAX_LEN
 EMBED_INLINE void python_file(const TestPythonCtx *args)
 {
     char name[64];
@@ -479,14 +479,14 @@ EMBED_INLINE void python_file(const TestPythonCtx *args)
     mmgr_line_decimal(&line, args->share, 1u);
     mmgr_line_put(&line, args->extension);
     mmgr_line_finish(&line);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->run->scratch, .relative = name, .joined = args->path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->run->scratch, .relative = name, .joined = args->path);
 }
 
 // What one call of cli_python_workers_start works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    CliWords words;
-    char path[CLI_PATH_TEXT];
+    Words words;
+    char path[PATH_TEXT];
 } CliPythonWorkersStartCell;
 
 // cli_python_workers_start, working in `cell`
@@ -494,14 +494,14 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
 {
     CliTestRun *run = args->run;
     int pytest = args->pytest;
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->path,
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
                .size = sizeof(cell->path));
     const PlatformSetting settings[2] = {{"PATH", cell->path}, {"PYTHONIOENCODING", "utf-8"}};
     for (unsigned int share = 0u; share < run->shares; share += 1u)
     {
         if (run->worker_count == CLI_TEST_WORKERS)
         {
-            mmgr_line_put(args->err_msg, cli_message("cargo-run.no-more-processes-run"));
+            mmgr_line_put(args->err_msg, command_line_message("cargo-run.no-more-processes-run"));
             return 0;
         }
         CliTestWorker *const worker = &run->workers[run->worker_count];
@@ -516,24 +516,24 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
         cell->words.count = 0u;
         cell->words.used = 0u;
         cell->words.full = 0;
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = args->python);
         if (pytest)
         {
-            char junit[CLI_PATH_MAX_LEN + 16u];
+            char junit[PATH_MAX_LEN + 16u];
             memor.cpy(&(MemoriaCfg){
                 .dst = junit,
                 .src = "--junitxml=",
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = "--junitxml=", .cap = CLI_POOL_BYTES}) + 1u});
+                .bytes = cellul.len(&(CatenaFinitaCfg){.src = "--junitxml=", .cap = POOL_BYTES}) + 1u});
             memor.cpy(&(MemoriaCfg){
                 .dst = junit + 11,
                 .src = worker->report,
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = worker->report, .cap = CLI_POOL_BYTES}) + 1u});
+                .bytes = cellul.len(&(CatenaFinitaCfg){.src = worker->report, .cap = POOL_BYTES}) + 1u});
             const char *const head[4] = {"-c", g_cli_test_shim, worker->covered, run->root};
             const char *const module[2] = {"-m", "pytest"};
             for (unsigned int at = 0u; at < (args->cover ? 4u : 2u); at += 1u)
             {
-                EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+                EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                            .word_text = args->cover ? head[at] : module[at]);
             }
             // the process starts in the run's root, and the code binds pytest to it as its rootdir. Thus the ids that
@@ -543,7 +543,7 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
                 "-v", "-p", "no:cacheprovider", "--tb=short", "-o", "junit_family=xunit1", "--rootdir=.", junit};
             for (unsigned int at = 0u; at < 8u; at += 1u)
             {
-                EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+                EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                            .word_text = words[at]);
             }
         }
@@ -552,7 +552,7 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
             const char *const words[3] = {"-m", "unittest", "-v"};
             for (unsigned int at = 0u; at < 3u; at += 1u)
             {
-                EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+                EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                            .word_text = words[at]);
             }
         }
@@ -561,7 +561,7 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
             const char *const id = run->supplied[run->order[run->share_from[share] + at]];
             if (pytest)
             {
-                EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &cell->words,
+                EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                            .word_text = id);
             }
             else
@@ -577,7 +577,7 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
         worker->named = run->share_from[share];
         worker->named_count = run->share_size[share];
         const int started =
-            EMBED_CALL(cli_words_err_msg_internal.spawn_as, CliWordsErrMsgCtx, .priority = PLATFORM_PRIORITY_GUEST,
+            EMBED_CALL(words_err_msg_internal.spawn_as, WordsErrMsgCtx, .priority = PLATFORM_PRIORITY_GUEST,
                        .spawned = &worker->spawned, .words = cell->words.word_text, .folder = run->root,
                        .settings = settings, .count = 2u, .detached = 1, .err_msg = args->err_msg);
         run->worker_count += started ? 1u : 0u;
@@ -586,8 +586,8 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
             return 0;
         }
         EMBED_CALL(cli_test_runs_worker_line_internal.test_errors_start, CliTestRunsWorkerLineCtx, .worker = worker);
-        worker->thread = (CliThread){python_worker, worker, PLATFORM_PRIORITY_GUEST, {0}, 0u};
-        if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &worker->thread))
+        worker->thread = (Thread){python_worker, worker, PLATFORM_PRIORITY_GUEST, {0}, 0u};
+        if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &worker->thread))
         {
             python_worker(worker);
         }
@@ -597,7 +597,7 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
 
 int cli_python_workers_start(const CliTestRunsRunCtx *args)
 {
-    CliPythonWorkersStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_tests_owner);
+    CliPythonWorkersStartCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_tests_owner);
     if (cell == NULL)
     {
         return 0;
@@ -605,6 +605,6 @@ int cli_python_workers_start(const CliTestRunsRunCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_python_workers_start_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_tests_owner);
+    g_platform_guard->buf_release(cell, g_tests_owner);
     return done;
 }

@@ -6,7 +6,7 @@
 #ifndef CARGO_REPORT_H
 #define CARGO_REPORT_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCargoReportSizeCfg CliCargoReportSizeCfg;
@@ -25,7 +25,7 @@ int cli_cargo_result_line(const CliCargoReportLineCfg *args);
 // twice goes by its last
 void cli_cargo_failures_each(const CliCargoReportSizeOutCfg *args);
 
-// a path and a line from `path:line:column` into `path`, sized for CLI_PATH_MAX_LEN, with forward slashes, and
+// a path and a line from `path:line:column` into `path`, sized for PATH_MAX_LEN, with forward slashes, and
 // `line`: 1, or 0 where the text is none
 int cli_cargo_position_get(const CliCargoReportSizeTextPathCfg *args);
 
@@ -36,7 +36,7 @@ int cli_cargo_build_error(const CliCargoReportSizeCfg *args);
 // the last line of a text that is not blank, trimmed, or `none` where every line is blank
 void cli_cargo_last_line(const CliCargoReportSizeTextCfg *args);
 
-// the folder that a package's panics and errors write their paths from, into `workspace`, sized for CLI_PATH_MAX_LEN.
+// the folder that a package's panics and errors write their paths from, into `workspace`, sized for PATH_MAX_LEN.
 // That is the workspace's, where the package is one of a workspace in the tree, or the package's own
 void cli_cargo_workspace_get(const CliCargoReportCfg *args);
 
@@ -74,7 +74,7 @@ struct CliCargoReportSizeOutCfg
 {
     unsigned long long size;
     const char *out;
-    void (*each)(const CliEachNameMessagePathLineCfg *args);
+    void (*each)(const EachNameMessagePathLineCfg *args);
     void *context;
 };
 

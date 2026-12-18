@@ -6,9 +6,9 @@
 #include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 
-void cli_command_begin(const CliRunnerCfg *args)
+void runner_command_begin(const RunnerCfg *args)
 {
     args->command->words.count = 0u;
     args->command->words.used = 0u;
@@ -18,19 +18,19 @@ void cli_command_begin(const CliRunnerCfg *args)
     args->command->folder[0] = '\0';
     args->command->settings = 0u;
     args->command->used = 0u;
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &args->command->words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &args->command->words,
                .word_text = args->program);
 }
 
-void cli_command_word(const CliRunnerCommandWordCfg *args)
+void runner_command_word(const RunnerCommandWordCfg *args)
 {
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &args->command->words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &args->command->words,
                .word_text = args->word_text);
 }
 
 typedef struct
 {
-    CliCommand *command;
+    Command *command;
     const char *text;
     const char *name;
     char *path;
@@ -38,57 +38,58 @@ typedef struct
     const char *variable;
     char *text_out;
     embed_word capacity;
-    CliWords *words;
-    const CliValues *values;
+    Words *words;
+    const Values *values;
     const char *key;
 } RunnerCtx;
 // a text stored among the command's: where it starts, NULL where it does not fit
-EMBED_INLINE const char *cli_text_store(const RunnerCtx *args)
+EMBED_INLINE const char *json_tree_text_store(const RunnerCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}) + 1ULL;
-    if ((args->command->used + size) > CLI_COMMAND_TEXT)
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1ULL;
+    if ((args->command->used + size) > COMMAND_TEXT)
     {
         args->command->words.full = 1;
         return NULL;
     }
     char *const at = args->command->text + args->command->used;
     memor.cpy(&(MemoriaCfg){.dst = at, .src = args->text, .bytes = size});
-    // the texts are below CLI_COMMAND_TEXT
+    // the texts are below COMMAND_TEXT
     args->command->used += (unsigned int)size;
     return at;
 }
 
-void cli_command_set(const CliRunnerCommandNameCfg *args)
+void runner_command_set(const RunnerCommandNameCfg *args)
 {
     const char *value = args->value;
     for (unsigned int at = 0u; at < args->command->settings; at += 1u)
     {
         if (cellul.eq(
-                &(CatenaFinitaCfg){.src = args->command->setting[at].name, .other = args->name, .cap = CLI_POOL_BYTES}))
+                &(CatenaFinitaCfg){.src = args->command->setting[at].name, .other = args->name, .cap = POOL_BYTES}))
         {
             args->command->setting[at].value =
-                (value != NULL) ? EMBED_CALL(cli_text_store, RunnerCtx, .command = args->command, .text = value) : NULL;
+                (value != NULL) ? EMBED_CALL(json_tree_text_store, RunnerCtx, .command = args->command, .text = value)
+                                : NULL;
             return;
         }
     }
-    if (args->command->settings >= CLI_COMMAND_SETTINGS)
+    if (args->command->settings >= COMMAND_SETTINGS)
     {
         args->command->words.full = 1;
         return;
     }
     const PlatformSetting setting = {
-        EMBED_CALL(cli_text_store, RunnerCtx, .command = args->command, .text = args->name),
-        (value != NULL) ? EMBED_CALL(cli_text_store, RunnerCtx, .command = args->command, .text = value) : NULL};
+        EMBED_CALL(json_tree_text_store, RunnerCtx, .command = args->command, .text = args->name),
+        (value != NULL) ? EMBED_CALL(json_tree_text_store, RunnerCtx, .command = args->command, .text = value) : NULL};
     args->command->setting[args->command->settings] = setting;
     args->command->settings += (setting.name != NULL) ? 1u : 0u;
 }
 
-int cli_command_sets(const CliRunnerNameCommandCfg *args)
+int runner_command_sets(const RunnerNameCommandCfg *args)
 {
     for (unsigned int at = 0u; at < args->command_read->settings; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){
-                .src = args->command_read->setting[at].name, .other = args->name, .cap = CLI_POOL_BYTES}))
+                .src = args->command_read->setting[at].name, .other = args->name, .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -96,43 +97,43 @@ int cli_command_sets(const CliRunnerNameCommandCfg *args)
     return 0;
 }
 
-void cli_command_folder(const CliRunnerCommandFolderCfg *args)
+void runner_command_folder(const RunnerCommandFolderCfg *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->command->folder,
                             .src = args->folder,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = POOL_BYTES}) + 1u});
     args->command->has_folder = 1;
 }
 
-void cli_lines_clear(const CliRunLinesCfg *args)
+void lines_clear(const RunLinesCfg *args)
 {
     (void)anularis.init(&(AnularisCfg){
-        .ring = &args->lines->text, .buf = args->lines->text_bytes, .capacity = CLI_LINES_TEXT, .segment_count = 1u});
+        .ring = &args->lines->text, .buf = args->lines->text_bytes, .capacity = LINES_TEXT, .segment_count = 1u});
     (void)anularis.init(&(AnularisCfg){.ring = &args->lines->line,
                                        .buf = (embed_u8 *)(void *)args->lines->line_bytes,
-                                       .capacity = (unsigned long long)CLI_LINES_MAX * sizeof(CliRunnerLine),
-                                       .segment_count = CLI_LINES_MAX,
-                                       .segment_bytes = sizeof(CliRunnerLine)});
+                                       .capacity = (unsigned long long)LINES_MAX * sizeof(RunnerLine),
+                                       .segment_count = LINES_MAX,
+                                       .segment_bytes = sizeof(RunnerLine)});
     args->lines->text_put = 0u;
     args->lines->text_taken = 0u;
     args->lines->positioned = 1;
 }
 
-void cli_lines_append(const CliRunnerLinesCfg *args)
+void runner_lines_append(const RunnerLinesCfg *args)
 {
-    CliRunLines *const lines = args->lines;
+    RunLines *const lines = args->lines;
     // the text ring keeps one byte back. Thus a line fills it at max less that byte
-    if (args->length >= CLI_LINES_TEXT)
+    if (args->length >= LINES_TEXT)
     {
         return;
     }
     if (!lines->positioned)
     {
-        cli_lines_clear(&(CliRunLinesCfg){.lines = lines});
+        lines_clear(&(RunLinesCfg){.lines = lines});
     }
     // the oldest lines let go until the rings have the room: a line's record released and its bytes consumed
     while ((anularis.seg_inflight(&(AnularisCfg){.ring = &lines->line}) != 0u) &&
-           ((anularis.seg_inflight(&(AnularisCfg){.ring = &lines->line}) == CLI_LINES_MAX) ||
+           ((anularis.seg_inflight(&(AnularisCfg){.ring = &lines->line}) == LINES_MAX) ||
             (anularis.vacant(&(AnularisCfg){.ring = &lines->text}) < args->length)))
     {
         size_t front = 0u;
@@ -145,51 +146,51 @@ void cli_lines_append(const CliRunnerLinesCfg *args)
     const unsigned int start = lines->text_put;
     (void)anularis.put(
         &(AnularisCfg){.ring = &lines->text, .src = (const embed_u8 *)(const void *)args->text, .bytes = args->length});
-    // a line is below CLI_LINES_TEXT, checked above
+    // a line is below LINES_TEXT, checked above
     lines->text_put += (unsigned int)args->length;
     size_t segment = 0u;
     (void)anularis.seg_next(&(AnularisCfg){.ring = &lines->line, .out_index = &segment});
-    lines->line_bytes[segment] = (CliRunnerLine){start, (unsigned int)args->length};
+    lines->line_bytes[segment] = (RunnerLine){start, (unsigned int)args->length};
     anularis.seg_publish(&(AnularisCfg){.ring = &lines->line});
 }
 
-unsigned int cli_lines_count(const CliRunnerLinesIndexCfg *args)
+unsigned int runner_lines_count(const RunnerLinesIndexCfg *args)
 {
-    // the lines in flight are at max CLI_LINES_MAX, inside an unsigned int; the ring's entries take the ring's
+    // the lines in flight are at max LINES_MAX, inside an unsigned int; the ring's entries take the ring's
     // address unqualified, and a count moves nothing
     return args->lines_read->positioned
-               ? (unsigned int)anularis.seg_inflight(&(AnularisCfg){.ring = &((CliRunLines *)args->lines_read)->line})
+               ? (unsigned int)anularis.seg_inflight(&(AnularisCfg){.ring = &((RunLines *)args->lines_read)->line})
                : 0u;
 }
 
 // the record of the line `index` past the oldest: the segment that far past the line ring's front
-EMBED_INLINE CliRunnerLine cli_lines_record(const CliRunnerLinesIndexCfg *args)
+EMBED_INLINE RunnerLine lines_record(const RunnerLinesIndexCfg *args)
 {
     // the ring's entries take the ring's address unqualified, and a front read moves nothing
-    CliRunLines *const lines = (CliRunLines *)args->lines_read;
+    RunLines *const lines = (RunLines *)args->lines_read;
     size_t front = 0u;
     (void)anularis.seg_front(&(AnularisCfg){.ring = &lines->line, .out_index = &front});
-    return lines->line_bytes[MMGR_RING_WRAP(front + args->index, CLI_LINES_MAX)];
+    return lines->line_bytes[MMGR_RING_WRAP(front + args->index, LINES_MAX)];
 }
 
-unsigned long long cli_lines_longest(const CliRunnerLinesIndexCfg *args)
+unsigned long long runner_lines_longest(const RunnerLinesIndexCfg *args)
 {
-    const unsigned int count = cli_lines_count(args);
+    const unsigned int count = runner_lines_count(args);
     unsigned long long longest = 0ULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const CliRunnerLine line =
-            EMBED_CALL(cli_lines_record, CliRunnerLinesIndexCfg, .lines_read = args->lines_read, .index = at);
+        const RunnerLine line =
+            EMBED_CALL(lines_record, RunnerLinesIndexCfg, .lines_read = args->lines_read, .index = at);
         longest = (line.length > longest) ? line.length : longest;
     }
     return longest;
 }
 
-unsigned long long cli_lines_read(const CliRunnerLinesIndexCfg *args)
+unsigned long long runner_lines_read(const RunnerLinesIndexCfg *args)
 {
     // the ring's entries take the ring's address unqualified, and a peek moves nothing
-    CliRunLines *const lines = (CliRunLines *)args->lines_read;
-    const CliRunnerLine line = cli_lines_record(args);
+    RunLines *const lines = (RunLines *)args->lines_read;
+    const RunnerLine line = lines_record(args);
     if ((args->out != NULL) && (args->capacity != 0ULL))
     {
         // the line's bytes out of the text ring, ahead of its tail by the bytes put before them less the bytes consumed
@@ -205,63 +206,63 @@ unsigned long long cli_lines_read(const CliRunnerLinesIndexCfg *args)
 }
 
 // The bash that runs the tree's scripts: the one ORIOR_BASH or Toolchains names, else the one the system offers
-int cli_runner_bash(const CliRunnerNameCfg *args)
+int runner_bash(const RunnerNameCfg *args)
 {
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_BASH",
-                   .value_out = args->path, .capacity = CLI_PATH_MAX_LEN) ||
-        EMBED_CALL(cli_toolchains_id_path.chosen_program, CliToolchainsIdPathCfg, .id = "bash", .path = args->path))
+                   .value_out = args->path, .capacity = PATH_MAX_LEN) ||
+        EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = "bash", .path = args->path))
     {
         return 1;
     }
-    return cli_runner_system.system_bash(args);
+    return runner_system.system_bash(args);
 }
 
-void cli_runner_python(const CliRunnerNameCfg *args)
+void runner_python(const RunnerNameCfg *args)
 {
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_PYTHON",
-                   .value_out = args->path, .capacity = CLI_PATH_MAX_LEN) ||
-        EMBED_CALL(cli_toolchains_id_path.chosen_program, CliToolchainsIdPathCfg, .id = "python", .path = args->path))
+                   .value_out = args->path, .capacity = PATH_MAX_LEN) ||
+        EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = "python", .path = args->path))
     {
         return;
     }
-    VerbaLinea line = {args->path, CLI_PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&line, g_cli_system_facts.python_name);
+    VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, g_system_facts.python_name);
     (void)mmgr_line_finish(&line);
 }
 
-int cli_runner_build(const CliRunnerNameCfg *args)
+int runner_build(const RunnerNameCfg *args)
 {
-    VerbaLinea line = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_put(&line, "/build/");
     mmgr_line_put(&line, args->name);
-    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    mmgr_line_put(&line, g_system_facts.program_end);
     if ((mmgr_line_finish(&line) != 0ULL) &&
         EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->path))
     {
         return 1;
     }
-    cli_message_put(&(CliMessageCfg){.id = "runner.no-under-build-run",
+    command_line_message_put(&(MessageCfg){.id = "runner.no-under-build-run",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"name", "program_end"},
-                                     .values = (const char *const[]){args->name, g_cli_system_facts.program_end},
+                                     .values = (const char *const[]){args->name, g_system_facts.program_end},
                                      .count = 2u});
     return 0;
 }
 
-EMBED_INLINE int cli_space(const RunnerCtx *args)
+EMBED_INLINE int runner_space(const RunnerCtx *args)
 {
     return (args->character == ' ') || ((args->character >= '\t') && (args->character <= '\r'));
 }
 
-// What one call of cli_runner_shell_words works in, a cell of the temporary tier that the call takes and gives back
+// What one call of runner_shell_words works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    char word[CLI_WORDS_TEXT];
-} CliRunnerShellWordsCell;
+    char word[WORDS_TEXT];
+} RunnerShellWordsCell;
 
-// cli_runner_shell_words, working in `cell`
-static int cli_runner_shell_words_with(const CliRunnerTextCfg *args, CliRunnerShellWordsCell *cell)
+// runner_shell_words, working in `cell`
+static int runner_shell_words_with(const RunnerTextCfg *args, RunnerShellWordsCell *cell)
 {
     unsigned long long length = 0ULL;
     int started = 0;
@@ -290,12 +291,12 @@ static int cli_runner_shell_words_with(const CliRunnerTextCfg *args, CliRunnerSh
             quote = character;
             started = 1;
         }
-        else if (EMBED_CALL(cli_space, RunnerCtx, .character = character))
+        else if (EMBED_CALL(runner_space, RunnerCtx, .character = character))
         {
             if (started)
             {
                 cell->word[length] = '\0';
-                EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
+                EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                            .word_text = cell->word);
                 length = 0ULL;
                 started = 0;
@@ -311,7 +312,7 @@ static int cli_runner_shell_words_with(const CliRunnerTextCfg *args, CliRunnerSh
     }
     if (quote != '\0')
     {
-        cli_message_put(&(CliMessageCfg){.id = "runner.quote-left-open",
+        command_line_message_put(&(MessageCfg){.id = "runner.quote-left-open",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"text"},
                                          .values = (const char *const[]){args->text},
@@ -321,108 +322,108 @@ static int cli_runner_shell_words_with(const CliRunnerTextCfg *args, CliRunnerSh
     if (started)
     {
         cell->word[length] = '\0';
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = cell->word);
     }
     return 1;
 }
 
-int cli_runner_shell_words(const CliRunnerTextCfg *args)
+int runner_shell_words(const RunnerTextCfg *args)
 {
-    CliRunnerShellWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_runs_owner);
+    RunnerShellWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_runs_owner);
     if (cell == NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
-    const int done = cli_runner_shell_words_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_runs_owner);
+    const int done = runner_shell_words_with(args, cell);
+    g_platform_guard->buf_release(cell, g_runs_owner);
     return done;
 }
 
-EMBED_INLINE int cli_runner_text_words(const RunnerCtx *args);
+EMBED_INLINE int runner_text_words(const RunnerCtx *args);
 
-// What one call of cli_runner_program_words works in, a cell of the temporary tier that the call takes and gives back
+// What one call of runner_program_words works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
     char text[QUERY_ENVIRONMENT_MAX_LEN];
-} CliRunnerProgramWordsCell;
+} RunnerProgramWordsCell;
 
-// cli_runner_program_words, working in `cell`
-static int cli_runner_program_words_with(const CliRunnerVariableCfg *args, CliRunnerProgramWordsCell *cell)
+// runner_program_words, working in `cell`
+static int runner_program_words_with(const RunnerVariableCfg *args, RunnerProgramWordsCell *cell)
 {
-    const int words_read = EMBED_CALL(cli_runner_text_words, RunnerCtx, .variable = args->variable,
+    const int words_read = EMBED_CALL(runner_text_words, RunnerCtx, .variable = args->variable,
                                       .text_out = cell->text, .capacity = sizeof(cell->text), .words = args->words);
     return words_read;
 }
 
-int cli_runner_program_words(const CliRunnerVariableCfg *args)
+int runner_program_words(const RunnerVariableCfg *args)
 {
-    CliRunnerProgramWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_runs_owner);
+    RunnerProgramWordsCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_runs_owner);
     if (cell == NULL)
     {
         return 0;
     }
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
-    const int done = cli_runner_program_words_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_runs_owner);
+    const int done = runner_program_words_with(args, cell);
+    g_platform_guard->buf_release(cell, g_runs_owner);
     return done;
 }
 
 // the program that `variable` names, read into `text`, sized for `capacity`, with its words put into `words`. 1, or 0
 // where it has no value or names none
-EMBED_INLINE int cli_runner_text_words(const RunnerCtx *args)
+EMBED_INLINE int runner_text_words(const RunnerCtx *args)
 {
     char *text = args->text_out;
     embed_word capacity = args->capacity;
-    CliWords *words = args->words;
+    Words *words = args->words;
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = args->variable,
                     .value_out = text, .capacity = capacity))
     {
         return 0;
     }
-    // the path's white space at either end left off, the bytes that cli_space holds
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
+    // the path's white space at either end left off, the bytes that runner_space holds
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
     const char *const from =
-        text + cellul.span(&(CatenaFinitaCfg){.src = text, .cap = length, .other = CLI_TEXT_WHITE});
+        text + cellul.span(&(CatenaFinitaCfg){.src = text, .cap = length, .other = TEXT_WHITE});
     char *const to = text + length -
                      cellul.span_last(&(CatenaFinitaCfg){
-                         .src = from, .cap = length - (size_t)(from - text), .other = CLI_TEXT_WHITE});
+                         .src = from, .cap = length - (size_t)(from - text), .other = TEXT_WHITE});
     to[0] = '\0';
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = from))
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = from);
         return 1;
     }
-    char err_buf[CLI_PATH_MAX_LEN];
+    char err_buf[PATH_MAX_LEN];
     VerbaLinea err_msg = {err_buf, sizeof(err_buf), 0ULL};
-    return EMBED_CALL(cli_runner_text.shell_words, CliRunnerTextCfg, .text = from, .words = words,
+    return EMBED_CALL(runner_text.shell_words, RunnerTextCfg, .text = from, .words = words,
                       .err_msg = &err_msg) &&
            (words->count != 0u);
 }
 
-int cli_runner_runs(const CliRunnerCommandCfg *args)
+int runner_runs(const RunnerCommandCfg *args)
 {
     for (unsigned int at = 0u; at < args->step->args; at += 1u)
     {
-        const CliArg *const arg = &args->catalog->arg[args->step->first + at];
-        const char *const key = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = args->catalog,
+        const Arg *const arg = &args->catalog->arg[args->step->first + at];
+        const char *const key = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = args->catalog,
                                            .text_u32 = arg->text[0]);
         const char *const supplied =
-            EMBED_CALL(cli_catalog_key.values_first, CliCatalogKeyCfg, .values = args->values, .key = key);
-        if ((arg->type == CLI_ARG_ONLY) &&
+            EMBED_CALL(catalog_key.values_first, CatalogKeyCfg, .values = args->values, .key = key);
+        if ((arg->type == ARG_ONLY) &&
             ((supplied == NULL) || (!cellul.eq(&(CatenaFinitaCfg){
                                        .src = supplied,
-                                       .other = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg,
+                                       .other = EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
                                                            .catalog_read = args->catalog, .text_u32 = arg->text[1]),
-                                       .cap = CLI_POOL_BYTES}))))
+                                       .cap = POOL_BYTES}))))
         {
             return 0;
         }
-        if ((arg->type == CLI_ARG_INPUT) && ((supplied == NULL) || (supplied[0] == '\0')))
+        if ((arg->type == ARG_INPUT) && ((supplied == NULL) || (supplied[0] == '\0')))
         {
             return 0;
         }
@@ -430,53 +431,53 @@ int cli_runner_runs(const CliRunnerCommandCfg *args)
     return 1;
 }
 
-int cli_runner_check(const CliRunnerErrMsgCfg *args)
+int runner_check(const RunnerErrMsgCfg *args)
 {
-    const CliJob *const job_at = &args->catalog->job[args->job];
+    const CatalogJob *const job_at = &args->catalog->job[args->job];
     for (unsigned int at = 0u; at < job_at->params; at += 1u)
     {
-        const CliParam *const param = &args->catalog->param[job_at->param_first + at];
-        const char *const key = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = args->catalog,
+        const Param *const param = &args->catalog->param[job_at->param_first + at];
+        const char *const key = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = args->catalog,
                                            .text_u32 = param->key);
         unsigned int count = 0u;
-        const unsigned int *const items = EMBED_CALL(cli_catalog_key.values_get, CliCatalogKeyCfg,
+        const unsigned int *const items = EMBED_CALL(catalog_key.values_get, CatalogKeyCfg,
                                                      .values = args->values, .key = key, .count = &count);
         int supplied = 0;
         for (unsigned int each = 0u; each < count; each += 1u)
         {
-            supplied = supplied || (EMBED_CALL(cli_catalog_text_values.values_at, CliCatalogTextValuesCfg,
+            supplied = supplied || (EMBED_CALL(catalog_text_values.values_at, CatalogTextValuesCfg,
                                                .values = args->values, .text_u32 = items[each])[0] != '\0');
         }
         if (param->required && !supplied)
         {
-            cli_message_put(&(CliMessageCfg){.id = "runner.needs-value",
+            command_line_message_put(&(MessageCfg){.id = "runner.needs-value",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"key"},
                                              .values = (const char *const[]){key},
                                              .count = 1u});
             return 0;
         }
-        if ((!cellul.eq(&(CatenaFinitaCfg){.src = param->type, .other = "choice", .cap = CLI_POOL_BYTES})) &&
-            (!cellul.eq(&(CatenaFinitaCfg){.src = param->type, .other = "many", .cap = CLI_POOL_BYTES})))
+        if ((!cellul.eq(&(CatenaFinitaCfg){.src = param->type, .other = "choice", .cap = POOL_BYTES})) &&
+            (!cellul.eq(&(CatenaFinitaCfg){.src = param->type, .other = "many", .cap = POOL_BYTES})))
         {
             continue;
         }
         for (unsigned int each = 0u; each < count; each += 1u)
         {
-            const char *const value = EMBED_CALL(cli_catalog_text_values.values_at, CliCatalogTextValuesCfg,
+            const char *const value = EMBED_CALL(catalog_text_values.values_at, CatalogTextValuesCfg,
                                                  .values = args->values, .text_u32 = items[each]);
             int among = value[0] == '\0';
             for (unsigned int choice = 0u; !among && (choice < param->choices); choice += 1u)
             {
                 among = cellul.eq(&(CatenaFinitaCfg){
-                    .src = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = args->catalog,
+                    .src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = args->catalog,
                                       .text_u32 = args->catalog->list[param->first + choice]),
                     .other = value,
-                    .cap = CLI_POOL_BYTES});
+                    .cap = POOL_BYTES});
             }
             if (!among)
             {
-                cli_message_put(&(CliMessageCfg){.id = "runner.not-one-s-values",
+                command_line_message_put(&(MessageCfg){.id = "runner.not-one-s-values",
                                                  .out = args->err_msg,
                                                  .names = (const char *const[]){"value", "key"},
                                                  .values = (const char *const[]){value, key},

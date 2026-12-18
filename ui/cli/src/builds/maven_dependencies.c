@@ -72,7 +72,7 @@ EMBED_INLINE int dependencies_cell_grown(const MavenDependenciesCtx *args)
     }
     const unsigned long long doubled = (store->bytes != 0ULL) ? (store->bytes * 2ULL) : args->first;
     const unsigned long long bytes = (doubled < args->needed) ? args->needed : doubled;
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_build_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_build_owner);
     if (cell == NULL)
     {
         return 0;
@@ -89,7 +89,7 @@ EMBED_INLINE int dependencies_cell_grown(const MavenDependenciesCtx *args)
     }
     if (store->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(store->cell, g_cli_build_owner);
+        (void)g_platform_guard->movable_buf_release(store->cell, g_build_owner);
     }
     store->cell = cell;
     store->bytes = bytes;
@@ -168,14 +168,14 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     if ((scope == CLI_XML_NONE) ||
         !EMBED_CALL(cli_maven_xml_out_internal.xml_text, CliMavenXmlOutCtx, .xml = xml, .of = scope, .out = &value) ||
         !mmgr_line_ok(&value) ||
-        EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = value_text, .length_value = value.at,
+        EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = value_text, .length_value = value.at,
                    .required = "${", .size = 2u, .at_pointer = &found))
     {
         return;
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_scopes[at], .cap = CLI_POOL_BYTES}) == value.at) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_scopes[at], .cap = POOL_BYTES}) == value.at) &&
             (memor.cmp(&(MemoriaCfg){.src = g_cli_maven_scopes[at], .other = value_text, .bytes = value.at}) == 0))
         {
             return;
@@ -183,7 +183,7 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     }
     const CliXmlElement *const element = &xml->element[scope];
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    cli_message_put(&(CliMessageCfg){.id = "maven-dependencies.scope-invalid",
+    command_line_message_put(&(MessageCfg){.id = "maven-dependencies.scope-invalid",
                                      .out = &msg,
                                      .names = (const char *const[]){"value"},
                                      .values = (const char *const[]){value_text},
@@ -206,13 +206,13 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     {
         EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
                    .one = g_cli_maven_scopes[at],
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_scopes[at], .cap = CLI_POOL_BYTES}));
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_scopes[at], .cap = POOL_BYTES}));
     }
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        cli_message_put(
-            &(CliMessageCfg){.id = "gradle-check.change-2",
+        command_line_message_put(
+            &(MessageCfg){.id = "gradle-check.change-2",
                              .out = &title,
                              .names = (const char *const[]){"adjacent"},
                              .values = (const char *const[]){adjacent.adjacent[at]},
@@ -254,7 +254,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
                     .out = &key))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, cli_message("maven-dependencies.dependency-names-groupid-artifactid"));
+        mmgr_line_put(&msg, command_line_message("maven-dependencies.dependency-names-groupid-artifactid"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                          .lines = check->lines, .from = element->from, .to = element->to, .severity = CLI_BUILD_ERROR,
                          .code = "pom-dependency");
@@ -265,7 +265,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
                     .name = "artifactId", .out = &key))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, cli_message("maven-dependencies.dependency-names-groupid-artifactid"));
+        mmgr_line_put(&msg, command_line_message("maven-dependencies.dependency-names-groupid-artifactid"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                          .lines = check->lines, .from = element->from, .to = element->to, .severity = CLI_BUILD_ERROR,
                          .code = "pom-dependency");
@@ -288,7 +288,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
         mmgr_line_ch(&msg, '`');
         mmgr_line_put_n(&msg, key_text, key.at);
-        mmgr_line_put(&msg, cli_message("maven-dependencies.listed-above-these-dependencies"));
+        mmgr_line_put(&msg, command_line_message("maven-dependencies.listed-above-these-dependencies"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                          .lines = check->lines, .from = element->from, .to = element->to, .severity = CLI_BUILD_WARNING,
                          .code = "pom-duplicate");
@@ -303,7 +303,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
             !EMBED_CALL(dependencies_managed, MavenDependenciesCtx, .model = model, .key = key_text, .size = key.at))
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            cli_message_put(&(CliMessageCfg){.id = "maven-dependencies.no-version-no-dependencymanagement",
+            command_line_message_put(&(MessageCfg){.id = "maven-dependencies.no-version-no-dependencymanagement",
                                              .out = &msg,
                                              .names = (const char *const[]){"key"},
                                              .values = (const char *const[]){key_text},
@@ -328,7 +328,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
     mmgr_line_ch(&coordinates, ':');
     mmgr_line_put_n(&coordinates, version_text, version.at);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    cli_message_put(&(CliMessageCfg){.id = "maven-dependencies.snapshot-whose-newest-build",
+    command_line_message_put(&(MessageCfg){.id = "maven-dependencies.snapshot-whose-newest-build",
                                      .out = &msg,
                                      .names = (const char *const[]){"coordinates"},
                                      .values = (const char *const[]){coordinates_text},
@@ -361,10 +361,10 @@ void cli_maven_dependencies(const CliMavenCheckCtx *args)
     }
     if (seen.texts.cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(seen.texts.cell, g_cli_build_owner);
+        (void)g_platform_guard->movable_buf_release(seen.texts.cell, g_build_owner);
     }
     if (seen.places.cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(seen.places.cell, g_cli_build_owner);
+        (void)g_platform_guard->movable_buf_release(seen.places.cell, g_build_owner);
     }
 }

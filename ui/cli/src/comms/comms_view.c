@@ -19,7 +19,7 @@
 #define COMMS_GROUPS 2u
 #define COMMS_COUNTING 64u
 // the bytes of one value in a row's message: a count with its word, or a list of grants or listeners
-#define COMMS_SEGMENT CLI_ERR_MSG_MAX_LEN
+#define COMMS_SEGMENT ERR_MSG_MAX_LEN
 
 // An item of the Channels view: its type, and the part's or the channel's place in the layer's tables. Also its name,
 // status and detail as offsets into the text, with their bytes. Last, the first of its messages, how many are under it,
@@ -66,8 +66,8 @@ typedef struct
     unsigned int messages;
     unsigned long long summary;
     unsigned long long summary_length;
-    char summary_text[CLI_ERR_MSG_MAX_LEN];
-    unsigned char open[CLI_COMMS_CHANNELS];
+    char summary_text[ERR_MSG_MAX_LEN];
+    unsigned char open[COMMS_CHANNELS];
     unsigned int current;
     int current_row;
     unsigned int stamp;
@@ -91,7 +91,7 @@ typedef struct
     unsigned long long count;
     const char *word;
     const char *words;
-    const CliCommsPart *part;
+    const CommsPart *part;
     unsigned int grants_from;
     unsigned int grants_count;
     const char *channel;
@@ -118,7 +118,7 @@ EMBED_INLINE unsigned long long comms_place(const CommsViewCtx *args)
 // `count` written in its message: the message `word` where the count is one, else the message `words`
 EMBED_INLINE void comms_plural(const CommsViewCtx *args)
 {
-    cli_message_put(&(CliMessageCfg){.id = (args->count == 1ULL) ? args->word : args->words,
+    command_line_message_put(&(MessageCfg){.id = (args->count == 1ULL) ? args->word : args->words,
                                      .out = args->line,
                                      .number_names = (const char *const[]){"count"},
                                      .numbers = (const unsigned long long[]){args->count},
@@ -131,20 +131,20 @@ EMBED_INLINE void comms_grants_put(const CommsViewCtx *args)
 {
     if (args->grants_count == 0u)
     {
-        mmgr_line_put(args->line, cli_message("comms-view.nothing"));
+        mmgr_line_put(args->line, command_line_message("comms-view.nothing"));
         return;
     }
     for (unsigned int at = 0u; at < args->grants_count; at += 1u)
     {
-        char grant[CLI_NAME_MAX_LEN];
+        char grant[NAME_MAX_LEN];
         grant[0] = '\0';
         if ((args->part->grants != NULL) && ((args->grants_from + at) < args->part->listens + args->part->send_grants))
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = args->part->grants,
-                                    .offset = (unsigned long long)(args->grants_from + at) * CLI_NAME_MAX_LEN,
+                                    .offset = (unsigned long long)(args->grants_from + at) * NAME_MAX_LEN,
                                     .dst = grant,
-                                    .bytes = CLI_NAME_MAX_LEN});
+                                    .bytes = NAME_MAX_LEN});
         }
         mmgr_line_put(args->line, (at != 0u) ? ", " : "");
         mmgr_line_put(args->line, grant);
@@ -155,39 +155,39 @@ EMBED_INLINE void comms_grants_put(const CommsViewCtx *args)
 EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
 {
     unsigned int written = 0u;
-    for (unsigned int one = 0u; one < g_cli_comms.listeners_capacity; one += 1u)
+    for (unsigned int one = 0u; one < g_comms.listeners_capacity; one += 1u)
     {
-        CliCommsListener listener = {0};
+        CommsListener listener = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_cli_comms.tables,
+            &(CarcerMovableCfg){.cell = g_comms.tables,
                                 .offset = COMMS_LISTENERS_AT + ((unsigned long long)one * sizeof(listener)),
                                 .dst = &listener,
                                 .bytes = sizeof(listener)});
-        if (!listener.reserved || (listener.part >= g_cli_comms.parts_capacity) ||
-            !EMBED_CALL(cli_comms_grant.grants, CliCommsGrantCfg, .grant = listener.pattern, .channel = args->channel))
+        if (!listener.reserved || (listener.part >= g_comms.parts_capacity) ||
+            !EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = listener.pattern, .channel = args->channel))
         {
             continue;
         }
         int before = 0;
         for (unsigned int earlier = 0u; (earlier < one) && !before; earlier += 1u)
         {
-            CliCommsListener other = {0};
+            CommsListener other = {0};
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = g_cli_comms.tables,
+                &(CarcerMovableCfg){.cell = g_comms.tables,
                                     .offset = COMMS_LISTENERS_AT + ((unsigned long long)earlier * sizeof(other)),
                                     .dst = &other,
                                     .bytes = sizeof(other)});
             before =
                 other.reserved && (other.part == listener.part) &&
-                EMBED_CALL(cli_comms_grant.grants, CliCommsGrantCfg, .grant = other.pattern, .channel = args->channel);
+                EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = other.pattern, .channel = args->channel);
         }
         if (before)
         {
             continue;
         }
-        CliCommsPart part = {0};
+        CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_cli_comms.tables,
+            &(CarcerMovableCfg){.cell = g_comms.tables,
                                 .offset = COMMS_PARTS_AT + ((unsigned long long)listener.part * sizeof(part)),
                                 .dst = &part,
                                 .bytes = sizeof(part)});
@@ -197,33 +197,33 @@ EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
     }
     if (written == 0u)
     {
-        mmgr_line_put(args->line, cli_message("comms-view.no-part"));
+        mmgr_line_put(args->line, command_line_message("comms-view.no-part"));
     }
 }
 
 // the name of the table place `at`, read into `name_out`: a part's where `key` is 1, else a channel's. Each name is in
-// CLI_NAME_MAX_LEN bytes, cleared at its register. Thus two names compare whole
+// NAME_MAX_LEN bytes, cleared at its register. Thus two names compare whole
 EMBED_INLINE void comms_name_of(const CommsViewCtx *args)
 {
     if (args->key != 0u)
     {
-        CliCommsPart part = {0};
+        CommsPart part = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_cli_comms.tables,
+            &(CarcerMovableCfg){.cell = g_comms.tables,
                                 .offset = COMMS_PARTS_AT + ((unsigned long long)args->at * sizeof(part)),
                                 .dst = &part,
                                 .bytes = sizeof(part)});
-        memor.cpy(&(MemoriaCfg){.dst = args->name_out, .src = part.name, .bytes = CLI_NAME_MAX_LEN});
+        memor.cpy(&(MemoriaCfg){.dst = args->name_out, .src = part.name, .bytes = NAME_MAX_LEN});
     }
     else
     {
-        CliCommsTraffic traffic = {0};
+        CommsTraffic traffic = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_cli_comms.tables,
+            &(CarcerMovableCfg){.cell = g_comms.tables,
                                 .offset = COMMS_TRAFFIC_AT + ((unsigned long long)args->at * sizeof(traffic)),
                                 .dst = &traffic,
                                 .bytes = sizeof(traffic)});
-        memor.cpy(&(MemoriaCfg){.dst = args->name_out, .src = traffic.name, .bytes = CLI_NAME_MAX_LEN});
+        memor.cpy(&(MemoriaCfg){.dst = args->name_out, .src = traffic.name, .bytes = NAME_MAX_LEN});
     }
 }
 
@@ -236,15 +236,15 @@ EMBED_INLINE void comms_order_sorted(const CommsViewCtx *args)
     for (unsigned int next = args->at + 1u; next < end; next += 1u)
     {
         const unsigned int moving = args->order[next];
-        char name[CLI_NAME_MAX_LEN];
+        char name[NAME_MAX_LEN];
         EMBED_CALL(comms_name_of, CommsViewCtx, .at = moving, .key = args->key, .name_out = name);
         unsigned int place = next;
         while (place > args->at)
         {
-            char before[CLI_NAME_MAX_LEN];
+            char before[NAME_MAX_LEN];
             EMBED_CALL(comms_name_of, CommsViewCtx, .at = args->order[place - 1u], .key = args->key,
                        .name_out = before);
-            if (memor.cmp(&(MemoriaCfg){.src = before, .other = name, .bytes = CLI_NAME_MAX_LEN}) <= 0)
+            if (memor.cmp(&(MemoriaCfg){.src = before, .other = name, .bytes = NAME_MAX_LEN}) <= 0)
             {
                 break;
             }
@@ -269,14 +269,14 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
         const int channels_group = at == (1u + args->parts);
         const int is_part = !parts_group && (at <= args->parts);
         CommsItem positioned = {0};
-        positioned.type = (parts_group || channels_group) ? CLI_COMMS_ROW_GROUP
-                          : is_part                       ? CLI_COMMS_ROW_PART
-                                                          : CLI_COMMS_ROW_CHANNEL;
+        positioned.type = (parts_group || channels_group) ? COMMS_ROW_GROUP
+                          : is_part                       ? COMMS_ROW_PART
+                                                          : COMMS_ROW_CHANNEL;
         positioned.index =
-            (positioned.type == CLI_COMMS_ROW_GROUP) ? COMMS_NONE : args->order[is_part ? at - 1u : at - 2u];
+            (positioned.type == COMMS_ROW_GROUP) ? COMMS_NONE : args->order[is_part ? at - 1u : at - 2u];
         positioned.message_first = messages;
         positioned.name = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-        if (positioned.type == CLI_COMMS_ROW_GROUP)
+        if (positioned.type == COMMS_ROW_GROUP)
         {
             mmgr_line_put(line, parts_group ? "Parts" : "Channels");
             positioned.name_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.name;
@@ -285,19 +285,19 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             positioned.status_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.status;
             positioned.detail = positioned.status + positioned.status_length;
         }
-        else if (positioned.type == CLI_COMMS_ROW_PART)
+        else if (positioned.type == COMMS_ROW_PART)
         {
-            CliCommsPart part = {0};
+            CommsPart part = {0};
             (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = g_cli_comms.tables,
+                &(CarcerMovableCfg){.cell = g_comms.tables,
                                     .offset = COMMS_PARTS_AT + ((unsigned long long)positioned.index * sizeof(part)),
                                     .dst = &part,
                                     .bytes = sizeof(part)});
             mmgr_line_put(line, part.name);
             positioned.name_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.name;
             positioned.status = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-            cli_message_put(
-                &(CliMessageCfg){.id = (part.refused != 0ULL) ? "comms-view.sent-refused" : "comms-view.sent",
+            command_line_message_put(
+                &(MessageCfg){.id = (part.refused != 0ULL) ? "comms-view.sent-refused" : "comms-view.sent",
                                  .out = line,
                                  .number_names = (const char *const[]){"sent", "refused"},
                                  .numbers = (const unsigned long long[]){part.sent_count, part.refused},
@@ -314,8 +314,8 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                        .grants_count = part.send_grants);
             (void)mmgr_line_finish(&listens_line);
             (void)mmgr_line_finish(&speaks_line);
-            cli_message_put(
-                &(CliMessageCfg){.id = part.has_process ? "comms-view.process-grants" : "comms-view.orior-grants",
+            command_line_message_put(
+                &(MessageCfg){.id = part.has_process ? "comms-view.process-grants" : "comms-view.orior-grants",
                                  .out = line,
                                  .names = (const char *const[]){"listens", "speaks"},
                                  .values = (const char *const[]){listens, speaks},
@@ -328,9 +328,9 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
         }
         else
         {
-            CliCommsTraffic traffic = {0};
+            CommsTraffic traffic = {0};
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = g_cli_comms.tables,
+                .cell = g_comms.tables,
                 .offset = COMMS_TRAFFIC_AT + ((unsigned long long)positioned.index * sizeof(traffic)),
                 .dst = &traffic,
                 .bytes = sizeof(traffic)});
@@ -351,7 +351,7 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             (void)mmgr_line_finish(&messages_line);
             (void)mmgr_line_finish(&bytes_line);
             (void)mmgr_line_finish(&listeners_line);
-            cli_message_put(&(CliMessageCfg){.id = (traffic.refused != 0ULL) ? "comms-view.messages-refused"
+            command_line_message_put(&(MessageCfg){.id = (traffic.refused != 0ULL) ? "comms-view.messages-refused"
                                                                              : "comms-view.messages-sent",
                                              .out = line,
                                              .names = (const char *const[]){"messages"},
@@ -362,23 +362,23 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                                              .number_count = 1u});
             positioned.status_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.status;
             positioned.detail = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-            cli_message_put(&(CliMessageCfg){.id = (traffic.transferred != 0ULL) ? "comms-view.bytes-transferred-heard"
-                                                                                 : "comms-view.bytes-heard",
-                                             .out = line,
-                                             .names = (const char *const[]){"bytes", "listeners"},
-                                             .values = (const char *const[]){bytes, listeners},
-                                             .count = 2u,
-                                             .number_names = (const char *const[]){"transferred"},
-                                             .numbers = (const unsigned long long[]){traffic.transferred},
-                                             .number_count = 1u});
+            command_line_message_put(&(MessageCfg){
+                .id = (traffic.transferred != 0ULL) ? "comms-view.bytes-transferred-heard" : "comms-view.bytes-heard",
+                .out = line,
+                .names = (const char *const[]){"bytes", "listeners"},
+                .values = (const char *const[]){bytes, listeners},
+                .count = 2u,
+                .number_names = (const char *const[]){"transferred"},
+                .numbers = (const unsigned long long[]){traffic.transferred},
+                .number_count = 1u});
             positioned.detail_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.detail;
             positioned.refused = traffic.refused != 0ULL;
             // the messages stored under an open channel, the oldest first, no more than the size of the cell. The call
             // reads each out of its cell into a temporary cell
-            CliCommsStored *const ring = &g_cli_comms.stored[positioned.index];
+            CommsStored *const ring = &g_comms.stored[positioned.index];
             size_t front = 0u;
             (void)anularis.seg_front(&(AnularisCfg){.ring = &ring->ring, .out_index = &front});
-            // the messages stored are at max CLI_COMMS_STORED_MAX, inside an unsigned int
+            // the messages stored are at max COMMS_STORED_MAX, inside an unsigned int
             const unsigned int stored = s_pane.open[positioned.index]
                                             ? (unsigned int)anularis.seg_inflight(&(AnularisCfg){.ring = &ring->ring})
                                             : 0u;
@@ -388,11 +388,11 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                 {
                     break;
                 }
-                const CliCommsStoredMsg *const stored_msg =
-                    &ring->last[MMGR_RING_WRAP(front + one, CLI_COMMS_STORED_RING)];
+                const CommsStoredMsg *const stored_msg =
+                    &ring->last[MMGR_RING_WRAP(front + one, COMMS_STORED_RING)];
                 const unsigned long long stored_bytes = stored_msg->from_size + stored_msg->size;
                 char *const text = (stored_bytes != 0ULL)
-                                       ? g_platform_guard->temporary_buf_alloc(stored_bytes, g_cli_comms_owner)
+                                       ? g_platform_guard->temporary_buf_alloc(stored_bytes, g_comms_owner)
                                        : NULL;
                 unsigned long long read = 0ULL;
                 if ((text != NULL) && (stored_msg->cell != NULL))
@@ -413,7 +413,7 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                 {
                     (void)mmgr_line_put_n(line, text + stored_msg->from_size, stored_msg->size);
                 }
-                g_platform_guard->buf_release(text, g_cli_comms_owner);
+                g_platform_guard->buf_release(text, g_comms_owner);
                 written.body_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - written.body;
                 if (args->message != NULL)
                 {
@@ -443,34 +443,34 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
 EMBED_INLINE void comms_listed(const CommsViewCtx *args)
 {
     (void)args;
-    const unsigned int stamp = EMBED_ATOMIC_LOAD(&g_cli_comms.stamp);
+    const unsigned int stamp = EMBED_ATOMIC_LOAD(&g_comms.stamp);
     unsigned int parts = 0u;
-    for (unsigned int at = 0u; (g_cli_comms.tables != NULL) && (at < g_cli_comms.parts_capacity); at += 1u)
+    for (unsigned int at = 0u; (g_comms.tables != NULL) && (at < g_comms.parts_capacity); at += 1u)
     {
-        CliCommsPart part_1 = {0};
+        CommsPart part_1 = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_cli_comms.tables,
+            &(CarcerMovableCfg){.cell = g_comms.tables,
                                 .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part_1)),
                                 .dst = &part_1,
                                 .bytes = sizeof(part_1)});
 
         parts += part_1.reserved ? 1u : 0u;
     }
-    const unsigned int channels = (g_cli_comms.tables != NULL) ? g_cli_comms.channels : 0u;
+    const unsigned int channels = (g_comms.tables != NULL) ? g_comms.channels : 0u;
     // the parts' places then the channels', each put in order of their names, for this listing alone
     unsigned int *const order =
-        g_platform_guard->temporary_buf_alloc((parts + channels + 1ULL) * sizeof(unsigned int), g_cli_comms_owner);
+        g_platform_guard->temporary_buf_alloc((parts + channels + 1ULL) * sizeof(unsigned int), g_comms_owner);
     if (order == NULL)
     {
         return;
     }
     unsigned int put = 0u;
-    for (unsigned int at = 0u; (g_cli_comms.tables != NULL) && (at < g_cli_comms.parts_capacity) && (put < parts);
+    for (unsigned int at = 0u; (g_comms.tables != NULL) && (at < g_comms.parts_capacity) && (put < parts);
          at += 1u)
     {
-        CliCommsPart part_2 = {0};
+        CommsPart part_2 = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_cli_comms.tables,
+            &(CarcerMovableCfg){.cell = g_comms.tables,
                                 .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part_2)),
                                 .dst = &part_2,
                                 .bytes = sizeof(part_2)});
@@ -501,13 +501,13 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     const unsigned long long message_bytes = (unsigned long long)messages * sizeof(CommsMessage);
     // the whole positioned in a cell of this call, then written once into a movable cell of its size
     const unsigned long long bytes = item_bytes + row_bytes + message_bytes + text_bytes + 1ULL;
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_comms_owner);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_comms_owner);
     const CarcerMovableEntry *const stored =
-        (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_comms_owner) : NULL;
+        (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_comms_owner) : NULL;
     if (stored == NULL)
     {
-        g_platform_guard->buf_release(cell, g_cli_comms_owner);
-        g_platform_guard->buf_release(order, g_cli_comms_owner);
+        g_platform_guard->buf_release(cell, g_comms_owner);
+        g_platform_guard->buf_release(order, g_comms_owner);
         return;
     }
     CommsItem *const item = (CommsItem *)(void *)cell;
@@ -519,14 +519,14 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     EMBED_CALL(comms_written, CommsViewCtx, .line = &text_line, .order = order, .parts = parts, .channels = channels,
                .item = item, .message = message, .messages_max = messages, .messages_out = &positioned_messages);
     (void)mmgr_line_finish(&text_line);
-    g_platform_guard->buf_release(order, g_cli_comms_owner);
+    g_platform_guard->buf_release(order, g_comms_owner);
     first_row[0] = 0u;
     s_pane.current_row = -1;
     for (unsigned int at = 0u; at < items; at += 1u)
     {
         first_row[at + 1u] = first_row[at] + 1u + item[at].messages;
         // the rows are fewer than an int counts
-        s_pane.current_row = ((item[at].type == CLI_COMMS_ROW_CHANNEL) && (item[at].index == s_pane.current))
+        s_pane.current_row = ((item[at].type == COMMS_ROW_CHANNEL) && (item[at].index == s_pane.current))
                                  ? (int)first_row[at]
                                  : s_pane.current_row;
     }
@@ -543,10 +543,10 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     s_pane.summary_length = summary_length;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = stored, .offset = 0ULL, .src = cell, .bytes = bytes});
-    g_platform_guard->buf_release(cell, g_cli_comms_owner);
+    g_platform_guard->buf_release(cell, g_comms_owner);
     if (s_pane.cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_pane.cell, g_cli_comms_owner);
+        (void)g_platform_guard->movable_buf_release(s_pane.cell, g_comms_owner);
     }
     s_pane.cell = stored;
     s_pane.item_at = 0ULL;
@@ -559,12 +559,12 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     s_pane.listed = 1;
 }
 
-// `count` bytes of the text at `key` copied into `name_out`, a buffer of CLI_COMMS_ROW_TEXT bytes, with an end, cut to
+// `count` bytes of the text at `key` copied into `name_out`, a buffer of COMMS_ROW_TEXT bytes, with an end, cut to
 // the buffer: the bytes copied
 EMBED_INLINE unsigned long long comms_text_read(const CommsViewCtx *args)
 {
     const unsigned long long copied =
-        (args->count < CLI_COMMS_ROW_TEXT) ? args->count : (unsigned long long)(CLI_COMMS_ROW_TEXT - 1u);
+        (args->count < COMMS_ROW_TEXT) ? args->count : (unsigned long long)(COMMS_ROW_TEXT - 1u);
     if (copied != 0ULL)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -600,38 +600,38 @@ EMBED_INLINE unsigned int comms_item_under(const CommsViewCtx *args)
     return low;
 }
 
-void cli_comms_pane_begin(const CliCommsPaneCfg *args)
+void comms_pane_begin(const CommsPaneCfg *args)
 {
     EMBED_CALL(cli_requests_pane.begin, CliRequestsPaneCfg, .woken = args->woken);
 }
 
-static int cli_comms_pane_step_run(const CliCommsPaneCfg *args)
+static int cli_comms_pane_step_run(const CommsPaneCfg *args)
 {
     int listed = 0;
-    if (args->displayed && (s_pane.view == CLI_COMMS_VIEW_CHANNELS))
+    if (args->displayed && (s_pane.view == COMMS_VIEW_CHANNELS))
     {
-        const unsigned int stamp = EMBED_ATOMIC_LOAD(&g_cli_comms.stamp);
+        const unsigned int stamp = EMBED_ATOMIC_LOAD(&g_comms.stamp);
         if (args->force || !s_pane.listed || (stamp != s_pane.stamp))
         {
             EMBED_CALL(comms_listed, CommsViewCtx, .at = 0u);
             listed = 1;
         }
-        s_pane.read_ms = (args->now_ms != 0ULL) ? args->now_ms : cli_clock_milliseconds();
+        s_pane.read_ms = (args->now_ms != 0ULL) ? args->now_ms : clock_milliseconds();
     }
     const int stepped =
         EMBED_CALL(cli_requests_pane.step, CliRequestsPaneCfg, .root = args->root, .now_ms = args->now_ms,
-                   .displayed = args->displayed && (s_pane.view == CLI_COMMS_VIEW_REQUESTS));
+                   .displayed = args->displayed && (s_pane.view == COMMS_VIEW_REQUESTS));
     return listed || stepped;
 }
 
-// One call of cli_comms_pane_step as a job of the comms: its arguments, and its result as the job ends
+// One call of comms_pane_step as a job of the comms: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliCommsPaneCfg *args;
+    const CommsPaneCfg *args;
     int result;
 } CliCommsJobCommsPaneStep;
 
-// the job of cli_comms_pane_step, run by the thread that holds the claim of the comms
+// the job of comms_pane_step, run by the thread that holds the claim of the comms
 static void cli_comms_pane_step_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -639,22 +639,22 @@ static void cli_comms_pane_step_job(void *context)
     call->result = cli_comms_pane_step_run(call->args);
 }
 
-int cli_comms_pane_step(const CliCommsPaneCfg *args)
+int comms_pane_step(const CommsPaneCfg *args)
 {
     CliCommsJobCommsPaneStep call = {args, 0};
-    cli_comms_run(cli_comms_pane_step_job, &call);
+    comms_run(cli_comms_pane_step_job, &call);
     return call.result;
 }
 
-static unsigned long long cli_comms_pane_deadline_ms_run(const CliCommsPaneCfg *args)
+static unsigned long long cli_comms_pane_deadline_ms_run(const CommsPaneCfg *args)
 {
-    return (args->displayed && (s_pane.view == CLI_COMMS_VIEW_CHANNELS)) ? s_pane.read_ms + CLI_COMMS_REFRESH_MS : 0ULL;
+    return (args->displayed && (s_pane.view == COMMS_VIEW_CHANNELS)) ? s_pane.read_ms + COMMS_REFRESH_MS : 0ULL;
 }
 
-// One cli_comms_pane_deadline_ms as a job: what the caller asks, and what the job gives back
+// One comms_pane_deadline_ms as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommsPaneCfg *args;
+    const CommsPaneCfg *args;
     unsigned long long out;
 } CliCommsPaneDeadlineMsJob;
 
@@ -664,14 +664,14 @@ static void cli_comms_pane_deadline_ms_job(void *context)
     job->out = cli_comms_pane_deadline_ms_run(job->args);
 }
 
-unsigned long long cli_comms_pane_deadline_ms(const CliCommsPaneCfg *args)
+unsigned long long comms_pane_deadline_ms(const CommsPaneCfg *args)
 {
     CliCommsPaneDeadlineMsJob job = {args, 0};
-    cli_comms_run(cli_comms_pane_deadline_ms_job, &job);
+    comms_run(cli_comms_pane_deadline_ms_job, &job);
     return job.out;
 }
 
-static unsigned int cli_comms_pane_rows_run(const CliCommsPaneCfg *args)
+static unsigned int cli_comms_pane_rows_run(const CommsPaneCfg *args)
 {
     (void)args;
     unsigned int first_row = 0u;
@@ -683,10 +683,10 @@ static unsigned int cli_comms_pane_rows_run(const CliCommsPaneCfg *args)
     return first_row;
 }
 
-// One cli_comms_pane_rows as a job: what the caller asks, and what the job gives back
+// One comms_pane_rows as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommsPaneCfg *args;
+    const CommsPaneCfg *args;
     unsigned int out;
 } CliCommsPaneRowsJob;
 
@@ -696,14 +696,14 @@ static void cli_comms_pane_rows_job(void *context)
     job->out = cli_comms_pane_rows_run(job->args);
 }
 
-unsigned int cli_comms_pane_rows(const CliCommsPaneCfg *args)
+unsigned int comms_pane_rows(const CommsPaneCfg *args)
 {
     CliCommsPaneRowsJob job = {args, 0};
-    cli_comms_run(cli_comms_pane_rows_job, &job);
+    comms_run(cli_comms_pane_rows_job, &job);
     return job.out;
 }
 
-static int cli_comms_pane_row_run(const CliCommsPaneCfg *args)
+static int cli_comms_pane_row_run(const CommsPaneCfg *args)
 {
     unsigned int first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -729,8 +729,8 @@ static int cli_comms_pane_row_run(const CliCommsPaneCfg *args)
                             .dst = &item_first_row,
                             .bytes = sizeof(item_first_row)});
     const unsigned int inner = args->at - item_first_row;
-    CliCommsRow *const row = args->row;
-    *row = (CliCommsRow){0};
+    CommsRow *const row = args->row;
+    *row = (CommsRow){0};
     row->name = row->name_copied;
     row->status = row->status_copied;
     row->detail = row->detail_copied;
@@ -743,7 +743,7 @@ static int cli_comms_pane_row_run(const CliCommsPaneCfg *args)
                 s_pane.message_at + ((unsigned long long)(item.message_first + inner - 1u) * sizeof(CommsMessage)),
             .dst = &message,
             .bytes = sizeof(CommsMessage)});
-        row->type = CLI_COMMS_ROW_MESSAGE;
+        row->type = COMMS_ROW_MESSAGE;
         row->name_length = EMBED_CALL(comms_text_read, CommsViewCtx, .key = message.from, .count = message.from_length,
                                       .name_out = row->name_copied);
         row->status_length = EMBED_CALL(comms_text_read, CommsViewCtx, .key = message.body,
@@ -758,15 +758,15 @@ static int cli_comms_pane_row_run(const CliCommsPaneCfg *args)
     row->detail_length = EMBED_CALL(comms_text_read, CommsViewCtx, .key = item.detail, .count = item.detail_length,
                                     .name_out = row->detail_copied);
     row->refused = item.refused;
-    row->open = (item.type == CLI_COMMS_ROW_CHANNEL) && s_pane.open[item.index];
-    row->current = (item.type == CLI_COMMS_ROW_CHANNEL) && (item.index == s_pane.current);
+    row->open = (item.type == COMMS_ROW_CHANNEL) && s_pane.open[item.index];
+    row->current = (item.type == COMMS_ROW_CHANNEL) && (item.index == s_pane.current);
     return 1;
 }
 
-// One cli_comms_pane_row as a job: what the caller asks, and what the job gives back
+// One comms_pane_row as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommsPaneCfg *args;
+    const CommsPaneCfg *args;
     int out;
 } CliCommsPaneRowJob;
 
@@ -776,14 +776,14 @@ static void cli_comms_pane_row_job(void *context)
     job->out = cli_comms_pane_row_run(job->args);
 }
 
-int cli_comms_pane_row(const CliCommsPaneCfg *args)
+int comms_pane_row(const CommsPaneCfg *args)
 {
     CliCommsPaneRowJob job = {args, 0};
-    cli_comms_run(cli_comms_pane_row_job, &job);
+    comms_run(cli_comms_pane_row_job, &job);
     return job.out;
 }
 
-static void cli_comms_pane_toggle_run(const CliCommsPaneCfg *args)
+static void cli_comms_pane_toggle_run(const CommsPaneCfg *args)
 {
     unsigned int first_row = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -808,7 +808,7 @@ static void cli_comms_pane_toggle_run(const CliCommsPaneCfg *args)
                             .offset = s_pane.first_row_at + ((unsigned long long)(place) * sizeof(item_first_row)),
                             .dst = &item_first_row,
                             .bytes = sizeof(item_first_row)});
-    if ((item.type != CLI_COMMS_ROW_CHANNEL) || (args->at != item_first_row))
+    if ((item.type != COMMS_ROW_CHANNEL) || (args->at != item_first_row))
     {
         return;
     }
@@ -817,13 +817,13 @@ static void cli_comms_pane_toggle_run(const CliCommsPaneCfg *args)
     EMBED_CALL(comms_listed, CommsViewCtx, .at = 0u);
 }
 
-// One call of cli_comms_pane_toggle as a job of the comms: its arguments, and its result as the job ends
+// One call of comms_pane_toggle as a job of the comms: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliCommsPaneCfg *args;
+    const CommsPaneCfg *args;
 } CliCommsJobCommsPaneToggle;
 
-// the job of cli_comms_pane_toggle, run by the thread that holds the claim of the comms
+// the job of comms_pane_toggle, run by the thread that holds the claim of the comms
 static void cli_comms_pane_toggle_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -831,22 +831,22 @@ static void cli_comms_pane_toggle_job(void *context)
     cli_comms_pane_toggle_run(call->args);
 }
 
-void cli_comms_pane_toggle(const CliCommsPaneCfg *args)
+void comms_pane_toggle(const CommsPaneCfg *args)
 {
     CliCommsJobCommsPaneToggle call = {args};
-    cli_comms_run(cli_comms_pane_toggle_job, &call);
+    comms_run(cli_comms_pane_toggle_job, &call);
 }
 
-static int cli_comms_pane_current_run(const CliCommsPaneCfg *args)
+static int cli_comms_pane_current_run(const CommsPaneCfg *args)
 {
     (void)args;
     return (s_pane.cell != NULL) ? s_pane.current_row : -1;
 }
 
-// One cli_comms_pane_current as a job: what the caller asks, and what the job gives back
+// One comms_pane_current as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommsPaneCfg *args;
+    const CommsPaneCfg *args;
     int out;
 } CliCommsPaneCurrentJob;
 
@@ -856,23 +856,23 @@ static void cli_comms_pane_current_job(void *context)
     job->out = cli_comms_pane_current_run(job->args);
 }
 
-int cli_comms_pane_current(const CliCommsPaneCfg *args)
+int comms_pane_current(const CommsPaneCfg *args)
 {
     CliCommsPaneCurrentJob job = {args, 0};
-    cli_comms_run(cli_comms_pane_current_job, &job);
+    comms_run(cli_comms_pane_current_job, &job);
     return job.out;
 }
 
-static unsigned int cli_comms_pane_view_run(const CliCommsPaneCfg *args)
+static unsigned int cli_comms_pane_view_run(const CommsPaneCfg *args)
 {
     (void)args;
     return s_pane.view;
 }
 
-// One cli_comms_pane_view as a job: what the caller asks, and what the job gives back
+// One comms_pane_view as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommsPaneCfg *args;
+    const CommsPaneCfg *args;
     unsigned int out;
 } CliCommsPaneViewJob;
 
@@ -882,25 +882,25 @@ static void cli_comms_pane_view_job(void *context)
     job->out = cli_comms_pane_view_run(job->args);
 }
 
-unsigned int cli_comms_pane_view(const CliCommsPaneCfg *args)
+unsigned int comms_pane_view(const CommsPaneCfg *args)
 {
     CliCommsPaneViewJob job = {args, 0};
-    cli_comms_run(cli_comms_pane_view_job, &job);
+    comms_run(cli_comms_pane_view_job, &job);
     return job.out;
 }
 
-static void cli_comms_pane_choose_run(const CliCommsPaneCfg *args)
+static void cli_comms_pane_choose_run(const CommsPaneCfg *args)
 {
-    if (args->view < CLI_COMMS_VIEWS)
+    if (args->view < COMMS_VIEWS)
     {
         s_pane.view = args->view;
     }
 }
 
-// One cli_comms_pane_choose as a job: what the caller asks
+// One comms_pane_choose as a job: what the caller asks
 typedef struct
 {
-    const CliCommsPaneCfg *args;
+    const CommsPaneCfg *args;
 } CliCommsPaneChooseJob;
 
 static void cli_comms_pane_choose_job(void *context)
@@ -909,43 +909,43 @@ static void cli_comms_pane_choose_job(void *context)
     cli_comms_pane_choose_run(job->args);
 }
 
-void cli_comms_pane_choose(const CliCommsPaneCfg *args)
+void comms_pane_choose(const CommsPaneCfg *args)
 {
     CliCommsPaneChooseJob job = {args};
-    cli_comms_run(cli_comms_pane_choose_job, &job);
+    comms_run(cli_comms_pane_choose_job, &job);
 }
 
 static void cli_comms_pane_end_run(void)
 {
     if (s_pane.cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_pane.cell, g_cli_comms_owner);
+        (void)g_platform_guard->movable_buf_release(s_pane.cell, g_comms_owner);
     }
     s_pane = (CommsPane){.current = COMMS_NONE, .current_row = -1};
 }
 
-// cli_comms_pane_end as a job, with no context
+// comms_pane_end as a job, with no context
 static void cli_comms_pane_end_job(void *context)
 {
     (void)context;
     cli_comms_pane_end_run();
 }
 
-void cli_comms_pane_end(void)
+void comms_pane_end(void)
 {
-    cli_comms_run(cli_comms_pane_end_job, NULL);
+    comms_run(cli_comms_pane_end_job, NULL);
 }
 
-static const char *cli_comms_pane_summary_run(const CliCommsPaneCfg *args)
+static const char *cli_comms_pane_summary_run(const CommsPaneCfg *args)
 {
     *args->length_out = (s_pane.cell != NULL) ? s_pane.summary_length : 0ULL;
     return (s_pane.cell != NULL) ? s_pane.summary_text : "";
 }
 
-// One cli_comms_pane_summary as a job: what the caller asks, and what the job gives back
+// One comms_pane_summary as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommsPaneCfg *args;
+    const CommsPaneCfg *args;
     const char *out;
 } CliCommsPaneSummaryJob;
 
@@ -955,20 +955,20 @@ static void cli_comms_pane_summary_job(void *context)
     job->out = cli_comms_pane_summary_run(job->args);
 }
 
-const char *cli_comms_pane_summary(const CliCommsPaneCfg *args)
+const char *comms_pane_summary(const CommsPaneCfg *args)
 {
     CliCommsPaneSummaryJob job = {args, NULL};
-    cli_comms_run(cli_comms_pane_summary_job, &job);
+    comms_run(cli_comms_pane_summary_job, &job);
     return job.out;
 }
 
-const char *cli_comms_pane_label(const CliCommsPaneCfg *args)
+const char *comms_pane_label(const CommsPaneCfg *args)
 {
-    static const char *const s_labels[CLI_COMMS_READ] = {"comms.channels", "comms.requests", "comms.network",
+    static const char *const s_labels[COMMS_READ] = {"comms.channels", "comms.requests", "comms.network",
                                                          "comms.report", "comms.refresh"};
-    const unsigned int place = args->at - CLI_COMMS_CHOOSE;
+    const unsigned int place = args->at - COMMS_CHOOSE;
     const char *const label =
-        ((args->at >= CLI_COMMS_CHOOSE) && (place < CLI_COMMS_READ)) ? cli_message(s_labels[place]) : "";
+        ((args->at >= COMMS_CHOOSE) && (place < COMMS_READ)) ? command_line_message(s_labels[place]) : "";
     *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 256ULL});
     return label;
 }

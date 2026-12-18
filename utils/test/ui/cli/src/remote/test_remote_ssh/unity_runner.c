@@ -5,7 +5,7 @@
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/ed25519.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/text/base64.h"

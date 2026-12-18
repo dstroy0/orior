@@ -22,7 +22,7 @@ const char *cli_pg_parameter(const CliPgNameCfg *args)
 {
     for (unsigned int at = 0u; at < args->pg_read->parameters; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->pg_read->names[at], .other = args->name, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->pg_read->names[at], .other = args->name, .cap = POOL_BYTES}))
         {
             return args->pg_read->values[at];
         }
@@ -47,16 +47,16 @@ int cli_pg_canceller(const CliPgCancelCfg *args)
 
 int cli_pg_cancel_send(const CliPgCfg *args)
 {
-    char address[CLI_NAME_MAX_LEN + 16u];
+    char address[NAME_MAX_LEN + 16u];
     VerbaLinea named = {address, sizeof(address), 0ULL};
     mmgr_line_put(&named, args->cancel_read->host);
     mmgr_line_ch(&named, ':');
     mmgr_line_decimal(&named, args->cancel_read->port, 1u);
     mmgr_line_finish(&named);
-    CliSocket socket;
-    if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = address,
-                    .purpose = cli_message("pg-cancel.cancel-query"), .err_msg = args->err_msg) ||
-        !EMBED_CALL(cli_err_msg_internal.socket_connect, CliErrMsgCtx, .sock_out = &socket,
+    Socket socket;
+    if (!EMBED_CALL(net_address.reach, NetAddressCfg, .address = address,
+                    .purpose = command_line_message("pg-cancel.cancel-query"), .err_msg = args->err_msg) ||
+        !EMBED_CALL(err_msg_internal.socket_connect, ErrMsgCtx, .sock_out = &socket,
                     .host = args->cancel_read->host, .port = args->cancel_read->port, .err_msg = args->err_msg))
     {
         return 0;
@@ -74,24 +74,24 @@ int cli_pg_cancel_send(const CliPgCfg *args)
     }
     memor.cpy(
         &(MemoriaCfg){.dst = request + 12u, .src = args->cancel_read->secret, .bytes = args->cancel_read->secret_size});
-    if (!EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &socket, .bytes = request,
+    if (!EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &socket, .bytes = request,
                     .size = length))
     {
-        EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &socket);
-        mmgr_line_put(args->err_msg, cli_message("pg-cancel.cannot-send-cancel-request"));
+        EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &socket);
+        mmgr_line_put(args->err_msg, command_line_message("pg-cancel.cannot-send-cancel-request"));
         return 0;
     }
     // the server closes the connection once it has the request
     unsigned char rest[1];
-    (void)EMBED_CALL(cli_capacity_internal.socket_some, CliCapacityCtx, .sock = &socket, .bytes_out = rest,
+    (void)EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &socket, .bytes_out = rest,
                      .capacity = sizeof(rest));
-    EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &socket);
+    EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &socket);
     return 1;
 }
 
 void cli_pg_literal(const CliPgTextCfg *args)
 {
     mmgr_line_ch(args->out, '\'');
-    EMBED_CALL(cli_text_set_table.append_double, CliTextSetCfg, .out = args->out, .text = args->text, .set = "'");
+    EMBED_CALL(text_set_table.append_double, TextSetCfg, .out = args->out, .text = args->text, .set = "'");
     mmgr_line_ch(args->out, '\'');
 }

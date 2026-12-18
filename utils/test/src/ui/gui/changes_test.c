@@ -13,23 +13,23 @@
 #include "../cli/cli_check.h"
 
 // the row `at` of the part's own rows: its label, command and args in `text`, with room for
-// CLI_LABEL_MAX_LEN, CLI_LABEL_MAX_LEN and CLI_PATH_MAX_LEN, and the three pointers into it. 1, or 0 past the rows
-static int own_row(unsigned int at, CliItem *item, char *text)
+// LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN, and the three pointers into it. 1, or 0 past the rows
+static int own_row(unsigned int at, CommandLineItem *item, char *text)
 {
-    if (!cli_menus_own_read(&(CliMenusCfg){.at = at, .item = item}))
+    if (!menus_own_read(&(MenusCfg){.at = at, .item = item}))
     {
         return 0;
     }
     char *const label = text;
-    char *const command = text + CLI_LABEL_MAX_LEN;
-    char *const args = command + CLI_LABEL_MAX_LEN;
-    VerbaLinea label_line = {label, CLI_LABEL_MAX_LEN, 0ULL};
+    char *const command = text + LABEL_MAX_LEN;
+    char *const args = command + LABEL_MAX_LEN;
+    VerbaLinea label_line = {label, LABEL_MAX_LEN, 0ULL};
     mmgr_line_put(&label_line, (item->label != NULL) ? item->label : "");
     (void)mmgr_line_finish(&label_line);
-    VerbaLinea command_line = {command, CLI_LABEL_MAX_LEN, 0ULL};
+    VerbaLinea command_line = {command, LABEL_MAX_LEN, 0ULL};
     mmgr_line_put(&command_line, (item->command != NULL) ? item->command : "");
     (void)mmgr_line_finish(&command_line);
-    VerbaLinea args_line = {args, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea args_line = {args, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&args_line, (item->args != NULL) ? item->args : "");
     (void)mmgr_line_finish(&args_line);
     item->label = label;
@@ -37,7 +37,7 @@ static int own_row(unsigned int at, CliItem *item, char *text)
     item->args = args;
     return 1;
 }
-#define OWN_ROW_TEXT (2u * CLI_LABEL_MAX_LEN + CLI_PATH_MAX_LEN)
+#define OWN_ROW_TEXT (2u * LABEL_MAX_LEN + PATH_MAX_LEN)
 
 // the row whose name is `name`, into `row`: 1, or 0 where none is
 static int row_with_name(const char *name, CliChangedRow *row)
@@ -46,7 +46,7 @@ static int row_with_name(const char *name, CliChangedRow *row)
     {
         if ((row->type == CLI_CHANGES_ROW_FILE) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = name, .cap = CLI_POOL_BYTES, .other = row->name, .other_cap = CLI_POOL_BYTES}))
+                .src = name, .cap = POOL_BYTES, .other = row->name, .other_cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -62,7 +62,7 @@ static unsigned int row_of(const char *name)
          EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = at, .row = &each) &&
          ((each.type != CLI_CHANGES_ROW_FILE) ||
           !cellul.eq(&(CatenaFinitaCfg){
-              .src = each.name, .cap = CLI_POOL_BYTES, .other = name, .other_cap = CLI_POOL_BYTES}));)
+              .src = each.name, .cap = POOL_BYTES, .other = name, .other_cap = POOL_BYTES}));)
     {
         at += 1u;
     }
@@ -74,7 +74,7 @@ static int line_row_is(unsigned int at, int gone, const char *text)
 {
     CliChangedRow row;
     if (!EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = at, .row = &row) || (row.type != CLI_CHANGES_ROW_LINE) ||
-        (row.gone != gone) || (row.count != cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})))
+        (row.gone != gone) || (row.count != cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})))
     {
         return 0;
     }
@@ -101,7 +101,7 @@ static void head_read(const char *root, const char *relative, char *text, unsign
 static int git_ran(const char *root, const char *const *request, unsigned int count, const char *why_not)
 {
     char out_text[4096];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int ran = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root,
@@ -113,7 +113,7 @@ static int git_ran(const char *root, const char *const *request, unsigned int co
 // the subject of the last commit of the repository at `root` into `subject`, sized for 256 bytes
 static void last_subject(const char *root, char *subject)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea out = {subject, 256ULL, 0ULL};
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const char *const log[3] = {"log", "-1", "--format=%s"};
@@ -130,10 +130,10 @@ static void last_subject(const char *root, char *subject)
 // the file `relative` of the tree at `root` written with `text`
 static void file_written(const char *root, const char *relative, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = path);
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
-                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})),
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})),
               relative);
 }
 
@@ -141,33 +141,33 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
 
-    static char s_root[CLI_PATH_MAX_LEN];
+    static char s_root[PATH_MAX_LEN];
     cli_check_folder("changes_tree", s_root);
     char out_text[1024];
     VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
     cli_check(EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = s_root, .out = &out, .err_msg = &why),
               "a repository is in the check's folder");
     file_written(s_root, "fresh.txt", "one\n");
-    char sub[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "sub", .joined = sub);
+    char sub[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "sub", .joined = sub);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = sub);
     file_written(s_root, "sub/deep.txt", "two\n");
 
@@ -184,18 +184,18 @@ int program_main(int word_count, char **words)
               "the file at the top is not yet tracked and is in no folder");
     cli_check(row_with_name("deep.txt", &deep) && (deep.state == 'U') && (deep.folder_length == 3ULL) &&
                   cellul.starts(
-                      &(CatenaFinitaCfg){.src = deep.path, .cap = CLI_PATH_MAX_LEN, .other = "sub", .other_cap = 4u}),
+                      &(CatenaFinitaCfg){.src = deep.path, .cap = PATH_MAX_LEN, .other = "sub", .other_cap = 4u}),
               "the deeper file carries its folder");
     cli_check(!EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = 2u, .row = &fresh), "no row is past the last");
 
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    const GuiRect first =
+    const Rect first =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
-    const GuiRect second =
+    const Rect second =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
     cli_check(EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .glyphs = &glyphs,
                          .x = first.x + 20, .y = first.y + 3) &&
@@ -203,8 +203,8 @@ int program_main(int word_count, char **words)
               "the pointer on the first row marks it");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Commit", .tree = "");
-    const GuiColor on_first = raster.pixels[((unsigned int)(first.y + 2) * raster.width) + (unsigned int)first.x + 2u];
-    const GuiColor on_second =
+    const Color on_first = raster.pixels[((unsigned int)(first.y + 2) * raster.width) + (unsigned int)first.x + 2u];
+    const Color on_second =
         raster.pixels[((unsigned int)(second.y + 2) * raster.width) + (unsigned int)second.x + 2u];
     cli_check(on_first != on_second, "the row pointed is drawn on a ground of its own");
     unsigned int hit_row = 0u;
@@ -220,7 +220,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = 1u, .row = &pressed) &&
                   EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .open_out = &open) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = open.path, .cap = CLI_POOL_BYTES, .other = pressed.path, .other_cap = CLI_POOL_BYTES}) &&
+                      .src = open.path, .cap = POOL_BYTES, .other = pressed.path, .other_cap = POOL_BYTES}) &&
                   !open.placed,
               "a row pressed opens its file where the path's own place puts it");
     cli_check(!EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table, .pane = &pane, .frame = &frame, .rows = 2),
@@ -245,24 +245,24 @@ int program_main(int word_count, char **words)
                                    .path = "src/a.c", .name = "a.c", .name_length = 3ULL, .folder_length = 3ULL,
                                    .state = 'M', .color = palette->text, .clip = first);
     cli_check(after > (float)first.x, "a changed file drawn in a row runs past where it starts");
-    CliItem own_first;
-    CliItem own_second;
-    CliItem own_third;
+    CommandLineItem own_first;
+    CommandLineItem own_second;
+    CommandLineItem own_third;
     char own_first_text[OWN_ROW_TEXT];
     char own_second_text[OWN_ROW_TEXT];
     char own_third_text[OWN_ROW_TEXT];
     cli_check(
         EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 1u, .root = s_root) &&
-            (cli_menus_own_count() == 3u) && own_row(0u, &own_first, own_first_text) &&
+            (menus_own_count() == 3u) && own_row(0u, &own_first, own_first_text) &&
             own_row(1u, &own_second, own_second_text) && own_row(2u, &own_third, own_third_text) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = own_first.label, .cap = CLI_POOL_BYTES, .other = "Open File", .other_cap = 10u}) &&
+                .src = own_first.label, .cap = POOL_BYTES, .other = "Open File", .other_cap = 10u}) &&
             (own_first.needs[0] == '\0') &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = own_first.args, .cap = CLI_POOL_BYTES, .other = pressed.path, .other_cap = CLI_POOL_BYTES}) &&
+                .src = own_first.args, .cap = POOL_BYTES, .other = pressed.path, .other_cap = POOL_BYTES}) &&
             own_second.line &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = own_third.command, .cap = CLI_POOL_BYTES, .other = "file-copy-path", .other_cap = 15u}),
+                .src = own_third.command, .cap = POOL_BYTES, .other = "file-copy-path", .other_cap = 15u}),
         "a changed file's menu opens it and copies its path");
     cli_check(!EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 2u, .root = s_root),
               "no menu is past the last row");
@@ -284,22 +284,22 @@ int program_main(int word_count, char **words)
         !EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_root) &&
             (EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal) != 0ULL) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = refusal, .cap = CLI_POOL_BYTES, .other = "The commit message is empty.", .other_cap = 29u}),
+                .src = refusal, .cap = POOL_BYTES, .other = "The commit message is empty.", .other_cap = 29u}),
         "a commit with no message is refused with why");
     EMBED_CALL(cli_changes.type, CliGitChangesCfg, .text = "first", .size = 5ULL);
     char message[CLI_CHANGES_MESSAGE_MAX];
     length = EMBED_CALL(cli_changes.message, CliGitChangesCfg, .text_out = message);
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = message, .cap = CLI_POOL_BYTES, .other = "first", .other_cap = 6u}) &&
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = message, .cap = POOL_BYTES, .other = "first", .other_cap = 6u}) &&
                   (length == 5ULL),
               "the text typed is the message");
     unsigned int deep_row = 0u;
     for (CliChangedRow each;
          EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = deep_row, .row = &each) &&
-         !cellul.eq(&(CatenaFinitaCfg){.src = each.name, .cap = CLI_POOL_BYTES, .other = "deep.txt", .other_cap = 9u});)
+         !cellul.eq(&(CatenaFinitaCfg){.src = each.name, .cap = POOL_BYTES, .other = "deep.txt", .other_cap = 9u});)
     {
         deep_row += 1u;
     }
-    const GuiRect deep_rect =
+    const Rect deep_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = deep_row);
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane,
                           .row = deep_row, .x = deep_rect.x + 10, .open_out = &open) &&
@@ -327,7 +327,7 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .ahead = &ahead, .behind = &behind) && (ahead == 0u) &&
                   (behind == 0u),
               "the branch follows no remote before one is set");
-    static char s_remote[CLI_PATH_MAX_LEN];
+    static char s_remote[PATH_MAX_LEN];
     cli_check_folder("changes_remote", s_remote);
     const char *const bare[2] = {"init", "--bare"};
     const char *const origin[4] = {"remote", "add", "origin", s_remote};
@@ -361,7 +361,7 @@ int program_main(int word_count, char **words)
     last_subject(s_remote, subject);
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = subject, .cap = 256u, .other = "third", .other_cap = 6u}),
               "the remote's last commit is the one committed and pushed");
-    static char s_other[CLI_PATH_MAX_LEN];
+    static char s_other[PATH_MAX_LEN];
     cli_check_folder("changes_other", s_other);
     const char *const cloned[4] = {"clone", "-q", s_remote, "."};
     const char *const added[7] = {"-c", "user.name=Check", "-c", "user.email=check@orior.test", "add", "-A", "."};
@@ -415,7 +415,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_root, .now_ms = 31000ULL),
               "the roll back of a file the last commit does not contain goes through");
     const unsigned long long refused = EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);
-    cli_check((cellul.len(&(CatenaFinitaCfg){.src = refusal, .cap = CLI_POOL_BYTES}) == refused) && (refused != 0ULL),
+    cli_check((cellul.len(&(CatenaFinitaCfg){.src = refusal, .cap = POOL_BYTES}) == refused) && (refused != 0ULL),
               "the file the last commit does not contain is refused with why");
 
     // a file's changes opened under its row: a line changed and a line put in are one change of three lines; the line
@@ -470,15 +470,15 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = 1u, .row = &hunk) && (hunk.from == 1u) &&
                   (hunk.to == 2u) && line_row_is(2u, 0, "put in"),
               "the change left is the line put in");
-    const GuiRect hunk_rect =
+    const Rect hunk_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
     cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u,
                          .x = hunk_rect.x + hunk_rect.width - 20, .open_out = &open) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = open.path, .cap = CLI_POOL_BYTES, .other = "fresh.txt", .other_cap = 10u}) &&
+                      .src = open.path, .cap = POOL_BYTES, .other = "fresh.txt", .other_cap = 10u}) &&
                   open.placed && (open.place.line == 1ULL),
               "a change's row pressed opens the file at the change's first line");
-    const GuiRect fresh_rect =
+    const Rect fresh_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u,
                           .root = s_root,
@@ -541,7 +541,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

@@ -541,7 +541,7 @@ unsigned int latex_rows(unsigned int from, unsigned int to, unsigned int (*range
     int environments = 0;
     while ((at < to) && (count + 1u < capacity))
     {
-        at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
                                       .size = to, .set = cells ? "{}\\&" : "{}\\");
         if (at >= to)
         {
@@ -710,14 +710,14 @@ static unsigned int math_text(const MathCtx *args)
             const unsigned int space = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
             s_nodes[space].value = 6000;
             EMBED_CALL(math_append, MathCtx, .list = list, .node = space);
-            at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                           .at = at, .size = args->to, .set = " \n\t~\x1f");
             continue;
         }
         if (byte == '$')
         {
             const unsigned int close =
-                (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+                (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                          .at = at + 1u, .size = args->to, .set = "$");
             EMBED_CALL(math_append, MathCtx, .list = list,
                        .node = math_list(&(MathCtx){
@@ -913,7 +913,7 @@ static unsigned int math_environment(const MathCtx *args)
             unsigned int walk = spec + 1u;
             while ((walk < spec_end) && (column < MATH_COLUMNS))
             {
-                walk = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+                walk = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                                 .at = walk, .size = spec_end, .set = "lcr");
                 if (walk < spec_end)
                 {
@@ -1110,7 +1110,7 @@ static unsigned int math_command_read(const MathCtx *args)
             // a length is a number, then a unit of two letters or a named length
             const unsigned int start = latex_blank_end(at, args->to);
             const unsigned int digits =
-                (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+                (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                          .at = start, .size = args->to, .set = "+-0123456789.,");
             const unsigned int unit = latex_blank_end(digits, args->to);
             const unsigned int unit_end = ((unit < args->to) && (text[unit] == '\\'))
@@ -1170,7 +1170,7 @@ static unsigned int math_command_read(const MathCtx *args)
         if (groups[3][0] < groups[3][1])
         {
             unsigned long long end = groups[3][0];
-            const unsigned long long style = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text,
+            const unsigned long long style = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
                                                         .at = groups[3][0], .size = groups[3][1], .end = &end);
             s_nodes[node].flags |= MATH_FORCED;
             // a style is one of four
@@ -1209,7 +1209,7 @@ static unsigned int math_command_read(const MathCtx *args)
         // the walk ends at the end of the text, or where the depth comes to 0
         while ((walk < args->to) && (depth != 0u))
         {
-            walk = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+            walk = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                             .at = walk, .size = args->to, .set = "\\");
             if (walk >= args->to)
             {
@@ -1371,7 +1371,7 @@ static unsigned int math_command_read(const MathCtx *args)
             at = (range[1] < args->to) ? range[1] + 1u : args->to;
         }
         unsigned long long end = range[0];
-        const unsigned long long whole = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text,
+        const unsigned long long whole = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
                                                     .at = range[0], .size = range[1], .end = &end);
         // a space's measure is a few ems, in eighteenths
         const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
@@ -1570,7 +1570,7 @@ static unsigned int math_list(const MathCtx *args)
     unsigned int at = args->from;
     while (at < args->to)
     {
-        at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
                                       .size = args->to, .set = " \t\n\x1f");
         if (at >= args->to)
         {
@@ -1600,7 +1600,7 @@ static unsigned int math_list(const MathCtx *args)
         }
         else if (byte == '\'')
         {
-            const unsigned int run = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+            const unsigned int run = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                               .text = text, .at = at, .size = args->to, .set = "'");
             unsigned int target = s_nodes[list].last;
             if (target == LATEX_NONE)

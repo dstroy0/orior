@@ -17,7 +17,7 @@
 
 static char s_out[1u << 16u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_error[1024];
 
@@ -113,17 +113,17 @@ static char git_history_s_error[1024];
 
 static int s_graph_created;
 
-static char s_first_id[CLI_NAME_MAX_LEN];
+static char s_first_id[NAME_MAX_LEN];
 
-static char s_second_id[CLI_NAME_MAX_LEN];
+static char s_second_id[NAME_MAX_LEN];
 
-static char s_graph_root[CLI_PATH_MAX_LEN];
+static char s_graph_root[PATH_MAX_LEN];
 
 static int s_repos_created;
 
-static char s_repos_root[CLI_PATH_MAX_LEN];
+static char s_repos_root[PATH_MAX_LEN];
 
-static char s_repos_inner[CLI_PATH_MAX_LEN];
+static char s_repos_inner[PATH_MAX_LEN];
 
 static int s_repos_committed;
 
@@ -216,7 +216,7 @@ static int changed_contains(const char *path, char state)
         if (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
                                                            .text_read = &s_changed.text, .at = s_changed.item[at].path),
                                          .other = path,
-                                         .cap = CLI_POOL_BYTES}) &&
+                                         .cap = POOL_BYTES}) &&
             (s_changed.item[at].state == state))
         {
             return 1;
@@ -229,7 +229,7 @@ static int changed_contains(const char *path, char state)
 static void repositories_created(void)
 {
     static const char *const s_paths[2] = {"a.txt", "libs/inner/b.txt"};
-    char libs[CLI_PATH_MAX_LEN];
+    char libs[PATH_MAX_LEN];
     char out[1024];
     VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
     VerbaLinea line = {out, sizeof(out), 0ULL};
@@ -240,12 +240,12 @@ static void repositories_created(void)
     s_repos_created = 1;
     cli_unity_folder("git_repos", s_repos_root);
     repository_started(s_repos_root, "main", "t", "a.txt", "one\n");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repos_root, .relative = "libs", .joined = libs);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repos_root, .relative = "libs", .joined = libs);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = libs);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repos_root, .relative = "libs/inner",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repos_root, .relative = "libs/inner",
                .joined = s_repos_inner);
     repository_started(s_repos_inner, "trunk", "t", "b.txt", "two\n");
-    g_platform_guard->buf_release(s_repos.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_repos.text.bytes, g_git_owner);
     s_repos.text.bytes = NULL;
     s_repos.text.used = 0ULL;
     s_repos.text.capacity = 0ULL;
@@ -253,7 +253,7 @@ static void repositories_created(void)
                .found_repositories_pointer = &s_repos);
     cli_unity_file(s_repos_root, "a.txt", "one more\n");
     cli_unity_file(s_repos_inner, "b.txt", "two more\n");
-    g_platform_guard->buf_release(s_changed.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_changed.text.bytes, g_git_owner);
     s_changed.text.bytes = NULL;
     s_changed.text.used = 0ULL;
     s_changed.text.capacity = 0ULL;
@@ -268,7 +268,7 @@ static void repositories_created(void)
     text_stored(s_repos_outer_subject, sizeof(s_repos_outer_subject), git_history_s_out);
     (void)git_history_git_run_result(s_repos_inner, "log", "-1", "--format=%s", NULL);
     text_stored(s_repos_inner_subject, sizeof(s_repos_inner_subject), git_history_s_out);
-    g_platform_guard->buf_release(s_changed.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_changed.text.bytes, g_git_owner);
     s_changed.text.bytes = NULL;
     s_changed.text.used = 0ULL;
     s_changed.text.capacity = 0ULL;
@@ -290,7 +290,7 @@ void test_the_first_commit_lists_the_files_it_added(void)
 {
     VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
     graph_created();
-    g_platform_guard->buf_release(s_touched.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_touched.text.bytes, g_git_owner);
     s_touched.text.bytes = NULL;
     s_touched.text.used = 0ULL;
     s_touched.text.capacity = 0ULL;
@@ -303,7 +303,7 @@ void test_an_id_that_is_not_hex_is_refused(void)
 {
     VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
     graph_created();
-    g_platform_guard->buf_release(s_touched.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_touched.text.bytes, g_git_owner);
     s_touched.text.bytes = NULL;
     s_touched.text.used = 0ULL;
     s_touched.text.capacity = 0ULL;
@@ -327,7 +327,7 @@ void test_the_commits_that_touched_a_file_and_its_text_at_the_first_are_read(voi
     VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
     VerbaLinea line = {out, sizeof(out), 0ULL};
     repositories_created();
-    g_platform_guard->buf_release(s_commits.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_commits.text.bytes, g_git_owner);
     s_commits.text.bytes = NULL;
     s_commits.text.used = 0ULL;
     s_commits.text.capacity = 0ULL;
@@ -356,7 +356,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

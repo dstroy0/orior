@@ -10,15 +10,15 @@
 // no bytes, and a path with no file does not map
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 
 static unsigned char s_bytes[(1u << 20u) + 4099u];
 
 // a file of `length` patterned bytes written and mapped: the mapping holds exactly those bytes
 static void assert_maps_as_written(unsigned long long length)
 {
-    char full[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "bytes.txt", .joined = full);
+    char full[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "bytes.txt", .joined = full);
     for (unsigned long long at = 0ULL; at < length; at += 1ULL)
     {
         // the remainder of a division by 251 is a byte
@@ -56,8 +56,8 @@ void test_a_file_end_a_mebibyte_maps_as_written(void)
 
 void test_an_empty_file_maps_to_no_bytes(void)
 {
-    char full[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "empty.txt", .joined = full);
+    char full[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "empty.txt", .joined = full);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = full,
                                 .bytes = "", .size = 0ULL));
     unsigned long long size = 1ULL;
@@ -69,8 +69,8 @@ void test_an_empty_file_maps_to_no_bytes(void)
 
 void test_a_missing_file_does_not_map(void)
 {
-    char full[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "absent.txt", .joined = full);
+    char full[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "absent.txt", .joined = full);
     unsigned long long size = 0ULL;
     TEST_ASSERT_NULL(platform_file_mapped(full, &size));
 }

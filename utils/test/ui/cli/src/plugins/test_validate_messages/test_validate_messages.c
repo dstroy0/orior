@@ -23,7 +23,7 @@ static const unsigned long long s_limit_values[1] = {800000ULL};
 
 static CliProverMessages s_messages;
 
-static char s_lean[CLI_NAME_MAX_LEN];
+static char s_lean[NAME_MAX_LEN];
 
 // the work state of the validation that setUp takes and tearDown gives back
 static CliValidateWorkState *s_work;
@@ -79,14 +79,14 @@ void setUp(void)
 void tearDown(void)
 {
     g_platform_guard->buf_release(s_work->json.node, mmgr_owner_of_buf(platform_pool_series(), s_work->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_work->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(s_work->manifest.node,
                                   mmgr_owner_of_buf(platform_pool_series(), s_work->manifest.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_work->manifest),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->manifest),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->buf_release(s_work->output, g_cli_plugins_owner);
-    g_platform_guard->buf_release(s_work, g_cli_plugins_owner);
+    g_platform_guard->buf_release(s_work->output, g_plugins_owner);
+    g_platform_guard->buf_release(s_work, g_plugins_owner);
     s_work = NULL;
 }
 
@@ -189,7 +189,7 @@ void test_the_copy_raises_the_files_limits_and_queries_each_theorems_axioms(void
         .size = sizeof(s_text) - 1u, .names = s_limit_names, .values = s_limit_values, .count = 1u, .changed = &line);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(sizeof(s_tail) - 1u, size);
     TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){
-        .src = s_work->copy, .other = "set_option maxHeartbeats 800000 in\n", .cap = CLI_POOL_BYTES}));
+        .src = s_work->copy, .other = "set_option maxHeartbeats 800000 in\n", .cap = POOL_BYTES}));
     TEST_ASSERT_EQUAL_MEMORY(s_tail, s_work->copy + size - (sizeof(s_tail) - 1u), sizeof(s_tail) - 1u);
 }
 

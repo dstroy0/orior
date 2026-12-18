@@ -20,7 +20,7 @@ int window_skeleton_set(const GuiWindowCtx *args)
     }
     if (!EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = args->key))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = cli_message("window-notice.cannot-open-file"), .failed = 1});
+        notice_post(&(NoticesCfg){.text = command_line_message("window-notice.cannot-open-file"), .failed = 1});
         return 0;
     }
     return 1;
@@ -36,9 +36,9 @@ void window_skeleton_closed(const GuiWindowCtx *args)
     CliSkeletonEditorShown shown;
     EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
     if ((g_window_work.open == &gui_skeletonview_table) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = shown.key, .other = args->key, .cap = CLI_NAME_MAX_LEN}))
+        cellul.eq(&(CatenaFinitaCfg){.src = shown.key, .other = args->key, .cap = NAME_MAX_LEN}))
     {
-        EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &g_window_work, .frame = &args->window->frame);
+        EMBED_CALL(window_work.close, WorkCfg, .work = &g_window_work, .frame = &args->window->frame);
     }
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = args->key);
 }
@@ -48,7 +48,7 @@ void window_skeleton_closed(const GuiWindowCtx *args)
 // new tab on display sets the editor to its file once
 void window_skeleton_follow(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     const int skeleton = (key != NULL) && EMBED_CALL(cli_skeleton_editor.is_open, CliSkeletonEditorCfg, .key = key);
     const int shown = g_window_work.open == &gui_skeletonview_table;
@@ -56,27 +56,27 @@ void window_skeleton_follow(const GuiWindowCtx *args)
     {
         if (shown)
         {
-            EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame);
+            EMBED_CALL(window_work.close, WorkCfg, .work = &g_window_work, .frame = &window->frame);
             window->pending = 1;
         }
         return;
     }
     CliSkeletonEditorShown on;
     EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &on);
-    char path[CLI_PATH_MAX_LEN];
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = on.key, .other = key, .cap = CLI_NAME_MAX_LEN}) &&
-        cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)cli_view_displayed(), .path_out = path}))
+    char path[PATH_MAX_LEN];
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = on.key, .other = key, .cap = NAME_MAX_LEN}) &&
+        view_path_at(&(ViewAtCfg){.at = (unsigned int)editor_view_displayed(), .path_out = path}))
     {
-        EMBED_CALL(cli_skeleton_editor.shown, CliSkeletonEditorCfg, .key = key, .root = cli_command_line_root(),
+        EMBED_CALL(cli_skeleton_editor.shown, CliSkeletonEditorCfg, .key = key, .root = command_line_root(),
                    .path = path);
     }
-    if (EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key, .now_ms = cli_clock_milliseconds()))
+    if (EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key, .now_ms = clock_milliseconds()))
     {
         window->pending = 1;
     }
     if (!shown && (g_window_work.open == NULL))
     {
-        EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &g_window_work, .table = &gui_skeletonview_table,
+        EMBED_CALL(window_work.open, WorkCfg, .work = &g_window_work, .table = &gui_skeletonview_table,
                    .frame = &window->frame);
         window->pending = 1;
     }

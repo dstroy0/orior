@@ -14,9 +14,9 @@ static char s_read[1u << 16u];
 
 static KsgSeal s_seal;
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
-static char s_gsm[CLI_PATH_MAX_LEN];
+static char s_gsm[PATH_MAX_LEN];
 
 static const char s_first[] = "1,1->2\n3,5->8\n";
 
@@ -51,7 +51,7 @@ static void assert_file(const char *path, const char *text)
 // whether the seal beside `path` ends with the root of `text`
 static int seal_holds_root_of(const char *path, const char *text)
 {
-    char sealed[CLI_PATH_MAX_LEN];
+    char sealed[PATH_MAX_LEN];
     VerbaLinea line = {sealed, sizeof(sealed), 0ULL};
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, KSG_SUFFIX);
@@ -69,9 +69,9 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("file_writing", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "rel.gsm", .joined = s_gsm);
-    const CliFilePiece first[2] = {{"1,1->2\n", 7ULL}, {"3,5->8\n", 7ULL}};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = s_gsm,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "rel.gsm", .joined = s_gsm);
+    const FilePiece first[2] = {{"1,1->2\n", 7ULL}, {"3,5->8\n", 7ULL}};
+    TEST_ASSERT_TRUE(EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = s_gsm,
                                 .pieces = first, .count = 2u));
 }
 
@@ -81,21 +81,21 @@ void tearDown(void)
 
 void test_a_markdown_file_is_written_with_no_seal(void)
 {
-    char md[CLI_PATH_MAX_LEN];
-    char seal[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "notes.md", .joined = md);
-    const CliFilePiece notes[1] = {{"# notes\n", 8ULL}};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = md, .pieces = notes,
+    char md[PATH_MAX_LEN];
+    char seal[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "notes.md", .joined = md);
+    const FilePiece notes[1] = {{"# notes\n", 8ULL}};
+    TEST_ASSERT_TRUE(EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = md, .pieces = notes,
                                 .count = 1u));
     assert_file(md, "# notes\n");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "notes.md" KSG_SUFFIX, .joined = seal);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "notes.md" KSG_SUFFIX, .joined = seal);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = seal));
 }
 
 void test_writing_again_replaces_the_bytes_and_the_root(void)
 {
-    const CliFilePiece second[1] = {{s_second, sizeof(s_second) - 1u}};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = s_gsm,
+    const FilePiece second[1] = {{s_second, sizeof(s_second) - 1u}};
+    TEST_ASSERT_TRUE(EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = s_gsm,
                                 .pieces = second, .count = 1u));
     assert_file(s_gsm, s_second);
     TEST_ASSERT_TRUE(seal_holds_root_of(s_gsm, s_second));

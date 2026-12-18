@@ -10,7 +10,7 @@
 typedef struct CliBuildsCtx CliBuildsCtx;
 
 // the program that runs the Gradle build in `folder`, its wrapper where one is there and `gradle` where none does,
-// into `out`, sized for CLI_PATH_MAX_LEN (gradle.c)
+// into `out`, sized for PATH_MAX_LEN (gradle.c)
 void cli_gradle_program(const CliBuildsCtx *args);
 
 struct CliBuildsCtx

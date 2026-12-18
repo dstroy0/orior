@@ -9,7 +9,7 @@
 // CLI_MAVEN_POM_TEXT as a parent, and leaves out properties past what the model contains
 #include "../../../../includes/pool/pool.h"
 #include "maven_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/text/text.h"
 
@@ -52,11 +52,11 @@ EMBED_INLINE CliMavenMapped model_map(const MavenModelCtx *args)
 {
     const char *path = args->path;
     CliMavenMapped mapped = {NULL, 0ULL};
-    mapped.bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path, .size_pointer = &mapped.size,
-                              .owner = g_cli_maven_model_owner);
+    mapped.bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path, .size_pointer = &mapped.size,
+                              .owner = g_maven_model_owner);
     if ((mapped.bytes != NULL) && (mapped.size > CLI_MAVEN_POM_TEXT))
     {
-        g_platform_guard->buf_release((void *)(embed_word)mapped.bytes, g_cli_maven_model_owner);
+        g_platform_guard->buf_release((void *)(embed_word)mapped.bytes, g_maven_model_owner);
         mapped.bytes = NULL;
     }
     return mapped;
@@ -64,7 +64,7 @@ EMBED_INLINE CliMavenMapped model_map(const MavenModelCtx *args)
 
 EMBED_INLINE void model_unmapped(const MavenModelCtx *args)
 {
-    g_platform_guard->buf_release((void *)(embed_word)args->mapped.bytes, g_cli_maven_model_owner);
+    g_platform_guard->buf_release((void *)(embed_word)args->mapped.bytes, g_maven_model_owner);
 }
 
 const char *cli_maven_property(const CliMavenSizeCtx *args)
@@ -130,7 +130,7 @@ EMBED_INLINE void model_set(const MavenModelCtx *args)
 void cli_maven_resolve(const CliMavenSizeOutCtx *args)
 {
     // the two turns of the value, a cell of this call. Where the cells cannot meet it, the value goes out as it is
-    char (*const turn)[1u << 16u] = g_platform_guard->temporary_buf_alloc(2u * sizeof(*turn), g_cli_maven_model_owner);
+    char (*const turn)[1u << 16u] = g_platform_guard->temporary_buf_alloc(2u * sizeof(*turn), g_maven_model_owner);
     if (turn == NULL)
     {
         mmgr_line_put_n(args->out, args->value, args->size);
@@ -145,9 +145,9 @@ void cli_maven_resolve(const CliMavenSizeOutCtx *args)
     {
         unsigned long long start = 0ULL;
         unsigned long long length = 0ULL;
-        if (!EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = turn[turn_at], .length_value = line.at,
+        if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = turn[turn_at], .length_value = line.at,
                         .required = "${", .size = 2u, .at_pointer = &start) ||
-            !EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = turn[turn_at] + start,
+            !EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = turn[turn_at] + start,
                         .length_value = line.at - start, .required = "}", .size = 1u, .at_pointer = &length))
         {
             going = 0;
@@ -172,7 +172,7 @@ void cli_maven_resolve(const CliMavenSizeOutCtx *args)
         round += 1u;
     }
     mmgr_line_put_n(args->out, turn[turn_at], line.at);
-    g_platform_guard->buf_release(turn, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(turn, g_maven_model_owner);
 }
 
 int cli_maven_free(const CliMavenSizeNameCtx *args)
@@ -181,7 +181,7 @@ int cli_maven_free(const CliMavenSizeNameCtx *args)
     const unsigned long long first = (dot != NULL) ? (unsigned long long)(dot - args->name) : args->size;
     for (unsigned int at = 0u; at < 16u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_input_heads[at], .cap = CLI_POOL_BYTES}) == first) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_input_heads[at], .cap = POOL_BYTES}) == first) &&
             (memor.cmp(&(MemoriaCfg){
                  .src = g_cli_maven_input_heads[at], .other = args->name, .bytes = (embed_word)first}) == 0))
         {
@@ -195,21 +195,21 @@ int cli_maven_free(const CliMavenSizeNameCtx *args)
 EMBED_INLINE int model_home(const MavenModelCtx *args)
 {
     return EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "USERPROFILE",
-                      .value_out = args->out, .capacity = CLI_PATH_MAX_LEN) ||
+                      .value_out = args->out, .capacity = PATH_MAX_LEN) ||
            EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME",
-                      .value_out = args->out, .capacity = CLI_PATH_MAX_LEN);
+                      .value_out = args->out, .capacity = PATH_MAX_LEN);
 }
 
 int cli_maven_user_settings(const CliMavenOutCtx *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char m2[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char m2[PATH_MAX_LEN];
     if (!EMBED_CALL(model_home, MavenModelCtx, .out = home))
     {
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = home, .relative = ".m2", .joined = m2);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = m2, .relative = "settings.xml",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = ".m2", .joined = m2);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = m2, .relative = "settings.xml",
                .joined = args->out_capacity);
     return 1;
 }
@@ -218,7 +218,7 @@ int cli_maven_local_repository(const CliMavenOutCtx *args)
 {
     // the settings mapped and read into a tree. The code treats settings larger than CLI_MAVEN_POM_TEXT as settings
     // that are not there
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if (EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = path))
     {
         const CliMavenMapped mapped = EMBED_CALL(model_map, MavenModelCtx, .path = path);
@@ -229,14 +229,14 @@ int cli_maven_local_repository(const CliMavenOutCtx *args)
             // the code reads the file's bytes as its text
             EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = (const char *)mapped.bytes,
                        .size = mapped.size, .xml_out = &settings);
-            VerbaLinea named = {args->out_capacity, CLI_PATH_MAX_LEN, 0ULL};
+            VerbaLinea named = {args->out_capacity, PATH_MAX_LEN, 0ULL};
             const unsigned int root =
                 EMBED_CALL(cli_maven_xml_project_internal.xml_root, CliMavenXmlProjectCtx, .xml = &settings);
             named_one = (root != CLI_XML_NONE) &&
                         EMBED_CALL(cli_maven_xml_out_internal.xml_text_get, CliMavenXmlOutCtx, .xml = &settings,
                                    .of = root, .name = "localRepository", .out = &named) &&
                         (named.at > 0u) && (mmgr_line_finish(&named) > 0u);
-            g_platform_guard->buf_release(settings.element, g_cli_xml_owner);
+            g_platform_guard->buf_release(settings.element, g_xml_owner);
             settings = (CliXml){settings.text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
         }
         EMBED_CALL(model_unmapped, MavenModelCtx, .mapped = mapped);
@@ -245,14 +245,14 @@ int cli_maven_local_repository(const CliMavenOutCtx *args)
             return 1;
         }
     }
-    char home[CLI_PATH_MAX_LEN];
-    char m2[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char m2[PATH_MAX_LEN];
     if (!EMBED_CALL(model_home, MavenModelCtx, .out = home))
     {
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = home, .relative = ".m2", .joined = m2);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = m2, .relative = "repository", .joined = args->out_capacity);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = ".m2", .joined = m2);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = m2, .relative = "repository", .joined = args->out_capacity);
     return 1;
 }
 
@@ -278,12 +278,12 @@ EMBED_INLINE int model_parent_pom(const MavenModelCtx *args)
     const char *path = args->path;
     const CliXml *xml = args->xml;
     CliMavenMapped *mapped = args->mapped_pointer;
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
     {
         return 0;
     }
-    char relative[CLI_PATH_MAX_LEN];
+    char relative[PATH_MAX_LEN];
     unsigned long long relative_size = 0ULL;
     if (EMBED_CALL(cli_maven_xml_out_internal.xml_child, CliMavenXmlOutCtx, .xml = xml, .of = args->parent,
                    .name = "relativePath") == CLI_XML_NONE)
@@ -299,12 +299,12 @@ EMBED_INLINE int model_parent_pom(const MavenModelCtx *args)
     relative[relative_size] = '\0';
     if (relative_size > 0u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = relative, .joined = args->place);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = relative, .joined = args->place);
         if (EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->place))
         {
-            char folder_position[CLI_PATH_MAX_LEN];
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder_position, .src = args->place, .cap = CLI_PATH_MAX_LEN});
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder_position, .relative = "pom.xml",
+            char folder_position[PATH_MAX_LEN];
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder_position, .src = args->place, .cap = PATH_MAX_LEN});
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder_position, .relative = "pom.xml",
                        .joined = args->place);
         }
         *mapped = EMBED_CALL(model_map, MavenModelCtx, .path = args->place);
@@ -319,7 +319,7 @@ EMBED_INLINE int model_parent_pom(const MavenModelCtx *args)
     unsigned long long group_size = 0ULL;
     unsigned long long artifact_size = 0ULL;
     unsigned long long version_size = 0ULL;
-    char repository[CLI_PATH_MAX_LEN];
+    char repository[PATH_MAX_LEN];
     if (!EMBED_CALL(model_text_get, MavenModelCtx, .xml = xml, .of = args->parent, .name = "groupId", .capacity = group,
                     .size = sizeof(group), .length = &group_size) ||
         !EMBED_CALL(model_text_get, MavenModelCtx, .xml = xml, .of = args->parent, .name = "artifactId",
@@ -330,7 +330,7 @@ EMBED_INLINE int model_parent_pom(const MavenModelCtx *args)
     {
         return 0;
     }
-    VerbaLinea line = {args->place, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->place, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, repository);
     mmgr_line_ch(&line, '/');
     for (unsigned long long at = 0ULL; at < group_size; at += 1u)
@@ -368,7 +368,7 @@ static void model_holder(const MavenModelCtx *args)
 {
     const CliXml *xml = args->xml;
     CliMavenModel *model = args->model;
-    MavenHolderTexts *const texts = g_platform_guard->temporary_buf_alloc(sizeof(*texts), g_cli_maven_model_owner);
+    MavenHolderTexts *const texts = g_platform_guard->temporary_buf_alloc(sizeof(*texts), g_maven_model_owner);
     if (texts == NULL)
     {
         model->whole = 0;
@@ -432,7 +432,7 @@ static void model_holder(const MavenModelCtx *args)
                           (scope.at == 6u) &&
                           (memor.cmp(&(MemoriaCfg){.src = texts->group, .other = "import", .bytes = 6u}) == 0);
     }
-    g_platform_guard->buf_release(texts, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(texts, g_maven_model_owner);
 }
 
 // what the POM at `path` gives, its parents read up to `depth` above it, put in the model
@@ -448,24 +448,24 @@ static void model_read(const MavenModelCtx *args)
     const unsigned int root = EMBED_CALL(cli_maven_xml_project_internal.xml_root, CliMavenXmlProjectCtx, .xml = xml);
     if (root == CLI_XML_NONE)
     {
-        g_platform_guard->buf_release(xml->element, g_cli_xml_owner);
+        g_platform_guard->buf_release(xml->element, g_xml_owner);
         *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
         return;
     }
     const unsigned int parent =
         EMBED_CALL(cli_maven_xml_out_internal.xml_child, CliMavenXmlOutCtx, .xml = xml, .of = root, .name = "parent");
     // the value of the parent's version and of the coordinates, a cell of this call
-    char *const value = g_platform_guard->temporary_buf_alloc(1u << 16u, g_cli_maven_model_owner);
+    char *const value = g_platform_guard->temporary_buf_alloc(1u << 16u, g_maven_model_owner);
     if (value == NULL)
     {
         args->model->whole = 0;
-        g_platform_guard->buf_release(xml->element, g_cli_xml_owner);
+        g_platform_guard->buf_release(xml->element, g_xml_owner);
         *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
         return;
     }
     if (parent != CLI_XML_NONE)
     {
-        char place[CLI_PATH_MAX_LEN];
+        char place[PATH_MAX_LEN];
         CliMavenMapped mapped = {NULL, 0ULL};
         if ((args->depth < CLI_MAVEN_DEPTH) &&
             EMBED_CALL(model_parent_pom, MavenModelCtx, .path = args->path, .xml = xml, .parent = parent,
@@ -500,7 +500,7 @@ static void model_read(const MavenModelCtx *args)
                        .size = (1u << 16u), .length = &found))
         {
             EMBED_CALL(model_set, MavenModelCtx, .model = args->model, .name = s_names[at][0],
-                       .name_size = cellul.len(&(CatenaFinitaCfg){.src = s_names[at][0], .cap = CLI_POOL_BYTES}),
+                       .name_size = cellul.len(&(CatenaFinitaCfg){.src = s_names[at][0], .cap = POOL_BYTES}),
                        .value = value, .value_size = found, .replace = 1);
         }
     }
@@ -516,14 +516,14 @@ static void model_read(const MavenModelCtx *args)
             EMBED_CALL(model_holder, MavenModelCtx, .xml = xml, .holder = one, .model = args->model);
         }
     }
-    g_platform_guard->buf_release(value, g_cli_maven_model_owner);
-    g_platform_guard->buf_release(xml->element, g_cli_xml_owner);
+    g_platform_guard->buf_release(value, g_maven_model_owner);
+    g_platform_guard->buf_release(xml->element, g_xml_owner);
     *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
 }
 
 void cli_maven_model_get(const CliMavenTextSizeModelCtx *args)
 {
-    g_platform_guard->buf_release(args->model->name_at, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(args->model->name_at, g_maven_model_owner);
     *args->model = (CliMavenModel){NULL, NULL, NULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, 0, 0, NULL, 0u, 0u};
     cli_maven_text_size_model_internal.model_alloc(args);
     args->model->whole = args->model->text != NULL;
@@ -533,19 +533,19 @@ void cli_maven_model_get(const CliMavenTextSizeModelCtx *args)
 
 void cli_maven_program(const CliMavenOutCtx *args)
 {
-    VerbaLinea line = {args->out_capacity, CLI_PATH_MAX_LEN, 0ULL};
-    char at[CLI_PATH_MAX_LEN];
-    char above[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {args->out_capacity, PATH_MAX_LEN, 0ULL};
+    char at[PATH_MAX_LEN];
+    char above[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = at,
                             .src = args->folder,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = CLI_POOL_BYTES}) + 1u});
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES});
-    char up[CLI_PATH_MAX_LEN];
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = POOL_BYTES}) + 1u});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
+    char up[PATH_MAX_LEN];
     VerbaLinea ups = {up, sizeof(up), 0ULL};
     for (;;)
     {
-        char wrapper[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = at, .relative = "mvnw", .joined = wrapper);
+        char wrapper[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = at, .relative = "mvnw", .joined = wrapper);
         if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = wrapper))
         {
             mmgr_line_put_n(&line, up, ups.at);
@@ -554,11 +554,11 @@ void cli_maven_program(const CliMavenOutCtx *args)
             return;
         }
         const char after = at[length];
-        const int inside = EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = at, .other_pointer = args->root,
+        const int inside = EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = at, .other_pointer = args->root,
                                       .size = length) &&
                            ((after == '\0') || (after == '/') || (after == '\\'));
-        if ((cellul.eq(&(CatenaFinitaCfg){.src = at, .other = args->root, .cap = CLI_POOL_BYTES})) || !inside ||
-            !EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = at, .out = above))
+        if ((cellul.eq(&(CatenaFinitaCfg){.src = at, .other = args->root, .cap = POOL_BYTES})) || !inside ||
+            !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = at, .out = above))
         {
             mmgr_line_put(&line, "mvn");
             (void)mmgr_line_finish(&line);
@@ -566,7 +566,7 @@ void cli_maven_program(const CliMavenOutCtx *args)
         }
         memor.cpy(&(MemoriaCfg){.dst = at,
                                 .src = above,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = above, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = above, .cap = POOL_BYTES}) + 1u});
         mmgr_line_put(&ups, "../");
     }
 }

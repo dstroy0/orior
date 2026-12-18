@@ -5,7 +5,7 @@
 #include "embed_atomic.h"
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_mode.h"

@@ -3,7 +3,7 @@
 // runs.c: the Runs pane's rows as the runs listing lists them
 #include "runs.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/commands.h"
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/runs/qry.h"
@@ -16,7 +16,7 @@ typedef struct
     unsigned int size;
     const char *text;
     unsigned long long length;
-    GuiColor color;
+    Color color;
     unsigned long long bytes;
     VerbaLinea *line;
 } RunsCtx;
@@ -56,14 +56,14 @@ EMBED_INLINE void runs_size_write(const RunsCtx *args)
 EMBED_INLINE void runs_bar_draw(const RunsCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = pane->raster,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = pane->raster,
                .rect = EMBED_CALL(
-                   gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                   .one = (GuiRect){args->x, pane->rect.y,
+                   raster_one.rect_intersect, RasterOneCfg,
+                   .one = (Rect){args->x, pane->rect.y,
                                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_RUNS_BAR),
                                     pane->rect.height},
                    .other = pane->clip),
-               .color = GUI_FRAME_FADED(args->color, pane->frame->side_share));
+               .color = FRAME_FADED(args->color, pane->frame->side_share));
 }
 
 // `length` bytes of `text` drawn ending at the row's right padding, `face` at `size`, in `color`: the x they start at
@@ -85,8 +85,8 @@ EMBED_INLINE float runs_text_draw_right(const RunsCtx *args)
 // cause, carrier and stand-in
 static void runs_row_draw(const GuiPaneCfg *args)
 {
-    const GuiPalette *const palette = args->palette;
-    const GuiRect rect = args->rect;
+    const Palette *const palette = args->palette;
+    const Rect rect = args->rect;
     CliRunsRow row;
     if (!EMBED_CALL(cli_runs_pane.row, CliRunsPaneCfg, .at = args->row, .row = &row))
     {
@@ -107,43 +107,43 @@ static void runs_row_draw(const GuiPaneCfg *args)
     switch (row.type)
     {
     case CLI_RUNS_ROW_EMPTY:
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
-                         .size = GUI_RUNS_TEXT_SIZE, .x_f32 = (float)left, .text = cli_message("runs.no-runs"),
-                         .length =
-                             cellul.len(&(CatenaFinitaCfg){.src = cli_message("runs.no-runs"), .cap = CLI_POOL_BYTES}),
-                         .color = palette->text_3);
+        (void)EMBED_CALL(
+            gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_RUNS_TEXT_SIZE,
+            .x_f32 = (float)left, .text = command_line_message("runs.no-runs"),
+            .length = cellul.len(&(CatenaFinitaCfg){.src = command_line_message("runs.no-runs"), .cap = POOL_BYTES}),
+            .color = palette->text_3);
         break;
     case CLI_RUNS_ROW_FOLDER:
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                          .size = GUI_RUNS_SMALL_SIZE, .x_f32 = (float)left, .text = row.text, .length = row.text_length,
                          .color = palette->text_3);
         break;
     case CLI_RUNS_ROW_RUN: {
         if (row.open && !pointed)
         {
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = args->clip,
-                       .color = GUI_FRAME_FADED(palette->line, args->frame->side_share));
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = args->clip,
+                       .color = FRAME_FADED(palette->line, args->frame->side_share));
         }
         float right_x;
         if (row.live)
         {
-            const char *const label = cli_message((row.panicked != 0ULL) ? "runs.panicked" : "runs.live");
-            right_x = EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = GUI_FACE_HEAD,
+            const char *const label = command_line_message((row.panicked != 0ULL) ? "runs.panicked" : "runs.live");
+            right_x = EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = FACE_HEAD,
                                  .size = GUI_RUNS_SMALL_SIZE, .text = label,
-                                 .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = CLI_LABEL_MAX_LEN}),
+                                 .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = LABEL_MAX_LEN}),
                                  .color = (row.panicked != 0ULL) ? palette->error : palette->signal);
         }
         else
         {
             EMBED_CALL(runs_size_write, RunsCtx, .line = &line, .bytes = row.size);
             right_x =
-                EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = GUI_FACE_CODE,
+                EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = FACE_CODE,
                            .size = GUI_RUNS_SMALL_SIZE, .text = digits, .length = line.at, .color = palette->text_3);
         }
-        const GuiRect text_clip =
-            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                       .one = (GuiRect){rect.x, rect.y, (int)right_x - gap - rect.x, rect.height}, .other = args->clip);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        const Rect text_clip =
+            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                       .one = (Rect){rect.x, rect.y, (int)right_x - gap - rect.x, rect.height}, .other = args->clip);
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                          .size = GUI_RUNS_TEXT_SIZE, .x_f32 = (float)left, .text = row.text, .length = row.text_length,
                          .color = (pointed || row.open) ? palette->text : palette->text_2, .clip = text_clip,
                          .clipped = 1);
@@ -153,19 +153,19 @@ static void runs_row_draw(const GuiPaneCfg *args)
         EMBED_CALL(runs_bar_draw, RunsCtx, .pane = args, .x = detail, .color = palette->error);
         mmgr_line_put(&line, "panic #");
         mmgr_line_decimal(&line, row.number, 1u);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                          .size = GUI_RUNS_SMALL_SIZE, .x_f32 = (float)past_bar, .text = digits, .length = line.at,
                          .color = palette->error);
         break;
     case CLI_RUNS_ROW_PANIC_LINE:
         EMBED_CALL(runs_bar_draw, RunsCtx, .pane = args, .x = detail, .color = palette->error);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                          .size = GUI_RUNS_TEXT_SIZE, .x_f32 = (float)past_bar, .text = row.text,
                          .length = row.text_length, .color = palette->text);
         break;
     case CLI_RUNS_ROW_QUESTION:
         EMBED_CALL(runs_bar_draw, RunsCtx, .pane = args, .x = detail, .color = palette->text_3);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_RUNS_TEXT_SIZE, .x_f32 = (float)past_bar, .text = row.text,
                          .length = row.text_length, .color = palette->text_2);
         break;
@@ -174,47 +174,48 @@ static void runs_row_draw(const GuiPaneCfg *args)
         float x = (float)past_bar;
         if (row.second_length != 0ULL)
         {
-            x = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+            x = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                            .size = GUI_RUNS_TEXT_SIZE, .x_f32 = x, .text = row.second, .length = row.second_length,
                            .color = row.ruling ? palette->signal : palette->text_2) +
                 (float)gap;
         }
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                          .size = GUI_RUNS_TEXT_SIZE, .x_f32 = x, .text = row.text, .length = row.text_length,
                          .color = row.ruling ? palette->signal : palette->text);
         break;
     }
     case CLI_RUNS_ROW_COUNT:
-        cli_message_put(&(CliMessageCfg){.id = (row.number == 1ULL) ? (row.live ? "runs.blob-so-far" : "runs.blob")
-                                                                    : (row.live ? "runs.blobs-so-far" : "runs.blobs"),
-                                         .out = &line,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){row.number},
-                                         .number_count = 1u});
+        command_line_message_put(&(MessageCfg){.id = (row.number == 1ULL)
+                                                         ? (row.live ? "runs.blob-so-far" : "runs.blob")
+                                                         : (row.live ? "runs.blobs-so-far" : "runs.blobs"),
+                                               .out = &line,
+                                               .number_names = (const char *const[]){"count"},
+                                               .numbers = (const unsigned long long[]){row.number},
+                                               .number_count = 1u});
         if (row.size != 0ULL)
         {
-            cli_message_put(&(CliMessageCfg){.id = "runs.partial-record",
+            command_line_message_put(&(MessageCfg){.id = "runs.partial-record",
                                              .out = &line,
                                              .number_names = (const char *const[]){"count"},
                                              .numbers = (const unsigned long long[]){row.size},
                                              .number_count = 1u});
         }
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_RUNS_SMALL_SIZE, .x_f32 = (float)detail, .text = digits, .length = line.at,
                          .color = palette->text_3);
         break;
     case CLI_RUNS_ROW_BLOB: {
         EMBED_CALL(runs_size_write, RunsCtx, .line = &line, .bytes = row.size);
         const float right_x =
-            EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = GUI_FACE_CODE, .size = GUI_RUNS_SMALL_SIZE,
+            EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = FACE_CODE, .size = GUI_RUNS_SMALL_SIZE,
                        .text = digits, .length = line.at, .color = palette->text_3);
         line.at = 0ULL;
         mmgr_line_ch(&line, '#');
         mmgr_line_decimal(&line, row.number, 1u);
-        const float after = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        const float after = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                                        .size = GUI_RUNS_SMALL_SIZE, .x_f32 = (float)detail, .text = digits,
                                        .length = line.at, .color = palette->text_3);
-        GuiColor name_color = palette->text_2;
+        Color name_color = palette->text_2;
         if (row.priority == QRY_PANIC)
         {
             name_color = palette->error;
@@ -223,31 +224,31 @@ static void runs_row_draw(const GuiPaneCfg *args)
         {
             name_color = palette->text;
         }
-        const GuiRect text_clip =
-            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                       .one = (GuiRect){rect.x, rect.y, (int)right_x - gap - rect.x, rect.height}, .other = args->clip);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        const Rect text_clip =
+            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                       .one = (Rect){rect.x, rect.y, (int)right_x - gap - rect.x, rect.height}, .other = args->clip);
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                          .size = GUI_RUNS_SMALL_SIZE, .x_f32 = after + (float)gap, .text = row.text,
                          .length = row.text_length, .color = name_color, .clip = text_clip, .clipped = 1);
         break;
     }
     case CLI_RUNS_ROW_LESSONS:
         (void)EMBED_CALL(
-            gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD, .size = GUI_RUNS_SMALL_SIZE,
-            .x_f32 = (float)detail, .text = cli_message("runs.lessons"),
-            .length = cellul.len(&(CatenaFinitaCfg){.src = cli_message("runs.lessons"), .cap = CLI_LABEL_MAX_LEN}),
+            gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_RUNS_SMALL_SIZE,
+            .x_f32 = (float)detail, .text = command_line_message("runs.lessons"),
+            .length = cellul.len(&(CatenaFinitaCfg){.src = command_line_message("runs.lessons"), .cap = LABEL_MAX_LEN}),
             .color = palette->text_3);
         break;
     case CLI_RUNS_ROW_LESSON: {
-        float x = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        float x = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                              .size = GUI_RUNS_TEXT_SIZE, .x_f32 = (float)detail, .text = row.text,
                              .length = row.text_length, .color = palette->text) +
                   (float)gap;
-        x = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        x = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                        .size = GUI_RUNS_TEXT_SIZE, .x_f32 = x, .text = row.second, .length = row.second_length,
                        .color = palette->text_3) +
             (float)gap;
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                          .size = GUI_RUNS_TEXT_SIZE, .x_f32 = x, .text = row.third, .length = row.third_length,
                          .color = palette->text_2);
         break;
@@ -269,7 +270,7 @@ static void runs_read(const GuiPaneCfg *args)
 {
     if (args->event == GUI_PANE_DISPLAYED)
     {
-        EMBED_CALL(cli_runs_pane.relist, CliRunsPaneCfg, .root = args->root, .now_ms = cli_clock_milliseconds());
+        EMBED_CALL(cli_runs_pane.relist, CliRunsPaneCfg, .root = args->root, .now_ms = clock_milliseconds());
     }
 }
 

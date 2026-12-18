@@ -25,17 +25,17 @@ typedef struct GuiCrumbsCfg GuiCrumbsCfg;
 // with its place into `index_out`, else 0
 float gui_crumbs_draw(const GuiCrumbsCfg *args);
 unsigned int gui_crumbs_count(const GuiCrumbsCfg *args);
-GuiRect gui_crumbs_place(const GuiCrumbsCfg *args);
+Rect gui_crumbs_place(const GuiCrumbsCfg *args);
 int gui_crumbs_hit(const GuiCrumbsCfg *args);
 struct GuiCrumbsCfg
 {
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
     unsigned int size;
     float x_f32;
     int baseline;
-    GuiRect clip;
+    Rect clip;
     int scale;
     unsigned int index;
     int x;
@@ -47,7 +47,7 @@ typedef struct
 {
     float (*draw)(const GuiCrumbsCfg *args);
     unsigned int (*count)(const GuiCrumbsCfg *args);
-    GuiRect (*place)(const GuiCrumbsCfg *args);
+    Rect (*place)(const GuiCrumbsCfg *args);
     int (*hit)(const GuiCrumbsCfg *args);
 } GuiCrumbsNs;
 EMBED_TABLE_LAYOUT(GuiCrumbsNs, draw, count, place, hit);

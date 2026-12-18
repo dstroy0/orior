@@ -5,7 +5,7 @@
 #include "../../../includes/formats/png/png.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/backdrop.h"
-#include "../../../includes/command_line/cli_internal_calls.h"
+#include "../../../includes/command_line/command_line_base_calls.h"
 #include "../../../includes/text/reply.h"
 #include "window_internal.h"
 
@@ -22,7 +22,7 @@
 // the chosen theme's record read out of the themes' cell into the window's, where the reader chose one
 EMBED_INLINE void window_theme_displayed_read(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     if (window->theme_chosen < window->themes.count)
     {
         (void)EMBED_CALL(gui_themes_at.get, GuiThemesAtCfg, .themes = &window->themes, .at = window->theme_chosen,
@@ -33,7 +33,7 @@ EMBED_INLINE void window_theme_displayed_read(const GuiWindowCtx *args)
 // the chosen theme, NULL for the scheme's own colors
 EMBED_INLINE const GuiTheme *window_theme_displayed(const GuiWindowCtx *args)
 {
-    const GuiWindow *const window = args->window_read;
+    const WindowWindow *const window = args->window_read;
     return ((window->themes.cell != NULL) && (window->theme_chosen < window->themes.count)) ? &window->theme_displayed
                                                                                             : NULL;
 }
@@ -42,35 +42,35 @@ EMBED_INLINE const GuiTheme *window_theme_displayed(const GuiWindowCtx *args)
 // at most the largest monitor's size. 1, or 0 with a notice of why and the raster's pixels as they were
 EMBED_INLINE int window_theme_image_read(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     // the largest monitor, or the window where the system tells no monitor
     const unsigned int width_max = (window->display_width != 0u) ? window->display_width : window->raster->width;
     const unsigned int height_max = (window->display_height != 0u) ? window->display_height : window->raster->height;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     int read = 1;
     if (window->theme_image.pixels == NULL)
     {
-        read = EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &window->theme_image, .width = width_max,
-                          .height = height_max, .part = GUI_BLOCK_THEME_IMAGE) &&
+        read = EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &window->theme_image, .width = width_max,
+                          .height = height_max, .part = BLOCK_THEME_IMAGE) &&
                (window->theme_image.pixels != NULL);
         window->theme_image.width = 0u;
         window->theme_image.height = 0u;
         if (!read)
         {
             window->theme_image.pixels = NULL;
-            cli_message_put(&(CliMessageCfg){.id = "archive-path.not-enough-memory",
+            command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
                                              .out = &err_msg,
                                              .names = (const char *const[]){"what"},
                                              .values = (const char *const[]){args->name},
                                              .count = 1u});
         }
     }
-    CliReply mapped = {NULL, 0ULL};
-    if (read && !EMBED_CALL(cli_reply_path.read, CliReplyPathCfg, .path = args->name, .reply_out = &mapped))
+    Reply mapped = {NULL, 0ULL};
+    if (read && !EMBED_CALL(reply_path.read, ReplyPathCfg, .path = args->name, .reply_out = &mapped))
     {
         read = 0;
-        cli_message_put(&(CliMessageCfg){.id = "command-line-files.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "command-line-files.cannot-read",
                                          .out = &err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->name},
@@ -80,29 +80,29 @@ EMBED_INLINE int window_theme_image_read(const GuiWindowCtx *args)
     {
         // a file's bytes are the bytes that the PNG holds
         const unsigned int answer = EMBED_CALL(
-            gui_png.read, GuiPngCfg, .bytes = (const unsigned char *)(const void *)mapped.text, .size = mapped.size,
+            formats_png.read, PngCfg, .bytes = (const unsigned char *)(const void *)mapped.text, .size = mapped.size,
             .raster = &window->theme_image, .capacity = (unsigned long long)width_max * height_max,
-            .width_max = width_max, .height_max = height_max, .owner = g_cli_view_owner);
-        EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .path = args->name, .reply_out = &mapped);
+            .width_max = width_max, .height_max = height_max, .owner = g_view_owner);
+        EMBED_CALL(reply_path.let_go, ReplyPathCfg, .path = args->name, .reply_out = &mapped);
         // the message of each answer that is no read, and the name of its value, in the order of the answers
         static const char *const s_ids[3] = {"command-line-files.cannot-read", "archive.larger-than-impero-supports",
                                              "archive-path.not-enough-memory"};
         static const char *const s_keys[3] = {"file", "name", "what"};
-        _Static_assert((GUI_PNG_LARGE == GUI_PNG_UNREAD + 1u) && (GUI_PNG_NO_CELL == GUI_PNG_UNREAD + 2u),
-                       "the answers of a PNG read that is no read follow each other from GUI_PNG_UNREAD");
-        read = answer == GUI_PNG_READ;
+        _Static_assert((PNG_LARGE == PNG_UNREAD + 1u) && (PNG_NO_CELL == PNG_UNREAD + 2u),
+                       "the answers of a PNG read that is no read follow each other from PNG_UNREAD");
+        read = answer == PNG_READ;
         if (!read)
         {
-            cli_message_put(&(CliMessageCfg){.id = s_ids[answer - GUI_PNG_UNREAD],
+            command_line_message_put(&(MessageCfg){.id = s_ids[answer - PNG_UNREAD],
                                              .out = &err_msg,
-                                             .names = (const char *const[]){s_keys[answer - GUI_PNG_UNREAD]},
+                                             .names = (const char *const[]){s_keys[answer - PNG_UNREAD]},
                                              .values = (const char *const[]){args->name},
                                              .count = 1u});
         }
     }
     if (!read)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->name, .failed = 1});
+        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->name, .failed = 1});
         return 0;
     }
     VerbaLinea path = {window->theme_image_path, sizeof(window->theme_image_path), 0ULL};
@@ -116,7 +116,7 @@ EMBED_INLINE int window_theme_image_read(const GuiWindowCtx *args)
 // that fails keeps the path, and the raster then shows nothing until the theme's image changes
 EMBED_INLINE void window_theme_image_follow(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
     const char *const image = (theme != NULL) ? theme->image : "";
     if (cellul.eq(&(CatenaFinitaCfg){.src = image, .other = window->theme_image_path, .cap = GUI_THEME_IMAGE}))
@@ -127,7 +127,7 @@ EMBED_INLINE void window_theme_image_follow(const GuiWindowCtx *args)
     {
         if (image[0] == '\0')
         {
-            EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_THEME_IMAGE, .segment = 0u);
+            EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_THEME_IMAGE, .segment = 0u);
             window->theme_image.pixels = NULL;
         }
         window->theme_image.width = 0u;
@@ -140,17 +140,17 @@ EMBED_INLINE void window_theme_image_follow(const GuiWindowCtx *args)
 
 void window_theme_image_draw(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
     if ((theme == NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = theme->image, .other = window->theme_image_path, .cap = GUI_THEME_IMAGE}))
     {
         return;
     }
-    const GuiRect places[2] = {window->frame.editor, window->frame.split};
+    const Rect places[2] = {window->frame.editor, window->frame.split};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        EMBED_CALL(gui_backdrop.draw, GuiBackdropCfg, .raster = window->raster, .image = &window->theme_image,
+        EMBED_CALL(window_backdrop.draw, BackdropCfg, .raster = window->raster, .image = &window->theme_image,
                    .place = places[at], .percent = theme->image_share);
     }
 }
@@ -159,11 +159,11 @@ void window_theme_image_draw(const GuiWindowCtx *args)
 EMBED_INLINE unsigned int window_palette_place(const GuiWindowCtx *args)
 {
     const unsigned int colors =
-        EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = args->window->palette);
+        EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = args->window->palette);
     for (unsigned int at = 0u; at < colors; at += 1u)
     {
         char named[GUI_PREFERENCES_TEXT];
-        EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = args->window->palette, .at = at, .name = named,
+        EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = args->window->palette, .at = at, .name = named,
                    .size = sizeof(named));
         if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->name, .cap = sizeof(named)}))
         {
@@ -195,43 +195,43 @@ void window_preference_row_value(const GuiWindowCtx *args)
 // Last, the chosen theme's icons go to the explorer, and its image to the raster behind the editor
 void window_palette_rebuild(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     EMBED_CALL(window_theme_displayed_read, GuiWindowCtx, .window = window);
-    char tokens_key[CLI_PATH_MAX_LEN];
+    char tokens_key[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = tokens_key, .src = window->tokens_key, .bytes = sizeof(tokens_key)});
-    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &window->palette_own,
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &window->palette_own,
                .scheme = window_scheme(window));
     window->tokens_key[0] = '\0';
     EMBED_CALL(window_tokens_load, GuiWindowCtx, .window = window, .key = tokens_key);
     // the color settings read out of orior's folder for this call, and given back before it returns
-    CliStateEntries entries = {NULL, g_cli_view_owner, 0u};
-    char folder[CLI_PATH_MAX_LEN];
-    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    StateEntries entries = {NULL, g_view_owner, 0u};
+    char folder[PATH_MAX_LEN];
+    if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        entries = cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+        entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     }
     for (unsigned int each = 0u; each < entries.count; each += 1u)
     {
-        char key[CLI_NAME_MAX_LEN];
+        char key[NAME_MAX_LEN];
         char value[GUI_PREFERENCES_TEXT];
-        if ((cli_state_entry_key(
-                 &(CliStateEntryCfg){.entries = &entries, .at = each, .out = key, .capacity = sizeof(key)}) != NULL) &&
+        if ((state_entry_key(
+                 &(StateEntryCfg){.entries = &entries, .at = each, .out = key, .capacity = sizeof(key)}) != NULL) &&
             cellul.starts(&(CatenaFinitaCfg){.src = key, .other = GUI_WINDOW_COLOR_KEY, .cap = 64ULL}) &&
-            (cli_state_entry_text(&(CliStateEntryCfg){
+            (state_entry_text(&(StateEntryCfg){
                  .entries = &entries, .at = each, .out = value, .capacity = sizeof(value)}) != NULL))
         {
             EMBED_CALL(window_color_apply, GuiWindowCtx, .window = window, .key = key, .value = value);
         }
     }
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
     const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
     for (unsigned int at = 0u; (theme != NULL) && (at < theme->colors); at += 1u)
     {
         const unsigned int place =
             EMBED_CALL(window_palette_place, GuiWindowCtx, .window = window, .name = theme->color[at].name);
-        if (place < EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = window->palette))
+        if (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = window->palette))
         {
-            EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &window->palette_own, .at = place,
+            EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = place,
                        .color = theme->color[at].color);
         }
     }
@@ -241,15 +241,15 @@ void window_palette_rebuild(const GuiWindowCtx *args)
         EMBED_CALL(window_palette_choose, GuiWindowCtx, .window = window, .change = &chosen);
     }
     // the accent of the last script plugin that set one, over the scheme, the settings and the theme
-    GuiColor accent = window->palette->signal;
+    Color accent = window->palette->signal;
     const unsigned int accent_at = EMBED_CALL(window_palette_place, GuiWindowCtx, .window = window, .name = "accent");
     if ((window->plugin_accent[0] != '\0') &&
-        (accent_at < EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = window->palette)) &&
-        EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = window->plugin_accent,
+        (accent_at < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = window->palette)) &&
+        EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = window->plugin_accent,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = window->plugin_accent, .cap = CLI_SCRIPTS_ACCENT}),
                    .current = accent, .color_pointer = &accent))
     {
-        EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &window->palette_own, .at = accent_at,
+        EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = accent_at,
                    .color = accent);
     }
     EMBED_CALL(gui_explorer_theme.set, GuiExplorerThemeCfg, .theme_read = theme);
@@ -264,7 +264,7 @@ void window_palette_rebuild(const GuiWindowCtx *args)
 // the accent changed, the palette comes anew with it
 void window_plugin_chrome(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     char accent[CLI_SCRIPTS_ACCENT];
     if (!EMBED_CALL(cli_scripts_window.chrome, CliScriptsWindowCfg, .badge_out = window->plugin_badge,
                     .accent_out = accent))
@@ -283,17 +283,17 @@ void window_plugin_chrome(const GuiWindowCtx *args)
 // before, the Plugins tool opens in the panel at the work's foot
 void window_plugin_panels(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const unsigned int changes = cli_scripts_panels_step();
     if (changes == 0u)
     {
         return;
     }
     window->pending = 1;
-    for (unsigned int at = 0u; ((changes & CLI_SCRIPTS_PANELS_CAME) != 0u) && (at < g_gui_tools_count); at += 1u)
+    for (unsigned int at = 0u; ((changes & CLI_SCRIPTS_PANELS_CAME) != 0u) && (at < g_tools_count); at += 1u)
     {
         // the tools are fewer than an int counts
-        if (cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[at].name, .other = "plugins", .cap = 16ULL}) &&
+        if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = "plugins", .cap = 16ULL}) &&
             (window->side_menu.foot != (int)at))
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
@@ -310,38 +310,38 @@ void window_plugin_colors_answered(const GuiWindowCtx *args)
     {
         return;
     }
-    const GuiPalette *const palette = args->window->palette;
+    const Palette *const palette = args->window->palette;
     PlatformText out;
-    platform_text_begun(&out, GUI_WINDOW_COLORS_TEXT, platform_place_g_cli_view_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&out, GUI_WINDOW_COLORS_TEXT, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long length = 0ULL;
     if (out.cell != NULL)
     {
         mmgr_line_ch(&out.line, '{');
-        const unsigned int count = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette);
+        const unsigned int count = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette);
         int written = 0;
         for (unsigned int at = 0u; at < count; at += 1u)
         {
-            char name[GUI_LABEL_MAX];
-            EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = palette, .at = at, .name = name,
+            char name[LABEL_MAX];
+            EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = palette, .at = at, .name = name,
                        .size = sizeof(name));
-            if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "token.", .cap = GUI_LABEL_MAX}))
+            if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "token.", .cap = LABEL_MAX}))
             {
                 continue;
             }
             char value[16];
-            EMBED_CALL(gui_palette_size_color.value_text, GuiPaletteSizeColorCfg, .size = sizeof(value),
-                       .color = EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = palette, .at = at),
+            EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .size = sizeof(value),
+                       .color = EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = palette, .at = at),
                        .text = value, .alpha_always = 0);
             if (written)
             {
                 mmgr_line_ch(&out.line, ',');
             }
             written = 1;
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out.line,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out.line,
                        .text_bytes = (const unsigned char *)name,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = GUI_LABEL_MAX}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LABEL_MAX}));
             mmgr_line_ch(&out.line, ':');
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out.line,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out.line,
                        .text_bytes = (const unsigned char *)value,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = sizeof(value)}));
         }
@@ -360,7 +360,7 @@ void window_plugin_colors_answered(const GuiWindowCtx *args)
 EMBED_INLINE void window_themes_save(const GuiWindowCtx *args)
 {
     PlatformText out;
-    platform_text_begun(&out, GUI_WINDOW_THEMES_TEXT, platform_place_g_cli_view_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&out, GUI_WINDOW_THEMES_TEXT, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
     if (out.cell == NULL)
     {
         return;
@@ -377,7 +377,7 @@ EMBED_INLINE void window_themes_save(const GuiWindowCtx *args)
 // it, and the palette comes anew
 EMBED_INLINE void window_theme_choose(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     window->theme_chosen = (args->at < window->themes.count) ? args->at : window->themes.count;
     // the record of the chosen theme read again, so that the setting gets the name of this theme
     EMBED_CALL(window_theme_displayed_read, GuiWindowCtx, .window = window);
@@ -393,9 +393,9 @@ EMBED_INLINE void window_theme_choose(const GuiWindowCtx *args)
 // it names none. The setting's row gets its name
 EMBED_INLINE void window_theme_of_scheme(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    char chosen_text[CLI_NAME_MAX_LEN];
-    const char *const chosen = cli_state_entry_value(&(CliStateEntryCfg){.entries = args->entries,
+    WindowWindow *const window = args->window;
+    char chosen_text[NAME_MAX_LEN];
+    const char *const chosen = state_entry_value(&(StateEntryCfg){.entries = args->entries,
                                                                          .key = window_theme_key(window),
                                                                          .out = chosen_text,
                                                                          .capacity = sizeof(chosen_text)});
@@ -411,54 +411,54 @@ EMBED_INLINE void window_theme_of_scheme(const GuiWindowCtx *args)
 // the themes read from the entries, and the one the setting names chosen, as the window starts
 void window_themes_read(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     // the themes' text read out of the entries' cell into a cell of this call
     const unsigned long long size =
-        cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = GUI_WINDOW_THEMES_KEY});
-    char *const text_cell = ((size != CLI_STATE_NONE) && (size < GUI_WINDOW_THEMES_TEXT))
-                                ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_view_owner)
+        state_entry_size(&(StateEntryCfg){.entries = args->entries, .key = GUI_WINDOW_THEMES_KEY});
+    char *const text_cell = ((size != STATE_NONE) && (size < GUI_WINDOW_THEMES_TEXT))
+                                ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_view_owner)
                                 : NULL;
     const char *const text =
         (text_cell != NULL)
-            ? cli_state_entry_value(&(CliStateEntryCfg){
+            ? state_entry_value(&(StateEntryCfg){
                   .entries = args->entries, .key = GUI_WINDOW_THEMES_KEY, .out = text_cell, .capacity = size + 1ULL})
             : NULL;
     EMBED_CALL(gui_themes_text_table.read, GuiThemesTextCfg, .themes = &window->themes, .text = text,
-               .size = (text != NULL) ? size : 0ULL, .owner = g_cli_view_owner);
-    g_platform_guard->buf_release(text_cell, g_cli_view_owner);
+               .size = (text != NULL) ? size : 0ULL, .owner = g_view_owner);
+    g_platform_guard->buf_release(text_cell, g_view_owner);
     EMBED_CALL(window_theme_of_scheme, GuiWindowCtx, .window = window, .entries = args->entries);
     // the window made the dark scheme's palette with no theme as it began
     if ((EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window) != NULL) ||
-        (window_scheme(window) != GUI_SCHEME_DARK))
+        (window_scheme(window) != SCHEME_DARK))
     {
         EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
     }
 }
 
-unsigned int window_scheme(const GuiWindow *window)
+unsigned int window_scheme(const WindowWindow *window)
 {
     const int light =
-        window->scheme_follows ? window->scheme_system_light : (window->scheme_chosen == GUI_SCHEME_LIGHT);
-    return light ? GUI_SCHEME_LIGHT : GUI_SCHEME_DARK;
+        window->scheme_follows ? window->scheme_system_light : (window->scheme_chosen == SCHEME_LIGHT);
+    return light ? SCHEME_LIGHT : SCHEME_DARK;
 }
 
-const char *window_theme_key(const GuiWindow *window)
+const char *window_theme_key(const WindowWindow *window)
 {
-    return (window_scheme(window) == GUI_SCHEME_LIGHT) ? GUI_WINDOW_THEME_LIGHT_KEY : GUI_WINDOW_THEME_DARK_KEY;
+    return (window_scheme(window) == SCHEME_LIGHT) ? GUI_WINDOW_THEME_LIGHT_KEY : GUI_WINDOW_THEME_DARK_KEY;
 }
 
 void window_scheme_apply(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     // the settings read out of orior's folder for this call, and given back before it returns
-    CliStateEntries entries = {NULL, g_cli_view_owner, 0u};
-    char folder[CLI_PATH_MAX_LEN];
-    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    StateEntries entries = {NULL, g_view_owner, 0u};
+    char folder[PATH_MAX_LEN];
+    if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        entries = cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+        entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
     }
     EMBED_CALL(window_theme_of_scheme, GuiWindowCtx, .window = window, .entries = &entries);
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
     EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
     window->stages_stale = 1;
     window->pending = 1;
@@ -467,7 +467,7 @@ void window_scheme_apply(const GuiWindowCtx *args)
 // a theme of the reader's to change: the chosen one, else a new one from the scheme's colors, chosen: its place
 EMBED_INLINE unsigned int window_theme_own(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     if (window->theme_chosen < window->themes.count)
     {
         return window->theme_chosen;
@@ -488,13 +488,13 @@ EMBED_INLINE unsigned int window_theme_own(const GuiWindowCtx *args)
 // and the palette gets the color
 void window_theme_colored(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     char name[GUI_PREFERENCES_TEXT];
-    EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = window->palette, .at = args->change->at,
+    EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = window->palette, .at = args->change->at,
                .name = name, .size = sizeof(name));
     EMBED_CALL(gui_themes_at_color.color_set, GuiThemesAtColorCfg, .themes = &window->themes,
                .at = window->theme_chosen, .name = name, .color = args->change->color, .on = 1);
-    EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &window->palette_own, .at = args->change->at,
+    EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = args->change->at,
                .color = args->change->color);
     EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
@@ -517,19 +517,19 @@ EMBED_INLINE void window_theme_unnamed(const GuiWindowCtx *args)
 {
     char said[GUI_PREFERENCES_TEXT * 2u];
     VerbaLinea line = {said, sizeof(said), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = args->key,
+    command_line_message_put(&(MessageCfg){.id = args->key,
                                      .out = &line,
                                      .names = (const char *const[]){"name"},
                                      .values = (const char *const[]){args->name},
                                      .count = 1u});
     (void)mmgr_line_finish(&line);
-    cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 1});
+    notice_post(&(NoticesCfg){.text = said, .failed = 1});
 }
 
 // theme-choose: the scheme's own colors by its name, or a theme by its name: 1, or 0 where none has the name
 EMBED_INLINE int window_theme_chosen_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     char name[GUI_THEME_NAME];
     EMBED_CALL(window_words_join, GuiWindowCtx, .words = args->words, .count = args->count, .value_out = name);
     const int base = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_THEME_BASE_NAME) ||
@@ -554,7 +554,7 @@ EMBED_INLINE int window_theme_chosen_run(const GuiWindowCtx *args)
 // themes are full
 EMBED_INLINE int window_theme_new_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const GuiTheme *const displayed = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
     char wanted[GUI_THEME_NAME];
     VerbaLinea line = {wanted, sizeof(wanted), 0ULL};
@@ -568,7 +568,7 @@ EMBED_INLINE int window_theme_new_run(const GuiWindowCtx *args)
                                        .from = window->theme_chosen, .name = name);
     if (at == window->themes.count)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.full"), .failed = 1});
+        notice_post(&(NoticesCfg){.text = command_line_message("themes.full"), .failed = 1});
         return 0;
     }
     EMBED_CALL(window_themes_save, GuiWindowCtx, .window = window);
@@ -580,19 +580,19 @@ EMBED_INLINE int window_theme_new_run(const GuiWindowCtx *args)
 // clipboard holds no theme
 EMBED_INLINE int window_theme_import_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     char *const cell =
-        g_platform_guard->temporary_buf_alloc(GUI_WINDOW_THEME_TEXT + sizeof(GuiTheme), g_cli_view_owner);
+        g_platform_guard->temporary_buf_alloc(GUI_WINDOW_THEME_TEXT + sizeof(GuiTheme), g_view_owner);
     if (cell == NULL)
     {
         return 0;
     }
     GuiTheme *const read = (GuiTheme *)(void *)(cell + GUI_WINDOW_THEME_TEXT);
     VerbaLinea text = mmgr_line_over(cell, GUI_WINDOW_THEME_TEXT);
-    (void)cli_clipboard_text_read(&(CliCtx){.text_verba_linea_pointer = &text});
+    (void)command_line_clipboard_text_read(&(Ctx){.text_verba_linea_pointer = &text});
     const unsigned long long length = mmgr_line_finish(&text);
     int taken = EMBED_CALL(gui_theme_text_table.read, GuiThemeTextCfg, .text = cell, .size = length, .theme_out = read,
-                           .owner = g_cli_view_owner);
+                           .owner = g_view_owner);
     if (taken)
     {
         char name[GUI_THEME_NAME];
@@ -606,7 +606,7 @@ EMBED_INLINE int window_theme_import_run(const GuiWindowCtx *args)
             // the theme leaves out a color the palette does not name
             const unsigned int place =
                 EMBED_CALL(window_palette_place, GuiWindowCtx, .window = window, .name = read->color[color].name);
-            if (place < EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = window->palette))
+            if (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = window->palette))
             {
                 EMBED_CALL(gui_themes_at_color.color_set, GuiThemesAtColorCfg, .themes = &window->themes, .at = at,
                            .name = read->color[color].name, .color = read->color[color].color, .on = 1);
@@ -631,18 +631,18 @@ EMBED_INLINE int window_theme_import_run(const GuiWindowCtx *args)
     }
     else
     {
-        cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.clipboard-no-theme"), .failed = 1});
+        notice_post(&(NoticesCfg){.text = command_line_message("themes.clipboard-no-theme"), .failed = 1});
     }
-    g_platform_guard->buf_release(cell, g_cli_view_owner);
+    g_platform_guard->buf_release(cell, g_view_owner);
     return taken;
 }
 
 // theme-export: the theme displayed, or the scheme's own, as text on the clipboard
 EMBED_INLINE void window_theme_export_run(const GuiWindowCtx *args)
 {
-    const GuiWindow *const window = args->window;
+    const WindowWindow *const window = args->window;
     char *const cell =
-        g_platform_guard->temporary_buf_alloc(GUI_WINDOW_THEME_TEXT + sizeof(GuiTheme), g_cli_view_owner);
+        g_platform_guard->temporary_buf_alloc(GUI_WINDOW_THEME_TEXT + sizeof(GuiTheme), g_view_owner);
     if (cell == NULL)
     {
         return;
@@ -663,7 +663,7 @@ EMBED_INLINE void window_theme_export_run(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = cell);
     }
-    g_platform_guard->buf_release(cell, g_cli_view_owner);
+    g_platform_guard->buf_release(cell, g_view_owner);
 }
 
 // theme-color <name> [color]: the palette's color `name` set to the color, or put back to the scheme's where the words
@@ -671,18 +671,18 @@ EMBED_INLINE void window_theme_export_run(const GuiWindowCtx *args)
 // color has the name or the value is no color
 EMBED_INLINE int window_theme_color_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const char *const name = (args->count != 0u) ? args->words[0] : "";
     const unsigned int place = EMBED_CALL(window_palette_place, GuiWindowCtx, .window = window, .name = name);
-    if (place == EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = window->palette))
+    if (place == EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = window->palette))
     {
         EMBED_CALL(window_theme_unnamed, GuiWindowCtx, .key = "window-themes.no-color-named", .name = name);
         return 0;
     }
     const char *const value = (args->count > 1u) ? args->words[1] : "";
-    GuiColor color = EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = window->palette, .at = place);
+    Color color = EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = window->palette, .at = place);
     if ((value[0] != '\0') &&
-        !EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = value,
+        !EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = value,
                     .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = GUI_PREFERENCES_TEXT}),
                     .current = color, .color_pointer = &color))
     {
@@ -703,7 +703,7 @@ EMBED_INLINE int window_theme_color_run(const GuiWindowCtx *args)
         mmgr_line_put(&line, name);
         (void)mmgr_line_finish(&line);
         char text[GUI_PREFERENCES_TEXT];
-        EMBED_CALL(gui_palette_size_color.value_text, GuiPaletteSizeColorCfg, .color = color, .text = text,
+        EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = color, .text = text,
                    .size = sizeof(text));
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = (value[0] != '\0') ? text : "");
         // the entries are as the window started: the setting applied from here on where it is a color
@@ -715,12 +715,12 @@ EMBED_INLINE int window_theme_color_run(const GuiWindowCtx *args)
     {
         // A color put back to the scheme's: the setting's entry lasts until the next start, and the scheme's own goes
         // over it here
-        const GuiPalette *const scheme =
-            EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = window_scheme(window));
-        if (place < EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = scheme))
+        const Palette *const scheme =
+            EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = window_scheme(window));
+        if (place < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = scheme))
         {
-            EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &window->palette_own, .at = place,
-                       .color = EMBED_CALL(gui_palette_scheme.color, GuiPaletteCfg, .scheme = window_scheme(window),
+            EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = place,
+                       .color = EMBED_CALL(palette_scheme.color, PaletteCfg, .scheme = window_scheme(window),
                                            .at = place));
             EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
         }
@@ -734,7 +734,7 @@ EMBED_INLINE int window_theme_color_run(const GuiWindowCtx *args)
 // share. 1, or 0 where the image does not read or the themes are full
 EMBED_INLINE int window_theme_image_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     if ((args->count == 0u) || (args->words[0][0] == '\0'))
     {
         return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = "theme-image");
@@ -750,20 +750,20 @@ EMBED_INLINE int window_theme_image_run(const GuiWindowCtx *args)
     VerbaLinea full = {path, sizeof(path), 0ULL};
     if (mmgr_line_finish(&words) != 0ULL)
     {
-        EMBED_CALL(cli_path_join_internal.onto, CliPathJoinCtx, .root = cli_command_line_root(), .path = given,
+        EMBED_CALL(path_join_internal.onto, PathJoinCtx, .root = command_line_root(), .path = given,
                    .out = &full);
     }
     if (mmgr_line_finish(&full) == 0ULL)
     {
-        char said[CLI_ERR_MSG_MAX_LEN];
+        char said[ERR_MSG_MAX_LEN];
         VerbaLinea line = {said, sizeof(said), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = "archive.larger-than-impero-supports",
+        command_line_message_put(&(MessageCfg){.id = "archive.larger-than-impero-supports",
                                          .out = &line,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->words[0]},
                                          .count = 1u});
-        cli_notice_post(
-            &(CliNoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->words[0], .failed = 1});
+        notice_post(
+            &(NoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->words[0], .failed = 1});
         return 0;
     }
     if (!EMBED_CALL(window_theme_image_read, GuiWindowCtx, .window = window, .name = path))
@@ -776,7 +776,7 @@ EMBED_INLINE int window_theme_image_run(const GuiWindowCtx *args)
     const unsigned int at = EMBED_CALL(window_theme_own, GuiWindowCtx, .window = window);
     if (at >= window->themes.count)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.full"), .failed = 1});
+        notice_post(&(NoticesCfg){.text = command_line_message("themes.full"), .failed = 1});
         return 0;
     }
     EMBED_CALL(gui_themes_at_image.image_set, GuiThemesAtImageCfg, .themes = &window->themes, .at = at, .image = path,
@@ -790,12 +790,12 @@ EMBED_INLINE int window_theme_image_run(const GuiWindowCtx *args)
 // or not. A value that does not read asks for the words again. 1, or 0 where it asks
 EMBED_INLINE int window_theme_image_share_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const char *const value = (args->count != 0u) ? args->words[0] : "";
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = GUI_PREFERENCES_TEXT});
     unsigned long long end = 0ULL;
     const unsigned long long percent =
-        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = value, .at = 0ULL, .size = size, .end = &end);
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = value, .at = 0ULL, .size = size, .end = &end);
     if ((end == 0ULL) || ((end != size) && ((end + 1ULL != size) || (value[end] != '%'))) || // NOSONAR
         (percent > GUI_THEME_IMAGE_SHARE_MAX))
     {
@@ -823,7 +823,7 @@ int window_theme_is(const GuiWindowCtx *args)
 // a notice of why
 int window_theme_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const char *const name = args->name;
     if (window->themes.cell == NULL)
     {
@@ -856,7 +856,7 @@ int window_theme_run(const GuiWindowCtx *args)
     {
         if ((args->count == 0u) || (args->words[0][0] == '\0'))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.icon-pattern-needed"), .failed = 1});
+            notice_post(&(NoticesCfg){.text = command_line_message("themes.icon-pattern-needed"), .failed = 1});
             return 0;
         }
         const unsigned int at = EMBED_CALL(window_theme_own, GuiWindowCtx, .window = window);
@@ -875,15 +875,15 @@ int window_theme_run(const GuiWindowCtx *args)
     // the rest change the theme displayed, and the scheme's own colors are no theme of the reader's
     if (window->theme_chosen >= window->themes.count)
     {
-        char said[CLI_ERR_MSG_MAX_LEN];
+        char said[ERR_MSG_MAX_LEN];
         VerbaLinea line = {said, sizeof(said), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = "window-themes.base-theme",
+        command_line_message_put(&(MessageCfg){.id = "window-themes.base-theme",
                                          .out = &line,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){GUI_THEME_BASE_NAME},
                                          .count = 1u});
         (void)mmgr_line_finish(&line);
-        cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 1});
+        notice_post(&(NoticesCfg){.text = said, .failed = 1});
         return 0;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "theme-delete"))

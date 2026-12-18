@@ -36,24 +36,24 @@ static const char s_file_text[] =
 
 static char s_out[1u << 18u];
 
-static CliCompletions s_items;
+static Completions s_items;
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 // the work that the internal calls of each test read and write in
 static CliSchemaWork *s_work;
 
-static const CliJson *s_json;
+static const Json *s_json;
 
 // the findings of `text`, the file `name` of the tree at `root`, read into the shared tree: the array's node
 static unsigned int findings_of(const char *root, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_schema.check, CliSchemaCfg, .root = root, .path = path, .text = text, .size = CLI_UNITY_LENGTH(text),
                .out = &out);
-    unsigned int found = CLI_JSON_NONE;
+    unsigned int found = JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &found);
     return found;
 }
@@ -61,9 +61,9 @@ static unsigned int findings_of(const char *root, const char *name, const char *
 // the first fix of a finding
 static unsigned int first_fix(unsigned int finding)
 {
-    return EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json,
-                      .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
-                                          .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    return EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                      .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                          .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                .json_read = s_json, .object = finding, .name = "data"),
                                           .name = "orior"),
                       .index = 0u);
@@ -77,11 +77,11 @@ static unsigned int file_findings(void)
 }
 
 // what completes the end of `text`, the file a.json of the tree, with the schema written
-static const CliCompletions *completed(const char *text)
+static const Completions *completed(const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_file(s_dir, "schema.json", s_schema);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "a.json", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "a.json", .joined = path);
     unsigned int line = 0u;
     unsigned int col = 0u;
     for (const char *at = text; at[0] != '\0'; at += 1)
@@ -89,18 +89,18 @@ static const CliCompletions *completed(const char *text)
         line += (at[0] == '\n') ? 1u : 0u;
         col = (at[0] == '\n') ? 0u : col + 1u;
     }
-    EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
+    EMBED_CALL(edits_items.completions_begin, EditsItemsCfg, .items = &s_items);
     EMBED_CALL(cli_schema_line.complete, CliSchemaLineCfg, .path = path, .text = text, .size = CLI_UNITY_LENGTH(text),
                .line = line, .col = col, .items = &s_items);
     return &s_items;
 }
 
 // whether an item shows `label` and, where `insert` is not NULL, inserts it
-static int offers(const CliCompletions *items, const char *label, const char *insert)
+static int offers(const Completions *items, const char *label, const char *insert)
 {
     for (unsigned int at = 0u; at < items->count; at += 1u)
     {
-        const CliCompletion *const item = &items->item[at];
+        const Completion *const item = &items->item[at];
         const int labeled =
             (item->label_size == CLI_UNITY_LENGTH(label)) &&
             (memor.cmp(&(MemoriaCfg){.src = items->text + item->label_at, .other = label, .bytes = item->label_size}) ==
@@ -117,7 +117,7 @@ static int offers(const CliCompletions *items, const char *label, const char *in
 }
 
 // the labels of the items, `|` between them, are `required`
-static void assert_labels(const char *required, const CliCompletions *items)
+static void assert_labels(const char *required, const Completions *items)
 {
     char text[256];
     VerbaLinea line = {text, sizeof(text), 0ULL};
@@ -157,7 +157,7 @@ void test_a_file_is_checked_against_the_schema_it_names(void)
     const unsigned int found = file_findings();
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
-        TEST_ASSERT_NOT_EQUAL_MESSAGE(CLI_JSON_NONE, cli_unity_finding(found, s_faults[at][0], s_faults[at][1]),
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(JSON_NONE, cli_unity_finding(found, s_faults[at][0], s_faults[at][1]),
                                       s_faults[at][0]);
     }
 }
@@ -167,8 +167,8 @@ void test_a_property_adjacent_a_known_one_is_offered_it(void)
     const unsigned int fix = first_fix(cli_unity_finding(file_findings(), "schema-property", NULL));
     TEST_ASSERT_EQUAL_STRING(
         "\"name\"", cli_unity_member_text(
-                        EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json,
-                                   .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                        EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                                   .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                        .json_read = s_json, .object = fix, .name = "edits"),
                                    .index = 0u),
                         "text"));
@@ -243,13 +243,13 @@ void test_a_schema_completes_from_its_own_schema(void)
 void test_every_schemas_text_and_tokens_are_released(void)
 {
     (void)file_findings();
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_schema_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_schema_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_schema_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_schema_owner));
 }
 
 void test_a_files_findings_and_indexed_lines_are_released(void)
 {
     (void)file_findings();
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_build_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_build_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_build_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_build_owner));
 }

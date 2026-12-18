@@ -28,13 +28,13 @@ static void called(const char *word)
 // the manifest of the case: rust with its name, and a tool with none
 #define TEST_MANIFEST "[{\"id\":\"rust\",\"name\":\"Rust\"},{\"id\":\"bare\"}]"
 
-static unsigned int manifest_given(const CliToolchainsJsonNodesMoreCfg *args)
+static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = args->json_out,
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = args->json_out,
                       .text = TEST_MANIFEST, .size = sizeof(TEST_MANIFEST) - 1u, .err_msg = &err_msg,
-                      .owner = g_cli_executables_owner);
+                      .owner = g_executables_owner);
 }
 
 // whether the search finds the tool's program, its path, and whether the program asked for lies beside it
@@ -42,21 +42,21 @@ static int s_has_program;
 static const char *s_found_program;
 static int s_program_beside;
 
-static char (*path_allocated_given(unsigned int *count, const CellOwner *owner)) [CLI_PATH_MAX_LEN] {
+static char (*path_allocated_given(unsigned int *count, const CellOwner *owner)) [PATH_MAX_LEN] {
     (void)owner;
     *count = 0u;
     return NULL;
 }
 
-static void find_given(const CliToolchainsJsonCfg *args)
+static void find_given(const ToolchainsJsonCfg *args)
 {
     args->found->has_program = s_has_program;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->found->program, .src = s_found_program, .cap = 64u});
 }
 
-static int program_in_given(const CliToolchainsDirCfg *args)
+static int program_in_given(const ToolchainsDirCfg *args)
 {
-    VerbaLinea line = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->dir);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->names[0]);
@@ -76,12 +76,12 @@ static char s_words_seen[2048];
 static char *run_text(const char *text, unsigned long long *size)
 {
     *size = CLI_UNITY_LENGTH(text);
-    char *const cell = g_platform_guard->temporary_buf_alloc(*size + 1ULL, g_cli_runs_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(*size + 1ULL, g_runs_owner);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = text, .bytes = *size + 1ULL});
     return cell;
 }
 
-static int run_given(const CliWordsCtx *args)
+static int run_given(const WordsCtx *args)
 {
     VerbaLinea line = {s_words_seen, sizeof(s_words_seen), 0ULL};
     for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
@@ -104,7 +104,7 @@ static int run_given(const CliWordsCtx *args)
 // the lines that a job's run printed, NULL after the last
 static const char *const *s_lines;
 
-static unsigned int lines_count_given(const CliRunnerLinesIndexCfg *args)
+static unsigned int lines_count_given(const RunnerLinesIndexCfg *args)
 {
     (void)args;
     unsigned int count = 0u;
@@ -115,7 +115,7 @@ static unsigned int lines_count_given(const CliRunnerLinesIndexCfg *args)
     return count;
 }
 
-static unsigned long long lines_longest_given(const CliRunnerLinesIndexCfg *args)
+static unsigned long long lines_longest_given(const RunnerLinesIndexCfg *args)
 {
     unsigned long long longest = 0ULL;
     for (unsigned int at = 0u; at < lines_count_given(args); at += 1u)
@@ -126,7 +126,7 @@ static unsigned long long lines_longest_given(const CliRunnerLinesIndexCfg *args
     return longest;
 }
 
-static unsigned long long lines_read_given(const CliRunnerLinesIndexCfg *args)
+static unsigned long long lines_read_given(const RunnerLinesIndexCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->out, .src = s_lines[args->index], .cap = args->capacity});
     return CLI_UNITY_LENGTH(s_lines[args->index]);
@@ -135,7 +135,7 @@ static unsigned long long lines_read_given(const CliRunnerLinesIndexCfg *args)
 // the values of a job, each a key and its value, NULL after the last key
 static const char *const *s_values;
 
-static const char *first_given(const CliExecutablesKeyCtx *args)
+static const char *first_given(const ExecutablesKeyCtx *args)
 {
     for (unsigned int at = 0u; (s_values != NULL) && (s_values[at] != NULL); at += 2u)
     {
@@ -147,18 +147,18 @@ static const char *first_given(const CliExecutablesKeyCtx *args)
     return args->fallback;
 }
 
-static void build_folder_given(const CliExecutablesOutCtx *args)
+static void build_folder_given(const ExecutablesOutCtx *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->out, .src = "build/", .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->out, .src = "build/", .cap = PATH_MAX_LEN});
 }
 
 // whether the call finds CMake's or Meson's artifact, which it writes as the build folder and the name
 static int s_artifact_found;
 
-static int artifact_given(const CliExecutablesNameOutCtx *args)
+static int artifact_given(const ExecutablesNameOutCtx *args)
 {
     called((args->config != NULL) ? args->config : "meson");
-    VerbaLinea line = {args->out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->build);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
@@ -169,23 +169,23 @@ static int artifact_given(const CliExecutablesNameOutCtx *args)
 // whether a PyInstaller spec names its program, and the folder that it builds into
 static int s_spec_named;
 
-static int spec_init_given(const CliExecutablesTextExeCtx *args)
+static int spec_init_given(const ExecutablesTextExeCtx *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "dist/app", .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "dist/app", .cap = PATH_MAX_LEN});
     return s_spec_named;
 }
 
-static const CliToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
-static const CliToolchainsJsonNs s_test_find = {.find = find_given};
-static const CliToolchainsDirNs s_test_program_in = {.program_in = program_in_given};
-static const CliWordsNs s_test_words = {.run_result_free = cli_run_result_free, .run = run_given};
-static const CliRunnerLinesIndexNs s_test_lines = {
+static const ToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
+static const ToolchainsJsonNs s_test_find = {.find = find_given};
+static const ToolchainsDirNs s_test_program_in = {.program_in = program_in_given};
+static const WordsNs s_test_words = {.run_result_free = runner_run_result_free, .run = run_given};
+static const RunnerLinesIndexNs s_test_lines = {
     .lines_count = lines_count_given, .lines_longest = lines_longest_given, .lines_read = lines_read_given};
-static const CliExecutablesKeyNs s_test_first = {.first = first_given};
-static const CliExecutablesOutNs s_test_build_folder = {.build_folder = build_folder_given};
-static const CliExecutablesNameOutNs s_test_artifacts = {.cmake_artifact = artifact_given,
+static const ExecutablesKeyNs s_test_first = {.first = first_given};
+static const ExecutablesOutNs s_test_build_folder = {.build_folder = build_folder_given};
+static const ExecutablesNameOutNs s_test_artifacts = {.cmake_artifact = artifact_given,
                                                          .meson_artifact = artifact_given};
-static const CliExecutablesTextExeNs s_test_spec = {.spec_init = spec_init_given};
+static const ExecutablesTextExeNs s_test_spec = {.spec_init = spec_init_given};
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
 static const MinimumSecurityGuard *pool_guard(void)
@@ -208,32 +208,32 @@ static int s_tree_own;
 
 // the source compiled here, with the test's manifest, PATH, runs, lines, values, artifacts, spec and guard
 #define g_platform_guard s_test_guard
-#define cli_toolchains_json_nodes_more s_test_manifest
-#define cli_toolchains_path_allocated path_allocated_given
-#define cli_toolchains_json s_test_find
-#define cli_toolchains_dir s_test_program_in
-#define cli_words_internal s_test_words
-#define cli_runner_lines_index (*(s_tree_own ? &cli_runner_lines_index : &s_test_lines))
-#define cli_executables_key_internal s_test_first
-#define cli_executables_out_internal s_test_build_folder
-#define cli_executables_name_out_internal s_test_artifacts
-#define cli_executables_text_exe_internal s_test_spec
+#define toolchains_json_nodes_more s_test_manifest
+#define toolchains_path_allocated path_allocated_given
+#define toolchains_json s_test_find
+#define toolchains_dir s_test_program_in
+#define words_internal s_test_words
+#define runner_lines_index (*(s_tree_own ? &runner_lines_index : &s_test_lines))
+#define executables_key_internal s_test_first
+#define executables_out_internal s_test_build_folder
+#define executables_name_out_internal s_test_artifacts
+#define executables_text_exe_internal s_test_spec
 #include "includes/executables/executables.c"
 #undef g_platform_guard
-#undef cli_toolchains_json_nodes_more
-#undef cli_toolchains_path_allocated
-#undef cli_toolchains_json
-#undef cli_toolchains_dir
-#undef cli_words_internal
-#undef cli_runner_lines_index
-#undef cli_executables_key_internal
-#undef cli_executables_out_internal
-#undef cli_executables_name_out_internal
-#undef cli_executables_text_exe_internal
+#undef toolchains_json_nodes_more
+#undef toolchains_path_allocated
+#undef toolchains_json
+#undef toolchains_dir
+#undef words_internal
+#undef runner_lines_index
+#undef executables_key_internal
+#undef executables_out_internal
+#undef executables_name_out_internal
+#undef executables_text_exe_internal
 
 // the folder of the case, and why a call failed
-static char s_root[CLI_PATH_MAX_LEN];
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err_msg = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)
@@ -254,17 +254,17 @@ static int why_holds(const char *text)
 
 static const char s_dotnet_project[] = "app/Hello.csproj";
 // the lines' rings over bytes of the suite's own, as the runner positions its rings over its span of the rings block
-static CliRunLines s_run_lines;
-static embed_u8 s_run_lines_text[CLI_LINES_TEXT];
-static CliRunnerLine s_run_lines_records[CLI_LINES_MAX];
+static RunLines s_run_lines;
+static embed_u8 s_run_lines_text[LINES_TEXT];
+static RunnerLine s_run_lines_records[LINES_MAX];
 
 // `path` joined under `folder`, in a static text, with the program's file name for this platform
 static const char *program_in(const char *folder, const char *program)
 {
-    static char s_requested[CLI_PATH_MAX_LEN];
-    char file[CLI_NAME_MAX_LEN];
+    static char s_requested[PATH_MAX_LEN];
+    char file[NAME_MAX_LEN];
     VerbaLinea line = {s_requested, sizeof(s_requested), 0ULL};
-    EMBED_CALL(cli_executables_name_out_folder_internal.program_file, CliExecutablesNameOutFolderCtx, .name = program,
+    EMBED_CALL(executables_name_out_folder_internal.program_file, ExecutablesNameOutFolderCtx, .name = program,
                .out = file);
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, file);
@@ -310,20 +310,20 @@ void tearDown(void)
 static int program_of(const char *tool, const char *name, char *path)
 {
     s_err_msg.at = 0ULL;
-    return cli_executables_program(
-        &(CliExecutablesToolCfg){.tool = tool, .name = name, .path = path, .err_msg = &s_err_msg});
+    return executables_program(
+        &(ExecutablesToolCfg){.tool = tool, .name = name, .path = path, .err_msg = &s_err_msg});
 }
 
 void test_a_program_lies_beside_its_toolchain_s_tool(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(program_of("rust", "cargo", path));
     TEST_ASSERT_EQUAL_STRING("/opt/rust/bin/cargo", path);
 }
 
 void test_a_program_of_no_toolchain_or_not_found_says_which(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     TEST_ASSERT_FALSE(program_of("none", "cargo", path));
     TEST_ASSERT_TRUE(why_holds("none"));
     s_has_program = 0;
@@ -350,7 +350,7 @@ static int version_of(const char *out, int patch)
 {
     s_out = out;
     s_err_msg.at = 0ULL;
-    return cli_executables_version_read(&(CliExecutablesVersionCfg){.program = "node",
+    return executables_version_read(&(ExecutablesVersionCfg){.program = "node",
                                                                     .major = &s_major,
                                                                     .minor = &s_minor,
                                                                     .patch = patch ? &s_patch : NULL,
@@ -384,17 +384,17 @@ void test_a_version_of_fewer_than_three_numbers_or_no_run_says_so(void)
 // the output of `rust`'s cargo with `count` words of `request`: what the call answers
 static int output_of(const char *const *request, unsigned int count)
 {
-    static CliRunResult *result;
-    result = cli_run_result_alloc();
+    static RunResult *result;
+    result = run_result_alloc();
     s_err_msg.at = 0ULL;
-    const int read = cli_executables_output(&(CliExecutablesNameCtx){.name = "cargo",
+    const int read = executables_output(&(ExecutablesNameCtx){.name = "cargo",
                                                                      .folder = s_root,
                                                                      .tool = "rust",
                                                                      .request = request,
                                                                      .count = count,
                                                                      .run_result = result,
                                                                      .err_msg = &s_err_msg});
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = result);
     return read;
 }
 
@@ -430,14 +430,14 @@ void test_a_tool_that_fails_or_is_not_found_says_why_in_one_trimmed_line(void)
 static int artifact_of(const char *id, char *path)
 {
     s_err_msg.at = 0ULL;
-    return cli_executables_init(&(CliExecutablesPathCfg){
+    return executables_init(&(ExecutablesPathCfg){
         .path = path, .err_msg = &s_err_msg, .values = NULL, .root = s_root, .id = id, .lines = NULL});
 }
 
 // the path `rest` under the folder of the case, made a file where `made` is 1
 static const char *under_root(const char *rest, int made)
 {
-    static char path[CLI_PATH_MAX_LEN];
+    static char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_ch(&line, '/');
@@ -445,9 +445,9 @@ static const char *under_root(const char *rest, int made)
     (void)mmgr_line_finish(&line);
     if (made)
     {
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         TEST_ASSERT_TRUE(
-            EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder));
+            EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
         TEST_ASSERT_TRUE(
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
@@ -456,20 +456,20 @@ static const char *under_root(const char *rest, int made)
     return path;
 }
 
-// `rest` with the end of a program's file on this system after it, as cli_program_file names the file
+// `rest` with the end of a program's file on this system after it, as executables_program_file names the file
 static const char *program_named(const char *rest)
 {
-    static char named[CLI_PATH_MAX_LEN];
+    static char named[PATH_MAX_LEN];
     VerbaLinea line = {named, sizeof(named), 0ULL};
     mmgr_line_put(&line, rest);
-    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    mmgr_line_put(&line, g_system_facts.program_end);
     (void)mmgr_line_finish(&line);
     return named;
 }
 
 void test_an_id_that_names_no_executable_job_or_build_script_says_so(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     static const char *const ids[4] = {"job/Cargo.toml:app", "executable/Cargo.toml", "executable/:app",
                                        "executable/readme.md:app"};
     for (unsigned int at = 0u; at < 4u; at += 1u)
@@ -481,11 +481,11 @@ void test_an_id_that_names_no_executable_job_or_build_script_says_so(void)
     TEST_ASSERT_FALSE(artifact_of("execut:able/x", path));
     // a tree with an empty name, whose script of no name joins to a path with no parent
     s_err_msg.at = 0ULL;
-    TEST_ASSERT_FALSE(cli_executables_init(&(CliExecutablesPathCfg){
+    TEST_ASSERT_FALSE(executables_init(&(ExecutablesPathCfg){
         .path = path, .err_msg = &s_err_msg, .values = NULL, .root = "", .id = "executable/:app", .lines = NULL}));
-    static char expected[CLI_ERR_MSG_MAX_LEN];
+    static char expected[ERR_MSG_MAX_LEN];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "executables.not-build-script",
+    command_line_message_put(&(MessageCfg){.id = "executables.not-build-script",
                                      .out = &line,
                                      .names = (const char *const[]){"script"},
                                      .values = (const char *const[]){""},
@@ -496,14 +496,14 @@ void test_an_id_that_names_no_executable_job_or_build_script_says_so(void)
 
 void test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_file(s_root, "Cargo.toml", "[package]\n");
-    static char target[CLI_PATH_MAX_LEN + 64u];
+    static char target[PATH_MAX_LEN + 64u];
     VerbaLinea line = {target, sizeof(target), 0ULL};
     mmgr_line_put(&line, "{\"target_directory\":\"");
     // the folder escaped as a JSON string holds it, as a folder of Windows holds backslashes
     // Explicit cast reads the folder's text as its bytes
-    cli_json_escaped_lossy(&(CliJsonTreeLengthOutCfg){
+    json_tree_json_escaped_lossy(&(JsonTreeLengthOutCfg){
         .length = CLI_UNITY_LENGTH(s_root), .out = &line, .text_bytes = (const unsigned char *)s_root});
     mmgr_line_put(&line, "/target\"}");
     (void)mmgr_line_finish(&line);
@@ -523,14 +523,14 @@ void test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target(void)
 
 void test_cargo_s_metadata_that_fails_or_names_no_target_says_why(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_file(s_root, "Cargo.toml", "[package]\n");
     s_out = "{}";
     TEST_ASSERT_FALSE(artifact_of("executable/Cargo.toml:app", path));
-    TEST_ASSERT_TRUE(why_holds(cli_message("executables.cargo-metadata-no-target")));
+    TEST_ASSERT_TRUE(why_holds(command_line_message("executables.cargo-metadata-no-target")));
     s_out = "not json";
     TEST_ASSERT_FALSE(artifact_of("executable/Cargo.toml:app", path));
-    TEST_ASSERT_TRUE(why_holds(cli_message("executables.cargo-metadata")));
+    TEST_ASSERT_TRUE(why_holds(command_line_message("executables.cargo-metadata")));
     s_code = 1LL;
     s_err = " the manifest breaks \n";
     TEST_ASSERT_FALSE(artifact_of("executable/Cargo.toml:app", path));
@@ -543,12 +543,12 @@ void test_cargo_s_metadata_that_fails_or_names_no_target_says_why(void)
 
 void test_cargo_s_target_folder_past_the_room_of_a_path_says_why(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_file(s_root, "Cargo.toml", "[package]\n");
-    static char target[CLI_PATH_MAX_LEN + 64u];
+    static char target[PATH_MAX_LEN + 64u];
     VerbaLinea line = {target, sizeof(target), 0ULL};
     mmgr_line_put(&line, "{\"target_directory\":\"/");
-    for (unsigned int at = 1u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 1u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 't');
     }
@@ -556,15 +556,15 @@ void test_cargo_s_target_folder_past_the_room_of_a_path_says_why(void)
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
     s_out = target;
     TEST_ASSERT_FALSE(artifact_of("executable/Cargo.toml:app", path));
-    TEST_ASSERT_TRUE(why_holds(cli_message("executables.cargo-target-too-long")));
+    TEST_ASSERT_TRUE(why_holds(command_line_message("executables.cargo-target-too-long")));
 }
 
 void test_cmake_and_meson_artifacts_come_from_their_build_folders(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     TEST_ASSERT_FALSE(artifact_of("executable/CMakeLists.txt:app", path));
     TEST_ASSERT_EQUAL_STRING(" Debug", s_calls);
-    static char made[CLI_PATH_MAX_LEN];
+    static char made[PATH_MAX_LEN];
     VerbaLinea line = {made, sizeof(made), 0ULL};
     mmgr_line_put(&line, "build/Debug/app");
     (void)mmgr_line_finish(&line);
@@ -580,7 +580,7 @@ void test_cmake_and_meson_artifacts_come_from_their_build_folders(void)
 
 void test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     // the host's pair names the artifact where the job names none, and no artifact lies there yet
     TEST_ASSERT_FALSE(artifact_of("executable/go.mod:app", path));
     static const char *const windows[4] = {"GOOS", "windows", "GOARCH", "amd64"};
@@ -595,7 +595,7 @@ void test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them(void)
 
 void test_a_pyinstaller_spec_names_the_folder_of_its_artifact(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     TEST_ASSERT_FALSE(artifact_of("executable/app.spec:app", path));
     TEST_ASSERT_TRUE(why_holds("app.spec"));
     cli_unity_file(s_root, "app.spec", "a = Analysis()\n");
@@ -611,13 +611,13 @@ void test_a_pyinstaller_spec_names_the_folder_of_its_artifact(void)
 static int dotnet_of(const char *name, char *path)
 {
     s_err_msg.at = 0ULL;
-    return cli_dotnet_artifact(
-        &(CliExecutablesNameOutErrMsgCtx){.name = name, .out = path, .err_msg = &s_err_msg, .lines = NULL});
+    return executables_dotnet_artifact(
+        &(ExecutablesNameOutErrMsgCtx){.name = name, .out = path, .err_msg = &s_err_msg, .lines = NULL});
 }
 
 void test_dotnet_s_artifact_comes_from_the_last_line_of_its_project(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     static const char *const lines[5] = {"  app -> /old/app.dll", "noise", "  app -> /out/app.dll  ", "lib -> /x/",
                                          NULL};
     s_lines = lines;
@@ -628,7 +628,7 @@ void test_dotnet_s_artifact_comes_from_the_last_line_of_its_project(void)
     TEST_ASSERT_TRUE(dotnet_of("app", path));
     TEST_ASSERT_EQUAL_STRING(program_named("/pub/app"), path);
     // a folder on the disk that the line names with no slash, and an assembly with no folder
-    static char folder_line[CLI_PATH_MAX_LEN + 16u];
+    static char folder_line[PATH_MAX_LEN + 16u];
     VerbaLinea line = {folder_line, sizeof(folder_line), 0ULL};
     mmgr_line_put(&line, "app -> ");
     mmgr_line_put(&line, s_root);
@@ -670,7 +670,7 @@ void test_dotnet_s_artifact_comes_from_the_last_line_of_its_project(void)
 
 void test_dotnet_s_lines_with_no_line_of_the_project_say_so(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     TEST_ASSERT_FALSE(dotnet_of("app", path));
     TEST_ASSERT_TRUE(why_holds("app"));
     static const char *const lines[3] = {"ap", "lib -> /x/lib.dll", NULL};
@@ -683,7 +683,7 @@ void test_dotnet_s_lines_with_no_line_of_the_project_say_so(void)
 
 void test_a_job_of_dotnet_takes_its_artifact_from_its_lines(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     static const char *const lines[2] = {"app -> /none/app.dll", NULL};
     s_lines = lines;
     TEST_ASSERT_FALSE(artifact_of("executable/app.csproj:app", path));
@@ -695,15 +695,15 @@ void test_a_job_of_dotnet_takes_its_artifact_from_its_lines(void)
 void test_a_dotnet_program_is_adjacent_the_assembly_built(void)
 {
     static const char s_built[] = "  Hello -> C:/t/bin/Debug/net10.0/Hello.dll";
-    char out[CLI_PATH_MAX_LEN];
+    char out[PATH_MAX_LEN];
     // the tree's own index reads the lines of the old suite's ring
     s_tree_own = 1;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_run_lines, .text = s_built,
+    EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = &s_run_lines, .text = s_built,
                .length = sizeof(s_built) - 1u);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_executables_name_out_err_msg_internal.dotnet_artifact,
-                                CliExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_run_lines, .out = out,
+    TEST_ASSERT_TRUE(EMBED_CALL(executables_name_out_err_msg_internal.dotnet_artifact,
+                                ExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_run_lines, .out = out,
                                 .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Debug/net10.0/", "Hello"), out);
 }
@@ -711,15 +711,15 @@ void test_a_dotnet_program_is_adjacent_the_assembly_built(void)
 void test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first(void)
 {
     static const char s_published[] = "  Hello -> C:/t/bin/Release/net10.0/win-x64/publish/";
-    char out[CLI_PATH_MAX_LEN];
+    char out[PATH_MAX_LEN];
     // the tree's own index reads the lines of the old suite's ring
     s_tree_own = 1;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_run_lines, .text = s_published,
+    EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = &s_run_lines, .text = s_published,
                .length = sizeof(s_published) - 1u);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_executables_name_out_err_msg_internal.dotnet_artifact,
-                                CliExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_run_lines, .out = out,
+    TEST_ASSERT_TRUE(EMBED_CALL(executables_name_out_err_msg_internal.dotnet_artifact,
+                                ExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_run_lines, .out = out,
                                 .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Release/net10.0/win-x64/publish/", "Hello"), out);
 }

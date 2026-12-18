@@ -29,7 +29,7 @@ typedef struct
     char digit;
     const char *list;
     unsigned long long size;
-    void (*each)(const CliEachPathCfg *args);
+    void (*each)(const EachPathCfg *args);
     void *context;
     const char *const *words;
     const char *input;
@@ -59,39 +59,39 @@ EMBED_INLINE int clipboard_run(const PosixClipboardCtx *args)
     const char *input = args->input;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliRunResult *const run_result = cli_run_result_alloc();
+    RunResult *const run_result = run_result_alloc();
     const int done =
-        EMBED_CALL(cli_words_internal.run_result_feed, CliWordsCtx, .words = words, .folder = NULL, .settings = s_utf8,
+        EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = NULL, .settings = s_utf8,
                    .count = 1u, .input = input, .length = args->size, .run_result = run_result, .err_msg = &err_msg) &&
         (run_result->code == 0LL);
     if (done && (args->out != NULL))
     {
         mmgr_line_put_n(args->out, run_result->out, run_result->out_size);
     }
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return done;
 }
 
-int cli_clipboard_text_read(const CliCtx *args)
+int command_line_clipboard_text_read(const Ctx *args)
 {
     static const char *const s_words[2] = {"pbpaste", NULL};
     return EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words, .input = "", .size = 0ULL,
                       .out = args->text_verba_linea_pointer);
 }
 
-int cli_clipboard_text_write(const CliSizeTextCtx *args)
+int command_line_clipboard_text_write(const SizeTextCtx *args)
 {
     static const char *const s_words[2] = {"pbcopy", NULL};
     return EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words, .input = args->text, .size = args->size,
                       .out = NULL);
 }
 
-int cli_clipboard_files_append(const CliCountCtx *args)
+int command_line_clipboard_files_append(const CountCtx *args)
 {
     // the window alone knows a cut on macOS, whose pasteboard says no cut of files
     static const char *const s_words[6] = {"osascript", "-l", "JavaScript", "-e", s_files_append_script, NULL};
     const unsigned long long input_capacity = 4096u;
-    char *const input_cell = g_platform_guard->temporary_buf_alloc(input_capacity, g_cli_platform_owner);
+    char *const input_cell = g_platform_guard->temporary_buf_alloc(input_capacity, g_platform_owner);
     VerbaLinea input = mmgr_line_over(input_cell, input_capacity);
     if (input.out == NULL)
     {
@@ -104,24 +104,24 @@ int cli_clipboard_files_append(const CliCountCtx *args)
     }
     const int put = mmgr_line_ok(&input) && EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words,
                                                        .input = input.out, .size = input.at, .out = NULL);
-    g_platform_guard->buf_release(input.out, g_cli_platform_owner);
+    g_platform_guard->buf_release(input.out, g_platform_owner);
     return put;
 }
 
 // a path osascript wrote, one to a line, passed on
 typedef struct
 {
-    void (*each)(const CliEachPathCfg *args);
+    void (*each)(const EachPathCfg *args);
     void *context;
-} CliClipboardEach;
+} ClipboardEach;
 
-unsigned int cli_clipboard_files_read(const CliEachCtx *args)
+unsigned int command_line_clipboard_files_read(const EachCtx *args)
 {
     int *cut = args->cut_pointer;
     *cut = -1;
     static const char *const s_words[6] = {"osascript", "-l", "JavaScript", "-e", s_files_held_script, NULL};
     const unsigned long long paths_capacity = 4096u;
-    char *const paths_cell = g_platform_guard->temporary_buf_alloc(paths_capacity, g_cli_platform_owner);
+    char *const paths_cell = g_platform_guard->temporary_buf_alloc(paths_capacity, g_platform_owner);
     VerbaLinea paths = mmgr_line_over(paths_cell, paths_capacity);
     if (paths.out == NULL)
     {
@@ -134,47 +134,47 @@ unsigned int cli_clipboard_files_read(const CliEachCtx *args)
         for (unsigned long long at = 0ULL; at < paths.at;)
         {
             const unsigned long long from = at;
-            const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+            const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                       .text = paths.out, .at = from, .size = paths.at, .set = "\n");
             at = end + 1ULL;
             if (end <= from)
             {
                 continue;
             }
-            char path[CLI_PATH_MAX_LEN];
+            char path[PATH_MAX_LEN];
             VerbaLinea line = {path, sizeof(path), 0ULL};
             mmgr_line_put_n(&line, paths.out + from, end - from);
             if (mmgr_line_finish(&line) != 0ULL)
             {
-                EMBED_CALL(args->each, CliEachPathCfg, .context = args->context, .path = path);
+                EMBED_CALL(args->each, EachPathCfg, .context = args->context, .path = path);
                 count += 1u;
             }
         }
     }
-    g_platform_guard->buf_release(paths.out, g_cli_platform_owner);
+    g_platform_guard->buf_release(paths.out, g_platform_owner);
     return count;
 }
 
-void cli_clipboard_clear(void)
+void clipboard_clear(void)
 {
     static const char *const s_words[6] = {"osascript", "-l", "JavaScript", "-e", s_emptied_script, NULL};
     (void)EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words, .input = "", .size = 0ULL, .out = NULL);
 }
 
-void cli_clipboard_units_released(void)
+void clipboard_units_released(void)
 {
     // the pasteboard holds its own copy of a text that pbcopy put, and serves nothing from the pages
 }
 
-int cli_clipboard_units_put(const CliClipboardUnitsCtx *args)
+int clipboard_units_put(const ClipboardUnitsCtx *args)
 {
     (void)args;
     // pbcopy takes the UTF-8 text from the pages through its input
     static const char *const s_words[2] = {"pbcopy", NULL};
-    const int put = cli_clipboard_units_text_made() &&
-                    EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words, .input = g_cli_clipboard_units_text,
-                               .size = g_cli_clipboard_units_text_size, .out = NULL);
-    cli_clipboard_units_pages_free();
+    const int put = clipboard_units_text_made() &&
+                    EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words, .input = g_clipboard_units_text,
+                               .size = g_clipboard_units_text_size, .out = NULL);
+    clipboard_units_pages_free();
     return put;
 }
 #endif

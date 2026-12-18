@@ -85,7 +85,7 @@ static const QueryProcessNs s_test_wait = {.process_wait = process_wait_given};
 
 // ---- the fixture ----
 
-static CliPlan s_plan;
+static Plan s_plan;
 static char s_error[512];
 
 void setUp(void)
@@ -106,7 +106,7 @@ void tearDown(void)
 static unsigned int plan_text(const char *text)
 {
     const unsigned int at = s_plan.used;
-    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}) + 1u;
+    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}) + 1u;
     memor.cpy(&(MemoriaCfg){.dst = s_plan.text + at, .src = text, .bytes = size});
     s_plan.used += (unsigned int)size;
     return at;
@@ -115,7 +115,7 @@ static unsigned int plan_text(const char *text)
 // each line that the up prints, counted
 static unsigned int s_printed;
 
-static void printed(const CliEachLineSizeCfg *args)
+static void printed(const EachLineSizeCfg *args)
 {
     (void)args;
     s_printed += 1u;
@@ -124,10 +124,10 @@ static void printed(const CliEachLineSizeCfg *args)
 // the plan's container brought up: what the call returns, why into s_error
 static int up(void)
 {
-    char address[CLI_PATH_MAX_LEN];
+    char address[PATH_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    const int done = cli_devcontainer_up(
-        &(CliDevcontainerErrMsgCfg){.err_msg = &err_msg, .plan = &s_plan, .address = address, .sink = {printed, NULL}});
+    const int done = devcontainer_up(
+        &(DevcontainerErrMsgCfg){.err_msg = &err_msg, .plan = &s_plan, .address = address, .sink = {printed, NULL}});
     (void)mmgr_line_finish(&err_msg);
     return done;
 }
@@ -136,35 +136,35 @@ static int up(void)
 
 void test_an_image_past_a_paths_room_brings_nothing_up_and_says_why(void)
 {
-    static char s_image[CLI_PATH_MAX_LEN + 1u];
-    memor.set(&(MemoriaCfg){.dst = s_image, .val = 'i', .bytes = CLI_PATH_MAX_LEN});
-    s_plan.source = CLI_SOURCE_IMAGE;
+    static char s_image[PATH_MAX_LEN + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_image, .val = 'i', .bytes = PATH_MAX_LEN});
+    s_plan.source = SOURCE_IMAGE;
     s_plan.name = plan_text("box");
     s_plan.image = plan_text(s_image);
     TEST_ASSERT_FALSE(up());
-    TEST_ASSERT_EQUAL_STRING(cli_message("devcontainer-up.image-too-long"), s_error);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("devcontainer-up.image-too-long"), s_error);
     // the one start is the read of whether the container runs
     TEST_ASSERT_EQUAL_UINT(1u, s_starts);
 }
 
 void test_an_image_that_fits_goes_on_to_run_its_container(void)
 {
-    static char s_image[CLI_PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = s_image, .val = 'i', .bytes = CLI_PATH_MAX_LEN - 1u});
-    s_image[CLI_PATH_MAX_LEN - 1u] = '\0';
-    s_plan.source = CLI_SOURCE_IMAGE;
+    static char s_image[PATH_MAX_LEN];
+    memor.set(&(MemoriaCfg){.dst = s_image, .val = 'i', .bytes = PATH_MAX_LEN - 1u});
+    s_image[PATH_MAX_LEN - 1u] = '\0';
+    s_plan.source = SOURCE_IMAGE;
     s_plan.name = plan_text("box");
     s_plan.image = plan_text(s_image);
     TEST_ASSERT_FALSE(up());
     TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){
-        .src = s_error, .other = cli_message("devcontainer-up.image-too-long"), .cap = CLI_POOL_BYTES}));
+        .src = s_error, .other = command_line_message("devcontainer-up.image-too-long"), .cap = POOL_BYTES}));
     // the read of the container, then the run of the image
     TEST_ASSERT_EQUAL_UINT(2u, s_starts);
 }
 
 // ---- docker of the case's script: the image, the build, the compose project and their commands ----
 
-static char s_address[CLI_PATH_MAX_LEN];
+static char s_address[PATH_MAX_LEN];
 
 // the runs of the script, in order
 static void scripted(const DockerRun *runs, unsigned int count)
@@ -181,7 +181,7 @@ static int upped(void)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     s_address[0] = '\0';
-    const int done = cli_devcontainer_up(&(CliDevcontainerErrMsgCfg){
+    const int done = devcontainer_up(&(DevcontainerErrMsgCfg){
         .err_msg = &err_msg, .plan = &s_plan, .address = s_address, .sink = {printed, NULL}});
     (void)mmgr_line_finish(&err_msg);
     return done;
@@ -191,7 +191,7 @@ static int upped(void)
 // creation and one on its start. The start's command is a line for a shell
 static void image_plan(void)
 {
-    s_plan.source = CLI_SOURCE_IMAGE;
+    s_plan.source = SOURCE_IMAGE;
     s_plan.root = plan_text("/tree");
     s_plan.name = plan_text("box");
     s_plan.folder = plan_text("/work");
@@ -201,9 +201,9 @@ static void image_plan(void)
     s_plan.words.at[0] = plan_text("make");
     s_plan.words.at[1] = plan_text("echo up");
     s_plan.words.count = 2u;
-    s_plan.on_create[0] = (CliPlanCommand){0, 0u, 1u};
+    s_plan.on_create[0] = (PlanCommand){0, 0u, 1u};
     s_plan.on_creates = 1u;
-    s_plan.on_start[0] = (CliPlanCommand){1, 1u, 1u};
+    s_plan.on_start[0] = (PlanCommand){1, 1u, 1u};
     s_plan.on_starts = 1u;
     s_plan.env.at[0] = plan_text("A");
     s_plan.env.at[1] = plan_text("1");
@@ -266,7 +266,7 @@ void test_an_image_with_no_container_runs_one_with_its_mounts_and_runs_its_comma
     s_error[0] = '\0';
     scripted(s_unstarted, 2u);
     TEST_ASSERT_FALSE(upped());
-    TEST_ASSERT_EQUAL_STRING(cli_message("devcontainer-up.docker-cannot-start"), s_error);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("devcontainer-up.docker-cannot-start"), s_error);
     // the creation's command that fails, and the start's, each bring nothing up
     static const DockerRun s_create_failed[3] = {{1, "", 1LL}, {1, "", 0LL}, {1, "", 1LL}};
     s_starts = 0u;
@@ -281,7 +281,7 @@ void test_an_image_with_no_container_runs_one_with_its_mounts_and_runs_its_comma
 void test_a_dockerfile_is_built_with_its_args_and_target_and_its_image_runs(void)
 {
     image_plan();
-    s_plan.source = CLI_SOURCE_BUILD;
+    s_plan.source = SOURCE_BUILD;
     s_plan.dockerfile = plan_text("Dockerfile");
     s_plan.context = plan_text(".");
     s_plan.args.at[0] = plan_text("V");
@@ -306,18 +306,18 @@ void test_a_dockerfile_is_built_with_its_args_and_target_and_its_image_runs(void
     s_starts = 0u;
     scripted(s_none, 1u);
     TEST_ASSERT_FALSE(upped());
-    TEST_ASSERT_EQUAL_STRING(cli_message("devcontainer-up.description-no-image"), s_error);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("devcontainer-up.description-no-image"), s_error);
     // the words of a compose project come from a compose plan alone
-    CliWords words;
+    Words words;
     memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
-    TEST_ASSERT_FALSE(cli_plan_compose_words(&(CliDevcontainerPlanWordsCfg){.plan = &s_plan, .words = &words}));
+    TEST_ASSERT_FALSE(deploy_plan_compose_words(&(DevcontainerPlanWordsCfg){.plan = &s_plan, .words = &words}));
 }
 
 // The plan of the compose project "proj" of the file c.yml and its service "web". The service `service_also`, where
 // the case gives one, comes up with it, and one command each runs on the creation and the start
 static void compose_plan(const char *service_also)
 {
-    s_plan.source = CLI_SOURCE_COMPOSE;
+    s_plan.source = SOURCE_COMPOSE;
     s_plan.name = plan_text("proj");
     s_plan.folder = plan_text("/work");
     s_plan.files.at[0] = plan_text("c.yml");
@@ -330,9 +330,9 @@ static void compose_plan(const char *service_also)
     }
     s_plan.words.at[0] = plan_text("make");
     s_plan.words.count = 1u;
-    s_plan.on_create[0] = (CliPlanCommand){0, 0u, 1u};
+    s_plan.on_create[0] = (PlanCommand){0, 0u, 1u};
     s_plan.on_creates = 1u;
-    s_plan.on_start[0] = (CliPlanCommand){0, 0u, 1u};
+    s_plan.on_start[0] = (PlanCommand){0, 0u, 1u};
     s_plan.on_starts = 1u;
 }
 
@@ -383,7 +383,7 @@ void test_a_compose_service_with_no_others_and_a_container_name_past_a_paths_roo
     // with no services named, the up names none, and every service of the project comes up
     TEST_ASSERT_EQUAL_STRING("docker compose -f c.yml -p proj up -d", s_ran[1]);
     // the address holds a path's room, and the id cut to that room fills it
-    TEST_ASSERT_EQUAL_UINT64(CLI_PATH_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_address));
+    TEST_ASSERT_EQUAL_UINT64(PATH_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_address));
 }
 
 void test_docker_takes_no_command_whose_words_pass_their_room(void)
@@ -396,27 +396,27 @@ void test_docker_takes_no_command_whose_words_pass_their_room(void)
     static const DockerRun s_made[1] = {{1, "", 1LL}};
     scripted(s_made, 1u);
     TEST_ASSERT_FALSE(upped());
-    TEST_ASSERT_EQUAL_STRING(cli_message("devcontainer-up.docker-command-contains-more"), s_error);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("devcontainer-up.docker-command-contains-more"), s_error);
     // a tree past the joined word's room, and a build arg past it, fill them too
-    CliWords words;
+    Words words;
     memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
     cli_words_join(&(DevcontainerUpCtx){.words_out = &words, .first = s_value, .second = "x"});
     TEST_ASSERT_TRUE(words.full);
     setUp();
     image_plan();
-    s_plan.source = CLI_SOURCE_BUILD;
+    s_plan.source = SOURCE_BUILD;
     s_plan.args.at[0] = plan_text("V");
     s_plan.args.at[1] = plan_text(s_value);
     s_plan.args.count = 2u;
     memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
-    char image[CLI_PATH_MAX_LEN];
+    char image[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(
-        cli_plan_build_words(&(CliDevcontainerPlanWordsCfg){.plan = &s_plan, .words = &words, .image = image}));
+        deploy_plan_build_words(&(DevcontainerPlanWordsCfg){.plan = &s_plan, .words = &words, .image = image}));
     TEST_ASSERT_TRUE(words.full);
 }
 
 // the sink of a run that prints nowhere
-static void unprinted(const CliEachLineSizeCfg *args)
+static void unprinted(const EachLineSizeCfg *args)
 {
     (void)args;
 }
@@ -424,7 +424,7 @@ static void unprinted(const CliEachLineSizeCfg *args)
 void test_words_that_are_full_stay_full_and_docker_with_none_names_no_command(void)
 {
     // a join into words full already keeps them full
-    CliWords words;
+    Words words;
     memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
     words.full = 1;
     cli_words_join(&(DevcontainerUpCtx){.words_out = &words, .first = "a", .second = "b"});
@@ -436,19 +436,19 @@ void test_words_that_are_full_stay_full_and_docker_with_none_names_no_command(vo
     memor.set(&(MemoriaCfg){.dst = s_root, .val = 'r', .bytes = sizeof(s_root) - 1u});
     s_plan.root = plan_text(s_root);
     memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
-    cli_plan_run_words(&(CliDevcontainerPlanWordsImageCfg){.plan = &s_plan, .image_read = "img", .words = &words});
+    deploy_plan_run_words(&(DevcontainerPlanWordsImageCfg){.plan = &s_plan, .image_read = "img", .words = &words});
     TEST_ASSERT_TRUE(words.full);
     // a build arg past the room, and one after it, find the words full
-    s_plan.source = CLI_SOURCE_BUILD;
+    s_plan.source = SOURCE_BUILD;
     s_plan.args.at[0] = plan_text("V");
     s_plan.args.at[1] = plan_text(s_root);
     s_plan.args.at[2] = plan_text("W");
     s_plan.args.at[3] = plan_text("3");
     s_plan.args.count = 4u;
     memor.set(&(MemoriaCfg){.dst = &words, .val = 0, .bytes = sizeof(words)});
-    char image[CLI_PATH_MAX_LEN];
+    char image[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(
-        cli_plan_build_words(&(CliDevcontainerPlanWordsCfg){.plan = &s_plan, .words = &words, .image = image}));
+        deploy_plan_build_words(&(DevcontainerPlanWordsCfg){.plan = &s_plan, .words = &words, .image = image}));
     TEST_ASSERT_TRUE(words.full);
     // full words start no read
     char output[CLI_DOCKER_OUTPUT];

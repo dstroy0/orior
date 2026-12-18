@@ -18,7 +18,7 @@
 #include "../../window/system.h"
 #include "windows_pad.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../gui_thread/gui_thread_calls.h"
+#include "../../window_thread/window_thread_calls.h"
 
 #include "../../system_calls/system_calls.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -51,7 +51,7 @@ typedef struct
     unsigned long long fence_value;
     IDXGISwapChain3 *chain;
     ID3D12Resource *back[2];
-    GuiRect stale[2];
+    Rect stale[2];
     unsigned int back_width;
     unsigned int back_height;
     ID3D12Heap *heap;
@@ -59,13 +59,13 @@ typedef struct
     ID3D12Resource *positioned[2];
     unsigned long long positioned_at[2];
 } SystemDevice;
-struct GuiSystem
+struct System
 {
     int taken;
     HWND window;
-    const GuiSystemEvents *events;
+    const SystemEvents *events;
     void *context;
-    GuiRaster displayed;
+    Raster displayed;
     int closed;
     unsigned short high_surrogate;
     unsigned int mods;
@@ -97,13 +97,13 @@ struct GuiSystem
     int decorated;
 };
 // the message another thread posts to wake the window's thread
-#define GUI_WAKE_MESSAGE (WM_APP + 1u)
+#define WAKE_MESSAGE (WM_APP + 1u)
 // the rows one notch of the wheel scrolls
-#define GUI_WHEEL_ROWS 3
+#define WHEEL_ROWS 3
 // the windows that are at once: the main one, Preferences' and the dialog's
 #define SYSTEM_WINDOWS 3u
 
-static GuiSystem s_systems[SYSTEM_WINDOWS];
+static System s_systems[SYSTEM_WINDOWS];
 
 // the boundary that each buffer of a framebuffer starts on in its heap, and the bytes that the pitch of a copied row
 // steps by
@@ -125,9 +125,9 @@ typedef struct
 {
     SystemDevice *device;
     HWND window;
-    const GuiRaster *raster;
-    GuiSystem *system;
-    const GuiSystem *system_read;
+    const Raster *raster;
+    System *system;
+    const System *system_read;
     WPARAM key;
     int repeated;
     int down;
@@ -145,21 +145,21 @@ typedef struct
     int active;
     HWND owner;
     void *pages;
-    const CliWindowPosition *place;
+    const WindowPosition *place;
     const char *title;
-    const GuiSystemEvents *events;
+    const SystemEvents *events;
     void *context_bytess;
     VerbaLinea *err_msg;
     MSG *message;
     HRAWINPUT raw;
-    GuiRect part;
-    GuiRect other;
+    Rect part;
+    Rect other;
 } SystemWindowsCtx;
 
-// the monitors in the system's order, as many as GUI_MONITORS, and their count
+// the monitors in the system's order, as many as MONITORS, and their count
 typedef struct
 {
-    HMONITOR monitors[GUI_MONITORS];
+    HMONITOR monitors[MONITORS];
     unsigned int count;
 } SystemMonitorList;
 // the buffers of the device and of the swapchain let go, and the heap with them, after the queue completes every copy
@@ -314,7 +314,7 @@ EMBED_INLINE int system_back_resize(const SystemWindowsCtx *args)
     args->device->back_width = width;
     args->device->back_height = height;
     // new buffers hold no pixels of the raster: each flip into one of them copies the whole buffer first
-    args->device->stale[0] = (GuiRect){0, 0, (int)width, (int)height};
+    args->device->stale[0] = (Rect){0, 0, (int)width, (int)height};
     args->device->stale[1] = args->device->stale[0];
     return 1;
 }
@@ -365,13 +365,13 @@ EMBED_INLINE ID3D12Resource *system_position(const SystemWindowsCtx *args)
 }
 
 // The least rectangle that holds `part` and `other`. Where one of them is empty, it is the other.
-EMBED_INLINE GuiRect system_rect_join(const SystemWindowsCtx *args)
+EMBED_INLINE Rect system_rect_join(const SystemWindowsCtx *args)
 {
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part))
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->part))
     {
         return args->other;
     }
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->other))
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->other))
     {
         return args->part;
     }
@@ -383,7 +383,7 @@ EMBED_INLINE GuiRect system_rect_join(const SystemWindowsCtx *args)
     const int other_bottom = args->other.y + args->other.height;
     const int right = (part_right > other_right) ? part_right : other_right;
     const int bottom = (part_bottom > other_bottom) ? part_bottom : other_bottom;
-    return (GuiRect){left, top, right - left, bottom - top};
+    return (Rect){left, top, right - left, bottom - top};
 }
 
 // The device copies `raster` from where it lies into a buffer of the swapchain, and flips it onto the screen. The copy
@@ -401,7 +401,7 @@ static int system_flip(const SystemWindowsCtx *args)
         args->system->device_tried = 1;
     }
     if (!device->ready || (args->raster->pages == NULL) ||
-        (((unsigned long long)args->raster->width * sizeof(GuiColor)) % SYSTEM_ROW_STEP != 0ULL) ||
+        (((unsigned long long)args->raster->width * sizeof(Color)) % SYSTEM_ROW_STEP != 0ULL) ||
         !EMBED_CALL(system_back_resize, SystemWindowsCtx, .device = device, .window = args->system->window))
     {
         return 0;
@@ -416,18 +416,18 @@ static int system_flip(const SystemWindowsCtx *args)
     ID3D12Resource *const target = device->back[index];
     // The raster and the buffers are far inside what an int holds. The part changed in each buffer. Thus each buffer
     // takes it into its stale rectangle. The target buffer then takes its whole stale rectangle from the raster.
-    const GuiRect shown = {
+    const Rect shown = {
         0, 0, (int)((args->raster->width < device->back_width) ? args->raster->width : device->back_width),
         (int)((args->raster->height < device->back_height) ? args->raster->height : device->back_height)};
-    const GuiRect part = gui_rect_intersect(&(GuiRasterOneCfg){.one = args->part, .other = shown});
+    const Rect part = platform_rect_intersect(&(RasterOneCfg){.one = args->part, .other = shown});
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        device->stale[at] = gui_rect_intersect(&(GuiRasterOneCfg){
+        device->stale[at] = platform_rect_intersect(&(RasterOneCfg){
             .one = EMBED_CALL(system_rect_join, SystemWindowsCtx, .part = part, .other = device->stale[at]),
             .other = shown});
     }
-    const GuiRect copied = device->stale[index];
-    device->stale[index] = (GuiRect){0, 0, 0, 0};
+    const Rect copied = device->stale[index];
+    device->stale[index] = (Rect){0, 0, 0, 0};
     ID3D12CommandAllocator_Reset(device->allocator);
     ID3D12GraphicsCommandList_Reset(device->list, device->allocator, NULL);
     D3D12_RESOURCE_BARRIER barrier;
@@ -452,11 +452,11 @@ static int system_flip(const SystemWindowsCtx *args)
     from.PlacedFootprint.Footprint.Width = args->raster->width;
     from.PlacedFootprint.Footprint.Height = args->raster->height;
     from.PlacedFootprint.Footprint.Depth = 1u;
-    from.PlacedFootprint.Footprint.RowPitch = args->raster->width * (UINT)sizeof(GuiColor);
+    from.PlacedFootprint.Footprint.RowPitch = args->raster->width * (UINT)sizeof(Color);
     // the stale rectangle lies inside the shown one, and thus its sides are not negative
     const D3D12_BOX box = {
         (UINT)copied.x, (UINT)copied.y, 0u, (UINT)(copied.x + copied.width), (UINT)(copied.y + copied.height), 1u};
-    if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = copied))
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = copied))
     {
         ID3D12GraphicsCommandList_CopyTextureRegion(device->list, &to, (UINT)copied.x, (UINT)copied.y, 0u, &from, &box);
     }
@@ -474,7 +474,7 @@ static int system_flip(const SystemWindowsCtx *args)
     // The compositor takes the part alone as changed. A part that covers the shown rectangle presents whole.
     RECT dirty = {part.x, part.y, part.x + part.width, part.y + part.height};
     const int partial = ((part.width != shown.width) || (part.height != shown.height)) &&
-                        !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = part);
+                        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = part);
     const DXGI_PRESENT_PARAMETERS parameters = {.DirtyRectsCount = partial ? 1u : 0u,
                                                 .pDirtyRects = partial ? &dirty : NULL};
     const HRESULT displayed = IDXGISwapChain3_Present1(device->chain, 1u, 0u, &parameters);
@@ -515,8 +515,8 @@ EMBED_INLINE unsigned int system_mods(const SystemWindowsCtx *args)
 
 static unsigned int system_mods_of_keyboard(void)
 {
-    return ((GetKeyState(VK_SHIFT) < 0) ? GUI_MOD_SHIFT : 0u) | ((GetKeyState(VK_CONTROL) < 0) ? GUI_MOD_CONTROL : 0u) |
-           ((GetKeyState(VK_MENU) < 0) ? GUI_MOD_ALT : 0u);
+    return ((GetKeyState(VK_SHIFT) < 0) ? MOD_SHIFT : 0u) | ((GetKeyState(VK_CONTROL) < 0) ? MOD_CONTROL : 0u) |
+           ((GetKeyState(VK_MENU) < 0) ? MOD_ALT : 0u);
 }
 
 // a modifier key's message applied to the modifier keys down: 1 where the key is a modifier, else 0
@@ -525,15 +525,15 @@ EMBED_INLINE int system_modifier_key(const SystemWindowsCtx *args)
     unsigned int bit;
     if ((args->key == VK_SHIFT) || (args->key == VK_LSHIFT) || (args->key == VK_RSHIFT))
     {
-        bit = GUI_MOD_SHIFT;
+        bit = MOD_SHIFT;
     }
     else if ((args->key == VK_CONTROL) || (args->key == VK_LCONTROL) || (args->key == VK_RCONTROL))
     {
-        bit = GUI_MOD_CONTROL;
+        bit = MOD_CONTROL;
     }
     else if ((args->key == VK_MENU) || (args->key == VK_LMENU) || (args->key == VK_RMENU))
     {
-        bit = GUI_MOD_ALT;
+        bit = MOD_ALT;
     }
     else
     {
@@ -550,13 +550,13 @@ EMBED_INLINE int system_modifier_key(const SystemWindowsCtx *args)
     {
         args->system->mods_alone = (args->system->mods == 0u) ? bit : 0u;
     }
-    const int tapped = !args->down && (args->system->mods_alone == GUI_MOD_SHIFT) && (bit == GUI_MOD_SHIFT);
+    const int tapped = !args->down && (args->system->mods_alone == MOD_SHIFT) && (bit == MOD_SHIFT);
     args->system->mods_alone = args->down ? args->system->mods_alone : 0u;
     args->system->mods = args->down ? (args->system->mods | bit) : (args->system->mods & ~bit);
     if (tapped)
     {
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = GUI_KEY_INPUT("Shift"));
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = KEY_INPUT("Shift"));
     }
     return 1;
 }
@@ -616,14 +616,14 @@ EMBED_INLINE void system_key_press(const SystemWindowsCtx *args)
     const unsigned int mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = args->system);
     char named[48];
     VerbaLinea line = {named, sizeof(named), 0ULL};
-    mmgr_line_put(&line, (mods & GUI_MOD_CONTROL) ? "Mod+" : "");
-    mmgr_line_put(&line, (mods & GUI_MOD_ALT) ? "Alt+" : "");
-    mmgr_line_put(&line, (mods & GUI_MOD_SHIFT) ? "Shift+" : "");
+    mmgr_line_put(&line, (mods & MOD_CONTROL) ? "Mod+" : "");
+    mmgr_line_put(&line, (mods & MOD_ALT) ? "Alt+" : "");
+    mmgr_line_put(&line, (mods & MOD_SHIFT) ? "Shift+" : "");
     mmgr_line_put(&line, own);
     (void)mmgr_line_finish(&line);
-    EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+    EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
                // a repeat is 0 or 1
-               .input = &(GuiInput){.type = GUI_INPUT_KEY, .name = named, .repeat = (unsigned int)args->repeated});
+               .input = &(Input){.type = INPUT_KEY, .name = named, .repeat = (unsigned int)args->repeated});
 }
 
 // A key pressed, `down` 1, or let go, `down` 0, given to the window by the bare name of the key. A modifier key goes
@@ -651,16 +651,16 @@ EMBED_INLINE void system_key_moved(const SystemWindowsCtx *args)
     }
     const unsigned int mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = args->system);
     // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
-    const GuiInput *const input =
-        args->down ? GUI_KEY_PRESSED_INPUT(bare, mods, (unsigned int)args->repeat) : GUI_KEY_RELEASED_INPUT(bare, mods);
-    EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context, .input = input);
+    const Input *const input =
+        args->down ? KEY_PRESSED_INPUT(bare, mods, (unsigned int)args->repeat) : KEY_RELEASED_INPUT(bare, mods);
+    EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context, .input = input);
 }
 
 // a typed character that the window gets as UTF-8, with a surrogate pair joined across its two messages. A control
 // character, and a character typed with the control key down, are keys and not text
 EMBED_INLINE void system_char_type(const SystemWindowsCtx *args)
 {
-    if ((args->unit < 0x20u) || (args->unit == 0x7fu) || ((args->system->mods & (GUI_MOD_CONTROL | GUI_MOD_ALT)) != 0u))
+    if ((args->unit < 0x20u) || (args->unit == 0x7fu) || ((args->system->mods & (MOD_CONTROL | MOD_ALT)) != 0u))
     {
         return;
     }
@@ -683,9 +683,9 @@ EMBED_INLINE void system_char_type(const SystemWindowsCtx *args)
     }
     char text[8];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line, .character = character);
-    EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-               .input = GUI_TEXT_INPUT(text, line.at));
+    EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line, .character = character);
+    EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+               .input = TEXT_INPUT(text, line.at));
 }
 
 static const wchar_t s_class[] = L"orior_window";
@@ -708,7 +708,7 @@ EMBED_INLINE int system_frame_get(const SystemWindowsCtx *args)
 // from the column `left`. The bitmap holds those rows alone. A `columns` of 0 blits the whole width
 EMBED_INLINE void system_blit(const SystemWindowsCtx *args)
 {
-    const GuiRaster *const raster = &args->system->displayed;
+    const Raster *const raster = &args->system->displayed;
     if ((raster->pixels == NULL) || (args->from >= raster->height) || (args->rows == 0u) ||
         (args->left >= raster->width))
     {
@@ -759,8 +759,8 @@ EMBED_INLINE void system_pointer_leave(const SystemWindowsCtx *args)
     RECT frame;
     if (GetCursorPos(&at) && GetWindowRect(args->window, &frame) && !PtInRect(&frame, at))
     {
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = GUI_LEFT_INPUT());
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = LEFT_INPUT());
     }
 }
 
@@ -824,14 +824,14 @@ EMBED_INLINE void system_raw_read(const SystemWindowsCtx *args)
         return;
     }
     // a report's counts are a few hundred at most, far inside an int
-    EMBED_CALL(args->system_read->events->input, GuiEachInputCfg, .context = args->system_read->context,
-               .input = &(GuiInput){
-                   .type = GUI_INPUT_RELATIVE, .x = (int)input.data.mouse.lLastX, .y = (int)input.data.mouse.lLastY});
+    EMBED_CALL(args->system_read->events->input, EachInputCfg, .context = args->system_read->context,
+               .input = &(Input){
+                   .type = INPUT_RELATIVE, .x = (int)input.data.mouse.lLastX, .y = (int)input.data.mouse.lLastY});
 }
 
 static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_width, LPARAM low)
 {
-    GuiSystem *const system = (GuiSystem *)GetWindowLongPtrW(window, GWLP_USERDATA);
+    System *const system = (System *)GetWindowLongPtrW(window, GWLP_USERDATA);
     if (system == NULL)
     {
         return DefWindowProcW(window, message, pixel_width, low);
@@ -850,7 +850,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
     case WM_ENTERSIZEMOVE:
         // the system takes the pointer for the move or the size: the window's own pointer leaves
         system->sizing = 1;
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = GUI_LEFT_INPUT());
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context, .input = LEFT_INPUT());
         return DefWindowProcW(window, message, pixel_width, low);
     case WM_EXITSIZEMOVE:
         system->sizing = 0;
@@ -861,7 +861,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
             RECT client;
             GetClientRect(window, &client);
             // the client's sides are not negative
-            EMBED_CALL(system->events->sized, GuiEachWidthHeightScaleCfg, .context = system->context,
+            EMBED_CALL(system->events->sized, EachWidthHeightScaleCfg, .context = system->context,
                        .width = (unsigned int)(client.right - client.left),
                        .height = (unsigned int)(client.bottom - client.top),
                        .scale = EMBED_CALL(system_scale_get, SystemWindowsCtx, .window = window),
@@ -908,8 +908,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
         return EMBED_CALL(system_hit_code, SystemWindowsCtx,
-                          .hit = EMBED_CALL(system->events->hit, GuiEachInputCfg, .context = system->context,
-                                            .input = GUI_MOVED_INPUT(at.x, at.y)));
+                          .hit = EMBED_CALL(system->events->hit, EachInputCfg, .context = system->context,
+                                            .input = MOVED_INPUT(at.x, at.y)));
     }
     case WM_SIZE: {
         // the window goes off the screen or back on it once for each change, not once for each size
@@ -917,7 +917,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         if (minimized != system->minimized)
         {
             system->minimized = minimized;
-            EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context,
+            EMBED_CALL(system->events->displayed, CallbackCfgEachDisplayedCfg, .context = system->context,
                        .displayed = !minimized);
         }
         if (!minimized)
@@ -925,7 +925,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
             // A size during a drag of the edge goes on with the drag's resize. The drag's end completes it. The
             // client's sides, as the message carries them, are not negative
             system->resized = system->resized || system->sizing;
-            EMBED_CALL(system->events->sized, GuiEachWidthHeightScaleCfg, .context = system->context,
+            EMBED_CALL(system->events->sized, EachWidthHeightScaleCfg, .context = system->context,
                        .width = (unsigned int)LOWORD(low), .height = (unsigned int)HIWORD(low),
                        .scale = EMBED_CALL(system_scale_get, SystemWindowsCtx, .window = window),
                        .frame_ms = system->frame_ms, .sizing = system->sizing);
@@ -949,8 +949,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         MINMAXINFO *const limits = (MINMAXINFO *)low;
         const int scale = EMBED_CALL(system_scale_get, SystemWindowsCtx, .window = window);
         const int owned = (system != NULL) && system->owner;
-        limits->ptMinTrackSize.x = owned ? (LONG)system->min_width : (LONG)((CLI_POSITION_MIN_WIDTH * scale) / 100);
-        limits->ptMinTrackSize.y = owned ? (LONG)system->min_height : (LONG)((CLI_POSITION_MIN_HEIGHT * scale) / 100);
+        limits->ptMinTrackSize.x = owned ? (LONG)system->min_width : (LONG)((POSITION_MIN_WIDTH * scale) / 100);
+        limits->ptMinTrackSize.y = owned ? (LONG)system->min_height : (LONG)((POSITION_MIN_HEIGHT * scale) / 100);
         // maximized it fills the part of its monitor the taskbar leaves, its frame past those edges
         MONITORINFO info;
         info.cbSize = sizeof(info);
@@ -980,7 +980,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         HDC context = BeginPaint(window, &paint);
         if ((system->displayed.pixels != NULL) &&
             !EMBED_CALL(system_flip, SystemWindowsCtx, .system = system, .raster = &system->displayed,
-                        .part = (GuiRect){0, 0, (int)system->displayed.width, (int)system->displayed.height}))
+                        .part = (Rect){0, 0, (int)system->displayed.width, (int)system->displayed.height}))
         {
             EMBED_CALL(system_blit, SystemWindowsCtx, .system = system, .context = context, .from = 0u,
                        .rows = system->displayed.height);
@@ -998,8 +998,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         // edge there, and not only inside the edges
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_MOVED,
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_MOVED,
                                         .x = at.x,
                                         .y = at.y,
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
@@ -1012,8 +1012,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         return 0;
     case WM_MOUSEMOVE:
         EMBED_CALL(system_leave_watch, SystemWindowsCtx, .system = system, .window = window, .flags = TME_LEAVE);
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_MOVED,
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_MOVED,
                                         .x = GET_X_LPARAM(low),
                                         .y = GET_Y_LPARAM(low),
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
@@ -1022,19 +1022,19 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         // a press of a button with the shift key down extends a selection, and the shift key is no tap
         system->mods_alone = 0u;
         SetCapture(window);
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = GUI_DOWN_INPUT(GET_X_LPARAM(low), GET_Y_LPARAM(low),
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = DOWN_INPUT(GET_X_LPARAM(low), GET_Y_LPARAM(low),
                                            EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)));
         return 0;
     case WM_MBUTTONDOWN:
         system->mods_alone = 0u;
         // the capture brings the middle button's release and the moves before it in from outside the window
         SetCapture(window);
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_DOWN,
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_DOWN,
                                         .x = GET_X_LPARAM(low),
                                         .y = GET_Y_LPARAM(low),
-                                        .button = GUI_BUTTON_MIDDLE,
+                                        .button = BUTTON_MIDDLE,
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_MBUTTONUP:
@@ -1043,22 +1043,22 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         {
             ReleaseCapture();
         }
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_UP,
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_UP,
                                         .x = GET_X_LPARAM(low),
                                         .y = GET_Y_LPARAM(low),
-                                        .button = GUI_BUTTON_MIDDLE,
+                                        .button = BUTTON_MIDDLE,
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_RBUTTONDOWN:
         system->mods_alone = 0u;
         // the capture brings the right button's release and the moves before it in from outside the window
         SetCapture(window);
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_DOWN,
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_DOWN,
                                         .x = GET_X_LPARAM(low),
                                         .y = GET_Y_LPARAM(low),
-                                        .button = GUI_BUTTON_RIGHT,
+                                        .button = BUTTON_RIGHT,
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_RBUTTONUP:
@@ -1067,18 +1067,18 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         {
             ReleaseCapture();
         }
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_UP,
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_UP,
                                         .x = GET_X_LPARAM(low),
                                         .y = GET_Y_LPARAM(low),
-                                        .button = GUI_BUTTON_RIGHT,
+                                        .button = BUTTON_RIGHT,
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         // a browser on Windows opens a menu when the user lets go of the right button
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_MENU,
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_MENU,
                                         .x = GET_X_LPARAM(low),
                                         .y = GET_Y_LPARAM(low),
-                                        .button = GUI_BUTTON_RIGHT,
+                                        .button = BUTTON_RIGHT,
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_NCRBUTTONDOWN:
@@ -1092,16 +1092,16 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
         // the release comes as the release of the right button, then as the menu, as on the client
-        GuiInput pressed = {.type = (message == WM_NCRBUTTONDOWN) ? GUI_INPUT_DOWN : GUI_INPUT_UP,
+        Input pressed = {.type = (message == WM_NCRBUTTONDOWN) ? INPUT_DOWN : INPUT_UP,
                             .x = at.x,
                             .y = at.y,
-                            .button = GUI_BUTTON_RIGHT,
+                            .button = BUTTON_RIGHT,
                             .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)};
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = &pressed);
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context, .input = &pressed);
         if (message == WM_NCRBUTTONUP)
         {
-            pressed.type = GUI_INPUT_MENU;
-            EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = &pressed);
+            pressed.type = INPUT_MENU;
+            EMBED_CALL(system->events->input, EachInputCfg, .context = system->context, .input = &pressed);
         }
         return 0;
     }
@@ -1111,8 +1111,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         {
             ReleaseCapture();
         }
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_UP,
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_UP,
                                         .x = GET_X_LPARAM(low),
                                         .y = GET_Y_LPARAM(low),
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
@@ -1124,14 +1124,14 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         {
             EMBED_CALL(system_lock_clip, SystemWindowsCtx, .system_read = system);
         }
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_FOCUS});
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_FOCUS});
         return 0;
     case WM_KILLFOCUS:
         system->mods_alone = 0u;
         system->mods = 0u;
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_BLUR});
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = &(Input){.type = INPUT_BLUR});
         return 0;
     case WM_INPUT:
         // a raw input of the HID is a pad's, and any other is the mouse's
@@ -1191,8 +1191,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         system->wheel_rest += down;
         const int notches = system->wheel_rest / WHEEL_DELTA;
         system->wheel_rest -= notches * WHEEL_DELTA;
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = GUI_WHEEL_INPUT(at.x, at.y, notches * GUI_WHEEL_ROWS, down, 0));
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = WHEEL_INPUT(at.x, at.y, notches * WHEEL_ROWS, down, 0));
         return 0;
     }
     case WM_MOUSEHWHEEL: {
@@ -1200,11 +1200,11 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
         // the sideways wheel, positive to the right; it turns no rows
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = GUI_WHEEL_INPUT(at.x, at.y, 0, 0, GET_WHEEL_DELTA_WPARAM(pixel_width)));
+        EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
+                   .input = WHEEL_INPUT(at.x, at.y, 0, 0, GET_WHEEL_DELTA_WPARAM(pixel_width)));
         return 0;
     }
-    case GUI_WAKE_MESSAGE:
+    case WAKE_MESSAGE:
         system->events->woken(system->context);
         return 0;
     case WM_CLOSE:
@@ -1228,8 +1228,8 @@ static BOOL CALLBACK system_monitor_visit(HMONITOR monitor, HDC context, LPRECT 
 {
     (void)context;
     (void)rect;
-    const GuiSystemAreasCfg *const asked = (const GuiSystemAreasCfg *)data;
-    CliWindowArea *const areas = asked->areas;
+    const SystemAreasCfg *const asked = (const SystemAreasCfg *)data;
+    WindowArea *const areas = asked->areas;
     unsigned int *const count = asked->count_out;
     MONITORINFO info;
     info.cbSize = sizeof(info);
@@ -1239,7 +1239,7 @@ static BOOL CALLBACK system_monitor_visit(HMONITOR monitor, HDC context, LPRECT 
     }
     // a monitor's area is the part the taskbar leaves: a window fitted to it has its foot in view; its sides are
     // not negative
-    const CliWindowArea area = {info.rcWork.left, info.rcWork.top, (unsigned int)(info.rcWork.right - info.rcWork.left),
+    const WindowArea area = {info.rcWork.left, info.rcWork.top, (unsigned int)(info.rcWork.right - info.rcWork.left),
                                 (unsigned int)(info.rcWork.bottom - info.rcWork.top)};
     if ((info.dwFlags & MONITORINFOF_PRIMARY) && (count[0] > 0u))
     {
@@ -1276,7 +1276,7 @@ static BOOL CALLBACK system_monitor_measure(HMONITOR monitor, HDC context, LPREC
     return TRUE;
 }
 
-void gui_system_display_max(const GuiSystemWidthCfg *args)
+void system_display_max(const SystemWidthCfg *args)
 {
     // the first request of the program to the system: its true pixels, and not the scaled pixels
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -1288,28 +1288,28 @@ void gui_system_display_max(const GuiSystemWidthCfg *args)
     *height = max[1];
 }
 
-unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
+unsigned int platform_system_areas(const SystemAreasCfg *args)
 {
     unsigned int count = 0u;
-    const GuiSystemAreasCfg counted = {args->areas, args->max, &count};
+    const SystemAreasCfg counted = {args->areas, args->max, &count};
     EnumDisplayMonitors(NULL, NULL, system_monitor_visit, (LPARAM)&counted);
     return count;
 }
 
 // a window made at `place` under `owner`, or under none for a window of its own. The call makes its record with it and
 // leaves the window for the caller to show. The return is the record, or NULL with the reason given
-static GuiSystem *system_window_init(const SystemWindowsCtx *args)
+static System *system_window_init(const SystemWindowsCtx *args)
 {
-    const GuiSystemEvents *events = args->events;
+    const SystemEvents *events = args->events;
     void *context = args->context_bytess;
-    GuiSystem *system = NULL;
+    System *system = NULL;
     for (unsigned int at = 0u; (at < SYSTEM_WINDOWS) && (system == NULL); at += 1u)
     {
         system = s_systems[at].taken ? NULL : &s_systems[at];
     }
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
+        mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
         return NULL;
     }
     memor.set(&(MemoriaCfg){.dst = system, .val = 0, .bytes = sizeof(*system)});
@@ -1327,11 +1327,11 @@ static GuiSystem *system_window_init(const SystemWindowsCtx *args)
     if ((RegisterClassExW(&class_of) == 0) && (GetLastError() != ERROR_CLASS_ALREADY_EXISTS))
     {
         system->taken = 0;
-        mmgr_line_put(args->err_msg, cli_message("window.class-not-registered"));
+        mmgr_line_put(args->err_msg, command_line_message("window.class-not-registered"));
         return NULL;
     }
-    wchar_t width_title[CLI_NAME_MAX_LEN];
-    const int wrote = MultiByteToWideChar(CP_UTF8, 0, args->title, -1, width_title, CLI_NAME_MAX_LEN);
+    wchar_t width_title[NAME_MAX_LEN];
+    const int wrote = MultiByteToWideChar(CP_UTF8, 0, args->title, -1, width_title, NAME_MAX_LEN);
     if (wrote <= 0)
     {
         width_title[0] = L'\0';
@@ -1344,7 +1344,7 @@ static GuiSystem *system_window_init(const SystemWindowsCtx *args)
     if (system->window == NULL)
     {
         system->taken = 0;
-        mmgr_line_put(args->err_msg, cli_message("window.not-created"));
+        mmgr_line_put(args->err_msg, command_line_message("window.not-created"));
         return NULL;
     }
     SetWindowLongPtrW(system->window, GWLP_USERDATA, (LONG_PTR)system);
@@ -1362,7 +1362,7 @@ static GuiSystem *system_window_init(const SystemWindowsCtx *args)
 }
 
 // the window put in sight after its first frame shows in it
-static void system_uncloaked(GuiSystem *system)
+static void system_uncloaked(System *system)
 {
     if (system->cloaked)
     {
@@ -1372,9 +1372,9 @@ static void system_uncloaked(GuiSystem *system)
     }
 }
 
-GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
+System *system_open(const SystemPositionTitleCfg *args)
 {
-    GuiSystem *const system =
+    System *const system =
         EMBED_CALL(system_window_init, SystemWindowsCtx, .owner = NULL, .place = args->place, .title = args->title,
                    .events = args->events, .context_bytess = args->context, .err_msg = args->err_msg);
     if (system == NULL)
@@ -1385,9 +1385,9 @@ GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
     return system;
 }
 
-GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
+System *system_owner_open(const SystemPositionTitleCfg *args)
 {
-    GuiSystem *const system = EMBED_CALL(system_window_init, SystemWindowsCtx, .owner = args->owner->window,
+    System *const system = EMBED_CALL(system_window_init, SystemWindowsCtx, .owner = args->owner->window,
                                          .place = args->place, .title = args->title, .events = args->events,
                                          .context_bytess = args->context, .err_msg = args->err_msg);
     if (system == NULL)
@@ -1414,18 +1414,18 @@ GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
 // came already. That place would put it after the release of the modifiers
 EMBED_INLINE void system_message_alloc(const SystemWindowsCtx *args)
 {
-    const GuiSystem *const system =
-        (args->message->hwnd != NULL) ? (const GuiSystem *)GetWindowLongPtrW(args->message->hwnd, GWLP_USERDATA) : NULL;
+    const System *const system =
+        (args->message->hwnd != NULL) ? (const System *)GetWindowLongPtrW(args->message->hwnd, GWLP_USERDATA) : NULL;
     const int keyed = (args->message->message == WM_KEYDOWN) || (args->message->message == WM_KEYUP) ||
                       (args->message->message == WM_SYSKEYDOWN) || (args->message->message == WM_SYSKEYUP);
-    if (!keyed || (system == NULL) || ((system->mods & (GUI_MOD_CONTROL | GUI_MOD_ALT)) == 0u))
+    if (!keyed || (system == NULL) || ((system->mods & (MOD_CONTROL | MOD_ALT)) == 0u))
     {
         TranslateMessage(args->message);
     }
     DispatchMessageW(args->message);
 }
 
-void gui_system_run(const GuiSystemCfg *args)
+void system_run(const SystemCfg *args)
 {
     MSG message;
     while (!args->system->closed && (GetMessageW(&message, NULL, 0u, 0u) > 0))
@@ -1434,7 +1434,7 @@ void gui_system_run(const GuiSystemCfg *args)
     }
 }
 
-void gui_system_pumped(const GuiSystemCfg *args)
+void system_pumped(const SystemCfg *args)
 {
     MSG message;
     while (!args->system->closed && PeekMessageW(&message, NULL, 0u, 0u, PM_REMOVE))
@@ -1443,19 +1443,19 @@ void gui_system_pumped(const GuiSystemCfg *args)
     }
 }
 
-void *gui_system_native(const GuiSystemPositionCfg *args)
+void *system_native(const SystemPositionCfg *args)
 {
     return (void *)args->system_read->window;
 }
 
 // an input of a pad given to the window `context` as its other inputs go
-static void system_pad_input(void *context, const GuiInput *input)
+static void system_pad_input(void *context, const Input *input)
 {
-    const GuiSystem *const system = (const GuiSystem *)context;
-    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = input);
+    const System *const system = (const System *)context;
+    EMBED_CALL(system->events->input, EachInputCfg, .context = system->context, .input = input);
 }
 
-int gui_system_pads(const GuiSystemPadsCfg *args)
+int system_pads(const SystemPadsCfg *args)
 {
     if (!args->on)
     {
@@ -1466,7 +1466,7 @@ int gui_system_pads(const GuiSystemPadsCfg *args)
                       .context = args->system, .pads = args);
 }
 
-void gui_system_close(const GuiSystemCfg *args)
+void system_close(const SystemCfg *args)
 {
     EMBED_CALL(windows_pads_off, WindowsPadsCfg, .window = args->system->window);
     EMBED_CALL(system_device_release, SystemWindowsCtx, .device = &args->system->device);
@@ -1484,16 +1484,16 @@ void gui_system_close(const GuiSystemCfg *args)
     args->system->closed = 1;
 }
 
-void gui_system_free(const GuiSystemCfg *args)
+void system_free(const SystemCfg *args)
 {
     args->system->taken = 0;
 }
 
-void gui_system_present(const GuiSystemRasterCfg *args)
+void system_present(const SystemRasterCfg *args)
 {
     args->system->displayed = *args->raster;
     if (!EMBED_CALL(system_flip, SystemWindowsCtx, .system = args->system, .raster = args->raster,
-                    .part = (GuiRect){0, 0, (int)args->raster->width, (int)args->raster->height}))
+                    .part = (Rect){0, 0, (int)args->raster->width, (int)args->raster->height}))
     {
         HDC context = GetDC(args->system->window);
         EMBED_CALL(system_blit, SystemWindowsCtx, .system = args->system, .context = context, .from = 0u,
@@ -1503,7 +1503,7 @@ void gui_system_present(const GuiSystemRasterCfg *args)
     system_uncloaked(args->system);
 }
 
-void gui_system_present_part(const GuiSystemRasterCfg *args)
+void system_present_part(const SystemRasterCfg *args)
 {
     args->system->displayed = *args->raster;
     // the device copies and presents the part alone, and the system's drawing calls write the part where it cannot
@@ -1512,7 +1512,7 @@ void gui_system_present_part(const GuiSystemRasterCfg *args)
         system_uncloaked(args->system);
         return;
     }
-    if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part) && (args->part.y >= 0))
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->part) && (args->part.y >= 0))
     {
         // The damage blits alone: its rows, and in them its columns. Its rows are not negative where it is not empty.
         // A damage that starts left of the raster blits its rows whole
@@ -1526,11 +1526,11 @@ void gui_system_present_part(const GuiSystemRasterCfg *args)
     }
 }
 
-void gui_system_wake(const GuiSystemCfg *args)
+void system_wake(const SystemCfg *args)
 {
     if (args->system->window != NULL)
     {
-        PostMessageW(args->system->window, GUI_WAKE_MESSAGE, 0u, 0);
+        PostMessageW(args->system->window, WAKE_MESSAGE, 0u, 0);
     }
 }
 
@@ -1538,7 +1538,7 @@ void gui_system_wake(const GuiSystemCfg *args)
 // of the system timer. The thread keeps its timer until the process ends
 static _Thread_local HANDLE t_refresh_timer;
 
-int gui_system_refresh_wait(void)
+int system_refresh_wait(void)
 {
     // The compositor gives the time of the last blank and the refresh's period, also while it composes nothing. The
     // next blank after now is a whole count of periods after the last. DwmFlush returns at once where the compositor
@@ -1598,7 +1598,7 @@ EMBED_INLINE HICON system_icon_init(const SystemWindowsCtx *args)
     memor.cpy(
         &(MemoriaCfg){.dst = bits,
                       .src = args->raster->pixels,
-                      .bytes = (unsigned long long)args->raster->width * args->raster->height * sizeof(GuiColor)});
+                      .bytes = (unsigned long long)args->raster->width * args->raster->height * sizeof(Color)});
     HBITMAP mask = CreateBitmap((int)args->raster->width, (int)args->raster->height, 1u, 1u, NULL);
     ICONINFO info;
     info.fIcon = TRUE;
@@ -1615,7 +1615,7 @@ EMBED_INLINE HICON system_icon_init(const SystemWindowsCtx *args)
     return icon;
 }
 
-void gui_system_icon(const GuiSystemTitleIconCfg *args)
+void system_icon(const SystemTitleIconCfg *args)
 {
     if (args->system->window == NULL)
     {
@@ -1639,7 +1639,7 @@ static BOOL CALLBACK system_monitor_listed(HMONITOR monitor, HDC context, LPRECT
     (void)context;
     (void)rect;
     SystemMonitorList *const list = (SystemMonitorList *)data;
-    if (list->count < GUI_MONITORS)
+    if (list->count < MONITORS)
     {
         list->monitors[list->count] = monitor;
         list->count += 1u;
@@ -1703,44 +1703,44 @@ static void system_display_next(const SystemWindowsCtx *args)
     SetWindowPlacement(args->window, &placement);
 }
 
-void gui_system_act(const GuiSystemCfg *args)
+void system_act(const SystemCfg *args)
 {
-    if (args->act == GUI_ACT_DISPLAY_NEXT)
+    if (args->act == ACT_DISPLAY_NEXT)
     {
         EMBED_CALL(system_display_next, SystemWindowsCtx, .window = args->system->window);
         return;
     }
-    if (args->act == GUI_ACT_MINIMIZE)
+    if (args->act == ACT_MINIMIZE)
     {
         ShowWindow(args->system->window, SW_MINIMIZE);
     }
-    else if (args->act == GUI_ACT_MAXIMIZE)
+    else if (args->act == ACT_MAXIMIZE)
     {
         ShowWindow(args->system->window, IsZoomed(args->system->window) ? SW_RESTORE : SW_MAXIMIZE);
     }
-    else if ((args->act == GUI_ACT_RAW_ON) || (args->act == GUI_ACT_RAW_OFF))
+    else if ((args->act == ACT_RAW_ON) || (args->act == ACT_RAW_OFF))
     {
         // the mouse's raw input to this window while it has the focus, or to no window
-        const int on = args->act == GUI_ACT_RAW_ON;
+        const int on = args->act == ACT_RAW_ON;
         RAWINPUTDEVICE device = {0x01u, 0x02u, on ? 0u : RIDEV_REMOVE, on ? args->system->window : NULL};
         args->system->raw = on && RegisterRawInputDevices(&device, 1u, sizeof(device));
     }
-    else if (args->act == GUI_ACT_LOCK_ON)
+    else if (args->act == ACT_LOCK_ON)
     {
         args->system->locked = 1;
         EMBED_CALL(system_lock_clip, SystemWindowsCtx, .system_read = args->system);
     }
-    else if (args->act == GUI_ACT_LOCK_OFF)
+    else if (args->act == ACT_LOCK_OFF)
     {
         args->system->locked = 0;
         ClipCursor(NULL);
     }
-    else if ((args->act == GUI_ACT_DECORATED) || (args->act == GUI_ACT_UNDECORATED))
+    else if ((args->act == ACT_DECORATED) || (args->act == ACT_UNDECORATED))
     {
         // The style of an overlapped window gives the caption and the frame, and the popup's style takes them off. The
         // window keeps its state: on the screen, over its whole monitor, or off the screen. The frame's change then
         // sizes the client again
-        args->system->decorated = args->act == GUI_ACT_DECORATED;
+        args->system->decorated = args->act == ACT_DECORATED;
         const LONG_PTR kept =
             GetWindowLongPtrW(args->system->window, GWL_STYLE) & (LONG_PTR)(WS_VISIBLE | WS_MAXIMIZE | WS_MINIMIZE);
         const LONG_PTR style =
@@ -1757,7 +1757,7 @@ void gui_system_act(const GuiSystemCfg *args)
     }
 }
 
-void gui_system_on_position(const GuiSystemPositionCfg *args)
+void system_on_position(const SystemPositionCfg *args)
 {
     WINDOWPLACEMENT placement;
     placement.length = sizeof(placement);
@@ -1771,14 +1771,14 @@ void gui_system_on_position(const GuiSystemPositionCfg *args)
     args->position_out->maximized = (placement.showCmd == SW_SHOWMAXIMIZED) ? 1 : 0;
 }
 
-int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
+int system_motion_reduce(const SystemPositionCfg *args)
 {
     (void)args;
     BOOL animates = TRUE;
     return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0u, &animates, 0u) && !animates;
 }
 
-int gui_system_scheme_light(const GuiSystemPositionCfg *args)
+int system_scheme_light(const SystemPositionCfg *args)
 {
     (void)args;
     DWORD light = 0u;
@@ -1789,7 +1789,7 @@ int gui_system_scheme_light(const GuiSystemPositionCfg *args)
     return (read == ERROR_SUCCESS) && (light != 0u);
 }
 
-int gui_system_scale(const GuiSystemPositionCfg *args)
+int platform_system_scale(const SystemPositionCfg *args)
 {
     return EMBED_CALL(system_scale_get, SystemWindowsCtx, .window = args->system_read->window);
 }
@@ -1808,7 +1808,7 @@ typedef struct
     int shown;
     int refused;
 } SystemPointer;
-static SystemPointer s_pointers[GUI_SYSTEM_POINTERS];
+static SystemPointer s_pointers[SYSTEM_POINTERS];
 static const wchar_t s_pointer_class[] = L"orior_pointer";
 
 // a pointer's window answers each hit test as clear, and thus a press goes to the window under it
@@ -1866,9 +1866,9 @@ static void system_pointer_open(SystemPointer *pointer)
     BITMAPINFO header;
     memor.set(&(MemoriaCfg){.dst = &header, .val = 0, .bytes = sizeof(header)});
     header.bmiHeader.biSize = sizeof(header.bmiHeader);
-    header.bmiHeader.biWidth = (LONG)GUI_POINTER_PIXELS_MAX;
+    header.bmiHeader.biWidth = (LONG)POINTER_PIXELS_MAX;
     // a negative height puts the rows top down
-    header.bmiHeader.biHeight = -(LONG)GUI_POINTER_PIXELS_MAX;
+    header.bmiHeader.biHeight = -(LONG)POINTER_PIXELS_MAX;
     header.bmiHeader.biPlanes = 1;
     header.bmiHeader.biBitCount = 32;
     header.bmiHeader.biCompression = BI_RGB;
@@ -1884,9 +1884,9 @@ static void system_pointer_open(SystemPointer *pointer)
     pointer->first = SelectObject(pointer->context, pointer->picture);
 }
 
-void gui_system_pointer_put(const GuiSystemPointerCfg *args)
+void system_pointer_put(const SystemPointerCfg *args)
 {
-    if (args->at >= GUI_SYSTEM_POINTERS)
+    if (args->at >= SYSTEM_POINTERS)
     {
         return;
     }
@@ -1909,15 +1909,15 @@ void gui_system_pointer_put(const GuiSystemPointerCfg *args)
         return;
     }
     const int pictured =
-        (args->picture != NULL) && (args->width <= GUI_POINTER_PIXELS_MAX) && (args->height <= GUI_POINTER_PIXELS_MAX);
+        (args->picture != NULL) && (args->width <= POINTER_PIXELS_MAX) && (args->height <= POINTER_PIXELS_MAX);
     if (pictured)
     {
         for (unsigned int row = 0u; row < args->height; row += 1u)
         {
             memor.cpy(
-                &(MemoriaCfg){.dst = (GuiColor *)pointer->bits + ((unsigned long long)row * GUI_POINTER_PIXELS_MAX),
+                &(MemoriaCfg){.dst = (Color *)pointer->bits + ((unsigned long long)row * POINTER_PIXELS_MAX),
                               .src = args->picture + ((unsigned long long)row * args->width),
-                              .bytes = (unsigned long long)args->width * sizeof(GuiColor)});
+                              .bytes = (unsigned long long)args->width * sizeof(Color)});
         }
         // a picture's sides are a few dozen pixels, far inside a LONG
         pointer->size = (SIZE){(LONG)args->width, (LONG)args->height};
@@ -1947,10 +1947,10 @@ void gui_system_pointer_put(const GuiSystemPointerCfg *args)
     }
 }
 
-void gui_system_pointer_close(const GuiSystemPointerCfg *args)
+void system_pointer_close(const SystemPointerCfg *args)
 {
     (void)args;
-    for (unsigned int at = 0u; at < GUI_SYSTEM_POINTERS; at += 1u)
+    for (unsigned int at = 0u; at < SYSTEM_POINTERS; at += 1u)
     {
         system_pointer_release(&s_pointers[at]);
     }

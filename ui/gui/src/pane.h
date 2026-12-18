@@ -30,7 +30,7 @@ typedef struct GuiPaneFieldCfg GuiPaneFieldCfg;
 // group's title, the line under it, the pane's head, and a row. Also a row's padding at the left, a guide's width, and
 // the arrow's side. Also the text sizes of the group title, the pane head and a row
 #define GUI_PANE_NONE (-1)
-#define GUI_PANE_TOOLS GUI_SIDE_MENU_TOOLS_MAX
+#define GUI_PANE_TOOLS SIDE_MENU_TOOLS_MAX
 #define GUI_PANE_SIDE_HEAD 30
 #define GUI_PANE_LINE 1
 #define GUI_PANE_HEAD 22
@@ -83,7 +83,7 @@ typedef struct
 typedef struct
 {
     const char *path;
-    CliPosition place;
+    Position place;
     int placed;
     int conflicted;
 } GuiPaneOpen;
@@ -138,14 +138,14 @@ void gui_pane_init(const GuiPaneCfg *args);
 // the table of the tool `tool`, NULL where the tool has no pane
 const GuiPaneTable *gui_pane_table_of(const GuiPaneCfg *args);
 // the rectangle the table's pane is in: the frame's side, or its terminal panel for a foot table
-GuiRect gui_pane_region(const GuiPaneCfg *args);
+Rect gui_pane_region(const GuiPaneCfg *args);
 // the top of the table's rows in its region, under the group's title, the pane's head, and what the table shows under
 // it
 int gui_pane_rows_top(const GuiPaneCfg *args);
 // the height of the row `row` in pixels
 int gui_pane_row_height(const GuiPaneCfg *args);
 // the rectangle of the row `row` at the scroll of `pane_read`
-GuiRect gui_pane_row_rect(const GuiPaneCfg *args);
+Rect gui_pane_row_rect(const GuiPaneCfg *args);
 // the row at x, y: 1 with its number into `row_pointer`, else 0
 int gui_pane_hit(const GuiPaneCfg *args);
 // the head's action at x, y, 0 for none
@@ -155,7 +155,7 @@ unsigned int gui_pane_head_hit(const GuiPaneCfg *args);
 // `which` in the head. The rectangle is empty if the head has no pixel of it.
 const char *gui_pane_row_text(const GuiPaneCfg *args);
 unsigned int gui_pane_action_named(const GuiPaneCfg *args);
-GuiRect gui_pane_action_rect(const GuiPaneCfg *args);
+Rect gui_pane_action_rect(const GuiPaneCfg *args);
 // the pointer moved to x, y: the row and the action it is on marked: 1 where either changed
 int gui_pane_move(const GuiPaneCfg *args);
 // the wheel turned `rows` rows, down where positive: the rows scrolled, no further than the last fills the pane: 1
@@ -188,25 +188,25 @@ struct GuiPaneCfg
     GuiPane *pane;
     const GuiPane *pane_read;
     const GuiPaneTable *table;
-    const GuiFrame *frame;
+    const WindowFrame *frame;
     const char *tool;
     unsigned int row;
     int rows;
     int x;
     int y;
     unsigned int *row_pointer;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    GuiIcons *icons;
-    const GuiPalette *palette;
+    Raster *raster;
+    Glyphs *glyphs;
+    Icons *icons;
+    const Palette *palette;
     const char *title;
     const char *tree;
-    GuiRect rect;
-    GuiRect clip;
+    Rect rect;
+    Rect clip;
     unsigned int depth;
     int side;
     int open;
-    GuiColor color;
+    Color color;
     unsigned long long cursor_line;
     unsigned int which;
     GuiPaneOpen *open_out;
@@ -232,7 +232,7 @@ float gui_pane_part_text_width(const GuiPanePartCfg *args);
 // baseline centers in `clip`, cut to `clip` inside the pane's clip. Else it centers in the pane's row, cut to the
 // pane's clip
 float gui_pane_part_text_draw(const GuiPanePartCfg *args);
-// the share of its colors that the part the pane is in reached, which GUI_FRAME_FADED takes
+// the share of its colors that the part the pane is in reached, which FRAME_FADED takes
 int gui_pane_part_share(const GuiPanePartCfg *args);
 // The number `count` in a pill at the right end of the row `clip`, `x` page pixels in from its right, its ground in
 // `color`. A file's row in a pane that groups lines under files shows how many it holds this way. The pill's left,
@@ -247,8 +247,8 @@ struct GuiPanePartCfg
     float x_f32;
     const char *text;
     unsigned long long length;
-    GuiColor color;
-    GuiRect clip;
+    Color color;
+    Rect clip;
     int clipped;
     unsigned long long count;
 };
@@ -278,7 +278,7 @@ void gui_pane_box_draw(const GuiPaneFieldCfg *args);
 // The code cuts each to the pane's clip and fades it as the pane is
 void gui_pane_button_draw(const GuiPaneFieldCfg *args);
 // the rectangle of a field in the field's row at `y`, inside the row's padding
-GuiRect gui_pane_field_rect(const GuiPaneFieldCfg *args);
+Rect gui_pane_field_rect(const GuiPaneFieldCfg *args);
 // the field `rect` drawn on the editor's ground, inside a border in signal while it has the `keys`. It shows `length`
 // bytes of `text`, or a quieter `placeholder` while the text is empty, with the text cut before `right`. The caret goes
 // after the text while the field has the keys
@@ -290,10 +290,10 @@ struct GuiPaneFieldCfg
 {
     const GuiPaneCfg *pane;
     int y;
-    GuiRect rect;
+    Rect rect;
     int radius;
-    GuiColor color;
-    GuiColor inside;
+    Color color;
+    Color inside;
     int right;
     const char *text;
     unsigned long long length;
@@ -306,7 +306,7 @@ typedef struct
 {
     void (*box_draw)(const GuiPaneFieldCfg *args);
     void (*button_draw)(const GuiPaneFieldCfg *args);
-    GuiRect (*field_rect)(const GuiPaneFieldCfg *args);
+    Rect (*field_rect)(const GuiPaneFieldCfg *args);
     void (*field_draw)(const GuiPaneFieldCfg *args);
     void (*choice_draw)(const GuiPaneFieldCfg *args);
 } GuiPaneFieldNs;
@@ -325,12 +325,12 @@ typedef struct
     const GuiPaneTable *(*table_of)(const GuiPaneCfg *args);
     int (*rows_top)(const GuiPaneCfg *args);
     int (*row_height)(const GuiPaneCfg *args);
-    GuiRect (*row_rect)(const GuiPaneCfg *args);
+    Rect (*row_rect)(const GuiPaneCfg *args);
     int (*hit)(const GuiPaneCfg *args);
     unsigned int (*head_hit)(const GuiPaneCfg *args);
     const char *(*row_text)(const GuiPaneCfg *args);
     unsigned int (*action_named)(const GuiPaneCfg *args);
-    GuiRect (*action_rect)(const GuiPaneCfg *args);
+    Rect (*action_rect)(const GuiPaneCfg *args);
     int (*move)(const GuiPaneCfg *args);
     int (*wheel)(const GuiPaneCfg *args);
     void (*draw)(const GuiPaneCfg *args);
@@ -342,7 +342,7 @@ typedef struct
     int (*text)(const GuiPaneCfg *args);
     int (*key)(const GuiPaneCfg *args);
     int (*menu)(const GuiPaneCfg *args);
-    GuiRect (*region)(const GuiPaneCfg *args);
+    Rect (*region)(const GuiPaneCfg *args);
 } GuiPaneNs;
 EMBED_TABLE_LAYOUT(GuiPaneNs, init, table_of, rows_top, row_height, row_rect, hit, head_hit, row_text, action_named,
                    action_rect, move, wheel, draw, guides, arrow_draw, press, action, read, text, key, menu, region);

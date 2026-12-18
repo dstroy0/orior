@@ -14,17 +14,17 @@
 // A place's send: its thread, the place's index, whether it sent, and why where it did not
 typedef struct CliDeploySending
 {
-    CliThread thread;
+    Thread thread;
     unsigned int index;
     int sent;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     unsigned long long error_size;
     CliDeployRun *run;
 } CliDeploySending;
 
 void cli_deploy_print(const CliDeployCtx *args)
 {
-    EMBED_CALL(args->run->print, CliEachLineSizeCfg, .context = args->run->context, .line = args->line->out,
+    EMBED_CALL(args->run->print, EachLineSizeCfg, .context = args->run->context, .line = args->line->out,
                .size = args->line->at);
 }
 
@@ -51,15 +51,15 @@ EMBED_INLINE int run_in_release(const DeployRunCtx *args)
 // a line printed: the message `message`, with the name of the place and the release `release` in their places
 EMBED_INLINE void run_line_print(const DeployRunCtx *args)
 {
-    char place[2u * CLI_PATH_MAX_LEN];
+    char place[2u * PATH_MAX_LEN];
     VerbaLinea place_line = {place, sizeof(place), 0ULL};
     EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
                .place = &args->run->place[args->index], .out = &place_line);
     (void)mmgr_line_finish(&place_line);
-    char line[(3u * CLI_PATH_MAX_LEN) + 256u];
+    char line[(3u * PATH_MAX_LEN) + 256u];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
-    cli_message_put(
-        &(CliMessageCfg){.id = args->message,
+    command_line_message_put(
+        &(MessageCfg){.id = args->message,
                          .out = &print_line,
                          .names = (const char *const[]){"place", "release"},
                          .values = (const char *const[]){place, (args->release != NULL) ? args->release : ""},
@@ -76,7 +76,7 @@ static void run_send(void *context)
     CliDeployWork *const work = cli_deploy_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(&why, cli_message("deploy-run.cells-cannot-meet-what"));
+        mmgr_line_put(&why, command_line_message("deploy-run.cells-cannot-meet-what"));
     }
     const int sent =
         (work != NULL) && EMBED_CALL(cli_deploy_err_msg_internal.send_to, CliDeployErrMsgCtx, .work = work,
@@ -100,7 +100,7 @@ EMBED_INLINE int run_positions(const DeployRunCtx *args)
     const unsigned int tos = run->deployment.tos;
     if (tos == 0u)
     {
-        cli_message_put(&(CliMessageCfg){.id = "deploy-run.no-destination",
+        command_line_message_put(&(MessageCfg){.id = "deploy-run.no-destination",
                                          .out = err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){run->deployment.name},
@@ -127,7 +127,7 @@ EMBED_INLINE int run_positions(const DeployRunCtx *args)
                               .size = ((unsigned long long)run->deployment.excludes + 1u) * sizeof(run->pattern[0]));
     if (run->pool.refused)
     {
-        mmgr_line_put(err_msg, cli_message("deploy-run.deploy-json-more-entries"));
+        mmgr_line_put(err_msg, command_line_message("deploy-run.deploy-json-more-entries"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = run->changed_list, .bytes = tos * sizeof(run->changed_list[0]), .val = 0u});
@@ -164,9 +164,9 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
     int remove = args->remove;
     VerbaLinea *err_msg = args->err_msg;
     CliDeployRun *const run = args->run;
-    char line[(4u * CLI_PATH_MAX_LEN) + 128u];
+    char line[(4u * PATH_MAX_LEN) + 128u];
     VerbaLinea print_buf = {line, sizeof(line), 0ULL};
-    cli_message_put(&(CliMessageCfg){
+    command_line_message_put(&(MessageCfg){
         .id = "deploy-run.files-go-places",
         .out = &print_buf,
         .names = (const char *const[]){"from"},
@@ -179,7 +179,7 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
     for (unsigned int at = 0u; at < run->outs; at += 1u)
     {
         print_buf.at = 0ULL;
-        cli_message_put(&(CliMessageCfg){.id = "deploy-run.left-out",
+        command_line_message_put(&(MessageCfg){.id = "deploy-run.left-out",
                                          .out = &print_buf,
                                          .names = (const char *const[]){"path", "text"},
                                          .values = (const char *const[]){run->out[at].path, run->out[at].text},
@@ -192,7 +192,7 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
             EMBED_CALL(run_in_release, DeployRunCtx, .work = args->work, .run = args->run, .index = index);
         const char *const base = EMBED_CALL(cli_deploy_size_internal.position_folder, CliDeploySizeCtx,
                                             .work = args->work, .run = args->run, .place = &run->place[index]);
-        char folder[CLI_PATH_MAX_LEN + 16u];
+        char folder[PATH_MAX_LEN + 16u];
         VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
         mmgr_line_put(&folder_line, base);
         mmgr_line_put(&folder_line, releases ? "/current" : "");
@@ -205,13 +205,13 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
             {
                 print_buf.at = 0ULL;
                 // the target path of the file on the server, then the sentence that names both paths
-                char target[(2u * CLI_PATH_MAX_LEN) + 32u];
+                char target[(2u * PATH_MAX_LEN) + 32u];
                 VerbaLinea target_line = {target, sizeof(target), 0ULL};
                 mmgr_line_put(&target_line, base);
                 mmgr_line_put(&target_line, releases ? "/releases/<new>/" : "/");
                 mmgr_line_put(&target_line, run->sent[at].path);
                 (void)mmgr_line_finish(&target_line);
-                cli_message_put(&(CliMessageCfg){.id = "deploy-run.file-goes-to",
+                command_line_message_put(&(MessageCfg){.id = "deploy-run.file-goes-to",
                                                  .out = &print_buf,
                                                  .names = (const char *const[]){"file", "target"},
                                                  .values = (const char *const[]){run->sent[at].path, target},
@@ -220,7 +220,7 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
                            .line = &print_buf);
             }
         }
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea error_line = {why, sizeof(why) - 1u, 0ULL};
         run->changed[index] = 0u;
         run->deleted[index] = 0u;
@@ -231,16 +231,16 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
             why[error_line.at] = '\0';
             VerbaLinea *const into = (args->act == CLI_DEPLOY_PREVIEW) ? &print_buf : err_msg;
             print_buf.at = 0ULL;
-            char place[2u * CLI_PATH_MAX_LEN];
+            char place[2u * PATH_MAX_LEN];
             VerbaLinea place_line = {place, sizeof(place), 0ULL};
             EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
                        .place = &run->place[index], .out = &place_line);
             (void)mmgr_line_finish(&place_line);
-            cli_message_put(&(CliMessageCfg){.id = "deploy-run.place-not-reached",
+            command_line_message_put(&(MessageCfg){.id = "deploy-run.place-not-reached",
                                              .out = into,
                                              .names = (const char *const[]){"place", "why"},
                                              .values = (const char *const[]){place, why},
-                                             .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, error_line.at},
+                                             .sizes = (const unsigned long long[]){MESSAGE_WHOLE, error_line.at},
                                              .count = 2u});
             if (args->act != CLI_DEPLOY_PREVIEW)
             {
@@ -262,15 +262,15 @@ static int run_sends(CliDeployRun *run)
     {
         run->sending[index].index = index;
         run->sending[index].run = run;
-        run->sending[index].thread = (CliThread){run_send, &run->sending[index]};
-        if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &run->sending[index].thread))
+        run->sending[index].thread = (Thread){run_send, &run->sending[index]};
+        if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &run->sending[index].thread))
         {
             run_send(&run->sending[index]);
         }
     }
     for (unsigned int index = 0u; index < run->positions; index += 1u)
     {
-        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &run->sending[index].thread);
+        EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &run->sending[index].thread);
     }
     int every = 1;
     for (unsigned int index = 0u; index < run->positions; index += 1u)
@@ -288,18 +288,18 @@ EMBED_INLINE int run_fail(const DeployRunCtx *args)
     unsigned int failed = 0u;
     // the words before the places, and each place's name and its reason
     const unsigned long long capacity =
-        ((unsigned long long)run->positions * (CLI_ERR_MSG_MAX_LEN + (2ULL * CLI_PATH_MAX_LEN) + 8ULL)) + 128ULL;
-    char *const print_text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_deploy_owner);
+        ((unsigned long long)run->positions * (ERR_MSG_MAX_LEN + (2ULL * PATH_MAX_LEN) + 8ULL)) + 128ULL;
+    char *const print_text = g_platform_guard->temporary_buf_alloc(capacity, g_deploy_owner);
     VerbaLinea print_buf = mmgr_line_over(print_text, capacity);
-    mmgr_line_put(&print_buf, cli_message("deploy-run.no-machine-turned-new"));
+    mmgr_line_put(&print_buf, command_line_message("deploy-run.no-machine-turned-new"));
     for (unsigned int index = 0u; index < run->positions; index += 1u)
     {
         if (args->run->sending[index].sent &&
             EMBED_CALL(run_in_release, DeployRunCtx, .work = args->work, .run = args->run, .index = index))
         {
-            char line[(2u * CLI_PATH_MAX_LEN) + 64u];
+            char line[(2u * PATH_MAX_LEN) + 64u];
             VerbaLinea command = {line, sizeof(line), 0ULL};
-            char deleted[CLI_PATH_MAX_LEN + 64u];
+            char deleted[PATH_MAX_LEN + 64u];
             VerbaLinea removed_line = {deleted, sizeof(deleted), 0ULL};
             mmgr_line_put(&removed_line, run->place[index].address.folder);
             mmgr_line_put(&removed_line, "/releases/");
@@ -308,7 +308,7 @@ EMBED_INLINE int run_fail(const DeployRunCtx *args)
             EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = deleted, .size = removed_line.at,
                        .out = &command);
             mmgr_line_finish(&command);
-            char why[CLI_ERR_MSG_MAX_LEN];
+            char why[ERR_MSG_MAX_LEN];
             VerbaLinea none = {why, sizeof(why), 0ULL};
             VerbaLinea nothing = {NULL, 0ULL, 0ULL};
             (void)EMBED_CALL(cli_deploy_size_internal.remote_run, CliDeploySizeCtx, .work = args->work,
@@ -329,8 +329,8 @@ EMBED_INLINE int run_fail(const DeployRunCtx *args)
     {
         EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_buf);
     }
-    g_platform_guard->buf_release(print_text, g_cli_deploy_owner);
-    cli_message_put(&(CliMessageCfg){
+    g_platform_guard->buf_release(print_text, g_deploy_owner);
+    command_line_message_put(&(MessageCfg){
         .id = "deploy-run.places-failed",
         .out = err_msg,
         .number_names = (const char *const[]){"failed", "positions"},
@@ -350,11 +350,11 @@ EMBED_INLINE int run_turn(const DeployRunCtx *args)
     for (unsigned int index = 0u; index < run->positions; index += 1u)
     {
         const CliDeployPosition *const place = &run->place[index];
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea error_line = {why, sizeof(why), 0ULL};
         if (EMBED_CALL(run_in_release, DeployRunCtx, .work = args->work, .run = args->run, .index = index))
         {
-            char line[(2u * CLI_PATH_MAX_LEN) + 256u];
+            char line[(2u * PATH_MAX_LEN) + 256u];
             VerbaLinea command = {line, sizeof(line), 0ULL};
             EMBED_CALL(cli_deploy_out_internal.switch_line, CliDeployOutCtx, .work = args->work, .run = args->run,
                        .folder = place->address.folder, .release = release, .out = &command);
@@ -397,7 +397,7 @@ static void run_free(CliDeployRun *run)
     run->pool.used = 0ULL;
     run->pool.refused = 0;
     g_platform_guard->buf_release(run->tree.json.node, mmgr_owner_of_buf(platform_pool_series(), run->tree.json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&run->tree.json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&run->tree.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     run->tree.pool.used = 0ULL;
     run->tree.pool.refused = 0;
@@ -422,10 +422,10 @@ int cli_deploy_run(const CliDeployRootCfg *args)
     CliDeployPrintFn print = args->print;
     void *context = args->context;
     // the run's record and its pools, a cell of this call, its head zero
-    CliDeployRun *const run = g_platform_guard->temporary_buf_alloc(sizeof(*run), g_cli_deploy_owner);
+    CliDeployRun *const run = g_platform_guard->temporary_buf_alloc(sizeof(*run), g_deploy_owner);
     if (run == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("deploy-run.cells-cannot-meet-run"));
+        mmgr_line_put(args->err_msg, command_line_message("deploy-run.cells-cannot-meet-run"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = run, .val = 0, .bytes = sizeof(*run)});
@@ -438,13 +438,13 @@ int cli_deploy_run(const CliDeployRootCfg *args)
                           .deployments = &deployments, .count_pointer = &count, .err_msg = args->err_msg);
     unsigned int found = 0u;
     while ((found < count) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = deployments[found].name, .other = args->name, .cap = CLI_POOL_BYTES}))
+           !cellul.eq(&(CatenaFinitaCfg){.src = deployments[found].name, .other = args->name, .cap = POOL_BYTES}))
     {
         found += 1u;
     }
     if (done && (found == count))
     {
-        cli_message_put(&(CliMessageCfg){.id = "deploy-run.deploy-json-no-deployment",
+        command_line_message_put(&(MessageCfg){.id = "deploy-run.deploy-json-no-deployment",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
@@ -467,10 +467,10 @@ int cli_deploy_run(const CliDeployRootCfg *args)
                           .remove = args->remove, .err_msg = args->err_msg);
         if (done && (args->act != CLI_DEPLOY_PREVIEW))
         {
-            char commit[CLI_NAME_MAX_LEN];
+            char commit[NAME_MAX_LEN];
             long long when = 0;
             int clean = 0;
-            const unsigned long long now = cli_wall_milliseconds() / 1000u;
+            const unsigned long long now = wall_milliseconds() / 1000u;
             // the code takes a commit's time before 1970 as 1970
             if (EMBED_CALL(cli_git_root_commit.head, CliGitRootCommitCfg, .root = root, .commit = commit, .when = &when,
                            .clean = &clean))
@@ -496,6 +496,6 @@ int cli_deploy_run(const CliDeployRootCfg *args)
         }
     }
     run_free(run);
-    g_platform_guard->buf_release(run, g_cli_deploy_owner);
+    g_platform_guard->buf_release(run, g_deploy_owner);
     return done;
 }

@@ -30,7 +30,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 
 // ---- the fixture ----
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 static CliRequired s_required;
 static char s_names[4096];
 
@@ -62,7 +62,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    g_platform_guard->buf_release(s_required.name, g_cli_envs_owner);
+    g_platform_guard->buf_release(s_required.name, g_envs_owner);
 }
 
 // ---- cli_required_alloc ----

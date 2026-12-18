@@ -6,7 +6,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/command_line/rings.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/comms/comms.h"
 #include "../../../../includes/comms/interface.h"
@@ -23,10 +23,10 @@
 typedef struct
 {
     unsigned int process;
-    char root[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     int has_root;
-    char address[CLI_PATH_MAX_LEN];
-    char key[CLI_NAME_MAX_LEN];
+    char address[PATH_MAX_LEN];
+    char key[NAME_MAX_LEN];
 } CliReachEntry;
 
 // The windows stored, read from the folder: the entries in a movable cell of this read, which grows with each window
@@ -51,12 +51,12 @@ typedef struct
     char *path;
     const char *one;
     const char *other;
-    CliIpcClient *client;
+    IpcClient *client;
     const char *menu;
     const char *command;
     const char *const *request;
     unsigned int count;
-    CliReachAnswer *answer;
+    ReachAnswer *answer;
     VerbaLinea *err_msg;
     CliReachRead *read;
     const CliReachEntry *entry;
@@ -76,7 +76,7 @@ static void reach_entry_add(const ReachCtx *args)
     {
         const unsigned int capacity = (args->read->capacity != 0u) ? args->read->capacity * 2u : 4u;
         const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
-            (unsigned long long)capacity * sizeof(CliReachEntry), g_cli_machine_owner);
+            (unsigned long long)capacity * sizeof(CliReachEntry), g_machine_owner);
         if (grown == NULL)
         {
             return;
@@ -94,7 +94,7 @@ static void reach_entry_add(const ReachCtx *args)
         }
         if (args->read->entries != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(args->read->entries, g_cli_machine_owner);
+            (void)g_platform_guard->movable_buf_release(args->read->entries, g_machine_owner);
         }
         args->read->entries = grown;
         args->read->capacity = capacity;
@@ -110,7 +110,7 @@ static void reach_entry_add(const ReachCtx *args)
 // the folder that holds the stored windows, under `home`, into `folder`
 EMBED_INLINE void reach_folder(const ReachCtx *args)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->home, .relative = "windows", .joined = args->folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->home, .relative = "windows", .joined = args->folder);
 }
 
 // the file of the window of `process` in `folder`, its name begun by `before`, into `path`
@@ -122,19 +122,19 @@ EMBED_INLINE void reach_file(const ReachCtx *args)
     mmgr_line_decimal(&named, args->process, 1u);
     mmgr_line_put(&named, ".window");
     mmgr_line_finish(&named);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->folder_read, .relative = name, .joined = args->path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->folder_read, .relative = name, .joined = args->path);
 }
 
-int cli_reach_store_in(const CliReachCfg *args)
+int reach_store_in(const ReachCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char adjacent[CLI_PATH_MAX_LEN];
-    char text[CLI_PATH_MAX_LEN * 3u];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char adjacent[PATH_MAX_LEN];
+    char text[PATH_MAX_LEN * 3u];
     EMBED_CALL(reach_folder, ReachCtx, .home = args->home, .folder = folder);
-    if (!EMBED_CALL(cli_words_err_msg_internal.private_folder_init, CliWordsErrMsgCtx, .folder = folder))
+    if (!EMBED_CALL(words_err_msg_internal.private_folder_init, WordsErrMsgCtx, .folder = folder))
     {
-        cli_message_put(&(CliMessageCfg){.id = "reach.cannot-make-folder-private",
+        command_line_message_put(&(MessageCfg){.id = "reach.cannot-make-folder-private",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"folder"},
                                          .values = (const char *const[]){folder},
@@ -153,11 +153,11 @@ int cli_reach_store_in(const CliReachCfg *args)
     mmgr_line_put(&out, args->key);
     mmgr_line_ch(&out, '\0');
     if (!mmgr_line_ok(&out) ||
-        !EMBED_CALL(cli_path_bytes_internal.private_file_write, CliPathBytesCtx, .path = adjacent, .bytes = out.out,
+        !EMBED_CALL(path_bytes_internal.private_file_write, PathBytesCtx, .path = adjacent, .bytes = out.out,
                     .size = out.at) ||
-        !EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .from_text = adjacent, .to = path))
+        !EMBED_CALL(err_msg_from_internal.move, ErrMsgFromCtx, .from_text = adjacent, .to = path))
     {
-        cli_message_put(&(CliMessageCfg){.id = "reach.cannot-write-file-window",
+        command_line_message_put(&(MessageCfg){.id = "reach.cannot-write-file-window",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"folder"},
                                          .values = (const char *const[]){folder},
@@ -167,48 +167,48 @@ int cli_reach_store_in(const CliReachCfg *args)
     return 1;
 }
 
-int cli_reach_store(const CliReachCfg *args)
+int reach_store(const ReachCfg *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, cli_message("reach.impero-no-home-folder"));
+        mmgr_line_put(args->err_msg, command_line_message("reach.impero-no-home-folder"));
         return 0;
     }
-    return EMBED_CALL(cli_reach.store_in, CliReachCfg, .home = home, .process = cli_process_own(), .root = args->root,
+    return EMBED_CALL(machine_reach.store_in, ReachCfg, .home = home, .process = process_own(), .root = args->root,
                       .address = args->address, .key = args->key, .err_msg = args->err_msg);
 }
 
-void cli_reach_forget(void)
+void reach_forget(void)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         EMBED_CALL(reach_folder, ReachCtx, .home = home, .folder = folder);
-        EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = cli_process_own(),
+        EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = process_own(),
                    .path = path);
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
     }
 }
 
 // one file of the folder, read where it names a stored window: its name ends in .window and does not start with a dot
-static void reach_entry(const CliEachNameIsFolderCfg *args)
+static void reach_entry(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     CliReachRead *const read = (CliReachRead *)args->context;
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
     if (args->is_folder || (name[0] == '.') || (length < 7u) ||
-        (!cellul.eq(&(CatenaFinitaCfg){.src = name + length - 7u, .other = ".window", .cap = CLI_POOL_BYTES})))
+        (!cellul.eq(&(CatenaFinitaCfg){.src = name + length - 7u, .other = ".window", .cap = POOL_BYTES})))
     {
         return;
     }
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = read->folder, .relative = name, .joined = path);
-    const char *const bytes = (const char *)EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                       .size_pointer = &size, .owner = g_cli_machine_owner);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = read->folder, .relative = name, .joined = path);
+    const char *const bytes = (const char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                       .size_pointer = &size, .owner = g_machine_owner);
     if (bytes == NULL)
     {
         return;
@@ -229,7 +229,7 @@ static void reach_entry(const CliEachNameIsFolderCfg *args)
     {
         const unsigned long long digits = cellul.len(&(CatenaFinitaCfg){.src = field[0], .cap = size});
         // a process's id is no more than an unsigned int stores
-        one->process = (unsigned int)EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = field[0], .at = 0ULL,
+        one->process = (unsigned int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = field[0], .at = 0ULL,
                                                 .size = digits, .end = NULL);
         one->has_root = field[1][0] != '\0';
         VerbaLinea root = {one->root, sizeof(one->root), 0ULL};
@@ -244,7 +244,7 @@ static void reach_entry(const CliEachNameIsFolderCfg *args)
             EMBED_CALL(reach_entry_add, ReachCtx, .read = read, .entry = one);
         }
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_machine_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_machine_owner);
 }
 
 // whether two paths name one place, as their parts compare, a separator at the end aside
@@ -252,29 +252,29 @@ EMBED_INLINE int reach_same(const ReachCtx *args)
 {
     const char *one = args->one;
     const char *other = args->other;
-    embed_word one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = CLI_POOL_BYTES});
-    embed_word other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = CLI_POOL_BYTES});
-    one_length = (embed_word)(1u + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+    embed_word one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES});
+    embed_word other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES});
+    one_length = (embed_word)(1u + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                               .text = one + 1u, .at = one_length - 1u, .set = "/\\"));
-    other_length = (embed_word)(1u + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+    other_length = (embed_word)(1u + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                                 .text = other + 1u, .at = other_length - 1u, .set = "/\\"));
-    return (one_length == other_length) && EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = one,
+    return (one_length == other_length) && EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = one,
                                                       .other_pointer = other, .size = one_length);
 }
 
 // the command sent to the window `client` joined, and its answer waited for on a channel of the command's own
 EMBED_INLINE int reach_window(const ReachCtx *args)
 {
-    CliIpcClient *client = args->client;
+    IpcClient *client = args->client;
     VerbaLinea *err_msg = args->err_msg;
     char request_buf[1u << 16u];
     char body_text[1u << 16u];
     unsigned char secret[8];
     char id[24];
     char channel[64];
-    if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(err_msg, cli_message("comms.system-did-not-give"));
+        mmgr_line_put(err_msg, command_line_message("comms.system-did-not-give"));
         return 0;
     }
     VerbaLinea id_line = {id, sizeof(id), 0ULL};
@@ -288,7 +288,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     mmgr_line_put(&channel_line, "answer/");
     mmgr_line_put(&channel_line, id);
     mmgr_line_finish(&channel_line);
-    if (!EMBED_CALL(cli_ipc_err_msg.listen, CliIpcErrMsgCfg, .client = client, .channel = channel, .err_msg = err_msg))
+    if (!EMBED_CALL(ipc_err_msg.listen, IpcErrMsgCfg, .client = client, .channel = channel, .err_msg = err_msg))
     {
         return 0;
     }
@@ -306,24 +306,24 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     }
     if (!mmgr_line_ok(&request_line))
     {
-        mmgr_line_put(err_msg, cli_message("reach.command-does-not-fit"));
+        mmgr_line_put(err_msg, command_line_message("reach.command-does-not-fit"));
         return 0;
     }
     unsigned long long delivered = 0ULL;
-    if (!EMBED_CALL(cli_ipc_err_msg.send, CliIpcErrMsgCfg, .client = client, .channel = "command",
+    if (!EMBED_CALL(ipc_err_msg.send, IpcErrMsgCfg, .client = client, .channel = "command",
                     .body = request_line.out, .size = request_line.at, .delivered = &delivered, .err_msg = err_msg))
     {
         return 0;
     }
     // the count shows where the silence is. It is 0 where no part of the window listens on command now, and more where
     // the window received and did not answer
-    char from[CLI_NAME_MAX_LEN];
-    char reply_channel[CLI_NAME_MAX_LEN];
+    char from[NAME_MAX_LEN];
+    char reply_channel[NAME_MAX_LEN];
     VerbaLinea body = {body_text, sizeof(body_text), 0ULL};
-    if (!EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = CLI_REACH_WAIT,
+    if (!EMBED_CALL(ipc_client.next, IpcClientCfg, .client = client, .wait = CLI_REACH_WAIT,
                     .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
     {
-        cli_message_put(&(CliMessageCfg){.id = "reach.window-did-not-answer",
+        command_line_message_put(&(MessageCfg){.id = "reach.window-did-not-answer",
                                          .out = err_msg,
                                          .number_names = (const char *const[]){"delivered"},
                                          .numbers = (const unsigned long long[]){(unsigned long long)(delivered)},
@@ -331,17 +331,17 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
         return 0;
     }
     // a kept command's answer comes when a person answers in the window. Thus the wait has no short bound
-    if ((body.at != 0ULL) && (body.out[0] == CLI_REACH_HELD))
+    if ((body.at != 0ULL) && (body.out[0] == REACH_HELD))
     {
         body.at = 0ULL;
-        if (!EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = CLI_REACH_HELD_WAIT,
+        if (!EMBED_CALL(ipc_client.next, IpcClientCfg, .client = client, .wait = CLI_REACH_HELD_WAIT,
                         .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
         {
-            mmgr_line_put(err_msg, cli_message("reach.window-accepted-command-did"));
+            mmgr_line_put(err_msg, command_line_message("reach.window-accepted-command-did"));
             return 0;
         }
     }
-    args->answer->done = (body.at != 0ULL) && (body.out[0] == CLI_REACH_DONE);
+    args->answer->done = (body.at != 0ULL) && (body.out[0] == REACH_DONE);
     VerbaLinea answer = {args->answer->text, sizeof(args->answer->text), 0ULL};
     if (body.at > 1ULL)
     {
@@ -354,10 +354,10 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     return 1;
 }
 
-int cli_reach_request_in(const CliReachMenuCfg *args)
+int reach_request_in(const ReachMenuCfg *args)
 {
     VerbaLinea *err_msg = args->err_msg;
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     EMBED_CALL(reach_folder, ReachCtx, .home = args->home, .folder = folder);
     CliReachRead read = {folder, NULL, 0u, 0u};
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = reach_entry,
@@ -382,13 +382,13 @@ int cli_reach_request_in(const CliReachMenuCfg *args)
         {
             continue;
         }
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea refused = {why, sizeof(why), 0ULL};
-        CliIpcClient *const client = EMBED_CALL(cli_ipc_err_msg_address.join, CliIpcErrMsgAddressCfg,
+        IpcClient *const client = EMBED_CALL(ipc_err_msg_address.join, IpcErrMsgAddressCfg,
                                                 .address_read = entry->address, .key = entry->key, .err_msg = &refused);
         if (client == NULL)
         {
-            char path[CLI_PATH_MAX_LEN];
+            char path[PATH_MAX_LEN];
             EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = entry->process,
                        .path = path);
             (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
@@ -397,23 +397,23 @@ int cli_reach_request_in(const CliReachMenuCfg *args)
         answered =
             EMBED_CALL(reach_window, ReachCtx, .client = client, .menu = args->menu, .command = args->command,
                        .request = args->request, .count = args->count, .answer = args->answer, .err_msg = err_msg);
-        EMBED_CALL(cli_ipc_client.leave, CliIpcClientCfg, .client = client);
+        EMBED_CALL(ipc_client.leave, IpcClientCfg, .client = client);
     }
     if (read.entries != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(read.entries, g_cli_machine_owner);
+        (void)g_platform_guard->movable_buf_release(read.entries, g_machine_owner);
     }
     return answered;
 }
 
-int cli_reach_request(const CliReachMenuCfg *args)
+int reach_request(const ReachMenuCfg *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         return -1;
     }
-    return EMBED_CALL(cli_reach_menu.request_in, CliReachMenuCfg, .home = home, .root = args->root, .menu = args->menu,
+    return EMBED_CALL(reach_menu.request_in, ReachMenuCfg, .home = home, .root = args->root, .menu = args->menu,
                       .command = args->command, .request = args->request, .count = args->count, .answer = args->answer,
                       .err_msg = args->err_msg);
 }
@@ -445,13 +445,13 @@ typedef struct
     EmbedTicketRing ring;
     embed_atomic_u32 ticket;
     embed_atomic_u32 taken;
-    CliWake room;
+    Wake room;
     embed_atomic_u32 closed;
     embed_atomic_uptr woken;
-    char key[CLI_COMMS_KEY];
+    char key[COMMS_KEY];
     // the id of the command whose answer the window holds, copied when its thread wakes, and whether the window holds
     // one
-    char held_id[CLI_NAME_MAX_LEN];
+    char held_id[NAME_MAX_LEN];
     int held;
 } CliReachInterface;
 
@@ -505,7 +505,7 @@ static void reach_released(const ReachCtx *args)
     // a ticket holds 32 bits at most, and the next ticket wraps to 0 as the 32 bit count of taken tickets does
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_interface.taken,
                .value = (embed_u32)(EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, args->stamp) + 1u));
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_interface.room);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_interface.room);
 }
 
 // every command pushed, popped and marked done without a run, with its interface's thread woken. The window does this
@@ -523,18 +523,18 @@ static void reach_refused_all(void)
 }
 
 // From an interface's thread: a command read where that thread received it, and its ticket taken. The ring grants the
-// entry of the ticket when the window releases the command CLI_REACH_RING_SLOTS tickets back. Then the command goes on
+// entry of the ticket when the window releases the command REACH_RING_SLOTS tickets back. Then the command goes on
 // the ring, and the window's thread wakes. This thread sleeps on the command's done word until the window runs and
 // answers it. The code lets go a command not ended by a 0, short of a command, or past CLI_REACH_WORDS words
-static int reach_received(const CliCommsRecvCfg *args)
+static int reach_received(const CommsRecvCfg *args)
 {
     unsigned int fields = 0u;
     for (unsigned long long at = 0ULL; at < args->size; fields += 1u)
     {
         at += cellul.len(&(CatenaFinitaCfg){.src = args->body + at, .cap = args->size - at}) + 1ULL;
     }
-    if ((fields < CLI_REACH_HEAD_FIELDS) || (args->body[args->size - 1ULL] != '\0') ||
-        ((fields - CLI_REACH_HEAD_FIELDS) > CLI_REACH_WORDS) ||
+    if ((fields < REACH_HEAD_FIELDS) || (args->body[args->size - 1ULL] != '\0') ||
+        ((fields - REACH_HEAD_FIELDS) > CLI_REACH_WORDS) ||
         (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_interface.closed) != 0u))
     {
         return 1;
@@ -546,7 +546,7 @@ static int reach_received(const CliCommsRecvCfg *args)
     at += cellul.len(&(CatenaFinitaCfg){.src = args->body + at, .cap = args->size - at}) + 1ULL;
     command.command = args->body + at;
     at += cellul.len(&(CatenaFinitaCfg){.src = args->body + at, .cap = args->size - at}) + 1ULL;
-    command.words = fields - CLI_REACH_HEAD_FIELDS;
+    command.words = fields - REACH_HEAD_FIELDS;
     for (unsigned int each = 0u; each < command.words; each += 1u)
     {
         given[each] = args->body + at;
@@ -562,7 +562,7 @@ static int reach_received(const CliCommsRecvCfg *args)
     embed_word seen = 0u;
     for (;;)
     {
-        const unsigned int room = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_interface.room);
+        const unsigned int room = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_interface.room);
         if (ticket_order_room(&s_interface.ring, ticket) &&
             EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_interface.turnstiles, address,
                        &s_interface.ring, stamp, &seen))
@@ -573,7 +573,7 @@ static int reach_received(const CliCommsRecvCfg *args)
         {
             return 1;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_interface.room, .seen = room);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_interface.room, .seen = room);
     }
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_interface.turnstiles, address,
                      &s_interface.ring, stamp, &command, &seen);
@@ -596,18 +596,18 @@ static int reach_received(const CliCommsRecvCfg *args)
     return 1;
 }
 
-int cli_reach_open(const CliReachCfg *args)
+int reach_open(const ReachCfg *args)
 {
-    char address[CLI_PATH_MAX_LEN];
-    char line_key[CLI_COMMS_KEY];
+    char address[PATH_MAX_LEN];
+    char line_key[COMMS_KEY];
     memor.set(&(MemoriaCfg){.dst = &s_interface.turnstiles, .val = 0, .bytes = sizeof(s_interface.turnstiles)});
     EmbedTicketRingSlot *const slots =
-        (EmbedTicketRingSlot *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_REACH);
-    memor.set(&(MemoriaCfg){.dst = slots, .val = 0, .bytes = CLI_REACH_RING_BYTES});
-    EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &s_interface.ring, slots, CLI_REACH_RING_SHIFT);
+        (EmbedTicketRingSlot *)(void *)EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_REACH);
+    memor.set(&(MemoriaCfg){.dst = slots, .val = 0, .bytes = REACH_RING_BYTES});
+    EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &s_interface.ring, slots, REACH_RING_SHIFT);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_interface.ticket, .value = 0u);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_interface.taken, .value = 0u);
-    s_interface.room = (CliWake)CLI_WAKE_INIT;
+    s_interface.room = (Wake)WAKE_INIT;
     // Explicit cast stores the function pointer as the word that holds it
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_interface.woken,
                .value = (embed_atomic_uptr_value)(embed_word)args->woken);
@@ -619,29 +619,29 @@ int cli_reach_open(const CliReachCfg *args)
     // the interface is open from the start, for every process that the container starts to join. The part that takes
     // the commands belongs to this process alone, and the interface never takes its key. The key that the command line
     // has gives it the command's channel
-    return EMBED_CALL(cli_ipc_address.open, CliIpcAddressCfg, .address = address, .err_msg = args->err_msg) &&
-           EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = "orior", .has_process = 0, .process = 0u,
+    return EMBED_CALL(comms_ipc_address.open, IpcAddressCfg, .address = address, .err_msg = args->err_msg) &&
+           EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "orior", .has_process = 0, .process = 0u,
                       .listen = s_listen, .listens = 1u, .send_grant = s_send, .send_grants = 1u,
                       .key_out = s_interface.key, .err_msg = args->err_msg) &&
-           EMBED_CALL(cli_comms_channel.listen, CliCommsChannelCfg, .key = s_interface.key, .channel = "command",
+           EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_interface.key, .channel = "command",
                       .queued = 0, .recv = reach_received, .context = NULL, .listener = &listener,
                       .err_msg = args->err_msg) &&
-           EMBED_CALL(cli_comms_name.register_persistent, CliCommsNameCfg, .name = "command line", .listen = s_send,
+           EMBED_CALL(comms_name.register_persistent, CommsNameCfg, .name = "command line", .listen = s_send,
                       .listens = 1u, .send_grant = s_listen, .send_grants = 1u, .key_out = line_key,
                       .err_msg = args->err_msg) &&
-           EMBED_CALL(cli_reach.store, CliReachCfg, .root = args->root, .address = address, .key = line_key,
+           EMBED_CALL(machine_reach.store, ReachCfg, .root = args->root, .address = address, .key = line_key,
                       .err_msg = args->err_msg);
 }
 
 // an answer sent on a command's own channel: the byte `mark`, then `text` where it is not NULL
 static void reach_answer_text(const ReachCtx *args)
 {
-    char channel[CLI_NAME_MAX_LEN];
+    char channel[NAME_MAX_LEN];
     VerbaLinea channel_line = {channel, sizeof(channel), 0ULL};
     mmgr_line_put(&channel_line, "answer/");
     mmgr_line_put(&channel_line, args->id);
     (void)mmgr_line_finish(&channel_line);
-    char sent[CLI_ERR_MSG_MAX_LEN];
+    char sent[ERR_MSG_MAX_LEN];
     VerbaLinea body = {sent, sizeof(sent), 0ULL};
     mmgr_line_ch(&body, args->mark);
     if (args->text != NULL)
@@ -651,7 +651,7 @@ static void reach_answer_text(const ReachCtx *args)
     char quiet[256];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
     unsigned long long delivered = 0ULL;
-    (void)EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = s_interface.key,
+    (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_interface.key,
                      .channel = channel, .body = sent, .size = mmgr_line_ok(&body) ? body.at : 1ULL,
                      .delivered = &delivered, .err_msg = &err_msg);
 }
@@ -662,14 +662,14 @@ static void reach_answer(const ReachCtx *args)
 {
     if (args->message_read->ran == 1)
     {
-        EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id, .mark = CLI_REACH_DONE, .text = NULL);
+        EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id, .mark = REACH_DONE, .text = NULL);
         return;
     }
-    char why[CLI_NAME_MAX_LEN + 64u];
+    char why[NAME_MAX_LEN + 64u];
     VerbaLinea line = {why, sizeof(why), 0ULL};
-    if (args->message_read->ran == CLI_REACH_NONE)
+    if (args->message_read->ran == REACH_NONE)
     {
-        cli_message_put(&(CliMessageCfg){.id = "reach.not-command-window-s",
+        command_line_message_put(&(MessageCfg){.id = "reach.not-command-window-s",
                                          .out = &line,
                                          .names = (const char *const[]){"command"},
                                          .values = (const char *const[]){args->message_read->command},
@@ -677,17 +677,17 @@ static void reach_answer(const ReachCtx *args)
     }
     else
     {
-        cli_message_put(&(CliMessageCfg){.id = "reach.window-refused",
+        command_line_message_put(&(MessageCfg){.id = "reach.window-refused",
                                          .out = &line,
                                          .names = (const char *const[]){"command"},
                                          .values = (const char *const[]){args->message_read->command},
                                          .count = 1u});
     }
     (void)mmgr_line_finish(&line);
-    EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id, .mark = CLI_REACH_REFUSED, .text = why);
+    EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id, .mark = REACH_REFUSED, .text = why);
 }
 
-int cli_reach_take(const CliReachCfg *args)
+int reach_take(const ReachCfg *args)
 {
     int taken = 0;
     CliReachCommand *command = NULL;
@@ -701,14 +701,14 @@ int cli_reach_take(const CliReachCfg *args)
         // A kept command keeps its id, and the byte `held` tells its requester to wait on. Its thread wakes at once,
         // because the interface's answer to the process that sent it waits on that thread. The window holds one command
         // at a time, and thus it refuses a second hold
-        if ((command->ran == CLI_REACH_HOLD) && !s_interface.held)
+        if ((command->ran == REACH_HOLD) && !s_interface.held)
         {
             VerbaLinea id_line = {s_interface.held_id, sizeof(s_interface.held_id), 0ULL};
             mmgr_line_put(&id_line, command->id);
             s_interface.held = mmgr_line_finish(&id_line) != 0ULL;
             EMBED_CALL(reach_answer_text, ReachCtx, .id = command->id,
-                       .mark = s_interface.held ? CLI_REACH_HELD : CLI_REACH_REFUSED,
-                       .text = s_interface.held ? NULL : cli_message("reach.command-id-too-long"));
+                       .mark = s_interface.held ? REACH_HELD : REACH_REFUSED,
+                       .text = s_interface.held ? NULL : command_line_message("reach.command-id-too-long"));
         }
         else
         {
@@ -720,7 +720,7 @@ int cli_reach_take(const CliReachCfg *args)
     return taken;
 }
 
-void cli_reach_held_answer(const CliReachCfg *args)
+void reach_held_answer(const ReachCfg *args)
 {
     if (!s_interface.held)
     {
@@ -728,14 +728,14 @@ void cli_reach_held_answer(const CliReachCfg *args)
     }
     s_interface.held = 0;
     EMBED_CALL(reach_answer_text, ReachCtx, .id = s_interface.held_id,
-               .mark = args->done ? CLI_REACH_DONE : CLI_REACH_REFUSED, .text = args->text);
+               .mark = args->done ? REACH_DONE : REACH_REFUSED, .text = args->text);
 }
 
-void cli_reach_close(void)
+void reach_close(void)
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_interface.closed, .value = 1u);
     EMBED_ATOMIC_ORDERED();
-    cli_reach_held_answer(&(CliReachCfg){.done = 0, .text = cli_message("reach.window-closed-before-answer")});
+    reach_held_answer(&(ReachCfg){.done = 0, .text = command_line_message("reach.window-closed-before-answer")});
     reach_refused_all();
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_interface.woken, .value = 0u);
     s_interface.key[0] = '\0';

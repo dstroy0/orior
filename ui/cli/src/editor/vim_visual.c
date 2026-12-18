@@ -16,11 +16,11 @@ void cli_vim_visual_span(const CliVimCtx *args)
                             .dst = &view_copy,
                             .bytes = sizeof(CliVimView)});
     const CliVimView *const view = &view_copy;
-    const CliPosition anchor = view->visual_anchor;
-    const CliPosition head = view->visual_head;
+    const Position anchor = view->visual_anchor;
+    const Position head = view->visual_head;
     const int ahead = (anchor.line < head.line) || ((anchor.line == head.line) && (anchor.col <= head.col));
-    const CliPosition first = ahead ? anchor : head;
-    const CliPosition second = ahead ? head : anchor;
+    const Position first = ahead ? anchor : head;
+    const Position second = ahead ? head : anchor;
     unsigned long long length = 0ULL;
     const unsigned short *const units = EMBED_CALL(cli_vim_motions_internal.line, CliVimCtx, .key = args->key,
                                                    .line = second.line, .length_out = &length);
@@ -90,7 +90,7 @@ EMBED_INLINE void visual_pasted(const CliVimCtx *args)
     const unsigned long long bytes =
         EMBED_CALL(cli_view_vim.span_bytes, CliViewVimCfg, .key = args->key, .from = span->start, .to = span->end);
     // the register's text and the selection's, side by side, copied out of the text cell before the store writes it
-    char *const cell = g_platform_guard->temporary_buf_alloc(retained_length + bytes + 2ULL, g_cli_vim_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(retained_length + bytes + 2ULL, g_vim_owner);
     if (cell == NULL)
     {
         return;
@@ -104,7 +104,7 @@ EMBED_INLINE void visual_pasted(const CliVimCtx *args)
                .length = chosen, .lines = span->lines, .yanked = 0);
     (void)EMBED_CALL(cli_view_vim.edit, CliViewVimCfg, .key = args->key, .from = span->start, .to = span->end,
                      .text = cell, .length = retained_length, .err_msg = args->err_msg);
-    g_platform_guard->buf_release(cell, g_cli_vim_owner);
+    g_platform_guard->buf_release(cell, g_vim_owner);
     EMBED_CALL(cli_vim_motions_internal.put, CliVimCtx, .at = args->at, .key = args->key, .place = span->start);
 }
 
@@ -127,21 +127,21 @@ void cli_vim_chosen_run(const CliVimCtx *args)
         {
             return;
         }
-        CliPosition back = object.start;
-        const CliPosition head = EMBED_CALL(cli_vim_motions_internal.backward, CliVimCtx, .key = args->key,
+        Position back = object.start;
+        const Position head = EMBED_CALL(cli_vim_motions_internal.backward, CliVimCtx, .key = args->key,
                                             .place = object.end, .place_out = &back)
                                      ? back
                                      : object.start;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = g_cli_vim_state.view,
             .offset = ((unsigned long long)(args->at) * sizeof(CliVimView)) + offsetof(CliVimView, visual_anchor),
-            .src = &(CliPosition){(object.start).line, (object.start).col},
-            .bytes = sizeof(CliPosition)});
+            .src = &(Position){(object.start).line, (object.start).col},
+            .bytes = sizeof(Position)});
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = g_cli_vim_state.view,
             .offset = ((unsigned long long)(args->at) * sizeof(CliVimView)) + offsetof(CliVimView, visual_head),
-            .src = &(CliPosition){head.line, head.col},
-            .bytes = sizeof(CliPosition)});
+            .src = &(Position){head.line, head.col},
+            .bytes = sizeof(Position)});
         EMBED_CALL(cli_vim_commands_internal.chosen_drawn, CliVimCtx, .at = args->at, .key = args->key);
         return;
     }
@@ -150,13 +150,13 @@ void cli_vim_chosen_run(const CliVimCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = g_cli_vim_state.view,
             .offset = ((unsigned long long)(args->at) * sizeof(CliVimView)) + offsetof(CliVimView, visual_anchor),
-            .src = &(CliPosition){(view.visual_head).line, (view.visual_head).col},
-            .bytes = sizeof(CliPosition)});
+            .src = &(Position){(view.visual_head).line, (view.visual_head).col},
+            .bytes = sizeof(Position)});
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = g_cli_vim_state.view,
             .offset = ((unsigned long long)(args->at) * sizeof(CliVimView)) + offsetof(CliVimView, visual_head),
-            .src = &(CliPosition){(view.visual_anchor).line, (view.visual_anchor).col},
-            .bytes = sizeof(CliPosition)});
+            .src = &(Position){(view.visual_anchor).line, (view.visual_anchor).col},
+            .bytes = sizeof(Position)});
         EMBED_CALL(cli_vim_commands_internal.chosen_drawn, CliVimCtx, .at = args->at, .key = args->key);
         return;
     }

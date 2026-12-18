@@ -49,7 +49,7 @@ static char s_event[256];
 static char s_first_event[256];
 static char s_first_body[256];
 
-static char *message_given(const CliLspReaderSizeCfg *args)
+static char *message_given(const LspReaderSizeCfg *args)
 {
     if (s_message_at >= s_message_count)
     {
@@ -69,7 +69,7 @@ static char *message_given(const CliLspReaderSizeCfg *args)
     return cell;
 }
 
-static int send_given(const CliLspWriterLockCfg *args)
+static int send_given(const LspWriterLockCfg *args)
 {
     if (s_send_fails)
     {
@@ -90,14 +90,14 @@ static int send_given(const CliLspWriterLockCfg *args)
     return 1;
 }
 
-static int thread_given(const CliThreadCtx *args)
+static int thread_given(const ThreadCtx *args)
 {
     (void)args;
     s_threads += 1u;
     return s_thread_runs;
 }
 
-static void lines_given(const CliSpawnLinesCtx *args)
+static void lines_given(const SpawnLinesCtx *args)
 {
     for (unsigned int at = 0u; at < s_line_count; at += 1u)
     {
@@ -105,38 +105,38 @@ static void lines_given(const CliSpawnLinesCtx *args)
     }
 }
 
-static void group_kill_given(const CliColsCtx *args)
+static void group_kill_given(const ColsCtx *args)
 {
     (void)args;
     s_group_kills += 1u;
 }
 
-static void socket_end_given(const CliSockCtx *args)
+static void socket_end_given(const SockCtx *args)
 {
     (void)args;
     s_socket_ends += 1u;
 }
 
-static long long spawn_wait_given(const CliSpawnedCtx *args)
+static long long spawn_wait_given(const SpawnedCtx *args)
 {
     (void)args;
     s_waits += 1u;
     return 0LL;
 }
 
-static void spawn_close_given(const CliSpawnedCtx *args)
+static void spawn_close_given(const SpawnedCtx *args)
 {
     (void)args;
     s_spawn_closes += 1u;
 }
 
-static void socket_close_given(const CliErrMsgCtx *args)
+static void socket_close_given(const ErrMsgCtx *args)
 {
     (void)args;
     s_socket_closes += 1u;
 }
 
-static void let_go_given(const CliDapCtx *args)
+static void let_go_given(const DebugDapCtx *args)
 {
     (void)args;
     s_let_gos += 1u;
@@ -182,51 +182,51 @@ static void emit_given(void *context, const char *event, const char *body, unsig
     }
 }
 
-static const CliLspReaderSizeNs s_test_reader = {.message_alloc = message_given};
-static const CliLspWriterLockNs s_test_writer = {.send_parts = send_given};
-static const CliThreadNs s_test_threads = {.thread_start = thread_given};
-static const CliSpawnLinesNs s_test_lines = {.read = lines_given};
-static const CliColsNs s_test_cols = {.spawn_group_kill = group_kill_given};
-static const CliSockNs s_test_sock = {.socket_end = socket_end_given};
-static const CliSpawnedNs s_test_spawned = {.spawn_wait = spawn_wait_given, .spawn_close = spawn_close_given};
-static const CliErrMsgNs s_test_err_msg = {.socket_close = socket_close_given};
-static const CliDapNs s_test_dap = {
-    .readers_start = cli_dap_readers_start, .end = cli_dap_end, .within_let_go = let_go_given};
+static const LspReaderSizeNs s_test_reader = {.message_alloc = message_given};
+static const LspWriterLockNs s_test_writer = {.send_parts = send_given};
+static const ThreadNs s_test_threads = {.thread_start = thread_given};
+static const SpawnLinesNs s_test_lines = {.read = lines_given};
+static const ColsNs s_test_cols = {.spawn_group_kill = group_kill_given};
+static const SockNs s_test_sock = {.socket_end = socket_end_given};
+static const SpawnedNs s_test_spawned = {.spawn_wait = spawn_wait_given, .spawn_close = spawn_close_given};
+static const ErrMsgNs s_test_err_msg = {.socket_close = socket_close_given};
+static const DapNs s_test_dap = {
+    .readers_start = dap_readers_start, .end = dap_end, .within_let_go = let_go_given};
 
 // the source compiled here, with the test's reader, writer, threads, lines, ends, pool, hook and clock
-#define cli_lsp_reader_size s_test_reader
-#define cli_lsp_writer_lock s_test_writer
-#define cli_thread_internal s_test_threads
-#define cli_spawn_lines_internal s_test_lines
-#define cli_cols_internal s_test_cols
-#define cli_sock_internal s_test_sock
-#define cli_spawned_internal s_test_spawned
-#define cli_err_msg_internal s_test_err_msg
-#define cli_dap_internal s_test_dap
+#define lsp_reader_size s_test_reader
+#define lsp_writer_lock s_test_writer
+#define thread_internal s_test_threads
+#define spawn_lines_internal s_test_lines
+#define cols_internal s_test_cols
+#define sock_internal s_test_sock
+#define spawned_internal s_test_spawned
+#define err_msg_internal s_test_err_msg
+#define dap_internal s_test_dap
 #define platform_at_close at_close_given
 #define platform_program_ended_within ended_within_given
 #define platform_pool_pass_entered pass_given
-#define cli_clock_milliseconds clock_given
+#define clock_milliseconds clock_given
 #include "ui/cli/src/debug/dap.c"
-#undef cli_lsp_reader_size
-#undef cli_lsp_writer_lock
-#undef cli_thread_internal
-#undef cli_spawn_lines_internal
-#undef cli_cols_internal
-#undef cli_sock_internal
-#undef cli_spawned_internal
-#undef cli_err_msg_internal
-#undef cli_dap_internal
+#undef lsp_reader_size
+#undef lsp_writer_lock
+#undef thread_internal
+#undef spawn_lines_internal
+#undef cols_internal
+#undef sock_internal
+#undef spawned_internal
+#undef err_msg_internal
+#undef dap_internal
 #undef platform_at_close
 #undef platform_program_ended_within
 #undef platform_pool_pass_entered
-#undef cli_clock_milliseconds
+#undef clock_milliseconds
 
 // what a call says of why it failed
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 // the adapter that the case's answer goes to, and the answer that a send gets, NULL for none
-static CliDap *s_dap;
+static Dap *s_dap;
 static const char *s_answer;
 
 // the messages that the test's adapter writes, in turn
@@ -241,9 +241,9 @@ static void messages_given(const char *const *messages, unsigned int count)
 }
 
 // an adapter of `type` in a place of its own, whose events the test takes
-static CliDap *dap_made(unsigned int type)
+static Dap *dap_made(unsigned int type)
 {
-    CliDap *const dap = cli_dap_position_alloc();
+    Dap *const dap = dap_position_alloc();
     TEST_ASSERT_NOT_NULL(dap);
     dap->type = type;
     dap->emit = emit_given;
@@ -253,9 +253,9 @@ static CliDap *dap_made(unsigned int type)
 }
 
 // what the adapter wrote, read to its end on the caller's thread, with what it wrote to its errors where `complaints`
-static void read_through(CliDap *dap, int complaints)
+static void read_through(Dap *dap, int complaints)
 {
-    EMBED_CALL(cli_dap_readers_start, CliDapCtx, .dap = dap, .complaints = complaints);
+    EMBED_CALL(dap_readers_start, DebugDapCtx, .dap = dap, .complaints = complaints);
 }
 
 // the text of what `err` holds, ended
@@ -266,18 +266,18 @@ static const char *why_read(void)
 }
 
 // a request of `command` sent with no arguments: its sequence number
-static unsigned long long sent(CliDap *dap, const char *command)
+static unsigned long long sent(Dap *dap, const char *command)
 {
     unsigned long long seq = 0ULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_dap_on_send, CliDapErrMsgCommandCfg, .dap = dap, .command = command,
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = command,
                                 .arguments = NULL, .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
     return seq;
 }
 
 // the answer to the request of `seq` waited for: whether it succeeded, its answer into `answer`
-static int waited(CliDap *dap, unsigned long long seq, CliLspAnswer *answer)
+static int waited(Dap *dap, unsigned long long seq, LspAnswer *answer)
 {
-    return EMBED_CALL(cli_dap_wait, CliDapErrMsgCommandSeqCfg, .dap = dap, .command = "threads", .seq = seq,
+    return EMBED_CALL(dap_wait, DapErrMsgCommandSeqCfg, .dap = dap, .command = "threads", .seq = seq,
                       .wait = 0ULL, .answer = answer, .err_msg = &s_err);
 }
 
@@ -289,12 +289,12 @@ static void answered_now(void)
         return;
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_answer);
-    char *const cell = g_platform_guard->persistent_buf_alloc(size + 1ULL, g_cli_debug_owner);
+    char *const cell = g_platform_guard->persistent_buf_alloc(size + 1ULL, g_debug_owner);
     TEST_ASSERT_NOT_NULL(cell);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_answer, .bytes = size + 1ULL});
     if (!EMBED_CALL(dap_response, DapCtx, .dap = s_dap, .message = cell, .size = size))
     {
-        g_platform_guard->buf_release(cell, g_cli_debug_owner);
+        g_platform_guard->buf_release(cell, g_debug_owner);
     }
 }
 
@@ -302,13 +302,13 @@ static void answered_now(void)
 static int sent_holds(const char *part)
 {
     return cellul.find(&(CatenaFinitaCfg){.src = s_sent, .cap = sizeof(s_sent), .other = part,
-                                          .other_cap = CLI_POOL_BYTES}) != NULL;
+                                          .other_cap = POOL_BYTES}) != NULL;
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    memor.set(&(MemoriaCfg){.dst = g_cli_daps, .val = 0, .bytes = sizeof(g_cli_daps)});
+    memor.set(&(MemoriaCfg){.dst = g_daps, .val = 0, .bytes = sizeof(g_daps)});
     s_message_count = 0u;
     s_message_at = 0u;
     s_refusal = NULL;
@@ -346,16 +346,16 @@ void tearDown(void)
 
 void test_a_place_is_taken_referenced_once_and_empty_until_every_place_is_in_use(void)
 {
-    CliDap *taken[CLI_DAPS_MAX];
-    for (unsigned int at = 0u; at < CLI_DAPS_MAX; at += 1u)
+    Dap *taken[DAPS_MAX];
+    for (unsigned int at = 0u; at < DAPS_MAX; at += 1u)
     {
-        taken[at] = cli_dap_position_alloc();
+        taken[at] = dap_position_alloc();
         TEST_ASSERT_NOT_NULL(taken[at]);
         TEST_ASSERT_EQUAL_UINT(1u, taken[at]->refs);
         TEST_ASSERT_EQUAL_UINT64(1ULL, taken[at]->next);
         TEST_ASSERT_FALSE(taken[at]->ended);
     }
-    TEST_ASSERT_NULL(cli_dap_position_alloc());
+    TEST_ASSERT_NULL(dap_position_alloc());
     // the hook that ends each adapter at the close of the pool goes in once, for the first place taken
     TEST_ASSERT_EQUAL_UINT(1u, s_hooks);
     TEST_ASSERT_NOT_NULL(s_hook);
@@ -363,17 +363,17 @@ void test_a_place_is_taken_referenced_once_and_empty_until_every_place_is_in_use
 
 void test_the_close_of_the_pool_ends_each_adapter_that_runs(void)
 {
-    (void)cli_dap_position_alloc();
-    CliDap *const program = &g_cli_daps[0];
-    program->type = CLI_DAP_PROGRAM;
+    (void)dap_position_alloc();
+    Dap *const program = &g_daps[0];
+    program->type = DAP_PROGRAM;
     program->socket.handle = 3ULL;
     program->spawned.process = 7ULL;
-    CliDap *const ended = cli_dap_position_alloc();
-    ended->type = CLI_DAP_PROGRAM;
+    Dap *const ended = dap_position_alloc();
+    ended->type = DAP_PROGRAM;
     ended->ended = 1;
     ended->spawned.process = 8ULL;
-    CliDap *const connected = cli_dap_position_alloc();
-    connected->type = CLI_DAP_SOCKET;
+    Dap *const connected = dap_position_alloc();
+    connected->type = DAP_SOCKET;
     s_hook();
     TEST_ASSERT_EQUAL_UINT(1u, s_socket_ends);
     TEST_ASSERT_EQUAL_UINT(1u, s_group_kills);
@@ -381,7 +381,7 @@ void test_the_close_of_the_pool_ends_each_adapter_that_runs(void)
 
 void test_an_event_goes_to_the_adapters_receiver_with_its_body(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     messages_given((const char *const[]){"{\"type\":\"event\",\"event\":\"stopped\",\"body\":{\"reason\":\"step\"}}",
                                          "{\"type\":\"event\",\"event\":\"initialized\"}"},
                    2u);
@@ -397,7 +397,7 @@ void test_an_event_goes_to_the_adapters_receiver_with_its_body(void)
 
 void test_an_event_with_no_name_or_body_goes_with_an_empty_name_and_null(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     messages_given((const char *const[]){"{\"type\":\"event\"}"}, 1u);
     read_through(dap, 0);
     TEST_ASSERT_EQUAL_UINT(2u, s_emits);
@@ -407,7 +407,7 @@ void test_an_event_with_no_name_or_body_goes_with_an_empty_name_and_null(void)
 
 void test_a_successful_response_passes_its_body_to_the_request_that_waits(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "threads");
     TEST_ASSERT_EQUAL_UINT64(1ULL, seq);
     TEST_ASSERT_TRUE(sent_holds("\"command\":\"threads\",\"arguments\":{}"));
@@ -416,36 +416,36 @@ void test_a_successful_response_passes_its_body_to_the_request_that_waits(void)
             "{\"type\":\"response\",\"request_seq\":1,\"success\":true,\"body\":{\"threads\":[]}}"},
         1u);
     read_through(dap, 0);
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_TRUE(waited(dap, seq, &answer));
     TEST_ASSERT_NOT_NULL(answer.message);
     TEST_ASSERT_EQUAL_UINT64(14ULL, answer.size);
     TEST_ASSERT_EQUAL_STRING("{\"threads\":[]}", answer.text);
-    g_platform_guard->buf_release(answer.message, g_cli_debug_owner);
+    g_platform_guard->buf_release(answer.message, g_debug_owner);
 }
 
 void test_a_successful_response_with_no_body_answers_null(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "next");
     messages_given((const char *const[]){"{\"type\":\"response\",\"request_seq\":1,\"success\":true}"}, 1u);
     read_through(dap, 0);
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_TRUE(waited(dap, seq, &answer));
     TEST_ASSERT_EQUAL_UINT64(4ULL, answer.size);
     TEST_ASSERT_EQUAL_STRING("null", answer.text);
-    g_platform_guard->buf_release(answer.message, g_cli_debug_owner);
+    g_platform_guard->buf_release(answer.message, g_debug_owner);
 }
 
 void test_a_failed_response_gives_the_format_of_its_bodys_error(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "launch");
     messages_given((const char *const[]){"{\"type\":\"response\",\"request_seq\":1,\"success\":false,\"body\":{"
                                          "\"error\":{\"format\":\"no such program\"}}}"},
                    1u);
     read_through(dap, 0);
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, seq, &answer));
     TEST_ASSERT_NULL(answer.message);
     TEST_ASSERT_EQUAL_STRING("no such program", why_read());
@@ -453,31 +453,31 @@ void test_a_failed_response_gives_the_format_of_its_bodys_error(void)
 
 void test_a_failed_response_with_no_format_gives_its_message(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "launch");
     messages_given((const char *const[]){"{\"type\":\"response\",\"request_seq\":1,\"success\":false,\"message\":"
                                          "\"not now\",\"body\":{}}"},
                    1u);
     read_through(dap, 0);
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, seq, &answer));
     TEST_ASSERT_EQUAL_STRING("not now", why_read());
 }
 
 void test_a_failed_response_that_says_nothing_is_a_refusal(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "launch");
     messages_given((const char *const[]){"{\"type\":\"response\",\"request_seq\":1,\"success\":false}"}, 1u);
     read_through(dap, 0);
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, seq, &answer));
-    TEST_ASSERT_EQUAL_STRING(cli_message("dap.adapter-refused"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("dap.adapter-refused"), why_read());
 }
 
 void test_a_response_whose_request_number_is_not_whole_answers_nothing(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "threads");
     messages_given((const char *const[]){"{\"type\":\"response\",\"request_seq\":\"x\",\"success\":true}",
                                          "{\"type\":\"response\",\"request_seq\":99999999999999999999999,\"success\":true}",
@@ -486,14 +486,14 @@ void test_a_response_whose_request_number_is_not_whole_answers_nothing(void)
                    4u);
     read_through(dap, 0);
     // none answered the request, and the end of the adapter's output then told it that the adapter stopped
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, seq, &answer));
-    TEST_ASSERT_EQUAL_STRING(cli_message("dap.adapter-stopped"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("dap.adapter-stopped"), why_read());
 }
 
 void test_a_request_of_the_adapters_own_is_refused(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     messages_given((const char *const[]){"{\"seq\":7,\"type\":\"request\",\"command\":\"runInTerminal\"}"}, 1u);
     read_through(dap, 0);
     TEST_ASSERT_EQUAL_UINT(1u, s_sends);
@@ -504,7 +504,7 @@ void test_a_request_of_the_adapters_own_is_refused(void)
 
 void test_a_refused_request_with_no_number_or_command_names_null(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     messages_given((const char *const[]){"{\"type\":\"request\"}", "{\"type\":\"request\"}"}, 2u);
     read_through(dap, 0);
     // each refusal takes the next number past the client's own
@@ -515,7 +515,7 @@ void test_a_refused_request_with_no_number_or_command_names_null(void)
 
 void test_a_message_of_no_type_that_the_call_knows_is_let_go(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     messages_given((const char *const[]){"{\"seq\":1}", "{\"type\":\"a type longer than thirty-two bytes, read as none\"}",
                                          "{\"type\":\"other\"}"},
                    3u);
@@ -526,20 +526,20 @@ void test_a_message_of_no_type_that_the_call_knows_is_let_go(void)
 
 void test_a_refused_read_ends_the_adapters_group_and_tells_each_request_why(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     dap->spawned.process = 9ULL;
     const unsigned long long seq = sent(dap, "threads");
     s_refusal = "the frame was too long";
     read_through(dap, 0);
     TEST_ASSERT_EQUAL_UINT(1u, s_group_kills);
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, seq, &answer));
     TEST_ASSERT_EQUAL_STRING("the frame was too long", why_read());
 }
 
 void test_a_refused_read_of_an_adapter_with_no_process_kills_nothing(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     s_refusal = "the frame was too long";
     read_through(dap, 0);
     TEST_ASSERT_EQUAL_UINT(0u, s_group_kills);
@@ -547,7 +547,7 @@ void test_a_refused_read_of_an_adapter_with_no_process_kills_nothing(void)
 
 void test_a_reader_that_the_pool_refuses_a_pass_counts_its_end_alone(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     s_pass_refused = 1;
     messages_given((const char *const[]){"{\"type\":\"event\",\"event\":\"stopped\"}"}, 1u);
     read_through(dap, 0);
@@ -558,7 +558,7 @@ void test_a_reader_that_the_pool_refuses_a_pass_counts_its_end_alone(void)
 
 void test_a_reader_whose_thread_starts_reads_there_and_counts_as_reading(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     s_thread_runs = 1;
     read_through(dap, 1);
     // both readers started on threads of their own, and neither ended yet
@@ -569,7 +569,7 @@ void test_a_reader_whose_thread_starts_reads_there_and_counts_as_reading(void)
 
 void test_the_adapters_errors_are_kept_trimmed_and_the_last_line_reports_why(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     s_lines[0] = "  warming up  ";
     s_lines[1] = "fatal: no gdb\r";
     s_line_count = 2u;
@@ -577,24 +577,24 @@ void test_the_adapters_errors_are_kept_trimmed_and_the_last_line_reports_why(voi
     TEST_ASSERT_EQUAL_UINT64(25ULL, dap->complaint_size);
     char last[64];
     VerbaLinea out = {last, sizeof(last), 0ULL};
-    EMBED_CALL(cli_dap_complaint, CliDapCfg, .dap = dap, .out = &out);
+    EMBED_CALL(dap_complaint, DapCfg, .dap = dap, .out = &out);
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_EQUAL_STRING("fatal: no gdb", last);
 }
 
 void test_an_adapter_that_wrote_no_errors_reports_nothing(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     char last[64];
     VerbaLinea out = {last, sizeof(last), 0ULL};
-    EMBED_CALL(cli_dap_complaint, CliDapCfg, .dap = dap, .out = &out);
+    EMBED_CALL(dap_complaint, DapCfg, .dap = dap, .out = &out);
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_EQUAL_STRING("", last);
 }
 
 void test_the_kept_errors_are_cut_to_their_last_bytes_at_a_characters_start(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     // 2000 two-byte characters, then 199 bytes of one: past the capacity by 105, which lands inside a character
     static char wide[4001];
     for (unsigned int at = 0u; at < 4000u; at += 2u)
@@ -616,15 +616,15 @@ void test_the_kept_errors_are_cut_to_their_last_bytes_at_a_characters_start(void
 
 void test_a_request_with_null_arguments_sends_an_empty_object_and_given_ones_as_they_are(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     unsigned long long seq = 0ULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_dap_on_send, CliDapErrMsgCommandCfg, .dap = dap, .command = "pause",
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause",
                                 .arguments = "null", .length = 4ULL, .seq_pointer = &seq, .err_msg = &s_err));
     TEST_ASSERT_TRUE(sent_holds("{\"seq\":1,\"type\":\"request\",\"command\":\"pause\",\"arguments\":{}}"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_dap_on_send, CliDapErrMsgCommandCfg, .dap = dap, .command = "pause",
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause",
                                 .arguments = "nul!", .length = 4ULL, .seq_pointer = &seq, .err_msg = &s_err));
     TEST_ASSERT_TRUE(sent_holds("\"arguments\":nul!}"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_dap_on_send, CliDapErrMsgCommandCfg, .dap = dap, .command = "pause",
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause",
                                 .arguments = "{\"threadId\":1}", .length = 14ULL, .seq_pointer = &seq,
                                 .err_msg = &s_err));
     TEST_ASSERT_EQUAL_UINT64(3ULL, seq);
@@ -633,39 +633,39 @@ void test_a_request_with_null_arguments_sends_an_empty_object_and_given_ones_as_
 
 void test_a_request_past_the_waiters_is_refused(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
-    for (unsigned int at = 0u; at < CLI_DAP_WAITERS; at += 1u)
+    Dap *const dap = dap_made(DAP_SOCKET);
+    for (unsigned int at = 0u; at < DAP_WAITERS; at += 1u)
     {
-        dap->waiters[at].state = CLI_DAP_WAIT_ASKED;
+        dap->waiters[at].state = DAP_WAIT_ASKED;
     }
     unsigned long long seq = 0ULL;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_dap_on_send, CliDapErrMsgCommandCfg, .dap = dap, .command = "pause",
+    TEST_ASSERT_FALSE(EMBED_CALL(dap_on_send, DapErrMsgCommandCfg, .dap = dap, .command = "pause",
                                  .arguments = NULL, .length = 0ULL, .seq_pointer = &seq, .err_msg = &s_err));
-    TEST_ASSERT_EQUAL_STRING(cli_message("dap.no-more-requests-wait"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("dap.no-more-requests-wait"), why_read());
     TEST_ASSERT_EQUAL_UINT(0u, s_sends);
 }
 
 void test_a_request_that_does_not_send_waits_on_nothing(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     s_send_fails = 1;
-    CliLspAnswer answer;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_dap_request, CliDapErrMsgCfg, .dap = dap, .command = "pause", .arguments = NULL,
+    LspAnswer answer;
+    TEST_ASSERT_FALSE(EMBED_CALL(dap_request, DapErrMsgCfg, .dap = dap, .command = "pause", .arguments = NULL,
                                  .length = 0ULL, .wait = 1000ULL, .answer = &answer, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("the pipe closed", why_read());
-    TEST_ASSERT_EQUAL_UINT(CLI_DAP_WAIT_NONE, dap->waiters[0].state);
+    TEST_ASSERT_EQUAL_UINT(DAP_WAIT_NONE, dap->waiters[0].state);
 }
 
 void test_a_request_answered_as_it_is_sent_gives_its_answer(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     s_answer = "{\"type\":\"response\",\"request_seq\":1,\"success\":true,\"body\":{\"ok\":1}}";
     s_after_send = answered_now;
-    CliLspAnswer answer;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_dap_request, CliDapErrMsgCfg, .dap = dap, .command = "pause", .arguments = NULL,
+    LspAnswer answer;
+    TEST_ASSERT_TRUE(EMBED_CALL(dap_request, DapErrMsgCfg, .dap = dap, .command = "pause", .arguments = NULL,
                                 .length = 0ULL, .wait = 1000ULL, .answer = &answer, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("{\"ok\":1}", answer.text);
-    g_platform_guard->buf_release(answer.message, g_cli_debug_owner);
+    g_platform_guard->buf_release(answer.message, g_debug_owner);
     // a second response to the same request finds no request that waits
     s_after_send = NULL;
     answered_now();
@@ -673,31 +673,31 @@ void test_a_request_answered_as_it_is_sent_gives_its_answer(void)
 
 void test_a_request_that_no_answer_reaches_in_time_says_so(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     (void)sent(dap, "threads");
     s_step = 5000ULL;
-    CliLspAnswer answer;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_dap_wait, CliDapErrMsgCommandSeqCfg, .dap = dap, .command = "threads", .seq = 1ULL,
+    LspAnswer answer;
+    TEST_ASSERT_FALSE(EMBED_CALL(dap_wait, DapErrMsgCommandSeqCfg, .dap = dap, .command = "threads", .seq = 1ULL,
                                  .wait = 2000ULL, .answer = &answer, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("threads did not answer in 2 s", why_read());
-    TEST_ASSERT_EQUAL_UINT(CLI_DAP_WAIT_NONE, dap->waiters[0].state);
+    TEST_ASSERT_EQUAL_UINT(DAP_WAIT_NONE, dap->waiters[0].state);
 }
 
 void test_a_wait_on_a_request_never_sent_says_it_did_not_answer(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
-    CliLspAnswer answer;
+    Dap *const dap = dap_made(DAP_SOCKET);
+    LspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, 42ULL, &answer));
     TEST_ASSERT_EQUAL_STRING("threads did not answer in 0 s", why_read());
 }
 
 void test_a_stop_ends_the_program_that_the_session_ends(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     dap->ends_program = 1;
     dap->spawned.process = 5ULL;
     s_step = 5000ULL;
-    EMBED_CALL(cli_dap_stop, CliDapCfg, .dap = dap);
+    EMBED_CALL(dap_stop, DapCfg, .dap = dap);
     TEST_ASSERT_TRUE(sent_holds("\"command\":\"disconnect\",\"arguments\":{\"terminateDebuggee\":true}"));
     TEST_ASSERT_EQUAL_UINT(1u, s_ended_within);
     TEST_ASSERT_EQUAL_UINT(1u, s_group_kills);
@@ -707,10 +707,10 @@ void test_a_stop_ends_the_program_that_the_session_ends(void)
 
 void test_a_stop_of_a_connection_lets_the_program_go_and_ends_the_socket(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     dap->socket.handle = 4ULL;
     s_step = 5000ULL;
-    EMBED_CALL(cli_dap_stop, CliDapCfg, .dap = dap);
+    EMBED_CALL(dap_stop, DapCfg, .dap = dap);
     TEST_ASSERT_TRUE(sent_holds("{\"terminateDebuggee\":false}"));
     TEST_ASSERT_EQUAL_UINT(0u, s_ended_within);
     TEST_ASSERT_EQUAL_UINT(1u, s_socket_ends);
@@ -719,35 +719,35 @@ void test_a_stop_of_a_connection_lets_the_program_go_and_ends_the_socket(void)
 
 void test_the_end_of_an_adapter_in_impero_lets_its_queues_go(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_WITHIN);
-    EMBED_CALL(cli_dap_end, CliDapCtx, .dap = dap);
+    Dap *const dap = dap_made(DAP_WITHIN);
+    EMBED_CALL(dap_end, DebugDapCtx, .dap = dap);
     TEST_ASSERT_EQUAL_UINT(1u, s_let_gos);
 }
 
 void test_the_end_of_a_program_already_ended_waits_on_nothing(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     dap->spawned.process = 5ULL;
     dap->ended = 1;
-    EMBED_CALL(cli_dap_end, CliDapCtx, .dap = dap);
-    CliDap *const none = dap_made(CLI_DAP_PROGRAM);
-    EMBED_CALL(cli_dap_end, CliDapCtx, .dap = none);
+    EMBED_CALL(dap_end, DebugDapCtx, .dap = dap);
+    Dap *const none = dap_made(DAP_PROGRAM);
+    EMBED_CALL(dap_end, DebugDapCtx, .dap = none);
     TEST_ASSERT_EQUAL_UINT(0u, s_group_kills);
     TEST_ASSERT_EQUAL_UINT(0u, s_waits);
 }
 
 void test_the_last_reference_ends_the_adapter_and_frees_its_place(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     dap->socket.handle = 4ULL;
-    EMBED_CALL(cli_dap_ref, CliDapCfg, .dap = dap);
-    EMBED_CALL(cli_dap_unref, CliDapCfg, .dap = dap);
+    EMBED_CALL(dap_ref, DapCfg, .dap = dap);
+    EMBED_CALL(dap_unref, DapCfg, .dap = dap);
     TEST_ASSERT_EQUAL_UINT(0u, s_socket_ends);
     TEST_ASSERT_TRUE(dap->reserved);
     // an answer that no request took goes back as the place frees
-    dap->waiters[3].answer.message = g_platform_guard->persistent_buf_alloc(16ULL, g_cli_debug_owner);
+    dap->waiters[3].answer.message = g_platform_guard->persistent_buf_alloc(16ULL, g_debug_owner);
     TEST_ASSERT_NOT_NULL(dap->waiters[3].answer.message);
-    EMBED_CALL(cli_dap_unref, CliDapCfg, .dap = dap);
+    EMBED_CALL(dap_unref, DapCfg, .dap = dap);
     TEST_ASSERT_EQUAL_UINT(1u, s_socket_ends);
     TEST_ASSERT_EQUAL_UINT(1u, s_socket_closes);
     TEST_ASSERT_EQUAL_UINT(1u, s_spawn_closes);
@@ -757,8 +757,8 @@ void test_the_last_reference_ends_the_adapter_and_frees_its_place(void)
 
 void test_the_last_reference_of_a_connection_closes_no_program(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
-    EMBED_CALL(cli_dap_unref, CliDapCfg, .dap = dap);
+    Dap *const dap = dap_made(DAP_SOCKET);
+    EMBED_CALL(dap_unref, DapCfg, .dap = dap);
     TEST_ASSERT_EQUAL_UINT(1u, s_socket_closes);
     TEST_ASSERT_EQUAL_UINT(0u, s_spawn_closes);
     TEST_ASSERT_FALSE(dap->reserved);
@@ -766,17 +766,17 @@ void test_the_last_reference_of_a_connection_closes_no_program(void)
 
 void test_the_last_reference_keeps_the_place_of_an_adapter_whose_reader_still_reads(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     EMBED_ATOMIC_STORE(&dap->read_state, 1u);
     s_step = 10000ULL;
-    EMBED_CALL(cli_dap_unref, CliDapCfg, .dap = dap);
+    EMBED_CALL(dap_unref, DapCfg, .dap = dap);
     TEST_ASSERT_EQUAL_UINT(0u, s_socket_closes);
     TEST_ASSERT_TRUE(dap->reserved);
 }
 
 void test_the_close_of_the_pool_kills_no_program_that_has_no_process(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     (void)dap;
     s_hook();
     TEST_ASSERT_EQUAL_UINT(0u, s_group_kills);
@@ -784,32 +784,32 @@ void test_the_close_of_the_pool_kills_no_program_that_has_no_process(void)
 
 void test_a_second_response_to_an_answered_request_answers_nothing(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "threads");
     messages_given((const char *const[]){"{\"type\":\"response\",\"request_seq\":1,\"success\":true,\"body\":1}",
                                          "{\"type\":\"response\",\"request_seq\":1,\"success\":true,\"body\":2}"},
                    2u);
     read_through(dap, 0);
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_TRUE(waited(dap, seq, &answer));
     TEST_ASSERT_EQUAL_STRING("1", answer.text);
-    g_platform_guard->buf_release(answer.message, g_cli_debug_owner);
+    g_platform_guard->buf_release(answer.message, g_debug_owner);
 }
 
 void test_a_success_of_four_bytes_that_is_not_true_is_a_failure(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "threads");
     messages_given((const char *const[]){"{\"type\":\"response\",\"request_seq\":1,\"success\":null}"}, 1u);
     read_through(dap, 0);
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, seq, &answer));
-    TEST_ASSERT_EQUAL_STRING(cli_message("dap.adapter-refused"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("dap.adapter-refused"), why_read());
 }
 
 void test_a_line_of_spaces_alone_is_kept_as_an_empty_line(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     s_lines[0] = " \t ";
     s_line_count = 1u;
     read_through(dap, 1);
@@ -819,7 +819,7 @@ void test_a_line_of_spaces_alone_is_kept_as_an_empty_line(void)
 
 void test_kept_errors_cut_inside_one_character_keep_the_line_end_after_it(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     // bytes that each continue a character, past the capacity: the cut passes each of them to the line's end
     static char tails[4101];
     memor.set(&(MemoriaCfg){.dst = tails, .val = 0xa9, .bytes = 4100u});
@@ -833,62 +833,62 @@ void test_kept_errors_cut_inside_one_character_keep_the_line_end_after_it(void)
 
 void test_a_wait_passes_the_waiters_of_other_requests(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     (void)sent(dap, "threads");
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, 42ULL, &answer));
-    TEST_ASSERT_EQUAL_UINT(CLI_DAP_WAIT_ASKED, dap->waiters[0].state);
+    TEST_ASSERT_EQUAL_UINT(DAP_WAIT_ASKED, dap->waiters[0].state);
 }
 
 void test_a_wait_sleeps_on_the_wake_until_its_time_ends(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     (void)sent(dap, "threads");
     // the first read of the clock leaves a millisecond of the wait, and the next is past it
     s_step = 1999ULL;
-    CliLspAnswer answer;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_dap_wait, CliDapErrMsgCommandSeqCfg, .dap = dap, .command = "threads", .seq = 1ULL,
+    LspAnswer answer;
+    TEST_ASSERT_FALSE(EMBED_CALL(dap_wait, DapErrMsgCommandSeqCfg, .dap = dap, .command = "threads", .seq = 1ULL,
                                  .wait = 2000ULL, .answer = &answer, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("threads did not answer in 2 s", why_read());
 }
 
 void test_a_stop_of_a_program_with_no_process_waits_on_nothing(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     s_step = 5000ULL;
-    EMBED_CALL(cli_dap_stop, CliDapCfg, .dap = dap);
+    EMBED_CALL(dap_stop, DapCfg, .dap = dap);
     TEST_ASSERT_EQUAL_UINT(0u, s_ended_within);
     TEST_ASSERT_EQUAL_UINT(0u, s_group_kills);
 }
 
 void test_the_last_reference_sleeps_on_the_wake_while_its_reader_reads(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     EMBED_ATOMIC_STORE(&dap->read_state, 1u);
     // the first read of the clock leaves a millisecond of the wait, and the next is past it
     s_step = 4999ULL;
-    EMBED_CALL(cli_dap_unref, CliDapCfg, .dap = dap);
+    EMBED_CALL(dap_unref, DapCfg, .dap = dap);
     TEST_ASSERT_TRUE(dap->reserved);
 }
 
 void test_a_response_with_no_success_is_a_failure(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_SOCKET);
+    Dap *const dap = dap_made(DAP_SOCKET);
     const unsigned long long seq = sent(dap, "threads");
     messages_given((const char *const[]){"{\"type\":\"response\",\"request_seq\":1,\"message\":\"busy\"}"}, 1u);
     read_through(dap, 0);
-    CliLspAnswer answer;
+    LspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, seq, &answer));
     TEST_ASSERT_EQUAL_STRING("busy", why_read());
 }
 
 void test_a_stop_of_a_program_that_ended_waits_on_nothing(void)
 {
-    CliDap *const dap = dap_made(CLI_DAP_PROGRAM);
+    Dap *const dap = dap_made(DAP_PROGRAM);
     dap->spawned.process = 5ULL;
     dap->ended = 1;
     s_step = 5000ULL;
-    EMBED_CALL(cli_dap_stop, CliDapCfg, .dap = dap);
+    EMBED_CALL(dap_stop, DapCfg, .dap = dap);
     TEST_ASSERT_EQUAL_UINT(0u, s_ended_within);
     TEST_ASSERT_EQUAL_UINT(0u, s_group_kills);
 }

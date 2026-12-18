@@ -5,35 +5,35 @@
 // bakes it in the bead colors of the palette, under the lights of the window. Each button has its press, a slide from
 // which the frame reads the frame of the bead. Also the button that the user keeps pressed.
 //
-// A press sinks and flattens the own bead of the button over GUI_BUTTONS_PRESS_MS. The release springs it back with a
-// wobble over GUI_BUTTONS_RELEASE_MS (button.c)
-#ifndef GUI_WINDOW_BUTTON_H
-#define GUI_WINDOW_BUTTON_H
+// A press sinks and flattens the own bead of the button over BUTTONS_PRESS_MS. The release springs it back with a
+// wobble over BUTTONS_RELEASE_MS (button.c)
+#ifndef WINDOW_BUTTON_H
+#define WINDOW_BUTTON_H
 #include "../glass/bead.h"
 #include "claim.h"
 #include "embed_dispatch_layout.h"
 #include "palette.h"
 
-typedef struct GuiButtonsCfg GuiButtonsCfg;
-typedef struct GuiButtonsBakeCfg GuiButtonsBakeCfg;
-typedef struct GuiButtonsMoveCfg GuiButtonsMoveCfg;
-typedef struct GuiButtonsDrawCfg GuiButtonsDrawCfg;
+typedef struct ButtonsCfg ButtonsCfg;
+typedef struct ButtonsBakeCfg ButtonsBakeCfg;
+typedef struct ButtonsMoveCfg ButtonsMoveCfg;
+typedef struct ButtonsDrawCfg ButtonsDrawCfg;
 
 // the press and the release, in milliseconds
-#define GUI_BUTTONS_PRESS_MS 90ULL
-#define GUI_BUTTONS_RELEASE_MS 320ULL
+#define BUTTONS_PRESS_MS 90ULL
+#define BUTTONS_RELEASE_MS 320ULL
 
-// The buttons: the atlas of their beads. The press of each button, GUI_FIXED_ONE at rest to twice that pressed, below
-// rest in the wobble. Then the button that stays pressed, GUI_BEAD_TOOLS_MAX for none
+// The buttons: the atlas of their beads. The press of each button, FIXED_ONE at rest to twice that pressed, below
+// rest in the wobble. Then the button that stays pressed, BEAD_TOOLS_MAX for none
 typedef struct
 {
-    GuiBeadAtlas atlas;
-    GuiSlide press[GUI_BEAD_TOOLS_MAX];
+    BeadAtlas atlas;
+    Slide press[BEAD_TOOLS_MAX];
     unsigned int pressed;
-} GuiButtons;
+} Buttons;
 
 // buttons at rest with nothing baked
-void gui_buttons_init(const GuiButtonsCfg *args);
+void buttons_init(const ButtonsCfg *args);
 // the bytes that the atlas of the beads takes for `tools` buttons `width` by `height` pixels at max. The margin `pad`
 // goes round each, with the reach `reach`. The result is 0 where the bead refuses the sizes.
 //
@@ -45,93 +45,93 @@ void gui_buttons_init(const GuiButtonsCfg *args);
 //
 // The result is 1, or 0 where there are no pixels or the bead refuses the sizes. A button whose frames had a bake for
 // the same sizes, shape, place, lights and colors keeps them
-unsigned long long gui_buttons_bytes(const GuiButtonsBakeCfg *args);
-int gui_buttons_bake(const GuiButtonsBakeCfg *args);
+unsigned long long buttons_bytes(const ButtonsBakeCfg *args);
+int buttons_bake(const ButtonsBakeCfg *args);
 // the button `tool` pressed at `time_ms`, and it stays pressed. Then the pressed button let go at `time_ms`, which
 // springs its bead back with a wobble
-void gui_buttons_press(const GuiButtonsMoveCfg *args);
-void gui_buttons_release(const GuiButtonsMoveCfg *args);
+void buttons_press(const ButtonsMoveCfg *args);
+void buttons_release(const ButtonsMoveCfg *args);
 // when the buttons' presses end at `time_ms`, 0 where none runs
-unsigned long long gui_buttons_end_ms(const GuiButtonsCfg *args);
+unsigned long long buttons_end_ms(const ButtonsCfg *args);
 // the bead of the button `tool`, drawn as its press is at `time_ms`, with the top left of its cell at x, y, inside
 // `clip`. The draw takes `fade` of 255 off its opacity, 0 for the bead whole
-void gui_buttons_draw(const GuiButtonsDrawCfg *args);
+void buttons_draw(const ButtonsDrawCfg *args);
 
-struct GuiButtonsCfg
+struct ButtonsCfg
 {
-    GuiButtons *buttons;
-    const GuiButtons *buttons_read;
+    Buttons *buttons;
+    const Buttons *buttons_read;
     unsigned long long time_ms;
 };
-struct GuiButtonsBakeCfg
+struct ButtonsBakeCfg
 {
-    GuiButtons *buttons;
-    const GuiPalette *palette;
+    Buttons *buttons;
+    const Palette *palette;
     unsigned int width;
     unsigned int height;
     unsigned int pad;
     unsigned int reach;
     unsigned int shape;
     unsigned int radius;
-    const GuiRect *cells;
+    const Rect *cells;
     unsigned int tools;
-    const GuiLight *lights;
+    const Light *lights;
     unsigned int light_count;
-    GuiColor *pixels;
+    Color *pixels;
 };
-struct GuiButtonsMoveCfg
+struct ButtonsMoveCfg
 {
-    GuiButtons *buttons;
+    Buttons *buttons;
     unsigned int tool;
     unsigned long long time_ms;
 };
-struct GuiButtonsDrawCfg
+struct ButtonsDrawCfg
 {
-    GuiButtons *buttons;
-    GuiRaster *raster;
+    Buttons *buttons;
+    Raster *raster;
     unsigned int tool;
     int x;
     int y;
     unsigned int fade;
     unsigned long long time_ms;
-    GuiRect clip;
+    Rect clip;
 };
 typedef struct
 {
-    void (*init)(const GuiButtonsCfg *args);
-    unsigned long long (*end_ms)(const GuiButtonsCfg *args);
-} GuiButtonsNs;
-EMBED_TABLE_LAYOUT(GuiButtonsNs, init, end_ms);
-EMBED_TABLE_STORAGE GuiButtonsNs gui_buttons EMBED_UNUSED = {
-    .init = gui_buttons_init,
-    .end_ms = gui_buttons_end_ms,
+    void (*init)(const ButtonsCfg *args);
+    unsigned long long (*end_ms)(const ButtonsCfg *args);
+} ButtonsNs;
+EMBED_TABLE_LAYOUT(ButtonsNs, init, end_ms);
+EMBED_TABLE_STORAGE ButtonsNs window_buttons EMBED_UNUSED = {
+    .init = buttons_init,
+    .end_ms = buttons_end_ms,
 };
 typedef struct
 {
-    unsigned long long (*bytes)(const GuiButtonsBakeCfg *args);
-    int (*bake)(const GuiButtonsBakeCfg *args);
-} GuiButtonsBakeNs;
-EMBED_TABLE_LAYOUT(GuiButtonsBakeNs, bytes, bake);
-EMBED_TABLE_STORAGE GuiButtonsBakeNs gui_buttons_bake_table EMBED_UNUSED = {
-    .bytes = gui_buttons_bytes,
-    .bake = gui_buttons_bake,
+    unsigned long long (*bytes)(const ButtonsBakeCfg *args);
+    int (*bake)(const ButtonsBakeCfg *args);
+} ButtonsBakeNs;
+EMBED_TABLE_LAYOUT(ButtonsBakeNs, bytes, bake);
+EMBED_TABLE_STORAGE ButtonsBakeNs buttons_bake_table EMBED_UNUSED = {
+    .bytes = buttons_bytes,
+    .bake = buttons_bake,
 };
 typedef struct
 {
-    void (*press)(const GuiButtonsMoveCfg *args);
-    void (*release)(const GuiButtonsMoveCfg *args);
-} GuiButtonsMoveNs;
-EMBED_TABLE_LAYOUT(GuiButtonsMoveNs, press, release);
-EMBED_TABLE_STORAGE GuiButtonsMoveNs gui_buttons_move EMBED_UNUSED = {
-    .press = gui_buttons_press,
-    .release = gui_buttons_release,
+    void (*press)(const ButtonsMoveCfg *args);
+    void (*release)(const ButtonsMoveCfg *args);
+} ButtonsMoveNs;
+EMBED_TABLE_LAYOUT(ButtonsMoveNs, press, release);
+EMBED_TABLE_STORAGE ButtonsMoveNs buttons_move EMBED_UNUSED = {
+    .press = buttons_press,
+    .release = buttons_release,
 };
 typedef struct
 {
-    void (*draw)(const GuiButtonsDrawCfg *args);
-} GuiButtonsDrawNs;
-EMBED_TABLE_LAYOUT(GuiButtonsDrawNs, draw);
-EMBED_TABLE_STORAGE GuiButtonsDrawNs gui_buttons_draw_table EMBED_UNUSED = {
-    .draw = gui_buttons_draw,
+    void (*draw)(const ButtonsDrawCfg *args);
+} ButtonsDrawNs;
+EMBED_TABLE_LAYOUT(ButtonsDrawNs, draw);
+EMBED_TABLE_STORAGE ButtonsDrawNs buttons_draw_table EMBED_UNUSED = {
+    .draw = buttons_draw,
 };
 #endif

@@ -23,7 +23,7 @@
 #ifndef DEPLOY_H
 #define DEPLOY_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDeployRootCfg CliDeployRootCfg;
@@ -35,7 +35,7 @@ typedef struct CliDeployCfg CliDeployCfg;
 #define CLI_DEPLOY_ROLL_BACK 2
 
 // a line a deployment prints as it goes, `size` bytes of it
-typedef void (*CliDeployPrintFn)(const CliEachLineSizeCfg *args);
+typedef void (*CliDeployPrintFn)(const EachLineSizeCfg *args);
 
 // the act a job's `do` names: CLI_DEPLOY_PREVIEW, CLI_DEPLOY_SEND or CLI_DEPLOY_ROLL_BACK, or -1 where it names none
 // (deploy_jobs.c)

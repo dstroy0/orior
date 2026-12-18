@@ -4,27 +4,27 @@
 // under the button. The label is in the interface face and the keys come after it in the quieter text. A rest starts
 // as the pointer comes onto a button. The tip shows as the rest ends, and goes as the pointer leaves the button,
 // presses or types (tip.c)
-#ifndef GUI_WINDOW_TIP_H
-#define GUI_WINDOW_TIP_H
+#ifndef WINDOW_TIP_H
+#define WINDOW_TIP_H
 #include "../raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "glyphs.h"
 #include "palette.h"
 
-typedef struct GuiTipRasterCfg GuiTipRasterCfg;
-typedef struct GuiTipPointCfg GuiTipPointCfg;
-typedef struct GuiTipTimeCfg GuiTipTimeCfg;
-typedef struct GuiTipReadCfg GuiTipReadCfg;
-typedef struct GuiTipCfg GuiTipCfg;
+typedef struct TipRasterCfg TipRasterCfg;
+typedef struct TipPointCfg TipPointCfg;
+typedef struct TipTimeCfg TipTimeCfg;
+typedef struct TipReadCfg TipReadCfg;
+typedef struct TipCfg TipCfg;
 
 // the rest on a button before its tip shows, in milliseconds. Then the sizes in the pixels of the page. First the
 // padding of the box across and down, then the gap between the label and the keys. Last, how far the box is off the
 // button
-#define GUI_TIP_REST_MS 600ULL
-#define GUI_TIP_PAD_X 8
-#define GUI_TIP_PAD_Y 4
-#define GUI_TIP_GAP 10
-#define GUI_TIP_OFF 4
+#define TIP_REST_MS 600ULL
+#define TIP_PAD_X 8
+#define TIP_PAD_Y 4
+#define TIP_GAP 10
+#define TIP_OFF 4
 
 // The tip:
 //   - the label of the button that the pointer is on, NULL off each button, and its keys, NULL or empty for none.
@@ -36,107 +36,107 @@ typedef struct
 {
     const char *label;
     const char *keys;
-    GuiRect anchor;
+    Rect anchor;
     int beside;
     unsigned long long due_ms;
     int displayed;
-    GuiRect rect;
-} GuiTip;
+    Rect rect;
+} Tip;
 
 // a tip on no button
-void gui_tip_init(const GuiTipCfg *args);
+void tip_init(const TipCfg *args);
 // the pointer at `time_ms` on the button `anchor`, with the label `label` and `keys`. Its box goes `beside` the button
 // or under it. The pointer is on no button where `label` is NULL.
 // Another button starts the rest again, and the same button keeps it. The result is 1 where a tip that showed went
-int gui_tip_point(const GuiTipPointCfg *args);
+int tip_point(const TipPointCfg *args);
 // the clock at `time_ms`: 1 where the rest ended and the tip came to show
-int gui_tip_tick(const GuiTipTimeCfg *args);
+int tip_tick(const TipTimeCfg *args);
 // when the tip next wants a tick, in milliseconds, 0 for never
-unsigned long long gui_tip_deadline_ms(const GuiTipReadCfg *args);
+unsigned long long tip_deadline_ms(const TipReadCfg *args);
 // the tip, drawn inside `bounds` at `scale`. It goes under its button, centered on it, or above the button where below
 // has no room. Where the tip is beside the button, it goes at the right of the button, centered on its row.
 // The label is in the interface face in the color of the text, and the keys after it in the quieter text. The code
 // records the rectangle of the box
-void gui_tip_draw(const GuiTipRasterCfg *args);
-struct GuiTipRasterCfg
+void tip_draw(const TipRasterCfg *args);
+struct TipRasterCfg
 {
-    GuiTip *tip;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
-    GuiRect bounds;
+    Tip *tip;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
+    Rect bounds;
     int scale;
 };
 
-struct GuiTipPointCfg
+struct TipPointCfg
 {
-    GuiTip *tip;
+    Tip *tip;
     const char *label;
     const char *keys;
-    GuiRect anchor;
+    Rect anchor;
     int beside;
     unsigned long long time_ms;
 };
 
-struct GuiTipTimeCfg
+struct TipTimeCfg
 {
-    GuiTip *tip;
+    Tip *tip;
     unsigned long long time_ms;
 };
 
-struct GuiTipReadCfg
+struct TipReadCfg
 {
-    const GuiTip *tip_read;
+    const Tip *tip_read;
 };
 
-struct GuiTipCfg
+struct TipCfg
 {
-    GuiTip *tip;
-};
-
-typedef struct
-{
-    void (*init)(const GuiTipCfg *args);
-} GuiTipNs;
-EMBED_TABLE_LAYOUT(GuiTipNs, init);
-EMBED_TABLE_STORAGE GuiTipNs gui_tip EMBED_UNUSED = {
-    .init = gui_tip_init,
+    Tip *tip;
 };
 
 typedef struct
 {
-    int (*point)(const GuiTipPointCfg *args);
-} GuiTipPointNs;
-EMBED_TABLE_LAYOUT(GuiTipPointNs, point);
-EMBED_TABLE_STORAGE GuiTipPointNs gui_tip_pointer EMBED_UNUSED = {
-    .point = gui_tip_point,
+    void (*init)(const TipCfg *args);
+} TipNs;
+EMBED_TABLE_LAYOUT(TipNs, init);
+EMBED_TABLE_STORAGE TipNs window_tip EMBED_UNUSED = {
+    .init = tip_init,
 };
 
 typedef struct
 {
-    int (*tick)(const GuiTipTimeCfg *args);
-} GuiTipTimeNs;
-EMBED_TABLE_LAYOUT(GuiTipTimeNs, tick);
-EMBED_TABLE_STORAGE GuiTipTimeNs gui_tip_time EMBED_UNUSED = {
-    .tick = gui_tip_tick,
+    int (*point)(const TipPointCfg *args);
+} TipPointNs;
+EMBED_TABLE_LAYOUT(TipPointNs, point);
+EMBED_TABLE_STORAGE TipPointNs tip_pointer EMBED_UNUSED = {
+    .point = tip_point,
 };
 
 typedef struct
 {
-    unsigned long long (*deadline_ms)(const GuiTipReadCfg *args);
-} GuiTipReadNs;
-EMBED_TABLE_LAYOUT(GuiTipReadNs, deadline_ms);
-EMBED_TABLE_STORAGE GuiTipReadNs gui_tip_read EMBED_UNUSED = {
-    .deadline_ms = gui_tip_deadline_ms,
+    int (*tick)(const TipTimeCfg *args);
+} TipTimeNs;
+EMBED_TABLE_LAYOUT(TipTimeNs, tick);
+EMBED_TABLE_STORAGE TipTimeNs tip_time EMBED_UNUSED = {
+    .tick = tip_tick,
 };
 
 typedef struct
 {
-    void (*draw)(const GuiTipRasterCfg *args);
-} GuiTipRasterNs;
-EMBED_TABLE_LAYOUT(GuiTipRasterNs, draw);
-EMBED_TABLE_STORAGE GuiTipRasterNs gui_tip_raster EMBED_UNUSED = {
-    .draw = gui_tip_draw,
+    unsigned long long (*deadline_ms)(const TipReadCfg *args);
+} TipReadNs;
+EMBED_TABLE_LAYOUT(TipReadNs, deadline_ms);
+EMBED_TABLE_STORAGE TipReadNs window_tip_read EMBED_UNUSED = {
+    .deadline_ms = tip_deadline_ms,
+};
+
+typedef struct
+{
+    void (*draw)(const TipRasterCfg *args);
+} TipRasterNs;
+EMBED_TABLE_LAYOUT(TipRasterNs, draw);
+EMBED_TABLE_STORAGE TipRasterNs tip_raster EMBED_UNUSED = {
+    .draw = tip_draw,
 };
 
 #endif

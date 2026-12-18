@@ -24,7 +24,7 @@ typedef struct
 // An entry of the folder: a file or a link goes, and the walk keeps the first folder to go into. The call never follows
 // a link, and thus a removal never reaches outside the tree. Once it keeps a folder, the listing passes over the others
 // that it reads as folders, and a later listing reaches them
-static void query_entry_remove(const CliEachNameIsFolderCfg *args)
+static void query_entry_remove(const EachNameIsFolderCfg *args)
 {
     QueryRemoval *const removal = (QueryRemoval *)args->context;
     if (args->is_folder && removal->has_folder)

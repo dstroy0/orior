@@ -63,13 +63,13 @@ typedef struct
 {
     unsigned int first;
     unsigned int count;
-} CliValues;
+} Values;
 
 // A name the script set, its place in the texts, and what it may be
 typedef struct
 {
     unsigned int name;
-    CliValues values;
+    Values values;
 } CliPyName;
 
 // The logical lines of one script: their text, the bytes of it in use and its capacity. Then the start and the length
@@ -110,11 +110,11 @@ typedef struct CliPy
     unsigned int text_max;
     unsigned int *value;
     unsigned int values;
-    CliValues *range;
+    Values *range;
     unsigned int ranged;
     CliPyName name[CLI_PY_NAMES];
     unsigned int names;
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     unsigned int *found;
     unsigned int founds;
     unsigned char *read_state;
@@ -142,11 +142,11 @@ unsigned int cli_py_parse(const CliPythonPathsTextCtx *args);
 // be, by the names that the script sets. The folders in a folder, each a value of a loop over its entries. The folders
 // above a path, the path first, up to the top of its drive (python_paths_eval.c)
 void cli_py_value_append(const CliPythonPathsTextTypeCtx *args);
-CliValues cli_py_values_from(const CliPythonPathsFirstCtx *args);
+Values cli_py_values_from(const CliPythonPathsFirstCtx *args);
 int cli_py_dot(const CliPythonPathsExprCtx *args);
-CliValues cli_py_eval(const CliPythonPathsExprCtx *args);
-CliValues cli_py_folders_in(const CliPythonPathsCtx *args);
-CliValues cli_py_upward(const CliPythonPathsOutCtx *args);
+Values cli_py_eval(const CliPythonPathsExprCtx *args);
+Values cli_py_folders_in(const CliPythonPathsCtx *args);
+Values cli_py_upward(const CliPythonPathsOutCtx *args);
 // the folder that contains `path`, as `os.path.dirname` gives it, written into `out` (python_paths_eval.c)
 void cli_py_parent(const CliPythonPathsOutCtx *args);
 
@@ -269,7 +269,7 @@ EMBED_TABLE_STORAGE CliPythonPathsTextTypeNs cli_python_paths_text_type_internal
 
 typedef struct
 {
-    CliValues (*py_values_from)(const CliPythonPathsFirstCtx *args);
+    Values (*py_values_from)(const CliPythonPathsFirstCtx *args);
 } CliPythonPathsFirstNs;
 EMBED_TABLE_LAYOUT(CliPythonPathsFirstNs, py_values_from);
 EMBED_TABLE_STORAGE CliPythonPathsFirstNs cli_python_paths_first_internal EMBED_UNUSED = {
@@ -279,7 +279,7 @@ EMBED_TABLE_STORAGE CliPythonPathsFirstNs cli_python_paths_first_internal EMBED_
 typedef struct
 {
     int (*py_dot)(const CliPythonPathsExprCtx *args);
-    CliValues (*py_eval)(const CliPythonPathsExprCtx *args);
+    Values (*py_eval)(const CliPythonPathsExprCtx *args);
 } CliPythonPathsExprNs;
 EMBED_TABLE_LAYOUT(CliPythonPathsExprNs, py_dot, py_eval);
 EMBED_TABLE_STORAGE CliPythonPathsExprNs cli_python_paths_expr_internal EMBED_UNUSED = {
@@ -289,7 +289,7 @@ EMBED_TABLE_STORAGE CliPythonPathsExprNs cli_python_paths_expr_internal EMBED_UN
 
 typedef struct
 {
-    CliValues (*py_folders_in)(const CliPythonPathsCtx *args);
+    Values (*py_folders_in)(const CliPythonPathsCtx *args);
 } CliPythonPathsNsTable;
 EMBED_TABLE_LAYOUT(CliPythonPathsNsTable, py_folders_in);
 EMBED_TABLE_STORAGE CliPythonPathsNsTable cli_python_paths_internal EMBED_UNUSED = {
@@ -298,7 +298,7 @@ EMBED_TABLE_STORAGE CliPythonPathsNsTable cli_python_paths_internal EMBED_UNUSED
 
 typedef struct
 {
-    CliValues (*py_upward)(const CliPythonPathsOutCtx *args);
+    Values (*py_upward)(const CliPythonPathsOutCtx *args);
     void (*py_parent)(const CliPythonPathsOutCtx *args);
 } CliPythonPathsOutNs;
 EMBED_TABLE_LAYOUT(CliPythonPathsOutNs, py_upward, py_parent);

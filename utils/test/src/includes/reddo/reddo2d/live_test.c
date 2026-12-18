@@ -93,11 +93,11 @@ static unsigned int read_of(const char *text)
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length_of(text),
-                      .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line);
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line);
 }
 
 // the width of the page that the bake gives
-static void page_kept(void *context, unsigned int page, const GuiRaster *raster)
+static void page_kept(void *context, unsigned int page, const Raster *raster)
 {
     (void)context;
     (void)page;
@@ -135,7 +135,7 @@ static void baked_checked(void)
     s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
     unsigned int refused = 0u;
     cli_check(EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .skin = REDDO2D_NONE,
-                         .page_side = 64u, .atlas = &s_atlas, .page_put = page_kept, .owner = g_cli_view_owner,
+                         .page_side = 64u, .atlas = &s_atlas, .page_put = page_kept, .owner = g_view_owner,
                          .refused_out = &refused, .live = &s_live) == REDDO2D_READ,
               "the skeleton bakes live");
     cli_check((s_atlas.regions_count == 2u) && (s_regions[0].width == 1u) && (s_page_width <= 4u),

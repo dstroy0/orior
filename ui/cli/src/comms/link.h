@@ -11,7 +11,7 @@
 #ifndef LINK_H
 #define LINK_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliLinkSizeCfg CliLinkSizeCfg;
@@ -31,8 +31,8 @@ typedef struct CliLinkOutCfg CliLinkOutCfg;
 typedef struct
 {
     unsigned int way;
-    char name[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    char name[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
 } CliLinkAddress;
 
 // `size` bytes of `text` written as one word of a POSIX shell's line
@@ -64,7 +64,7 @@ struct CliLinkAddressCfg
     const CliLinkAddress *address;
     const char *line;
     int terminal;
-    CliWords *words;
+    Words *words;
     // a port of the far host led back to one of this machine's over ssh, `far:host:near` as ssh -R takes it, NULL for
     // none. The other ways reach this machine's ports on their own
     const char *forward;

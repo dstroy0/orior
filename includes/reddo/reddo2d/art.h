@@ -30,8 +30,8 @@ typedef struct
     Reddo2dSvgFile svg;
     Reddo2dPngPart *parts;
     unsigned int parts_count;
-    GuiRaster *rasters;
-    const GuiRaster **raster_list;
+    Raster *rasters;
+    const Raster **raster_list;
     void *cell;
 } Reddo2dArt;
 

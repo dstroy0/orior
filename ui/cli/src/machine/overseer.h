@@ -10,7 +10,7 @@
 // after an error, and it shows solid red where the record failed for good. No other module holds a state (overseer.c)
 #ifndef OVERSEER_H
 #define OVERSEER_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 #ifdef __cplusplus
@@ -58,7 +58,7 @@ extern "C"
     // has its percent of one processor over the last tick
     typedef struct
     {
-        char name[CLI_NAME_MAX_LEN];
+        char name[NAME_MAX_LEN];
         unsigned int role;
         unsigned int state;
         unsigned long long working;

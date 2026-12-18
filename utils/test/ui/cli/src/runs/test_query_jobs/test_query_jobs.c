@@ -15,30 +15,30 @@
 #include "includes/system_calls/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliJob s_jobs[64];
+static CatalogJob s_jobs[64];
 
-static CliParam s_params[512];
+static Param s_params[512];
 
-static CliStep s_steps[64];
+static CatalogStep s_steps[64];
 
-static CliArg s_args[1024];
+static Arg s_args[1024];
 
 static unsigned int s_lists[2048];
 
 static char s_text[1u << 17u];
 
-static CliCatalog s_catalog;
+static Catalog s_catalog;
 
-static CliValues s_values;
+static Values s_values;
 
 static char s_displayed[4][1024];
 
 static unsigned int s_displayed_count;
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // a line a step shows recorded
-static void line_recorded(const CliEachDisplayedCfg *args)
+static void line_recorded(const EachDisplayedCfg *args)
 {
     if (s_displayed_count < 4u)
     {
@@ -52,22 +52,22 @@ static void line_recorded(const CliEachDisplayedCfg *args)
 // the lines the job `job` shows with the values `pairs`, `count` of them, each `key=value`: how many
 static unsigned int lines_displayed(unsigned int job, const char *const *pairs, unsigned int count)
 {
-    EMBED_CALL(cli_catalog_key_values.values_begin, CliCatalogKeyValuesCfg, .values_out = &s_values);
+    EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        char key[CLI_NAME_MAX_LEN];
-        const char *const equals = cellul.chr(&(CatenaFinitaCfg){.src = pairs[at], .cap = CLI_POOL_BYTES, .byte = '='});
+        char key[NAME_MAX_LEN];
+        const char *const equals = cellul.chr(&(CatenaFinitaCfg){.src = pairs[at], .cap = POOL_BYTES, .byte = '='});
         // the `=` lies in the pair, past its start
         const unsigned long long length = (equals != NULL) ? (unsigned long long)(equals - pairs[at]) : 0ULL;
         memor.cpy(&(MemoriaCfg){.dst = key, .src = pairs[at], .bytes = length});
         key[length] = '\0';
-        EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = key,
+        EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = key,
                    .value = (equals != NULL) ? equals + 1 : "");
     }
     s_displayed_count = 0u;
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_runner_err_msg_root.show, CliRunnerErrMsgRootCfg, .root = s_root, .catalog = &s_catalog,
+    (void)EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = s_root, .catalog = &s_catalog,
                      .job = job, .values = &s_values, .each = line_recorded, .context = NULL, .err_msg = &err_msg);
     return s_displayed_count;
 }
@@ -86,22 +86,22 @@ void setUp(void)
 {
     static const char *const s_coordinates[9] = {"Lstar.klq", "cu.klm",    "cu.krs",    "sass.klm", "sass.krs",
                                                  "sm_86.khw", "sm_86.kqr", "sm_86.ksc", "c.krs"};
-    char table[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char table[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("query_jobs", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = QUERY_TABLE, .joined = table);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = QUERY_TABLE, .joined = table);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = table));
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = table, .relative = s_coordinates[at], .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = table, .relative = s_coordinates[at], .joined = path);
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                     .bytes = "", .size = 0ULL));
     }
-    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 64u,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 64u,
                .params = s_params, .params_max = 512u, .steps = s_steps, .steps_max = 64u, .request = s_args,
                .args_max = 1024u, .lists = s_lists, .lists_max = 2048u, .text_out = s_text, .text_max = sizeof(s_text));
-    EMBED_CALL(cli_catalog_root.query_jobs, CliCatalogRootCfg, .root = s_root, .catalog = &s_catalog);
+    EMBED_CALL(catalog_root.query_jobs, CatalogRootCfg, .root = s_root, .catalog = &s_catalog);
 }
 
 void tearDown(void)
@@ -129,7 +129,7 @@ void test_a_query_with_no_part_names_the_bridge_alone(void)
 void test_the_toolchains_find_the_c_compiler_or_report_error(void)
 {
     const QueryPrograms programs = cli_protocol_programs();
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int found = EMBED_CALL(programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = programs.context,

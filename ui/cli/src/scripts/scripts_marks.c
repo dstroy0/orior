@@ -16,8 +16,8 @@
 // One set: the plugin's id, the file's path from the tree's top, the cell of its marks and their count
 typedef struct
 {
-    char id[CLI_NAME_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char id[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
     const CarcerMovableEntry *cell;
     unsigned int count;
 } ScriptsMarked;
@@ -28,7 +28,7 @@ static unsigned int s_marked_count;
 static int s_marks_moved;
 
 // the job ring of the marks
-static CliJobRing s_marks_jobs = CLI_JOB_RING_INIT(s_marks_jobs);
+static JobRing s_marks_jobs = JOB_RING_INIT(s_marks_jobs);
 
 // One call of the marks as a job: what the caller asks, the cell that goes back after the job, and the result
 typedef struct
@@ -88,10 +88,10 @@ EMBED_INLINE unsigned int marks_first(const ScriptsMarksCtx *args)
 EMBED_INLINE int marks_set_is(const ScriptsMarksJob *job, unsigned int at)
 {
     const int same_path =
-        cellul.eq(&(CatenaFinitaCfg){.src = s_marked[at].path, .other = job->args->path, .cap = CLI_PATH_MAX_LEN});
+        cellul.eq(&(CatenaFinitaCfg){.src = s_marked[at].path, .other = job->args->path, .cap = PATH_MAX_LEN});
     return same_path &&
            ((job->args->id == NULL) ||
-            cellul.eq(&(CatenaFinitaCfg){.src = s_marked[at].id, .other = job->args->id, .cap = CLI_NAME_MAX_LEN}));
+            cellul.eq(&(CatenaFinitaCfg){.src = s_marked[at].id, .other = job->args->id, .cap = NAME_MAX_LEN}));
 }
 
 // The job of a set: the cell put in the place of the plugin's last set on the file. That set's cell goes back after
@@ -154,10 +154,10 @@ int cli_scripts_marks_set(const CliScriptsMarksCfg *args)
     ScriptsMarksJob job = {args, NULL, NULL, 0u};
     if (args->count != 0u)
     {
-        job.cell = g_platform_guard->movable_buf_alloc(CLI_SCRIPTS_MARK_AT(args->count), g_cli_scripts_owner);
+        job.cell = g_platform_guard->movable_buf_alloc(CLI_SCRIPTS_MARK_AT(args->count), g_scripts_owner);
         if (job.cell == NULL)
         {
-            mmgr_line_put(args->err_msg, cli_message("scripts-calls.no-memory-call"));
+            mmgr_line_put(args->err_msg, command_line_message("scripts-calls.no-memory-call"));
             return 0;
         }
         EMBED_CALL(cli_sort, CliSortCfg, .base = args->marks, .count = args->count, .size = sizeof(CliScriptsMark),
@@ -165,14 +165,14 @@ int cli_scripts_marks_set(const CliScriptsMarksCfg *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = job.cell, .offset = 0ULL, .src = args->marks, .bytes = CLI_SCRIPTS_MARK_AT(args->count)});
     }
-    cli_job_ring_run(&s_marks_jobs, marks_set_job, &job);
+    job_ring_run(&s_marks_jobs, marks_set_job, &job);
     if (job.released != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(job.released, g_cli_scripts_owner);
+        (void)g_platform_guard->movable_buf_release(job.released, g_scripts_owner);
     }
     if (job.result == 0u)
     {
-        mmgr_line_put(args->err_msg, cli_message("scripts-calls.too-many-marked-files"));
+        mmgr_line_put(args->err_msg, command_line_message("scripts-calls.too-many-marked-files"));
     }
     return (int)job.result;
 }
@@ -216,7 +216,7 @@ unsigned int cli_scripts_marks_counted(const CliScriptsMarksCfg *args)
 {
     const CliScriptsMarksCfg asked = {.path = args->path, .line = args->line, .lines = args->lines};
     ScriptsMarksJob job = {&asked, NULL, NULL, 0u};
-    cli_job_ring_run(&s_marks_jobs, marks_lines_job, &job);
+    job_ring_run(&s_marks_jobs, marks_lines_job, &job);
     return job.result;
 }
 
@@ -228,7 +228,7 @@ unsigned int cli_scripts_marks_read(const CliScriptsMarksCfg *args)
                                       .marks_out = args->marks_out,
                                       .capacity = args->capacity};
     ScriptsMarksJob job = {&asked, NULL, NULL, 0u};
-    cli_job_ring_run(&s_marks_jobs, marks_lines_job, &job);
+    job_ring_run(&s_marks_jobs, marks_lines_job, &job);
     EMBED_CALL(cli_sort, CliSortCfg, .base = args->marks_out, .count = job.result, .size = sizeof(CliScriptsMark),
                .order = marks_order);
     return job.result;
@@ -245,6 +245,6 @@ static void marks_step_job(void *context)
 int cli_scripts_marks_step(void)
 {
     ScriptsMarksJob job = {NULL, NULL, NULL, 0u};
-    cli_job_ring_run(&s_marks_jobs, marks_step_job, &job);
+    job_ring_run(&s_marks_jobs, marks_step_job, &job);
     return (int)job.result;
 }

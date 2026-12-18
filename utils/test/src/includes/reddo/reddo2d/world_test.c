@@ -155,7 +155,7 @@ static unsigned int read_of(const char *text, Reddo2dGame *game, double *cell, u
     }
     EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = cell, .game = game);
     return EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length_of(text), .game = game,
-                      .owner = g_cli_view_owner, .line_out = &line);
+                      .owner = g_view_owner, .line_out = &line);
 }
 
 // the world begun from the game of the hero in a room of 400 by 80 pixels: the answer
@@ -227,7 +227,7 @@ static void steps_checked(void)
     cli_check(s_world.view_x == (s_world.x[hero] - REDDO2D_FIXED(50)), "the view keeps the hero in its middle");
     Reddo2dPads pads;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &pads, .val = 0, .bytes = sizeof(pads));
-    pads.pads[1].pressed = 1u << GUI_GAMEPAD_SOUTH;
+    pads.pads[1].pressed = 1u << GAMEPAD_SOUTH;
     (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_world, .pads = &pads);
     cli_check(s_world.y[hero] == REDDO2D_FIXED(6), "a press of a button of any pad runs its event");
 }
@@ -280,12 +280,12 @@ static void grown_checked(void)
     cli_check(s_grown.vspeed[fighter] == REDDO2D_FIXED(2), "a condition and an action take values of `self`");
     Reddo2dPads pads;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &pads, .val = 0, .bytes = sizeof(pads));
-    pads.pads[0].pressed = 1u << GUI_GAMEPAD_SOUTH;
+    pads.pads[0].pressed = 1u << GAMEPAD_SOUTH;
     const embed_i32 x = s_grown.x[fighter];
     (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_grown, .pads = &pads);
     cli_check(s_grown.x[fighter] == x, "a press of another pad does not run the event of one pad");
     pads.pads[0].pressed = 0u;
-    pads.pads[1].pressed = 1u << GUI_GAMEPAD_SOUTH;
+    pads.pads[1].pressed = 1u << GAMEPAD_SOUTH;
     (void)EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &s_grown, .pads = &pads);
     cli_check(s_grown.x[fighter] == (x + REDDO2D_FIXED(3)), "a press of its pad runs the event of one pad");
 }
@@ -456,7 +456,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     start_checked();
     steps_checked();
     digests_checked();

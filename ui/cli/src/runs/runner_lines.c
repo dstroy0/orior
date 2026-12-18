@@ -5,7 +5,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "runner_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/text/text.h"
 
@@ -27,16 +27,16 @@ void cli_run_line(const CliRunnerRunStreamCtx *args)
 {
     const char *text = args->text;
     const double ms = EMBED_CALL(cli_runner_internal.run_since, CliRunnerCtx, .run_read = args->run);
-    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = args->run->lines, .text = text,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = args->run->lines, .text = text,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}));
     if (!args->run->has_first)
     {
         args->run->first = ms;
         args->run->has_first = 1;
     }
-    const CliRunEvent event = {
-        CLI_RUN_EVENT_LINE, args->run->run, NULL, args->stream, text, 0, 0LL, 0, NULL, 0u, NULL, ms};
-    EMBED_CALL(args->run->sink.emit, CliEachEventCfg, .context = args->run->sink.context, .event = &event);
+    const RunEvent event = {
+        RUN_EVENT_LINE, args->run->run, NULL, args->stream, text, 0, 0LL, 0, NULL, 0u, NULL, ms};
+    EMBED_CALL(args->run->sink.emit, EachEventCfg, .context = args->run->sink.context, .event = &event);
 }
 
 typedef struct
@@ -49,11 +49,11 @@ typedef struct
     unsigned long long size;
     const char *root;
     const char *path;
-    char (*views)[CLI_PATH_MAX_LEN];
+    char (*views)[PATH_MAX_LEN];
     unsigned int *count;
 } RunnerLinesCtx;
 // the bytes of the UTF-8 sequence at `at` before `end` that is whole and in its shortest form, 0 where none is
-EMBED_INLINE unsigned int cli_sequence(const RunnerLinesCtx *args)
+EMBED_INLINE unsigned int json_tree_sequence(const RunnerLinesCtx *args)
 {
     const unsigned char lead = args->at[0];
     unsigned int bytes;
@@ -99,10 +99,10 @@ EMBED_INLINE unsigned int cli_sequence(const RunnerLinesCtx *args)
 EMBED_INLINE void cli_line_emit(const RunnerLinesCtx *args)
 {
     unsigned long long length = args->length;
-    length = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->bytes, .at = length,
+    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->bytes, .at = length,
                         .set = "\n\r");
     const unsigned long long capacity = (3ULL * length) + 1ULL;
-    char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_runs_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_runs_owner);
     if (text == NULL)
     {
         return;
@@ -112,7 +112,7 @@ EMBED_INLINE void cli_line_emit(const RunnerLinesCtx *args)
     const unsigned char *const end = at + length;
     while (at < end)
     {
-        const unsigned int size = EMBED_CALL(cli_sequence, RunnerLinesCtx, .at = at, .end = end);
+        const unsigned int size = EMBED_CALL(json_tree_sequence, RunnerLinesCtx, .at = at, .end = end);
         if (size == 0u)
         {
             mmgr_line_put(&line, "\xef\xbf\xbd");
@@ -125,7 +125,7 @@ EMBED_INLINE void cli_line_emit(const RunnerLinesCtx *args)
     mmgr_line_finish(&line);
     EMBED_CALL(cli_runner_run_stream_internal.run_line, CliRunnerRunStreamCtx, .run = args->transport->run,
                .stream = args->transport->stream, .text = text);
-    g_platform_guard->buf_release(text, g_cli_runs_owner);
+    g_platform_guard->buf_release(text, g_runs_owner);
 }
 
 // the buffered line, with `size` bytes of `bytes` after it, printed. Where the call buffers no line or holds no buffer,
@@ -149,7 +149,7 @@ EMBED_INLINE void cli_pending_emit(const RunnerLinesCtx *args)
     args->transport->pending_size = 0ULL;
 }
 
-static CliWake s_transferred_wake = CLI_WAKE_INIT;
+static Wake s_transferred_wake = WAKE_INIT;
 
 // a stream read to its end, with each line printed as it is whole. The call prints a line of CLI_TRANSFERRED_LINE bytes
 // where it reached that many with no end
@@ -159,7 +159,7 @@ EMBED_INLINE void cli_stream_lines_print(const RunnerLinesCtx *args)
     for (;;)
     {
         const unsigned long long got =
-            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                        .pipe_handle = args->transport->pipe, .piece = piece, .capacity = sizeof(piece));
         if (got == 0ULL)
         {
@@ -199,7 +199,7 @@ EMBED_INLINE void cli_stream_lines_print(const RunnerLinesCtx *args)
 }
 
 // the ring of the jobs that read and write the end of the carrier of each error stream
-static CliJobRing s_transferred_jobs = CLI_JOB_RING_INIT(s_transferred_jobs);
+static JobRing s_transferred_jobs = JOB_RING_INIT(s_transferred_jobs);
 
 // One look at the end of a carrier as a job of the ring: the carrier, and its end as the job ends
 typedef struct
@@ -229,8 +229,8 @@ static void cli_errors_stream_thread(void *context)
     CliTransport *const transport = (CliTransport *)context;
     EMBED_CALL(cli_stream_lines_print, RunnerLinesCtx, .transport = transport);
     CliTransportJobEnded look = {transport, 1};
-    cli_job_ring_run(&s_transferred_jobs, cli_transport_ended_set_job, &look);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_transferred_wake);
+    job_ring_run(&s_transferred_jobs, cli_transport_ended_set_job, &look);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_transferred_wake);
 }
 
 void cli_run_output_relay(const CliRunnerRunSpawnedCtx *args)
@@ -238,12 +238,12 @@ void cli_run_output_relay(const CliRunnerRunSpawnedCtx *args)
     // the step's two carriers, retained as long as the step goes, each with a cell of the max a line holds
     CliTransport out_transport = {args->run, args->spawned->out, "stdout", 0, NULL, 0ULL};
     CliTransport err_transport = {args->run, args->spawned->err, "stderr", 0, NULL, 0ULL};
-    out_transport.pending = g_platform_guard->temporary_buf_alloc(CLI_TRANSFERRED_LINE, g_cli_runs_owner);
-    err_transport.pending = g_platform_guard->temporary_buf_alloc(CLI_TRANSFERRED_LINE, g_cli_runs_owner);
+    out_transport.pending = g_platform_guard->temporary_buf_alloc(CLI_TRANSFERRED_LINE, g_runs_owner);
+    err_transport.pending = g_platform_guard->temporary_buf_alloc(CLI_TRANSFERRED_LINE, g_runs_owner);
     CliTransport *const out = &out_transport;
     CliTransport *const err = &err_transport;
-    CliThread errors = {cli_errors_stream_thread, err};
-    const int threaded = EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &errors);
+    Thread errors = {cli_errors_stream_thread, err};
+    const int threaded = EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &errors);
     if (!threaded)
     {
         EMBED_CALL(cli_stream_lines_print, RunnerLinesCtx, .transport = err);
@@ -253,16 +253,16 @@ void cli_run_output_relay(const CliRunnerRunSpawnedCtx *args)
     CliTransportJobEnded look = {err, 0};
     while (threaded)
     {
-        const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_transferred_wake);
-        cli_job_ring_run(&s_transferred_jobs, cli_transport_ended_read_job, &look);
+        const unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_transferred_wake);
+        job_ring_run(&s_transferred_jobs, cli_transport_ended_read_job, &look);
         if (look.ended)
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_transferred_wake, .seen = wake_seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_transferred_wake, .seen = wake_seen);
     }
-    g_platform_guard->buf_release(out_transport.pending, g_cli_runs_owner);
-    g_platform_guard->buf_release(err_transport.pending, g_cli_runs_owner);
+    g_platform_guard->buf_release(out_transport.pending, g_runs_owner);
+    g_platform_guard->buf_release(err_transport.pending, g_runs_owner);
 }
 
 // a path put among the pages where it is in the tree, by its path there, once
@@ -271,50 +271,50 @@ static void cli_page_append(const RunnerLinesCtx *args)
     const char *root = args->root;
     const char *path = args->path;
     unsigned int *count = args->count;
-    char full[CLI_PATH_MAX_LEN];
-    char relative[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    char relative[PATH_MAX_LEN];
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = path, .full = full,
                     .capacity = sizeof(full)) ||
         !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = full))
     {
         return;
     }
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES});
     // A path in the tree goes on past the tree's folder with a byte the system reads between a path's parts. A
     // backslash is one on Windows alone: elsewhere it is a byte of a name, as of a file beside the tree. A full path no
     // longer than the tree's folder is that folder, which is no file
-    if (!EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = full, .other_pointer = root, .size = length) ||
+    if (!EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = full, .other_pointer = root, .size = length) ||
         ((full[length] != '\0') && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
          (cellul.chr(&(CatenaFinitaCfg){
-              .src = g_cli_system_facts.path_separators, .cap = CLI_POOL_BYTES, .byte = full[length]}) == NULL)))
+              .src = g_system_facts.path_separators, .cap = POOL_BYTES, .byte = full[length]}) == NULL)))
     {
         return;
     }
-    EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = full, .relative_out = relative);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = full, .relative_out = relative);
     unsigned int place = *count;
     for (unsigned int at = 0u; at < *count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->views[at], .other = relative, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->views[at], .other = relative, .cap = POOL_BYTES}))
         {
             return;
         }
     }
-    if (*count >= CLI_VIEWS_MAX)
+    if (*count >= VIEWS_MAX)
     {
         return;
     }
-    while ((place > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->views[place - 1u],
+    while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = args->views[place - 1u],
                                        .other_pointer = relative) > 0))
     {
         memor.cpy(&(MemoriaCfg){
             .dst = args->views[place],
             .src = args->views[place - 1u],
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->views[place - 1u], .cap = CLI_POOL_BYTES}) + 1u});
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->views[place - 1u], .cap = POOL_BYTES}) + 1u});
         place -= 1u;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->views[place],
                             .src = relative,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = relative, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = relative, .cap = POOL_BYTES}) + 1u});
     *count += 1u;
 }
 
@@ -323,20 +323,20 @@ typedef struct
 {
     const char *root;
     const char *folder;
-    char (*views)[CLI_PATH_MAX_LEN];
+    char (*views)[PATH_MAX_LEN];
     unsigned int *count;
 } CliPageWalk;
 
-static void cli_page_each(const CliEachNameIsFolderCfg *args)
+static void cli_page_each(const EachNameIsFolderCfg *args)
 {
     const CliPageWalk *const walk = (const CliPageWalk *)args->context;
     const char *const dot = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->name,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}), .byte = '.');
+        text_byte.last, TextByteCfg, .text = args->name,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}), .byte = '.');
     if (!args->is_folder && (dot != NULL) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = dot, .other = ".html", .cap = CLI_POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = dot, .other = ".html", .cap = POOL_BYTES})))
     {
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         VerbaLinea line = {path, sizeof(path), 0ULL};
         mmgr_line_put(&line, walk->folder);
         mmgr_line_ch(&line, '/');
@@ -352,43 +352,43 @@ static void cli_page_each(const CliEachNameIsFolderCfg *args)
 unsigned int cli_run_pages(const CliRunnerRootCtx *args)
 {
     const char *root = args->root;
-    const CliRunLines *lines = args->lines;
-    char (*views)[CLI_PATH_MAX_LEN] = args->views;
+    const RunLines *lines = args->lines;
+    char (*views)[PATH_MAX_LEN] = args->views;
     unsigned int count = 0u;
     CliPageWalk walk = {root, args->view_out, views, &count};
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->view_out,
                .each = cli_page_each, .context_bytess = &walk);
     const unsigned int lines_count =
-        EMBED_CALL(cli_runner_lines_index.lines_count, CliRunnerLinesIndexCfg, .lines_read = lines);
+        EMBED_CALL(runner_lines_index.lines_count, RunnerLinesIndexCfg, .lines_read = lines);
     const unsigned long long longest =
-        EMBED_CALL(cli_runner_lines_index.lines_longest, CliRunnerLinesIndexCfg, .lines_read = lines);
+        EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = lines);
     // each line read out of the run's rings into one temporary cell sized for the longest
     char *const read =
-        (lines_count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_cli_runs_owner) : NULL;
+        (lines_count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_runs_owner) : NULL;
     for (unsigned int index = 0u; (read != NULL) && (index < lines_count); index += 1u)
     {
-        (void)EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg, .lines_read = lines, .index = index,
+        (void)EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines, .index = index,
                          .out = read, .capacity = longest + 1ULL);
         const char *at = read;
         while (at[0] != '\0')
         {
-            at += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = at, .at = 0ULL,
-                             .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES}),
-                             .set = CLI_TEXT_WHITE);
+            at += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at, .at = 0ULL,
+                             .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}),
+                             .set = TEXT_WHITE);
             const char *end = at;
-            end += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = end, .at = 0ULL,
-                              .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = CLI_POOL_BYTES}),
-                              .set = CLI_TEXT_WHITE);
+            end += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = end, .at = 0ULL,
+                              .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}),
+                              .set = TEXT_WHITE);
             // the word trimmed of the quotes, commas and colons about it
             const char *from = at;
             const char *to = end;
             while ((from < to) &&
-                   (cellul.chr(&(CatenaFinitaCfg){.src = "\"',:", .cap = CLI_POOL_BYTES, .byte = from[0]}) != NULL))
+                   (cellul.chr(&(CatenaFinitaCfg){.src = "\"',:", .cap = POOL_BYTES, .byte = from[0]}) != NULL))
             {
                 from += 1;
             }
             while ((to > from) &&
-                   (cellul.chr(&(CatenaFinitaCfg){.src = "\"',:", .cap = CLI_POOL_BYTES, .byte = to[-1]}) != NULL))
+                   (cellul.chr(&(CatenaFinitaCfg){.src = "\"',:", .cap = POOL_BYTES, .byte = to[-1]}) != NULL))
             {
                 to -= 1;
             }
@@ -397,29 +397,29 @@ unsigned int cli_run_pages(const CliRunnerRootCtx *args)
             {
                 continue;
             }
-            char word_text[CLI_PATH_MAX_LEN];
-            char path[CLI_PATH_MAX_LEN];
+            char word_text[PATH_MAX_LEN];
+            char path[PATH_MAX_LEN];
             VerbaLinea line = {word_text, sizeof(word_text), 0ULL};
             mmgr_line_put_n(&line, from, (unsigned long long)(to - from));
             if (mmgr_line_finish(&line) == 0ULL)
             {
                 continue;
             }
-            const int whole = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = word_text) != 0ULL;
+            const int whole = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = word_text) != 0ULL;
             if (whole)
             {
                 memor.cpy(&(MemoriaCfg){
                     .dst = path,
                     .src = word_text,
-                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = CLI_POOL_BYTES}) + 1u});
+                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = POOL_BYTES}) + 1u});
             }
             else
             {
-                EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = word_text, .joined = path);
+                EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = word_text, .joined = path);
             }
             EMBED_CALL(cli_page_append, RunnerLinesCtx, .root = root, .path = path, .views = views, .count = &count);
         }
     }
-    g_platform_guard->buf_release(read, g_cli_runs_owner);
+    g_platform_guard->buf_release(read, g_runs_owner);
     return count;
 }

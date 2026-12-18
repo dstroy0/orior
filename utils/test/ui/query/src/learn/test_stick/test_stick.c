@@ -224,7 +224,7 @@ static int s_tree_own;
 static char s_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryStickPaths s_paths;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)
@@ -294,7 +294,7 @@ void test_the_words_name_the_vendor_the_engine_or_a_read(void)
                           query_stick_words(&(QueryLoopsErrMsgWordsCfg){
                               .words = (const char *const[]){"read", "x"}, .count = 2u, .err_msg = &s_err}));
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"vendor", "x"}, 2u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("stick.stick-takes-nothing-vendor"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("stick.stick-takes-nothing-vendor"), why_read());
 }
 
 void test_the_paths_lie_in_the_stick_s_folder_of_the_tree(void)
@@ -403,7 +403,7 @@ void test_each_program_of_the_vendor_that_fails_or_ends_with_a_code_ends_the_rea
         s_coded = names[at];
         s_code = 1LL;
         TEST_ASSERT_EQUAL_INT(-1, stick(NULL, 0u));
-        TEST_ASSERT_EQUAL_STRING(cli_message(whys[at]), why_read());
+        TEST_ASSERT_EQUAL_STRING(command_line_message(whys[at]), why_read());
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_paths.cu));
         s_coded = NULL;
     }
@@ -562,8 +562,8 @@ static char s_cubin[QUERY_PATH_MAX_LEN];
 // the tree's root in query_learn_s_root with forward slashes, the test ignored where the search finds no tree
 static void tree_required(void)
 {
-    char found[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    char found[PATH_MAX_LEN];
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -590,14 +590,14 @@ static void stick_files_written(void)
 {
     char out[QUERY_PATH_MAX_LEN];
     tree_required();
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = query_learn_s_root,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = query_learn_s_root,
                .relative = "build/query_test/stick_text", .joined = out);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = out);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "measuring_stick.cu", .joined = s_cu);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "measuring_stick.cu.new",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = out, .relative = "measuring_stick.cu", .joined = s_cu);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = out, .relative = "measuring_stick.cu.new",
                .joined = s_fresh);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "measuring_stick_nvcc.cubin",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = out, .relative = "measuring_stick_nvcc.cubin",
                .joined = s_cubin);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_cu,
                                 .bytes = "a", .size = 1ULL));
@@ -639,9 +639,9 @@ void test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes(void)
     stick_paths_read();
     CLI_TEST_ASSERT_NOT_CONTAINS("\\\\?\\", query_learn_s_paths.cu);
     TEST_ASSERT_FALSE(
-        cellul.starts(&(CatenaFinitaCfg){.src = query_learn_s_paths.cu, .other = "/c/", .cap = CLI_POOL_BYTES}));
+        cellul.starts(&(CatenaFinitaCfg){.src = query_learn_s_paths.cu, .other = "/c/", .cap = POOL_BYTES}));
     TEST_ASSERT_NULL(
-        cellul.chr(&(CatenaFinitaCfg){.src = query_learn_s_paths.cu, .cap = CLI_POOL_BYTES, .byte = '\\'}));
+        cellul.chr(&(CatenaFinitaCfg){.src = query_learn_s_paths.cu, .cap = POOL_BYTES, .byte = '\\'}));
 }
 
 void test_windows_the_sticks_path_has_its_drive(void)
@@ -766,7 +766,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

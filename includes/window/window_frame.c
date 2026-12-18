@@ -9,10 +9,10 @@
 #include "memoria_operor/memoria_operor.h"
 #include "scrollbar.h"
 
-int gui_scale(const GuiFramePixelsCfg *args)
+int window_scale(const FramePixelsCfg *args)
 {
     // a size in pixels times a percent is far inside what an int represents
-    return ((args->pixels * args->scale) + (GUI_SCALE_ONE / 2)) / GUI_SCALE_ONE;
+    return ((args->pixels * args->scale) + (SCALE_ONE / 2)) / SCALE_ONE;
 }
 
 typedef struct
@@ -26,40 +26,40 @@ typedef struct
     int *from;
     int *to;
     int rounded;
-    GuiEdges edges;
+    Edges edges;
     int left;
     int top;
     int right;
     int bottom;
-    GuiFrame *frame;
+    WindowFrame *frame;
     int side_width;
-    GuiRect work;
-    GuiRect box;
+    Rect work;
+    Rect box;
     int snap;
-    GuiRect *hole;
+    Rect *hole;
     int rest;
 } FrameCtx;
-// `share`, a number of GUI_FIXED_ONE, of `pixels`, rounded
+// `share`, a number of FIXED_ONE, of `pixels`, rounded
 EMBED_INLINE int frame_share(const FrameCtx *args)
 {
     // a share of a size in pixels is within a long long and, rounded, far inside what an int represents
     const long long scaled = (long long)args->share * (long long)args->pixels;
-    return (int)((scaled + ((scaled >= 0LL) ? (GUI_FIXED_ONE / 2) : -(GUI_FIXED_ONE / 2))) / GUI_FIXED_ONE);
+    return (int)((scaled + ((scaled >= 0LL) ? (FIXED_ONE / 2) : -(FIXED_ONE / 2))) / FIXED_ONE);
 }
 
-// `share`, a number of GUI_FIXED_ONE from 0 to it, at the nearest of the parts where the share of a part that fades is
+// `share`, a number of FIXED_ONE from 0 to it, at the nearest of the parts where the share of a part that fades is
 EMBED_INLINE int frame_part_share(const FrameCtx *args)
 {
     // a share in parts, rounded, is a small count
-    const int part = ((args->share * GUI_FRAME_PARTS) + (GUI_FIXED_ONE / 2)) / GUI_FIXED_ONE;
-    return (part * GUI_FIXED_ONE) / GUI_FRAME_PARTS;
+    const int part = ((args->share * FRAME_PARTS) + (FIXED_ONE / 2)) / FIXED_ONE;
+    return (part * FIXED_ONE) / FRAME_PARTS;
 }
 
-// `share`, a number of GUI_FIXED_ONE, of `pixels`, a count of pixels in the frame's words, saved in those words
+// `share`, a number of FIXED_ONE, of `pixels`, a count of pixels in the frame's words, saved in those words
 EMBED_INLINE int frame_part(const FrameCtx *args)
 {
     // a share of a size in the frame's words is within a long long and comes back to the words
-    return (int)(((long long)args->share * (long long)args->pixels) / GUI_FIXED_ONE);
+    return (int)(((long long)args->share * (long long)args->pixels) / FIXED_ONE);
 }
 
 // the lesser and the greater of the place `first` of a part at its reveal, and `end` at the lagged number of the
@@ -75,9 +75,9 @@ EMBED_INLINE int frame_greatest(const FrameCtx *args)
 }
 
 // the pane's edges met with the span `left` to `right` across and `top` to `bottom` down, each in the frame's words
-EMBED_INLINE GuiEdges frame_edges_intersect(const FrameCtx *args)
+EMBED_INLINE Edges frame_edges_intersect(const FrameCtx *args)
 {
-    const GuiEdges met = {(args->edges.left > args->left) ? args->edges.left : args->left,
+    const Edges met = {(args->edges.left > args->left) ? args->edges.left : args->left,
                           (args->edges.top > args->top) ? args->edges.top : args->top,
                           (args->edges.right < args->right) ? args->edges.right : args->right,
                           (args->edges.bottom < args->bottom) ? args->edges.bottom : args->bottom};
@@ -126,13 +126,13 @@ EMBED_INLINE int frame_terminal_height(const FrameCtx *args)
     }
     const int scale = args->frame->scale;
     const int asked =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->frame->terminal_height, .scale = scale);
-    const int least = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TERMINAL_MIN, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->frame->terminal_height, .scale = scale);
+    const int least = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TERMINAL_MIN, .scale = scale);
     // the window's height is far inside what an int represents
     const int window_height = (int)args->frame->height;
-    const int share = (window_height * GUI_TERMINAL_MAX_PERCENT) / 100;
-    const int leaves = window_height - EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                  .pixels = GUI_TERMINAL_SHELL_MIN, .scale = scale);
+    const int share = (window_height * TERMINAL_MAX_PERCENT) / 100;
+    const int leaves = window_height - EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                  .pixels = TERMINAL_SHELL_MIN, .scale = scale);
     const int max = (share < leaves) ? share : leaves;
     const int bounded = (asked < max) ? asked : max;
     const int height = (bounded > least) ? bounded : least;
@@ -147,29 +147,29 @@ EMBED_INLINE int frame_terminal_height(const FrameCtx *args)
 EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
 {
     const int scale = args->frame->scale;
-    const GuiAutohideNumbers *const claim = &args->frame->claim;
+    const AutohideNumbers *const claim = &args->frame->claim;
     const int pad_top =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_PAD_TOP, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_TOP, .scale = scale);
     const int pad_right =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_PAD_RIGHT, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_RIGHT, .scale = scale);
     const int pad_bottom =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_PAD_BOTTOM, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_BOTTOM, .scale = scale);
     const int pad_left =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_PAD_LEFT, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_LEFT, .scale = scale);
     // the tabs row is away while the claim holds and the claim does not take its own reveal. It rises out of the head
     // of the work whole, and fades by the share away. The map is away while the claim does not reveal the right
-    const int tabs_share = GUI_FIXED_ONE - EMBED_CALL(frame_share, FrameCtx, .share = claim->claim,
-                                                      .pixels = GUI_FIXED_ONE - claim->reveal_tabs);
+    const int tabs_share = FIXED_ONE - EMBED_CALL(frame_share, FrameCtx, .share = claim->claim,
+                                                      .pixels = FIXED_ONE - claim->reveal_tabs);
     const int tabs_whole =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TABS_HEIGHT, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TABS_HEIGHT, .scale = scale);
     const int tabs_height = EMBED_CALL(frame_share, FrameCtx, .share = tabs_share, .pixels = tabs_whole);
     const int inner_width = args->frame->work.width - pad_left - pad_right;
     const int inside_height = args->frame->work.height - pad_top - pad_bottom;
     const int panel = EMBED_CALL(frame_terminal_height, FrameCtx, .frame = args->frame, .pixels = inside_height);
     // The solo part takes the whole inside where it has something in it. The other parts and the editor get no room
-    const int solo_side = (args->frame->solo == GUI_FRAME_SOLO_SIDE) && (args->side_width > 0);
-    const int solo_foot = (args->frame->solo == GUI_FRAME_SOLO_FOOT) && (panel > 0);
-    const int solo_right = (args->frame->solo == GUI_FRAME_SOLO_RIGHT) && args->frame->right_displayed;
+    const int solo_side = (args->frame->solo == FRAME_SOLO_SIDE) && (args->side_width > 0);
+    const int solo_foot = (args->frame->solo == FRAME_SOLO_FOOT) && (panel > 0);
+    const int solo_right = (args->frame->solo == FRAME_SOLO_RIGHT) && args->frame->right_displayed;
     const int solo = solo_side || solo_foot || solo_right;
     int terminal = solo ? 0 : panel;
     terminal = solo_foot ? ((inside_height > 0) ? inside_height : 0) : terminal;
@@ -197,24 +197,24 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     // the definitions' column at the right, no wider than what the side leaves
     const int definitions_whole =
         (args->frame->definitions_displayed && !solo)
-            ? EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_DEFINITIONS_WIDTH, .scale = scale)
+            ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = DEFINITIONS_WIDTH, .scale = scale)
             : 0;
     const int definitions = (definitions_whole < inner_width - side) ? definitions_whole : (inner_width - side);
     // the side at the right, left of the definitions, no wider than what the side and the definitions leave. In solo it
     // takes the whole inside
     const int right_whole =
         (args->frame->right_displayed && !solo)
-            ? EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SIDE_WIDTH, .scale = scale)
+            ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SIDE_WIDTH, .scale = scale)
             : 0;
     const int right_room = inner_width - side - definitions;
     const int right_part = (right_whole < right_room) ? right_whole : ((right_room > 0) ? right_room : 0);
     const int right = solo_right ? ((inner_width > 0) ? inner_width : 0) : right_part;
     const int rest = inner_width - side - definitions - right;
     const int map_whole =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_WIDTH, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = MAP_WIDTH, .scale = scale);
     const int map_width = EMBED_CALL(frame_share, FrameCtx,
-                                     .share = GUI_FIXED_ONE - EMBED_CALL(frame_share, FrameCtx, .share = claim->claim,
-                                                                         .pixels = GUI_FIXED_ONE - claim->reveal_right),
+                                     .share = FIXED_ONE - EMBED_CALL(frame_share, FrameCtx, .share = claim->claim,
+                                                                         .pixels = FIXED_ONE - claim->reveal_right),
                                      .pixels = map_whole);
     int map;
     if (map_width > rest)
@@ -233,54 +233,54 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
         map = map_width;
     }
     args->frame->inside =
-        (GuiRect){args->frame->work.x + pad_left, args->frame->work.y + pad_top, inner_width, inside_height};
-    args->frame->side = (GuiRect){args->frame->inside.x, args->frame->inside.y, side, inner_height};
-    args->frame->definitions = (GuiRect){args->frame->inside.x + inner_width - definitions, args->frame->inside.y,
+        (Rect){args->frame->work.x + pad_left, args->frame->work.y + pad_top, inner_width, inside_height};
+    args->frame->side = (Rect){args->frame->inside.x, args->frame->inside.y, side, inner_height};
+    args->frame->definitions = (Rect){args->frame->inside.x + inner_width - definitions, args->frame->inside.y,
                                          definitions, (definitions > 0) ? inner_height : 0};
-    args->frame->right = (GuiRect){args->frame->inside.x + inner_width - definitions - right, args->frame->inside.y,
+    args->frame->right = (Rect){args->frame->inside.x + inner_width - definitions - right, args->frame->inside.y,
                                    right, (right > 0) ? inner_height : 0};
     // the pane, drawn up and toward the left by the share of its way gone. It keeps its own size the whole way, at the
     // part of its opacity that stays
     const int away = args->frame->side_away;
     args->frame->side_pane =
-        (GuiRect){args->frame->side.x - EMBED_CALL(frame_share, FrameCtx, .share = away, .pixels = side),
+        (Rect){args->frame->side.x - EMBED_CALL(frame_share, FrameCtx, .share = away, .pixels = side),
                   args->frame->side.y - EMBED_CALL(frame_share, FrameCtx, .share = away, .pixels = inner_height), side,
                   inner_height};
-    args->frame->side_share = EMBED_CALL(frame_part_share, FrameCtx, .share = GUI_FIXED_ONE - away);
+    args->frame->side_share = EMBED_CALL(frame_part_share, FrameCtx, .share = FIXED_ONE - away);
     args->frame->terminal =
-        (GuiRect){args->frame->inside.x, args->frame->inside.y + inner_height, inner_width, terminal};
-    const int head = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                .pixels = (2 * GUI_TERMINAL_LINE) + GUI_TERMINAL_STRIP, .scale = scale);
+        (Rect){args->frame->inside.x, args->frame->inside.y + inner_height, inner_width, terminal};
+    const int head = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                .pixels = (2 * TERMINAL_LINE) + TERMINAL_STRIP, .scale = scale);
     const int views = (terminal > head) ? (terminal - head) : 0;
-    args->frame->terminal_views = (GuiRect){args->frame->terminal.x, args->frame->terminal.y + terminal - views,
+    args->frame->terminal_views = (Rect){args->frame->terminal.x, args->frame->terminal.y + terminal - views,
                                             (views > 0) ? inner_width : 0, views};
     // the panel, drawn down from its place by the share of its way left as it arrives, with its views. It is at the
     // part of its opacity that it reached
     const int arriving = args->frame->terminal_away;
     const int down = EMBED_CALL(frame_share, FrameCtx, .share = arriving,
-                                .pixels = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                     .pixels = GUI_TERMINAL_ARRIVES, .scale = scale));
-    args->frame->terminal_drawn = (GuiRect){args->frame->terminal.x, args->frame->terminal.y + down,
+                                .pixels = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                     .pixels = TERMINAL_ARRIVES, .scale = scale));
+    args->frame->terminal_drawn = (Rect){args->frame->terminal.x, args->frame->terminal.y + down,
                                             args->frame->terminal.width, args->frame->terminal.height};
     args->frame->terminal_views_drawn =
-        (GuiRect){args->frame->terminal_views.x, args->frame->terminal_views.y + down,
+        (Rect){args->frame->terminal_views.x, args->frame->terminal_views.y + down,
                   args->frame->terminal_views.width, args->frame->terminal_views.height};
-    args->frame->terminal_share = EMBED_CALL(frame_part_share, FrameCtx, .share = GUI_FIXED_ONE - arriving);
+    args->frame->terminal_share = EMBED_CALL(frame_part_share, FrameCtx, .share = FIXED_ONE - arriving);
     // the tabs row sits a gap under the border line, the gap away with the row: the beads stay clear of the line
     const int column_way = args->frame->tabs_down;
     const int tabs_gap =
         column_way ? 0
              : EMBED_CALL(frame_share, FrameCtx, .share = tabs_share,
-                          .pixels = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TABS_GAP,
+                          .pixels = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TABS_GAP,
                                                .scale = scale));
     const int row_height = column_way ? 0 : tabs_height;
     // The column of tabs down the side takes its width left of the editor, and its marks' width alone while the editor
     // splits. The claim takes it away as it takes the row: the column narrows by the share away. The column takes no
     // more than the room the side leaves
     const int column_whole =
-        column_way ? EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                          .pixels = (args->frame->split_mode != GUI_FRAME_SPLIT_OFF) ? GUI_TABS_COLUMN_NARROW
-                                                                                     : GUI_TABS_COLUMN,
+        column_way ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                          .pixels = (args->frame->split_mode != FRAME_SPLIT_OFF) ? TABS_COLUMN_NARROW
+                                                                                     : TABS_COLUMN,
                           .scale = scale)
              : 0;
     const int column_shown = EMBED_CALL(frame_share, FrameCtx, .share = tabs_share, .pixels = column_whole);
@@ -288,70 +288,70 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     const int column = (column_shown < column_room) ? column_shown : column_room;
     if (column_way)
     {
-        args->frame->tabs = (GuiRect){args->frame->inside.x + side, args->frame->inside.y, column, inner_height};
-        args->frame->tabs_row = (GuiRect){args->frame->tabs.x + column - column_whole, args->frame->inside.y,
+        args->frame->tabs = (Rect){args->frame->inside.x + side, args->frame->inside.y, column, inner_height};
+        args->frame->tabs_row = (Rect){args->frame->tabs.x + column - column_whole, args->frame->inside.y,
                                           column_whole, inner_height};
     }
     else
     {
         args->frame->tabs =
-            (GuiRect){args->frame->inside.x + side, args->frame->inside.y + tabs_gap, rest, tabs_height};
+            (Rect){args->frame->inside.x + side, args->frame->inside.y + tabs_gap, rest, tabs_height};
         args->frame->tabs_row =
-            (GuiRect){args->frame->tabs.x, args->frame->tabs.y + tabs_height - tabs_whole, rest, tabs_whole};
+            (Rect){args->frame->tabs.x, args->frame->tabs.y + tabs_height - tabs_whole, rest, tabs_whole};
     }
     args->frame->tabs_share = EMBED_CALL(frame_part_share, FrameCtx, .share = tabs_share);
     // the editor's height is none where the panel takes the whole inside
     const int editor_height = inner_height - row_height - tabs_gap;
-    args->frame->editor = (GuiRect){args->frame->inside.x + side + column, args->frame->inside.y + tabs_gap + row_height,
+    args->frame->editor = (Rect){args->frame->inside.x + side + column, args->frame->inside.y + tabs_gap + row_height,
                                     rest - map - column, (editor_height > 0) ? editor_height : 0};
-    args->frame->map = (GuiRect){args->frame->editor.x + args->frame->editor.width, args->frame->editor.y, map,
+    args->frame->map = (Rect){args->frame->editor.x + args->frame->editor.width, args->frame->editor.y, map,
                                  args->frame->editor.height};
     // the map is whole from the left of its column. When the claim shuts the column, the map slides out past the edge
     // of the editor
     args->frame->map_whole =
-        (GuiRect){args->frame->map.x, args->frame->map.y, (map_whole > map) ? map_whole : map, args->frame->map.height};
-    // The preview beside the text takes its share of the editor at the right, and each side keeps its least width where
+        (Rect){args->frame->map.x, args->frame->map.y, (map_whole > map) ? map_whole : map, args->frame->map.height};
+    // The preview beside the text takes its share of the editor at the right. Each side keeps its least width where
     // the editor holds both. Alone, it takes the rectangle of the editor, and the editor keeps none of its width at its
     // left edge. When the preview is off, it has no rectangle
-    const GuiRect editor = args->frame->editor;
+    const Rect editor = args->frame->editor;
     const int share =
         ((args->frame->preview_share > 0) && (args->frame->preview_share < 1000)) ? args->frame->preview_share : 500;
-    const int least = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREVIEW_MIN, .scale = scale);
+    const int least = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PREVIEW_MIN, .scale = scale);
     const int asked = (int)(((long long)editor.width * (long long)share) / 1000LL);
     const int most = editor.width - least;
     const int bounded = (asked < most) ? asked : most;
     const int width = (editor.width >= 2 * least) ? ((bounded > least) ? bounded : least) : editor.width / 2;
-    if (args->frame->preview_mode == GUI_FRAME_PREVIEW_BESIDE)
+    if (args->frame->preview_mode == FRAME_PREVIEW_BESIDE)
     {
-        args->frame->preview = (GuiRect){editor.x + editor.width - width, editor.y, width, editor.height};
+        args->frame->preview = (Rect){editor.x + editor.width - width, editor.y, width, editor.height};
         args->frame->editor.width = editor.width - width;
     }
-    else if (args->frame->preview_mode == GUI_FRAME_PREVIEW_ALONE)
+    else if (args->frame->preview_mode == FRAME_PREVIEW_ALONE)
     {
         args->frame->preview = editor;
         args->frame->editor.width = 0;
     }
     else
     {
-        args->frame->preview = (GuiRect){editor.x + editor.width, editor.y, 0, 0};
+        args->frame->preview = (Rect){editor.x + editor.width, editor.y, 0, 0};
     }
     // The split cuts what the preview leaves of the editor into two halves, a gap between them. The editor takes one
     // half, and the other half is the split's. While the split is off, the split has no rectangle
-    const GuiRect whole = args->frame->editor;
-    const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SPLIT_GAP, .scale = scale);
-    GuiRect first = whole;
-    GuiRect second = (GuiRect){whole.x + whole.width, whole.y, 0, 0};
-    if ((args->frame->split_mode == GUI_FRAME_SPLIT_RIGHT) && (whole.width > (2 * gap)))
+    const Rect whole = args->frame->editor;
+    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SPLIT_GAP, .scale = scale);
+    Rect first = whole;
+    Rect second = (Rect){whole.x + whole.width, whole.y, 0, 0};
+    if ((args->frame->split_mode == FRAME_SPLIT_RIGHT) && (whole.width > (2 * gap)))
     {
         const int across = (whole.width - gap) / 2;
-        first = (GuiRect){whole.x, whole.y, across, whole.height};
-        second = (GuiRect){whole.x + across + gap, whole.y, whole.width - across - gap, whole.height};
+        first = (Rect){whole.x, whole.y, across, whole.height};
+        second = (Rect){whole.x + across + gap, whole.y, whole.width - across - gap, whole.height};
     }
-    else if ((args->frame->split_mode == GUI_FRAME_SPLIT_DOWN) && (whole.height > (2 * gap)))
+    else if ((args->frame->split_mode == FRAME_SPLIT_DOWN) && (whole.height > (2 * gap)))
     {
         const int down = (whole.height - gap) / 2;
-        first = (GuiRect){whole.x, whole.y, whole.width, down};
-        second = (GuiRect){whole.x, whole.y + down + gap, whole.width, whole.height - down - gap};
+        first = (Rect){whole.x, whole.y, whole.width, down};
+        second = (Rect){whole.x, whole.y + down + gap, whole.width, whole.height - down - gap};
     }
     const int split = (second.width > 0) && (second.height > 0);
     args->frame->editor = (split && args->frame->split_second) ? second : first;
@@ -361,22 +361,22 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     // text, and stops as far up from the foot of the text. The other goes along its foot. The text never runs under
     // either
     const int bar =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SCROLLBAR_WIDTH, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SCROLLBAR_WIDTH, .scale = scale);
     const int standoff =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SCROLLBAR_STANDOFF, .scale = scale);
-    const GuiRect text = args->frame->editor;
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SCROLLBAR_STANDOFF, .scale = scale);
+    const Rect text = args->frame->editor;
     if ((text.width > bar + standoff) && (text.height > 2 * bar))
     {
-        args->frame->editor = (GuiRect){text.x, text.y, text.width - bar - standoff, text.height - bar};
+        args->frame->editor = (Rect){text.x, text.y, text.width - bar - standoff, text.height - bar};
         args->frame->editor_bar =
-            (GuiRect){text.x + text.width - bar - standoff, text.y + bar, bar, text.height - (2 * bar)};
+            (Rect){text.x + text.width - bar - standoff, text.y + bar, bar, text.height - (2 * bar)};
         args->frame->editor_bar_across =
-            (GuiRect){text.x, text.y + text.height - bar, text.width - bar - standoff, bar};
+            (Rect){text.x, text.y + text.height - bar, text.width - bar - standoff, bar};
     }
     else
     {
-        args->frame->editor_bar = (GuiRect){text.x + text.width, text.y, 0, 0};
-        args->frame->editor_bar_across = (GuiRect){text.x, text.y + text.height, 0, 0};
+        args->frame->editor_bar = (Rect){text.x + text.width, text.y, 0, 0};
+        args->frame->editor_bar_across = (Rect){text.x, text.y + text.height, 0, 0};
     }
 }
 
@@ -386,9 +386,9 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
 // There their beads bake the places that the slides of the claim move them to. The tabs row also rests with no side
 // beside it. The arrival of a side pane moves its beads without a bake
 static void frame_layout(const FrameCtx *args);
-static void frame_rest_positioned(GuiFrame *frame)
+static void frame_rest_positioned(WindowFrame *frame)
 {
-    GuiFrame rest = *frame;
+    WindowFrame rest = *frame;
     rest.claim.claim = 0;
     rest.claim.claim_left = 0;
     EMBED_CALL(frame_layout, FrameCtx, .frame = &rest, .rest = 1);
@@ -398,14 +398,14 @@ static void frame_rest_positioned(GuiFrame *frame)
     frame->side_menu_rest = rest.side_menu;
     // the column down the side rests at its own place with no side beside it, as the row does
     frame->tabs_rest = frame->tabs_down
-                           ? (GuiRect){rest.inside.x, rest.tabs_row.y, rest.tabs_row.width, rest.tabs_row.height}
-                           : (GuiRect){rest.inside.x, rest.tabs_row.y, rest.inside.width, rest.tabs_row.height};
+                           ? (Rect){rest.inside.x, rest.tabs_row.y, rest.tabs_row.width, rest.tabs_row.height}
+                           : (Rect){rest.inside.x, rest.tabs_row.y, rest.inside.width, rest.tabs_row.height};
 }
 
 static void frame_layout(const FrameCtx *args)
 {
     const int scale = args->frame->scale;
-    const GuiAutohideNumbers *const claim = &args->frame->claim;
+    const AutohideNumbers *const claim = &args->frame->claim;
     const int c = claim->claim;
     // the side_menu's column has a claim of its own, and the whole claim takes the column too
     const int c_left = (claim->claim_left > c) ? claim->claim_left : c;
@@ -413,19 +413,19 @@ static void frame_layout(const FrameCtx *args)
     const int pixel_width = (int)args->frame->width;
     const int pixel_height = (int)args->frame->height;
     const int top_menu_height =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_HEIGHT, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TOP_MENU_HEIGHT, .scale = scale);
     // the reader's toolbar row under the titles, where it shows. The bar is the titles' row and the toolbar's
     // together, and it slides as one
     const int reader_bar_height =
         args->frame->reader_bar_shown
-            ? EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_READER_BAR_HEIGHT, .scale = scale)
+            ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = READER_BAR_HEIGHT, .scale = scale)
             : 0;
     const int bar_height = top_menu_height + reader_bar_height;
     const int status_height =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_STATUS_HEIGHT, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = STATUS_HEIGHT, .scale = scale);
     const int side_menu_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SIDE_MENU_WIDTH, .scale = scale);
-    const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_FRAME_GAP, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SIDE_MENU_WIDTH, .scale = scale);
+    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = FRAME_GAP, .scale = scale);
     const int gap_autohide = EMBED_CALL(frame_share, FrameCtx, .share = c, .pixels = gap);
     const int gap_left = EMBED_CALL(frame_share, FrameCtx, .share = c_left, .pixels = gap);
     // the bar. Its top margin runs from none to the height of the bar above the window. As the claim reveals the head,
@@ -434,17 +434,17 @@ static void frame_layout(const FrameCtx *args)
     const int top_menu_y =
         EMBED_CALL(frame_share, FrameCtx, .share = c,
                    .pixels = EMBED_CALL(frame_share, FrameCtx, .share = claim->reveal_top, .pixels = gap) -
-                             EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_top,
+                             EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->reveal_top,
                                         .pixels = bar_height));
     // the bar's place at its reveal's lagged number: its pane spans between its two places
     const int top_menu_y_lag =
         EMBED_CALL(frame_share, FrameCtx, .share = c,
                    .pixels = EMBED_CALL(frame_share, FrameCtx, .share = claim->lag_top, .pixels = gap) -
-                             EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_top,
+                             EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->lag_top,
                                         .pixels = bar_height));
     const int top_menu_x = EMBED_CALL(frame_share, FrameCtx, .share = c, .pixels = side_menu_width + (2 * gap));
-    args->frame->top_menu = (GuiRect){top_menu_x, top_menu_y, pixel_width - top_menu_x - gap_autohide, top_menu_height};
-    args->frame->reader_bar = (GuiRect){top_menu_x, top_menu_y + top_menu_height, args->frame->top_menu.width,
+    args->frame->top_menu = (Rect){top_menu_x, top_menu_y, pixel_width - top_menu_x - gap_autohide, top_menu_height};
+    args->frame->reader_bar = (Rect){top_menu_x, top_menu_y + top_menu_height, args->frame->top_menu.width,
                                         reader_bar_height};
     // the row of the frame. It runs from the foot of the bar to the head of the status bar. The part of the head that
     // came in before its inset pulls the top up. The part of the foot pulls the bottom down in the same way.
@@ -461,7 +461,7 @@ static void frame_layout(const FrameCtx *args)
         EMBED_CALL(frame_share, FrameCtx, .share = c,
                    .pixels = EMBED_CALL(frame_share, FrameCtx, .share = claim->reveal_bottom, .pixels = gap)) +
         EMBED_CALL(frame_share, FrameCtx, .share = c,
-                   .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_bottom,
+                   .pixels = EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->reveal_bottom,
                                         .pixels = status_height));
     const int frame_bottom =
         status_y +
@@ -473,57 +473,57 @@ static void frame_layout(const FrameCtx *args)
         EMBED_CALL(frame_share, FrameCtx, .share = c,
                    .pixels = EMBED_CALL(frame_share, FrameCtx, .share = claim->lag_bottom, .pixels = gap)) +
         EMBED_CALL(frame_share, FrameCtx, .share = c,
-                   .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_bottom,
+                   .pixels = EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->lag_bottom,
                                         .pixels = status_height));
-    args->frame->status = (GuiRect){gap_autohide, status_y, pixel_width - (2 * gap_autohide), status_height};
+    args->frame->status = (Rect){gap_autohide, status_y, pixel_width - (2 * gap_autohide), status_height};
     // the side_menu. It sits below the corner of the wordmark, however far the bar came in. It slides off to the left
     // until the claim reveals the left. The work follows it back as the claim takes the inset of the left
     const int side_menu_y =
         frame_top + gap_autohide +
         EMBED_CALL(frame_share, FrameCtx, .share = c,
-                   .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_top,
+                   .pixels = EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->reveal_top,
                                         .pixels = bar_height + gap));
     const int side_menu_x =
         gap_left - EMBED_CALL(frame_share, FrameCtx, .share = c_left,
-                              .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_left,
+                              .pixels = EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->reveal_left,
                                                    .pixels = side_menu_width + gap));
     const int side_menu_x_lag =
         gap_left - EMBED_CALL(frame_share, FrameCtx, .share = c_left,
-                              .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_left,
+                              .pixels = EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->lag_left,
                                                    .pixels = side_menu_width + gap));
     args->frame->side_menu =
-        (GuiRect){side_menu_x, side_menu_y, side_menu_width, frame_bottom - gap_autohide - side_menu_y};
+        (Rect){side_menu_x, side_menu_y, side_menu_width, frame_bottom - gap_autohide - side_menu_y};
     const int work_x =
         side_menu_width + (2 * gap_left) -
         EMBED_CALL(frame_share, FrameCtx, .share = c_left,
-                   .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->inset_left,
+                   .pixels = EMBED_CALL(frame_share, FrameCtx, .share = FIXED_ONE - claim->inset_left,
                                         .pixels = side_menu_width + gap));
-    args->frame->gap = (GuiRect){pixel_width - gap, frame_top, gap, frame_bottom - frame_top};
-    args->frame->work = (GuiRect){work_x, frame_top + gap_autohide, pixel_width - gap - work_x,
+    args->frame->gap = (Rect){pixel_width - gap, frame_top, gap, frame_bottom - frame_top};
+    args->frame->work = (Rect){work_x, frame_top + gap_autohide, pixel_width - gap - work_x,
                                   frame_bottom - gap_autohide - frame_top - gap_autohide};
     EMBED_CALL(frame_inside_layout, FrameCtx, .frame = args->frame,
-               .side_width = args->frame->side_displayed ? EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                                      .pixels = GUI_SIDE_WIDTH, .scale = scale)
+               .side_width = args->frame->side_displayed ? EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                                      .pixels = SIDE_WIDTH, .scale = scale)
                                                          : 0);
     // the controls at the bar's right end, moved down from the bar's place by their way down less the bar's own
     const int control_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CONTROL_WIDTH, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = CONTROL_WIDTH, .scale = scale);
     const int control_gap =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CONTROL_GAP, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = CONTROL_GAP, .scale = scale);
     // hidden controls have no width, at the bar's right end
     const int controls_width =
-        args->frame->controls_hidden ? 0 : ((GUI_CONTROLS * control_width) + ((GUI_CONTROLS - 1) * control_gap));
+        args->frame->controls_hidden ? 0 : ((WINDOW_CONTROLS * control_width) + ((WINDOW_CONTROLS - 1) * control_gap));
     const int controls_y = top_menu_y + EMBED_CALL(frame_share, FrameCtx, .share = c,
                                                    .pixels = EMBED_CALL(frame_share, FrameCtx,
                                                                         .share = claim->reveal_down - claim->reveal_top,
                                                                         .pixels = top_menu_height + gap));
-    args->frame->controls = (GuiRect){
+    args->frame->controls = (Rect){
         args->frame->top_menu.x + args->frame->top_menu.width -
-            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CONTROLS_END, .scale = scale) -
+            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = CONTROLS_END, .scale = scale) -
             controls_width,
         controls_y, controls_width, top_menu_height};
     const int bevel =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CONTROLS_BEVEL, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = CONTROLS_BEVEL, .scale = scale);
     // the controls' pane spans from the controls' place to their place at the lagged numbers
     const int controls_y_lag =
         top_menu_y_lag +
@@ -532,20 +532,20 @@ static void frame_layout(const FrameCtx *args)
                                         .pixels = top_menu_height + gap));
     const int controls_pane_y = EMBED_CALL(frame_least, FrameCtx, .first = controls_y, .end = controls_y_lag);
     args->frame->controls_pane =
-        (GuiRect){args->frame->controls.x - bevel, controls_pane_y, controls_width + bevel,
+        (Rect){args->frame->controls.x - bevel, controls_pane_y, controls_width + bevel,
                   EMBED_CALL(frame_greatest, FrameCtx, .first = controls_y, .end = controls_y_lag) - controls_pane_y +
                       top_menu_height};
     // the tools of the bar sit left of the controls, with their buttons centered on the row of the controls. They move
     // with the controls
-    const int tool = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_TOOL, .scale = scale);
+    const int tool = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TOP_MENU_TOOL, .scale = scale);
     const int tool_gap =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_TOOL_GAP, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TOP_MENU_TOOL_GAP, .scale = scale);
     // hidden tools have no width, at the same place left of the controls
     const int tools_width =
-        args->frame->toolbar_hidden ? 0 : ((GUI_TOP_MENU_TOOLS * tool) + ((GUI_TOP_MENU_TOOLS - 1) * tool_gap));
-    args->frame->top_menu_tools = (GuiRect){
+        args->frame->toolbar_hidden ? 0 : ((TOP_MENU_TOOLS * tool) + ((TOP_MENU_TOOLS - 1) * tool_gap));
+    args->frame->top_menu_tools = (Rect){
         args->frame->controls.x -
-            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_TOOLS_GAP, .scale = scale) -
+            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TOP_MENU_TOOLS_GAP, .scale = scale) -
             tools_width,
         controls_y + ((top_menu_height - tool) / 2), tools_width, tool};
     const int pane_share =
@@ -555,9 +555,9 @@ static void frame_layout(const FrameCtx *args)
     {
         args->frame->controls_pane_share = 0;
     }
-    else if (pane_share > GUI_FIXED_ONE)
+    else if (pane_share > FIXED_ONE)
     {
-        args->frame->controls_pane_share = GUI_FIXED_ONE;
+        args->frame->controls_pane_share = FIXED_ONE;
     }
     else
     {
@@ -592,12 +592,12 @@ static void frame_layout(const FrameCtx *args)
                .pulled = claim->pulled_top, .from = &from, .to = &to, .rounded = 1);
     const int bar_band_y = EMBED_CALL(frame_least, FrameCtx, .first = top_menu_y, .end = top_menu_y_lag);
     args->frame->top_menu_band =
-        (GuiRect){from, bar_band_y, to - from,
+        (Rect){from, bar_band_y, to - from,
                   EMBED_CALL(frame_greatest, FrameCtx, .first = top_menu_y, .end = top_menu_y_lag) - bar_band_y +
                       bar_height};
     args->frame->top_menu_pane =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->frame->top_menu_band,
-                   .other = (GuiRect){args->frame->top_menu.x, bar_band_y, args->frame->top_menu.width,
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->frame->top_menu_band,
+                   .other = (Rect){args->frame->top_menu.x, bar_band_y, args->frame->top_menu.width,
                                       args->frame->top_menu_band.height});
     EMBED_CALL(frame_band, FrameCtx,
                .first =
@@ -606,202 +606,202 @@ static void frame_layout(const FrameCtx *args)
                .pulled = claim->pulled_left, .from = &from, .to = &to, .rounded = 1);
     const int side_menu_band_x = EMBED_CALL(frame_least, FrameCtx, .first = side_menu_x, .end = side_menu_x_lag);
     args->frame->side_menu_band =
-        (GuiRect){side_menu_band_x, from,
+        (Rect){side_menu_band_x, from,
                   EMBED_CALL(frame_greatest, FrameCtx, .first = side_menu_x, .end = side_menu_x_lag) -
                       side_menu_band_x + side_menu_width,
                   to - from};
     args->frame->side_menu_pane =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->frame->side_menu_band,
-                   .other = (GuiRect){side_menu_band_x, args->frame->side_menu.y, args->frame->side_menu_band.width,
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->frame->side_menu_band,
+                   .other = (Rect){side_menu_band_x, args->frame->side_menu.y, args->frame->side_menu_band.width,
                                       args->frame->side_menu.height});
     EMBED_CALL(frame_band, FrameCtx, .first = args->frame->status.x,
                .end = args->frame->status.x + args->frame->status.width, .grown = claim->grown_bottom,
                .pulled = claim->pulled_bottom, .from = &from, .to = &to, .rounded = 1);
     const int status_band_y = EMBED_CALL(frame_least, FrameCtx, .first = status_y, .end = status_y_lag);
-    args->frame->status_band = (GuiRect){from, status_band_y, to - from,
+    args->frame->status_band = (Rect){from, status_band_y, to - from,
                                          EMBED_CALL(frame_greatest, FrameCtx, .first = status_y, .end = status_y_lag) -
                                              status_band_y + status_height};
     args->frame->status_pane =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->frame->status_band,
-                   .other = (GuiRect){args->frame->status.x, status_band_y, args->frame->status.width,
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->frame->status_band,
+                   .other = (Rect){args->frame->status.x, status_band_y, args->frame->status.width,
                                       args->frame->status_band.height});
     // the share of the radius of the work that the claim gives rounds the corners of a pane. The radii are not negative
     args->frame->pane_radius = (unsigned int)EMBED_CALL(
         frame_share, FrameCtx, .share = c,
-        .pixels = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_RADIUS, .scale = scale));
+        .pixels = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_RADIUS, .scale = scale));
     args->frame->radius =
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_RADIUS, .scale = scale);
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_RADIUS, .scale = scale);
     // the edges of the panes in the words of the frame, the same arithmetic without the round. That is the place of
     // each part along its slide and the span of its slat, met with the own span of the part
     const int bar_top = EMBED_CALL(
         frame_part, FrameCtx, .share = c,
-        .pixels = EMBED_CALL(frame_part, FrameCtx, .share = claim->reveal_top, .pixels = gap * GUI_FIXED_ONE) -
-                  EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_top,
-                             .pixels = bar_height * GUI_FIXED_ONE));
+        .pixels = EMBED_CALL(frame_part, FrameCtx, .share = claim->reveal_top, .pixels = gap * FIXED_ONE) -
+                  EMBED_CALL(frame_part, FrameCtx, .share = FIXED_ONE - claim->reveal_top,
+                             .pixels = bar_height * FIXED_ONE));
     const int bar_top_lag =
         EMBED_CALL(frame_part, FrameCtx, .share = c,
-                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = claim->lag_top, .pixels = gap * GUI_FIXED_ONE) -
-                             EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_top,
-                                        .pixels = bar_height * GUI_FIXED_ONE));
-    const int gap_autohidden = EMBED_CALL(frame_part, FrameCtx, .share = c, .pixels = gap * GUI_FIXED_ONE);
+                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = claim->lag_top, .pixels = gap * FIXED_ONE) -
+                             EMBED_CALL(frame_part, FrameCtx, .share = FIXED_ONE - claim->lag_top,
+                                        .pixels = bar_height * FIXED_ONE));
+    const int gap_autohidden = EMBED_CALL(frame_part, FrameCtx, .share = c, .pixels = gap * FIXED_ONE);
     const int head =
-        bar_top + (bar_height * GUI_FIXED_ONE) -
+        bar_top + (bar_height * FIXED_ONE) -
         EMBED_CALL(frame_part, FrameCtx, .share = c,
                    .pixels = EMBED_CALL(frame_part, FrameCtx, .share = claim->reveal_top - claim->inset_top,
-                                        .pixels = (bar_height + gap) * GUI_FIXED_ONE));
+                                        .pixels = (bar_height + gap) * FIXED_ONE));
     const int status_top =
-        ((pixel_height - status_height) * GUI_FIXED_ONE) -
+        ((pixel_height - status_height) * FIXED_ONE) -
         EMBED_CALL(frame_part, FrameCtx, .share = c,
                    .pixels =
-                       EMBED_CALL(frame_part, FrameCtx, .share = claim->reveal_bottom, .pixels = gap * GUI_FIXED_ONE)) +
+                       EMBED_CALL(frame_part, FrameCtx, .share = claim->reveal_bottom, .pixels = gap * FIXED_ONE)) +
         EMBED_CALL(frame_part, FrameCtx, .share = c,
-                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_bottom,
-                                        .pixels = status_height * GUI_FIXED_ONE));
+                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = FIXED_ONE - claim->reveal_bottom,
+                                        .pixels = status_height * FIXED_ONE));
     const int footer = status_top + EMBED_CALL(frame_part, FrameCtx, .share = c,
                                                .pixels = EMBED_CALL(frame_part, FrameCtx,
                                                                     .share = claim->reveal_bottom - claim->inset_bottom,
-                                                                    .pixels = (status_height + gap) * GUI_FIXED_ONE));
+                                                                    .pixels = (status_height + gap) * FIXED_ONE));
     const int status_top_lag =
-        ((pixel_height - status_height) * GUI_FIXED_ONE) -
+        ((pixel_height - status_height) * FIXED_ONE) -
         EMBED_CALL(frame_part, FrameCtx, .share = c,
                    .pixels =
-                       EMBED_CALL(frame_part, FrameCtx, .share = claim->lag_bottom, .pixels = gap * GUI_FIXED_ONE)) +
+                       EMBED_CALL(frame_part, FrameCtx, .share = claim->lag_bottom, .pixels = gap * FIXED_ONE)) +
         EMBED_CALL(frame_part, FrameCtx, .share = c,
-                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_bottom,
-                                        .pixels = status_height * GUI_FIXED_ONE));
+                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = FIXED_ONE - claim->lag_bottom,
+                                        .pixels = status_height * FIXED_ONE));
     const int side_menu_top =
         head + gap_autohidden +
         EMBED_CALL(frame_part, FrameCtx, .share = c,
-                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_top,
-                                        .pixels = (bar_height + gap) * GUI_FIXED_ONE));
-    const int gap_left_part = EMBED_CALL(frame_part, FrameCtx, .share = c_left, .pixels = gap * GUI_FIXED_ONE);
+                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = FIXED_ONE - claim->reveal_top,
+                                        .pixels = (bar_height + gap) * FIXED_ONE));
+    const int gap_left_part = EMBED_CALL(frame_part, FrameCtx, .share = c_left, .pixels = gap * FIXED_ONE);
     const int side_menu_left =
         gap_left_part -
         EMBED_CALL(frame_part, FrameCtx, .share = c_left,
-                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_left,
-                                        .pixels = (side_menu_width + gap) * GUI_FIXED_ONE));
+                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = FIXED_ONE - claim->reveal_left,
+                                        .pixels = (side_menu_width + gap) * FIXED_ONE));
     const int side_menu_left_lag =
         gap_left_part - EMBED_CALL(frame_part, FrameCtx, .share = c_left,
-                                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_left,
-                                                        .pixels = (side_menu_width + gap) * GUI_FIXED_ONE));
+                                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = FIXED_ONE - claim->lag_left,
+                                                        .pixels = (side_menu_width + gap) * FIXED_ONE));
     int from_edge = 0;
     int to_edge = 0;
     const int head_first =
         ((args->frame->work.x < args->frame->top_menu.x) ? args->frame->work.x : args->frame->top_menu.x) *
-        GUI_FIXED_ONE;
+        FIXED_ONE;
     EMBED_CALL(frame_band, FrameCtx, .first = head_first,
-               .end = (args->frame->top_menu.x + args->frame->top_menu.width) * GUI_FIXED_ONE,
-               .grown = claim->grown_top, .pulled = claim->pulled_top * GUI_FIXED_ONE, .from = &from_edge,
+               .end = (args->frame->top_menu.x + args->frame->top_menu.width) * FIXED_ONE,
+               .grown = claim->grown_top, .pulled = claim->pulled_top * FIXED_ONE, .from = &from_edge,
                .to = &to_edge);
     // each pane's edges span from the part's place to its place at the lagged number, as the slats do
     const int bar_edge_top = EMBED_CALL(frame_least, FrameCtx, .first = bar_top, .end = bar_top_lag);
     const int bar_edge_bottom =
-        EMBED_CALL(frame_greatest, FrameCtx, .first = bar_top, .end = bar_top_lag) + (bar_height * GUI_FIXED_ONE);
+        EMBED_CALL(frame_greatest, FrameCtx, .first = bar_top, .end = bar_top_lag) + (bar_height * FIXED_ONE);
     args->frame->bar_edges = EMBED_CALL(
-        frame_edges_intersect, FrameCtx, .edges = (GuiEdges){from_edge, bar_edge_top, to_edge, bar_edge_bottom},
-        .left = args->frame->top_menu.x * GUI_FIXED_ONE, .top = bar_edge_top,
-        .right = (args->frame->top_menu.x + args->frame->top_menu.width) * GUI_FIXED_ONE, .bottom = bar_edge_bottom);
+        frame_edges_intersect, FrameCtx, .edges = (Edges){from_edge, bar_edge_top, to_edge, bar_edge_bottom},
+        .left = args->frame->top_menu.x * FIXED_ONE, .top = bar_edge_top,
+        .right = (args->frame->top_menu.x + args->frame->top_menu.width) * FIXED_ONE, .bottom = bar_edge_bottom);
     const int left_first =
-        (args->frame->work.y * GUI_FIXED_ONE < side_menu_top) ? args->frame->work.y * GUI_FIXED_ONE : side_menu_top;
+        (args->frame->work.y * FIXED_ONE < side_menu_top) ? args->frame->work.y * FIXED_ONE : side_menu_top;
     EMBED_CALL(frame_band, FrameCtx, .first = left_first, .end = footer - gap_autohidden, .grown = claim->grown_left,
-               .pulled = claim->pulled_left * GUI_FIXED_ONE, .from = &from_edge, .to = &to_edge);
+               .pulled = claim->pulled_left * FIXED_ONE, .from = &from_edge, .to = &to_edge);
     const int side_menu_edge_left =
         EMBED_CALL(frame_least, FrameCtx, .first = side_menu_left, .end = side_menu_left_lag);
     const int side_menu_edge_right =
         EMBED_CALL(frame_greatest, FrameCtx, .first = side_menu_left, .end = side_menu_left_lag) +
-        (side_menu_width * GUI_FIXED_ONE);
+        (side_menu_width * FIXED_ONE);
     args->frame->side_menu_edges = EMBED_CALL(
         frame_edges_intersect, FrameCtx,
-        .edges = (GuiEdges){side_menu_edge_left, from_edge, side_menu_edge_right, to_edge}, .left = side_menu_edge_left,
+        .edges = (Edges){side_menu_edge_left, from_edge, side_menu_edge_right, to_edge}, .left = side_menu_edge_left,
         .top = side_menu_top, .right = side_menu_edge_right, .bottom = footer - gap_autohidden);
-    EMBED_CALL(frame_band, FrameCtx, .first = gap_autohidden, .end = (pixel_width * GUI_FIXED_ONE) - gap_autohidden,
-               .grown = claim->grown_bottom, .pulled = claim->pulled_bottom * GUI_FIXED_ONE, .from = &from_edge,
+    EMBED_CALL(frame_band, FrameCtx, .first = gap_autohidden, .end = (pixel_width * FIXED_ONE) - gap_autohidden,
+               .grown = claim->grown_bottom, .pulled = claim->pulled_bottom * FIXED_ONE, .from = &from_edge,
                .to = &to_edge);
     const int status_edge_top = EMBED_CALL(frame_least, FrameCtx, .first = status_top, .end = status_top_lag);
     const int status_edge_bottom = EMBED_CALL(frame_greatest, FrameCtx, .first = status_top, .end = status_top_lag) +
-                                   (status_height * GUI_FIXED_ONE);
+                                   (status_height * FIXED_ONE);
     args->frame->status_edges = EMBED_CALL(
-        frame_edges_intersect, FrameCtx, .edges = (GuiEdges){from_edge, status_edge_top, to_edge, status_edge_bottom},
-        .left = gap_autohidden, .top = status_edge_top, .right = (pixel_width * GUI_FIXED_ONE) - gap_autohidden,
+        frame_edges_intersect, FrameCtx, .edges = (Edges){from_edge, status_edge_top, to_edge, status_edge_bottom},
+        .left = gap_autohidden, .top = status_edge_top, .right = (pixel_width * FIXED_ONE) - gap_autohidden,
         .bottom = status_edge_bottom);
     const int controls_top =
         bar_top + EMBED_CALL(frame_part, FrameCtx, .share = c,
                              .pixels = EMBED_CALL(frame_part, FrameCtx, .share = claim->reveal_down - claim->reveal_top,
-                                                  .pixels = (top_menu_height + gap) * GUI_FIXED_ONE));
+                                                  .pixels = (top_menu_height + gap) * FIXED_ONE));
     const int controls_top_lag =
         bar_top_lag + EMBED_CALL(frame_part, FrameCtx, .share = c,
                                  .pixels = EMBED_CALL(frame_part, FrameCtx, .share = claim->lag_down - claim->lag_top,
-                                                      .pixels = (top_menu_height + gap) * GUI_FIXED_ONE));
+                                                      .pixels = (top_menu_height + gap) * FIXED_ONE));
     args->frame->controls_edges =
-        (GuiEdges){args->frame->controls_pane.x * GUI_FIXED_ONE,
+        (Edges){args->frame->controls_pane.x * FIXED_ONE,
                    EMBED_CALL(frame_least, FrameCtx, .first = controls_top, .end = controls_top_lag),
-                   (args->frame->controls_pane.x + args->frame->controls_pane.width) * GUI_FIXED_ONE,
+                   (args->frame->controls_pane.x + args->frame->controls_pane.width) * FIXED_ONE,
                    EMBED_CALL(frame_greatest, FrameCtx, .first = controls_top, .end = controls_top_lag) +
-                       (top_menu_height * GUI_FIXED_ONE)};
+                       (top_menu_height * FIXED_ONE)};
     if (!args->rest)
     {
         frame_rest_positioned(args->frame);
     }
 }
 
-void gui_frame_side(const GuiFrameDisplayedCfg *args)
+void frame_side(const FrameDisplayedCfg *args)
 {
     args->frame->side_displayed = args->displayed;
     args->frame->side_away = args->away;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_terminal(const GuiFrameDisplayedCfg *args)
+void frame_terminal(const FrameDisplayedCfg *args)
 {
     args->frame->terminal_height = args->height;
     args->frame->terminal_away = args->away;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_preview(const GuiFrameDisplayedCfg *args)
+void frame_preview(const FrameDisplayedCfg *args)
 {
     args->frame->preview_mode = args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_split(const GuiFrameDisplayedCfg *args)
+void frame_split(const FrameDisplayedCfg *args)
 {
     args->frame->split_mode = args->displayed;
     args->frame->split_second = args->second;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_definitions(const GuiFrameDisplayedCfg *args)
+void frame_definitions(const FrameDisplayedCfg *args)
 {
     args->frame->definitions_displayed = args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_right(const GuiFrameDisplayedCfg *args)
+void frame_right(const FrameDisplayedCfg *args)
 {
     args->frame->right_displayed = args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_toolbar(const GuiFrameDisplayedCfg *args)
+void frame_toolbar(const FrameDisplayedCfg *args)
 {
     args->frame->toolbar_hidden = !args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_controls(const GuiFrameDisplayedCfg *args)
+void frame_controls(const FrameDisplayedCfg *args)
 {
     args->frame->controls_hidden = !args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_reader_bar(const GuiFrameDisplayedCfg *args)
+void frame_reader_bar(const FrameDisplayedCfg *args)
 {
     args->frame->reader_bar_shown = args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_tabs_down(const GuiFrameDisplayedCfg *args)
+void frame_tabs_down(const FrameDisplayedCfg *args)
 {
     args->frame->tabs_down = args->displayed;
     // the row and the column count their scroll along their own ways, and each starts at its head
@@ -809,19 +809,19 @@ void gui_frame_tabs_down(const GuiFrameDisplayedCfg *args)
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_solo(const GuiFrameDisplayedCfg *args)
+void frame_solo(const FrameDisplayedCfg *args)
 {
     args->frame->solo = args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_autohide(const GuiFrameCfg *args)
+void frame_autohide(const FrameCfg *args)
 {
     args->frame->claim = *args->numbers;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 
-void gui_frame_layout(const GuiFrameScaleCfg *args)
+void window_frame_layout(const FrameScaleCfg *args)
 {
     unsigned int width = args->width;
     unsigned int height = args->height;
@@ -833,10 +833,10 @@ void gui_frame_layout(const GuiFrameScaleCfg *args)
     args->frame->side_away = 0;
     args->frame->terminal_away = 0;
     memor.set(&(MemoriaCfg){.dst = &args->frame->claim, .val = 0, .bytes = sizeof(args->frame->claim)});
-    args->frame->claim.grown_top = GUI_FIXED_ONE;
-    args->frame->claim.grown_left = GUI_FIXED_ONE;
-    args->frame->claim.grown_bottom = GUI_FIXED_ONE;
-    args->frame->claim.controls_alpha = GUI_FIXED_ONE;
+    args->frame->claim.grown_top = FIXED_ONE;
+    args->frame->claim.grown_left = FIXED_ONE;
+    args->frame->claim.grown_bottom = FIXED_ONE;
+    args->frame->claim.controls_alpha = FIXED_ONE;
     args->frame->claim.pulled_top = -1;
     args->frame->claim.pulled_left = -1;
     args->frame->claim.pulled_bottom = -1;
@@ -847,16 +847,16 @@ void gui_frame_layout(const GuiFrameScaleCfg *args)
 // `work` within `snap` of it. The result is 1, or 0 where no part of it lies on the work
 EMBED_INLINE int frame_hole(const FrameCtx *args)
 {
-    GuiRect *hole = args->hole;
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->box))
+    Rect *hole = args->hole;
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->box))
     {
         return 0;
     }
-    const GuiRect grown_box = {args->box.x - args->grown, args->box.y - args->grown,
+    const Rect grown_box = {args->box.x - args->grown, args->box.y - args->grown,
                                args->box.width + (2 * args->grown), args->box.height + (2 * args->grown)};
-    const GuiRect on =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = grown_box, .other = args->work);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = on))
+    const Rect on =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = grown_box, .other = args->work);
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = on))
     {
         return 0;
     }
@@ -868,16 +868,16 @@ EMBED_INLINE int frame_hole(const FrameCtx *args)
     const int bottom = ((args->work.y + args->work.height) - (on.y + on.height) < args->snap)
                            ? args->work.y + args->work.height
                            : on.y + on.height;
-    *hole = (GuiRect){left, top, right - left, bottom - top};
+    *hole = (Rect){left, top, right - left, bottom - top};
     return 1;
 }
 
-unsigned int gui_frame_holes(const GuiFrameHolesCfg *args)
+unsigned int frame_holes(const FrameHolesCfg *args)
 {
-    const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_FRAME_GAP,
+    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = FRAME_GAP,
                                .scale = args->frame_read->scale);
     const int grown = EMBED_CALL(frame_share, FrameCtx, .share = args->frame_read->claim.claim, .pixels = gap);
-    const int snap = GUI_HOLE_SNAP * gap;
+    const int snap = HOLE_SNAP * gap;
     unsigned int count = 0u;
     if (args->frame_read->claim.claim <= 0)
     {

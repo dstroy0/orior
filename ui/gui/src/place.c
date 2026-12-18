@@ -6,7 +6,7 @@
 // middle. The call cuts a place larger than its monitor to it
 #include "thread.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/pool/pool.h"
 #include "../../../includes/text/text.h"
 
@@ -17,20 +17,20 @@
 // One record of the file: the place and the bytes of the tree's folder after it, its `\` each a `/`
 typedef struct
 {
-    CliWindowPosition place;
+    WindowPosition place;
     unsigned int tree_length;
 } CliPlaceRecord;
 
 typedef struct
 {
-    const CliWindowPosition *place;
-    const CliWindowArea *area;
+    const WindowPosition *place;
+    const WindowArea *area;
     int at;
     unsigned int size;
     int start;
     unsigned int span;
-    CliWindowPosition *position_out;
-    const CliWindowArea *areas;
+    WindowPosition *position_out;
+    const WindowArea *areas;
     unsigned int count;
     const char *root;
     char *key;
@@ -95,7 +95,7 @@ EMBED_INLINE int place_fit(const CliPlaceCtx *args)
     const long long width_strip =
         (args->position_out->width < CLI_PLACE_STRIP) ? (long long)args->position_out->width : CLI_PLACE_STRIP;
     const int is = exists >= CLI_PLACE_STRIP * width_strip;
-    const CliWindowArea *const area = is ? &args->areas[max] : &args->areas[0];
+    const WindowArea *const area = is ? &args->areas[max] : &args->areas[0];
     const unsigned int width = (args->position_out->width < area->width) ? args->position_out->width : area->width;
     const unsigned int height = (args->position_out->height < area->height) ? args->position_out->height : area->height;
     if (is)
@@ -117,34 +117,34 @@ EMBED_INLINE int place_fit(const CliPlaceCtx *args)
 }
 
 // the tree `root`, its folder as written with every `\` a `/`, into `key`, with its bytes in `length`. Also the file in
-// orior's home into `path`, each sized for CLI_PATH_MAX_LEN. 1, or 0 where no tree is open or orior has no home
+// orior's home into `path`, each sized for PATH_MAX_LEN. 1, or 0 where no tree is open or orior has no home
 EMBED_INLINE int place_paths(const CliPlaceCtx *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    if ((args->root == NULL) || !EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    if ((args->root == NULL) || !EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         return 0;
     }
-    *args->length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_PATH_MAX_LEN});
+    *args->length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = PATH_MAX_LEN});
     memor.cpy(&(MemoriaCfg){.dst = args->key, .src = args->root, .bytes = *args->length + 1ULL});
-    EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = args->key, .size = *args->length, .from = '\\',
+    EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->key, .size = *args->length, .from = '\\',
                .to = '/');
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = home, .relative = "places", .joined = args->path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = "places", .joined = args->path);
     return 1;
 }
 
 int cli_view_place_saved(const CliViewThreadCfg *args)
 {
-    char key[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long key_length = 0ULL;
     if (!EMBED_CALL(place_paths, CliPlaceCtx, .root = args->root, .key = key, .path = path, .length = &key_length))
     {
         return 0;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                  .size_pointer = &size, .owner = g_cli_view_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                  .size_pointer = &size, .owner = g_view_owner);
     int found = 0;
     unsigned long long at = 0ULL;
     while ((bytes != NULL) && !found && ((at + sizeof(CliPlaceRecord)) <= size))
@@ -164,26 +164,26 @@ int cli_view_place_saved(const CliViewThreadCfg *args)
             *args->place = record.place;
         }
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_view_owner);
-    return found && (args->place->width >= CLI_POSITION_MIN_WIDTH) &&
-           (args->place->height >= CLI_POSITION_MIN_HEIGHT) &&
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_view_owner);
+    return found && (args->place->width >= POSITION_MIN_WIDTH) &&
+           (args->place->height >= POSITION_MIN_HEIGHT) &&
            EMBED_CALL(place_fit, CliPlaceCtx, .position_out = args->place, .areas = args->areas, .count = args->count);
 }
 
 void cli_view_place_store(const CliViewThreadCfg *args)
 {
-    char key[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long key_length = 0ULL;
     if (!EMBED_CALL(place_paths, CliPlaceCtx, .root = args->root, .key = key, .path = path, .length = &key_length))
     {
         return;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                  .size_pointer = &size, .owner = g_cli_view_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                  .size_pointer = &size, .owner = g_view_owner);
     const unsigned long long max = ((bytes != NULL) ? size : 0ULL) + sizeof(CliPlaceRecord) + key_length;
-    unsigned char *const written = g_platform_guard->temporary_buf_alloc(max, g_cli_view_owner);
+    unsigned char *const written = g_platform_guard->temporary_buf_alloc(max, g_view_owner);
     if (written != NULL)
     {
         // a key's bytes are below what a record's length counts
@@ -213,7 +213,7 @@ void cli_view_place_store(const CliViewThreadCfg *args)
         }
         (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                          .bytes = written, .size = used);
-        g_platform_guard->buf_release(written, g_cli_view_owner);
+        g_platform_guard->buf_release(written, g_view_owner);
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_view_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_view_owner);
 }

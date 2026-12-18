@@ -19,22 +19,22 @@ typedef struct CliDebugStartCfg CliDebugStartCfg;
 typedef struct
 {
     char type[16];
-    char id[CLI_PATH_MAX_LEN];
-    char language[CLI_NAME_MAX_LEN];
+    char id[PATH_MAX_LEN];
+    char language[NAME_MAX_LEN];
     int recording;
     CliProgram made;
     int has_created;
     unsigned int spec;
-    char tool[CLI_NAME_MAX_LEN];
-    char tool_id[CLI_NAME_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char tool[NAME_MAX_LEN];
+    char tool_id[NAME_MAX_LEN];
+    char program[PATH_MAX_LEN];
     const char *request;
     unsigned int arguments;
-    char name[CLI_PATH_MAX_LEN];
+    char name[PATH_MAX_LEN];
     int has_parent;
     unsigned long long parent;
     int listening;
-    char host[CLI_NAME_MAX_LEN];
+    char host[NAME_MAX_LEN];
     unsigned int port;
     int ends_program;
     int has_pid;
@@ -49,7 +49,7 @@ struct CliDebugStartCfg
 {
     CliDebugSession *place;
     const char *root;
-    const CliJson *json;
+    const Json *json;
     unsigned int start;
     unsigned int options;
     CliDebugPlan *plan;

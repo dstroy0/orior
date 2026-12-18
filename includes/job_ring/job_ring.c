@@ -9,7 +9,7 @@
 static _Thread_local char t_mark;
 
 // whether this thread holds the claim of `ring`
-static int job_ring_claimed(const CliJobRing *ring)
+static int job_ring_claimed(const JobRing *ring)
 {
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &ring->claim) ==
            (embed_atomic_word_value)(embed_word)&t_mark;
@@ -17,7 +17,7 @@ static int job_ring_claimed(const CliJobRing *ring)
 
 // The next job popped in the order of its ticket, run to its end and its place released, by the thread that holds the
 // claim. 1, or 0 where no job waits
-static int job_ring_one(CliJobRing *ring)
+static int job_ring_one(JobRing *ring)
 {
     embed_word stamp = 0u;
     if (!ticket_order_pushed(&ring->jobs, ring->taken, &stamp))
@@ -32,35 +32,35 @@ static int job_ring_one(CliJobRing *ring)
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &ring->turnstiles, address, &ring->jobs,
                      stamp, &popped, &found);
     // Explicit cast reads the job of the place as the job that its caller pushed
-    CliRingJob *const job = (CliRingJob *)popped;
+    RingJob *const job = (RingJob *)popped;
     if (job != NULL)
     {
         job->run(job->context);
     }
     (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &ring->turnstiles, &ring->jobs,
                      stamp, &found);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &ring->wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &ring->wake);
     return 1;
 }
 
-void cli_job_ring_run(CliJobRing *ring, void (*run)(void *context), void *context)
+void job_ring_run(JobRing *ring, void (*run)(void *context), void *context)
 {
     if (job_ring_claimed(ring))
     {
         run(context);
         return;
     }
-    CliRingJob job = {run, context};
+    RingJob job = {run, context};
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&ring->ticket, 1u);
     // the place of the ticket a lap back comes free first, which keeps every live ticket within one lap of the ring
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &ring->wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &ring->wake);
         if (ticket_order_room(&ring->jobs, ticket))
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &ring->wake, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &ring->wake, .seen = seen);
     }
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the job as the place that the passes enter at
@@ -73,7 +73,7 @@ void cli_job_ring_run(CliJobRing *ring, void (*run)(void *context), void *contex
     // The caller claims the ring and runs the jobs, or sleeps until a release or a give of the claim moves the wake
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &ring->wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &ring->wake);
         if (ticket_order_done(&ring->jobs, ticket))
         {
             return;
@@ -87,9 +87,9 @@ void cli_job_ring_run(CliJobRing *ring, void (*run)(void *context), void *contex
                 // each pass runs one job of the ring, and the claim holds until no job waits
             }
             EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &ring->claim, .value = 0u);
-            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &ring->wake);
+            EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &ring->wake);
             continue;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &ring->wake, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &ring->wake, .seen = seen);
     }
 }

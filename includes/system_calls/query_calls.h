@@ -18,9 +18,9 @@
 EMBED_BEGIN_DECLS
 
 // the longest path the query names, and the longest line it prints, as the command line's (bounds.h)
-#define QUERY_PATH_MAX_LEN CLI_PATH_MAX_LEN
+#define QUERY_PATH_MAX_LEN PATH_MAX_LEN
 
-#define QUERY_LINE_MAX_LEN CLI_ERR_MSG_MAX_LEN
+#define QUERY_LINE_MAX_LEN ERR_MSG_MAX_LEN
 
 // A program by what it is for
 typedef enum
@@ -68,7 +68,7 @@ typedef struct
 // what a line printed goes to: `length` bytes of `text`, one line without its end
 typedef struct
 {
-    void (*print)(const CliEachLineSizeCfg *args);
+    void (*print)(const EachLineSizeCfg *args);
     void *context;
 } QuerySink;
 
@@ -92,7 +92,7 @@ typedef enum
 // whoever answers for a file: whether the file at `path` stays as the run leaves it, its difference displayed
 typedef struct
 {
-    QueryAnswer (*prompt)(const CliEachPathCfg *args);
+    QueryAnswer (*prompt)(const EachPathCfg *args);
     void *context;
 } QueryPrompter;
 
@@ -461,7 +461,7 @@ struct QueryNameValueCtx
 struct QueryFolderEachCtx
 {
     const char *folder;
-    void (*each)(const CliEachNameIsFolderCfg *args);
+    void (*each)(const EachNameIsFolderCfg *args);
     void *context_bytess;
 };
 

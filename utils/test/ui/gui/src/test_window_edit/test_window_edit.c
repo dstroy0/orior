@@ -22,20 +22,20 @@ static const char *root_given(void)
 // the text of the last notice posted
 static char s_notice[512];
 
-static void notice_given(const CliNoticesCfg *args)
+static void notice_given(const NoticesCfg *args)
 {
     VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
 }
 
-#define cli_command_line_root root_given
-#define cli_notice_post notice_given
+#define command_line_root root_given
+#define notice_post notice_given
 #include "ui/gui/src/window_edit.c"
-#undef cli_command_line_root
-#undef cli_notice_post
+#undef command_line_root
+#undef notice_post
 
-static GuiWindow s_window;
+static WindowWindow s_window;
 
 // the file command `name` run with the `count` words `words`: what it answers
 static int file_ran(const char *name, const char *const *words, unsigned int count)
@@ -60,9 +60,9 @@ void test_with_no_tree_a_project_with_no_folder_named_a_template_saved_and_a_tru
 {
     static const char *const s_project[2] = {"c", "made"};
     TEST_ASSERT_FALSE(file_ran("create-project", s_project, 2u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("root.no-folder-open"), s_notice);
     TEST_ASSERT_FALSE(file_ran("retain-template", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("root.no-folder-open"), s_notice);
     TEST_ASSERT_FALSE(file_ran("manage-workspace-trust", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("root.no-folder-open"), s_notice);
 }

@@ -36,18 +36,18 @@ static void written_put(const char *text, unsigned long long size)
     }
 }
 
-static void out_given(const CliCommandLineCtx *args)
+static void out_given(const CommandLineCommandLineCtx *args)
 {
     written_put(args->text, CLI_UNITY_LENGTH(args->text));
 }
 
-static void out_line_given(const CliCommandLineTextSizeCtx *args)
+static void out_line_given(const CommandLineTextSizeCtx *args)
 {
     written_put(args->text, args->size);
 }
 
-static const CliCommandLineNsTable s_test_out = {.out = out_given};
-static const CliCommandLineTextSizeNs s_test_out_line = {.out_line = out_line_given};
+static const CommandLineNsTable s_test_out = {.out = out_given};
+static const CommandLineTextSizeNs s_test_out_line = {.out_line = out_line_given};
 
 static unsigned int s_refused;
 static unsigned int s_taken;
@@ -60,12 +60,12 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-#define cli_command_line_internal s_test_out
-#define cli_command_line_text_size_internal s_test_out_line
+#define command_line_internal s_test_out
+#define command_line_text_size_internal s_test_out_line
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/command_line/command_line_help.c"
-#undef cli_command_line_internal
-#undef cli_command_line_text_size_internal
+#undef command_line_internal
+#undef command_line_text_size_internal
 #undef g_platform_guard
 
 // the max lines and messages a case records
@@ -85,10 +85,10 @@ static WrappedLines s_lines;
 
 static char s_help[1u << 18u];
 
-static CliItem s_items[CLI_ITEMS_MAX];
+static CommandLineItem s_items[ITEMS_MAX];
 
 // a line of a wrapping recorded
-static void line_recorded(const CliEachLineSizeCfg *args)
+static void line_recorded(const EachLineSizeCfg *args)
 {
     WrappedLines *const lines = args->context;
     if ((lines->count < RECORDED_LINES) && (args->size < 256ULL))
@@ -104,9 +104,9 @@ static void help_written(void)
 {
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     VerbaLinea help = {s_help, sizeof(s_help) - 1u, 0ULL};
-    EMBED_CALL(cli_command_line_out_err_msg_shell_internal.help, CliCommandLineOutErrMsgShellCtx, .out = &help);
+    EMBED_CALL(command_line_out_err_msg_shell_internal.help, CommandLineOutErrMsgShellCtx, .out = &help);
     s_help[help.at] = '\0';
 }
 
@@ -128,18 +128,18 @@ void tearDown(void)
 
 void test_a_long_usage_wraps_onto_more_than_one_line(void)
 {
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage,
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage,
                .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     TEST_ASSERT_GREATER_THAN_UINT(1u, s_lines.count);
 }
 
 void test_every_wrapped_line_is_40_characters_at_max(void)
 {
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage,
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage,
                .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     for (unsigned int at = 0u; at < s_lines.count; at += 1u)
     {
-        TEST_ASSERT_LESS_OR_EQUAL_UINT64(40ULL, EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg,
+        TEST_ASSERT_LESS_OR_EQUAL_UINT64(40ULL, EMBED_CALL(text_size_byte.characters, TextSizeByteCfg,
                                                            .text = s_lines.line[at],
                                                            .size = CLI_UNITY_LENGTH(s_lines.line[at])));
     }
@@ -147,14 +147,14 @@ void test_every_wrapped_line_is_40_characters_at_max(void)
 
 void test_every_line_after_the_first_is_indented_two_spaces(void)
 {
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage,
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage,
                .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     for (unsigned int at = 1u; at < s_lines.count; at += 1u)
     {
         TEST_ASSERT_TRUE(
-            cellul.starts(&(CatenaFinitaCfg){.src = s_lines.line[at], .other = "  ", .cap = CLI_POOL_BYTES}));
+            cellul.starts(&(CatenaFinitaCfg){.src = s_lines.line[at], .other = "  ", .cap = POOL_BYTES}));
         TEST_ASSERT_FALSE(
-            cellul.starts(&(CatenaFinitaCfg){.src = s_lines.line[at], .other = "   ", .cap = CLI_POOL_BYTES}));
+            cellul.starts(&(CatenaFinitaCfg){.src = s_lines.line[at], .other = "   ", .cap = POOL_BYTES}));
     }
 }
 
@@ -162,13 +162,13 @@ void test_the_lines_trimmed_and_joined_restore_the_text(void)
 {
     char joined[512];
     VerbaLinea whole = {joined, sizeof(joined), 0ULL};
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = s_usage,
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = s_usage,
                .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     for (unsigned int at = 0u; at < s_lines.count; at += 1u)
     {
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = s_lines.line[at],
+        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = s_lines.line[at],
                    .size = CLI_UNITY_LENGTH(s_lines.line[at]), .from_u64s = &from, .to_u64s = &to);
         mmgr_line_put(&whole, (at > 0u) ? " " : "");
         mmgr_line_put_n(&whole, s_lines.line[at] + from, to - from);
@@ -178,7 +178,7 @@ void test_the_lines_trimmed_and_joined_restore_the_text(void)
 
 void test_a_short_text_is_one_line(void)
 {
-    EMBED_CALL(cli_command_line_text_each_internal.help_wrap, CliCommandLineTextEachCtx, .text = "short",
+    EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = "short",
                .width = 40ULL, .indent = 2ULL, .each = line_recorded, .context = &s_lines);
     TEST_ASSERT_EQUAL_UINT(1u, s_lines.count);
     TEST_ASSERT_EQUAL_STRING("short", s_lines.line[0]);
@@ -189,11 +189,11 @@ void test_every_line_of_the_help_is_within_its_width(void)
     help_written();
     for (const char *line = s_help; *line != '\0';)
     {
-        const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES, .byte = '\n'});
+        const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES, .byte = '\n'});
         // a line end inside the help, at or past the line's start
         const unsigned long long size = (end != NULL) ? (unsigned long long)(end - line) : CLI_UNITY_LENGTH(line);
         TEST_ASSERT_LESS_OR_EQUAL_UINT64(
-            CLI_HELP_WIDTH, EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = line, .size = size));
+            HELP_WIDTH, EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = line, .size = size));
         line += size + ((end != NULL) ? 1u : 0u);
     }
 }
@@ -201,15 +201,15 @@ void test_every_line_of_the_help_is_within_its_width(void)
 void test_the_help_names_every_command_of_every_menu(void)
 {
     help_written();
-    for (unsigned int menu = 0u; menu < cli_menus(); menu += 1u)
+    for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
     {
-        char word[CLI_LABEL_MAX_LEN];
-        EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = menu, .word_out = word);
-        const unsigned int items = EMBED_CALL(cli_commands_menu_capacity.menu_items, CliCommandsMenuCapacityCfg,
-                                              .menu = menu, .items = s_items, .capacity = CLI_ITEMS_MAX);
+        char word[LABEL_MAX_LEN];
+        EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = menu, .word_out = word);
+        const unsigned int items = EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
+                                              .menu = menu, .items = s_items, .capacity = ITEMS_MAX);
         for (unsigned int at = 0u; at < items; at += 1u)
         {
-            char usage[CLI_LABEL_MAX_LEN * 2u + 16u];
+            char usage[LABEL_MAX_LEN * 2u + 16u];
             VerbaLinea line = {usage, sizeof(usage), 0ULL};
             mmgr_line_put(&line, "imp ");
             mmgr_line_put(&line, word);
@@ -227,8 +227,8 @@ static int completions_for(const char *shell)
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     VerbaLinea out = {s_help, sizeof(s_help) - 1u, 0ULL};
-    const int written = EMBED_CALL(cli_command_line_out_err_msg_shell_internal.completions,
-                                   CliCommandLineOutErrMsgShellCtx, .out = &out, .err_msg = &err_msg, .shell = shell);
+    const int written = EMBED_CALL(command_line_out_err_msg_shell_internal.completions,
+                                   CommandLineOutErrMsgShellCtx, .out = &out, .err_msg = &err_msg, .shell = shell);
     s_help[out.at] = '\0';
     if (!written)
     {
@@ -256,7 +256,7 @@ void test_each_shell_gets_its_completion_script_and_another_says_so(void)
 void test_the_keys_of_each_menus_commands_are_written_under_its_title(void)
 {
     help_written();
-    cli_keys();
+    command_line_keys();
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, s_written_at);
     CLI_TEST_ASSERT_CONTAINS("  ", s_written);
 }
@@ -264,19 +264,19 @@ void test_the_keys_of_each_menus_commands_are_written_under_its_title(void)
 void test_the_words_after_a_menu_are_its_commands_and_its_jobs(void)
 {
     help_written();
-    char word[CLI_LABEL_MAX_LEN];
+    char word[LABEL_MAX_LEN];
     unsigned int written_most = 0u;
-    for (unsigned int menu = 0u; menu < cli_menus(); menu += 1u)
+    for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
     {
-        EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = menu, .word_out = word);
+        EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = menu, .word_out = word);
         s_written_at = 0ULL;
-        cli_next_words(&(CliCommandLineNamedCtx){.named = NULL, .menu_word = word});
+        command_line_next_words(&(CommandLineNamedCtx){.named = NULL, .menu_word = word});
         written_most = (s_written_at > written_most) ? (unsigned int)s_written_at : written_most;
     }
     TEST_ASSERT_GREATER_THAN_UINT(0u, written_most);
     // a word that names no menu has none
     s_written_at = 0ULL;
-    cli_next_words(&(CliCommandLineNamedCtx){.named = NULL, .menu_word = "no-such-menu"});
+    command_line_next_words(&(CommandLineNamedCtx){.named = NULL, .menu_word = "no-such-menu"});
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_written_at);
 }
 
@@ -285,12 +285,12 @@ void test_with_no_cell_the_help_and_the_words_write_nothing_of_their_rows(void)
     help_written();
     s_refused = 1u;
     s_taken = 0u;
-    char word[CLI_LABEL_MAX_LEN];
-    EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = 0u, .word_out = word);
-    cli_next_words(&(CliCommandLineNamedCtx){.named = NULL, .menu_word = word});
+    char word[LABEL_MAX_LEN];
+    EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = 0u, .word_out = word);
+    command_line_next_words(&(CommandLineNamedCtx){.named = NULL, .menu_word = word});
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_written_at);
     s_taken = 0u;
     VerbaLinea help = {s_help, sizeof(s_help) - 1u, 0ULL};
-    EMBED_CALL(cli_command_line_out_err_msg_shell_internal.help, CliCommandLineOutErrMsgShellCtx, .out = &help);
+    EMBED_CALL(command_line_out_err_msg_shell_internal.help, CommandLineOutErrMsgShellCtx, .out = &help);
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, help.at);
 }

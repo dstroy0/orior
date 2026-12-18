@@ -9,16 +9,16 @@
 #include "../cli/cli_check.h"
 
 #define POINTER_SIDE 96u
-#define POINTER_GROUND GUI_RGB(0x20u, 0x40u, 0x60u)
-#define POINTER_OTHER_GROUND GUI_RGB(0xe0u, 0xd0u, 0x30u)
+#define POINTER_GROUND FORMATS_RGB(0x20u, 0x40u, 0x60u)
+#define POINTER_OTHER_GROUND FORMATS_RGB(0xe0u, 0xd0u, 0x30u)
 
-static GuiColor s_first[POINTER_SIDE * POINTER_SIDE];
-static GuiColor s_second[POINTER_SIDE * POINTER_SIDE];
-static GuiPointer s_pointer;
-static GuiPalette s_changed;
+static Color s_first[POINTER_SIDE * POINTER_SIDE];
+static Color s_second[POINTER_SIDE * POINTER_SIDE];
+static Pointer s_pointer;
+static Palette s_changed;
 
 // every pixel of `raster` the color `color`
-static void ground_fill(GuiRaster *raster, GuiColor color)
+static void ground_fill(Raster *raster, Color color)
 {
     for (unsigned int at = 0u; at < (raster->width * raster->height); at += 1u)
     {
@@ -27,14 +27,14 @@ static void ground_fill(GuiRaster *raster, GuiColor color)
 }
 
 // the pixel at x, y of `raster`, which the check keeps inside it
-static GuiColor pixel(const GuiRaster *raster, int x, int y)
+static Color pixel(const Raster *raster, int x, int y)
 {
     // the places the check reads lie on the raster
     return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
 }
 
 // how many pixels of `raster` are not the ground
-static unsigned int drawn_count(const GuiRaster *raster)
+static unsigned int drawn_count(const Raster *raster)
 {
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < (raster->width * raster->height); at += 1u)
@@ -45,7 +45,7 @@ static unsigned int drawn_count(const GuiRaster *raster)
 }
 
 // the byte at `shift` of `color`
-static unsigned int channel(GuiColor color, unsigned int shift)
+static unsigned int channel(Color color, unsigned int shift)
 {
     return (color >> shift) & 0xffu;
 }
@@ -55,22 +55,22 @@ static unsigned int channel(GuiColor color, unsigned int shift)
 static int sprites_whole(void)
 {
     int whole = 1;
-    for (unsigned int shape = 0u; shape < GUI_POINTER_SHAPES; shape += 1u)
+    for (unsigned int shape = 0u; shape < POINTER_SHAPES; shape += 1u)
     {
-        const GuiPointerSprite *const sprite = EMBED_CALL(gui_pointer_shape.sprite, GuiPointerShapeCfg, .shape = shape);
-        whole &= (sprite->figures >= 1u) && (sprite->figures <= GUI_POINTER_FIGURES) && (sprite->hot_x >= 0.0) &&
+        const PointerSprite *const sprite = EMBED_CALL(pointer_shapes.sprite, PointerShapeCfg, .shape = shape);
+        whole &= (sprite->figures >= 1u) && (sprite->figures <= POINTER_FIGURES) && (sprite->hot_x >= 0.0) &&
                  (sprite->hot_y >= 0.0) && (sprite->hot_x < sprite->width) && (sprite->hot_y < sprite->height) &&
-                 (sprite->width <= (double)GUI_POINTER_SIDE_MAX) && (sprite->height <= (double)GUI_POINTER_SIDE_MAX);
+                 (sprite->width <= (double)POINTER_SIDE_MAX) && (sprite->height <= (double)POINTER_SIDE_MAX);
         for (unsigned int at = 0u; at < sprite->figures; at += 1u)
         {
-            const GuiPointerFigure *const figure = &sprite->figure[at];
-            whole &= ((figure->points == 1u) || (figure->points >= 3u)) && (figure->points <= GUI_POINTER_POINTS) &&
+            const PointerFigure *const figure = &sprite->figure[at];
+            whole &= ((figure->points == 1u) || (figure->points >= 3u)) && (figure->points <= POINTER_POINTS) &&
                      (figure->corner > 0.0);
             for (unsigned int point = 0u; point < figure->points; point += 1u)
             {
                 whole &= (figure->point[point][0] >= 0.0) && (figure->point[point][1] >= 0.0) &&
-                         (figure->point[point][0] <= (double)GUI_POINTER_SIDE_MAX) &&
-                         (figure->point[point][1] <= (double)GUI_POINTER_SIDE_MAX);
+                         (figure->point[point][0] <= (double)POINTER_SIDE_MAX) &&
+                         (figure->point[point][1] <= (double)POINTER_SIDE_MAX);
             }
         }
     }
@@ -81,42 +81,42 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiRaster first = {POINTER_SIDE, POINTER_SIDE, s_first, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
-    GuiRaster second = {POINTER_SIDE, POINTER_SIDE, s_second, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    (void)pool_made(POOL_BYTES);
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    Raster first = {POINTER_SIDE, POINTER_SIDE, s_first, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    Raster second = {POINTER_SIDE, POINTER_SIDE, s_second, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     ground_fill(&first, POINTER_GROUND);
     ground_fill(&second, POINTER_GROUND);
 
     cli_check(sprites_whole(), "every sprite's figures are whole and lie inside the largest side");
-    cli_check((EMBED_CALL(gui_pointer_read.scale, GuiPointerReadCfg, .scale = 100) == 100) &&
-                  (EMBED_CALL(gui_pointer_read.scale, GuiPointerReadCfg, .scale = 50) == GUI_POINTER_SCALE_LEAST) &&
-                  (EMBED_CALL(gui_pointer_read.scale, GuiPointerReadCfg, .scale = 150) == 150) &&
-                  (EMBED_CALL(gui_pointer_read.scale, GuiPointerReadCfg, .scale = 500) == GUI_POINTER_SCALE_MOST),
+    cli_check((EMBED_CALL(window_pointer_read.scale, PointerReadCfg, .scale = 100) == 100) &&
+                  (EMBED_CALL(window_pointer_read.scale, PointerReadCfg, .scale = 50) == POINTER_SCALE_LEAST) &&
+                  (EMBED_CALL(window_pointer_read.scale, PointerReadCfg, .scale = 150) == 150) &&
+                  (EMBED_CALL(window_pointer_read.scale, PointerReadCfg, .scale = 500) == POINTER_SCALE_MOST),
               "a sprite is baked at the window's scale, clamped to the least and the most");
 
-    EMBED_CALL(gui_pointer.init, GuiPointerCfg, .pointer = &s_pointer);
-    const GuiRect off = EMBED_CALL(gui_pointer_read.rect, GuiPointerReadCfg, .pointer_read = &s_pointer, .scale = 100);
+    EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &s_pointer);
+    const Rect off = EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = &s_pointer, .scale = 100);
     cli_check(!s_pointer.shown && (off.width == 0) &&
-                  EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg,
-                             .rect = EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer,
+                  EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
+                             .rect = EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer,
                                                 .raster = &first, .palette = palette, .scale = 100)) &&
                   (drawn_count(&first) == 0u),
               "a pointer made is off the window and draws nothing");
-    cli_check(EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 10, .y = 10,
-                         .shape = GUI_POINTER_ARROW, .shown = 1) &&
-                  !EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 10,
-                              .y = 10, .shape = GUI_POINTER_ARROW, .shown = 1),
+    cli_check(EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 10, .y = 10,
+                         .shape = POINTER_ARROW, .shown = 1) &&
+                  !EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 10,
+                              .y = 10, .shape = POINTER_ARROW, .shown = 1),
               "a pointer put somewhere new changes, and put there again does not");
-    const GuiRect arrow =
-        EMBED_CALL(gui_pointer_read.rect, GuiPointerReadCfg, .pointer_read = &s_pointer, .scale = 100);
+    const Rect arrow =
+        EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = &s_pointer, .scale = 100);
     cli_check((arrow.x == 5) && (arrow.y == 5) && (arrow.width == 26) && (arrow.height == 28),
               "the arrow's rectangle puts its tip on the hot point and holds its margin");
-    const GuiRect drawn = EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer,
+    const Rect drawn = EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer,
                                      .raster = &first, .palette = palette, .scale = 100);
-    const GuiColor tip = pixel(&first, 10, 10);
-    const GuiColor body = pixel(&first, 14, 15);
-    const GuiColor shadow = pixel(&first, 16, 30);
+    const Color tip = pixel(&first, 10, 10);
+    const Color body = pixel(&first, 14, 15);
+    const Color shadow = pixel(&first, 16, 30);
     cli_check((drawn.x == arrow.x) && (drawn.width == arrow.width) && (tip != POINTER_GROUND) &&
                   (body != POINTER_GROUND) && (channel(body, 0u) > channel(POINTER_GROUND, 0u)),
               "the arrow's tip is drawn and its body is tinted toward the glass's violet");
@@ -125,34 +125,34 @@ int program_main(int word_count, char **words)
                   (channel(shadow, 0u) <= channel(POINTER_GROUND, 0u)) && (pixel(&first, 40, 40) == POINTER_GROUND),
               "the shadow below the arrow's foot darkens the ground, and past the sprite is the ground");
     ground_fill(&first, POINTER_GROUND);
-    const GuiColor *const picture = EMBED_CALL(gui_pointer_raster.picture, GuiPointerRasterCfg, .pointer = &s_pointer,
+    const Color *const picture = EMBED_CALL(pointer_raster.picture, PointerRasterCfg, .pointer = &s_pointer,
                                                .palette = palette, .scale = 100);
     // the picture's tip, 5 rows and 5 columns into the arrow's rectangle, and its last pixel, a corner past the shadow
-    cli_check((picture != NULL) && (picture == s_pointer.sheet.pixels[GUI_POINTER_ARROW]) &&
+    cli_check((picture != NULL) && (picture == s_pointer.sheet.pixels[POINTER_ARROW]) &&
                   (channel(picture[(5u * 26u) + 5u], 24u) != 0u) && (picture[(26u * 28u) - 1u] == 0u),
               "the picture is the sheet's arrow: its tip covers, and its far corner is clear");
     ground_fill(&second, POINTER_OTHER_GROUND);
-    (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &second,
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &second,
                      .palette = palette, .scale = 100);
     cli_check(pixel(&second, 14, 15) != body,
               "the ground shows through the glass's body: on another ground it differs");
     ground_fill(&second, POINTER_GROUND);
 
-    (void)EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
-                     .shape = GUI_POINTER_MOVE, .shown = 1);
-    first.clip = (GuiRect){40, 40, 20, 20};
-    (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &first,
+    (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
+                     .shape = POINTER_MOVE, .shown = 1);
+    first.clip = (Rect){40, 40, 20, 20};
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
                      .palette = palette, .scale = 100);
-    first.clip = (GuiRect){0, 0, 0, 0};
+    first.clip = (Rect){0, 0, 0, 0};
     cli_check((pixel(&first, 33, 40) == POINTER_GROUND) && (pixel(&first, 44, 40) != POINTER_GROUND),
               "a clip stops the writes outside it");
     ground_fill(&first, POINTER_GROUND);
 
-    for (unsigned int shape = 0u; shape < GUI_POINTER_SHAPES; shape += 1u)
+    for (unsigned int shape = 0u; shape < POINTER_SHAPES; shape += 1u)
     {
-        (void)EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 30, .y = 30,
+        (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 30, .y = 30,
                          .shape = shape, .shown = 1);
-        (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &first,
+        (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
                          .palette = palette, .scale = 200);
         const unsigned int count = drawn_count(&first);
         ground_fill(&first, POINTER_GROUND);
@@ -163,57 +163,57 @@ int program_main(int word_count, char **words)
     }
     cli_check(1, "every shape draws at twice the scale");
     // the compass at rest and with its north lit: the north arrow shows only when lit, the orb both times
-    (void)EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
-                     .shape = GUI_POINTER_MOVE, .shown = 1);
-    (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &first,
+    (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
+                     .shape = POINTER_MOVE, .shown = 1);
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
                      .palette = palette, .scale = 100);
-    const GuiColor rest_arrow = pixel(&first, 40, 32);
-    const GuiColor rest_orb = pixel(&first, 40, 40);
+    const Color rest_arrow = pixel(&first, 40, 32);
+    const Color rest_orb = pixel(&first, 40, 40);
     ground_fill(&first, POINTER_GROUND);
-    (void)EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
-                     .shape = GUI_POINTER_GLIDE_N, .shown = 1);
-    (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &first,
+    (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 40, .y = 40,
+                     .shape = POINTER_GLIDE_N, .shown = 1);
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
                      .palette = palette, .scale = 100);
-    const GuiColor lit_arrow = pixel(&first, 40, 32);
-    const GuiColor lit_orb = pixel(&first, 40, 40);
+    const Color lit_arrow = pixel(&first, 40, 32);
+    const Color lit_orb = pixel(&first, 40, 40);
     ground_fill(&first, POINTER_GROUND);
     cli_check((rest_arrow == POINTER_GROUND) && (lit_arrow != POINTER_GROUND) && (rest_orb != POINTER_GROUND) &&
                   (lit_orb == rest_orb),
               "the compass at rest draws its orb alone, and gliding north draws the orb and the north arrow alone");
-    (void)EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 30, .y = 30,
-                     .shape = GUI_POINTER_SHAPES + 4u, .shown = 0);
-    cli_check((s_pointer.shape == GUI_POINTER_ARROW) && !s_pointer.shown,
+    (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 30, .y = 30,
+                     .shape = POINTER_SHAPES + 4u, .shown = 0);
+    cli_check((s_pointer.shape == POINTER_ARROW) && !s_pointer.shown,
               "a shape not known is the arrow, and a pointer put off the window is off it");
 
     // the arrow's hot pixel in the sheet marked: a draw that bakes again writes the glass there, a draw that does not
     // shows the mark
-    const GuiColor mark = GUI_RGB(0x12u, 0x34u, 0x56u);
+    const Color mark = FORMATS_RGB(0x12u, 0x34u, 0x56u);
     const unsigned int hot = (5u * 26u) + 5u;
-    (void)EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = &s_pointer, .x = 10, .y = 10,
-                     .shape = GUI_POINTER_ARROW, .shown = 1);
-    (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &first,
+    (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &s_pointer, .x = 10, .y = 10,
+                     .shape = POINTER_ARROW, .shown = 1);
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
                      .palette = palette, .scale = 100);
     ground_fill(&first, POINTER_GROUND);
     const unsigned int bakes = s_pointer.sheet.bakes;
-    s_pointer.sheet.pixels[GUI_POINTER_ARROW][hot] = mark;
-    (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &first,
+    s_pointer.sheet.pixels[POINTER_ARROW][hot] = mark;
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
                      .palette = palette, .scale = 100);
-    const GuiColor retained = pixel(&first, 10, 10);
+    const Color retained = pixel(&first, 10, 10);
     ground_fill(&first, POINTER_GROUND);
     cli_check((retained == mark) && (s_pointer.sheet.bakes == bakes),
               "a draw at the same scale in the same colors bakes nothing, the sheet's picture put down");
     s_changed = *palette;
-    s_changed.pointer_line = GUI_RGB(0xc0u, 0x10u, 0x20u);
-    (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &first,
+    s_changed.pointer_line = FORMATS_RGB(0xc0u, 0x10u, 0x20u);
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
                      .palette = &s_changed, .scale = 100);
-    const GuiColor baked = pixel(&first, 10, 10);
+    const Color baked = pixel(&first, 10, 10);
     ground_fill(&first, POINTER_GROUND);
     cli_check((baked != mark) && (channel(baked, 16u) > channel(baked, 0u)) && (s_pointer.sheet.bakes == bakes + 1u),
               "a pointer color changed bakes the sheet again in the new color, and the bakes count it");
-    s_pointer.sheet.pixels[GUI_POINTER_ARROW][hot] = mark;
-    (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &first,
+    s_pointer.sheet.pixels[POINTER_ARROW][hot] = mark;
+    (void)EMBED_CALL(pointer_raster.draw, PointerRasterCfg, .pointer = &s_pointer, .raster = &first,
                      .palette = &s_changed, .scale = 200);
-    const GuiColor scaled = pixel(&first, 10, 10);
+    const Color scaled = pixel(&first, 10, 10);
     ground_fill(&first, POINTER_GROUND);
     cli_check((scaled != mark) && (s_pointer.sheet.scale == 200),
               "a scale changed bakes the sheet again at the new scale");

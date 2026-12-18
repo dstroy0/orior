@@ -88,7 +88,7 @@ static unsigned int game_of(const char *text)
     }
     EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = s_cell, .game = &s_game);
     return EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length_of(text), .game = &s_game,
-                      .owner = g_cli_view_owner, .line_out = &line);
+                      .owner = g_view_owner, .line_out = &line);
 }
 
 // the map text `text` read into `map` and finished: the answer
@@ -96,9 +96,9 @@ static unsigned int map_of(Reddo2dMap *map, const char *text)
 {
     unsigned int line = 0u;
     const unsigned int read = EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = text, .length = length_of(text),
-                                         .map = map, .owner = g_cli_view_owner, .line_out = &line);
+                                         .map = map, .owner = g_view_owner, .line_out = &line);
     return (read == REDDO2D_READ) ? EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = map,
-                                               .owner = g_cli_view_owner, .line_out = &line)
+                                               .owner = g_view_owner, .line_out = &line)
                                   : read;
 }
 
@@ -164,10 +164,10 @@ static void refusals_checked(void)
     cli_check((map_of(&s_other, s_unknown_text) == REDDO2D_READ) &&
                   (begun(&s_other, &s_two, &line) == REDDO2D_NAME_UNKNOWN) && (line == 3u),
               "a map with an object of an unknown type does not begin, at the line of the object");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
     cli_check((map_of(&s_other, s_wide_text) == REDDO2D_READ) && (begun(&s_one, &s_other, &line) == REDDO2D_RANGE),
               "a map past 32767 pixels across does not begin");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_other, .owner = g_view_owner);
     cli_check(game_of("game g\nobject hero\ntile.hero self.x.set(px 1)\n") == REDDO2D_UNKNOWN,
               "a tile event with no flag is unknown");
     cli_check(game_of("game g\nobject hero\ntile.dragon.spike self.x.set(px 1)\n") == REDDO2D_NAME_UNKNOWN,
@@ -179,15 +179,15 @@ static void refusals_checked(void)
     cli_check(game_of("game g\nobject hero\nstep.hero layer.ground.hspeed.below(1) self.x.set(px 1)\n") ==
                   REDDO2D_UNKNOWN,
               "a layer is no condition");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_two, .owner = g_cli_view_owner);
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_one, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_two, .owner = g_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_one, .owner = g_view_owner);
 }
 
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     rooms_checked();
     refusals_checked();
     return cli_on_check();

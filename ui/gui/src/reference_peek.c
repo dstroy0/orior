@@ -10,17 +10,17 @@
 
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/messages/messages.h"
 
 // The peek as last positioned: its box, empty for none, the close control, the preview, and each row of the list. Then
 // how many rows of the list it drew
 typedef struct
 {
-    GuiRect box;
-    GuiRect close;
-    GuiRect preview;
-    GuiRect list[GUI_REFERENCE_PEEK_ROWS];
+    Rect box;
+    Rect close;
+    Rect preview;
+    Rect list[GUI_REFERENCE_PEEK_ROWS];
     unsigned int listed;
 } ReferencePeekPlaces;
 
@@ -34,14 +34,14 @@ typedef struct
 {
     int open;
     unsigned int from;
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     unsigned long long line;
-    char root[CLI_PATH_MAX_LEN];
-    char name[CLI_NAME_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char name[NAME_MAX_LEN];
     unsigned int chosen;
     unsigned int top;
-    char path[CLI_PATH_MAX_LEN];
-    CliPosition position;
+    char path[PATH_MAX_LEN];
+    Position position;
     unsigned long long match_at;
     unsigned long long match_length;
     CliReferencesPreview preview;
@@ -53,7 +53,7 @@ typedef struct
 {
     const GuiReferencePeekCfg *peek;
     int pixels;
-    GuiRect rect;
+    Rect rect;
     unsigned int at;
     int by;
     const char *text;
@@ -63,14 +63,14 @@ typedef struct
     int y;
     unsigned int face;
     unsigned int size;
-    GuiColor color;
-    GuiRect clip;
+    Color color;
+    Rect clip;
 } ReferencePeekCtx;
 
 // `pixels` of the page at the peek's scale
 EMBED_INLINE int peek_scaled(const ReferencePeekCtx *args)
 {
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels, .scale = args->peek->scale);
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels, .scale = args->peek->scale);
 }
 
 // `length` bytes of `text` drawn from `x_f32` on the baseline `y`, in `face` at `size` and `color` inside `clip`. The x
@@ -78,7 +78,7 @@ EMBED_INLINE int peek_scaled(const ReferencePeekCtx *args)
 EMBED_INLINE float peek_text(const ReferencePeekCtx *args)
 {
     const GuiReferencePeekCfg *const peek = args->peek;
-    return EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = peek->raster,
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = peek->raster,
                       .glyphs = peek->glyphs, .face = args->face, .size = args->size, .x_f32 = args->x_f32,
                       .y = args->y, .text = args->text, .length = args->length, .color = args->color,
                       .clip = args->clip);
@@ -103,7 +103,7 @@ EMBED_INLINE int peek_result_row(unsigned int at, CliReferenceRow *row)
 EMBED_INLINE void peek_chosen(const CliReferenceRow *row)
 {
     peek_copied(s_peek.path, sizeof(s_peek.path), row->path);
-    s_peek.position = (CliPosition){row->line, row->col};
+    s_peek.position = (Position){row->line, row->col};
     s_peek.match_at = row->match_at;
     s_peek.match_length = row->match_length;
     // a line of a file is far inside what an unsigned int counts
@@ -193,7 +193,7 @@ int gui_reference_peek_open(const GuiReferencePeekCfg *args)
         }
         first = (first == rows) ? at : first;
         if ((args->path != NULL) && (row.line == args->line) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = row.path, .other = args->path, .cap = CLI_PATH_MAX_LEN}))
+            cellul.eq(&(CatenaFinitaCfg){.src = row.path, .other = args->path, .cap = PATH_MAX_LEN}))
         {
             first = at;
             break;
@@ -232,11 +232,11 @@ EMBED_INLINE void peek_title(VerbaLinea *out, const char **folder_out, unsigned 
     {
         static const char *const s_names[1] = {"name"};
         const char *const values[1] = {s_peek.name};
-        cli_message_put(&(CliMessageCfg){
+        command_line_message_put(&(MessageCfg){
             .id = "reference-peek.callers-of", .out = out, .names = s_names, .values = values, .count = 1u});
         return;
     }
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_peek.path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_peek.path, .cap = PATH_MAX_LEN});
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = s_peek.path, .cap = length, .byte = '/'});
     // a slash that chr_last finds lies inside the path
     const unsigned long long name_at = (slash != NULL) ? ((unsigned long long)(slash - s_peek.path) + 1ULL) : 0ULL;
@@ -264,11 +264,12 @@ EMBED_INLINE void peek_count(VerbaLinea *out)
         }
     }
     static const char *const s_numbers[1] = {"count"};
-    cli_message_put(&(CliMessageCfg){.id = (count == 1ULL) ? "reference-peek.reference" : "reference-peek.references",
-                                     .out = out,
-                                     .number_names = s_numbers,
-                                     .numbers = &count,
-                                     .number_count = 1u});
+    command_line_message_put(
+        &(MessageCfg){.id = (count == 1ULL) ? "reference-peek.reference" : "reference-peek.references",
+                      .out = out,
+                      .number_names = s_numbers,
+                      .numbers = &count,
+                      .number_count = 1u});
 }
 
 // The head drawn in `rect`: the title and the folder from the left, and the close control and the count from the
@@ -276,62 +277,62 @@ EMBED_INLINE void peek_count(VerbaLinea *out)
 EMBED_INLINE void peek_head_draw(const ReferencePeekCtx *args)
 {
     const GuiReferencePeekCfg *const peek = args->peek;
-    const GuiPalette *const palette = peek->palette;
-    const GuiRect head = args->rect;
+    const Palette *const palette = peek->palette;
+    const Rect head = args->rect;
     const int pad = EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek, .pixels = GUI_REFERENCE_PEEK_PAD);
     const int control = EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek, .pixels = GUI_REFERENCE_PEEK_CONTROL);
     // the text size is a few page pixels at the scale, far inside what an unsigned int represents
     const unsigned int size = (unsigned int)EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek,
                                                        .pixels = (int)GUI_REFERENCE_PEEK_TEXT_SIZE);
-    const int baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = peek->glyphs,
-                                    .face = GUI_FACE_HEAD, .size = size, .top = head.y, .pixel_height = head.height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = peek->glyphs,
+                                    .face = FACE_HEAD, .size = size, .top = head.y, .pixel_height = head.height);
     s_places.close =
-        (GuiRect){head.x + head.width - pad - control, head.y + ((head.height - control) / 2), control, control};
+        (Rect){head.x + head.width - pad - control, head.y + ((head.height - control) / 2), control, control};
     if (peek->icons != NULL)
     {
         // the icon's side is a few page pixels at the scale, far inside what an unsigned int and an int represent
         const unsigned int side =
             (unsigned int)EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek, .pixels = GUI_REFERENCE_PEEK_ICON);
-        const GuiMask *const mask_bits =
-            EMBED_CALL(gui_icons.icon, GuiIconsCfg, .icons = peek->icons, .name = "close", .size = side,
-                       .stroke = GUI_ICON_STROKE * (float)side / GUI_ICON_UNITS);
+        const RasterMask *const mask_bits =
+            EMBED_CALL(window_icons.icon, IconsCfg, .icons = peek->icons, .name = "close", .size = side,
+                       .stroke = ICON_STROKE * (float)side / ICON_UNITS);
         if (mask_bits != NULL)
         {
-            EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = peek->raster,
+            EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = peek->raster,
                        .mask_bits = mask_bits, .x = s_places.close.x + ((control - (int)side) / 2),
                        .y = s_places.close.y + ((control - (int)side) / 2), .color = palette->text_2,
                        .clip = args->clip);
         }
     }
-    char count_text[CLI_ERR_MSG_MAX_LEN];
+    char count_text[ERR_MSG_MAX_LEN];
     VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
     peek_count(&count);
     (void)mmgr_line_finish(&count);
-    const float count_width = EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = peek->glyphs,
-                                         .face = GUI_FACE_HEAD, .size = size, .text = count_text, .length = count.at);
+    const float count_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = peek->glyphs,
+                                         .face = FACE_HEAD, .size = size, .text = count_text, .length = count.at);
     const float count_x = (float)(s_places.close.x - pad) - count_width;
-    (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = count_x, .y = baseline, .face = GUI_FACE_HEAD,
+    (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = count_x, .y = baseline, .face = FACE_HEAD,
                      .size = size, .text = count_text, .length = count.at, .color = palette->text_2,
                      .clip = args->clip);
-    char title_text[CLI_PATH_MAX_LEN];
+    char title_text[PATH_MAX_LEN];
     VerbaLinea title = {title_text, sizeof(title_text), 0ULL};
     const char *folder = "";
     unsigned long long folder_length = 0ULL;
     peek_title(&title, &folder, &folder_length);
     (void)mmgr_line_finish(&title);
-    const GuiRect title_clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                   .one = (GuiRect){head.x, head.y, (int)count_x - pad - head.x, head.height}, .other = args->clip);
+    const Rect title_clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                   .one = (Rect){head.x, head.y, (int)count_x - pad - head.x, head.height}, .other = args->clip);
     const float title_end = EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = (float)(head.x + pad),
-                                       .y = baseline, .face = GUI_FACE_HEAD_BOLD, .size = size, .text = title_text,
+                                       .y = baseline, .face = FACE_HEAD_BOLD, .size = size, .text = title_text,
                                        .length = title.at, .color = palette->text, .clip = title_clip);
     (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = title_end + peek->cell, .y = baseline,
-                     .face = GUI_FACE_HEAD, .size = size, .text = folder, .length = folder_length,
+                     .face = FACE_HEAD, .size = size, .text = folder, .length = folder_length,
                      .color = palette->text_3, .clip = title_clip);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = peek->raster,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = peek->raster,
                .rect =
-                   EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                              .one = (GuiRect){head.x, head.y + head.height - 1, head.width, 1}, .other = args->clip),
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                              .one = (Rect){head.x, head.y + head.height - 1, head.width, 1}, .other = args->clip),
                .color = palette->widget_line);
 }
 
@@ -340,9 +341,9 @@ EMBED_INLINE void peek_head_draw(const ReferencePeekCtx *args)
 EMBED_INLINE void peek_preview_draw(const ReferencePeekCtx *args)
 {
     const GuiReferencePeekCfg *const peek = args->peek;
-    const GuiPalette *const palette = peek->palette;
-    const GuiRect rect = args->rect;
-    const GuiRect clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = rect, .other = args->clip);
+    const Palette *const palette = peek->palette;
+    const Rect rect = args->rect;
+    const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect, .other = args->clip);
     const int pad = EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek, .pixels = GUI_REFERENCE_PEEK_PAD);
     const int row_height = EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek, .pixels = GUI_REFERENCE_PEEK_ROW);
     const unsigned int size =
@@ -360,18 +361,18 @@ EMBED_INLINE void peek_preview_draw(const ReferencePeekCtx *args)
         const int chosen = line == s_peek.position.line;
         if (chosen)
         {
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = peek->raster,
-                       .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                          .one = (GuiRect){rect.x, row_y, rect.width, row_height}, .other = clip),
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = peek->raster,
+                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                          .one = (Rect){rect.x, row_y, rect.width, row_height}, .other = clip),
                        .color = palette->current);
         }
-        const int baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = peek->glyphs,
-                                        .face = GUI_FACE_CODE, .size = size, .top = row_y, .pixel_height = row_height);
+        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = peek->glyphs,
+                                        .face = FACE_CODE, .size = size, .top = row_y, .pixel_height = row_height);
         char number_text[24];
         VerbaLinea number = {number_text, sizeof(number_text), 0ULL};
         mmgr_line_decimal(&number, line + 1ULL, 1u);
         (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = (float)(rect.x + pad), .y = baseline,
-                         .face = GUI_FACE_CODE, .size = size, .text = number_text, .length = number.at,
+                         .face = FACE_CODE, .size = size, .text = number_text, .length = number.at,
                          .color = palette->number, .clip = clip);
         const char *const text = s_peek.preview.text[at];
         const unsigned long long length = s_peek.preview.length[at];
@@ -379,16 +380,16 @@ EMBED_INLINE void peek_preview_draw(const ReferencePeekCtx *args)
         const int marked = chosen && (s_peek.match_length != 0ULL) && (s_peek.match_at + s_peek.match_length <= length);
         const unsigned long long before = marked ? s_peek.match_at : length;
         float x =
-            EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = text_x, .y = baseline, .face = GUI_FACE_CODE,
+            EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = text_x, .y = baseline, .face = FACE_CODE,
                        .size = size, .text = text, .length = before, .color = palette->editor_text, .clip = clip);
         if (marked)
         {
             x = EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = x, .y = baseline,
-                           .face = GUI_FACE_CODE_BOLD, .size = size, .text = text + before,
+                           .face = FACE_CODE_BOLD, .size = size, .text = text + before,
                            .length = s_peek.match_length, .color = palette->signal, .clip = clip);
             const unsigned long long after = before + s_peek.match_length;
             (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = x, .y = baseline,
-                             .face = GUI_FACE_CODE, .size = size, .text = text + after, .length = length - after,
+                             .face = FACE_CODE, .size = size, .text = text + after, .length = length - after,
                              .color = palette->editor_text, .clip = clip);
         }
     }
@@ -399,9 +400,9 @@ EMBED_INLINE void peek_preview_draw(const ReferencePeekCtx *args)
 EMBED_INLINE void peek_row_draw(const ReferencePeekCtx *args)
 {
     const GuiReferencePeekCfg *const peek = args->peek;
-    const GuiPalette *const palette = peek->palette;
-    const GuiRect rect = args->rect;
-    const GuiRect clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = rect, .other = args->clip);
+    const Palette *const palette = peek->palette;
+    const Rect rect = args->rect;
+    const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect, .other = args->clip);
     const int pad = EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek, .pixels = GUI_REFERENCE_PEEK_PAD);
     const unsigned int size = (unsigned int)EMBED_CALL(peek_scaled, ReferencePeekCtx, .peek = peek,
                                                        .pixels = (int)GUI_REFERENCE_PEEK_TEXT_SIZE);
@@ -409,7 +410,7 @@ EMBED_INLINE void peek_row_draw(const ReferencePeekCtx *args)
     if (s_peek.from == GUI_REFERENCE_PEEK_ONE)
     {
         row = (CliReferenceRow){.type = CLI_REFERENCES_ROW_PLACE, .text = s_peek.path};
-        row.text_length = cellul.len(&(CatenaFinitaCfg){.src = s_peek.path, .cap = CLI_PATH_MAX_LEN});
+        row.text_length = cellul.len(&(CatenaFinitaCfg){.src = s_peek.path, .cap = PATH_MAX_LEN});
     }
     else if (!cli_references_row(&(CliReferencesAtRowCfg){.at = args->at, .row = &row}))
     {
@@ -418,11 +419,11 @@ EMBED_INLINE void peek_row_draw(const ReferencePeekCtx *args)
     const int chosen = (s_peek.from == GUI_REFERENCE_PEEK_ONE) || (args->at == s_peek.chosen);
     if (chosen)
     {
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = peek->raster, .rect = clip,
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = peek->raster, .rect = clip,
                    .color = palette->selection);
     }
-    const unsigned int face = (row.type == CLI_REFERENCES_ROW_FILE) ? GUI_FACE_HEAD : GUI_FACE_CODE;
-    const int baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = peek->glyphs,
+    const unsigned int face = (row.type == CLI_REFERENCES_ROW_FILE) ? FACE_HEAD : FACE_CODE;
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = peek->glyphs,
                                     .face = face, .size = size, .top = rect.y, .pixel_height = rect.height);
     if (row.type == CLI_REFERENCES_ROW_FILE)
     {
@@ -430,36 +431,36 @@ EMBED_INLINE void peek_row_draw(const ReferencePeekCtx *args)
         VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
         mmgr_line_decimal(&count, row.count, 1u);
         const float count_width =
-            EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = peek->glyphs,
-                       .face = GUI_FACE_HEAD, .size = size, .text = count_text, .length = count.at);
+            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = peek->glyphs,
+                       .face = FACE_HEAD, .size = size, .text = count_text, .length = count.at);
         const float count_x = (float)(rect.x + rect.width - pad) - count_width;
         (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = count_x, .y = baseline,
-                         .face = GUI_FACE_HEAD, .size = size, .text = count_text, .length = count.at,
+                         .face = FACE_HEAD, .size = size, .text = count_text, .length = count.at,
                          .color = palette->text_3, .clip = clip);
-        const GuiRect text_clip =
-            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                       .one = (GuiRect){rect.x, rect.y, (int)count_x - pad - rect.x, rect.height}, .other = clip);
+        const Rect text_clip =
+            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                       .one = (Rect){rect.x, rect.y, (int)count_x - pad - rect.x, rect.height}, .other = clip);
         const float name_end = EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = (float)(rect.x + pad),
-                                          .y = baseline, .face = GUI_FACE_HEAD_BOLD, .size = size, .text = row.name,
+                                          .y = baseline, .face = FACE_HEAD_BOLD, .size = size, .text = row.name,
                                           .length = row.name_length, .color = palette->text, .clip = text_clip);
         (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = name_end + peek->cell, .y = baseline,
-                         .face = GUI_FACE_HEAD, .size = size, .text = row.path, .length = row.folder_length,
+                         .face = FACE_HEAD, .size = size, .text = row.path, .length = row.folder_length,
                          .color = palette->text_3, .clip = text_clip);
         return;
     }
     const unsigned long long blanks =
         cellul.span(&(CatenaFinitaCfg){.src = row.text, .cap = row.text_length, .other = " \t"});
     (void)EMBED_CALL(peek_text, ReferencePeekCtx, .peek = peek, .x_f32 = (float)(rect.x + (2 * pad)), .y = baseline,
-                     .face = GUI_FACE_CODE, .size = size, .text = row.text + blanks, .length = row.text_length - blanks,
+                     .face = FACE_CODE, .size = size, .text = row.text + blanks, .length = row.text_length - blanks,
                      .color = chosen ? palette->text : palette->text_2, .clip = clip);
 }
 
 void gui_reference_peek_draw(const GuiReferencePeekCfg *args)
 {
     s_places = (ReferencePeekPlaces){{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {{0, 0, 0, 0}}, 0u};
-    GuiRect anchor;
+    Rect anchor;
     if (!s_peek.open || (args->key == NULL) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = s_peek.key, .other = args->key, .cap = CLI_NAME_MAX_LEN}) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = s_peek.key, .other = args->key, .cap = NAME_MAX_LEN}) ||
         !EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor_read,
                     .place = args->place, .cell = args->cell, .scale = args->scale, .line = s_peek.line, .col = 0ULL,
                     .rect = &anchor))
@@ -479,35 +480,35 @@ void gui_reference_peek_draw(const GuiReferencePeekCfg *args)
         top = anchor.y - pixel_height;
     }
     top = (top < args->bounds.y) ? args->bounds.y : top;
-    const GuiRect box = {anchor.x, top, right - anchor.x, pixel_height};
+    const Rect box = {anchor.x, top, right - anchor.x, pixel_height};
     if ((box.width <= 0) || (box.height <= 0))
     {
         return;
     }
     s_places.box = box;
-    const GuiPalette *const palette = args->palette;
-    EMBED_CALL(gui_panel.box_draw, GuiPanelCfg, .raster = args->raster, .palette = palette, .rect = box,
+    const Palette *const palette = args->palette;
+    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = args->raster, .palette = palette, .rect = box,
                .scale = args->scale);
-    const GuiRect clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = box, .other = args->bounds);
-    EMBED_CALL(peek_head_draw, ReferencePeekCtx, .peek = args, .rect = (GuiRect){box.x, box.y, box.width, head},
+    const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = box, .other = args->bounds);
+    EMBED_CALL(peek_head_draw, ReferencePeekCtx, .peek = args, .rect = (Rect){box.x, box.y, box.width, head},
                .clip = clip);
     // the preview at the left, a line, then the list on the well's ground at the right
     const int preview_width = (box.width * GUI_REFERENCE_PEEK_PREVIEW_THIRDS) / 3;
-    s_places.preview = (GuiRect){box.x, box.y + head, preview_width, box.height - head};
+    s_places.preview = (Rect){box.x, box.y + head, preview_width, box.height - head};
     EMBED_CALL(peek_preview_draw, ReferencePeekCtx, .peek = args, .rect = s_places.preview, .clip = clip);
-    const GuiRect list = {box.x + preview_width + 1, box.y + head, box.width - preview_width - 1, box.height - head};
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){list.x - 1, list.y, 1, list.height}, .other = clip),
+    const Rect list = {box.x + preview_width + 1, box.y + head, box.width - preview_width - 1, box.height - head};
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){list.x - 1, list.y, 1, list.height}, .other = clip),
                .color = palette->widget_line);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = list, .other = clip),
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = list, .other = clip),
                .color = palette->well);
     const unsigned int rows = (s_peek.from == GUI_REFERENCE_PEEK_ONE) ? 1u : cli_references_rows();
     for (unsigned int at = s_peek.top; (at < rows) && (s_places.listed < GUI_REFERENCE_PEEK_ROWS); at += 1u)
     {
         // the rows drawn are below GUI_REFERENCE_PEEK_ROWS, far inside an int
-        const GuiRect rect = {list.x, list.y + ((int)s_places.listed * row_height), list.width, row_height};
+        const Rect rect = {list.x, list.y + ((int)s_places.listed * row_height), list.width, row_height};
         s_places.list[s_places.listed] = rect;
         s_places.listed += 1u;
         EMBED_CALL(peek_row_draw, ReferencePeekCtx, .peek = args, .rect = rect, .at = at, .clip = clip);
@@ -517,23 +518,23 @@ void gui_reference_peek_draw(const GuiReferencePeekCfg *args)
 int gui_reference_peek_hit(const GuiReferencePeekCfg *args)
 {
     if (!s_peek.open ||
-        !EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = s_places.box, .x = args->x, .y = args->y))
+        !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_places.box, .x = args->x, .y = args->y))
     {
         return 0;
     }
     *args->action_out = GUI_REFERENCE_PEEK_BOX;
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = s_places.close, .x = args->x, .y = args->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_places.close, .x = args->x, .y = args->y))
     {
         *args->action_out = GUI_REFERENCE_PEEK_CLOSE;
     }
-    else if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = s_places.preview, .x = args->x,
+    else if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_places.preview, .x = args->x,
                         .y = args->y))
     {
         *args->action_out = GUI_REFERENCE_PEEK_PREVIEW;
     }
     for (unsigned int at = 0u; at < s_places.listed; at += 1u)
     {
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = s_places.list[at], .x = args->x,
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_places.list[at], .x = args->x,
                        .y = args->y))
         {
             *args->action_out = GUI_REFERENCE_PEEK_LIST;
@@ -543,7 +544,7 @@ int gui_reference_peek_hit(const GuiReferencePeekCfg *args)
     return 1;
 }
 
-GuiRect gui_reference_peek_box(const GuiReferencePeekCfg *args)
+Rect gui_reference_peek_box(const GuiReferencePeekCfg *args)
 {
     (void)args;
     return s_places.box;
@@ -552,7 +553,7 @@ GuiRect gui_reference_peek_box(const GuiReferencePeekCfg *args)
 int gui_reference_peek_key(const GuiReferencePeekCfg *args)
 {
     if (!s_peek.open || (args->key == NULL) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = s_peek.key, .other = args->key, .cap = CLI_NAME_MAX_LEN}))
+        !cellul.eq(&(CatenaFinitaCfg){.src = s_peek.key, .other = args->key, .cap = NAME_MAX_LEN}))
     {
         return GUI_REFERENCE_PEEK_NONE;
     }
@@ -606,7 +607,7 @@ int gui_reference_peek_press(const GuiReferencePeekCfg *args)
     // result after the file's row is the chosen one
     (void)cli_references_press(&(CliReferencesAtRowCfg){.at = args->row, .row = &row});
     if ((s_peek.chosen > args->row) || !peek_result_row(s_peek.chosen, &row) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = row.path, .other = s_peek.path, .cap = CLI_PATH_MAX_LEN}) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = row.path, .other = s_peek.path, .cap = PATH_MAX_LEN}) ||
         (row.line != s_peek.position.line))
     {
         s_peek.chosen = args->row;

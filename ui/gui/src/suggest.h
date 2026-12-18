@@ -35,10 +35,10 @@ typedef struct GuiSuggestCfg GuiSuggestCfg;
 // rows' and the detail pane's, where the call drew them last
 typedef struct
 {
-    const CliCompletionPanel *panel;
-    GuiRect rect;
-    GuiRect list;
-    GuiRect detail;
+    const CompletionPanel *panel;
+    Rect rect;
+    Rect list;
+    Rect detail;
 } GuiSuggest;
 
 // a completion that shows nothing
@@ -53,11 +53,11 @@ void gui_suggest_draw(const GuiSuggestRasterCfg *args);
 struct GuiSuggestRasterCfg
 {
     GuiSuggest *suggest;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
-    GuiRect anchor;
-    GuiRect bounds;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
+    Rect anchor;
+    Rect bounds;
     int scale;
 };
 

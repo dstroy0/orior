@@ -6,7 +6,7 @@
 // (marks.c)
 #ifndef CLI_MARKS_H
 #define CLI_MARKS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
 
@@ -22,7 +22,7 @@ typedef struct CliMarksCfg CliMarksCfg;
 // its mark moved one place up: 1, or 0 where it has none or is first.
 //
 // Then the place of `path`'s mark, CLI_MARKS_MAX where it has none. Then the path at the place `at` into `path_out`,
-// sized for CLI_PATH_MAX_LEN: 1, or 0 past the last. Last, how many marks there are. The list saves each change in
+// sized for PATH_MAX_LEN: 1, or 0 past the last. Last, how many marks there are. The list saves each change in
 // orior's folder
 void cli_marks_begin(const CliMarksCfg *args);
 int cli_marks_toggle(const CliMarksCfg *args);
@@ -34,7 +34,7 @@ unsigned int cli_marks_count(void);
 struct CliMarksCfg
 {
     const char *root;
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     const char *path;
     unsigned int at;
     char *path_out;

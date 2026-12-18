@@ -27,10 +27,10 @@
 // the key in orior's folder that holds the authors setting, and the branch row's text where the repository is on no
 // branch. Also the notice under a commit that changed no file under the tree
 #define GIT_LOG_AUTHORS_KEY "git.authors"
-#define GIT_LOG_NO_BRANCH cli_message("git-log.no-branch")
-#define GIT_LOG_NONE cli_message("git-log.no-files-changed")
+#define GIT_LOG_NO_BRANCH command_line_message("git-log.no-branch")
+#define GIT_LOG_NONE command_line_message("git-log.no-files-changed")
 // the bytes the label `name: branch` and the commits' count as text take at max, each with its end
-#define GIT_LOG_LABEL ((2u * CLI_NAME_MAX_LEN) + 3u)
+#define GIT_LOG_LABEL ((2u * NAME_MAX_LEN) + 3u)
 #define GIT_LOG_COUNT 64u
 
 // A file that a commit changed: the place of its path under the tree in the commit's text. Also the place of its name
@@ -66,7 +66,7 @@ typedef struct
 // movable cell of their count, in the graph's order
 typedef struct
 {
-    CliTyped query;
+    Typed query;
     int waits;
     unsigned long long changed_ms;
     int authors;
@@ -92,7 +92,7 @@ typedef struct
 static GitLog s_log;
 
 // The jobs of the commit graph, on a claim and job ring of their own. Only a job reads and writes them
-static CliJobRing s_log_jobs = CLI_JOB_RING_INIT(s_log_jobs);
+static JobRing s_log_jobs = JOB_RING_INIT(s_log_jobs);
 static void (*s_woken)(void);
 static embed_atomic_u32 s_stale;
 
@@ -141,8 +141,8 @@ EMBED_INLINE unsigned long long id_number(const GitLogCtx *args)
 // `seconds` since 1970 written as YYYY-MM-DD on the machine's calendar into `out`, CLI_GIT_LOG_DAY bytes
 EMBED_INLINE void day_write(const GitLogCtx *args)
 {
-    CliCivil civil;
-    EMBED_CALL(cli_clock_civil, CliClockCivilCtx, .seconds = args->seconds, .civil_out = &civil);
+    Civil civil;
+    EMBED_CALL(clock_civil, ClockCivilCtx, .seconds = args->seconds, .civil_out = &civil);
     VerbaLinea line = {args->out, CLI_GIT_LOG_DAY, 0ULL};
     mmgr_line_decimal(&line, civil.year, 4u);
     mmgr_line_ch(&line, '-');
@@ -153,10 +153,10 @@ EMBED_INLINE void day_write(const GitLogCtx *args)
 }
 
 // the chosen repository's folder under the tree at `root`, the tree itself where the chosen one is its own, written
-// into `out`, CLI_PATH_MAX_LEN bytes
+// into `out`, PATH_MAX_LEN bytes
 EMBED_INLINE void root_write(const GitLogCtx *args)
 {
-    char copied[CLI_PATH_MAX_LEN];
+    char copied[PATH_MAX_LEN];
     CliRepository chosen = {0};
     const int listed = (s_log.repositories_cell != NULL) && (s_log.chosen < s_log.repositories);
     if (listed)
@@ -172,10 +172,10 @@ EMBED_INLINE void root_write(const GitLogCtx *args)
                : "";
     if (relative[0] != '\0')
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = relative, .joined = args->out);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = relative, .joined = args->out);
         return;
     }
-    VerbaLinea line = {args->out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->root);
     (void)mmgr_line_finish(&line);
 }
@@ -220,7 +220,7 @@ EMBED_INLINE void rows_index(const GitLogCtx *args)
     GitLog *const log = &s_log;
     const unsigned long long bytes = GIT_LOG_OPENED_AT(log->opens);
     GitLogOpened *const opened =
-        (log->opens != 0u) ? g_platform_guard->temporary_buf_alloc(bytes, g_cli_git_log_owner) : NULL;
+        (log->opens != 0u) ? g_platform_guard->temporary_buf_alloc(bytes, g_git_log_owner) : NULL;
     if (opened != NULL)
     {
         (void)g_platform_guard->movable_buf_read(
@@ -250,7 +250,7 @@ EMBED_INLINE void rows_index(const GitLogCtx *args)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = log->opened, .offset = 0ULL, .src = opened, .bytes = bytes});
-        g_platform_guard->buf_release(opened, g_cli_git_log_owner);
+        g_platform_guard->buf_release(opened, g_git_log_owner);
     }
     log->rows = log->listed ? 1u + log->commits + extra : 0u;
 }
@@ -304,13 +304,13 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
     GitLog *const log = &s_log;
     // the touched list, the repository's path and the error line for this read alone
     CliTouchedList *const touched = g_platform_guard->temporary_buf_alloc(
-        sizeof(CliTouchedList) + CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN, g_cli_git_log_owner);
+        sizeof(CliTouchedList) + PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_git_log_owner);
     if (touched == NULL)
     {
         return;
     }
     char *const root = (char *)(void *)(touched + 1);
-    VerbaLinea err_msg = {root + CLI_PATH_MAX_LEN, CLI_ERR_MSG_MAX_LEN, 0ULL};
+    VerbaLinea err_msg = {root + PATH_MAX_LEN, ERR_MSG_MAX_LEN, 0ULL};
     touched->count = 0u;
     touched->text = (CliGitText){NULL, 0ULL, 0ULL, 0, 0};
     EMBED_CALL(root_write, GitLogCtx, .root = args->root, .out = root);
@@ -319,7 +319,7 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
     {
         touched->count = 0u;
     }
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     CliRepository chosen = {0};
     if (log->chosen < log->repositories)
     {
@@ -330,7 +330,7 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
     }
     (void)EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &log->repositories_text,
                      .at = chosen.path, .dst = folder, .capacity = sizeof(folder));
-    const unsigned long long folder_length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long folder_length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = PATH_MAX_LEN});
     // the record's cell, set out in the temporary tier first: a GitLogFile for each file, then each path under the tree
     // with its end. Also the records' cell grown by one, with the records before read into it
     const unsigned long long files_bytes = GIT_LOG_FILE_AT(touched->count);
@@ -338,28 +338,28 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
         touched->text.used + ((unsigned long long)touched->count * (folder_length + 1ULL));
     const unsigned long long before_bytes = GIT_LOG_OPENED_AT(log->opens);
     GitLogFile *const file =
-        g_platform_guard->temporary_buf_alloc(files_bytes + text_bytes + 1ULL, g_cli_git_log_owner);
+        g_platform_guard->temporary_buf_alloc(files_bytes + text_bytes + 1ULL, g_git_log_owner);
     GitLogOpened *const opened =
-        g_platform_guard->temporary_buf_alloc(before_bytes + sizeof(GitLogOpened), g_cli_git_log_owner);
+        g_platform_guard->temporary_buf_alloc(before_bytes + sizeof(GitLogOpened), g_git_log_owner);
     const CarcerMovableEntry *const records =
-        g_platform_guard->movable_buf_alloc(before_bytes + sizeof(GitLogOpened), g_cli_git_log_owner);
+        g_platform_guard->movable_buf_alloc(before_bytes + sizeof(GitLogOpened), g_git_log_owner);
     const CarcerMovableEntry *const cell =
-        (touched->count != 0u) ? g_platform_guard->movable_buf_alloc(files_bytes + text_bytes, g_cli_git_log_owner)
+        (touched->count != 0u) ? g_platform_guard->movable_buf_alloc(files_bytes + text_bytes, g_git_log_owner)
                                : NULL;
     if ((file == NULL) || (opened == NULL) || (records == NULL) || ((touched->count != 0u) && (cell == NULL)))
     {
         if (cell != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(cell, g_cli_git_log_owner);
+            (void)g_platform_guard->movable_buf_release(cell, g_git_log_owner);
         }
         if (records != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(records, g_cli_git_log_owner);
+            (void)g_platform_guard->movable_buf_release(records, g_git_log_owner);
         }
-        g_platform_guard->buf_release(opened, g_cli_git_log_owner);
-        g_platform_guard->buf_release(file, g_cli_git_log_owner);
+        g_platform_guard->buf_release(opened, g_git_log_owner);
+        g_platform_guard->buf_release(file, g_git_log_owner);
         EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &touched->text);
-        g_platform_guard->buf_release(touched, g_cli_git_log_owner);
+        g_platform_guard->buf_release(touched, g_git_log_owner);
         return;
     }
     char *const text = (char *)(void *)(file + touched->count);
@@ -377,7 +377,7 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
         (void)mmgr_line_finish(&line);
         // the places are below the cell's bytes, which an unsigned int counts
         file[at] = (GitLogFile){(unsigned int)used,
-                                (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+                                (unsigned int)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                          .text = text + used, .at = line.at, .set = "/"),
                                 touched->item[at].state};
         used += line.at + 1ULL;
@@ -391,17 +391,17 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = log->opened, .offset = 0ULL, .dst = opened, .bytes = before_bytes});
-        (void)g_platform_guard->movable_buf_release(log->opened, g_cli_git_log_owner);
+        (void)g_platform_guard->movable_buf_release(log->opened, g_git_log_owner);
     }
     opened[log->opens] = (GitLogOpened){args->id, args->which, 0u, 1, touched->count, cell};
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = records, .offset = 0ULL, .src = opened, .bytes = before_bytes + sizeof(GitLogOpened)});
     log->opened = records;
     log->opens += 1u;
-    g_platform_guard->buf_release(opened, g_cli_git_log_owner);
-    g_platform_guard->buf_release(file, g_cli_git_log_owner);
+    g_platform_guard->buf_release(opened, g_git_log_owner);
+    g_platform_guard->buf_release(file, g_git_log_owner);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &touched->text);
-    g_platform_guard->buf_release(touched, g_cli_git_log_owner);
+    g_platform_guard->buf_release(touched, g_git_log_owner);
 }
 
 // the opened commits found again in the graph by their ids. A query can leave one out, and the graph then does not list
@@ -434,7 +434,7 @@ EMBED_INLINE void listing_released(const GitLogCtx *args)
     GitLog *const log = &s_log;
     if (log->days != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(log->days, g_cli_git_log_owner);
+        (void)g_platform_guard->movable_buf_release(log->days, g_git_log_owner);
     }
     log->days = NULL;
     log->label[0] = '\0';
@@ -450,11 +450,11 @@ EMBED_INLINE void lists_released(const GitLogCtx *args)
     GitLog *const log = &s_log;
     if (log->repositories_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(log->repositories_cell, g_cli_git_log_owner);
+        (void)g_platform_guard->movable_buf_release(log->repositories_cell, g_git_log_owner);
     }
     if (log->graph_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(log->graph_cell, g_cli_git_log_owner);
+        (void)g_platform_guard->movable_buf_release(log->graph_cell, g_git_log_owner);
     }
     log->repositories_cell = NULL;
     log->repositories = 0u;
@@ -475,10 +475,10 @@ EMBED_INLINE int lists_stored(const GitLogCtx *args)
     const unsigned long long drawn_bytes = GIT_LOG_DRAWN_AT(graph->count);
     const unsigned long long strokes_bytes = (unsigned long long)graph->strokes * 4ULL * sizeof(unsigned int);
     log->repositories_cell = (repositories->count != 0u)
-                                 ? g_platform_guard->movable_buf_alloc(repositories_bytes, g_cli_git_log_owner)
+                                 ? g_platform_guard->movable_buf_alloc(repositories_bytes, g_git_log_owner)
                                  : NULL;
     log->graph_cell = (graph->count != 0u)
-                          ? g_platform_guard->movable_buf_alloc(drawn_bytes + strokes_bytes, g_cli_git_log_owner)
+                          ? g_platform_guard->movable_buf_alloc(drawn_bytes + strokes_bytes, g_git_log_owner)
                           : NULL;
     if (((repositories->count != 0u) && (log->repositories_cell == NULL)) ||
         ((graph->count != 0u) && (log->graph_cell == NULL)))
@@ -522,14 +522,14 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     log->repositories_text.located = 1;
     log->graph_text.located = 1;
     CliRepositories *const repositories =
-        g_platform_guard->temporary_buf_alloc(sizeof(CliRepositories), g_cli_git_log_owner);
-    CliGraph *const graph = g_platform_guard->temporary_buf_alloc(sizeof(CliGraph), g_cli_git_log_owner);
-    char *const root = g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN, g_cli_git_log_owner);
+        g_platform_guard->temporary_buf_alloc(sizeof(CliRepositories), g_git_log_owner);
+    CliGraph *const graph = g_platform_guard->temporary_buf_alloc(sizeof(CliGraph), g_git_log_owner);
+    char *const root = g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN, g_git_log_owner);
     if ((repositories == NULL) || (graph == NULL) || (root == NULL))
     {
-        g_platform_guard->buf_release(root, g_cli_git_log_owner);
-        g_platform_guard->buf_release(graph, g_cli_git_log_owner);
-        g_platform_guard->buf_release(repositories, g_cli_git_log_owner);
+        g_platform_guard->buf_release(root, g_git_log_owner);
+        g_platform_guard->buf_release(graph, g_git_log_owner);
+        g_platform_guard->buf_release(repositories, g_git_log_owner);
         return 0;
     }
     repositories->count = 0u;
@@ -539,7 +539,7 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     log->repositories_text = repositories->text;
     log->chosen = (log->chosen < repositories->count) ? log->chosen : 0u;
     // the chosen repository's folder, written out of the repositories read for this listing
-    char relative[CLI_PATH_MAX_LEN];
+    char relative[PATH_MAX_LEN];
     const char *const folder =
         (repositories->count != 0u)
             ? EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &log->repositories_text,
@@ -547,11 +547,11 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
             : "";
     if (folder[0] != '\0')
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = folder, .joined = root);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = folder, .joined = root);
     }
     else
     {
-        VerbaLinea root_line = {root, CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea root_line = {root, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&root_line, args->root);
         (void)mmgr_line_finish(&root_line);
     }
@@ -560,15 +560,15 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     graph->text = log->graph_text;
     // the query copied out of the typed text's cell for git
     char query[CLI_GIT_LOG_QUERY_MAX];
-    (void)EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &log->query, .dst = query, .capacity = sizeof(query));
+    (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &log->query, .dst = query, .capacity = sizeof(query));
     EMBED_CALL(cli_git_root_query.graph, CliGitRootQueryCfg, .root = root, .query = query, .authors = log->authors,
                .found_graph_pointer = graph);
     log->graph_text = graph->text;
-    g_platform_guard->buf_release(root, g_cli_git_log_owner);
+    g_platform_guard->buf_release(root, g_git_log_owner);
     // the listing's texts: the label `name: branch`, the commits' count, and each commit's day, sized to them
     const CliRepository *const chosen = (repositories->count != 0u) ? &repositories->item[log->chosen] : NULL;
-    char name_copied[CLI_NAME_MAX_LEN];
-    char branch_copied[CLI_NAME_MAX_LEN];
+    char name_copied[NAME_MAX_LEN];
+    char branch_copied[NAME_MAX_LEN];
     const char *const name = (chosen != NULL) ? EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
                                                            .text_read = &log->repositories_text, .at = chosen->name,
                                                            .dst = name_copied, .capacity = sizeof(name_copied))
@@ -581,16 +581,16 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     const unsigned int commits = graph->count;
     // the days positioned in the temporary tier, then written into their movable cell whole
     const unsigned long long days_bytes = (unsigned long long)commits * CLI_GIT_LOG_DAY;
-    char *const days = (commits != 0u) ? g_platform_guard->temporary_buf_alloc(days_bytes, g_cli_git_log_owner) : NULL;
-    log->days = (commits != 0u) ? g_platform_guard->movable_buf_alloc(days_bytes, g_cli_git_log_owner) : NULL;
+    char *const days = (commits != 0u) ? g_platform_guard->temporary_buf_alloc(days_bytes, g_git_log_owner) : NULL;
+    log->days = (commits != 0u) ? g_platform_guard->movable_buf_alloc(days_bytes, g_git_log_owner) : NULL;
     const int stored = ((commits == 0u) || ((days != NULL) && (log->days != NULL))) &&
                        EMBED_CALL(lists_stored, GitLogCtx, .text = (const char *)(const void *)repositories,
                                   .out = (char *)(void *)graph);
     if (!stored)
     {
-        g_platform_guard->buf_release(days, g_cli_git_log_owner);
-        g_platform_guard->buf_release(graph, g_cli_git_log_owner);
-        g_platform_guard->buf_release(repositories, g_cli_git_log_owner);
+        g_platform_guard->buf_release(days, g_git_log_owner);
+        g_platform_guard->buf_release(graph, g_git_log_owner);
+        g_platform_guard->buf_release(repositories, g_git_log_owner);
         EMBED_CALL(listing_released, GitLogCtx, .at = 0u);
         return 0;
     }
@@ -605,7 +605,7 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     VerbaLinea count = {log->count, sizeof(log->count), 0ULL};
     const unsigned long long counted = commits;
     const int found = log->query.length != 0ULL;
-    cli_message_put(&(CliMessageCfg){.id = (commits == 1u)
+    command_line_message_put(&(MessageCfg){.id = (commits == 1u)
                                                ? (found ? "git-log.commit-found" : "git-log.commit-displayed")
                                                : (found ? "git-log.commits-found" : "git-log.commits-displayed"),
                                      .out = &count,
@@ -622,10 +622,10 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = log->days, .offset = 0ULL, .src = days, .bytes = days_bytes});
-        g_platform_guard->buf_release(days, g_cli_git_log_owner);
+        g_platform_guard->buf_release(days, g_git_log_owner);
     }
-    g_platform_guard->buf_release(graph, g_cli_git_log_owner);
-    g_platform_guard->buf_release(repositories, g_cli_git_log_owner);
+    g_platform_guard->buf_release(graph, g_git_log_owner);
+    g_platform_guard->buf_release(repositories, g_git_log_owner);
     log->listed = 1;
     EMBED_CALL(opened_found, GitLogCtx, .at = 0u);
     EMBED_CALL(rows_index, GitLogCtx, .at = 0u);
@@ -657,12 +657,12 @@ EMBED_INLINE void list(const GitLogCtx *args)
             .cell = s_log.opened, .offset = GIT_LOG_OPENED_AT(at), .dst = &record, .bytes = sizeof(record)});
         if (record.cell != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(record.cell, g_cli_git_log_owner);
+            (void)g_platform_guard->movable_buf_release(record.cell, g_git_log_owner);
         }
     }
     if (log->opened != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(log->opened, g_cli_git_log_owner);
+        (void)g_platform_guard->movable_buf_release(log->opened, g_git_log_owner);
     }
     log->opened = NULL;
     log->opens = 0u;
@@ -681,7 +681,7 @@ static void cli_git_log_begin_run(const CliGitLogCfg *args)
 {
     s_woken = args->woken;
     char saved_text[16];
-    const char *const saved = cli_state_entry_value(&(CliStateEntryCfg){
+    const char *const saved = state_entry_value(&(StateEntryCfg){
         .entries = args->entries, .key = GIT_LOG_AUTHORS_KEY, .out = saved_text, .capacity = sizeof(saved_text)});
     s_log.authors = (saved != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = saved, .other = "true", .cap = 8ULL});
 }
@@ -701,14 +701,14 @@ static void cli_git_log_begin_job(void *context)
 void cli_git_log_begin(const CliGitLogCfg *args)
 {
     CliGitLogBeginJob job = {args};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_begin_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_begin_job, &job);
 }
 
 static void cli_git_log_type_run(const CliGitLogCfg *args)
 {
     const unsigned long long before = s_log.query.length;
-    EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &s_log.query, .text = args->text, .size = args->size,
-               .max = CLI_GIT_LOG_QUERY_MAX, .owner = g_cli_git_log_owner);
+    EMBED_CALL(text_typed.put, TypedCfg, .typed = &s_log.query, .text = args->text, .size = args->size,
+               .max = CLI_GIT_LOG_QUERY_MAX, .owner = g_git_log_owner);
     if (s_log.query.length != before)
     {
         EMBED_CALL(changed, GitLogCtx, .now_ms = args->now_ms);
@@ -730,14 +730,14 @@ static void cli_git_log_type_job(void *context)
 void cli_git_log_type(const CliGitLogCfg *args)
 {
     CliGitLogTypeJob job = {args};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_type_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_type_job, &job);
 }
 
 static int cli_git_log_key_run(const CliGitLogCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))
     {
-        EMBED_CALL(cli_typed.erase, CliTypedCfg, .typed = &s_log.query, .owner = g_cli_git_log_owner);
+        EMBED_CALL(text_typed.erase, TypedCfg, .typed = &s_log.query, .owner = g_git_log_owner);
         EMBED_CALL(changed, GitLogCtx, .now_ms = args->now_ms);
         return 1;
     }
@@ -766,7 +766,7 @@ static void cli_git_log_key_job(void *context)
 int cli_git_log_key(const CliGitLogCfg *args)
 {
     CliGitLogKeyJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_key_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_key_job, &job);
     return job.out;
 }
 
@@ -795,7 +795,7 @@ static void cli_git_log_option_job(void *context)
 void cli_git_log_option(const CliGitLogCfg *args)
 {
     CliGitLogOptionJob job = {args};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_option_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_option_job, &job);
 }
 
 static void cli_git_log_authors_set_run(const CliGitLogCfg *args)
@@ -803,18 +803,18 @@ static void cli_git_log_authors_set_run(const CliGitLogCfg *args)
     s_log.authors = args->on;
     // the folder that the setting goes into and the error line, for the save alone
     char *const folder =
-        g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN, g_cli_git_log_owner);
+        g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_git_log_owner);
     if (folder != NULL)
     {
-        VerbaLinea err_msg = {folder + CLI_PATH_MAX_LEN, CLI_ERR_MSG_MAX_LEN, 0ULL};
-        if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+        VerbaLinea err_msg = {folder + PATH_MAX_LEN, ERR_MSG_MAX_LEN, 0ULL};
+        if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
         {
-            (void)cli_state_value_save(&(CliStateValueCfg){.folder = folder,
+            (void)state_value_save(&(StateValueCfg){.folder = folder,
                                                            .key = GIT_LOG_AUTHORS_KEY,
                                                            .value = args->on ? "true" : "false",
                                                            .err_msg = &err_msg});
         }
-        g_platform_guard->buf_release(folder, g_cli_git_log_owner);
+        g_platform_guard->buf_release(folder, g_git_log_owner);
     }
     EMBED_CALL(changed, GitLogCtx, .now_ms = args->now_ms - CLI_GIT_LOG_REST_MS);
 }
@@ -834,7 +834,7 @@ static void cli_git_log_authors_set_job(void *context)
 void cli_git_log_authors_set(const CliGitLogCfg *args)
 {
     CliGitLogAuthorsSetJob job = {args};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_authors_set_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_authors_set_job, &job);
 }
 
 static int cli_git_log_authors_run(const CliGitLogCfg *args)
@@ -859,13 +859,13 @@ static void cli_git_log_authors_job(void *context)
 int cli_git_log_authors(const CliGitLogCfg *args)
 {
     CliGitLogAuthorsJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_authors_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_authors_job, &job);
     return job.out;
 }
 
 static unsigned long long cli_git_log_query_run(const CliGitLogCfg *args)
 {
-    return EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &s_log.query, .dst = args->text_out,
+    return EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_log.query, .dst = args->text_out,
                       .capacity = CLI_GIT_LOG_QUERY_MAX);
 }
 
@@ -885,7 +885,7 @@ static void cli_git_log_query_job(void *context)
 unsigned long long cli_git_log_query(const CliGitLogCfg *args)
 {
     CliGitLogQueryJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_query_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_query_job, &job);
     return job.out;
 }
 
@@ -911,7 +911,7 @@ static void cli_git_log_repo_job(void *context)
 const char *cli_git_log_repo(const CliGitLogCfg *args)
 {
     CliGitLogRepoJob job = {args, NULL};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_repo_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_repo_job, &job);
     return job.out;
 }
 
@@ -935,7 +935,7 @@ static void cli_git_log_relist_job(void *context)
 void cli_git_log_relist(const CliGitLogCfg *args)
 {
     CliGitLogRelistJob job = {args};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_relist_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_relist_job, &job);
 }
 
 static int cli_git_log_step_run(const CliGitLogCfg *args)
@@ -969,7 +969,7 @@ static void cli_git_log_step_job(void *context)
 int cli_git_log_step(const CliGitLogCfg *args)
 {
     CliGitLogStepJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_step_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_step_job, &job);
     return job.out;
 }
 
@@ -995,7 +995,7 @@ static void cli_git_log_deadline_ms_job(void *context)
 unsigned long long cli_git_log_deadline_ms(const CliGitLogCfg *args)
 {
     CliGitLogDeadlineMsJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_deadline_ms_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_deadline_ms_job, &job);
     return job.out;
 }
 
@@ -1031,7 +1031,7 @@ static void cli_git_log_rows_job(void *context)
 unsigned int cli_git_log_rows(const CliGitLogCfg *args)
 {
     CliGitLogRowsJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_rows_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_rows_job, &job);
     return job.out;
 }
 
@@ -1061,7 +1061,7 @@ static int cli_git_log_row_run(const CliGitLogCfg *args)
                 ? EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &log->repositories_text,
                              .at = chosen.branch, .dst = row->text_copied, .capacity = CLI_GIT_LOG_TEXT)
                 : GIT_LOG_NO_BRANCH;
-        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = CLI_NAME_MAX_LEN});
+        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = NAME_MAX_LEN});
         memor.cpy(&(MemoriaCfg){.dst = row->second_copied, .src = log->count, .bytes = log->count_length + 1ULL});
         row->second = row->second_copied;
         row->second_length = log->count_length;
@@ -1088,8 +1088,8 @@ static int cli_git_log_row_run(const CliGitLogCfg *args)
         if (log->authors)
         {
             row->second = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &log->graph_text,
-                                     .at = drawn->author, .dst = row->second_copied, .capacity = CLI_NAME_MAX_LEN);
-            row->second_length = cellul.len(&(CatenaFinitaCfg){.src = row->second, .cap = CLI_NAME_MAX_LEN});
+                                     .at = drawn->author, .dst = row->second_copied, .capacity = NAME_MAX_LEN);
+            row->second_length = cellul.len(&(CatenaFinitaCfg){.src = row->second, .cap = NAME_MAX_LEN});
         }
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = log->days,
@@ -1120,7 +1120,7 @@ static int cli_git_log_row_run(const CliGitLogCfg *args)
     {
         row->type = CLI_GIT_LOG_ROW_NONE;
         row->text = GIT_LOG_NONE;
-        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = CLI_NAME_MAX_LEN});
+        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = NAME_MAX_LEN});
         return 1;
     }
     // the file's record, then its path copied out of the commit's cell into the row's text, its end measured first
@@ -1130,7 +1130,7 @@ static int cli_git_log_row_run(const CliGitLogCfg *args)
     const unsigned long long path_at = GIT_LOG_FILE_AT(record.count) + file.path;
     const unsigned long long measured =
         g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = record.cell, .offset = path_at});
-    const unsigned long long path_length = (measured < CLI_PATH_MAX_LEN - 1ULL) ? measured : CLI_PATH_MAX_LEN - 1ULL;
+    const unsigned long long path_length = (measured < PATH_MAX_LEN - 1ULL) ? measured : PATH_MAX_LEN - 1ULL;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = record.cell, .offset = path_at, .dst = row->text_copied, .bytes = path_length});
     row->text_copied[path_length] = '\0';
@@ -1160,7 +1160,7 @@ static void cli_git_log_row_job(void *context)
 int cli_git_log_row(const CliGitLogCfg *args)
 {
     CliGitLogRowJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_row_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_row_job, &job);
     return job.out;
 }
 
@@ -1187,23 +1187,23 @@ static int cli_git_log_ref_run(const CliGitLogCfg *args)
     // a name as git writes it: `HEAD -> ` before the branch HEAD is on, `HEAD` alone where it is on none,
     // and `tag: ` before a tag
     const char *name = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &log->graph_text,
-                                  .at = drawn.ref[args->which], .dst = ref->copied, .capacity = CLI_NAME_MAX_LEN);
-    if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "HEAD -> ", .cap = CLI_NAME_MAX_LEN}))
+                                  .at = drawn.ref[args->which], .dst = ref->copied, .capacity = NAME_MAX_LEN);
+    if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "HEAD -> ", .cap = NAME_MAX_LEN}))
     {
         ref->head = 1;
         name += 8;
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "HEAD", .cap = CLI_NAME_MAX_LEN}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "HEAD", .cap = NAME_MAX_LEN}))
     {
         ref->head = 1;
     }
-    else if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "tag: ", .cap = CLI_NAME_MAX_LEN}))
+    else if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "tag: ", .cap = NAME_MAX_LEN}))
     {
         ref->tag = 1;
         name += 5;
     }
     ref->name = name;
-    ref->length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN});
+    ref->length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = NAME_MAX_LEN});
     return 1;
 }
 
@@ -1223,7 +1223,7 @@ static void cli_git_log_ref_job(void *context)
 int cli_git_log_ref(const CliGitLogCfg *args)
 {
     CliGitLogRefJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_ref_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_ref_job, &job);
     return job.out;
 }
 
@@ -1279,7 +1279,7 @@ static void cli_git_log_toggle_job(void *context)
 void cli_git_log_toggle(const CliGitLogCfg *args)
 {
     CliGitLogToggleJob job = {args};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_toggle_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_toggle_job, &job);
 }
 
 static int cli_git_log_toggle_id_run(const CliGitLogCfg *args)
@@ -1288,7 +1288,7 @@ static int cli_git_log_toggle_id_run(const CliGitLogCfg *args)
     {
         char id[CLI_GIT_LOG_ID];
         (void)EMBED_CALL(commit_id, GitLogCtx, .at = at, .out = id);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->name, .cap = CLI_NAME_MAX_LEN}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->name, .cap = NAME_MAX_LEN}))
         {
             EMBED_CALL(commit_toggle, GitLogCtx, .which = at, .root = args->root);
             return 1;
@@ -1313,7 +1313,7 @@ static void cli_git_log_toggle_id_job(void *context)
 int cli_git_log_toggle_id(const CliGitLogCfg *args)
 {
     CliGitLogToggleIdJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_toggle_id_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_toggle_id_job, &job);
     return job.out;
 }
 
@@ -1325,17 +1325,17 @@ static int cli_git_log_message_run(const CliGitLogCfg *args)
     }
     // the repository's path and the error line, for the read alone
     char *const root =
-        g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN, g_cli_git_log_owner);
+        g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_git_log_owner);
     if (root == NULL)
     {
         return 0;
     }
-    VerbaLinea err_msg = {root + CLI_PATH_MAX_LEN, CLI_ERR_MSG_MAX_LEN, 0ULL};
+    VerbaLinea err_msg = {root + PATH_MAX_LEN, ERR_MSG_MAX_LEN, 0ULL};
     EMBED_CALL(root_write, GitLogCtx, .root = args->root, .out = root);
     const char *const request[4] = {"log", "-1", "--format=%B", args->name};
     const int read = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root,
                                 .out = args->out, .count = 4u, .err_msg = &err_msg, .request = request);
-    g_platform_guard->buf_release(root, g_cli_git_log_owner);
+    g_platform_guard->buf_release(root, g_git_log_owner);
     return read;
 }
 
@@ -1355,7 +1355,7 @@ static void cli_git_log_message_job(void *context)
 int cli_git_log_message(const CliGitLogCfg *args)
 {
     CliGitLogMessageJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_message_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_message_job, &job);
     return job.out;
 }
 
@@ -1368,14 +1368,14 @@ static int cli_git_log_menu_run(const CliGitLogCfg *args)
         return 0;
     }
     // the rows run with the commit's id or the file's path, which are in the cells while the menu is open
-    cli_menus_own_begin();
+    menus_own_begin();
     if (row.type == CLI_GIT_LOG_ROW_FILE)
     {
         // A file's rows show the file in its commit against the file as it is. They also show the commit's changes to
         // the file. Each row has the catalog's label. A tab parts the row's two words, and the row copies them. Copy
         // Path comes after them
-        char file_commit_words[CLI_PATH_MAX_LEN];
-        char commit_file_words[CLI_PATH_MAX_LEN];
+        char file_commit_words[PATH_MAX_LEN];
+        char commit_file_words[PATH_MAX_LEN];
         VerbaLinea file_commit = {file_commit_words, sizeof(file_commit_words), 0ULL};
         mmgr_line_put(&file_commit, row.path);
         mmgr_line_ch(&file_commit, '\t');
@@ -1387,25 +1387,25 @@ static int cli_git_log_menu_run(const CliGitLogCfg *args)
         if ((mmgr_line_finish(&file_commit) != 0ULL) && (mmgr_line_finish(&commit_file) != 0ULL))
         {
             const int compared =
-                cli_menus_own_named(&(CliMenusCfg){.command = "commit-compare", .item_args = file_commit_words});
+                menus_own_named(&(MenusCfg){.command = "commit-compare", .item_args = file_commit_words});
             const int changed =
-                cli_menus_own_named(&(CliMenusCfg){.command = "commit-file-changes", .item_args = commit_file_words});
+                menus_own_named(&(MenusCfg){.command = "commit-file-changes", .item_args = commit_file_words});
             if (compared || changed)
             {
-                cli_menus_own_line();
+                menus_own_line();
             }
         }
-        cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.files.file-copy-path"), "file-copy-path",
-                                                            "", row.path, "", "", 0, 0, 0, 0, 0u}});
+        menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.files.file-copy-path"),
+                                                             "file-copy-path", "", row.path, "", "", 0, 0, 0, 0, 0u}});
         return 1;
     }
-    cli_menus_own_row(&(CliMenusCfg){
-        .item = &(CliItem){row.open ? cli_message("own-menu.close-files") : cli_message("menu.commits.commit-files"),
-                           "commit-files", "", row.id, "", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_line();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.commits.commit-copy-id"), "commit-copy-id",
-                                                        "", row.id, "", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.commits.commit-copy-message"),
+    menus_own_row(&(MenusCfg){.item = &(CommandLineItem){row.open ? command_line_message("own-menu.close-files")
+                                                                  : command_line_message("menu.commits.commit-files"),
+                                                         "commit-files", "", row.id, "", "", 0, 0, 0, 0, 0u}});
+    menus_own_line();
+    menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.commits.commit-copy-id"),
+                                                         "commit-copy-id", "", row.id, "", "", 0, 0, 0, 0, 0u}});
+    menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.commits.commit-copy-message"),
                                                         "commit-copy-message", "", row.id, "", "", 0, 0, 0, 0, 0u}});
     return 1;
 }
@@ -1426,6 +1426,6 @@ static void cli_git_log_menu_job(void *context)
 int cli_git_log_menu(const CliGitLogCfg *args)
 {
     CliGitLogMenuJob job = {args, 0};
-    cli_job_ring_run(&s_log_jobs, cli_git_log_menu_job, &job);
+    job_ring_run(&s_log_jobs, cli_git_log_menu_job, &job);
     return job.out;
 }

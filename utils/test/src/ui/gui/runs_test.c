@@ -16,11 +16,11 @@
 // the file `relative` of the tree at `root` written with `size` bytes of `bytes`, its folder put in place first
 static void file_written(const char *root, const char *relative, const void *bytes, unsigned long long size)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = path);
     // the place past the path's last slash, 0 where it has none
     const unsigned long long past_slash =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = path,
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .set = "/");
     if (past_slash != 0ULL)
     {
@@ -37,8 +37,8 @@ static void file_written(const char *root, const char *relative, const void *byt
 // the blob, zeros to a whole word and the CRC of every byte before it
 static void record_appended(VerbaLinea *line, const char *name, const char *blob, unsigned int priority)
 {
-    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
-    const unsigned long long blob_length = cellul.len(&(CatenaFinitaCfg){.src = blob, .cap = CLI_POOL_BYTES});
+    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
+    const unsigned long long blob_length = cellul.len(&(CatenaFinitaCfg){.src = blob, .cap = POOL_BYTES});
     const unsigned long long whole = QRY_RECORD_BYTES(name_length, blob_length);
     unsigned char bytes[512];
     memor.set(&(MemoriaCfg){.dst = bytes, .val = 0, .bytes = sizeof(bytes)});
@@ -57,14 +57,14 @@ static int row_is(unsigned int at, unsigned int type, const char *text, CliRunsR
 {
     return EMBED_CALL(cli_runs_pane.row, CliRunsPaneCfg, .at = at, .row = row) && (row->type == type) &&
            ((text == NULL) ||
-            ((row->text_length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})) &&
+            ((row->text_length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})) &&
              (memor.cmp(&(MemoriaCfg){.src = row->text, .other = text, .bytes = row->text_length}) == 0)));
 }
 
 // whether the row's second text is `text`
 static int second_is(const CliRunsRow *row, const char *text)
 {
-    return (row->second_length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})) &&
+    return (row->second_length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})) &&
            (memor.cmp(&(MemoriaCfg){.src = row->second, .other = text, .bytes = row->second_length}) == 0);
 }
 
@@ -72,26 +72,26 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
 
-    static char s_root[CLI_PATH_MAX_LEN];
-    static char s_empty[CLI_PATH_MAX_LEN];
+    static char s_root[PATH_MAX_LEN];
+    static char s_empty[PATH_MAX_LEN];
     cli_check_folder("runs_tree", s_root);
     cli_check_folder("runs_empty", s_empty);
     char qry[2048];
@@ -102,7 +102,7 @@ int program_main(int word_count, char **words)
     file_written(s_root, "runs/a.qry", qry, run.at);
     const char *const lessons = "lesson cause_a * alias_a\nnot a lesson\nlesson cause_b carrier_b alias_b\n";
     file_written(s_root, "runs/overseer.txt", lessons,
-                 cellul.len(&(CatenaFinitaCfg){.src = lessons, .cap = CLI_POOL_BYTES}));
+                 cellul.len(&(CatenaFinitaCfg){.src = lessons, .cap = POOL_BYTES}));
 
     const GuiPaneTable *const table = &gui_runs_table;
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "runs") == table, "the Runs tool has the table");
@@ -116,7 +116,7 @@ int program_main(int word_count, char **words)
     cli_check(row_is(0u, CLI_RUNS_ROW_FOLDER, "runs", &row), "the folder's row carries its path");
     cli_check(row_is(1u, CLI_RUNS_ROW_RUN, "a", &row) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = row.path, .cap = CLI_POOL_BYTES, .other = "runs/a.qry", .other_cap = 11u}) &&
+                      .src = row.path, .cap = POOL_BYTES, .other = "runs/a.qry", .other_cap = 11u}) &&
                   (row.size == run.at) && !row.live && !row.open && (row.panicked == 0ULL),
               "the run's row carries its name without the ending, its path, its bytes and no writer");
     cli_check(row_is(2u, CLI_RUNS_ROW_LESSONS, NULL, &row), "the lessons' head follows the runs");
@@ -177,13 +177,13 @@ int program_main(int word_count, char **words)
 
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame);
     cli_check(rows_top == frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD,
               "the rows are under the pane's head alone");
-    const GuiRect first =
+    const Rect first =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
     unsigned int hit_row = 0u;
     cli_check(EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
@@ -213,7 +213,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

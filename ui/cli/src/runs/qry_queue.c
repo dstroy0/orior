@@ -19,7 +19,7 @@ typedef struct
     unsigned long long head;
     unsigned long long tail;
     embed_atomic_u64 used;
-    CliThread thread;
+    Thread thread;
     int started;
 } CliChannel;
 // the bytes of each channel's ring, and of an item's head in it
@@ -43,9 +43,9 @@ typedef struct
 _Static_assert(sizeof(CliQueued) == CLI_QUEUE_HEAD, "CliQueued must be the bytes an item's head takes");
 
 static CliChannel s_channels[CLI_CHANNELS];
-static CliWake s_wake = CLI_WAKE_INIT;
+static Wake s_wake = WAKE_INIT;
 // The jobs that put an item in a channel's ring, one at a time, on a claim and job ring of their own
-static CliJobRing s_queue_jobs = CLI_JOB_RING_INIT(s_queue_jobs);
+static JobRing s_queue_jobs = JOB_RING_INIT(s_queue_jobs);
 
 typedef struct
 {
@@ -62,11 +62,11 @@ static void cli_channel_run(void *context)
     CliChannel *const channel = (CliChannel *)context;
     for (;;)
     {
-        unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+        unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wake);
         while (EMBED_ATOMIC_LOAD(&channel->used) == 0ULL)
         {
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
-            wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_wake, .seen = wake_seen);
+            wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wake);
         }
         const unsigned char *const at = EMBED_CALL(cli_bytes, QryQueueCtx, .channel = channel) + channel->tail;
         const CliQueued *const item = (const CliQueued *)(const void *)at;
@@ -87,7 +87,7 @@ static void cli_channel_run(void *context)
         PlatformPoolPass pass;
         if (platform_pool_pass_entered(&pass))
         {
-            char why[CLI_ERR_MSG_MAX_LEN];
+            char why[ERR_MSG_MAX_LEN];
             VerbaLinea err_msg = {why, sizeof(why), 0ULL};
             (void)EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = path, .name = name, .bytes = bytes,
                              .size = item->size, .priority = item->priority, .err_msg = &err_msg);
@@ -96,7 +96,7 @@ static void cli_channel_run(void *context)
         channel->tail += item->total;
         (void)EMBED_ATOMIC_ADD_64(&channel->used, 0ULL - item->total);
         channel->tail = (channel->tail == CLI_QUEUE_BYTES) ? 0ULL : channel->tail;
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
     }
 }
 
@@ -128,7 +128,7 @@ static void queue_put_job(void *context)
         channel->thread.run = cli_channel_run;
         channel->thread.context = channel;
         channel->thread.priority = PLATFORM_PRIORITY_RUN;
-        channel->started = EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &channel->thread);
+        channel->started = EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &channel->thread);
     }
     const unsigned long long end_capacity = CLI_QUEUE_BYTES - channel->head;
     const unsigned long long wrap = (end_capacity < need) ? end_capacity : 0ULL;
@@ -176,14 +176,14 @@ void cli_qry_queue(const CliQryPathNameCfg *args)
     unsigned int priority = args->priority;
     const unsigned int named = (args->channel_named < CLI_CHANNELS) ? args->channel_named : CLI_CHANNEL_PRIMARY;
     CliChannel *const channel = &s_channels[(priority < QRY_ORDINARY) ? CLI_CHANNEL_SIGNAL : named];
-    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES});
-    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
+    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     const unsigned long long need =
         (CLI_QUEUE_HEAD + path_length + 1ULL + name_length + 1ULL + args->size + 7ULL) & ~7ULL;
     if (need > (CLI_QUEUE_BYTES / 2u))
     {
         // the call appends a record too large for the ring, a whole file as a rule, as it enters the queue
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         (void)EMBED_CALL(cli_qry_path.append, CliQryPathCfg, .path = args->path, .name = args->name, .bytes = bytes,
                          .size = args->size, .priority = priority, .err_msg = &err_msg);
@@ -195,13 +195,13 @@ void cli_qry_queue(const CliQryPathNameCfg *args)
     CliQueuePut put = {channel, args, path_length, name_length, need, 0};
     for (;;)
     {
-        const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
-        cli_job_ring_run(&s_queue_jobs, queue_put_job, &put);
+        const unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wake);
+        job_ring_run(&s_queue_jobs, queue_put_job, &put);
         if (put.put)
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_wake, .seen = wake_seen);
     }
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }

@@ -41,7 +41,7 @@ void tearDown(void)
 // `json` passed to `sink`, then the step run: its result
 static int report_through(CliJsonSink sink, const char *json)
 {
-    sink.emit(&(CliEachJsonSizeCfg){.context = sink.context, .json = json, .size = CLI_UNITY_LENGTH(json)});
+    sink.emit(&(EachJsonSizeCfg){.context = sink.context, .json = json, .size = CLI_UNITY_LENGTH(json)});
     return EMBED_CALL(cli_profile_pane.step, CliProfilePaneCfg, .now_ms = 1ULL);
 }
 

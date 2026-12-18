@@ -9,13 +9,13 @@
 // the max bytes a character takes, which an erase reads back over
 #define TYPED_CHARACTER_MAX 4ULL
 
-void cli_typed_put(const CliTypedCfg *args)
+void typed_put(const TypedCfg *args)
 {
-    CliTyped *const typed = args->typed;
+    Typed *const typed = args->typed;
     // a control character typed, a tab or a return, is no part of the text. The call puts the bytes before the first
     const unsigned long long size =
-        EMBED_CALL(cli_text_at_size_classes.to_class, CliTextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
-                   .size = args->size, .classes = CLI_TEXT_CONTROLS, .set = "");
+        EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
+                   .size = args->size, .classes = TEXT_CONTROLS, .set = "");
     const unsigned long long length = typed->length;
     if ((size == 0ULL) || (length + size + 1ULL > args->max))
     {
@@ -37,9 +37,9 @@ void cli_typed_put(const CliTypedCfg *args)
     typed->length = length + size;
 }
 
-void cli_typed_erase(const CliTypedCfg *args)
+void typed_erase(const TypedCfg *args)
 {
-    CliTyped *const typed = args->typed;
+    Typed *const typed = args->typed;
     unsigned long long length = typed->length;
     if ((typed->cell == NULL) || (length == 0ULL))
     {
@@ -64,17 +64,17 @@ void cli_typed_erase(const CliTypedCfg *args)
     typed->length = length;
 }
 
-void cli_typed_release(const CliTypedCfg *args)
+void typed_release(const TypedCfg *args)
 {
-    CliTyped *const typed = args->typed;
+    Typed *const typed = args->typed;
     (void)g_platform_guard->movable_buf_release(typed->cell, args->owner);
     typed->cell = NULL;
     typed->length = 0ULL;
 }
 
-unsigned long long cli_typed_copy(const CliTypedCfg *args)
+unsigned long long typed_copy(const TypedCfg *args)
 {
-    const CliTyped *const typed = (args->typed_read != NULL) ? args->typed_read : args->typed;
+    const Typed *const typed = (args->typed_read != NULL) ? args->typed_read : args->typed;
     if ((typed == NULL) || (args->dst == NULL) || (args->capacity == 0ULL))
     {
         return 0ULL;

@@ -50,7 +50,7 @@ static unsigned char s_run[4096];
 
 static CliChildren s_children;
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 static char s_list_result[1024];
 
@@ -58,7 +58,7 @@ static char s_error[1024];
 
 static unsigned long long s_run_size;
 
-static char s_python[CLI_PATH_MAX_LEN];
+static char s_python[PATH_MAX_LEN];
 
 // `value` written little-endian in `width` bytes at `out` from `at`, `at` moved past them
 static void le_written(unsigned char *out, unsigned long long *at, unsigned long long value, unsigned int width)
@@ -209,8 +209,8 @@ static unsigned long long record_written(unsigned long long at, const char *name
 // a file of s_dir written, asserted
 static void bytes_written(const char *name, const void *bytes, unsigned long long size)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                         .bytes = bytes, .size = size),
                              name);
@@ -350,8 +350,8 @@ static int python_run_result(const char *code, char *out, unsigned long long cap
     const char *const words[5] = {s_python, "-c", code, s_dir, NULL};
     char why[1024];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliRunResult *const run_result = cli_run_result_alloc();
-    const int whole = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = NULL, .settings = NULL,
+    RunResult *const run_result = run_result_alloc();
+    const int whole = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
                                  .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
                       (run_result->code == 0LL);
     VerbaLinea line = {out, capacity, 0ULL};
@@ -368,7 +368,7 @@ static int python_run_result(const char *code, char *out, unsigned long long cap
         }
     }
     (void)mmgr_line_finish(&line);
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return whole;
 }
 
@@ -382,14 +382,14 @@ static void python_archives_created(void)
         "tarfile.TarInfo('pkg/a.txt'); info.size = len(data); t.addfile(info, io.BytesIO(data))\n";
     char out[1024];
     cli_unity_folder("archive_python", s_dir);
-    EMBED_CALL(cli_runner_name.python, CliRunnerNameCfg, .path = s_python);
+    EMBED_CALL(runner_name.python, RunnerNameCfg, .path = s_python);
     if (!python_run_result(s_make, out, sizeof(out)))
     {
         TEST_IGNORE_MESSAGE("no Python to write the archives with");
     }
 }
 
-// `path` with its backslashes made slashes, into `out`, which has capacity for CLI_PATH_MAX_LEN bytes
+// `path` with its backslashes made slashes, into `out`, which has capacity for PATH_MAX_LEN bytes
 static void path_slashed(const char *path, char *out)
 {
     memor.cpy(&(MemoriaCfg){.dst = out, .src = path, .bytes = CLI_UNITY_LENGTH(path) + 1u});
@@ -403,9 +403,9 @@ static void path_slashed(const char *path, char *out)
 static void split_tree_written(void)
 {
     static const ArchiveEntry s_entry = {"x", "x", 1ULL, 0, 1};
-    char lib[CLI_PATH_MAX_LEN];
+    char lib[PATH_MAX_LEN];
     cli_unity_folder("archive_split", s_dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "lib", .joined = lib);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "lib", .joined = lib);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = lib);
     bytes_written("lib/a.zip", s_zip, zip_written(&s_entry, 1u));
     bytes_written("lib/plain.txt", "", 0ULL);
@@ -451,14 +451,14 @@ void test_a_file_in_a_zip_reads(void)
 
 void test_a_file_saved_back_in_a_zip_reads_as_saved_and_the_others_are_unchanged(void)
 {
-    char saving[CLI_PATH_MAX_LEN];
+    char saving[PATH_MAX_LEN];
     jar_written();
     TEST_ASSERT_TRUE_MESSAGE(text_saved("a.jar/docs/read.me", "changed in place\n"), s_error);
     assert_file_reads("a.jar/docs/read.me", "changed in place\n");
     assert_file_reads("a.jar/top.txt", "top");
     TEST_ASSERT_TRUE(folder_listing("a.jar"));
     TEST_ASSERT_EQUAL_UINT(3u, s_children.count);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = ".a.jar.saving", .joined = saving);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = ".a.jar.saving", .joined = saving);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = saving));
 }
 
@@ -492,7 +492,7 @@ void test_an_archive_inside_an_archive_opens_and_its_file_reads(void)
 {
     nested_written();
     TEST_ASSERT_TRUE(folder_listing("outer.zip/inner.tar"));
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_list_result, .other = "lib 1 ", .cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_list_result, .other = "lib 1 ", .cap = POOL_BYTES}));
     assert_file_reads("outer.zip/inner.tar/lib/x.py", "print(1)\n");
 }
 
@@ -554,12 +554,12 @@ void test_a_gzipped_tar_python_wrote_reads(void)
 
 void test_a_path_runs_into_an_archive(void)
 {
-    char full[CLI_PATH_MAX_LEN];
-    char required[CLI_PATH_MAX_LEN];
-    char file[CLI_PATH_MAX_LEN];
-    char inner[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    char required[PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char inner[PATH_MAX_LEN];
     split_tree_written();
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "lib/a.zip", .joined = full);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "lib/a.zip", .joined = full);
     path_slashed(full, required);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = s_dir, .path = "lib/a.zip/x",
                                 .file = file, .inner = inner));
@@ -570,8 +570,8 @@ void test_a_path_runs_into_an_archive(void)
 
 void test_a_plain_file_is_no_archive(void)
 {
-    char file[CLI_PATH_MAX_LEN];
-    char inner[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char inner[PATH_MAX_LEN];
     split_tree_written();
     TEST_ASSERT_FALSE(EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = s_dir, .path = "lib/plain.txt",
                                  .file = file, .inner = inner));
@@ -579,8 +579,8 @@ void test_a_plain_file_is_no_archive(void)
 
 void test_a_folder_is_no_archive(void)
 {
-    char file[CLI_PATH_MAX_LEN];
-    char inner[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char inner[PATH_MAX_LEN];
     split_tree_written();
     TEST_ASSERT_FALSE(EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = s_dir, .path = "lib", .file = file,
                                  .inner = inner));
@@ -604,8 +604,8 @@ static const ArchiveEntry s_page_entries[2] = {{"\x82\xa0.txt", "a", 1ULL, 0, 0}
 // charmap TESTMAP.gz and the Windows page file C_999.NLS. Then the zip names.zip, its names in neither UTF-8 nor DOS
 static void pages_written(void)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char pages[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char pages[PATH_MAX_LEN];
     cli_unity_folder("archive_names_home", home);
     cli_unity_folder("archive_names_pages", pages);
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("ORIOR_HOME", home));
@@ -614,8 +614,8 @@ static void pages_written(void)
         EMBED_CALL(cli_archive_size.gzip, CliArchiveSizeCfg, .data = (const unsigned char *)s_charmap,
                    .size = sizeof(s_charmap) - 1ULL, .out = s_packed, .capacity = sizeof(s_packed));
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, packed);
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = pages, .relative = "TESTMAP.gz", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = pages, .relative = "TESTMAP.gz", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = s_packed, .size = packed));
     // The page file: its header of 13 words, then the offset word, then the first byte's 256 characters, ASCII as it
@@ -635,7 +635,7 @@ static void pages_written(void)
     s_nls[14u + 256u + 1u] = 1u;
     s_nls[14u + 256u + 2u + 0x82u] = 256u;
     s_nls[14u + 256u + 2u + 256u + 0xa0u] = 0x3042u;
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = pages, .relative = "C_999.NLS", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = pages, .relative = "C_999.NLS", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = s_nls, .size = sizeof(s_nls)));
     cli_unity_folder("archive_names", s_dir);

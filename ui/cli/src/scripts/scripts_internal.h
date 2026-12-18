@@ -15,18 +15,18 @@ typedef struct
     VerbaLinea *err_msg;
 } CliScriptsPathCtx;
 
-typedef struct CliLsp CliLsp;
+typedef struct Lsp Lsp;
 
 typedef struct
 {
     const char *id;
-    CliLsp *lsp;
+    Lsp *lsp;
     const char *params;
     unsigned long long size;
     VerbaLinea *answer;
 } CliScriptsCallCtx;
 
-// the path of `name` in the folder `leaf` of orior's own folder into `path_out`, sized for CLI_PATH_MAX_LEN. The call
+// the path of `name` in the folder `leaf` of orior's own folder into `path_out`, sized for PATH_MAX_LEN. The call
 // makes the folder where it is not there: 1, or 0 with why given
 int cli_scripts_path(const CliScriptsPathCtx *args);
 // the call `orior/call` of the host of the plugin `id`, `size` bytes of JSON `params` {name, args}, on the reading
@@ -38,9 +38,9 @@ void cli_scripts_call(const CliScriptsCallCtx *args);
 typedef struct
 {
     const char *id;
-    CliLsp *lsp;
+    Lsp *lsp;
     const char *root;
-    const CliJson *json;
+    const Json *json;
     unsigned int args;
     VerbaLinea *answer;
 } CliScriptsProcessCtx;
@@ -53,12 +53,12 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args);
 void cli_scripts_process_write(const CliScriptsProcessCtx *args);
 void cli_scripts_process_close(const CliScriptsProcessCtx *args);
 void cli_scripts_process_kill(const CliScriptsProcessCtx *args);
-void cli_scripts_processes_end(const CliLsp *host);
+void cli_scripts_processes_end(const Lsp *host);
 
 // The event `plugin-server` of a plugin's language server, `size` bytes of JSON {plugin, method, params, request}.
 // A worker thread takes it to the plugin's host, in the order that the events come. Other events go nowhere
 // (scripts_server.c)
-void cli_scripts_server_emit(const CliEachEventJsonSizeCfg *args);
+void cli_scripts_server_emit(const EachEventJsonSizeCfg *args);
 
 typedef struct
 {

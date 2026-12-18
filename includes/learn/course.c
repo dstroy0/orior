@@ -53,30 +53,30 @@ int query_course_from(const QueryLoopsErrMsgWordsCountCfg *args)
     *first = 0u;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        if (!cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--from", .cap = CLI_POOL_BYTES}))
+        if (!cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--from", .cap = POOL_BYTES}))
         {
             continue;
         }
         if ((at + 1u) >= args->count)
         {
-            mmgr_line_put(args->err_msg, cli_message("course.takes-name-step"));
+            mmgr_line_put(args->err_msg, command_line_message("course.takes-name-step"));
             return 0;
         }
         for (unsigned int step = 0u; step < g_query_course_steps; step += 1u)
         {
             if (cellul.eq(&(CatenaFinitaCfg){
-                    .src = s_steps[step].name, .other = args->words[at + 1u], .cap = CLI_POOL_BYTES}))
+                    .src = s_steps[step].name, .other = args->words[at + 1u], .cap = POOL_BYTES}))
             {
                 *first = step;
                 return 1;
             }
         }
-        cli_message_put(&(CliMessageCfg){.id = "course.step-unknown",
+        command_line_message_put(&(MessageCfg){.id = "course.step-unknown",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"step"},
                                          .values = (const char *const[]){args->words[at + 1u]},
                                          .count = 1u});
-        EMBED_CALL(cli_loops.names_join, QueryLoopsCfg, .line = args->err_msg);
+        EMBED_CALL(learn_loops.names_join, QueryLoopsCfg, .line = args->err_msg);
         return 0;
     }
     return 1;
@@ -107,13 +107,13 @@ int query_course_run(const QueryLoopCfg *args)
     memor.cpy(
         &(MemoriaCfg){.dst = context->open,
                       .src = s_run.writer.qry,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_run.writer.qry, .cap = CLI_POOL_BYTES}) + 1u});
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_run.writer.qry, .cap = POOL_BYTES}) + 1u});
     char line[QUERY_LINE_MAX_LEN];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
     mmgr_line_put(&print_line, "course: ");
     mmgr_line_decimal(&print_line, g_query_course_steps, 0u);
     mmgr_line_put(&print_line, " steps: ");
-    EMBED_CALL(cli_loops.names_join, QueryLoopsCfg, .line = &print_line);
+    EMBED_CALL(learn_loops.names_join, QueryLoopsCfg, .line = &print_line);
     mmgr_line_finish(&print_line);
     EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line);
     int ended = 0;
@@ -141,7 +141,7 @@ int query_course_run(const QueryLoopCfg *args)
             continue;
         }
         print_line.at = 0ULL;
-        cli_message_put(&(CliMessageCfg){.id = "course.course-stopped-step",
+        command_line_message_put(&(MessageCfg){.id = "course.course-stopped-step",
                                          .out = &print_line,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){s_steps[index].name},

@@ -52,24 +52,24 @@ int query_on_the_part(const QueryRetentionRootCtx *args)
 {
     char top[QUERY_PATH_MAX_LEN];
     VerbaLinea line = {top, sizeof(top), 0ULL};
-    (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = &line, .text = args->root, .from = '\\',
+    (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line, .text = args->root, .from = '\\',
                      .to = '/');
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = top, .size = line.at);
+    EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = top, .size = line.at);
     if (mmgr_line_finish(&line) == 0ULL)
     {
         return 0;
     }
     // the lines as the call writes the root, in a cell of their size. Where the pool refuses the cell, the answer is
     // that a program is there. Thus no run passes for one that the part let go
-    const size_t size = cellul.len(&(CatenaFinitaCfg){.src = args->apps, .cap = CLI_POOL_BYTES});
+    const size_t size = cellul.len(&(CatenaFinitaCfg){.src = args->apps, .cap = POOL_BYTES});
     char *const plain = g_platform_guard->temporary_buf_alloc(size + 1u, g_query_owner);
     if (plain == NULL)
     {
         return 1;
     }
     memor.cpy(&(MemoriaCfg){.dst = plain, .src = args->apps, .bytes = size + 1u});
-    EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = plain, .size = size, .from = '\\', .to = '/');
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = plain, .size = size);
+    EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = plain, .size = size, .from = '\\', .to = '/');
+    EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = plain, .size = size);
     const int there =
         cellul.find(&(CatenaFinitaCfg){.src = plain, .cap = size + 1u, .other = top, .other_cap = sizeof(top)}) != NULL;
     g_platform_guard->buf_release(plain, g_query_owner);
@@ -97,7 +97,7 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
                     .context = args->context->programs->context, .role = QUERY_ROLE_NVIDIA_SMI, .path = s_smi,
                     .capacity = sizeof(s_smi), .err_msg = &ignored))
     {
-        mmgr_line_put(args->err_msg, cli_message("retention-part.no-nvidia-smi-part"));
+        mmgr_line_put(args->err_msg, command_line_message("retention-part.no-nvidia-smi-part"));
         return 0;
     }
     static char s_output[65536];
@@ -105,13 +105,13 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
     if (!EMBED_CALL(query_output_get, RetentionPartCtx, .words = apps, .output = s_output,
                     .capacity = sizeof(s_output)))
     {
-        mmgr_line_put(args->err_msg, cli_message("retention-part.nvidia-smi-did-not"));
+        mmgr_line_put(args->err_msg, command_line_message("retention-part.nvidia-smi-did-not"));
         return 0;
     }
     if (EMBED_CALL(query_retention_root_internal.on_the_part, QueryRetentionRootCtx, .apps = s_output,
                    .root = args->context->root))
     {
-        mmgr_line_put(args->err_msg, cli_message("retention-part.process-tree-part"));
+        mmgr_line_put(args->err_msg, command_line_message("retention-part.process-tree-part"));
         return 0;
     }
     // the part's allowed use in percent, as QRY_PART_USED gives it, 10 where the environment does not set it or it is
@@ -134,12 +134,12 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
                 : -1LL;
         if ((end == NULL) || (end == s_output))
         {
-            mmgr_line_put(args->err_msg, cli_message("retention-part.part-s-use-not"));
+            mmgr_line_put(args->err_msg, command_line_message("retention-part.part-s-use-not"));
             return 0;
         }
         if (percent > max)
         {
-            cli_message_put(&(CliMessageCfg){
+            command_line_message_put(&(MessageCfg){
                 .id = "retention-part.part-used-percent",
                 .out = args->err_msg,
                 .number_names = (const char *const[]){"percent"},
@@ -164,7 +164,7 @@ typedef struct
 
 EMBED_INLINE unsigned long long query_size_under(const RetentionPartCtx *args);
 
-static void query_size_walk(const CliEachNameIsFolderCfg *args)
+static void query_size_walk(const EachNameIsFolderCfg *args)
 {
     QuerySizeWalk *const walk = (QuerySizeWalk *)args->context;
     char path[QUERY_PATH_MAX_LEN];
@@ -211,9 +211,9 @@ void query_crystals(const QueryRetentionContextOwnCtx *args)
     int newest = 1;
     for (unsigned int at = 0u; at < runs; at += 1u)
     {
-        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = CLI_POOL_BYTES});
+        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = POOL_BYTES});
         if ((length < 4u) ||
-            (!cellul.eq(&(CatenaFinitaCfg){.src = paths[at] + length - 4u, .other = ".qry", .cap = CLI_POOL_BYTES})))
+            (!cellul.eq(&(CatenaFinitaCfg){.src = paths[at] + length - 4u, .other = ".qry", .cap = POOL_BYTES})))
         {
             continue;
         }
@@ -226,17 +226,17 @@ void query_crystals(const QueryRetentionContextOwnCtx *args)
         writer.member = 0;
         memor.cpy(&(MemoriaCfg){.dst = writer.qry,
                                 .src = paths[at],
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = POOL_BYTES}) + 1u});
         if (EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &writer))
         {
             continue;
         }
         const char *const name =
-            EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = paths[at],
-                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = CLI_POOL_BYTES}),
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = paths[at],
+                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = POOL_BYTES}),
                        .byte = '/')
-                ? (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = paths[at],
-                              .length_value = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = CLI_POOL_BYTES}),
+                ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = paths[at],
+                              .length_value = cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = POOL_BYTES}),
                               .byte = '/') +
                    1)
                 : paths[at];
@@ -267,8 +267,8 @@ void query_crystals(const QueryRetentionContextOwnCtx *args)
         {
             EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = paths[at]);
             // the crystal's own line, its end trimmed, and the seconds it took
-            size_t len = cellul.len(&(CatenaFinitaCfg){.src = s_output, .cap = CLI_POOL_BYTES});
-            len = (size_t)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = s_output,
+            size_t len = cellul.len(&(CatenaFinitaCfg){.src = s_output, .cap = POOL_BYTES});
+            len = (size_t)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = s_output,
                                      .at = len, .set = "\n\r");
             mmgr_line_put_max(&line, s_output, len);
             mmgr_line_put(&line, ", in ");

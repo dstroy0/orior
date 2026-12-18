@@ -8,16 +8,16 @@
 // A side pane is at the left of the inside where one shows. The tabs row is at the head of the inside past the side.
 // The column of the minimap is at its right under the tabs row. The editor fills the rest. Each size is the
 // pixels of the page times the scale (window_frame.c)
-#ifndef GUI_FRAME_H
-#define GUI_FRAME_H
+#ifndef FRAME_H
+#define FRAME_H
 #include "../raster/raster.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct GuiFrameScaleCfg GuiFrameScaleCfg;
-typedef struct GuiFrameCfg GuiFrameCfg;
-typedef struct GuiFrameHolesCfg GuiFrameHolesCfg;
-typedef struct GuiFrameDisplayedCfg GuiFrameDisplayedCfg;
-typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
+typedef struct FrameScaleCfg FrameScaleCfg;
+typedef struct FrameCfg FrameCfg;
+typedef struct FrameHolesCfg FrameHolesCfg;
+typedef struct FrameDisplayedCfg FrameDisplayedCfg;
+typedef struct FramePixelsCfg FramePixelsCfg;
 
 // the sizes of the parts in the pixels of the page:
 //   - the height of the bar, --bar-height, and the height of the status bar.
@@ -28,44 +28,44 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 //   - the width of a window control, and the gap between the controls.
 //   - how far their row ends from the right end of the bar. That is the gap of the frame, and the right edge of the
 //     close control is then on the right edge of the work.
-#define GUI_TOP_MENU_HEIGHT 42
+#define TOP_MENU_HEIGHT 42
 // the height of the reader's toolbar row under the bar's titles, in the pixels of the page
-#define GUI_READER_BAR_HEIGHT 32
-#define GUI_STATUS_HEIGHT 22
-#define GUI_SIDE_MENU_WIDTH 47
-#define GUI_FRAME_GAP 8
-#define GUI_SIDE_WIDTH 304
+#define READER_BAR_HEIGHT 32
+#define STATUS_HEIGHT 22
+#define SIDE_MENU_WIDTH 47
+#define FRAME_GAP 8
+#define SIDE_WIDTH 304
 // the width of the definitions' column at the right of the inside, in the pixels of the page
-#define GUI_DEFINITIONS_WIDTH 420
-#define GUI_TABS_HEIGHT 31
+#define DEFINITIONS_WIDTH 420
+#define TABS_HEIGHT 31
 // the pixels between the work's border line and the tabs row under it: the beads stay clear of the line
-#define GUI_TABS_GAP 3
+#define TABS_GAP 3
 // The width of the column of tabs down the side, in the pixels of the page. While the editor splits, the column
 // narrows to its tabs' marks alone
-#define GUI_TABS_COLUMN 220
-#define GUI_TABS_COLUMN_NARROW 36
-#define GUI_MAP_WIDTH 84
-#define GUI_WORK_PAD_TOP 2
-#define GUI_WORK_PAD_RIGHT 2
-#define GUI_WORK_PAD_BOTTOM 1
-#define GUI_WORK_PAD_LEFT 1
-#define GUI_WORK_RADIUS 7
-#define GUI_CONTROL_WIDTH 30
-#define GUI_CONTROL_GAP 2
-#define GUI_CONTROLS_END 8
-#define GUI_CONTROLS 3
+#define TABS_COLUMN 220
+#define TABS_COLUMN_NARROW 36
+#define MAP_WIDTH 84
+#define WORK_PAD_TOP 2
+#define WORK_PAD_RIGHT 2
+#define WORK_PAD_BOTTOM 1
+#define WORK_PAD_LEFT 1
+#define WORK_RADIUS 7
+#define CONTROL_WIDTH 30
+#define CONTROL_GAP 2
+#define CONTROLS_END 8
+#define WINDOW_CONTROLS 3
 
 // the controls' tab's lip in the page's pixels, how far its glass reaches left of the controls. And how many gaps in
 // from the work's edge a part's hole snaps to the edge
-#define GUI_CONTROLS_BEVEL 8
-#define GUI_HOLE_SNAP 2
+#define CONTROLS_BEVEL 8
+#define HOLE_SNAP 2
 
 // the tools of the bar, left of the controls, in the pixels of the page. They are the side of a button, the gap between
 // buttons and how many buttons there are. Last is the gap between them and the controls, the 0.7rem of the bar
-#define GUI_TOP_MENU_TOOL 30
-#define GUI_TOP_MENU_TOOL_GAP 2
-#define GUI_TOP_MENU_TOOLS 4
-#define GUI_TOP_MENU_TOOLS_GAP 11
+#define TOP_MENU_TOOL 30
+#define TOP_MENU_TOOL_GAP 2
+#define TOP_MENU_TOOLS 4
+#define TOP_MENU_TOOLS_GAP 11
 
 // the panel of the terminal in the pixels of the page:
 //   - its least height, min-height.
@@ -73,59 +73,59 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 //   - the most share of the height of the window that it reaches, in percent, the 75vh of its max-height.
 //   - its top line, and its side_menu of tabs under that, with the foot line of the side_menu.
 //   - how far below its place the panel starts as it shows. It then comes up to its place.
-#define GUI_TERMINAL_MIN 96
-#define GUI_TERMINAL_SHELL_MIN 256
-#define GUI_TERMINAL_MAX_PERCENT 75
-#define GUI_TERMINAL_LINE 1
-#define GUI_TERMINAL_STRIP 27
-#define GUI_TERMINAL_ARRIVES 14
+#define TERMINAL_MIN 96
+#define TERMINAL_SHELL_MIN 256
+#define TERMINAL_MAX_PERCENT 75
+#define TERMINAL_LINE 1
+#define TERMINAL_STRIP 27
+#define TERMINAL_ARRIVES 14
 // how far either side of the panel's top line its grip reaches, the 6px grip set 3px above it
-#define GUI_TERMINAL_GRIP 3
+#define TERMINAL_GRIP 3
 
 // the preview's modes as the frame positions them, the numbers of the CLI's CLI_PREVIEW_OFF, CLI_PREVIEW_BESIDE and
 // CLI_PREVIEW_ALONE
-#define GUI_FRAME_PREVIEW_OFF 0
-#define GUI_FRAME_PREVIEW_BESIDE 1
-#define GUI_FRAME_PREVIEW_ALONE 2
+#define FRAME_PREVIEW_OFF 0
+#define FRAME_PREVIEW_BESIDE 1
+#define FRAME_PREVIEW_ALONE 2
 // The least width that the preview beside the text leaves to itself and to the editor, in the pixels of the page. Then
 // how far either side of the preview's left edge its grip reaches
-#define GUI_PREVIEW_MIN 160
-#define GUI_PREVIEW_GRIP 3
+#define PREVIEW_MIN 160
+#define PREVIEW_GRIP 3
 
 // The editor's split: none, two halves side by side, or two halves one over the other. Then the gap between the
 // halves in the pixels of the page
-#define GUI_FRAME_SPLIT_OFF 0
-#define GUI_FRAME_SPLIT_RIGHT 1
-#define GUI_FRAME_SPLIT_DOWN 2
-#define GUI_SPLIT_GAP 2
+#define FRAME_SPLIT_OFF 0
+#define FRAME_SPLIT_RIGHT 1
+#define FRAME_SPLIT_DOWN 2
+#define SPLIT_GAP 2
 
 // The one part that takes the whole inside, and the editor gets no room. It is none, the side, the foot's panel or the
 // right side. A part with nothing in it leaves the frame as it is with none
-#define GUI_FRAME_SOLO_OFF 0
-#define GUI_FRAME_SOLO_SIDE 1
-#define GUI_FRAME_SOLO_FOOT 2
-#define GUI_FRAME_SOLO_RIGHT 3
+#define FRAME_SOLO_OFF 0
+#define FRAME_SOLO_SIDE 1
+#define FRAME_SOLO_FOOT 2
+#define FRAME_SOLO_RIGHT 3
 
 // a number of 1 in the frame's arithmetic: every share the parts move on is a whole word, 16 bits of it a fraction
-#define GUI_FIXED_ONE 65536
+#define FIXED_ONE 65536
 // the parts where the share of a part that fades can be, in sixteenths. The base positions the ground of the part at
 // these parts, and its colors fade by them. Each stage of a fade then positions the colors that each earlier fade
 // positioned
-#define GUI_FRAME_PARTS 16
-// `color_` at `share_` of its alpha, a number of GUI_FIXED_ONE from 0 to it, rounded. That is the color of a part that
+#define FRAME_PARTS 16
+// `color_` at `share_` of its alpha, a number of FIXED_ONE from 0 to it, rounded. That is the color of a part that
 // fades. At a whole share it is the color itself, with no arithmetic
-#define GUI_FRAME_FADED(color_, share_)                                                                                \
-    (((share_) >= GUI_FIXED_ONE)                                                                                       \
-         ? (GuiColor)(color_)                                                                                          \
+#define FRAME_FADED(color_, share_)                                                                                \
+    (((share_) >= FIXED_ONE)                                                                                       \
+         ? (Color)(color_)                                                                                          \
          : (((color_) & 0x00ffffffu) |                                                                                 \
-            ((GuiColor)((((unsigned long long)GUI_ALPHA_OF(color_) * (unsigned long long)(share_)) +                   \
-                         (unsigned long long)(GUI_FIXED_ONE / 2)) /                                                    \
-                        (unsigned long long)GUI_FIXED_ONE)                                                             \
+            ((Color)((((unsigned long long)ALPHA_OF(color_) * (unsigned long long)(share_)) +                   \
+                         (unsigned long long)(FIXED_ONE / 2)) /                                                    \
+                        (unsigned long long)FIXED_ONE)                                                             \
              << 24u)))
 
-// The numbers of the claim, each 0 to GUI_FIXED_ONE, as the claim of the page runs them:
-//   - the claim, GUI_FIXED_ONE while the work takes the inset of the parts of the edges.
-//   - the claim of the side_menu's column, GUI_FIXED_ONE while the work takes the side_menu's inset.
+// The numbers of the claim, each 0 to FIXED_ONE, as the claim of the page runs them:
+//   - the claim, FIXED_ONE while the work takes the inset of the parts of the edges.
+//   - the claim of the side_menu's column, FIXED_ONE while the work takes the side_menu's inset.
 //   - the reveal of each edge, 1 while its part is back.
 //   - the way down of the controls from the place of the bar, while the bar is away.
 //   - the inset of each edge, 1 after the work gives the part its inset.
@@ -157,7 +157,7 @@ typedef struct
     int lag_bottom;
     int lag_left;
     int lag_down;
-} GuiAutohideNumbers;
+} AutohideNumbers;
 
 // The four edges of a pane in the words of the frame, each a count of pixels with sixteen bits of fraction. They show
 // where the tint of the pane runs. An edge between two pixel rows or columns goes at its share of the row or column
@@ -168,7 +168,7 @@ typedef struct
     int top;
     int right;
     int bottom;
-} GuiEdges;
+} Edges;
 
 // The frame. It holds:
 //   - the size and scale of the window of its layout, and whether a side shows.
@@ -188,19 +188,19 @@ typedef struct
 //   - the radius of the corners of the panes, and of the work.
 //   - the whole tabs row, with its foot at the foot of the shown row. It rises out of the head of the work as the claim
 //     takes it away.
-//   - the shown share of the tabs row, which is its opacity, GUI_FIXED_ONE whole.
+//   - the shown share of the tabs row, which is its opacity, FIXED_ONE whole.
 //   - the whole map, with its left at the left of the column of the map. It goes past the right edge of the editor as
 //     the claim shuts the column.
-//   - the side pane as it slides: the share of its way gone, GUI_FIXED_ONE gone and 0 in place.
+//   - the side pane as it slides: the share of its way gone, FIXED_ONE gone and 0 in place.
 //   - the rectangle of the side, moved up and toward the left by that share of its own size. The pane draws there.
 //   - the shown share of the side pane, its opacity at the parts of a part that fades.
-//   - the panel of the terminal as it arrives: the share of its way left, GUI_FIXED_ONE as it starts and 0 in place.
-//   - the rectangles of the panel and of its views, moved down by that share of GUI_TERMINAL_ARRIVES. The panel draws
+//   - the panel of the terminal as it arrives: the share of its way left, FIXED_ONE as it starts and 0 in place.
+//   - the rectangles of the panel and of its views, moved down by that share of TERMINAL_ARRIVES. The panel draws
 //     there.
 //   - the shown share of the panel, its opacity at those parts.
 //   - the mode of the preview, one of GUI_FRAME_PREVIEW_*, with its rectangle. It has none while it is off.
 //   - beside the text, the preview has its share of the editor's width at the right, in thousandths, 0 for half. Each
-//     side keeps GUI_PREVIEW_MIN. Alone, it has the whole rectangle of the editor, and the editor keeps no width under
+//     side keeps PREVIEW_MIN. Alone, it has the whole rectangle of the editor, and the editor keeps no width under
 //     it.
 //   - the split of the editor, one of GUI_FRAME_SPLIT_*, and whether the editor takes the second half, with the
 //     rectangle of the other half. The other half has none while the split is off.
@@ -232,106 +232,106 @@ typedef struct
     int terminal_height;
     int preview_mode;
     int preview_share;
-    GuiRect preview;
+    Rect preview;
     int split_mode;
     int split_second;
-    GuiRect split;
+    Rect split;
     int definitions_displayed;
-    GuiRect definitions;
+    Rect definitions;
     int right_displayed;
-    GuiRect right;
+    Rect right;
     int toolbar_hidden;
     int reader_bar_shown;
-    GuiRect reader_bar;
+    Rect reader_bar;
     int controls_hidden;
     unsigned int strip_hidden;
     int solo;
-    GuiAutohideNumbers claim;
-    GuiRect top_menu;
-    GuiRect controls;
-    GuiRect top_menu_tools;
-    GuiRect status;
-    GuiRect side_menu;
-    GuiRect gap;
-    GuiRect work;
-    GuiRect inside;
-    GuiRect side;
-    GuiRect terminal;
-    GuiRect terminal_views;
-    GuiRect tabs;
-    GuiRect editor;
-    GuiRect editor_bar;
-    GuiRect editor_bar_across;
-    GuiRect map;
-    GuiRect top_menu_band;
-    GuiRect side_menu_band;
-    GuiRect status_band;
-    GuiRect top_menu_pane;
-    GuiRect side_menu_pane;
-    GuiRect status_pane;
-    GuiRect controls_pane;
-    GuiEdges bar_edges;
-    GuiEdges side_menu_edges;
-    GuiEdges status_edges;
-    GuiEdges controls_edges;
+    AutohideNumbers claim;
+    Rect top_menu;
+    Rect controls;
+    Rect top_menu_tools;
+    Rect status;
+    Rect side_menu;
+    Rect gap;
+    Rect work;
+    Rect inside;
+    Rect side;
+    Rect terminal;
+    Rect terminal_views;
+    Rect tabs;
+    Rect editor;
+    Rect editor_bar;
+    Rect editor_bar_across;
+    Rect map;
+    Rect top_menu_band;
+    Rect side_menu_band;
+    Rect status_band;
+    Rect top_menu_pane;
+    Rect side_menu_pane;
+    Rect status_pane;
+    Rect controls_pane;
+    Edges bar_edges;
+    Edges side_menu_edges;
+    Edges status_edges;
+    Edges controls_edges;
     int controls_pane_share;
     int controls_alpha;
     unsigned int pane_radius;
     unsigned int radius;
-    GuiRect tabs_row;
+    Rect tabs_row;
     int tabs_share;
     int tabs_left;
     int tabs_down;
-    GuiRect map_whole;
+    Rect map_whole;
     int side_away;
-    GuiRect side_pane;
+    Rect side_pane;
     int side_share;
     int terminal_away;
-    GuiRect terminal_drawn;
-    GuiRect terminal_views_drawn;
+    Rect terminal_drawn;
+    Rect terminal_views_drawn;
     int terminal_share;
-    GuiRect top_menu_rest;
-    GuiRect controls_rest;
-    GuiRect top_menu_tools_rest;
-    GuiRect side_menu_rest;
-    GuiRect tabs_rest;
-} GuiFrame;
+    Rect top_menu_rest;
+    Rect controls_rest;
+    Rect top_menu_tools_rest;
+    Rect side_menu_rest;
+    Rect tabs_rest;
+} WindowFrame;
 
 // a size in the page's pixels at `scale`, a percent, rounded to a whole pixel
-int gui_scale(const GuiFramePixelsCfg *args);
+int window_scale(const FramePixelsCfg *args);
 // the parts arranged for a window `width` by `height` at `scale`, with no side displayed and no claim
-void gui_frame_layout(const GuiFrameScaleCfg *args);
+void window_frame_layout(const FrameScaleCfg *args);
 // the inside of the work, positioned again. Where `displayed` is 1, a side shows at its left, and the tabs row and the
 // editor are past it. Its pane is `away` of its way gone. Where `displayed` is 0, there is no side.
 //
 // The panel of the terminal is `height` pixels of the page tall, at its foot, between its least and its max. It is
 // `away` of its way below its place as it arrives. There is no panel where `height` is 0
-void gui_frame_side(const GuiFrameDisplayedCfg *args);
-void gui_frame_terminal(const GuiFrameDisplayedCfg *args);
+void frame_side(const FrameDisplayedCfg *args);
+void frame_terminal(const FrameDisplayedCfg *args);
 // the work's inside positioned again with the preview's mode `displayed`: off, the editor whole. Beside, the editor's
 // right half the preview's; alone, the editor's rectangle the preview's and the editor left none of its width
-void gui_frame_preview(const GuiFrameDisplayedCfg *args);
+void frame_preview(const FrameDisplayedCfg *args);
 // The work's inside positioned again with the editor's split `displayed`, one of GUI_FRAME_SPLIT_*. Where `second` is
 // 1, the editor takes the right or the lower half, and the other half is the split's
-void gui_frame_split(const GuiFrameDisplayedCfg *args);
+void frame_split(const FrameDisplayedCfg *args);
 // The work's inside positioned again with the definitions shown where `displayed` is 1. Their column takes
-// GUI_DEFINITIONS_WIDTH at the right of the inside, above the panel of the terminal. The tabs row, the editor and the
+// DEFINITIONS_WIDTH at the right of the inside, above the panel of the terminal. The tabs row, the editor and the
 // map go to the left of it
-void gui_frame_definitions(const GuiFrameDisplayedCfg *args);
-// The work's inside positioned again with the side at the right shown where `displayed` is 1. It takes GUI_SIDE_WIDTH
+void frame_definitions(const FrameDisplayedCfg *args);
+// The work's inside positioned again with the side at the right shown where `displayed` is 1. It takes SIDE_WIDTH
 // left of the definitions' column, above the panel of the terminal. The tabs row, the editor and the map go to the
 // left of it
-void gui_frame_right(const GuiFrameDisplayedCfg *args);
+void frame_right(const FrameDisplayedCfg *args);
 // the parts positioned again with the bar's tools shown where `displayed` is 1, else hidden
-void gui_frame_toolbar(const GuiFrameDisplayedCfg *args);
+void frame_toolbar(const FrameDisplayedCfg *args);
 // the parts positioned again with the window's controls shown where `displayed` is 1, else hidden
-void gui_frame_controls(const GuiFrameDisplayedCfg *args);
+void frame_controls(const FrameDisplayedCfg *args);
 // the parts positioned again with the reader's toolbar row shown under the bar's titles where `displayed` is 1
-void gui_frame_reader_bar(const GuiFrameDisplayedCfg *args);
+void frame_reader_bar(const FrameDisplayedCfg *args);
 // the parts positioned again with the tabs down the side where `displayed` is 1, else in the row above the editor
-void gui_frame_tabs_down(const GuiFrameDisplayedCfg *args);
+void frame_tabs_down(const FrameDisplayedCfg *args);
 // the parts positioned again with `displayed`, one of GUI_FRAME_SOLO_*, as the part that takes the whole inside
-void gui_frame_solo(const GuiFrameDisplayedCfg *args);
+void frame_solo(const FrameDisplayedCfg *args);
 // the parts positioned again for the `numbers` of the claim:
 //   - the work grows to the window less the gap on each side as the claim runs.
 //   - the bar, the side_menu and the status bar slide off and back as their reveals run. Each is a pane, in from the
@@ -339,41 +339,41 @@ void gui_frame_solo(const GuiFrameDisplayedCfg *args);
 //   - the work gives each part its inset as its inset runs.
 //   - the tabs row and the map are away inside the work until the reveals of their edges.
 //   - the controls move down from the place of the bar as their way down runs.
-void gui_frame_autohide(const GuiFrameCfg *args);
+void frame_autohide(const FrameCfg *args);
 // the holes that the shown parts make in the work while the claim holds, into `holes`, with room for four. Each is the
 // rectangle of a slat, grown by the share of the gap that the claim gives. It cuts to the work, and snaps to each edge
 // of the work within two gaps of it. The result is their count
-unsigned int gui_frame_holes(const GuiFrameHolesCfg *args);
-struct GuiFrameScaleCfg
+unsigned int frame_holes(const FrameHolesCfg *args);
+struct FrameScaleCfg
 {
     int scale;
-    GuiFrame *frame;
+    WindowFrame *frame;
     unsigned int width;
     unsigned int height;
 };
 
-struct GuiFrameCfg
+struct FrameCfg
 {
-    GuiFrame *frame;
-    const GuiAutohideNumbers *numbers;
+    WindowFrame *frame;
+    const AutohideNumbers *numbers;
 };
 
-struct GuiFrameHolesCfg
+struct FrameHolesCfg
 {
-    const GuiFrame *frame_read;
-    GuiRect *holes;
+    const WindowFrame *frame_read;
+    Rect *holes;
 };
 
-struct GuiFrameDisplayedCfg
+struct FrameDisplayedCfg
 {
-    GuiFrame *frame;
+    WindowFrame *frame;
     int displayed;
     int height;
     int away;
     int second;
 };
 
-struct GuiFramePixelsCfg
+struct FramePixelsCfg
 {
     int pixels;
     int scale;
@@ -381,68 +381,68 @@ struct GuiFramePixelsCfg
 
 typedef struct
 {
-    int (*scale)(const GuiFramePixelsCfg *args);
-} GuiFramePixelsNs;
-EMBED_TABLE_LAYOUT(GuiFramePixelsNs, scale);
-EMBED_TABLE_STORAGE GuiFramePixelsNs gui_frame_pixels EMBED_UNUSED = {
-    .scale = gui_scale,
+    int (*scale)(const FramePixelsCfg *args);
+} FramePixelsNs;
+EMBED_TABLE_LAYOUT(FramePixelsNs, scale);
+EMBED_TABLE_STORAGE FramePixelsNs window_frame_pixels EMBED_UNUSED = {
+    .scale = window_scale,
 };
 
 typedef struct
 {
-    void (*layout)(const GuiFrameScaleCfg *args);
-} GuiFrameScaleNs;
-EMBED_TABLE_LAYOUT(GuiFrameScaleNs, layout);
-EMBED_TABLE_STORAGE GuiFrameScaleNs gui_frame_scale EMBED_UNUSED = {
-    .layout = gui_frame_layout,
+    void (*layout)(const FrameScaleCfg *args);
+} FrameScaleNs;
+EMBED_TABLE_LAYOUT(FrameScaleNs, layout);
+EMBED_TABLE_STORAGE FrameScaleNs frame_scale EMBED_UNUSED = {
+    .layout = window_frame_layout,
 };
 
 typedef struct
 {
-    void (*side)(const GuiFrameDisplayedCfg *args);
-    void (*terminal)(const GuiFrameDisplayedCfg *args);
-    void (*preview)(const GuiFrameDisplayedCfg *args);
-    void (*split)(const GuiFrameDisplayedCfg *args);
-    void (*definitions)(const GuiFrameDisplayedCfg *args);
-    void (*right)(const GuiFrameDisplayedCfg *args);
-    void (*toolbar)(const GuiFrameDisplayedCfg *args);
-    void (*controls)(const GuiFrameDisplayedCfg *args);
-    void (*reader_bar)(const GuiFrameDisplayedCfg *args);
-    void (*tabs_down)(const GuiFrameDisplayedCfg *args);
-    void (*solo)(const GuiFrameDisplayedCfg *args);
-} GuiFrameDisplayedNs;
-EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls,
+    void (*side)(const FrameDisplayedCfg *args);
+    void (*terminal)(const FrameDisplayedCfg *args);
+    void (*preview)(const FrameDisplayedCfg *args);
+    void (*split)(const FrameDisplayedCfg *args);
+    void (*definitions)(const FrameDisplayedCfg *args);
+    void (*right)(const FrameDisplayedCfg *args);
+    void (*toolbar)(const FrameDisplayedCfg *args);
+    void (*controls)(const FrameDisplayedCfg *args);
+    void (*reader_bar)(const FrameDisplayedCfg *args);
+    void (*tabs_down)(const FrameDisplayedCfg *args);
+    void (*solo)(const FrameDisplayedCfg *args);
+} FrameDisplayedNs;
+EMBED_TABLE_LAYOUT(FrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls,
                    reader_bar, tabs_down, solo);
-EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
-    .side = gui_frame_side,
-    .terminal = gui_frame_terminal,
-    .preview = gui_frame_preview,
-    .split = gui_frame_split,
-    .definitions = gui_frame_definitions,
-    .right = gui_frame_right,
-    .toolbar = gui_frame_toolbar,
-    .controls = gui_frame_controls,
-    .reader_bar = gui_frame_reader_bar,
-    .tabs_down = gui_frame_tabs_down,
-    .solo = gui_frame_solo,
+EMBED_TABLE_STORAGE FrameDisplayedNs frame_displayed EMBED_UNUSED = {
+    .side = frame_side,
+    .terminal = frame_terminal,
+    .preview = frame_preview,
+    .split = frame_split,
+    .definitions = frame_definitions,
+    .right = frame_right,
+    .toolbar = frame_toolbar,
+    .controls = frame_controls,
+    .reader_bar = frame_reader_bar,
+    .tabs_down = frame_tabs_down,
+    .solo = frame_solo,
 };
 
 typedef struct
 {
-    void (*claim)(const GuiFrameCfg *args);
-} GuiFrameNs;
-EMBED_TABLE_LAYOUT(GuiFrameNs, claim);
-EMBED_TABLE_STORAGE GuiFrameNs gui_frame EMBED_UNUSED = {
-    .claim = gui_frame_autohide,
+    void (*claim)(const FrameCfg *args);
+} FrameNs;
+EMBED_TABLE_LAYOUT(FrameNs, claim);
+EMBED_TABLE_STORAGE FrameNs window_frame EMBED_UNUSED = {
+    .claim = frame_autohide,
 };
 
 typedef struct
 {
-    unsigned int (*holes)(const GuiFrameHolesCfg *args);
-} GuiFrameHolesNs;
-EMBED_TABLE_LAYOUT(GuiFrameHolesNs, holes);
-EMBED_TABLE_STORAGE GuiFrameHolesNs gui_frame_holes_table EMBED_UNUSED = {
-    .holes = gui_frame_holes,
+    unsigned int (*holes)(const FrameHolesCfg *args);
+} FrameHolesNs;
+EMBED_TABLE_LAYOUT(FrameHolesNs, holes);
+EMBED_TABLE_STORAGE FrameHolesNs frame_holes_table EMBED_UNUSED = {
+    .holes = frame_holes,
 };
 
 #endif

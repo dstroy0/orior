@@ -69,7 +69,7 @@ EMBED_INLINE void rows_ok(const MysqlRowsCtx *args)
     VerbaLinea out = {args->tag, CLI_DB_TAG, 0ULL};
     const char *const one = (inserted > 0ULL) ? "mysql-rows.row-affected-inserted" : "mysql-rows.row-affected";
     const char *const many = (inserted > 0ULL) ? "mysql-rows.rows-affected-inserted" : "mysql-rows.rows-affected";
-    cli_message_put(&(CliMessageCfg){.id = (affected == 1ULL) ? one : many,
+    command_line_message_put(&(MessageCfg){.id = (affected == 1ULL) ? one : many,
                                      .out = &out,
                                      .number_names = (const char *const[]){"affected", "inserted"},
                                      .numbers = (const unsigned long long[]){affected, inserted},
@@ -77,19 +77,19 @@ EMBED_INLINE void rows_ok(const MysqlRowsCtx *args)
     unsigned long long start = at + 4u;
     unsigned long long end = size;
     while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = CLI_POOL_BYTES, .byte = payload[start]}) != NULL))
+                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[start]}) != NULL))
     {
         start += 1u;
     }
     while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = CLI_POOL_BYTES, .byte = payload[end - 1u]}) != NULL))
+                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[end - 1u]}) != NULL))
     {
         end -= 1u;
     }
     if (start < end)
     {
         mmgr_line_put(&out, ": ");
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &out, .text_bytes = payload + start,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &out, .text_bytes = payload + start,
                    .length = end - start);
     }
     mmgr_line_finish(&out);
@@ -142,7 +142,7 @@ EMBED_INLINE int rows_columns(const MysqlRowsCtx *args)
                        .size = size, .at = &at, .start = &start, .length_pointer = &length);
         CliDbColumn *const column = &mysql->head.columns[mysql->head.column_count];
         VerbaLinea name = {column->name, sizeof(column->name), 0ULL};
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &name,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name,
                    .text_bytes = definition + start, .length = named ? length : 0ULL);
         mmgr_line_finish(&name);
         unsigned long long fixed = 0ULL;
@@ -234,7 +234,7 @@ static int rows_head(const MysqlRowsCtx *args)
                          .size = 0ULL, .failure = failure);
         (void)EMBED_CALL(cli_mysql_failure_internal.packet, CliMysqlFailureCtx, .mysql = mysql, .failure = failure);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = cli_message("mysql-rows.impero-sends-no-file"));
+                   .message = command_line_message("mysql-rows.impero-sends-no-file"));
         return 0;
     }
     unsigned long long at = 0ULL;
@@ -266,9 +266,9 @@ EMBED_INLINE int rows_query_send(const MysqlRowsCtx *args)
         // the first packet carries the command's byte before the statement
         const unsigned long long from = (at == 0ULL) ? 0ULL : at - 1ULL;
         const unsigned long long piece = (at == 0ULL) ? last - 1ULL : last;
-        sent = EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->mysql->socket,
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = head, .size = (at == 0ULL) ? 5ULL : 4ULL) &&
-               EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->mysql->socket,
+               EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = args->sql + from, .size = piece);
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
         at += last;
@@ -276,14 +276,14 @@ EMBED_INLINE int rows_query_send(const MysqlRowsCtx *args)
     if (sent && (last == 0xffffffULL))
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
-        sent = EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->mysql->socket,
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = head, .size = sizeof(head));
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
     if (!sent)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
-                   .message = cli_message("mysql.connection-broke-server-closed-2"));
+                   .message = command_line_message("mysql.connection-broke-server-closed-2"));
     }
     return sent;
 }
@@ -358,7 +358,7 @@ EMBED_INLINE unsigned int rows_row(const MysqlRowsCtx *args)
         const unsigned int code = args->mysql->codes[column];
         const int binary = (args->mysql->charsets[column] == 63u) &&
                            (EMBED_CALL(rows_stringy, MysqlRowsCtx, .code = code) || (code == 16u) || (code == 255u));
-        const int as_hex = binary && (!EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg,
+        const int as_hex = binary && (!EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg,
                                                   .bytes = (const char *)packet + start, .size = length) ||
                                       (code == 16u) || (code == 255u));
         unsigned long long hex_length = 0ULL;
@@ -400,11 +400,12 @@ int cli_mysql_rows(const CliMysqlFailureCfg *args)
                 return 0;
             }
             VerbaLinea out = {args->tag, CLI_DB_TAG, 0ULL};
-            cli_message_put(&(CliMessageCfg){.id = (read == 1ULL) ? "mysql-rows.row-read" : "mysql-rows.rows-read",
-                                             .out = &out,
-                                             .number_names = (const char *const[]){"read"},
-                                             .numbers = (const unsigned long long[]){(unsigned long long)(read)},
-                                             .number_count = 1u});
+            command_line_message_put(
+                &(MessageCfg){.id = (read == 1ULL) ? "mysql-rows.row-read" : "mysql-rows.rows-read",
+                              .out = &out,
+                              .number_names = (const char *const[]){"read"},
+                              .numbers = (const unsigned long long[]){(unsigned long long)(read)},
+                              .number_count = 1u});
             mmgr_line_finish(&out);
             *done = 1;
             return 1;
@@ -522,6 +523,6 @@ int cli_mysql_cancel_send(const CliMysqlCfg *args)
 void cli_mysql_literal(const CliMysqlTextCfg *args)
 {
     mmgr_line_ch(args->out, '\'');
-    EMBED_CALL(cli_text_set_table.append_double, CliTextSetCfg, .out = args->out, .text = args->text, .set = "\\'");
+    EMBED_CALL(text_set_table.append_double, TextSetCfg, .out = args->out, .text = args->text, .set = "\\'");
     mmgr_line_ch(args->out, '\'');
 }

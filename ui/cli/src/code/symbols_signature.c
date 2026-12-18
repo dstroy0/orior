@@ -34,10 +34,10 @@ typedef struct
     unsigned int heads;
     unsigned int order[CLI_SYMBOLS_HEADS];
     unsigned int ordered;
-    char root[CLI_PATH_MAX_LEN];
-    char needle[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char needle[PATH_MAX_LEN];
     unsigned int needle_line;
-    char language[CLI_NAME_MAX_LEN];
+    char language[NAME_MAX_LEN];
 } CliSymbolSignature;
 // how many lines above the cursor's the call can open on, and the max arguments read. Also the max bytes of an
 // argument's written text
@@ -66,16 +66,16 @@ typedef struct
     unsigned int argument;
     VerbaLinea *out;
     const CellOwner *owner;
-    CliSignatureStore *store;
+    SignatureStore *store;
 } SymbolsSignatureCtx;
 // whether the file at `path` opens in the language that the code reads the call in
 EMBED_INLINE int cli_signature_language_is(const SymbolsSignatureCtx *args)
 {
     const char *path = args->path;
-    char id[CLI_NAME_MAX_LEN];
-    return EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+    char id[NAME_MAX_LEN];
+    return EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
                       .id_out = id) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->signature_read->language, .cap = CLI_POOL_BYTES});
+           cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->signature_read->language, .cap = POOL_BYTES});
 }
 
 // the byte of `size` bytes of `text` the place `line`, `col` is at, `size` where the text has no such line
@@ -97,7 +97,7 @@ EMBED_INLINE unsigned long long cli_signature_cursor(const SymbolsSignatureCtx *
         start = (unsigned long long)(newline - text) + 1ULL;
     }
     unsigned long long end = start;
-    end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = end,
+    end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end,
                                    .size = size, .set = "\n\r");
     unsigned long long byte = 0ULL;
     unsigned int units = 0u;
@@ -239,7 +239,7 @@ EMBED_INLINE int signature_file_read(const SymbolsSignatureCtx *args)
     {
         return 0;
     }
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = branch,
                .path_out = path);
     const int spoken =
@@ -274,27 +274,27 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
                 &EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_declarations, CliSymbolsTreeBranchScratchCfg,
                             .scratch_read = scratch)[each];
             seen = (symbol->length == length) &&
-                   EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = scratch + symbol->name,
+                   EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = scratch + symbol->name,
                               .other_pointer = args->name, .size = length);
             if (seen)
             {
                 const char *const path =
                     EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_path, CliSymbolsTreeBranchScratchCfg,
                                .branch = branch, .scratch_read = scratch);
-                const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES});
+                const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
                 memor.cpy(&(MemoriaCfg){.dst = args->signature->needle, .src = path, .bytes = (embed_word)size + 1u});
                 args->signature->needle_line = symbol->line;
             }
         }
         file += 1u;
     }
-    g_platform_guard->buf_release(scratch, g_cli_code_owner);
-    char full[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->signature->root, .relative = args->signature->needle,
+    g_platform_guard->buf_release(scratch, g_code_owner);
+    char full[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->signature->root, .relative = args->signature->needle,
                .joined = full);
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = seen ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
-                                                         .size_pointer = &size, .owner = g_cli_code_owner)
+    const unsigned char *const bytes = seen ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
+                                                         .size_pointer = &size, .owner = g_code_owner)
                                             : NULL;
     if (bytes == NULL)
     {
@@ -304,10 +304,10 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
     unsigned long long start = 0ULL;
     for (unsigned int at = 0u; (at < args->signature->needle_line) && (start < size); at += 1u)
     {
-        start = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = start, .size = size).next;
+        start = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = start, .size = size).next;
     }
     unsigned long long end = start;
-    end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = end, .size = size,
+    end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end, .size = size,
                      .set = "\n");
     CliLeafRead read;
     if (EMBED_CALL(cli_symbols_path_internal.leaves_save, CliSymbolsPathCtx, .path = args->signature->needle,
@@ -319,7 +319,7 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
             const char *const named = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
                                                  .read_read = &read, .leaf = leaf, .length_pointer = &size_of);
             if (((read.leaf[leaf].is & CLI_LEAF_DECLARES) != 0u) && (size_of == length) &&
-                EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = named, .other_pointer = args->name,
+                EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = named, .other_pointer = args->name,
                            .size = length))
             {
                 EMBED_CALL(cli_symbols_read_leaf_type_internal.type_get, CliSymbolsReadLeafTypeCtx, .read_read = &read,
@@ -328,11 +328,11 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
             }
         }
     }
-    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_leaves_owner);
     read.leaf = NULL;
     read.count = 0u;
     read.capacity = 0u;
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_code_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_code_owner);
 }
 
 // the type of the argument at `argument`: a literal's where every leaf of it is a number's or every one a string's. For
@@ -372,7 +372,7 @@ EMBED_INLINE void cli_signature_type(const SymbolsSignatureCtx *args)
         const char *const text = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
                                             .read_read = read, .leaf = leaf - 1u, .length_pointer = &size);
         if (((read->leaf[leaf - 1u].is & (CLI_LEAF_PARAMETER | CLI_LEAF_LOCAL)) != 0u) && (size == length) &&
-            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = text, .other_pointer = name, .size = length))
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text, .other_pointer = name, .size = length))
         {
             EMBED_CALL(cli_symbols_read_leaf_type_internal.type_get, CliSymbolsReadLeafTypeCtx, .read_read = read,
                        .leaf = leaf - 1u, .type = type);
@@ -405,21 +405,21 @@ EMBED_INLINE void cli_signature_heads(const SymbolsSignatureCtx *args)
                 &EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_declarations, CliSymbolsTreeBranchScratchCfg,
                             .scratch_read = scratch)[each];
             if ((args->signature->heads < CLI_SYMBOLS_HEADS) && (symbol->length == length) &&
-                EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = scratch + symbol->name,
+                EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = scratch + symbol->name,
                            .other_pointer = name, .size = length))
             {
                 CliSymbolHead *const head = &args->signature->head[args->signature->heads];
                 const char *const path =
                     EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_path, CliSymbolsTreeBranchScratchCfg,
                                .branch = branch, .scratch_read = scratch);
-                const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES});
+                const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
                 memor.cpy(&(MemoriaCfg){.dst = head->path, .src = path, .bytes = (embed_word)size + 1u});
                 head->line = symbol->line;
                 args->signature->heads += 1u;
             }
         }
     }
-    g_platform_guard->buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_code_owner);
     const CliSymbolCall *const call = &args->signature->call;
     unsigned int supplied = 0u;
     for (unsigned int argument = 0u; argument < call->arguments; argument += 1u)
@@ -476,13 +476,13 @@ EMBED_INLINE int cli_signature_store_written(const SymbolsSignatureCtx *args)
         return 0;
     }
     const CliSymbolHead *const head = &args->signature_read->head[args->signature_read->order[0]];
-    CliSignatureStore *const store = args->store;
+    SignatureStore *const store = args->store;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = head->label, .cap = sizeof(head->label)});
-    const unsigned long long retained = (length < CLI_SIGNATURE_LABEL) ? length : CLI_SIGNATURE_LABEL - 1ULL;
-    const unsigned int params = (head->params <= CLI_SIGNATURE_PARAMETERS) ? head->params : CLI_SIGNATURE_PARAMETERS;
+    const unsigned long long retained = (length < SIGNATURE_LABEL) ? length : SIGNATURE_LABEL - 1ULL;
+    const unsigned int params = (head->params <= SIGNATURE_PARAMETERS) ? head->params : SIGNATURE_PARAMETERS;
     const unsigned int differing =
-        (head->differing <= CLI_SIGNATURE_PARAMETERS) ? head->differing : CLI_SIGNATURE_PARAMETERS;
-    CliSignaturePanel *const panel = &store->panel;
+        (head->differing <= SIGNATURE_PARAMETERS) ? head->differing : SIGNATURE_PARAMETERS;
+    SignaturePanel *const panel = &store->panel;
     memor.set(&(MemoriaCfg){.dst = panel, .val = 0, .bytes = sizeof(*panel)});
     if (retained != 0ULL)
     {
@@ -497,7 +497,7 @@ EMBED_INLINE int cli_signature_store_written(const SymbolsSignatureCtx *args)
     panel->parameters = params;
     for (unsigned int param = 0u; param < params; param += 1u)
     {
-        store->parameter[param] = (CliSignatureParameter){head->span[param][0], head->span[param][1]};
+        store->parameter[param] = (SignatureParameter){head->span[param][0], head->span[param][1]};
     }
     panel->differs = store->differs;
     panel->differing = differing;
@@ -511,19 +511,19 @@ EMBED_INLINE int cli_signature_store_written(const SymbolsSignatureCtx *args)
     return 1;
 }
 
-static int cli_symbols_signature_read_run(const CliSymbolsPathTextSizeOutCfg *args)
+static int cli_symbols_signature_read_run(const SymbolsPathTextSizeOutCfg *args)
 {
     const char *path = args->path;
     CliSymbolSignature *const signature =
-        g_platform_guard->temporary_buf_alloc(sizeof(CliSymbolSignature), g_cli_code_owner);
+        g_platform_guard->temporary_buf_alloc(sizeof(CliSymbolSignature), g_code_owner);
     if (signature == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-signature.not-enough-memory-signature"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-signature.not-enough-memory-signature"));
         return 0;
     }
-    memor.cpy(&(MemoriaCfg){.dst = signature->root, .src = g_cli_tree_root, .bytes = CLI_PATH_MAX_LEN});
+    memor.cpy(&(MemoriaCfg){.dst = signature->root, .src = g_cli_tree_root, .bytes = PATH_MAX_LEN});
     signature->language[0] = '\0';
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
                      .id_out = signature->language);
     CliLeafRead read;
     const int saved = EMBED_CALL(cli_symbols_path_internal.leaves_save, CliSymbolsPathCtx, .path = path,
@@ -551,26 +551,26 @@ static int cli_symbols_signature_read_run(const CliSymbolsPathTextSizeOutCfg *ar
                              .store = args->store);
     }
     const int refused = read.refused;
-    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_leaves_owner);
     read.leaf = NULL;
     read.count = 0u;
     read.capacity = 0u;
-    g_platform_guard->buf_release(signature, g_cli_code_owner);
+    g_platform_guard->buf_release(signature, g_code_owner);
     if (refused)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-signature.not-enough-memory-syntax"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-signature.not-enough-memory-syntax"));
     }
     return written;
 }
 
-// One call of cli_symbols_signature_read as a job of the tree: its arguments, and its result as the job ends
+// One call of symbols_signature_read as a job of the tree: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliSymbolsPathTextSizeOutCfg *args;
+    const SymbolsPathTextSizeOutCfg *args;
     int result;
 } CliTreeJobSymbolsSignatureRead;
 
-// the job of cli_symbols_signature_read, run by the thread that holds the claim of the tree
+// the job of symbols_signature_read, run by the thread that holds the claim of the tree
 static void cli_symbols_signature_read_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -578,7 +578,7 @@ static void cli_symbols_signature_read_job(void *context)
     call->result = cli_symbols_signature_read_run(call->args);
 }
 
-int cli_symbols_signature_read(const CliSymbolsPathTextSizeOutCfg *args)
+int symbols_signature_read(const SymbolsPathTextSizeOutCfg *args)
 {
     CliTreeJobSymbolsSignatureRead call = {args, 0};
     cli_tree_run(cli_symbols_signature_read_job, &call);

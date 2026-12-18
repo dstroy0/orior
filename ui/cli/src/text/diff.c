@@ -18,8 +18,8 @@
 // The two runs a shortest edit compares: the lines of each from where the shared start ends, and how many
 typedef struct
 {
-    const CliLines *a;
-    const CliLines *b;
+    const Lines *a;
+    const Lines *b;
     unsigned long long a_from;
     unsigned long long b_from;
     long long n;
@@ -65,9 +65,9 @@ typedef struct
     unsigned long long now_lines;
     const unsigned short *line;
     unsigned long long length;
-    const CliLines *a;
+    const Lines *a;
     unsigned long long one;
-    const CliLines *b;
+    const Lines *b;
     unsigned long long other;
     const CliRuns *runs;
     long long x;
@@ -94,7 +94,7 @@ EMBED_INLINE int diff_reserve(const DiffCtx *args)
     const unsigned long long bytes =
         (8ULL * both) + (8ULL * ((2ULL * max) + 3ULL)) + both + (4ULL * both) + (8ULL * 8ULL);
     memor.set(&(MemoriaCfg){.dst = args->diff, .val = 0, .bytes = sizeof(*args->diff)});
-    args->diff->cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_text_owner);
+    args->diff->cell = g_platform_guard->temporary_buf_alloc(bytes, g_text_owner);
     if (args->diff->cell == NULL)
     {
         return 0;
@@ -135,8 +135,8 @@ EMBED_INLINE unsigned long long cli_hash_get(const DiffCtx *args)
 // whether line `one` of `a` is line `other` of `b`: as long, and their units the same bytes
 EMBED_INLINE int cli_same_line(const DiffCtx *args)
 {
-    const CliLines *a = args->a;
-    const CliLines *b = args->b;
+    const Lines *a = args->a;
+    const Lines *b = args->b;
     const unsigned long long length = a->length[args->one];
     return (length == b->length[args->other]) &&
            ((length == 0ULL) || (memor.cmp(&(MemoriaCfg){.src = a->unit + a->start[args->one],
@@ -205,7 +205,7 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
     // larger cell
     long long rounds = (max < CLI_DIFF_ROUNDS_FIRST) ? (max + 1) : CLI_DIFF_ROUNDS_FIRST;
     args->diff->trace = g_platform_guard->temporary_buf_alloc((unsigned long long)(rounds * rounds) * sizeof(long long),
-                                                              g_cli_text_owner);
+                                                              g_text_owner);
     if (args->diff->trace == NULL)
     {
         return 0;
@@ -219,7 +219,7 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
         {
             const long long wider = ((rounds * 2) < (max + 1)) ? (rounds * 2) : (max + 1);
             long long *const grown = g_platform_guard->temporary_buf_alloc(
-                (unsigned long long)(wider * wider) * sizeof(long long), g_cli_text_owner);
+                (unsigned long long)(wider * wider) * sizeof(long long), g_text_owner);
             if (grown == NULL)
             {
                 return 0;
@@ -227,7 +227,7 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
             // the rounds before `d` are in the first d * d entries
             memor.cpy(&(MemoriaCfg){
                 .dst = grown, .src = args->diff->trace, .bytes = (unsigned long long)(d * d) * sizeof(long long)});
-            g_platform_guard->buf_release(args->diff->trace, g_cli_text_owner);
+            g_platform_guard->buf_release(args->diff->trace, g_text_owner);
             args->diff->trace = grown;
             rounds = wider;
         }
@@ -306,7 +306,7 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
     return 1;
 }
 
-int cli_diff_line_changes(const CliDocumentOutThenCfg *args)
+int diff_line_changes(const DocumentOutThenCfg *args)
 {
     CliDiff diff;
     if ((args->then->lines > CLI_DIFF_LINES) || (args->now->lines > CLI_DIFF_LINES) ||
@@ -359,14 +359,14 @@ int cli_diff_line_changes(const CliDocumentOutThenCfg *args)
         }
         if ((puts != 0u) || (taken != 0u))
         {
-            args->each(&(CliEachHunkCfg){args->context, line - puts, line, then_line - taken, then_line});
+            args->each(&(EachHunkCfg){args->context, line - puts, line, then_line - taken, then_line});
         }
         puts = 0u;
         taken = 0u;
         line += (at < diff.steps) ? 1u : 0u;
         then_line += (at < diff.steps) ? 1u : 0u;
     }
-    g_platform_guard->buf_release(diff.trace, g_cli_text_owner);
-    g_platform_guard->buf_release(diff.cell, g_cli_text_owner);
+    g_platform_guard->buf_release(diff.trace, g_text_owner);
+    g_platform_guard->buf_release(diff.cell, g_text_owner);
     return found;
 }

@@ -107,11 +107,11 @@ static int request_given(const CliDebugSessionCommandCtx *args)
         mmgr_line_put(args->err_msg, "no answer");
         return 0;
     }
-    args->answer->root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+    args->answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                     .json = &args->answer->json, .text = s_reply, .size = CLI_UNITY_LENGTH(s_reply),
                                     .nodes_more = 0u, .text_more = 0ULL, .err_msg = args->err_msg,
-                                    .owner = g_cli_debug_owner);
-    return args->answer->root != CLI_JSON_NONE;
+                                    .owner = g_debug_owner);
+    return args->answer->root != JSON_NONE;
 }
 
 static void answer_free_given(const CliDebugSessionCommandCtx *args)
@@ -123,7 +123,7 @@ static void answer_free_given(const CliDebugSessionCommandCtx *args)
 static int s_dap_answers;
 static int s_dap_sends;
 
-static int dap_request_given(const CliDapErrMsgCfg *args)
+static int dap_request_given(const DapErrMsgCfg *args)
 {
     said("request:");
     said(args->command);
@@ -136,7 +136,7 @@ static int dap_request_given(const CliDapErrMsgCfg *args)
     return s_dap_answers;
 }
 
-static int dap_send_given(const CliDapErrMsgCommandCfg *args)
+static int dap_send_given(const DapErrMsgCommandCfg *args)
 {
     said("send:");
     said(args->command);
@@ -148,7 +148,7 @@ static int dap_send_given(const CliDapErrMsgCommandCfg *args)
     return s_dap_sends;
 }
 
-static void forgotten_given(const CliDapErrMsgCommandSeqCfg *args)
+static void forgotten_given(const DapErrMsgCommandSeqCfg *args)
 {
     said_id("forgotten:", args->seq);
 }
@@ -156,7 +156,7 @@ static void forgotten_given(const CliDapErrMsgCommandSeqCfg *args)
 // the step that a step across ends with: whether it steps
 static int s_steps;
 
-static int step_given(const CliDebugOutErrMsgIdThreadHowCfg *args)
+static int step_given(const DebugOutErrMsgIdThreadHowCfg *args)
 {
     said_id("step:", args->id);
     said(args->how);
@@ -164,9 +164,9 @@ static int step_given(const CliDebugOutErrMsgIdThreadHowCfg *args)
 }
 
 // the temp folder, a folder of the case
-static char s_temporary[CLI_PATH_MAX_LEN];
+static char s_temporary[PATH_MAX_LEN];
 
-static void temp_folder_given(const CliFolderCtx *args)
+static void temp_folder_given(const FolderCtx *args)
 {
     memor.cpy(&(MemoriaCfg){
         .dst = args->folder_out, .src = s_temporary, .bytes = CLI_UNITY_LENGTH(s_temporary) + 1ULL});
@@ -183,30 +183,30 @@ static const CliDebugErrMsgIdNs s_test_id = {.take = take_given, .native_get = n
 static const CliDebugSessionErrMsgNs s_test_session = {
     .let_go = let_go_given, .lldb_command = lldb_command_given, .lldb_script = lldb_script_given};
 static const CliDebugSessionCommandNs s_test_command = {.request = request_given, .answer_free = answer_free_given};
-static const CliDapErrMsgNs s_test_dap = {.request = dap_request_given};
-static const CliDapErrMsgCommandNs s_test_send = {.send = dap_send_given};
-static const CliDapErrMsgCommandSeqNs s_test_seq = {.forgotten = forgotten_given};
-static const CliDebugOutErrMsgIdThreadHowNs s_test_step = {.step = step_given};
-static const CliFolderNs s_test_folder = {.temp_folder = temp_folder_given};
+static const DapErrMsgNs s_test_dap = {.request = dap_request_given};
+static const DapErrMsgCommandNs s_test_send = {.send = dap_send_given};
+static const DapErrMsgCommandSeqNs s_test_seq = {.forgotten = forgotten_given};
+static const DebugOutErrMsgIdThreadHowNs s_test_step = {.step = step_given};
+static const FolderNs s_test_folder = {.temp_folder = temp_folder_given};
 
 #define cli_debug_err_msg_id_internal s_test_id
 #define cli_debug_session_err_msg_internal s_test_session
 #define cli_debug_session_command_internal s_test_command
-#define cli_dap_err_msg s_test_dap
-#define cli_dap_err_msg_command s_test_send
-#define cli_dap_err_msg_command_seq s_test_seq
-#define cli_debug_out_err_msg_id_thread_how s_test_step
-#define cli_folder_internal s_test_folder
+#define dap_err_msg s_test_dap
+#define dap_err_msg_command s_test_send
+#define dap_err_msg_command_seq s_test_seq
+#define debug_out_err_msg_id_thread_how s_test_step
+#define folder_internal s_test_folder
 #define cli_debug_run run_given
 #include "ui/cli/src/debug/debug_step.c"
 #undef cli_debug_err_msg_id_internal
 #undef cli_debug_session_err_msg_internal
 #undef cli_debug_session_command_internal
-#undef cli_dap_err_msg
-#undef cli_dap_err_msg_command
-#undef cli_dap_err_msg_command_seq
-#undef cli_debug_out_err_msg_id_thread_how
-#undef cli_folder_internal
+#undef dap_err_msg
+#undef dap_err_msg_command
+#undef dap_err_msg_command_seq
+#undef debug_out_err_msg_id_thread_how
+#undef folder_internal
 #undef cli_debug_run
 
 // ---- the fixture ----
@@ -219,8 +219,8 @@ static VerbaLinea s_why;
 // the step `how` of session `id`'s thread 5: what the call answers
 static int stepped(unsigned long long id, const char *how)
 {
-    const int done = cli_debug_step(
-        &(CliDebugOutErrMsgIdThreadHowCfg){.out = &s_out, .err_msg = &s_why, .id = id, .thread = 5LL, .how = how});
+    const int done = debug_step(
+        &(DebugOutErrMsgIdThreadHowCfg){.out = &s_out, .err_msg = &s_why, .id = id, .thread = 5LL, .how = how});
     (void)mmgr_line_finish(&s_out);
     (void)mmgr_line_finish(&s_why);
     return done;
@@ -229,8 +229,8 @@ static int stepped(unsigned long long id, const char *how)
 // the step across of session `id` in the tree `/tree`: what the call answers
 static int stepped_across(unsigned long long id)
 {
-    const int done = cli_debug_step_across(
-        &(CliDebugRootOutErrMsgCfg){.root = "/tree", .out = &s_out, .err_msg = &s_why, .id = id, .thread = 5LL});
+    const int done = debug_step_across(
+        &(DebugRootOutErrMsgCfg){.root = "/tree", .out = &s_out, .err_msg = &s_why, .id = id, .thread = 5LL});
     (void)mmgr_line_finish(&s_why);
     return done;
 }
@@ -345,10 +345,10 @@ void test_an_lldb_command_whose_request_fails_gives_why(void)
 void test_orior_s_script_is_written_and_imported_once(void)
 {
     TEST_ASSERT_TRUE(scripted());
-    char script[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_temporary, .relative = "orior-lldb", .joined = folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "orior_lldb.py", .joined = script);
+    char script[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_temporary, .relative = "orior-lldb", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "orior_lldb.py", .joined = script);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = script));
     CLI_TEST_ASSERT_CONTAINS("|command|command script import \"", s_said);
     CLI_TEST_ASSERT_CONTAINS("orior_lldb.py\"", s_said);
@@ -378,16 +378,16 @@ void test_a_script_whose_folder_or_file_cannot_be_made_says_where(void)
 void test_a_script_whose_file_cannot_be_written_says_where(void)
 {
     // a folder where the script goes
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("debug_step/orior-lldb/orior_lldb.py", folder);
     TEST_ASSERT_FALSE(scripted());
     TEST_ASSERT_EQUAL_STRING("", s_said);
-    char script[CLI_PATH_MAX_LEN];
-    char expected[CLI_PATH_MAX_LEN * 2u];
+    char script[PATH_MAX_LEN];
+    char expected[PATH_MAX_LEN * 2u];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_temporary, .relative = "orior-lldb/orior_lldb.py",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_temporary, .relative = "orior-lldb/orior_lldb.py",
                .joined = script);
-    cli_message_put(&(CliMessageCfg){.id = "debug-step.cannot-write-lldb-script",
+    command_line_message_put(&(MessageCfg){.id = "debug-step.cannot-write-lldb-script",
                                      .out = &line,
                                      .names = (const char *const[]){"script"},
                                      .values = (const char *const[]){script},
@@ -396,7 +396,7 @@ void test_a_script_whose_file_cannot_be_written_says_where(void)
     TEST_ASSERT_EQUAL_STRING(expected, s_why_buf);
 }
 
-// ---- cli_debug_step ----
+// ---- debug_step ----
 
 void test_a_word_that_is_not_a_step_is_refused(void)
 {
@@ -469,9 +469,9 @@ void test_a_step_out_whose_caller_has_no_file_leaves_for_the_python(void)
 
 void test_a_step_out_whose_caller_is_a_file_steps_out_in_the_c(void)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     cli_unity_file(s_temporary, "caller.c", "int x;\n");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_temporary, .relative = "caller.c", .joined = file);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_temporary, .relative = "caller.c", .joined = file);
     for (char *at = file; at[0] != '\0'; at += 1)
     {
         at[0] = (at[0] == '\\') ? '/' : at[0];
@@ -522,7 +522,7 @@ void test_a_step_out_of_a_session_whose_parent_debugs_another_native_one_steps_a
     TEST_ASSERT_EQUAL_STRING("|take:3|let-go:2|request:|stepOut|{\"threadId\":5}|let-go:3", s_said);
 }
 
-// ---- cli_debug_step_across ----
+// ---- debug_step_across ----
 
 void test_a_step_across_marks_both_sessions_where_the_script_set_a_breakpoint(void)
 {

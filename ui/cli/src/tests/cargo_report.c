@@ -6,7 +6,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -19,7 +19,7 @@ typedef struct
     unsigned long long name_size;
     unsigned long long message;
     unsigned long long message_size;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     int positioned;
     long long line;
 } CliCargoFailure;
@@ -54,7 +54,7 @@ EMBED_INLINE int report_line(const CargoReportCtx *args)
         return 0;
     }
     *start = *at;
-    const CliTextLine bounds = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = *at, .size = size);
+    const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = *at, .size = size);
     unsigned long long end = bounds.stop;
     *at = bounds.next;
     end -= bounds.stop - bounds.cut;
@@ -67,7 +67,7 @@ EMBED_INLINE void report_trim(const CargoReportCtx *args)
 {
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = args->text + *args->start,
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->text + *args->start,
                .size = *args->length, .from_u64s = &from, .to_u64s = &to);
     *args->start += from;
     *args->length = to - from;
@@ -76,7 +76,7 @@ EMBED_INLINE void report_trim(const CargoReportCtx *args)
 // whether `length` bytes from `start` begin with `head`
 EMBED_INLINE int report_starts(const CargoReportCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->head, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->head, .cap = POOL_BYTES});
     return (args->length_value >= size) &&
            (memor.cmp(&(MemoriaCfg){.src = args->text + args->start_value, .other = args->head, .bytes = size}) == 0);
 }
@@ -149,14 +149,14 @@ int cli_cargo_position_get(const CliCargoReportSizeTextPathCfg *args)
     const char *const base = args->text + start;
     unsigned long long column = length;
     column =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = base, .at = column, .set = ":");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = base, .at = column, .set = ":");
     if (column == 0ULL)
     {
         return 0;
     }
     unsigned long long number = column - 1ULL;
     number =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = base, .at = number, .set = ":");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = base, .at = number, .set = ":");
     if (number == 0ULL)
     {
         return 0;
@@ -181,7 +181,7 @@ int cli_cargo_position_get(const CliCargoReportSizeTextPathCfg *args)
     {
         return 0;
     }
-    VerbaLinea out = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea out = {args->path, PATH_MAX_LEN, 0ULL};
     for (unsigned long long at = 0ULL; at + 1ULL < number; at += 1ULL)
     {
         mmgr_line_ch(&out, (base[at] == '\\') ? '/' : base[at]);
@@ -262,7 +262,7 @@ EMBED_INLINE void report_failure_read(const CargoReportCtx *args)
         }
         // panicked at src/lib.rs:4:5:, the message on the lines after it
         unsigned long long position_size = rest;
-        position_size = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+        position_size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                    .text = args->out + after, .at = position_size, .set = ":");
         args->failure->positioned =
             EMBED_CALL(cli_cargo_report_size_text_path.cargo_position_get, CliCargoReportSizeTextPathCfg,
@@ -312,8 +312,8 @@ void cli_cargo_failures_each(const CliCargoReportSizeOutCfg *args)
                 : 0u;
     }
     CliCargoFailure *const failures = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)named + 1ULL) * sizeof(CliCargoFailure), g_cli_tests_owner);
-    char *const texts = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_tests_owner);
+        ((unsigned long long)named + 1ULL) * sizeof(CliCargoFailure), g_tests_owner);
+    char *const texts = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_tests_owner);
     VerbaLinea text = mmgr_line_over(texts, size + 1ULL);
     unsigned int count = 0u;
     at = 0ULL;
@@ -351,14 +351,14 @@ void cli_cargo_failures_each(const CliCargoReportSizeOutCfg *args)
         }
         if (!later)
         {
-            EMBED_CALL(args->each, CliEachNameMessagePathLineCfg, .context = args->context, .name = out + failure->name,
+            EMBED_CALL(args->each, EachNameMessagePathLineCfg, .context = args->context, .name = out + failure->name,
                        .name_size = failure->name_size, .message = texts + failure->message,
                        .message_size = failure->message_size, .path = failure->positioned ? failure->path : NULL,
                        .line = failure->line);
         }
     }
-    g_platform_guard->buf_release(texts, g_cli_tests_owner);
-    g_platform_guard->buf_release(failures, g_cli_tests_owner);
+    g_platform_guard->buf_release(texts, g_tests_owner);
+    g_platform_guard->buf_release(failures, g_tests_owner);
 }
 
 int cli_cargo_build_error(const CliCargoReportSizeCfg *args)
@@ -388,7 +388,7 @@ int cli_cargo_build_error(const CliCargoReportSizeCfg *args)
          reserved += 1u)
     {
         while ((size_of > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
-                                        .src = " \t", .cap = CLI_POOL_BYTES, .byte = args->output[start]}) != NULL))
+                                        .src = " \t", .cap = POOL_BYTES, .byte = args->output[start]}) != NULL))
         {
             start += 1ULL;
             size_of -= 1ULL;
@@ -430,26 +430,26 @@ void cli_cargo_last_line(const CliCargoReportSizeTextCfg *args)
     }
     VerbaLinea line = {args->out_out, args->capacity, 0ULL};
     mmgr_line_put_n(&line, found ? args->text + last : args->none,
-                    found ? last_size : cellul.len(&(CatenaFinitaCfg){.src = args->none, .cap = CLI_POOL_BYTES}));
+                    found ? last_size : cellul.len(&(CatenaFinitaCfg){.src = args->none, .cap = POOL_BYTES}));
     *length = line.at;
 }
 
 void cli_cargo_workspace_get(const CliCargoReportCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char above[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char above[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = args->workspace,
                             .src = args->package,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->package, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->package, .cap = POOL_BYTES}) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = folder,
                             .src = args->package,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->package, .cap = CLI_POOL_BYTES}) + 1u});
-    const embed_word root_size = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->package, .cap = POOL_BYTES}) + 1u});
+    const embed_word root_size = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
     int going = 1;
     while (going)
     {
         const int inside =
-            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = folder, .other_pointer = args->root,
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = folder, .other_pointer = args->root,
                        .size = root_size) &&
             ((folder[root_size] == '\0') || (folder[root_size] == '/') || (folder[root_size] == '\\') ||
              (root_size == 0u) || (args->root[root_size - 1u] == '/') || (args->root[root_size - 1u] == '\\'));
@@ -458,11 +458,11 @@ void cli_cargo_workspace_get(const CliCargoReportCfg *args)
             going = 0;
             continue;
         }
-        char manifest[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "Cargo.toml", .joined = manifest);
+        char manifest[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "Cargo.toml", .joined = manifest);
         unsigned long long size = 0ULL;
-        const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = manifest,
-                                                      .size_pointer = &size, .owner = g_cli_tests_owner);
+        const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = manifest,
+                                                      .size_pointer = &size, .owner = g_tests_owner);
         unsigned long long at = 0ULL;
         unsigned long long start = 0ULL;
         unsigned long long length = 0ULL;
@@ -476,15 +476,15 @@ void cli_cargo_workspace_get(const CliCargoReportCfg *args)
                 (length == 11ULL) &&
                 (memor.cmp(&(MemoriaCfg){.src = bytes + start, .other = "[workspace]", .bytes = 11u}) == 0);
         }
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_tests_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_tests_owner);
         if (workspace_table)
         {
             memor.cpy(
                 &(MemoriaCfg){.dst = args->workspace,
                               .src = folder,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES}) + 1u});
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}) + 1u});
         }
-        if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = folder, .out = above))
+        if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = folder, .out = above))
         {
             going = 0;
             continue;

@@ -52,65 +52,65 @@ static const char s_fallback[] =
 
 // the bits of a hat at each of its eight places, from up round to the right
 static const unsigned char s_hat_bits[8] = {
-    GUI_GAMEPAD_HAT_UP,    GUI_GAMEPAD_HAT_UP | GUI_GAMEPAD_HAT_RIGHT,
-    GUI_GAMEPAD_HAT_RIGHT, GUI_GAMEPAD_HAT_DOWN | GUI_GAMEPAD_HAT_RIGHT,
-    GUI_GAMEPAD_HAT_DOWN,  GUI_GAMEPAD_HAT_DOWN | GUI_GAMEPAD_HAT_LEFT,
-    GUI_GAMEPAD_HAT_LEFT,  GUI_GAMEPAD_HAT_UP | GUI_GAMEPAD_HAT_LEFT,
+    GAMEPAD_HAT_UP,    GAMEPAD_HAT_UP | GAMEPAD_HAT_RIGHT,
+    GAMEPAD_HAT_RIGHT, GAMEPAD_HAT_DOWN | GAMEPAD_HAT_RIGHT,
+    GAMEPAD_HAT_DOWN,  GAMEPAD_HAT_DOWN | GAMEPAD_HAT_LEFT,
+    GAMEPAD_HAT_LEFT,  GAMEPAD_HAT_UP | GAMEPAD_HAT_LEFT,
 };
 
-unsigned int gui_gamepads_begun(const GuiGamepadsCfg *args)
+unsigned int gamepads_begun(const GamepadsCfg *args)
 {
-    GuiGamepads *const pads = args->pads;
+    Gamepads *const pads = args->pads;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pads, .val = 0, .bytes = sizeof(*pads));
     pads->mappings = args->mappings;
     pads->mappings_count = args->mappings_count;
     pads->each = args->each;
     pads->context = args->context;
-    (void)EMBED_CALL(gui_gamepad.mapping_read, GuiGamepadCfg, .text = s_fallback,
+    (void)EMBED_CALL(gamepad.mapping_read, GamepadCfg, .text = s_fallback,
                      .length = (unsigned int)(sizeof(s_fallback) - 1u), .mapping_out = &pads->fallback);
     unsigned int line = 0u;
     const unsigned int answer = EMBED_CALL(
-        gui_gamepad.read, GuiGamepadCfg, .text = s_built_in, .length = (unsigned int)(sizeof(s_built_in) - 1u),
-        .platform = args->platform, .mappings = pads->built_in, .room = GUI_GAMEPAD_BUILT_IN,
+        gamepad.read, GamepadCfg, .text = s_built_in, .length = (unsigned int)(sizeof(s_built_in) - 1u),
+        .platform = args->platform, .mappings = pads->built_in, .room = GAMEPAD_BUILT_IN,
         .count_out = &pads->built_in_count, .line_out = &line, .owner = args->owner);
     // the system's own lines always read, and only a pool with no cell refuses them
-    return (answer == GUI_GAMEPAD_READ) ? GUI_GAMEPAD_READ : GUI_GAMEPAD_NO_CELL;
+    return (answer == GAMEPAD_READ) ? GAMEPAD_READ : GAMEPAD_NO_CELL;
 }
 
-unsigned int gui_gamepads_found(const GuiGamepadsCfg *args)
+unsigned int gamepads_found(const GamepadsCfg *args)
 {
-    const GuiGamepads *const pads = args->pads;
-    for (unsigned int pad = 0u; pad < GUI_GAMEPADS; pad += 1u)
+    const Gamepads *const pads = args->pads;
+    for (unsigned int pad = 0u; pad < GAMEPADS; pad += 1u)
     {
         if ((pads->slots[pad].joined == 1u) && (pads->slots[pad].handle == args->handle))
         {
             return pad;
         }
     }
-    return GUI_GAMEPADS;
+    return GAMEPADS;
 }
 
-unsigned int gui_gamepads_joined(const GuiGamepadsCfg *args)
+unsigned int gamepads_joined(const GamepadsCfg *args)
 {
-    GuiGamepads *const pads = args->pads;
+    Gamepads *const pads = args->pads;
     unsigned int pad = 0u;
-    while ((pad < GUI_GAMEPADS) && (pads->slots[pad].joined == 1u))
+    while ((pad < GAMEPADS) && (pads->slots[pad].joined == 1u))
     {
         pad += 1u;
     }
-    if (pad == GUI_GAMEPADS)
+    if (pad == GAMEPADS)
     {
-        return GUI_GAMEPADS;
+        return GAMEPADS;
     }
-    GuiGamepadSlot *const slot = &pads->slots[pad];
+    GamepadSlot *const slot = &pads->slots[pad];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = slot, .val = 0, .bytes = sizeof(*slot));
-    const GuiGamepadMapping *const program =
-        EMBED_CALL(gui_gamepad.found, GuiGamepadCfg, .mappings_read = pads->mappings, .count = pads->mappings_count,
+    const GamepadMapping *const program =
+        EMBED_CALL(gamepad.found, GamepadCfg, .mappings_read = pads->mappings, .count = pads->mappings_count,
                    .vendor = args->vendor, .product = args->product, .version = args->version);
-    const GuiGamepadMapping *const system =
-        EMBED_CALL(gui_gamepad.found, GuiGamepadCfg, .mappings_read = pads->built_in, .count = pads->built_in_count,
+    const GamepadMapping *const system =
+        EMBED_CALL(gamepad.found, GamepadCfg, .mappings_read = pads->built_in, .count = pads->built_in_count,
                    .vendor = args->vendor, .product = args->product, .version = args->version);
-    const GuiGamepadMapping *const own = (args->mapping != NULL) ? args->mapping : &pads->fallback;
+    const GamepadMapping *const own = (args->mapping != NULL) ? args->mapping : &pads->fallback;
     slot->mapping = (program != NULL) ? *program : ((system != NULL) ? *system : *own);
     slot->joined = 1u;
     slot->handle = args->handle;
@@ -119,38 +119,38 @@ unsigned int gui_gamepads_joined(const GuiGamepadsCfg *args)
     slot->version = args->version;
     const size_t name = (args->name == NULL) ? 0u
                                              : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->name,
-                                                          .cap = GUI_GAMEPAD_NAME_BYTES - 1u);
+                                                          .cap = GAMEPAD_NAME_BYTES - 1u);
     if (name != 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slot->name, .src = args->name, .bytes = name);
     }
-    pads->each(pads->context, &(GuiInput){.type = GUI_INPUT_PAD_JOINED, .pad = pad, .name = slot->name});
+    pads->each(pads->context, &(Input){.type = INPUT_PAD_JOINED, .pad = pad, .name = slot->name});
     return pad;
 }
 
-void gui_gamepads_left(const GuiGamepadsCfg *args)
+void gamepads_left(const GamepadsCfg *args)
 {
-    GuiGamepads *const pads = args->pads;
-    const unsigned int pad = EMBED_CALL(gui_gamepads_found, GuiGamepadsCfg, .pads = pads, .handle = args->handle);
-    if (pad == GUI_GAMEPADS)
+    Gamepads *const pads = args->pads;
+    const unsigned int pad = EMBED_CALL(gamepads_found, GamepadsCfg, .pads = pads, .handle = args->handle);
+    if (pad == GAMEPADS)
     {
         return;
     }
     pads->slots[pad].joined = 0u;
-    pads->each(pads->context, &(GuiInput){.type = GUI_INPUT_PAD_LEFT, .pad = pad});
+    pads->each(pads->context, &(Input){.type = INPUT_PAD_LEFT, .pad = pad});
 }
 
-void gui_gamepads_raw_given(const GuiGamepadsCfg *args)
+void gamepads_raw_given(const GamepadsCfg *args)
 {
-    GuiGamepads *const pads = args->pads;
-    if ((args->pad >= GUI_GAMEPADS) || (pads->slots[args->pad].joined == 0u))
+    Gamepads *const pads = args->pads;
+    if ((args->pad >= GAMEPADS) || (pads->slots[args->pad].joined == 0u))
     {
         return;
     }
-    GuiGamepadSlot *const slot = &pads->slots[args->pad];
-    GuiGamepadState state;
-    EMBED_CALL(gui_gamepad.mapped, GuiGamepadCfg, .mapping = &slot->mapping, .raw = &slot->raw, .state_out = &state);
-    EMBED_CALL(gui_gamepad.changed, GuiGamepadCfg, .before = &slot->state, .state = &state, .pad = args->pad,
+    GamepadSlot *const slot = &pads->slots[args->pad];
+    GamepadState state;
+    EMBED_CALL(gamepad.mapped, GamepadCfg, .mapping = &slot->mapping, .raw = &slot->raw, .state_out = &state);
+    EMBED_CALL(gamepad.changed, GamepadCfg, .before = &slot->state, .state = &state, .pad = args->pad,
                .each = pads->each, .context = pads->context);
     slot->state = state;
 }
@@ -158,34 +158,34 @@ void gui_gamepads_raw_given(const GuiGamepadsCfg *args)
 // The kind of the control at `page` and `usage`: a button, an axis or a hat, or none
 static unsigned int gamepad_element_kind(unsigned int page, unsigned int usage)
 {
-    if (page == GUI_GAMEPAD_PAGE_BUTTON)
+    if (page == GAMEPAD_PAGE_BUTTON)
     {
-        return GUI_GAMEPAD_BUTTON;
+        return GAMEPAD_BUTTON;
     }
-    if ((page == GUI_GAMEPAD_PAGE_DESKTOP) && (usage >= GUI_GAMEPAD_USAGE_X) && (usage <= GUI_GAMEPAD_USAGE_WHEEL))
+    if ((page == GAMEPAD_PAGE_DESKTOP) && (usage >= GAMEPAD_USAGE_X) && (usage <= GAMEPAD_USAGE_WHEEL))
     {
-        return GUI_GAMEPAD_AXIS;
+        return GAMEPAD_AXIS;
     }
-    if ((page == GUI_GAMEPAD_PAGE_SIMULATION) &&
-        ((usage == GUI_GAMEPAD_USAGE_ACCELERATOR) || (usage == GUI_GAMEPAD_USAGE_BRAKE)))
+    if ((page == GAMEPAD_PAGE_SIMULATION) &&
+        ((usage == GAMEPAD_USAGE_ACCELERATOR) || (usage == GAMEPAD_USAGE_BRAKE)))
     {
-        return GUI_GAMEPAD_AXIS;
+        return GAMEPAD_AXIS;
     }
-    return ((page == GUI_GAMEPAD_PAGE_DESKTOP) && (usage == GUI_GAMEPAD_USAGE_HAT)) ? GUI_GAMEPAD_HAT
-                                                                                    : GUI_GAMEPAD_NONE;
+    return ((page == GAMEPAD_PAGE_DESKTOP) && (usage == GAMEPAD_USAGE_HAT)) ? GAMEPAD_HAT
+                                                                                    : GAMEPAD_NONE;
 }
 
 // the order of the kinds: the buttons, the axes, the hats, then the controls of no kind
 static unsigned int gamepad_kind_rank(unsigned int kind)
 {
-    return (kind == GUI_GAMEPAD_NONE) ? 3u : (kind - 1u);
+    return (kind == GAMEPAD_NONE) ? 3u : (kind - 1u);
 }
 
 // the order of two controls: by the rank of their kind, then by page, then by usage
 static int gamepad_element_order(const void *left, const void *right)
 {
-    const GuiGamepadElement *const one = (const GuiGamepadElement *)left;
-    const GuiGamepadElement *const other = (const GuiGamepadElement *)right;
+    const GamepadElement *const one = (const GamepadElement *)left;
+    const GamepadElement *const other = (const GamepadElement *)right;
     const unsigned int ones[3] = {gamepad_kind_rank(gamepad_element_kind(one->page, one->usage)), one->page,
                                   one->usage};
     const unsigned int others[3] = {gamepad_kind_rank(gamepad_element_kind(other->page, other->usage)), other->page,
@@ -200,25 +200,25 @@ static int gamepad_element_order(const void *left, const void *right)
     return 0;
 }
 
-unsigned int gui_gamepad_elements_laid(const GuiGamepadsCfg *args)
+unsigned int gamepad_elements_laid(const GamepadsCfg *args)
 {
-    GuiGamepadElement *const elements = args->elements;
-    const unsigned int count = (args->count < GUI_GAMEPAD_ELEMENTS) ? args->count : GUI_GAMEPAD_ELEMENTS;
+    GamepadElement *const elements = args->elements;
+    const unsigned int count = (args->count < GAMEPAD_ELEMENTS) ? args->count : GAMEPAD_ELEMENTS;
     // the scratch of the sort at the bound of the controls of a device
-    GuiGamepadElement spare[GUI_GAMEPAD_ELEMENTS];
+    GamepadElement spare[GAMEPAD_ELEMENTS];
     if (count >= 2u)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = sizeof(GuiGamepadElement), .scratch = spare,
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = elements, .bytes = sizeof(GamepadElement), .scratch = spare,
                          .count = count, .order = gamepad_element_order);
     }
-    const unsigned int limits[4] = {0u, GUI_GAMEPAD_RAW_BUTTONS, GUI_GAMEPAD_RAW_AXES, GUI_GAMEPAD_RAW_HATS};
+    const unsigned int limits[4] = {0u, GAMEPAD_RAW_BUTTONS, GAMEPAD_RAW_AXES, GAMEPAD_RAW_HATS};
     unsigned int places[4] = {0u, 0u, 0u, 0u};
     unsigned int laid = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int kind = gamepad_element_kind(elements[at].page, elements[at].usage);
-        const unsigned int room = (kind != GUI_GAMEPAD_NONE) && (places[kind] < limits[kind]);
-        elements[at].kind = (room == 1u) ? kind : GUI_GAMEPAD_NONE;
+        const unsigned int room = (kind != GAMEPAD_NONE) && (places[kind] < limits[kind]);
+        elements[at].kind = (room == 1u) ? kind : GAMEPAD_NONE;
         elements[at].index = (room == 1u) ? places[kind] : 0u;
         places[kind] += room;
         laid += room;
@@ -226,9 +226,9 @@ unsigned int gui_gamepad_elements_laid(const GuiGamepadsCfg *args)
     return laid;
 }
 
-const GuiGamepadElement *gui_gamepad_element_found(const GuiGamepadsCfg *args)
+const GamepadElement *gamepad_element_found(const GamepadsCfg *args)
 {
-    const GuiGamepadElement key = {.page = args->page, .usage = args->usage};
+    const GamepadElement key = {.page = args->page, .usage = args->usage};
     unsigned int low = 0u;
     unsigned int high = args->count;
     while (low < high)
@@ -245,10 +245,10 @@ const GuiGamepadElement *gui_gamepad_element_found(const GuiGamepadsCfg *args)
     return NULL;
 }
 
-void gui_gamepad_element_put(const GuiGamepadsCfg *args)
+void gamepad_element_put(const GamepadsCfg *args)
 {
-    const GuiGamepadElement *const element = args->element;
-    GuiGamepadRaw *const raw = args->raw;
+    const GamepadElement *const element = args->element;
+    GamepadRaw *const raw = args->raw;
     long long value = args->value;
     if ((element->least < 0) && (element->bits > 0u) && (element->bits < 32u))
     {
@@ -257,19 +257,19 @@ void gui_gamepad_element_put(const GuiGamepadsCfg *args)
         value &= whole - 1LL;
         value -= ((value & (whole >> 1)) != 0LL) ? whole : 0LL;
     }
-    if (element->kind == GUI_GAMEPAD_BUTTON)
+    if (element->kind == GAMEPAD_BUTTON)
     {
         const embed_u64 bit = 1ULL << element->index;
         raw->buttons = (value != 0LL) ? (raw->buttons | bit) : (raw->buttons & ~bit);
     }
-    else if (element->kind == GUI_GAMEPAD_AXIS)
+    else if (element->kind == GAMEPAD_AXIS)
     {
         const long long range = (long long)element->most - (long long)element->least;
         const long long scaled = (range <= 0LL) ? 0LL : ((((value - element->least) * 65535LL) / range) - 32768LL);
         // the scale lies between -32768 and 32767 once clamped, inside an int
         raw->axes[element->index] = (int)((scaled < -32768LL) ? -32768LL : ((scaled > 32767LL) ? 32767LL : scaled));
     }
-    else if (element->kind == GUI_GAMEPAD_HAT)
+    else if (element->kind == GAMEPAD_HAT)
     {
         // a hat of four places steps by two of the eight
         const long long places = (long long)element->most - (long long)element->least + 1LL;

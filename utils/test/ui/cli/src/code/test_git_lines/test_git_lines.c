@@ -20,9 +20,9 @@ static char s_error[1024];
 
 static int s_lines_created;
 
-static char s_lines_sub[CLI_PATH_MAX_LEN];
+static char s_lines_sub[PATH_MAX_LEN];
 
-static char s_lines_first[CLI_NAME_MAX_LEN];
+static char s_lines_first[NAME_MAX_LEN];
 
 // git run at `root` with the words sent, NULL past the last: 1, its output trimmed into s_out, or 0
 static int git_run_result(const char *root, const char *one, const char *two, const char *three, const char *four)
@@ -70,14 +70,14 @@ static void text_stored(char *out, unsigned long long capacity, const char *text
 // a file of two commits in a sub-folder of a repository, made once for the process
 static void lines_created(void)
 {
-    char base[CLI_PATH_MAX_LEN];
+    char base[PATH_MAX_LEN];
     if (s_lines_created)
     {
         return;
     }
     s_lines_created = 1;
     cli_unity_folder("git_lines", base);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "sub", .joined = s_lines_sub);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "sub", .joined = s_lines_sub);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_lines_sub);
     repository_started(base, "main", "Grace", NULL, NULL);
     cli_unity_file(s_lines_sub, "a.txt", "one\ntwo\n");
@@ -102,7 +102,7 @@ void test_a_file_git_does_not_have_is_refused(void)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     lines_created();
-    g_platform_guard->buf_release(s_lines.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_lines.text.bytes, g_git_owner);
     s_lines.text.bytes = NULL;
     s_lines.text.used = 0ULL;
     s_lines.text.capacity = 0ULL;

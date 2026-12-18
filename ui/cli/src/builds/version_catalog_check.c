@@ -32,7 +32,7 @@ int cli_versions_names_get(const CliVersionCatalogNameCtx *args)
                 &(CatenaFinitaCfg){.src = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                                      .versions = args->versions, .at = section->name_at),
                                    .other = args->name,
-                                   .cap = CLI_POOL_BYTES}))
+                                   .cap = POOL_BYTES}))
         {
             continue;
         }
@@ -48,12 +48,12 @@ int cli_versions_names_get(const CliVersionCatalogNameCtx *args)
     args->names_out->capacity =
         (unsigned int)((bytes < CLI_VERSIONS_NAMES_TEXT) ? bytes : CLI_VERSIONS_NAMES_TEXT) + 1u;
     args->names_out->at = g_platform_guard->temporary_buf_alloc(
-        2ULL * (args->names_out->max + 1ULL) * sizeof(unsigned int), g_cli_versions_owner);
-    args->names_out->text = g_platform_guard->temporary_buf_alloc(args->names_out->capacity, g_cli_versions_owner);
+        2ULL * (args->names_out->max + 1ULL) * sizeof(unsigned int), g_versions_owner);
+    args->names_out->text = g_platform_guard->temporary_buf_alloc(args->names_out->capacity, g_versions_owner);
     if ((args->names_out->at == NULL) || (args->names_out->text == NULL))
     {
-        g_platform_guard->buf_release(args->names_out->text, g_cli_versions_owner);
-        g_platform_guard->buf_release(args->names_out->at, g_cli_versions_owner);
+        g_platform_guard->buf_release(args->names_out->text, g_versions_owner);
+        g_platform_guard->buf_release(args->names_out->at, g_versions_owner);
         args->names_out->at = NULL;
         args->names_out->size = NULL;
         args->names_out->text = NULL;
@@ -69,7 +69,7 @@ int cli_versions_names_get(const CliVersionCatalogNameCtx *args)
                 &(CatenaFinitaCfg){.src = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                                      .versions = args->versions, .at = section->name_at),
                                    .other = args->name,
-                                   .cap = CLI_POOL_BYTES}))
+                                   .cap = POOL_BYTES}))
         {
             continue;
         }
@@ -131,19 +131,19 @@ EMBED_INLINE void check_update(const VersionCatalogCheckCtx *args)
 {
     unsigned int finding = args->finding;
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    cli_message_put(&(CliMessageCfg){.id = "maven-check.update-snapshot",
+    command_line_message_put(&(MessageCfg){.id = "maven-check.update-snapshot",
                                      .out = &title,
                                      .names = (const char *const[]){"coordinates"},
                                      .values = (const char *const[]){args->coordinates},
                                      .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
                                      .count = 1u});
-    char line[CLI_PATH_MAX_LEN + 64u];
+    char line[PATH_MAX_LEN + 64u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
     mmgr_line_put(&command, " --refresh-dependencies dependencies");
     EMBED_CALL(cli_builds_found.build_run_fix, CliBuildsFoundCfg, .found = args->check->found, .finding = finding,
                .title = &title, .folder = args->check->folder,
-               .folder_size = cellul.len(&(CatenaFinitaCfg){.src = args->check->folder, .cap = CLI_POOL_BYTES}),
+               .folder_size = cellul.len(&(CatenaFinitaCfg){.src = args->check->folder, .cap = POOL_BYTES}),
                .line_text = line, .line_size = command.at);
 }
 
@@ -155,7 +155,7 @@ void cli_versions_snapshot(const CliVersionCatalogTextSizeCtx *args)
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     mmgr_line_ch(&msg, '`');
     mmgr_line_put_n(&msg, args->text, args->size);
-    mmgr_line_put(&msg, cli_message("gradle-check.snapshot-whose-newest-build"));
+    mmgr_line_put(&msg, command_line_message("gradle-check.snapshot-whose-newest-build"));
     const unsigned int finding =
         EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                    .lines = args->check->lines, .from = from, .to = to, .severity = CLI_BUILD_NOTE, .code = "snapshot");
@@ -168,7 +168,7 @@ void cli_versions_entry_error(const CliVersionCatalogFieldCtx *args)
 {
     const char *code = args->code;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    cli_message_put(&(CliMessageCfg){
+    command_line_message_put(&(MessageCfg){
         .id = args->message,
         .out = &msg,
         .names = (const char *const[]){"name"},
@@ -196,7 +196,7 @@ void cli_versions_adjacent(const CliVersionCatalogSizeCtx *args)
     {
         EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
                    .one = args->known[at],
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->known[at], .cap = CLI_POOL_BYTES}));
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->known[at], .cap = POOL_BYTES}));
     }
     for (unsigned int at = 0u; (args->names != NULL) && (at < args->names->count); at += 1u)
     {
@@ -206,7 +206,7 @@ void cli_versions_adjacent(const CliVersionCatalogSizeCtx *args)
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.change",
+        command_line_message_put(&(MessageCfg){.id = "version-catalog-check.change",
                                          .out = &title,
                                          .names = (const char *const[]){"open"},
                                          .values = (const char *const[]){args->open},
@@ -239,7 +239,7 @@ EMBED_INLINE void check_unknown_key(const VersionCatalogCheckCtx *args)
     }
     (void)mmgr_line_finish(&key_line);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.no-key",
+    command_line_message_put(&(MessageCfg){.id = "version-catalog-check.no-key",
                                      .out = &msg,
                                      .names = (const char *const[]){"of", "key"},
                                      .values = (const char *const[]){args->of, key_text},
@@ -270,7 +270,7 @@ void cli_versions_keys(const CliVersionCatalogCheckCtx *args)
         for (unsigned int one = 0u; one < args->count; one += 1u)
         {
             found |=
-                (cellul.len(&(CatenaFinitaCfg){.src = args->known[one], .cap = CLI_POOL_BYTES}) == field->key_size) &&
+                (cellul.len(&(CatenaFinitaCfg){.src = args->known[one], .cap = POOL_BYTES}) == field->key_size) &&
                 (memor.cmp(
                      &(MemoriaCfg){.src = args->known[one],
                                    .other = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
@@ -305,7 +305,7 @@ void cli_versions_check_version(const CliVersionCatalogCheckEntryCtx *args)
     {
         EMBED_CALL(cli_version_catalog_check_internal.versions_keys, CliVersionCatalogCheckCtx,
                    .versions = args->versions, .check = args->check, .table = args->entry, .known = s_version_keys,
-                   .count = 5u, .of = cli_message("version-catalog-check.version-table"));
+                   .count = 5u, .of = command_line_message("version-catalog-check.version-table"));
         return;
     }
     EMBED_CALL(cli_version_catalog_field_internal.versions_entry_error, CliVersionCatalogFieldCtx,
@@ -322,12 +322,12 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
         const char *const key = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                            .versions = args->versions, .at = field->key_at);
         const CliVersionsField *named = NULL;
-        if ((cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "version.ref", .cap = CLI_POOL_BYTES})) &&
+        if ((cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "version.ref", .cap = POOL_BYTES})) &&
             (field->shape == CLI_VERSIONS_TEXT))
         {
             named = field;
         }
-        else if ((cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "version", .cap = CLI_POOL_BYTES})) &&
+        else if ((cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "version", .cap = POOL_BYTES})) &&
                  (field->shape == CLI_VERSIONS_TABLE))
         {
             const unsigned int inner =
@@ -337,7 +337,7 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
                         ? &args->versions->parsed.field[inner]
                         : NULL;
         }
-        else if ((cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "version", .cap = CLI_POOL_BYTES})) &&
+        else if ((cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "version", .cap = POOL_BYTES})) &&
                  (field->shape == CLI_VERSIONS_TEXT) &&
                  EMBED_CALL(cli_builds_size_version.build_snapshot, CliBuildsSizeVersionCfg,
                             .version = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
@@ -370,7 +370,7 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.version-ref-unknown",
+        command_line_message_put(&(MessageCfg){.id = "version-catalog-check.version-ref-unknown",
                                          .out = &msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},

@@ -17,7 +17,7 @@ typedef struct
     const char *typed;
     unsigned long long length;
     PlatformText transferred;
-    CliDeclared each;
+    Declared each;
     void *context;
 } CliComplete;
 // the max bytes the names passed on grow to
@@ -40,7 +40,7 @@ typedef struct
 EMBED_INLINE void complete_offer(const SymbolsCompleteCtx *args)
 {
     if ((args->length < args->complete->length) ||
-        !EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->name,
+        !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name,
                     .other_pointer = args->complete->typed, .size = args->complete->length))
     {
         return;
@@ -48,11 +48,11 @@ EMBED_INLINE void complete_offer(const SymbolsCompleteCtx *args)
     const int saved = mmgr_line_ok(&args->complete->transferred.line);
     for (unsigned long long at = 0ULL; saved && (at < platform_text_size(&args->complete->transferred));
          at +=
-         cellul.len(&(CatenaFinitaCfg){.src = args->complete->transferred.cell + at, .cap = CLI_POOL_BYTES}) + 1ULL)
+         cellul.len(&(CatenaFinitaCfg){.src = args->complete->transferred.cell + at, .cap = POOL_BYTES}) + 1ULL)
     {
         const char *const one = args->complete->transferred.cell + at;
-        if ((cellul.len(&(CatenaFinitaCfg){.src = one, .cap = CLI_POOL_BYTES}) == args->length) &&
-            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = one, .other_pointer = args->name,
+        if ((cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES}) == args->length) &&
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = one, .other_pointer = args->name,
                        .size = args->length))
         {
             return;
@@ -61,7 +61,7 @@ EMBED_INLINE void complete_offer(const SymbolsCompleteCtx *args)
     // a name is below 2^32 bytes
     mmgr_line_put_n(&args->complete->transferred.line, args->name, (embed_word)args->length);
     mmgr_line_ch(&args->complete->transferred.line, '\0');
-    EMBED_CALL(args->complete->each, CliDeclaredCfg, .context = args->complete->context, .name = args->name,
+    EMBED_CALL(args->complete->each, DeclaredCfg, .context = args->complete->context, .name = args->name,
                .length = args->length, .type = args->type, .line = args->line);
 }
 
@@ -89,7 +89,7 @@ EMBED_INLINE void complete_branch(const SymbolsCompleteCtx *args)
         EMBED_CALL(complete_offer, SymbolsCompleteCtx, .complete = args->complete, .name = scratch + declared[at].name,
                    .length = declared[at].length, .type = scratch + declared[at].type, .line = declared[at].line);
     }
-    g_platform_guard->buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_code_owner);
 }
 
 // The names on the line under edit, `read` its leaves, offered on that line, the word typed at the leaf `place` left
@@ -116,7 +116,7 @@ EMBED_INLINE void complete_line(const SymbolsCompleteCtx *args)
     }
 }
 
-static int cli_symbols_complete_run(const CliSymbolsPathTextSizeCfg *args)
+static int cli_symbols_complete_run(const SymbolsPathTextSizeCfg *args)
 {
     // the line under edit: its first byte, then the byte after its last
     unsigned long long start = 0ULL;
@@ -124,7 +124,7 @@ static int cli_symbols_complete_run(const CliSymbolsPathTextSizeCfg *args)
     {
         lines += (args->text[start] == '\n') ? 1u : 0u;
     }
-    const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+    const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                               .text = args->text, .at = start, .size = args->size, .set = "\n");
     // that line's leaves alone, read from the grammar's root, each at its bytes in the line
     CliLeafRead read;
@@ -149,7 +149,7 @@ static int cli_symbols_complete_run(const CliSymbolsPathTextSizeCfg *args)
                             {NULL},
                             args->each_declared,
                             args->context};
-    platform_text_begun(&complete.transferred, CLI_COMPLETE_CAPACITY, platform_place_g_cli_code_owner,
+    platform_text_begun(&complete.transferred, CLI_COMPLETE_CAPACITY, platform_place_g_code_owner,
                         PLATFORM_TIER_TEMPORARY);
     const int done = complete.transferred.cell != NULL;
     if (done)
@@ -159,28 +159,28 @@ static int cli_symbols_complete_run(const CliSymbolsPathTextSizeCfg *args)
     if (done && leaved)
     {
         EMBED_CALL(complete_line, SymbolsCompleteCtx, .complete = &complete, .read = &read,
-                   .place = named ? place : CLI_JSON_NONE, .line = args->line);
+                   .place = named ? place : JSON_NONE, .line = args->line);
     }
     if (!done)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-complete.not-enough-memory-completions"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-complete.not-enough-memory-completions"));
     }
     if (leaved)
     {
-        g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(read.leaf, g_leaves_owner);
     }
     platform_text_ended(&complete.transferred);
     return done;
 }
 
-// One call of cli_symbols_complete as a job of the tree: its arguments, and its result as the job ends
+// One call of symbols_complete as a job of the tree: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliSymbolsPathTextSizeCfg *args;
+    const SymbolsPathTextSizeCfg *args;
     int result;
 } CliTreeJobSymbolsComplete;
 
-// the job of cli_symbols_complete, run by the thread that holds the claim of the tree
+// the job of symbols_complete, run by the thread that holds the claim of the tree
 static void cli_symbols_complete_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -188,7 +188,7 @@ static void cli_symbols_complete_job(void *context)
     call->result = cli_symbols_complete_run(call->args);
 }
 
-int cli_symbols_complete(const CliSymbolsPathTextSizeCfg *args)
+int symbols_complete(const SymbolsPathTextSizeCfg *args)
 {
     CliTreeJobSymbolsComplete call = {args, 0};
     cli_tree_run(cli_symbols_complete_job, &call);

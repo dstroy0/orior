@@ -17,8 +17,8 @@ typedef struct
 {
     unsigned long long ask;
     char word[CLI_PANELS_WORD];
-    char key[CLI_NAME_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long line;
     unsigned long long from;
     unsigned long long to;
@@ -44,7 +44,7 @@ typedef struct
 static EmbedTurnstiles s_hover_turnstiles;
 static EmbedTicketRing s_hover_ring;
 static embed_atomic_u32 s_hover_ticket;
-static CliWake s_hover_wake = CLI_WAKE_INIT;
+static Wake s_hover_wake = WAKE_INIT;
 static embed_u32 s_hover_taken;
 static int s_hover_ring_positioned;
 
@@ -58,9 +58,9 @@ void panels_hover_ring_positioned(void)
     }
     memor.set(&(MemoriaCfg){.dst = &s_hover_turnstiles, .val = 0, .bytes = sizeof(s_hover_turnstiles)});
     EmbedTicketRingSlot *const slots =
-        (EmbedTicketRingSlot *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_HOVER_ANSWERS);
-    memor.set(&(MemoriaCfg){.dst = slots, .val = 0, .bytes = CLI_PANELS_HOVER_RING_BYTES});
-    EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &s_hover_ring, slots, CLI_PANELS_HOVER_RING_SHIFT);
+        (EmbedTicketRingSlot *)(void *)EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_HOVER_ANSWERS);
+    memor.set(&(MemoriaCfg){.dst = slots, .val = 0, .bytes = PANELS_HOVER_RING_BYTES});
+    EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &s_hover_ring, slots, PANELS_HOVER_RING_SHIFT);
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_hover_ticket, .value = 0u);
     s_hover_taken = 0u;
     s_hover_ring_positioned = 1;
@@ -82,7 +82,7 @@ EMBED_INLINE unsigned long long panels_word_col(const PanelsCtx *args)
     {
         if (memor.cmp(&(MemoriaCfg){.src = args->text + at, .other = args->word, .bytes = (embed_word)length}) == 0)
         {
-            return EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg, .text = args->text, .size = at);
+            return EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = args->text, .size = at);
         }
     }
     return 0ULL;
@@ -108,10 +108,10 @@ EMBED_INLINE void panels_defined(const PanelsCtx *args)
 const char *panels_viewed_key(const PanelsCtx *args)
 {
     (void)args;
-    const int displayed = cli_view_displayed();
+    const int displayed = editor_view_displayed();
     // a view's place is not negative past the test; the call copies the key into the panels' own buffer
-    static char s_viewed_key[CLI_NAME_MAX_LEN];
-    return ((displayed >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = s_viewed_key}))
+    static char s_viewed_key[NAME_MAX_LEN];
+    return ((displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = s_viewed_key}))
                ? s_viewed_key
                : NULL;
 }
@@ -152,7 +152,7 @@ void panels_signature_hide(const PanelsCtx *args)
     g_cli_servers_panels.signature_due_ms = 0ULL;
 }
 
-void cli_servers_panels_hide(void)
+void servers_panels_hide(void)
 {
     EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
     EMBED_CALL(panels_completion_close, PanelsCtx, .at = 0u);
@@ -173,15 +173,15 @@ EMBED_INLINE int panels_pointer_on_word(const PanelsCtx *args)
     // Thus a pointer in the text finds a key
     return g_cli_servers_panels.pointer_in_text && g_cli_servers_panels.hover_displayed &&
            (key != NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-           EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = key, .row = g_cli_servers_panels.pointer_row,
+           EMBED_CALL(view_row.position_at, ViewRowCfg, .key = key, .row = g_cli_servers_panels.pointer_row,
                       .column = g_cli_servers_panels.pointer_column, .line = &line, .col = &col) &&
            (line == g_cli_servers_panels.hover_line) && ((col + 1ULL) >= g_cli_servers_panels.hover_from) &&
            (col <= g_cli_servers_panels.hover_to);
 }
 
-void cli_servers_panels_pointer(const CliServersPanelsPointerCfg *args)
+void servers_panels_pointer(const ServersPanelsPointerCfg *args)
 {
-    const unsigned long long now_ms = cli_clock_milliseconds();
+    const unsigned long long now_ms = clock_milliseconds();
     const int in_text = args->in_text && (EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u) != NULL);
     const int moved = !g_cli_servers_panels.pointer_in_text || (args->row != g_cli_servers_panels.pointer_row) ||
                       (args->column != g_cli_servers_panels.pointer_column);
@@ -245,15 +245,15 @@ EMBED_INLINE void panels_declaration_write(const PanelsCtx *args)
 EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
 {
     PanelsHoverAsk *const ask = args->hover_ask;
-    if (EMBED_CALL(cli_document_names.count, CliDocumentNamesCfg, .key = ask->key) == 0u)
+    if (EMBED_CALL(document_names.count, DocumentNamesCfg, .key = ask->key) == 0u)
     {
         return 0;
     }
     const unsigned int parameter =
-        EMBED_CALL(cli_document_names.place, CliDocumentNamesCfg, .key = ask->key, .text = "identifier.parameter");
+        EMBED_CALL(document_names.place, DocumentNamesCfg, .key = ask->key, .text = "identifier.parameter");
     const unsigned int local =
-        EMBED_CALL(cli_document_names.place, CliDocumentNamesCfg, .key = ask->key, .text = "identifier.local");
-    const unsigned int head = EMBED_CALL(cli_document_names.place, CliDocumentNamesCfg, .key = ask->key,
+        EMBED_CALL(document_names.place, DocumentNamesCfg, .key = ask->key, .text = "identifier.local");
+    const unsigned int head = EMBED_CALL(document_names.place, DocumentNamesCfg, .key = ask->key,
                                          .text = "identifier.declaration.function");
     const unsigned long long low = (ask->line > CLI_PANELS_LOCAL_LINES) ? (ask->line - CLI_PANELS_LOCAL_LINES) : 0ULL;
     unsigned long long end = ask->line + 1ULL;
@@ -269,7 +269,7 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
         {
             number[at] = first + at;
         }
-        if (!EMBED_CALL(cli_document_runs.runs_walk, CliDocumentRunsCfg, .key = ask->key, .number = number,
+        if (!EMBED_CALL(document_runs.runs_walk, DocumentRunsCfg, .key = ask->key, .number = number,
                         .count = count, .mirrored = 0))
         {
             break;
@@ -277,16 +277,16 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
         for (unsigned long long at = count; (at > 0ULL) && !ended; at -= 1ULL)
         {
             const unsigned long long line = first + at - 1ULL;
-            const unsigned int runs = EMBED_CALL(cli_document_line_run_table.count, CliDocumentLineRunCfg,
+            const unsigned int runs = EMBED_CALL(document_line_run_table.count, DocumentLineRunCfg,
                                                  .key = ask->key, .line = line, .mirrored = 0);
             unsigned long long units_count = 0ULL;
-            (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = ask->key, .line = line,
+            (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = ask->key, .line = line,
                              .count = &units_count);
             for (unsigned int run = 0u; run < runs; run += 1u)
             {
                 unsigned int name = 0u;
                 unsigned int bounds[2] = {0u, 0u};
-                (void)EMBED_CALL(cli_document_line_run_table.read, CliDocumentLineRunCfg, .key = ask->key, .line = line,
+                (void)EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = ask->key, .line = line,
                                  .mirrored = 0, .run = run, .column = &bounds[0], .name = &name);
                 ended = ended || ((name == head) && (line < ask->line));
                 const int is_parameter = name == parameter;
@@ -296,7 +296,7 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
                 }
                 if ((run + 1u) < runs)
                 {
-                    (void)EMBED_CALL(cli_document_line_run_table.read, CliDocumentLineRunCfg, .key = ask->key,
+                    (void)EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = ask->key,
                                      .line = line, .mirrored = 0, .run = run + 1u, .column = &bounds[1]);
                 }
                 const unsigned long long from = bounds[0];
@@ -309,11 +309,11 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
                 // the run's units read into this call's own array, from the run's first unit on
                 unsigned short units[CLI_PANELS_WORD];
                 unsigned long long whole = 0ULL;
-                (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = ask->key, .line = line,
+                (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = ask->key, .line = line,
                                  .count = &whole, .dst = units, .capacity = to - from, .from = from);
                 char text[CLI_PANELS_WORD];
                 VerbaLinea out = {text, sizeof(text), 0ULL};
-                EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &out, .units = units,
+                EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &out, .units = units,
                            .count = to - from);
                 if ((mmgr_line_finish(&out) != 0ULL) &&
                     cellul.eq(&(CatenaFinitaCfg){.src = text, .other = ask->word_text, .cap = sizeof(text)}))
@@ -331,13 +331,13 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
     }
     char line_text[CLI_PANELS_LINE_MAX];
     VerbaLinea read = {line_text, sizeof(line_text), 0ULL};
-    if (!EMBED_CALL(cli_document_key.lines_read, CliDocumentKeyCfg, .key = ask->key, .first = found_line,
+    if (!EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = ask->key, .first = found_line,
                     .last = found_line, .state = NULL, .capacity = 0ULL, .out = &read))
     {
         return 0;
     }
     const unsigned long long size = read.at;
-    const unsigned long long start = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+    const unsigned long long start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                 .text = line_text, .at = 0ULL, .size = size, .set = " \t");
     EMBED_CALL(panels_defined, PanelsCtx, .hover_ask = ask, .path = ask->path, .line = found_line, .text = line_text,
                .size = size);
@@ -368,7 +368,7 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
 typedef struct
 {
     PanelsHoverAsk *ask;
-    char wanted[CLI_NAME_MAX_LEN];
+    char wanted[NAME_MAX_LEN];
     int known;
     VerbaLinea *out;
     unsigned int parts;
@@ -376,7 +376,7 @@ typedef struct
 
 // one declaration the tree finds, where its name is the word and its file opens in the hovered file's language. The
 // call keeps its line as the definition and writes it into the asker's line as Markdown
-static void panels_hover_found(const CliEachFoundCfg *args)
+static void panels_hover_found(const EachFoundCfg *args)
 {
     PanelsHoverFound *const found = (PanelsHoverFound *)args->context;
     PanelsHoverAsk *const ask = found->ask;
@@ -384,9 +384,9 @@ static void panels_hover_found(const CliEachFoundCfg *args)
     {
         return;
     }
-    char id[CLI_NAME_MAX_LEN];
+    char id[NAME_MAX_LEN];
     const int same =
-        !found->known || (EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg,
+        !found->known || (EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
                                      .path = args->path, .id_out = id) &&
                           cellul.eq(&(CatenaFinitaCfg){.src = id, .other = found->wanted, .cap = sizeof(id)}));
     if (!same || (args->name_length >= CLI_PANELS_WORD) ||
@@ -421,22 +421,22 @@ static void panels_hover_tree_run(void *context)
         return;
     }
     // In the remote mode the far imp walks its own tree, and the declarations come from it
-    const int remote = cli_command_line_remote();
+    const int remote = command_line_remote();
     if (!remote)
     {
-        EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = ask->root);
+        EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = ask->root);
     }
     PanelsHoverFound found = {ask, {0}, 0, ask->out, 0u};
-    found.known = EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = ask->path,
+    found.known = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = ask->path,
                              .id_out = found.wanted);
     // the Markdown written into the asker's line, where it gives one
     VerbaLinea *const out = ask->out;
     const size_t begun = (out != NULL) ? out->at : 0u;
-    const CliSymbolsQueryMaxCfg query = {
+    const SymbolsQueryMaxCfg query = {
         .query = ask->word_text, .max = CLI_PANELS_DECLARATIONS, .each = panels_hover_found, .context = &found};
     ask->reading =
         remote ? cli_remote_symbols_declarations(&query)
-               : EMBED_CALL(cli_symbols_query_max.tree_declarations_each, CliSymbolsQueryMaxCfg, .query = query.query,
+               : EMBED_CALL(symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = query.query,
                             .max = query.max, .each = query.each, .context = query.context);
     const unsigned int parts = found.parts;
     if (out == NULL)
@@ -455,7 +455,7 @@ static void panels_hover_tree_run(void *context)
 // A worker reads the hover's declarations from the tree. The answer goes into a movable cell of its own. The worker
 // pushes the cell's entry on the answers' ring under a ticket of its own. A cell without a free ring entry waits for
 // one. The view thread takes it as it next steps.
-static void panels_hover_job(const CliServersJobCfg *args)
+static void panels_hover_job(const ServersJobCfg *args)
 {
     if (args->size < sizeof(PanelsHoverJob))
     {
@@ -474,7 +474,7 @@ static void panels_hover_job(const CliServersJobCfg *args)
     panels_hover_tree_run(&asked);
     const PanelsHoverLanded head = {job->ask, job->line, job->from, job->to, asked.length, asked.reading};
     const CarcerMovableEntry *const landed =
-        g_platform_guard->movable_buf_alloc(sizeof(head) + asked.length, g_cli_servers_owner);
+        g_platform_guard->movable_buf_alloc(sizeof(head) + asked.length, g_servers_owner);
     if (landed != NULL)
     {
         (void)g_platform_guard->movable_buf_write(
@@ -497,12 +497,12 @@ static void panels_hover_job(const CliServersJobCfg *args)
     // the ring's proofs need. The view thread's release wakes the wait
     for (;;)
     {
-        const unsigned int woken = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_hover_wake);
+        const unsigned int woken = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_hover_wake);
         if (ticket_order_room(&s_hover_ring, ticket))
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_hover_wake, .seen = woken);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_hover_wake, .seen = woken);
     }
     embed_word seen = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_hover_turnstiles, address,
@@ -560,14 +560,14 @@ void panels_hover_answers_taken(const PanelsCtx *args)
             g_cli_servers_panels.hover_to = head.to;
             if ((retained == 0ULL) && head.reading)
             {
-                g_cli_servers_panels.hover_due_ms = cli_clock_milliseconds() + CLI_PANELS_HOVER_REST_MS;
+                g_cli_servers_panels.hover_due_ms = clock_milliseconds() + CLI_PANELS_HOVER_REST_MS;
             }
         }
-        (void)g_platform_guard->movable_buf_release(landed, g_cli_servers_owner);
+        (void)g_platform_guard->movable_buf_release(landed, g_servers_owner);
         (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_hover_turnstiles,
                          &s_hover_ring, stamp, &seen);
         s_hover_taken += 1u;
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_hover_wake);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_hover_wake);
     }
 }
 
@@ -586,7 +586,7 @@ int cli_references_definition(const CliReferencesPlaceCfg *args)
     // declarations asked for again once it read them
     if (!asked.defined_found && asked.reading)
     {
-        (void)cli_tree_unwalked_within(CLI_PANELS_DEFINITION_WAIT_MS);
+        (void)tree_unwalked_within(CLI_PANELS_DEFINITION_WAIT_MS);
         asked.reading = 0;
         panels_hover_tree_run(&asked);
     }
@@ -594,7 +594,7 @@ int cli_references_definition(const CliReferencesPlaceCfg *args)
     {
         return 0;
     }
-    VerbaLinea out = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea out = {args->path_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&out, asked.defined);
     (void)mmgr_line_finish(&out);
     *args->line_out = asked.defined_line;
@@ -612,7 +612,7 @@ EMBED_INLINE void panels_hover_ask_at(const PanelsCtx *args)
     unsigned long long to = 0ULL;
     char word_text[CLI_PANELS_WORD];
     if ((g_cli_servers_panels.root == NULL) ||
-        !EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = key, .line_value = line, .col_value = args->from,
+        !EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = key, .line_value = line, .col_value = args->from,
                     .from = &from, .to = &to, .word_text = word_text, .capacity = sizeof(word_text)))
     {
         EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
@@ -625,14 +625,14 @@ EMBED_INLINE void panels_hover_ask_at(const PanelsCtx *args)
     VerbaLinea viewed = {job.key, sizeof(job.key), 0ULL};
     mmgr_line_put(&viewed, key);
     (void)mmgr_line_finish(&viewed);
-    if (!EMBED_CALL(cli_view_path_type.path, CliViewPathTypeCfg, .key = key, .path_out = job.path))
+    if (!EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = job.path))
     {
         job.path[0] = '\0';
     }
     // The view thread comes back on its own deadline to take the answer. The worker pushes it on the ring and wakes
     // nothing
-    const unsigned long long now_ms = cli_clock_milliseconds();
-    if (EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = panels_hover_job, .job = &job,
+    const unsigned long long now_ms = clock_milliseconds();
+    if (EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = panels_hover_job, .job = &job,
                    .size = sizeof(job)))
     {
         g_cli_servers_panels.hover_asked_ms = now_ms;
@@ -652,7 +652,7 @@ void panels_hover_ask(const PanelsCtx *args)
     }
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
-    if (!EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = key, .row = g_cli_servers_panels.pointer_row,
+    if (!EMBED_CALL(view_row.position_at, ViewRowCfg, .key = key, .row = g_cli_servers_panels.pointer_row,
                     .column = g_cli_servers_panels.pointer_column, .line = &line, .col = &col))
     {
         EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
@@ -661,11 +661,11 @@ void panels_hover_ask(const PanelsCtx *args)
     EMBED_CALL(panels_hover_ask_at, PanelsCtx, .key = key, .line = line, .from = col);
 }
 
-void cli_servers_panels_caret_hover(void)
+void servers_panels_caret_hover(void)
 {
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
-    CliPosition cursor;
-    if ((key != NULL) && EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor))
+    Position cursor;
+    if ((key != NULL) && EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor))
     {
         EMBED_CALL(panels_hover_ask_at, PanelsCtx, .key = key, .line = cursor.line, .from = cursor.col);
     }
@@ -698,9 +698,9 @@ EMBED_INLINE unsigned int panels_item_score(const PanelsCtx *args)
     }
     char first[2] = {args->prefix_lowered[0], '\0'};
     const unsigned long long last = item->label_length - want + 1ULL;
-    for (unsigned long long start = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+    for (unsigned long long start = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                .text = lowered, .at = 0ULL, .size = last, .set = first);
-         start < last; start = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = lowered,
+         start < last; start = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = lowered,
                                           .at = start + 1ULL, .size = last, .set = first))
     {
         if (memor.cmp(&(MemoriaCfg){.src = lowered + start, .other = args->prefix_lowered, .bytes = want}) == 0)
@@ -712,7 +712,7 @@ EMBED_INLINE unsigned int panels_item_score(const PanelsCtx *args)
     for (unsigned long long character = 0ULL; character < want; character += 1ULL)
     {
         first[0] = args->prefix_lowered[character];
-        at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = lowered, .at = at,
+        at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = lowered, .at = at,
                         .size = item->label_length, .set = first);
         if (at >= item->label_length)
         {
@@ -843,11 +843,11 @@ void panels_completion_scrolled(const PanelsCtx *args)
     {
         args->head->first = args->head->chosen;
     }
-    else if (args->head->chosen >= (args->head->first + CLI_COMPLETION_ROWS))
+    else if (args->head->chosen >= (args->head->first + COMPLETION_ROWS))
     {
-        args->head->first = args->head->chosen - CLI_COMPLETION_ROWS + 1u;
+        args->head->first = args->head->chosen - COMPLETION_ROWS + 1u;
     }
-    const unsigned int max = (args->head->count > CLI_COMPLETION_ROWS) ? (args->head->count - CLI_COMPLETION_ROWS) : 0u;
+    const unsigned int max = (args->head->count > COMPLETION_ROWS) ? (args->head->count - COMPLETION_ROWS) : 0u;
     args->head->first = (args->head->first > max) ? max : args->head->first;
 }
 
@@ -863,7 +863,7 @@ EMBED_INLINE unsigned long long panels_placeholder_write(const PanelsCtx *args)
     unsigned long long depth = 1ULL;
     while ((each < length) && (depth > 0ULL))
     {
-        const unsigned long long inner = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long inner = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                     .text = text, .at = each, .size = length, .set = "\\$}");
         mmgr_line_put_n(out, text + each, inner - each);
         each = inner;
@@ -879,8 +879,8 @@ EMBED_INLINE unsigned long long panels_placeholder_write(const PanelsCtx *args)
         else if ((text[each] == '$') && ((each + 1ULL) < length) && (text[each + 1ULL] == '{'))
         {
             depth += 1ULL;
-            each = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = text,
-                              .at = each + 2ULL, .size = length, .classes = CLI_TEXT_DIGITS, .set = "");
+            each = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text,
+                              .at = each + 2ULL, .size = length, .classes = TEXT_DIGITS, .set = "");
             each += ((each < length) && (text[each] == ':')) ? 1ULL : 0ULL;
         }
         else if (text[each] == '}')
@@ -907,12 +907,12 @@ EMBED_INLINE unsigned long long panels_stop_write(const PanelsCtx *args)
     unsigned long long each = args->from;
     if ((each < length) && (text[each] != '{'))
     {
-        return EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = text, .at = each,
-                          .size = length, .classes = CLI_TEXT_DIGITS, .set = "");
+        return EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = each,
+                          .size = length, .classes = TEXT_DIGITS, .set = "");
     }
     each += (each < length) ? 1ULL : 0ULL;
-    each = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = text, .at = each,
-                      .size = length, .classes = CLI_TEXT_DIGITS, .set = "");
+    each = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = each,
+                      .size = length, .classes = TEXT_DIGITS, .set = "");
     if ((each < length) && (text[each] == ':'))
     {
         return EMBED_CALL(panels_placeholder_write, PanelsCtx, .text = text, .length = length, .out = args->out,
@@ -921,12 +921,12 @@ EMBED_INLINE unsigned long long panels_stop_write(const PanelsCtx *args)
     if ((each < length) && (text[each] == '|'))
     {
         each += 1ULL;
-        const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = text, .at = each, .size = length, .set = ",|");
         mmgr_line_put_n(args->out, text + each, stop - each);
         each = stop;
     }
-    each = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = each,
+    each = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = each,
                       .size = length, .set = "}");
     return each + ((each < length) ? 1ULL : 0ULL);
 }
@@ -943,7 +943,7 @@ void panels_snippet_write(const PanelsCtx *args)
     unsigned long long each = 0ULL;
     while (each < length)
     {
-        const unsigned long long plain = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long plain = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                     .text = text, .at = each, .size = length, .set = "\\$");
         mmgr_line_put_n(out, text + each, plain - each);
         each = plain;
@@ -1007,7 +1007,7 @@ int panels_item_put(const PanelsCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = lowered, .src = args->text, .bytes = lowered_length});
     }
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .size = lowered_length, .text_out = lowered);
+    EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .size = lowered_length, .text_out = lowered);
     PanelsItem item = {0};
     unsigned int lowered_put = 0u;
     item.label = EMBED_CALL(panels_text_put, PanelsCtx, .list = list, .head = head, .text = args->text,
@@ -1015,10 +1015,10 @@ int panels_item_put(const PanelsCtx *args)
     item.lowered = EMBED_CALL(panels_text_put, PanelsCtx, .list = list, .head = head, .text = lowered,
                               .length = lowered_length, .max = CLI_PANELS_LABEL_MAX, .length_out = &lowered_put);
     item.type = EMBED_CALL(panels_text_put, PanelsCtx, .list = list, .head = head, .text = args->type,
-                           .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_POOL_BYTES}),
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}),
                            .max = CLI_PANELS_TYPE_MAX, .length_out = &item.type_length);
     item.detail = EMBED_CALL(panels_text_put, PanelsCtx, .list = list, .head = head, .text = args->detail,
-                             .length = cellul.len(&(CatenaFinitaCfg){.src = args->detail, .cap = CLI_POOL_BYTES}),
+                             .length = cellul.len(&(CatenaFinitaCfg){.src = args->detail, .cap = POOL_BYTES}),
                              .max = CLI_PANELS_DETAIL_MAX, .length_out = &item.detail_length);
     item.insert =
         EMBED_CALL(panels_text_put, PanelsCtx, .list = list, .head = head, .text = args->insert,

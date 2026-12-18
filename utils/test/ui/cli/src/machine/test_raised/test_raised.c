@@ -52,12 +52,12 @@ void test_full_device_is_not_a_refusal(void)
 
 void test_copy_over_replaces_the_target_with_the_staged_file(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char staged[CLI_PATH_MAX_LEN];
-    char target[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char staged[PATH_MAX_LEN];
+    char target[PATH_MAX_LEN];
     cli_unity_folder("raised", folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "staged.txt", .joined = staged);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "target.txt", .joined = target);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "staged.txt", .joined = staged);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "target.txt", .joined = target);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = staged,
                                 .bytes = "new text", .size = 8ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = target,

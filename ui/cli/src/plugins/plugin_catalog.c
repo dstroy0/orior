@@ -18,7 +18,7 @@
 // install
 #include "../../../../includes/pool/pool.h"
 #include "plugin_catalog_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
@@ -36,7 +36,7 @@ typedef struct
     const char *text;
     const char *prefix;
     const char *path;
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     unsigned int entry;
     VerbaLinea *out;
@@ -44,24 +44,24 @@ typedef struct
 // whether `path` is whole on its own, as Rust's Path::is_absolute has it on this system
 EMBED_INLINE int catalog_absolute(const PluginCatalogCtx *args)
 {
-    return EMBED_CALL(cli_path_internal.absolute, CliPathCtx, .path = args->path);
+    return EMBED_CALL(path_internal.absolute, CommandLinePathCtx, .path = args->path);
 }
 
 void cli_plugin_catalog_adjacent(const CliPluginCatalogCfg *args)
 {
     if ((cellul.find(&(CatenaFinitaCfg){
-             .src = args->address, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES}) != NULL) ||
+             .src = args->address, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL) ||
         EMBED_CALL(catalog_absolute, PluginCatalogCtx, .path = args->address))
     {
         mmgr_line_put(args->out, args->address);
         return;
     }
     if (cellul.find(&(CatenaFinitaCfg){
-            .src = args->base, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES}) != NULL)
+            .src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL)
     {
         const char *const cut = EMBED_CALL(
-            cli_text_byte.last, CliTextByteCfg, .text = args->base,
-            .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = CLI_POOL_BYTES}), .byte = '/');
+            text_byte.last, TextByteCfg, .text = args->base,
+            .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .byte = '/');
         if (cut != NULL)
         {
             mmgr_line_put_n(args->out, args->base, (unsigned long long)(cut - args->base));
@@ -70,14 +70,14 @@ void cli_plugin_catalog_adjacent(const CliPluginCatalogCfg *args)
         mmgr_line_put(args->out, args->address);
         return;
     }
-    char parent[CLI_PATH_MAX_LEN];
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->base, .out = parent))
+    char parent[PATH_MAX_LEN];
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->base, .out = parent))
     {
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = parent, .cap = CLI_POOL_BYTES});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = parent, .cap = POOL_BYTES});
         mmgr_line_put(args->out, parent);
         if ((length > 0u) && (parent[length - 1u] != '/') && (parent[length - 1u] != '\\'))
         {
-            mmgr_line_ch(args->out, g_cli_system_facts.path_separator);
+            mmgr_line_ch(args->out, g_system_facts.path_separator);
         }
     }
     mmgr_line_put(args->out, args->address);
@@ -87,13 +87,13 @@ void cli_plugin_catalog_adjacent(const CliPluginCatalogCfg *args)
 EMBED_INLINE const char *catalog_type(const PluginCatalogCtx *args)
 {
     static const char *const types[7] = {"map", "sequence", "string", "number", "boolean", "boolean", "null"};
-    return (args->node == CLI_JSON_NONE) ? "null" : types[args->json->node[args->node].type];
+    return (args->node == JSON_NONE) ? "null" : types[args->json->node[args->node].type];
 }
 
 void cli_plugin_catalog_invalid(const CliPluginCatalogWhereCtx *args)
 {
     const char *const found = EMBED_CALL(catalog_type, PluginCatalogCtx, .json = args->json, .node = args->node);
-    cli_message_put(&(CliMessageCfg){.id = "plugin-catalog.invalid-type",
+    command_line_message_put(&(MessageCfg){.id = "plugin-catalog.invalid-type",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"where", "found", "expected"},
                                      .values = (const char *const[]){args->where, found, args->required},
@@ -102,7 +102,7 @@ void cli_plugin_catalog_invalid(const CliPluginCatalogWhereCtx *args)
 
 int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)
 {
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                     .node = args->entry_u32, .type = CFG_JSON_OBJECT))
     {
         EMBED_CALL(cli_plugin_catalog_where_internal.invalid, CliPluginCatalogWhereCtx, .where = args->where,
@@ -111,9 +111,9 @@ int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        const unsigned int field = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int field = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = args->json, .object = args->entry_u32, .name = s_texts[at]);
-        if ((field != CLI_JSON_NONE) && !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+        if ((field != JSON_NONE) && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                     .json_read = args->json, .node = field, .type = CFG_JSON_STRING))
         {
             EMBED_CALL(cli_plugin_catalog_where_internal.invalid, CliPluginCatalogWhereCtx, .where = args->where,
@@ -123,9 +123,9 @@ int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)
     }
     for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_lists) / sizeof(s_lists[0])); at += 1u)
     {
-        const unsigned int field = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int field = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = args->json, .object = args->entry_u32, .name = s_lists[at]);
-        if ((field != CLI_JSON_NONE) && !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+        if ((field != JSON_NONE) && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                     .json_read = args->json, .node = field, .type = CFG_JSON_ARRAY))
         {
             EMBED_CALL(cli_plugin_catalog_where_internal.invalid, CliPluginCatalogWhereCtx, .where = args->where,
@@ -133,19 +133,19 @@ int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)
             return 0;
         }
         for (unsigned int item = 0u;
-             (field != CLI_JSON_NONE) &&
-             (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = args->json,
-                         .array = field, .index = item) != CLI_JSON_NONE);
+             (field != JSON_NONE) &&
+             (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
+                         .array = field, .index = item) != JSON_NONE);
              item += 1u)
         {
-            if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
-                            .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                .json_read = args->json, .array = field, .index = item),
                             .type = CFG_JSON_STRING))
             {
                 EMBED_CALL(cli_plugin_catalog_where_internal.invalid, CliPluginCatalogWhereCtx, .where = args->where,
                            .json = args->json,
-                           .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = args->json, .array = field, .index = item),
                            .required = "a string", .err_msg = args->err_msg);
                 return 0;
@@ -158,8 +158,8 @@ int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)
 const char *cli_plugin_catalog_field(const CliPluginCatalogJsonCfg *args)
 {
     const char *const text =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->entry_u32, .name = args->name),
                    .length_pointer = NULL);
     return (text != NULL) ? text : "";

@@ -19,24 +19,24 @@
 #include "../cli/cli_check.h"
 
 // The call reads the row `at` of the part's own rows. It copies the label, the command and the args into `text`, at
-// CLI_LABEL_MAX_LEN, CLI_LABEL_MAX_LEN and CLI_PATH_MAX_LEN, and points the three into it. It gives 1, or 0 past the
+// LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN, and points the three into it. It gives 1, or 0 past the
 // rows
-static int own_row(unsigned int at, CliItem *item, char *text)
+static int own_row(unsigned int at, CommandLineItem *item, char *text)
 {
-    if (!cli_menus_own_read(&(CliMenusCfg){.at = at, .item = item}))
+    if (!menus_own_read(&(MenusCfg){.at = at, .item = item}))
     {
         return 0;
     }
     char *const label = text;
-    char *const command = text + CLI_LABEL_MAX_LEN;
-    char *const args = command + CLI_LABEL_MAX_LEN;
-    VerbaLinea label_line = {label, CLI_LABEL_MAX_LEN, 0ULL};
+    char *const command = text + LABEL_MAX_LEN;
+    char *const args = command + LABEL_MAX_LEN;
+    VerbaLinea label_line = {label, LABEL_MAX_LEN, 0ULL};
     mmgr_line_put(&label_line, (item->label != NULL) ? item->label : "");
     (void)mmgr_line_finish(&label_line);
-    VerbaLinea command_line = {command, CLI_LABEL_MAX_LEN, 0ULL};
+    VerbaLinea command_line = {command, LABEL_MAX_LEN, 0ULL};
     mmgr_line_put(&command_line, (item->command != NULL) ? item->command : "");
     (void)mmgr_line_finish(&command_line);
-    VerbaLinea args_line = {args, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea args_line = {args, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&args_line, (item->args != NULL) ? item->args : "");
     (void)mmgr_line_finish(&args_line);
     item->label = label;
@@ -44,18 +44,18 @@ static int own_row(unsigned int at, CliItem *item, char *text)
     item->args = args;
     return 1;
 }
-#define OWN_ROW_TEXT (2u * CLI_LABEL_MAX_LEN + CLI_PATH_MAX_LEN)
+#define OWN_ROW_TEXT (2u * LABEL_MAX_LEN + PATH_MAX_LEN)
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // the file `relative` of the tree written with `text`, its folder put in place first
 static void file_written(const char *relative, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
     // the place past the path's last slash, 0 where it has none
     const unsigned long long past_slash =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = path,
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}), .set = "/");
     if (past_slash != 0ULL)
     {
@@ -64,7 +64,7 @@ static void file_written(const char *relative, const char *text)
         path[past_slash - 1ULL] = '/';
     }
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
-                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})),
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})),
               relative);
 }
 
@@ -72,7 +72,7 @@ static void file_written(const char *relative, const char *text)
 static void committed(const char *message)
 {
     char out_text[4096];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const char *const added[7] = {"-c", "user.name=Check", "-c", "user.email=check@orior.test", "add", "-A", "."};
@@ -97,14 +97,14 @@ static int row_is(unsigned int at, unsigned int type, const char *text, CliGitLo
     {
         return 0;
     }
-    return (row->text_length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})) &&
+    return (row->text_length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})) &&
            (memor.cmp(&(MemoriaCfg){.src = row->text, .other = text, .bytes = row->text_length}) == 0);
 }
 
 // whether the row's second text reads `text`
 static int second_is(const CliGitLogRow *row, const char *text)
 {
-    return (row->second_length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})) &&
+    return (row->second_length == cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})) &&
            (memor.cmp(&(MemoriaCfg){.src = row->second, .other = text, .bytes = row->second_length}) == 0);
 }
 
@@ -112,23 +112,23 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
 
     cli_check_folder("git_tree", s_root);
     char out_text[4096];
@@ -140,7 +140,7 @@ int program_main(int word_count, char **words)
     committed("first commit");
     file_written("a.txt", "one two\n");
     committed("second commit");
-    char branch[CLI_NAME_MAX_LEN];
+    char branch[NAME_MAX_LEN];
     cli_check(EMBED_CALL(cli_git_table.branch, CliGitCfg, .root = s_root, .name = branch), "the tree is on a branch");
 
     const GuiPaneTable *const table = &gui_git_table;
@@ -180,7 +180,7 @@ int program_main(int word_count, char **words)
               "the newest commit opened lists the one file it changed under it");
     cli_check(
         row_is(2u, CLI_GIT_LOG_ROW_FILE, "a.txt", &row) && (row.state == 'M') && (row.second_length == 0ULL) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = row.path, .cap = CLI_POOL_BYTES, .other = "a.txt", .other_cap = 6u}),
+            cellul.eq(&(CatenaFinitaCfg){.src = row.path, .cap = POOL_BYTES, .other = "a.txt", .other_cap = 6u}),
         "the file changed carries its name, state and path, in no folder");
     EMBED_CALL(cli_git_log.toggle, CliGitLogCfg, .at = 3u, .root = s_root);
     cli_check(EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 6u,
@@ -189,7 +189,7 @@ int program_main(int word_count, char **words)
               "the first file added carries its state");
     cli_check(row_is(5u, CLI_GIT_LOG_ROW_FILE, "b.txt", &row) && (row.state == 'A') && (row.second_length == 3ULL) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = row.path, .cap = CLI_POOL_BYTES, .other = "sub/b.txt", .other_cap = 10u}),
+                      .src = row.path, .cap = POOL_BYTES, .other = "sub/b.txt", .other_cap = 10u}),
               "the deeper file added carries its folder");
     EMBED_CALL(cli_git_log.toggle, CliGitLogCfg, .at = 1u, .root = s_root);
     cli_check((EMBED_CALL(cli_git_log.rows, CliGitLogCfg, .at = 0u) == 5u) &&
@@ -200,7 +200,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(cli_git_log.type, CliGitLogCfg, .text = "second", .size = 6ULL, .now_ms = 1000ULL);
     char query[CLI_GIT_LOG_QUERY_MAX];
     const unsigned long long length = EMBED_CALL(cli_git_log.query, CliGitLogCfg, .text_out = query);
-    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = CLI_POOL_BYTES, .other = "second", .other_cap = 7u}) &&
+    cli_check(cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = POOL_BYTES, .other = "second", .other_cap = 7u}) &&
                   (length == 6ULL),
               "the text typed is the query");
     cli_check(EMBED_CALL(cli_git_log.deadline_ms, CliGitLogCfg, .at = 0u) == 1000ULL + CLI_GIT_LOG_REST_MS,
@@ -258,8 +258,8 @@ int program_main(int word_count, char **words)
 
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     const int rows_top = EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame);
     cli_check(rows_top == frame.side.y + GUI_PANE_SIDE_HEAD + GUI_PANE_LINE + GUI_PANE_HEAD + GUI_PANE_BOX,
@@ -278,7 +278,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "first", .length = 5ULL,
                          .root = s_root) &&
                   (EMBED_CALL(cli_git_log.query, CliGitLogCfg, .text_out = query) == 5ULL) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = CLI_POOL_BYTES, .other = "first", .other_cap = 6u}),
+                  cellul.eq(&(CatenaFinitaCfg){.src = query, .cap = POOL_BYTES, .other = "first", .other_cap = 6u}),
               "text typed while the field has the keys reaches the query");
     cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape", .root = s_root) &&
                   !pane.keys,
@@ -288,57 +288,57 @@ int program_main(int word_count, char **words)
               "text typed without the keys goes elsewhere");
     // the menus: a commit's rows open or close its files and copy its id and message, a file's row copies its path
     cli_check(row_is(1u, CLI_GIT_LOG_ROW_COMMIT, "second commit", &row) && !row.open, "the newest commit is closed");
-    char id[CLI_NAME_MAX_LEN];
+    char id[NAME_MAX_LEN];
     VerbaLinea id_line = {id, sizeof(id), 0ULL};
     mmgr_line_put(&id_line, row.id);
     (void)mmgr_line_finish(&id_line);
-    CliItem own_first;
-    CliItem own_second;
-    CliItem own_third;
-    CliItem own_fourth;
+    CommandLineItem own_first;
+    CommandLineItem own_second;
+    CommandLineItem own_third;
+    CommandLineItem own_fourth;
     char own_first_text[OWN_ROW_TEXT];
     char own_second_text[OWN_ROW_TEXT];
     char own_third_text[OWN_ROW_TEXT];
     char own_fourth_text[OWN_ROW_TEXT];
     cli_check(
         EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 1u, .root = s_root) &&
-            (cli_menus_own_count() == 4u) && own_row(0u, &own_first, own_first_text) &&
+            (menus_own_count() == 4u) && own_row(0u, &own_first, own_first_text) &&
             own_row(1u, &own_second, own_second_text) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = own_first.label, .cap = CLI_POOL_BYTES, .other = "Show Files", .other_cap = 11u}) &&
+                .src = own_first.label, .cap = POOL_BYTES, .other = "Show Files", .other_cap = 11u}) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = own_first.command, .cap = CLI_POOL_BYTES, .other = "commit-files", .other_cap = 13u}) &&
+                .src = own_first.command, .cap = POOL_BYTES, .other = "commit-files", .other_cap = 13u}) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = own_first.args, .cap = CLI_POOL_BYTES, .other = id, .other_cap = sizeof(id)}) &&
+                .src = own_first.args, .cap = POOL_BYTES, .other = id, .other_cap = sizeof(id)}) &&
             own_second.line && own_row(2u, &own_third, own_third_text) && own_row(3u, &own_fourth, own_fourth_text) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = own_third.command, .cap = CLI_POOL_BYTES, .other = "commit-copy-id", .other_cap = 15u}) &&
+                .src = own_third.command, .cap = POOL_BYTES, .other = "commit-copy-id", .other_cap = 15u}) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = own_fourth.command, .cap = CLI_POOL_BYTES, .other = "commit-copy-message", .other_cap = 20u}),
+                .src = own_fourth.command, .cap = POOL_BYTES, .other = "commit-copy-message", .other_cap = 20u}),
         "a closed commit's menu opens its files and copies its id and message");
     cli_check(EMBED_CALL(cli_git_log.toggle_id, CliGitLogCfg, .name = id, .root = s_root) &&
                   row_is(1u, CLI_GIT_LOG_ROW_COMMIT, "second commit", &row) && row.open &&
                   EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 1u, .root = s_root) &&
                   own_row(0u, &own_first, own_first_text) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = own_first.label, .cap = CLI_POOL_BYTES, .other = "Hide Files", .other_cap = 11u}),
+                      .src = own_first.label, .cap = POOL_BYTES, .other = "Hide Files", .other_cap = 11u}),
               "the commit opened by its id has its menu close its files");
     cli_check(!EMBED_CALL(cli_git_log.toggle_id, CliGitLogCfg, .name = "0000000", .root = s_root),
               "an id the graph has not opens nothing");
     // the file's menu ends with Copy Path; with the catalog read, Compare with Current and Show Changes and a line come
     // before it
     cli_check(EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 2u, .root = s_root) &&
-                  ((cli_menus_own_count() == 1u) || (cli_menus_own_count() == 4u)) &&
-                  own_row(cli_menus_own_count() - 1u, &own_first, own_first_text) &&
+                  ((menus_own_count() == 1u) || (menus_own_count() == 4u)) &&
+                  own_row(menus_own_count() - 1u, &own_first, own_first_text) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = own_first.command, .cap = CLI_POOL_BYTES, .other = "file-copy-path", .other_cap = 15u}) &&
+                      .src = own_first.command, .cap = POOL_BYTES, .other = "file-copy-path", .other_cap = 15u}) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = own_first.args, .cap = CLI_POOL_BYTES, .other = "a.txt", .other_cap = 6u}),
+                      .src = own_first.args, .cap = POOL_BYTES, .other = "a.txt", .other_cap = 6u}),
               "a file's menu copies its path");
-    cli_check((cli_menus_own_count() == 1u) ||
+    cli_check((menus_own_count() == 1u) ||
                   (own_row(0u, &own_first, own_first_text) &&
                    cellul.eq(&(CatenaFinitaCfg){.src = own_first.command,
-                                                .cap = CLI_POOL_BYTES,
+                                                .cap = POOL_BYTES,
                                                 .other = "commit-compare",
                                                 .other_cap = 15u})),
               "a file's menu compares the file in its commit with the file as it is");
@@ -352,9 +352,9 @@ int program_main(int word_count, char **words)
                       .src = message_text, .cap = sizeof(message_text), .other = "second commit", .other_cap = 14u}),
               "the commit's message is read by its id");
     EMBED_CALL(cli_git_log.toggle, CliGitLogCfg, .at = 1u, .root = s_root);
-    const GuiRect first =
+    const Rect first =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 0u);
-    const GuiRect second =
+    const Rect second =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
     cli_check((first.height == GUI_GIT_BRANCH_ROW) && (second.height == GUI_PANE_ROW) &&
                   (second.y == first.y + first.height),
@@ -365,8 +365,8 @@ int program_main(int word_count, char **words)
               "the pointer on the commit's row marks it");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Git", .tree = "");
-    const GuiColor on_first = raster.pixels[((unsigned int)(first.y + 2) * raster.width) + (unsigned int)first.x + 2u];
-    const GuiColor on_second =
+    const Color on_first = raster.pixels[((unsigned int)(first.y + 2) * raster.width) + (unsigned int)first.x + 2u];
+    const Color on_second =
         raster.pixels[((unsigned int)(second.y + 2) * raster.width) + (unsigned int)second.x + 2u];
     cli_check(on_first != on_second, "the row pointed is drawn on a ground of its own");
     GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
@@ -376,7 +376,7 @@ int program_main(int word_count, char **words)
     cli_check(
         !EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 1u, .open_out = &open, .root = s_root) &&
             EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 2u, .open_out = &open, .root = s_root) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = open.path, .cap = CLI_POOL_BYTES, .other = "a.txt", .other_cap = 6u}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = open.path, .cap = POOL_BYTES, .other = "a.txt", .other_cap = 6u}) &&
             !open.placed,
         "the newest commit's row pressed opens its file's row, which pressed opens the file");
     cli_check(!EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = 0u, .open_out = &open, .root = s_root),
@@ -388,7 +388,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

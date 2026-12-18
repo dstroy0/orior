@@ -10,7 +10,7 @@
 
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/editor/document_changes.h"
 #include "../../cli/src/editor/view_edits.h"
 #include "../../../includes/messages/messages.h"
@@ -18,8 +18,8 @@
 // The peek as last positioned: its box, empty for none, and each control's square, revert first
 typedef struct
 {
-    GuiRect box;
-    GuiRect control[GUI_CHANGE_PEEK_CONTROLS];
+    Rect box;
+    Rect control[GUI_CHANGE_PEEK_CONTROLS];
 } ChangePeekPlaces;
 
 static ChangePeekPlaces s_places;
@@ -28,7 +28,7 @@ static ChangePeekPlaces s_places;
 // CLI_CHANGE_NONE for none. Last, the millisecond it came on display
 typedef struct
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     unsigned int at;
     unsigned long long displayed_ms;
 } ChangePeekShown;
@@ -39,9 +39,9 @@ typedef struct
 {
     const GuiChangePeekCfg *peek;
     int pixels;
-    GuiRect rect;
+    Rect rect;
     unsigned int which;
-    GuiColor color;
+    Color color;
     unsigned int at;
     const char *key;
     CliChange *change_out;
@@ -52,7 +52,7 @@ typedef struct
 // `pixels` of the page at the peek's scale
 EMBED_INLINE int peek_scaled(const ChangePeekCtx *args)
 {
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels, .scale = args->peek->scale);
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels, .scale = args->peek->scale);
 }
 
 // the change `at` of the text under `key` displayed from now
@@ -62,7 +62,7 @@ EMBED_INLINE void peek_displayed(const ChangePeekCtx *args)
     mmgr_line_put(&named, args->key);
     (void)mmgr_line_finish(&named);
     s_displayed.at = args->at;
-    s_displayed.displayed_ms = cli_clock_milliseconds();
+    s_displayed.displayed_ms = clock_milliseconds();
 }
 
 // The change on display read anew off the store into `change_out`, and the count of changes into `count_out`. Returns
@@ -87,7 +87,7 @@ EMBED_INLINE int peek_change(const ChangePeekCtx *args)
 EMBED_INLINE void peek_control_draw(const ChangePeekCtx *args)
 {
     const GuiChangePeekCfg *const peek = args->peek;
-    const GuiRect square = args->rect;
+    const Rect square = args->rect;
     if ((args->which == GUI_CHANGE_PEEK_PREVIOUS) || (args->which == GUI_CHANGE_PEEK_NEXT))
     {
         const int half = EMBED_CALL(peek_scaled, ChangePeekCtx, .peek = peek, .pixels = 4);
@@ -95,9 +95,9 @@ EMBED_INLINE void peek_control_draw(const ChangePeekCtx *args)
         const int middle_y = square.y + (square.height / 2);
         const int tip = (args->which == GUI_CHANGE_PEEK_PREVIOUS) ? middle_y - (half / 2) : middle_y + (half / 2);
         const int foot = (args->which == GUI_CHANGE_PEEK_PREVIOUS) ? middle_y + (half / 2) : middle_y - (half / 2);
-        EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = peek->raster, .x0 = middle_x - half,
+        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = peek->raster, .x0 = middle_x - half,
                    .y0 = foot, .x1 = middle_x, .y1 = tip, .color = args->color, .clip = peek->bounds);
-        EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = peek->raster, .x0 = middle_x, .y0 = tip,
+        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = peek->raster, .x0 = middle_x, .y0 = tip,
                    .x1 = middle_x + half, .y1 = foot, .color = args->color, .clip = peek->bounds);
         return;
     }
@@ -108,12 +108,12 @@ EMBED_INLINE void peek_control_draw(const ChangePeekCtx *args)
     // the icon's side is a few page pixels at the scale, far inside what an unsigned int and an int represent
     const unsigned int side =
         (unsigned int)EMBED_CALL(peek_scaled, ChangePeekCtx, .peek = peek, .pixels = GUI_CHANGE_PEEK_ICON);
-    const GuiMask *const mask_bits = EMBED_CALL(gui_icons.icon, GuiIconsCfg, .icons = peek->icons,
+    const RasterMask *const mask_bits = EMBED_CALL(window_icons.icon, IconsCfg, .icons = peek->icons,
                                                 .name = (args->which == GUI_CHANGE_PEEK_REVERT) ? "undo" : "close",
-                                                .size = side, .stroke = GUI_ICON_STROKE * (float)side / GUI_ICON_UNITS);
+                                                .size = side, .stroke = ICON_STROKE * (float)side / ICON_UNITS);
     if (mask_bits != NULL)
     {
-        EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = peek->raster, .mask_bits = mask_bits,
+        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = peek->raster, .mask_bits = mask_bits,
                    .x = square.x + ((square.width - (int)side) / 2), .y = square.y + ((square.height - (int)side) / 2),
                    .color = args->color, .clip = peek->bounds);
     }
@@ -138,7 +138,7 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
     }
     const unsigned int removed = change.then_to - change.then_from;
     const unsigned int rows = removed + (change.now_to - change.now_from);
-    GuiRect anchor;
+    Rect anchor;
     if ((rows == 0u) ||
         !EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor_read,
                     .place = args->place, .cell = args->cell, .scale = args->scale,
@@ -146,7 +146,7 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
     {
         return;
     }
-    const GuiPalette *const palette = args->palette;
+    const Palette *const palette = args->palette;
     const int pad = EMBED_CALL(peek_scaled, ChangePeekCtx, .peek = args, .pixels = GUI_CHANGE_PEEK_PAD);
     const int head = EMBED_CALL(peek_scaled, ChangePeekCtx, .peek = args, .pixels = GUI_CHANGE_PEEK_HEAD);
     const int row_height = EMBED_CALL(peek_scaled, ChangePeekCtx, .peek = args, .pixels = GUI_CHANGE_PEEK_ROW);
@@ -161,19 +161,19 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
         top = anchor.y - pixel_height;
     }
     top = (top < args->bounds.y) ? args->bounds.y : top;
-    const GuiRect box = {anchor.x, top, right - anchor.x, pixel_height};
+    const Rect box = {anchor.x, top, right - anchor.x, pixel_height};
     if ((box.width <= 0) || (box.height <= 0))
     {
         return;
     }
     s_places.box = box;
-    EMBED_CALL(gui_panel.box_draw, GuiPanelCfg, .raster = args->raster, .palette = palette, .rect = box,
+    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = args->raster, .palette = palette, .rect = box,
                .scale = args->scale);
     // the head: the sentence from the left, the controls from the right, a line under them
     const unsigned int text_size =
         (unsigned int)EMBED_CALL(peek_scaled, ChangePeekCtx, .peek = args, .pixels = (int)GUI_CHANGE_PEEK_TEXT_SIZE);
-    const GuiRect head_rect = {box.x, box.y, box.width, head};
-    const GuiRect clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = box, .other = args->bounds);
+    const Rect head_rect = {box.x, box.y, box.width, head};
+    const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = box, .other = args->bounds);
     char title[64];
     VerbaLinea title_line = {title, sizeof(title), 0ULL};
     mmgr_line_put(&title_line, "Change ");
@@ -181,10 +181,10 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
     mmgr_line_put(&title_line, " of ");
     mmgr_line_decimal(&title_line, count, 1u);
     (void)mmgr_line_finish(&title_line);
-    (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                     .glyphs = args->glyphs, .face = GUI_FACE_HEAD, .size = text_size, .x_f32 = (float)(box.x + pad),
-                     .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                     .face = GUI_FACE_HEAD, .size = text_size, .top = head_rect.y,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                     .glyphs = args->glyphs, .face = FACE_HEAD, .size = text_size, .x_f32 = (float)(box.x + pad),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs,
+                                     .face = FACE_HEAD, .size = text_size, .top = head_rect.y,
                                      .pixel_height = head_rect.height),
                      .text = title, .length = title_line.at, .color = palette->text, .clip = clip);
     const int control = EMBED_CALL(peek_scaled, ChangePeekCtx, .peek = args, .pixels = GUI_CHANGE_PEEK_CONTROL);
@@ -192,14 +192,14 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
     {
         // the controls are four, far inside an int
         const int x = box.x + box.width - pad - ((int)(GUI_CHANGE_PEEK_CLOSE - which + 1u) * control);
-        const GuiRect square = {x, box.y + ((head - control) / 2), control, control};
+        const Rect square = {x, box.y + ((head - control) / 2), control, control};
         s_places.control[which - 1u] = square;
         EMBED_CALL(peek_control_draw, ChangePeekCtx, .peek = args, .rect = square, .which = which,
                    .color = palette->text_2);
     }
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){box.x, box.y + head - 1, box.width, 1}, .other = clip),
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){box.x, box.y + head - 1, box.width, 1}, .other = clip),
                .color = palette->widget_line);
     // The change's lines, a sign then the text, as many as the box shows. The older lines come first, read off the file
     // as the last commit has it. Then the newer lines come, read off the text
@@ -212,33 +212,33 @@ void gui_change_peek_draw(const GuiChangePeekCfg *args)
         unsigned long long units_count = 0ULL;
         if (is_removed)
         {
-            (void)EMBED_CALL(cli_document_line.head_line_units, CliDocumentLineUnitsCfg, .key = s_displayed.key,
+            (void)EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = s_displayed.key,
                              .line = change.then_from + at, .count = &units_count, .dst = units,
                              .capacity = GUI_CHANGE_PEEK_LINE_UNITS);
         }
         else
         {
-            (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = s_displayed.key,
+            (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = s_displayed.key,
                              .line = change.now_from + (at - removed), .count = &units_count, .dst = units,
                              .capacity = GUI_CHANGE_PEEK_LINE_UNITS);
         }
         // the row's place is below GUI_CHANGE_PEEK_ROWS, far inside an int
         const int row_y = box.y + head + ((int)at * row_height);
         const int baseline =
-            EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = GUI_FACE_CODE,
+            EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_CODE,
                        .size = code_size, .top = row_y, .pixel_height = row_height);
-        const GuiColor color = is_removed ? palette->mark[0] : palette->mark[1];
+        const Color color = is_removed ? palette->mark[0] : palette->mark[1];
         const float after_sign = EMBED_CALL(
-            gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-            .face = GUI_FACE_CODE_BOLD, .size = code_size, .x_f32 = (float)(box.x + pad), .y = baseline,
+            glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
+            .face = FACE_CODE_BOLD, .size = code_size, .x_f32 = (float)(box.x + pad), .y = baseline,
             .text = is_removed ? "-" : "+", .length = 1ULL, .color = color, .clip = clip);
         char text[GUI_CHANGE_PEEK_LINE_BYTES];
         VerbaLinea out = {text, sizeof(text), 0ULL};
-        EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .units = units,
+        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .units = units,
                    .count = (units_count < GUI_CHANGE_PEEK_LINE_UNITS) ? units_count : GUI_CHANGE_PEEK_LINE_UNITS,
                    .out = &out);
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = code_size,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = FACE_CODE, .size = code_size,
                          .x_f32 = after_sign + args->cell, .y = baseline, .text = text, .length = out.at,
                          .color = color, .clip = clip);
     }
@@ -248,14 +248,14 @@ int gui_change_peek_hit(const GuiChangePeekCfg *args)
 {
     // a change closed since the last place of the box leaves no box to press
     if ((s_displayed.at == CLI_CHANGE_NONE) ||
-        !EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = s_places.box, .x = args->x, .y = args->y))
+        !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_places.box, .x = args->x, .y = args->y))
     {
         return 0;
     }
     *args->action_out = GUI_CHANGE_PEEK_BOX;
     for (unsigned int at = 0u; at < GUI_CHANGE_PEEK_CONTROLS; at += 1u)
     {
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = s_places.control[at], .x = args->x,
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_places.control[at], .x = args->x,
                        .y = args->y))
         {
             *args->action_out = GUI_CHANGE_PEEK_REVERT + at;
@@ -264,7 +264,7 @@ int gui_change_peek_hit(const GuiChangePeekCfg *args)
     return 1;
 }
 
-GuiRect gui_change_peek_box(const GuiChangePeekCfg *args)
+Rect gui_change_peek_box(const GuiChangePeekCfg *args)
 {
     (void)args;
     return s_places.box;
@@ -290,7 +290,7 @@ int gui_change_peek_step(const GuiChangePeekCfg *args)
     }
     // from the change on display where this key has one on display, else from the line
     const int same = (s_displayed.at != CLI_CHANGE_NONE) &&
-                     cellul.eq(&(CatenaFinitaCfg){.src = s_displayed.key, .other = args->key, .cap = CLI_NAME_MAX_LEN});
+                     cellul.eq(&(CatenaFinitaCfg){.src = s_displayed.key, .other = args->key, .cap = NAME_MAX_LEN});
     CliChange change;
     unsigned int at = CLI_CHANGE_NONE;
     if (!EMBED_CALL(cli_document_change.step, CliChangeCfg, .key = args->key,
@@ -328,7 +328,7 @@ int gui_change_peek_settled(const GuiChangePeekCfg *args)
 {
     (void)args;
     return (s_displayed.at == CLI_CHANGE_NONE) ||
-           (cli_clock_milliseconds() >= s_displayed.displayed_ms + GUI_CHANGE_PEEK_SETTLE_MS);
+           (clock_milliseconds() >= s_displayed.displayed_ms + GUI_CHANGE_PEEK_SETTLE_MS);
 }
 
 // The revert the peek applies: the view's key, where why goes, and whether the view took the edit
@@ -344,18 +344,18 @@ typedef struct
 static void peek_revert_applied(const CliChangeRevertCfg *each)
 {
     PeekRevertCtx *const revert = each->context;
-    char *const text = g_platform_guard->temporary_buf_alloc(each->length + 1ULL, g_cli_view_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(each->length + 1ULL, g_view_owner);
     if (text == NULL)
     {
-        mmgr_line_put(revert->err_msg, cli_message("change-peek.revert-s-text-could"));
+        mmgr_line_put(revert->err_msg, command_line_message("change-peek.revert-s-text-could"));
         return;
     }
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = each->cell, .offset = 0ULL, .dst = text, .bytes = each->length + 1ULL});
-    const CliEdit edit = {each->from, each->to, text, each->length};
+    const Edit edit = {each->from, each->to, text, each->length};
     revert->applied = EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = revert->key, .edit = &edit, .count = 1u,
                                  .err_msg = revert->err_msg);
-    g_platform_guard->buf_release(text, g_cli_view_owner);
+    g_platform_guard->buf_release(text, g_view_owner);
 }
 
 int gui_change_peek_revert(const GuiChangePeekCfg *args)
@@ -364,7 +364,7 @@ int gui_change_peek_revert(const GuiChangePeekCfg *args)
     unsigned int count = 0u;
     if (!EMBED_CALL(peek_change, ChangePeekCtx, .change_out = &change, .count_out = &count))
     {
-        mmgr_line_put(args->err_msg, cli_message("change-peek.no-change-displayed"));
+        mmgr_line_put(args->err_msg, command_line_message("change-peek.no-change-displayed"));
         return 0;
     }
     PeekRevertCtx revert = {args->key, args->err_msg, 0};

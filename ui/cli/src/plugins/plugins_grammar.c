@@ -17,7 +17,7 @@
 // A plugin with a stored grammar: its id, and the stamp of its whole grammar at the last store
 typedef struct
 {
-    char id[CLI_NAME_MAX_LEN];
+    char id[NAME_MAX_LEN];
     unsigned long long stamp;
 } CliPluginGrammar;
 
@@ -79,45 +79,45 @@ EMBED_INLINE unsigned long long cli_grammar_stamp(const PluginsGrammarCtx *args)
 }
 
 // the plugin of the id sought, its grammar made whole from the settings the plugins module keeps for it
-static void cli_grammar_each(const CliEachPluginCfg *args)
+static void cli_grammar_each(const EachPluginCfg *args)
 {
     CliGrammarNeedle *const needle = (CliGrammarNeedle *)args->context;
     needle->found = 1;
     platform_text_reset(needle->whole);
-    const CliJson *const json = args->plugin->json;
-    const unsigned int root = (json != NULL) ? args->plugin->root : CLI_JSON_NONE;
-    if (root == CLI_JSON_NONE)
+    const Json *const json = args->plugin->json;
+    const unsigned int root = (json != NULL) ? args->plugin->root : JSON_NONE;
+    if (root == JSON_NONE)
     {
-        cli_message_put(&(CliMessageCfg){.id = "plugins-grammar.plugin-s-plugin-json",
+        command_line_message_put(&(MessageCfg){.id = "plugins-grammar.plugin-s-plugin-json",
                                          .out = needle->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){needle->id},
                                          .count = 1u});
         return;
     }
-    const unsigned int grammar = EMBED_CALL(cli_plugins_setting_table.setting, CliPluginsSettingCfg, .json = json,
+    const unsigned int grammar = EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = json,
                                             .node = root, .key = "grammar");
-    const int has_grammar = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+    const int has_grammar = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                        .node = grammar, .type = CFG_JSON_OBJECT);
     if (!has_grammar)
     {
-        cli_message_put(&(CliMessageCfg){.id = "plugins-grammar.plugin-no-grammar",
+        command_line_message_put(&(MessageCfg){.id = "plugins-grammar.plugin-no-grammar",
                                          .out = needle->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){needle->id},
                                          .count = 1u});
     }
     needle->made = has_grammar &&
-                   EMBED_CALL(cli_plugins_err_msg_json.grammar_resolved, CliPluginsErrMsgJsonCfg, .json = json,
+                   EMBED_CALL(plugins_err_msg_json.grammar_resolved, PluginsErrMsgJsonCfg, .json = json,
                               .grammar = grammar, .tree = needle->tree, .name = needle->name,
                               .out = &needle->whole->line, .err_msg = needle->err_msg) &&
                    mmgr_line_ok(&needle->whole->line);
     // the plugin's pairs written into its grammar as the brackets the grammar's `@brackets` names, before its last
     // brace
     const unsigned int pairs =
-        EMBED_CALL(cli_plugins_setting_table.setting, CliPluginsSettingCfg, .json = json, .node = root, .key = "pairs");
+        EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = json, .node = root, .key = "pairs");
     if (needle->made &&
-        EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = pairs,
+        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = pairs,
                    .type = CFG_JSON_ARRAY) &&
         (platform_text_size(needle->whole) > 2ULL) &&
         (needle->whole->cell[platform_text_size(needle->whole) - 1ULL] == '}'))
@@ -125,7 +125,7 @@ static void cli_grammar_each(const CliEachPluginCfg *args)
         // the closing brace written as the comma before the brackets, the brackets after it, and a brace closes again
         needle->whole->cell[platform_text_size(needle->whole) - 1ULL] = ',';
         mmgr_line_put(&needle->whole->line, "\"brackets\":");
-        EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = pairs,
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = pairs,
                    .out = &needle->whole->line, .indent = 0u, .sorted = 0);
         mmgr_line_ch(&needle->whole->line, '}');
         needle->made = mmgr_line_ok(&needle->whole->line);
@@ -137,18 +137,18 @@ EMBED_INLINE int cli_grammar_resolved_store(const PluginsGrammarCtx *args)
 {
     const char *key = args->key;
     VerbaLinea *err_msg = args->err_msg;
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int grammar =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = args->whole->cell, .size = platform_text_size(args->whole), .nodes_more = 0u,
-                   .text_more = 0ULL, .err_msg = err_msg, .owner = g_cli_plugins_owner);
+                   .text_more = 0ULL, .err_msg = err_msg, .owner = g_plugins_owner);
     const int stored =
-        (grammar != CLI_JSON_NONE) && EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key,
+        (grammar != JSON_NONE) && EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key,
                                                  .json = &json, .def = grammar, .err_msg = err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return stored;
 }
@@ -175,7 +175,7 @@ static int grammar_stamp_same(const char *id, unsigned long long stamp)
                                 .offset = offsetof(CliPluginGrammars, grammar) + ((embed_word)at * sizeof(listed)),
                                 .dst = &listed,
                                 .bytes = sizeof(listed)});
-        same = cellul.eq(&(CatenaFinitaCfg){.src = listed.id, .other = id, .cap = CLI_NAME_MAX_LEN}) &&
+        same = cellul.eq(&(CatenaFinitaCfg){.src = listed.id, .other = id, .cap = NAME_MAX_LEN}) &&
                (listed.stamp == stamp);
     }
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
@@ -191,8 +191,8 @@ static void grammar_stamp_published(const char *id, unsigned long long stamp)
 {
     // Explicit cast reads the temporary cell as the table that the store makes
     CliPluginGrammars *const grammars =
-        (CliPluginGrammars *)g_platform_guard->temporary_buf_alloc(sizeof(CliPluginGrammars), g_cli_plugins_owner);
-    const unsigned long long id_bytes = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_NAME_MAX_LEN - 1u}) + 1ULL;
+        (CliPluginGrammars *)g_platform_guard->temporary_buf_alloc(sizeof(CliPluginGrammars), g_plugins_owner);
+    const unsigned long long id_bytes = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = NAME_MAX_LEN - 1u}) + 1ULL;
     int published = 0;
     int full = grammars == NULL;
     while (!published && !full)
@@ -212,7 +212,7 @@ static void grammar_stamp_published(const char *id, unsigned long long stamp)
         }
         unsigned int at = 0u;
         while ((at < grammars->count) &&
-               !cellul.eq(&(CatenaFinitaCfg){.src = grammars->grammar[at].id, .other = id, .cap = CLI_NAME_MAX_LEN}))
+               !cellul.eq(&(CatenaFinitaCfg){.src = grammars->grammar[at].id, .other = id, .cap = NAME_MAX_LEN}))
         {
             at += 1u;
         }
@@ -223,7 +223,7 @@ static void grammar_stamp_published(const char *id, unsigned long long stamp)
             memor.cpy(&(MemoriaCfg){.dst = grammars->grammar[at].id, .src = id, .bytes = id_bytes});
             grammars->grammar[at].stamp = stamp;
             grammars->count = (at == grammars->count) ? (grammars->count + 1u) : grammars->count;
-            table = g_platform_guard->movable_buf_alloc(sizeof(*grammars), g_cli_plugins_owner);
+            table = g_platform_guard->movable_buf_alloc(sizeof(*grammars), g_plugins_owner);
             full = (table == NULL) || !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                                           .cell = table, .offset = 0ULL, .src = grammars, .bytes = sizeof(*grammars)});
         }
@@ -234,50 +234,50 @@ static void grammar_stamp_published(const char *id, unsigned long long stamp)
         EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
         if (!published)
         {
-            (void)g_platform_guard->movable_buf_release(table, g_cli_plugins_owner);
+            (void)g_platform_guard->movable_buf_release(table, g_plugins_owner);
             continue;
         }
         // the passes that began before the swap end before the old table goes back
         EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_grammars_turnstiles);
-        (void)g_platform_guard->movable_buf_release(old, g_cli_plugins_owner);
+        (void)g_platform_guard->movable_buf_release(old, g_plugins_owner);
     }
-    g_platform_guard->buf_release(grammars, g_cli_plugins_owner);
+    g_platform_guard->buf_release(grammars, g_plugins_owner);
 }
 
-int cli_plugins_grammar_store(const CliPluginsIdKeyCfg *args)
+int plugins_grammar_store(const PluginsIdKeyCfg *args)
 {
-    VerbaLinea named = {args->key, CLI_NAME_MAX_LEN, 0ULL};
+    VerbaLinea named = {args->key, NAME_MAX_LEN, 0ULL};
     mmgr_line_put(&named, "plugin:");
     mmgr_line_put(&named, args->id);
     // the plugin's id, and the folder its language is for after a colon
-    char plugin_id[CLI_NAME_MAX_LEN];
+    char plugin_id[NAME_MAX_LEN];
     VerbaLinea split = {plugin_id, sizeof(plugin_id), 0ULL};
     const char *name = args->id;
-    name += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = name, .at = 0ULL,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .set = ":");
+    name += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = name, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .set = ":");
     // the colon lies at or after the id's first character
     mmgr_line_put_n(&split, args->id, (unsigned long long)(name - args->id));
     name = (*name == ':') ? (name + 1) : name;
     if ((mmgr_line_finish(&named) == 0ULL) || (mmgr_line_finish(&split) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, cli_message("plugins-grammar.plugin-s-id-longer"));
+        mmgr_line_put(args->err_msg, command_line_message("plugins-grammar.plugin-s-id-longer"));
         return 0;
     }
     PlatformText whole;
-    platform_text_begun(&whole, CLI_PLUGIN_GRAMMAR_CAPACITY, platform_place_g_cli_plugins_owner,
+    platform_text_begun(&whole, CLI_PLUGIN_GRAMMAR_CAPACITY, platform_place_g_plugins_owner,
                         PLATFORM_TIER_TEMPORARY);
     if (whole.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("plugins-grammar.not-enough-memory-grammar"));
+        mmgr_line_put(args->err_msg, command_line_message("plugins-grammar.not-enough-memory-grammar"));
         return 0;
     }
-    char tree[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_plugins_tree_table.tree, CliPluginsTreeCfg, .tree_out = tree))
+    char tree[PATH_MAX_LEN];
+    if (!EMBED_CALL(plugins_tree_table.tree, PluginsTreeCfg, .tree_out = tree))
     {
         tree[0] = '\0';
     }
     CliGrammarNeedle needle = {plugin_id, name, tree, 0, 0, &whole, args->err_msg};
-    (void)EMBED_CALL(cli_plugins_settings_of_table.of, CliPluginsSettingsOfCfg, .id = plugin_id,
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = plugin_id,
                      .each = cli_grammar_each, .context = &needle);
     const unsigned long long stamp =
         EMBED_CALL(cli_grammar_stamp, PluginsGrammarCtx, .text = whole.cell, .size = platform_text_size(&whole));
@@ -294,7 +294,7 @@ int cli_plugins_grammar_store(const CliPluginsIdKeyCfg *args)
     platform_text_ended(&whole);
     if (!needle.found)
     {
-        cli_message_put(&(CliMessageCfg){.id = "plugins-grammar.no-plugin-named",
+        command_line_message_put(&(MessageCfg){.id = "plugins-grammar.no-plugin-named",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"plugin_id"},
                                          .values = (const char *const[]){plugin_id},

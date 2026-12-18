@@ -16,7 +16,7 @@ static const char s_skeleton_end[] = ".skeleton";
 // where a page found no cell
 typedef struct
 {
-    GuiRaster *pages;
+    Raster *pages;
     const CellOwner *owner;
     unsigned int answer;
 } PlayBake;
@@ -152,11 +152,11 @@ static unsigned int play_font_read(Reddo2dPlay *play, const CellOwner *owner)
 }
 
 // the copy of the page `page` of a bake, which lasts while the play does
-static void play_page_put(void *context, unsigned int page, const GuiRaster *raster)
+static void play_page_put(void *context, unsigned int page, const Raster *raster)
 {
     PlayBake *const bake = (PlayBake *)context;
-    const unsigned long long bytes = (unsigned long long)raster->width * raster->height * sizeof(GuiColor);
-    GuiColor *const pixels = (GuiColor *)g_platform_guard->persistent_buf_alloc(bytes, bake->owner);
+    const unsigned long long bytes = (unsigned long long)raster->width * raster->height * sizeof(Color);
+    Color *const pixels = (Color *)g_platform_guard->persistent_buf_alloc(bytes, bake->owner);
     if ((pixels == NULL) || (page >= REDDO2D_PAGES))
     {
         bake->answer = REDDO2D_NO_CELL;
@@ -164,7 +164,7 @@ static void play_page_put(void *context, unsigned int page, const GuiRaster *ras
         return;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = raster->pixels, .bytes = (size_t)bytes);
-    bake->pages[page] = (GuiRaster){.width = raster->width, .height = raster->height, .pixels = pixels};
+    bake->pages[page] = (Raster){.width = raster->width, .height = raster->height, .pixels = pixels};
 }
 
 // The regions of `atlas` copied into a cell of the play, which the atlas then holds. The answer is REDDO2D_READ or
@@ -209,7 +209,7 @@ static unsigned int play_live_kept(Reddo2dPlay *play, unsigned int file, const C
 }
 
 unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, unsigned int live,
-                              GuiRaster *pages, const CellOwner *owner)
+                              Raster *pages, const CellOwner *owner)
 {
     char folder[REDDO2D_MAP_PATH_BYTES];
     (void)play_beside(folder, path, ".");

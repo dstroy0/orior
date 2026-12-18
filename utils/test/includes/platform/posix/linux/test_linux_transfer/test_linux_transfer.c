@@ -19,7 +19,7 @@
 #include "includes/platform/posix/posix_kernel.h"
 #endif
 
-#define REGION_BYTES (CLI_TRANSFER_SMALL * 3u + 7u)
+#define REGION_BYTES (TRANSFER_SMALL * 3u + 7u)
 
 static unsigned char s_bytes[REGION_BYTES];
 
@@ -27,9 +27,9 @@ static char s_error[512];
 
 static VerbaLinea s_err_msg;
 
-static CliRegion s_region;
+static Region s_region;
 
-static CliRegion s_opened;
+static Region s_opened;
 
 // `length` bytes of the pattern into s_bytes
 static void pattern_written(unsigned long long length)
@@ -48,14 +48,14 @@ void setUp(void)
     memor.set(&(MemoriaCfg){.dst = &s_opened, .val = 0, .bytes = sizeof(s_opened)});
     s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
     pattern_written(REGION_BYTES);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_transfer_region_bytes.region_with, CliTransferRegionBytesCfg, .region = &s_region,
+    TEST_ASSERT_TRUE(EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &s_region,
                                 .bytes = s_bytes, .size = REGION_BYTES, .err_msg = &s_err_msg));
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_transfer_region_bytes.region_close, CliTransferRegionBytesCfg, .region = &s_region);
-    EMBED_CALL(cli_transfer_region_bytes.region_close, CliTransferRegionBytesCfg, .region = &s_opened);
+    EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &s_region);
+    EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &s_opened);
 }
 
 void test_linux_a_sealed_region_cannot_shrink(void)

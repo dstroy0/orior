@@ -5,7 +5,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_atomic.h"
 #include "embed_types.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/command_line/command_line.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"

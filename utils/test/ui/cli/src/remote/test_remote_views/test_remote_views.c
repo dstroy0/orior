@@ -6,7 +6,7 @@
 //
 // The far end opens, edits and saves the files of a folder of the case with the window's own views. Stand-ins take
 // the link, the queue of the mode, the language servers, the problems and the wakes
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/editor/view.h"
 #include "includes/messages/messages.h"
 #include "includes/plugins/plugins.h"
@@ -92,16 +92,16 @@ static unsigned int mode_sent_given(unsigned int channel, const unsigned char *b
 static void (*s_at_wake)(void);
 static void (*s_at_wait)(void);
 
-static void wake_all_given(const CliWakeCtx *args)
+static void wake_all_given(const WakeCtx *args)
 {
     if (s_at_wake != NULL)
     {
         s_at_wake();
     }
-    cli_wake_all(args);
+    system_calls_wake_all(args);
 }
 
-static void wait_seen_given(const CliWakeCtx *args)
+static void wait_seen_given(const WakeCtx *args)
 {
     (void)args;
     called("waited");
@@ -109,66 +109,66 @@ static void wait_seen_given(const CliWakeCtx *args)
     s_at_wait();
 }
 
-static const CliWakeNs s_test_wake = {.wake_all = wake_all_given,
-                                      .wake_read = cli_wake_read,
+static const WakeNs s_test_wake = {.wake_all = wake_all_given,
+                                      .wake_read = system_calls_wake_read,
                                       .wake_wait_seen = wait_seen_given,
-                                      .wake_wait_for = cli_wake_wait_for,
-                                      .wake_wait_seen_for = cli_wake_wait_seen_for};
+                                      .wake_wait_for = system_calls_wake_wait_for,
+                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // the problems of the window: whether they keep a report, the path of the last, and whether it had a report
 static int s_problems_keep;
-static char s_problem_path[CLI_PATH_MAX_LEN];
+static char s_problem_path[PATH_MAX_LEN];
 static int s_problem_reported;
 
-static void problems_given(const CliServerDiagnosticsCfg *args)
+static void problems_given(const ServerDiagnosticsCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_problem_path, .src = args->path, .cap = sizeof(s_problem_path)});
     s_problem_reported = (args->report != NULL);
     *args->taken = s_problems_keep;
     if (s_problems_keep && (args->report != NULL))
     {
-        cli_servers_report_release(&(CliServersReportCfg){.report = args->report});
+        servers_report_release(&(ServersReportCfg){.report = args->report});
     }
 }
 
-static CliServersSink problems_sink_given(const CliServersProblemsCfg *args)
+static ServersSink problems_sink_given(const ServersProblemsCfg *args)
 {
     (void)args;
-    CliServersSink sink;
+    ServersSink sink;
     memor.set(&(MemoriaCfg){.dst = &sink, .val = 0, .bytes = sizeof(sink)});
     sink.diagnostics = problems_given;
     return sink;
 }
 
 // the language of a path: c for a path that ends in .c, else none
-static int language_given(const CliPluginsLanguagesPathCfg *args)
+static int language_given(const PluginsLanguagesPathCfg *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
     const int c = (length > 2ULL) && (args->path[length - 2ULL] == '.') && (args->path[length - 1ULL] == 'c');
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = c ? "c" : "", .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = c ? "c" : "", .cap = NAME_MAX_LEN});
     return c;
 }
 
-static const CliPluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
+static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 
 // The report that a server's open gives its sink, NULL for none. The language and the text that the server took
 static const CarcerMovableEntry *s_report;
-static char s_served_language[CLI_NAME_MAX_LEN];
+static char s_served_language[NAME_MAX_LEN];
 static char s_served_text[256];
 
-static int servers_open_given(const CliServersRootCfg *args)
+static int servers_open_given(const ServersRootCfg *args)
 {
     called("open");
     (void)cellul.copy(
         &(CatenaFinitaCfg){.dst = s_served_language, .src = args->language, .cap = sizeof(s_served_language)});
     *args->served = 1;
     int taken = 0;
-    args->sink->diagnostics(&(CliServerDiagnosticsCfg){
+    args->sink->diagnostics(&(ServerDiagnosticsCfg){
         .context = args->sink->context, .path = args->path, .report = s_report, .taken = &taken});
     return 1;
 }
 
-static int servers_change_given(const CliServersRootCfg *args)
+static int servers_change_given(const ServersRootCfg *args)
 {
     called("change");
     const unsigned long long size = (args->size < 255ULL) ? args->size : 255ULL;
@@ -177,25 +177,25 @@ static int servers_change_given(const CliServersRootCfg *args)
     return 1;
 }
 
-static const CliServersRootNs s_test_servers = {.open = servers_open_given, .change = servers_change_given};
+static const ServersRootNs s_test_servers = {.open = servers_open_given, .change = servers_change_given};
 
 // whether the window refuses the view of a far file, and whether its reason passes the room of the reason
 static int s_view_refused;
 static int s_reason_long;
 
 static int view_file_open_given(const char *root, const char *path, unsigned int rows, unsigned int columns,
-                                const CliPosition *place, VerbaLinea *err_msg)
+                                const Position *place, VerbaLinea *err_msg)
 {
     if (s_view_refused)
     {
         mmgr_line_put(err_msg, "the window takes no view");
-        for (unsigned int at = 0u; s_reason_long && (at <= CLI_ERR_MSG_MAX_LEN); at += 1u)
+        for (unsigned int at = 0u; s_reason_long && (at <= ERR_MSG_MAX_LEN); at += 1u)
         {
             mmgr_line_ch(err_msg, 'r');
         }
         return -1;
     }
-    return cli_view_file_open(root, path, rows, columns, place, err_msg);
+    return view_file_open(root, path, rows, columns, place, err_msg);
 }
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
@@ -230,11 +230,11 @@ static int s_tree_own;
 #define g_platform_guard s_test_guard
 #define cli_remote (*(s_tree_own ? &cli_remote : &s_test_link))
 #define cli_remote_mode_sent (s_tree_own ? cli_remote_mode_sent : mode_sent_given)
-#define cli_wake_internal (*(s_tree_own ? &cli_wake_internal : &s_test_wake))
-#define cli_servers_problems_sink (s_tree_own ? cli_servers_problems_sink : problems_sink_given)
-#define cli_plugins_languages_path (*(s_tree_own ? &cli_plugins_languages_path : &s_test_languages))
-#define cli_servers_root (*(s_tree_own ? &cli_servers_root : &s_test_servers))
-#define cli_view_file_open (s_tree_own ? cli_view_file_open : view_file_open_given)
+#define wake_internal (*(s_tree_own ? &wake_internal : &s_test_wake))
+#define servers_problems_sink (s_tree_own ? servers_problems_sink : problems_sink_given)
+#define plugins_languages_path (*(s_tree_own ? &plugins_languages_path : &s_test_languages))
+#define servers_root (*(s_tree_own ? &servers_root : &s_test_servers))
+#define view_file_open (s_tree_own ? view_file_open : view_file_open_given)
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
 #include "ui/cli/src/comms/link.h"
@@ -246,14 +246,14 @@ static int s_tree_own;
 #undef g_platform_guard
 #undef cli_remote
 #undef cli_remote_mode_sent
-#undef cli_wake_internal
-#undef cli_servers_problems_sink
-#undef cli_plugins_languages_path
-#undef cli_servers_root
-#undef cli_view_file_open
+#undef wake_internal
+#undef servers_problems_sink
+#undef plugins_languages_path
+#undef servers_root
+#undef view_file_open
 
 // what a call says of why it failed
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)
@@ -263,7 +263,7 @@ static const char *why_read(void)
 }
 
 // the far tree of the case, and the text that the last call passed on
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 static char s_text[256];
 
 static void text_kept(void *context, const char *bytes, unsigned long long size)
@@ -314,21 +314,21 @@ static const CarcerMovableEntry *report_made(int path_last)
     unsigned char bytes[512];
     memor.set(&(MemoriaCfg){.dst = bytes, .val = 0, .bytes = sizeof(bytes)});
     static const char path[] = "/far/a.c";
-    const unsigned long long items_end = CLI_SERVER_REPORT_ITEM_AT(2u);
+    const unsigned long long items_end = SERVER_REPORT_ITEM_AT(2u);
     const unsigned long long path_at = path_last ? (items_end + 6ULL) : items_end;
     const unsigned long long messages_at = path_last ? items_end : (items_end + sizeof(path));
-    const CliServerReportHead head = {2u, path_at};
+    const ServerReportHead head = {2u, path_at};
     memor.cpy(&(MemoriaCfg){.dst = bytes, .src = &head, .bytes = sizeof(head)});
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        const CliServerStoredDiagnostic item = {at, 0ULL, at, 1ULL, 1u, messages_at + (3ULL * at), 2ULL};
-        memor.cpy(&(MemoriaCfg){.dst = &bytes[CLI_SERVER_REPORT_ITEM_AT(at)], .src = &item, .bytes = sizeof(item)});
+        const ServerStoredDiagnostic item = {at, 0ULL, at, 1ULL, 1u, messages_at + (3ULL * at), 2ULL};
+        memor.cpy(&(MemoriaCfg){.dst = &bytes[SERVER_REPORT_ITEM_AT(at)], .src = &item, .bytes = sizeof(item)});
         memor.cpy(
             &(MemoriaCfg){.dst = &bytes[messages_at + (3ULL * at)], .src = (at == 0u) ? "m0" : "m1", .bytes = 2u});
     }
     memor.cpy(&(MemoriaCfg){.dst = &bytes[path_at], .src = path, .bytes = sizeof(path)});
     const unsigned long long size = path_last ? (path_at + sizeof(path)) : (messages_at + 6ULL);
-    const CarcerMovableEntry *const report = pool_guard()->movable_buf_alloc(size, g_cli_servers_owner);
+    const CarcerMovableEntry *const report = pool_guard()->movable_buf_alloc(size, g_servers_owner);
     TEST_ASSERT_NOT_NULL(report);
     (void)pool_guard()->movable_buf_write(
         &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = bytes, .bytes = size});
@@ -384,16 +384,16 @@ static void remote_views_tear_down(void)
     views_far_moved();
     for (unsigned int at = 0u; at < s_far.count; at += 1u)
     {
-        (void)pool_guard()->movable_buf_release(s_far.queued[at].message, g_cli_remote_owner);
+        (void)pool_guard()->movable_buf_release(s_far.queued[at].message, g_remote_owner);
     }
     s_far.count = 0u;
-    while (cli_view_count() > 0u)
+    while (editor_view_count() > 0u)
     {
-        cli_view_file_close(&(CliViewAtCfg){.at = 0u});
+        view_file_close(&(ViewAtCfg){.at = 0u});
     }
     if (s_report != NULL)
     {
-        cli_servers_report_release(&(CliServersReportCfg){.report = s_report});
+        servers_report_release(&(ServersReportCfg){.report = s_report});
     }
     cli_unity_pool_emptied();
 }
@@ -436,7 +436,7 @@ void test_a_text_with_no_cell_to_hold_it_comes_as_a_refusal(void)
     s_movable_refused = 6u;
     taken(VIEWS_TEXT, "a.c", "hello", 5ULL);
     TEST_ASSERT_EQUAL_INT(CLI_REMOTE_VIEW_REFUSED, text_of("a.c"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-views.no-memory"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-views.no-memory"), why_read());
 }
 
 void test_a_text_with_no_cell_for_its_copy_says_so(void)
@@ -445,7 +445,7 @@ void test_a_text_with_no_cell_for_its_copy_says_so(void)
     taken(VIEWS_TEXT, "a.c", "hello", 5ULL);
     s_refused_size = 6u;
     TEST_ASSERT_EQUAL_INT(CLI_REMOTE_VIEW_REFUSED, text_of("a.c"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-views.not-enough-memory-text"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-views.not-enough-memory-text"), why_read());
     TEST_ASSERT_EQUAL_UINT(VIEW_NONE, EMBED_ATOMIC_LOAD(&s_views.waits[0].state));
 }
 
@@ -456,14 +456,14 @@ void test_a_text_past_the_waits_that_the_near_end_holds_is_refused(void)
         EMBED_ATOMIC_STORE(&s_views.waits[at].state, VIEW_TAKING);
     }
     TEST_ASSERT_EQUAL_INT(CLI_REMOTE_VIEW_REFUSED, text_of("a.c"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-views.window-waits-too-many"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-views.window-waits-too-many"), why_read());
 }
 
 void test_an_open_that_the_mode_refuses_or_that_finds_no_cell_is_refused(void)
 {
     s_mode_answer = CLI_REMOTE_REFUSED;
     TEST_ASSERT_EQUAL_INT(CLI_REMOTE_VIEW_REFUSED, text_of("a.c"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-views.link-remote-host-cannot"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-views.link-remote-host-cannot"), why_read());
     TEST_ASSERT_EQUAL_UINT(VIEW_NONE, EMBED_ATOMIC_LOAD(&s_views.waits[0].state));
     s_mode_answer = CLI_REMOTE_QUEUED;
     // the open of a.c, its kind, its path and its 0, with the byte that the cell keeps after them
@@ -554,7 +554,7 @@ static void filled_first(void)
 static void path_taken_first(void)
 {
     s_mode_before = NULL;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_views.waits[0].path, .src = "z.c", .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_views.waits[0].path, .src = "z.c", .cap = PATH_MAX_LEN});
 }
 
 void test_a_refused_open_whose_wait_moved_on_leaves_it_where_it_is(void)
@@ -571,36 +571,36 @@ void test_a_refused_open_whose_wait_moved_on_leaves_it_where_it_is(void)
 
 void test_an_input_goes_to_the_far_end_for_a_files_view_alone(void)
 {
-    const CliViewInput typed = {.type = CLI_VIEW_REPLACE, .name = "x", .text = "yz", .length = 2ULL};
+    const ViewInput typed = {.type = VIEW_REPLACE, .name = "x", .text = "yz", .length = 2ULL};
     cli_remote_view_input("terminal:1", &typed);
     TEST_ASSERT_EQUAL_STRING("", s_given_kinds);
-    cli_remote_view_input(CLI_VIEW_KEY_HEAD "a.c", &typed);
+    cli_remote_view_input(VIEW_KEY_HEAD "a.c", &typed);
     TEST_ASSERT_EQUAL_STRING(" 3", s_given_kinds);
     // the kind, the path and its 0, seventeen numbers, the name and its 0, and the text
     TEST_ASSERT_EQUAL_UINT64(1ULL + 4ULL + (VIEWS_NUMBERS * 8ULL) + 2ULL + 2ULL, s_given_size);
-    const CliViewInput bare = {.type = CLI_VIEW_SIZE, .rows = 3u};
-    cli_remote_view_input(CLI_VIEW_KEY_HEAD "a.c", &bare);
+    const ViewInput bare = {.type = VIEW_SIZE, .rows = 3u};
+    cli_remote_view_input(VIEW_KEY_HEAD "a.c", &bare);
     TEST_ASSERT_EQUAL_UINT64(1ULL + 4ULL + (VIEWS_NUMBERS * 8ULL) + 1ULL, s_given_size);
     s_refused_size = (VIEWS_NUMBERS * 8u) + 1u;
-    cli_remote_view_input(CLI_VIEW_KEY_HEAD "a.c", &bare);
+    cli_remote_view_input(VIEW_KEY_HEAD "a.c", &bare);
     TEST_ASSERT_EQUAL_STRING(" 3 3", s_given_kinds);
 }
 
 void test_a_save_goes_to_the_far_end_for_a_files_view_alone(void)
 {
-    TEST_ASSERT_TRUE(cli_remote_view_save(CLI_VIEW_KEY_HEAD "a.c", &s_err));
+    TEST_ASSERT_TRUE(cli_remote_view_save(VIEW_KEY_HEAD "a.c", &s_err));
     TEST_ASSERT_EQUAL_STRING(" 4", s_given_kinds);
     TEST_ASSERT_FALSE(cli_remote_view_save("terminal:1", &s_err));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-views.link-remote-host-cannot-2"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-views.link-remote-host-cannot-2"), why_read());
     s_mode_answer = CLI_REMOTE_REFUSED;
     s_err.at = 0ULL;
-    TEST_ASSERT_FALSE(cli_remote_view_save(CLI_VIEW_KEY_HEAD "a.c", &s_err));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-views.link-remote-host-cannot-2"), why_read());
+    TEST_ASSERT_FALSE(cli_remote_view_save(VIEW_KEY_HEAD "a.c", &s_err));
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-views.link-remote-host-cannot-2"), why_read());
 }
 
 void test_a_refused_save_leaves_its_reason_for_one_read(void)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     TEST_ASSERT_FALSE(cli_remote_views_refused(why));
     taken(VIEWS_REFUSED, "b.c", "first", 5ULL);
     taken(VIEWS_REFUSED, "b.c", "denied", 6ULL);
@@ -612,7 +612,7 @@ void test_a_refused_save_leaves_its_reason_for_one_read(void)
 // a caller reads the reason out while the mode's thread waits to write the next
 static void reason_read(void)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     s_at_wait = NULL;
     EMBED_ATOMIC_STORE(&s_views.refusal_state, VIEW_REFUSAL_THERE);
     TEST_ASSERT_TRUE(cli_remote_views_refused(why));
@@ -696,8 +696,8 @@ void test_a_far_report_holds_the_bytes_of_its_cell_wherever_its_path_lies(void)
     {
         s_report = report_made(path_last);
         // either way the last byte is 15 past the diagnostics: the path's 9 and the messages' 6
-        TEST_ASSERT_EQUAL_UINT64(CLI_SERVER_REPORT_ITEM_AT(2u) + 15ULL, views_report_size(s_report));
-        cli_servers_report_release(&(CliServersReportCfg){.report = s_report});
+        TEST_ASSERT_EQUAL_UINT64(SERVER_REPORT_ITEM_AT(2u) + 15ULL, views_report_size(s_report));
+        servers_report_release(&(ServersReportCfg){.report = s_report});
         s_report = NULL;
     }
 }
@@ -722,7 +722,7 @@ void test_a_far_open_that_fails_sends_a_refusal(void)
     s_view_refused = 1;
     far_taken(VIEWS_OPEN, "a.c");
     TEST_ASSERT_EQUAL_STRING(" 6 6", s_sent_kinds);
-    TEST_ASSERT_EQUAL_UINT(0u, cli_view_count());
+    TEST_ASSERT_EQUAL_UINT(0u, editor_view_count());
     // a reason past its room goes as a refusal with no reason
     s_reason_long = 1;
     far_taken(VIEWS_OPEN, "a.c");
@@ -734,9 +734,9 @@ void test_a_far_path_outside_the_tree_or_past_its_room_is_refused(void)
 {
     far_taken(VIEWS_OPEN, "../a.c");
     TEST_ASSERT_EQUAL_STRING(" 6", s_sent_kinds);
-    static char long_path[CLI_PATH_MAX_LEN + 2u];
-    memor.set(&(MemoriaCfg){.dst = long_path, .val = 'p', .bytes = CLI_PATH_MAX_LEN + 1u});
-    long_path[CLI_PATH_MAX_LEN + 1u] = '\0';
+    static char long_path[PATH_MAX_LEN + 2u];
+    memor.set(&(MemoriaCfg){.dst = long_path, .val = 'p', .bytes = PATH_MAX_LEN + 1u});
+    long_path[PATH_MAX_LEN + 1u] = '\0';
     far_taken(VIEWS_OPEN, long_path);
     TEST_ASSERT_EQUAL_STRING(" 6 6", s_sent_kinds);
 }
@@ -761,8 +761,8 @@ void test_a_refusal_with_no_link_or_no_cell_goes_nowhere(void)
     TEST_ASSERT_EQUAL_STRING("", s_sent_kinds);
     // the open of a file that the disk lacks, whose refusal finds no cell
     s_refused_size = 1u + 7u +
-                     cellul.len(&(CatenaFinitaCfg){.src = cli_message("remote-views.far-file-could-not"),
-                                                   .cap = CLI_ERR_MSG_MAX_LEN}) +
+                     cellul.len(&(CatenaFinitaCfg){.src = command_line_message("remote-views.far-file-could-not"),
+                                                   .cap = ERR_MSG_MAX_LEN}) +
                      1u;
     far_taken(VIEWS_OPEN, "none.c");
     TEST_ASSERT_EQUAL_STRING("", s_sent_kinds);
@@ -771,16 +771,16 @@ void test_a_refusal_with_no_link_or_no_cell_goes_nowhere(void)
 void test_a_far_input_edits_the_view_and_gives_its_server_the_new_text(void)
 {
     far_taken(VIEWS_OPEN, "a.c");
-    const CliViewInput typed = {
-        .type = CLI_VIEW_REPLACE, .text = "x", .length = 1ULL, .from = {0ULL, 0ULL}, .to = {0ULL, 0ULL}};
-    cli_remote_view_input(CLI_VIEW_KEY_HEAD "a.c", &typed);
+    const ViewInput typed = {
+        .type = VIEW_REPLACE, .text = "x", .length = 1ULL, .from = {0ULL, 0ULL}, .to = {0ULL, 0ULL}};
+    cli_remote_view_input(VIEW_KEY_HEAD "a.c", &typed);
     s_calls[0] = '\0';
     far_given();
     TEST_ASSERT_EQUAL_STRING(" change", s_calls);
     TEST_ASSERT_EQUAL_STRING("xint a;\n", s_served_text);
     // an input that changes no text
-    const CliViewInput named = {.type = CLI_VIEW_SIZE, .name = "n", .rows = 10u, .columns = 40u};
-    cli_remote_view_input(CLI_VIEW_KEY_HEAD "a.c", &named);
+    const ViewInput named = {.type = VIEW_SIZE, .name = "n", .rows = 10u, .columns = 40u};
+    cli_remote_view_input(VIEW_KEY_HEAD "a.c", &named);
     far_given();
     TEST_ASSERT_EQUAL_STRING(" change", s_calls);
 }
@@ -788,8 +788,8 @@ void test_a_far_input_edits_the_view_and_gives_its_server_the_new_text(void)
 void test_a_far_input_that_breaks_its_fields_is_dropped(void)
 {
     far_taken(VIEWS_OPEN, "a.c");
-    const CliViewInput typed = {.type = CLI_VIEW_REPLACE, .text = "x", .length = 1ULL};
-    cli_remote_view_input(CLI_VIEW_KEY_HEAD "a.c", &typed);
+    const ViewInput typed = {.type = VIEW_REPLACE, .text = "x", .length = 1ULL};
+    cli_remote_view_input(VIEW_KEY_HEAD "a.c", &typed);
     // the fields cut short of their numbers, and then a count of text past the body
     const unsigned long long whole = s_given_size;
     s_given_size = 1ULL + 4ULL + 8ULL;
@@ -804,14 +804,14 @@ void test_a_far_input_that_breaks_its_fields_is_dropped(void)
 void test_a_far_save_writes_the_file_and_says_so(void)
 {
     far_taken(VIEWS_OPEN, "a.c");
-    const CliViewInput typed = {.type = CLI_VIEW_REPLACE, .text = "x", .length = 1ULL};
-    cli_remote_view_input(CLI_VIEW_KEY_HEAD "a.c", &typed);
+    const ViewInput typed = {.type = VIEW_REPLACE, .text = "x", .length = 1ULL};
+    cli_remote_view_input(VIEW_KEY_HEAD "a.c", &typed);
     far_given();
-    TEST_ASSERT_TRUE(cli_remote_view_save(CLI_VIEW_KEY_HEAD "a.c", &s_err));
+    TEST_ASSERT_TRUE(cli_remote_view_save(VIEW_KEY_HEAD "a.c", &s_err));
     far_given();
     TEST_ASSERT_EQUAL_STRING(" 2 5", s_sent_kinds);
-    char full[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "a.c", .joined = full);
+    char full[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "a.c", .joined = full);
     char text[32];
     unsigned long long size = 0ULL;
     TEST_ASSERT_TRUE(platform_file_read(full, text, sizeof(text) - 1u, &size));
@@ -879,7 +879,7 @@ void test_a_far_report_with_no_cell_goes_nowhere(void)
     s_report = report_made(1);
     // the message of a report of a.c, whose cell the far step cannot take
     s_refused_size =
-        1u + cellul.len(&(CatenaFinitaCfg){.src = s_root, .cap = CLI_PATH_MAX_LEN}) + 5u + views_report_size(s_report);
+        1u + cellul.len(&(CatenaFinitaCfg){.src = s_root, .cap = PATH_MAX_LEN}) + 5u + views_report_size(s_report);
     far_taken(VIEWS_OPEN, "a.c");
     views_far_moved();
     TEST_ASSERT_EQUAL_UINT(0u, s_far.count);
@@ -938,7 +938,7 @@ static unsigned long long output_read(PlatformProgram *spawned, char *out, unsig
     for (;;)
     {
         const unsigned long long got =
-            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                        .pipe_handle = spawned->out, .piece = &out[size], .capacity = capacity - 1u - size);
         if (got == 0ULL)
         {
@@ -979,15 +979,15 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
 {
     char user[256];
     char host[256];
-    char imp[CLI_PATH_MAX_LEN];
-    char tree[CLI_PATH_MAX_LEN];
+    char imp[PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
         (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE(
             "ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
-    char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
+    char command[(PATH_MAX_LEN * 2u) + 32u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
@@ -999,7 +999,7 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
                                         .command = command, .err_msg = &err_msg),
                              why);
     // a file of the far tree that the case makes, and takes away at its end
-    char shell_line[CLI_PATH_MAX_LEN + 96u];
+    char shell_line[PATH_MAX_LEN + 96u];
     VerbaLinea made = {shell_line, sizeof(shell_line), 0ULL};
     mmgr_line_put(&made, "printf 'one\\n' > ");
     mmgr_line_put(&made, tree);
@@ -1024,10 +1024,10 @@ void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_sa
     TEST_ASSERT_EQUAL_INT_MESSAGE(CLI_REMOTE_VIEW_CAME, answer, why);
     TEST_ASSERT_EQUAL_STRING("one\n", text);
     // a keystroke goes to the far view, and the save writes the far file
-    const CliViewInput typed = {.type = CLI_VIEW_TEXT, .text = "x", .length = 1ULL};
-    cli_remote_view_input(CLI_VIEW_KEY_HEAD "remote_views_case.txt", &typed);
+    const ViewInput typed = {.type = VIEW_TEXT, .text = "x", .length = 1ULL};
+    cli_remote_view_input(VIEW_KEY_HEAD "remote_views_case.txt", &typed);
     err_msg.at = 0ULL;
-    TEST_ASSERT_TRUE(cli_remote_view_save(CLI_VIEW_KEY_HEAD "remote_views_case.txt", &err_msg));
+    TEST_ASSERT_TRUE(cli_remote_view_save(VIEW_KEY_HEAD "remote_views_case.txt", &err_msg));
     VerbaLinea read = {shell_line, sizeof(shell_line), 0ULL};
     mmgr_line_put(&read, "cat ");
     mmgr_line_put(&read, tree);
@@ -1101,7 +1101,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

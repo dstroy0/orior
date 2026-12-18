@@ -10,7 +10,7 @@
 // text. A formatter that fails gives what it printed (format.c, format_width.c).
 #ifndef FORMAT_H
 #define FORMAT_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliFormatPathCfg CliFormatPathCfg;
@@ -21,11 +21,11 @@ typedef struct CliFormatLanguageCfg CliFormatLanguageCfg;
 // how long a formatter may take before the call stops it, in milliseconds
 #define CLI_FORMAT_PATIENCE 30000ULL
 
-// the language that a file opens in, by its extension, as the window chooses it, into `id`, sized for CLI_NAME_MAX_LEN.
+// the language that a file opens in, by its extension, as the window chooses it, into `id`, sized for NAME_MAX_LEN.
 // One of the reader's plugins goes ahead of one that comes with orior. Of two that come with orior, the first by id
 // wins. 1, or 0 where none takes it
 int cli_format_language_get(const CliFormatCfg *args);
-// the program that formats `language`, into `program`, sized for CLI_NAME_MAX_LEN. 1, or 0 where impero has no
+// the program that formats `language`, into `program`, sized for NAME_MAX_LEN. 1, or 0 where impero has no
 // formatter for it, or its program passes that room
 int cli_format_program_get(const CliFormatLanguageCfg *args);
 
@@ -37,7 +37,7 @@ int cli_format_program_get(const CliFormatLanguageCfg *args);
 // is the same for Markdown where Prettier's `proseWrap` is not `always`, since Prettier then leaves its prose's lines
 // as they are. 1, or 0 where it gives no width (format_width.c)
 int cli_format_width(const CliFormatPathLanguageCfg *args);
-// the same, with the name of the formatter that wraps lines to it into `by`, sized for CLI_NAME_MAX_LEN. It answers as
+// the same, with the name of the formatter that wraps lines to it into `by`, sized for NAME_MAX_LEN. It answers as
 // cli_format_width does
 int cli_format_margin(const CliFormatPathLanguageCfg *args);
 

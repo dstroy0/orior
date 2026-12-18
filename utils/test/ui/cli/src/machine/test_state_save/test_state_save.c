@@ -28,7 +28,7 @@ static const char *const s_entries[STATE_ENTRIES][2] = {
     {"backup.D:/tree\nsrc/a.rs", "unsaved text"},
 };
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 
 static char s_text[1u << 16u];
 
@@ -39,8 +39,8 @@ static char s_error[1024];
 // whether the file `name` is in the folder
 static int file_exists(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = name, .joined = path);
     return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
 }
 
@@ -52,15 +52,15 @@ static void entries_saved(void)
     for (unsigned int at = 0u; at < STATE_ENTRIES; at += 1u)
     {
         mmgr_line_put(&changes, (at > 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &changes,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &changes,
                    .text = s_entries[at][0], .length = CLI_UNITY_LENGTH(s_entries[at][0]));
         mmgr_line_ch(&changes, ':');
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &changes,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &changes,
                    .text = s_entries[at][1], .length = CLI_UNITY_LENGTH(s_entries[at][1]));
     }
     mmgr_line_ch(&changes, '}');
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_state_folder.save, CliStateFolderCfg, .folder = s_folder, .changes = s_text,
+    TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_text,
                                 .length = changes.at, .err_msg = &err_msg));
 }
 
@@ -68,8 +68,8 @@ static void entries_saved(void)
 static unsigned int state_read(void)
 {
     VerbaLinea read = {s_read, sizeof(s_read), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_state_out.read, CliStateOutCfg, .folder = s_folder, .out = &read));
-    unsigned int root = CLI_JSON_NONE;
+    TEST_ASSERT_TRUE(EMBED_CALL(machine_state_out.read, StateOutCfg, .folder = s_folder, .out = &read));
+    unsigned int root = JSON_NONE;
     (void)cli_unity_parsed(s_read, read.at, &root);
     s_read[read.at] = '\0';
     return root;
@@ -82,7 +82,7 @@ static void entries_removed(void)
         "{\"zoom\":null,\"themes\":\"[{\\\"name\\\":\\\"Night\\\",\\\"base\\\":\\\"dark\\\","
         "\\\"colors\\\":{}}]\",\"backup.D:/tree\\nsrc/a.rs\":null}";
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_state_folder.save, CliStateFolderCfg, .folder = s_folder, .changes = s_removed,
+    TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_removed,
                                 .length = sizeof(s_removed) - 1u, .err_msg = &err_msg));
 }
 
@@ -117,8 +117,8 @@ void test_a_setting_in_settings_json_reads_too(void)
 void test_settings_are_written_to_settings_json(void)
 {
     entries_saved();
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "settings.json", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "settings.json", .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     s_text[size] = '\0';
@@ -129,8 +129,8 @@ void test_settings_are_written_to_settings_json(void)
 void test_the_windows_own_state_is_not_written_to_settings_json(void)
 {
     entries_saved();
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "settings.json", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "settings.json", .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     s_text[size] = '\0';
@@ -165,7 +165,7 @@ void test_a_save_over_a_file_that_is_not_an_object_is_refused_with_a_reason(void
     static const char s_late[] = "{\"late\":\"x\"}";
     cli_unity_file(s_folder, "state.json", "not an object of entries");
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_state_folder.save, CliStateFolderCfg, .folder = s_folder, .changes = s_late,
+    TEST_ASSERT_FALSE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_late,
                                  .length = sizeof(s_late) - 1u, .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, err_msg.at);
 }
@@ -175,10 +175,10 @@ void test_a_refused_save_leaves_the_stored_file_unchanged(void)
     static const char s_late[] = "{\"late\":\"x\"}";
     cli_unity_file(s_folder, "state.json", "not an object of entries");
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    (void)EMBED_CALL(cli_state_folder.save, CliStateFolderCfg, .folder = s_folder, .changes = s_late,
+    (void)EMBED_CALL(state_folder.save, StateFolderCfg, .folder = s_folder, .changes = s_late,
                      .length = sizeof(s_late) - 1u, .err_msg = &err_msg);
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "state.json", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "state.json", .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
     CLI_TEST_ASSERT_TEXT("not an object of entries", s_text, size);
 }

@@ -11,11 +11,11 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the one test that the search finds, its name as the harness gives it in s_full
-static char s_full[CLI_PATH_MAX_LEN + 1u];
+static char s_full[PATH_MAX_LEN + 1u];
 
 static void find_given(const CliCargoTestsCfg *args)
 {
-    CliCargoFound *const found = g_platform_guard->temporary_buf_alloc(sizeof(CliCargoFound), g_cli_cargo_owner);
+    CliCargoFound *const found = g_platform_guard->temporary_buf_alloc(sizeof(CliCargoFound), g_cargo_owner);
     *args->tests = (CliCargoTests){found, (found != NULL) ? 1u : 0u, 1u, NULL, 0ULL, 0};
     if (found != NULL)
     {
@@ -38,11 +38,11 @@ static const CliCargoTestsNs s_test_tests = {find_given};
 static CliCargoFound s_one;
 
 // a line of Cargo's words, and the program path that it names
-static char s_line[2u * CLI_PATH_MAX_LEN];
-static char s_path[CLI_PATH_MAX_LEN + 1u];
+static char s_line[2u * PATH_MAX_LEN];
+static char s_path[PATH_MAX_LEN + 1u];
 
 // the room that the line's program goes into, and a byte past it
-static char s_program[CLI_PATH_MAX_LEN + 1u];
+static char s_program[PATH_MAX_LEN + 1u];
 
 // the artifact of the test `t` built, its program at a path of `length` bytes: the line's size
 static unsigned long long artifact_line(unsigned int length)
@@ -74,7 +74,7 @@ void setUp(void)
     s_one.target.type = CLI_CARGO_TEST;
     s_one.target.name = "t";
     s_program[0] = '\0';
-    s_program[CLI_PATH_MAX_LEN] = 'z';
+    s_program[PATH_MAX_LEN] = 'z';
 }
 
 void tearDown(void)
@@ -86,15 +86,15 @@ void tearDown(void)
 
 void test_a_program_whose_path_fills_its_room_less_the_nul_is_named(void)
 {
-    TEST_ASSERT_EQUAL_INT(1, line_read(artifact_line(CLI_PATH_MAX_LEN - 1u)));
+    TEST_ASSERT_EQUAL_INT(1, line_read(artifact_line(PATH_MAX_LEN - 1u)));
     TEST_ASSERT_EQUAL_STRING(s_path, s_program);
 }
 
 void test_a_program_whose_path_passes_its_room_is_marked_and_not_written(void)
 {
-    TEST_ASSERT_EQUAL_INT(-1, line_read(artifact_line(CLI_PATH_MAX_LEN)));
+    TEST_ASSERT_EQUAL_INT(-1, line_read(artifact_line(PATH_MAX_LEN)));
     TEST_ASSERT_EQUAL_CHAR('\0', s_program[0]);
-    TEST_ASSERT_EQUAL_CHAR('z', s_program[CLI_PATH_MAX_LEN]);
+    TEST_ASSERT_EQUAL_CHAR('z', s_program[PATH_MAX_LEN]);
 }
 
 void test_a_line_of_another_target_names_no_program(void)
@@ -108,23 +108,23 @@ void test_a_line_of_another_target_names_no_program(void)
 
 void test_a_test_whose_name_passes_the_room_of_a_path_builds_nothing(void)
 {
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         s_full[at] = 'f';
     }
-    s_full[CLI_PATH_MAX_LEN] = '\0';
-    char full[CLI_PATH_MAX_LEN + 1u];
-    char package[CLI_PATH_MAX_LEN];
+    s_full[PATH_MAX_LEN] = '\0';
+    char full[PATH_MAX_LEN + 1u];
+    char package[PATH_MAX_LEN];
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    full[CLI_PATH_MAX_LEN] = 'z';
+    full[PATH_MAX_LEN] = 'z';
     TEST_ASSERT_FALSE(EMBED_CALL(cli_cargo_tests_id.cargo_binary, CliCargoTestsIdCfg, .id = "long", .root = ".",
                                  .program = s_program, .full = full, .package = package, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
-    TEST_ASSERT_EQUAL_CHAR('z', full[CLI_PATH_MAX_LEN]);
+    TEST_ASSERT_EQUAL_CHAR('z', full[PATH_MAX_LEN]);
     char expected[512];
     VerbaLinea named = {expected, sizeof(expected), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "cargo-binary.test-name-too-long",
+    command_line_message_put(&(MessageCfg){.id = "cargo-binary.test-name-too-long",
                                      .out = &named,
                                      .names = (const char *const[]){"id"},
                                      .values = (const char *const[]){"long"},

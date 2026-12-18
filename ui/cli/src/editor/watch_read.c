@@ -29,18 +29,18 @@ EMBED_INLINE void cli_git_stamp(const WatchReadCtx *args)
     const char *root = args->root;
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        char full[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = s_git_paths[at], .joined = full);
+        char full[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = s_git_paths[at], .joined = full);
         unsigned long long size = 0ULL;
         unsigned long long written = 0ULL;
-        const unsigned long long stamp = EMBED_CALL(cli_path_size_internal.file_stamp, CliPathSizeCtx, .path = full,
+        const unsigned long long stamp = EMBED_CALL(path_size_internal.file_stamp, PathSizeCtx, .path = full,
                                                     .size_pointer = &size, .changed = &written)
                                              ? written
                                              : 0ULL;
         if ((stamp != s_git_stamps[at]) && (args->emit != NULL))
         {
-            EMBED_CALL(args->emit, CliEachPathTypeCfg, .context = args->context, .path = s_git_paths[at],
-                       .type = CLI_CHANGE_MODIFIED);
+            EMBED_CALL(args->emit, EachPathTypeCfg, .context = args->context, .path = s_git_paths[at],
+                       .type = CHANGE_MODIFIED);
         }
         s_git_stamps[at] = stamp;
     }
@@ -49,8 +49,8 @@ EMBED_INLINE void cli_git_stamp(const WatchReadCtx *args)
 int cli_watch_first_read_state(const CliWatchCtx *args)
 {
     const char *root = args->root;
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = root);
-    EMBED_CALL(cli_symbols_context.tree_stamp, CliSymbolsContextCfg, .root = root, .emit = NULL, .context = NULL);
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = root);
+    EMBED_CALL(symbols_context.tree_stamp, SymbolsContextCfg, .root = root, .emit = NULL, .context = NULL);
     EMBED_CALL(cli_git_stamp, WatchReadCtx, .root = root, .emit = NULL, .context = NULL);
     return 1;
 }
@@ -60,8 +60,8 @@ void cli_watch_read_again(const CliWatchCtx *args)
     const char *root = args->root;
     CliWatchChangeFn emit = args->emit;
     void *context = args->context;
-    EMBED_CALL(cli_symbols_context.tree_relist, CliSymbolsContextCfg, .root = root, .emit = emit, .context = context);
-    EMBED_CALL(cli_symbols_context.tree_stamp, CliSymbolsContextCfg, .root = root, .emit = emit, .context = context);
+    EMBED_CALL(symbols_context.tree_relist, SymbolsContextCfg, .root = root, .emit = emit, .context = context);
+    EMBED_CALL(symbols_context.tree_stamp, SymbolsContextCfg, .root = root, .emit = emit, .context = context);
     EMBED_CALL(cli_git_stamp, WatchReadCtx, .root = root, .emit = emit, .context = context);
 }
 

@@ -12,20 +12,20 @@
 #include "../../../../../ui/gui/src/preview.h"
 #include "../cli/cli_check.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // the file `relative` of the tree written with `text`
 static void file_written(const char *relative, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                          .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1ULL << 20u})),
               relative);
 }
 
 // how many pixels of `raster` in the rectangle `rect` are not the empty pixel
-static unsigned int drawn_in(const GuiRaster *raster, GuiRect rect)
+static unsigned int drawn_in(const Raster *raster, Rect rect)
 {
     unsigned int count = 0u;
     for (int y = rect.y; y < rect.y + rect.height; y += 1)
@@ -40,16 +40,16 @@ static unsigned int drawn_in(const GuiRaster *raster, GuiRect rect)
 }
 
 // the raster cleared and the preview drawn on it in `frame`
-static void drawn(GuiRaster *raster, GuiGlyphs *glyphs, const GuiPalette *palette, const GuiFrame *frame)
+static void drawn(Raster *raster, Glyphs *glyphs, const Palette *palette, const WindowFrame *frame)
 {
     memor.set(&(MemoriaCfg){.dst = raster->pixels,
                             .val = 0,
-                            .bytes = (unsigned long long)raster->width * raster->height * sizeof(GuiColor)});
+                            .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
     EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .glyphs = glyphs, .palette = palette, .frame = frame);
 }
 
 // the preview stepped for the view `key` in `frame` at `now_ms`
-static int stepped(const char *key, const GuiFrame *frame, unsigned long long now_ms)
+static int stepped(const char *key, const WindowFrame *frame, unsigned long long now_ms)
 {
     return EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = key, .now_ms = now_ms, .width_px = frame->preview.width,
                       .height_px = frame->preview.height, .scale = frame->scale);
@@ -75,11 +75,11 @@ static unsigned int run_reading(const char *text)
 }
 
 // the view `key`'s input `input` taken
-static void view_input(const char *key, const CliViewInput *input)
+static void view_input(const char *key, const ViewInput *input)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    cli_check(EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = input, .err_msg = &err_msg),
+    cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg),
               "the view takes the input");
 }
 
@@ -87,34 +87,34 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    const GuiRect whole = frame.editor;
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    const Rect whole = frame.editor;
     // the editor's scrollbar and its standoff take their room from the rectangle the editor and the preview share,
     // whose right end the map starts at
     const int between = frame.map.x - frame.editor.x - whole.width;
     const int shared = whole.width + between;
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
 
     cli_check_folder("preview_tree", s_root);
-    char notes[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "notes", .joined = notes);
+    char notes[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "notes", .joined = notes);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = notes);
     char text[8192];
     VerbaLinea written = {text, sizeof(text), 0ULL};
@@ -128,28 +128,28 @@ int program_main(int word_count, char **words)
     (void)mmgr_line_finish(&written);
     file_written("notes/readme.md", text);
     why.at = 0ULL;
-    const int place = cli_view_file_open(s_root, "notes/readme.md", 40u, 120u, NULL, &why);
+    const int place = view_file_open(s_root, "notes/readme.md", 40u, 120u, NULL, &why);
     cli_check(place >= 0, "the notes open as a view");
     // the view's place is not negative, as checked
-    char key_text[CLI_NAME_MAX_LEN];
+    char key_text[NAME_MAX_LEN];
     const char *const key =
-        ((place >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)place, .key_out = key_text})) ? key_text
+        ((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key_text})) ? key_text
                                                                                                         : NULL;
     unsigned long long now_ms = 1000ULL;
 
     // off: no rectangle, nothing drawn
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "off");
-    EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &frame,
+    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame,
                .displayed = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms));
     (void)stepped(key, &frame, now_ms);
     drawn(&raster, &glyphs, palette, &frame);
-    cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.preview) &&
+    cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.preview) &&
                   (drawn_in(&raster, whole) == 0u),
               "with the mode off the frame has no preview and nothing is drawn");
 
     // beside: the right half drawn, the left half the editor's
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "beside");
-    EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &frame,
+    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame,
                .displayed = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms));
     now_ms += CLI_PREVIEW_LOOK_MS;
     cli_check(stepped(key, &frame, now_ms), "the step positions the notes as the preview shows");
@@ -161,23 +161,23 @@ int program_main(int word_count, char **words)
               "beside, the preview is in the editor's right half, the editor's scrollbar between them");
     cli_check((drawn_in(&raster, frame.preview) != 0u) && (drawn_in(&raster, frame.editor) == 0u),
               "the items are drawn in the right half and the left half is left to the text");
-    const GuiRect over = {frame.preview.x, frame.preview.y - 1, frame.preview.width, 1};
-    const GuiRect under = {frame.preview.x, frame.preview.y + frame.preview.height, frame.preview.width, 1};
+    const Rect over = {frame.preview.x, frame.preview.y - 1, frame.preview.width, 1};
+    const Rect under = {frame.preview.x, frame.preview.y + frame.preview.height, frame.preview.width, 1};
     cli_check((drawn_in(&raster, over) == 0u) && (drawn_in(&raster, under) == 0u),
               "nothing is drawn above or below the rectangle");
 
     // alone: the whole rectangle
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "alone");
-    EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &frame,
+    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame,
                .displayed = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms));
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)stepped(key, &frame, now_ms);
     drawn(&raster, &glyphs, palette, &frame);
     cli_check((frame.preview.x == whole.x) && (frame.preview.width == shared) && (frame.editor.width == 0) &&
-                  (drawn_in(&raster, (GuiRect){whole.x, whole.y, 40, 40}) != 0u),
+                  (drawn_in(&raster, (Rect){whole.x, whole.y, 40, 40}) != 0u),
               "alone, the preview fills the editor's rectangle");
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "beside");
-    EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &frame,
+    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame,
                .displayed = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms));
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)stepped(key, &frame, now_ms);
@@ -212,7 +212,7 @@ int program_main(int word_count, char **words)
     cli_check((link_row != NULL) &&
                   (EMBED_CALL(gui_preview.press, GuiPreviewCfg, .frame = &frame, .x = frame.preview.x + link.x + 1,
                               .y = frame.preview.y + link.y + 1, .open_out = &open) == CLI_PREVIEW_OPEN_FILE) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = open.path, .other = "notes/other.md", .cap = CLI_PATH_MAX_LEN}),
+                  cellul.eq(&(CatenaFinitaCfg){.src = open.path, .other = "notes/other.md", .cap = PATH_MAX_LEN}),
               "a press on the link answers the file of the tree it goes to");
     cli_check(EMBED_CALL(gui_preview.press, GuiPreviewCfg, .frame = &frame, .x = frame.preview.x + 2,
                          .y = frame.preview.y + 2, .open_out = &open) == CLI_PREVIEW_OPEN_NONE,
@@ -222,7 +222,7 @@ int program_main(int word_count, char **words)
               "a press on the text is not the preview's");
 
     // the cursor's line marks its block in the signal
-    const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = 2ULL, .column = 0ULL};
+    const ViewInput placed = {.type = VIEW_POSITION, .row = 2ULL, .column = 0ULL};
     view_input(key, &placed);
     now_ms += CLI_PREVIEW_LOOK_MS;
     cli_check(stepped(key, &frame, now_ms), "the cursor's line moved draws anew");
@@ -245,7 +245,7 @@ int program_main(int word_count, char **words)
               "the mark is drawn in the signal beside the block");
 
     // a scroll of the editor moves the preview and none goes back
-    const CliViewInput scrolled = {.type = CLI_VIEW_SCROLL, .top = 30ULL};
+    const ViewInput scrolled = {.type = VIEW_SCROLL, .top = 30ULL};
     view_input(key, &scrolled);
     now_ms += CLI_PREVIEW_LOOK_MS;
     cli_check(stepped(key, &frame, now_ms) &&
@@ -254,10 +254,10 @@ int program_main(int word_count, char **words)
               "a scroll of the editor moves the preview's top to the same line");
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)stepped(key, &frame, now_ms);
-    cli_check(cli_view_top(&(CliViewAtCfg){.key = key}) == 30ULL, "and no scroll goes back to the editor");
+    cli_check(editor_view_top(&(ViewAtCfg){.key = key}) == 30ULL, "and no scroll goes back to the editor");
 
     raster.pixels = NULL;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

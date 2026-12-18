@@ -10,17 +10,17 @@
 #include "../../../../includes/text/text.h"
 #include "files_internal.h"
 
-void cli_files_cells_usage_write(const CliFilesRootOutDirCfg *args)
+void files_cells_usage_write(const FilesRootOutDirCfg *args)
 {
-    cli_pool_owner_usage_write(g_cli_files_views_owner, args->out);
+    pool_owner_usage_write(g_files_views_owner, args->out);
 }
 
 void *cli_files_work_alloc(const CliFilesBytesCtx *args)
 {
-    return g_platform_guard->temporary_buf_alloc(args->bytes, g_cli_files_views_owner);
+    return g_platform_guard->temporary_buf_alloc(args->bytes, g_files_views_owner);
 }
 
-const char *cli_files_at(const CliFilesCfg *args)
+const char *files_files_at(const FilesCfg *args)
 {
     return args->files->text + args->files->start[args->index];
 }
@@ -40,7 +40,7 @@ int cli_files_append(const CliFilesPathLengthCtx *args)
     return 1;
 }
 
-unsigned int cli_files_index(const CliFilesPathTypeCfg *args)
+unsigned int files_index(const FilesPathTypeCfg *args)
 {
     unsigned int low = 0u;
     unsigned int high = args->files->count;
@@ -48,8 +48,8 @@ unsigned int cli_files_index(const CliFilesPathTypeCfg *args)
     {
         const unsigned int middle = low + ((high - low) / 2u);
         const int order =
-            EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
-                       .one = EMBED_CALL(cli_files.at, CliFilesCfg, .files = args->files, .index = middle),
+            EMBED_CALL(text_size_one.order, TextSizeOneCfg,
+                       .one = EMBED_CALL(cli_files.at, FilesCfg, .files = args->files, .index = middle),
                        .other_pointer = args->path);
         if (order == 0)
         {
@@ -61,15 +61,15 @@ unsigned int cli_files_index(const CliFilesPathTypeCfg *args)
     return args->files->count;
 }
 
-int cli_files_contains(const CliFilesPathTypeCfg *args)
+int files_contains(const FilesPathTypeCfg *args)
 {
-    return EMBED_CALL(cli_files_path_type.index, CliFilesPathTypeCfg, .files = args->files, .path = args->path) <
+    return EMBED_CALL(cli_files_path_type.index, FilesPathTypeCfg, .files = args->files, .path = args->path) <
            args->files->count;
 }
 
 typedef struct
 {
-    CliFiles *files;
+    Files *files;
     unsigned int *reserve;
 } FilesCellsCtx;
 // The places of `files` sorted by their paths' bytes. Runs of one, two, four and on merge in turn between the places
@@ -92,7 +92,7 @@ EMBED_INLINE void files_merge(const FilesCellsCtx *args)
                 const int first =
                     (other >= end) ||
                     ((one < middle) &&
-                     (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->files->text + from[one],
+                     (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = args->files->text + from[one],
                                  .other_pointer = args->files->text + from[other]) <= 0));
                 to[put] = first ? from[one] : from[other];
                 one += first ? 1u : 0u;
@@ -123,7 +123,7 @@ int cli_files_sort(const CliFilesBytesCtx *args)
         return 0;
     }
     EMBED_CALL(files_merge, FilesCellsCtx, .files = args->files, .reserve = reserve);
-    g_platform_guard->buf_release(reserve, g_cli_files_views_owner);
+    g_platform_guard->buf_release(reserve, g_files_views_owner);
     // each path listed once
     unsigned int sorted_count = 0u;
     for (unsigned int at = 0u; at < args->files->count; at += 1u)
@@ -131,7 +131,7 @@ int cli_files_sort(const CliFilesBytesCtx *args)
         if ((sorted_count == 0u) ||
             (!cellul.eq(&(CatenaFinitaCfg){.src = args->files->text + args->files->start[sorted_count - 1u],
                                            .other = args->files->text + args->files->start[at],
-                                           .cap = CLI_POOL_BYTES})))
+                                           .cap = POOL_BYTES})))
         {
             args->files->start[sorted_count] = args->files->start[at];
             sorted_count += 1u;
@@ -143,16 +143,16 @@ int cli_files_sort(const CliFilesBytesCtx *args)
 
 void cli_files_clear(const CliFilesBytesCtx *args)
 {
-    CliFiles *files = args->files;
-    g_platform_guard->buf_release(files->start, g_cli_files_views_owner);
-    g_platform_guard->buf_release(files->text, g_cli_files_views_owner);
-    *files = (CliFiles){NULL, 0u, 0u, NULL, 0ULL, 0ULL};
+    Files *files = args->files;
+    g_platform_guard->buf_release(files->start, g_files_views_owner);
+    g_platform_guard->buf_release(files->text, g_files_views_owner);
+    *files = (Files){NULL, 0u, 0u, NULL, 0ULL, 0ULL};
 }
 
 int cli_files_work_init(const CliFilesBytesCtx *args)
 {
-    CliFiles *files = args->files;
-    *files = (CliFiles){NULL, 0u, 0u, NULL, 0ULL, 0ULL};
+    Files *files = args->files;
+    *files = (Files){NULL, 0u, 0u, NULL, 0ULL, 0ULL};
     if (args->count == 0ULL)
     {
         return 1;
@@ -173,47 +173,47 @@ int cli_files_work_init(const CliFilesBytesCtx *args)
 
 int cli_files_pick(const CliFilesPickedCtx *args)
 {
-    CliPicked *picked = args->picked;
+    Picked *picked = args->picked;
     const char *root = args->root;
-    *picked = (CliPicked){NULL, 0u, 0ULL};
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = root);
+    *picked = (Picked){NULL, 0u, 0ULL};
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = root);
     unsigned int count = 0u;
     unsigned long long bytes = 0ULL;
-    EMBED_CALL(cli_symbols_count.tree_files_count, CliSymbolsCountCfg, .count_pointer = &count, .bytes = &bytes);
+    EMBED_CALL(symbols_count.tree_files_count, SymbolsCountCfg, .count_pointer = &count, .bytes = &bytes);
     // The max the tree has, one list of this call: a filter admits no more than every file. The call writes the paths
     // the filter admits, sorted, into the picked cell as it ends
-    const unsigned long long cell_bytes = sizeof(CliFiles) + ((unsigned long long)count * sizeof(unsigned int)) + bytes;
-    CliFiles *const files = EMBED_CALL(cli_files_bytes_internal.work_alloc, CliFilesBytesCtx, .bytes = cell_bytes);
+    const unsigned long long cell_bytes = sizeof(Files) + ((unsigned long long)count * sizeof(unsigned int)) + bytes;
+    Files *const files = EMBED_CALL(cli_files_bytes_internal.work_alloc, CliFilesBytesCtx, .bytes = cell_bytes);
     if (files == NULL)
     {
         return 0;
     }
     unsigned int *const start = (unsigned int *)(void *)(files + 1);
-    *files = (CliFiles){start, 0u, count, (char *)(start + count), 0ULL, bytes};
-    char path[CLI_PATH_MAX_LEN];
+    *files = (Files){start, 0u, count, (char *)(start + count), 0ULL, bytes};
+    char path[PATH_MAX_LEN];
     unsigned int at = 0u;
-    while (EMBED_CALL(cli_symbols_at.tree_next_file, CliSymbolsAtCfg, .at = &at, .path_out = path))
+    while (EMBED_CALL(symbols_at.tree_next_file, SymbolsAtCfg, .at = &at, .path_out = path))
     {
-        if (EMBED_CALL(args->filter, CliEachPathCfg, .context = args->context, .path = path))
+        if (EMBED_CALL(args->filter, EachPathCfg, .context = args->context, .path = path))
         {
             (void)EMBED_CALL(cli_files_path_length_internal.put, CliFilesPathLengthCtx, .files = files, .path = path,
-                             .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}));
+                             .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
         }
     }
     const int sorted = EMBED_CALL(cli_files_bytes_internal.sort, CliFilesBytesCtx, .files = files);
     const int put = sorted && EMBED_CALL(cli_files_picked_internal.picked_put, CliFilesPickedCtx, .picked = picked,
                                          .files_read = files);
-    g_platform_guard->buf_release(files, g_cli_files_views_owner);
+    g_platform_guard->buf_release(files, g_files_views_owner);
     return put;
 }
 
 int cli_files_picked_put(const CliFilesPickedCtx *args)
 {
-    const CliFiles *const files = args->files_read;
-    *args->picked = (CliPicked){NULL, 0u, 0ULL};
+    const Files *const files = args->files_read;
+    *args->picked = (Picked){NULL, 0u, 0ULL};
     const unsigned long long starts_bytes = (unsigned long long)files->count * sizeof(unsigned int);
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(starts_bytes + files->used + 1ULL, g_cli_files_views_owner);
+        g_platform_guard->movable_buf_alloc(starts_bytes + files->used + 1ULL, g_files_views_owner);
     if (cell == NULL)
     {
         return 0;
@@ -225,17 +225,17 @@ int cli_files_picked_put(const CliFilesPickedCtx *args)
     const char zero = '\0';
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = starts_bytes + files->used, .src = &zero, .bytes = 1ULL});
-    *args->picked = (CliPicked){cell, files->count, starts_bytes};
+    *args->picked = (Picked){cell, files->count, starts_bytes};
     return 1;
 }
 
-const char *cli_files_view_at(const CliFilesViewCfg *args)
+const char *files_view_at(const FilesViewCfg *args)
 {
     return EMBED_CALL(cli_files_picked_index_internal.picked_at, CliFilesPickedIndexCtx, .picked_read = args->view,
                       .index = args->index, .path_out = args->path_out);
 }
 
-int cli_files_view_contains(const CliFilesViewCfg *args)
+int files_view_contains(const FilesViewCfg *args)
 {
     return EMBED_CALL(cli_files_picked_index_internal.picked_index, CliFilesPickedIndexCtx, .picked_read = args->view,
                       .path = args->path) < args->view->count;
@@ -243,7 +243,7 @@ int cli_files_view_contains(const CliFilesViewCfg *args)
 
 const char *cli_picked_at(const CliFilesPickedIndexCtx *args)
 {
-    const CliPicked *const picked = args->picked_read;
+    const Picked *const picked = args->picked_read;
     char *const out = args->path_out;
     out[0] = '\0';
     if ((picked->cell == NULL) || (args->index >= picked->count))
@@ -258,7 +258,7 @@ const char *cli_picked_at(const CliFilesPickedIndexCtx *args)
                             .bytes = sizeof(start)});
     const unsigned long long length = g_platform_guard->movable_buf_measure(
         &(CarcerMovableCfg){.cell = picked->cell, .offset = picked->text_at + start});
-    const unsigned long long bytes = (length < CLI_PATH_MAX_LEN - 1ULL) ? length : CLI_PATH_MAX_LEN - 1ULL;
+    const unsigned long long bytes = (length < PATH_MAX_LEN - 1ULL) ? length : PATH_MAX_LEN - 1ULL;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = picked->cell, .offset = picked->text_at + start, .dst = out, .bytes = bytes});
     out[bytes] = '\0';
@@ -267,8 +267,8 @@ const char *cli_picked_at(const CliFilesPickedIndexCtx *args)
 
 unsigned int cli_picked_index(const CliFilesPickedIndexCtx *args)
 {
-    const CliPicked *const picked = args->picked_read;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
+    const Picked *const picked = args->picked_read;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
     unsigned int low = 0u;
     unsigned int high = (picked->cell != NULL) ? picked->count : 0u;
     // The paths are in order. The search halves the range until it finds the path or the range is empty
@@ -299,10 +299,10 @@ unsigned int cli_picked_index(const CliFilesPickedIndexCtx *args)
 
 void cli_picked_let(const CliFilesPickedCtx *args)
 {
-    CliPicked *picked = args->picked;
+    Picked *picked = args->picked;
     if (picked->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(picked->cell, g_cli_files_views_owner);
+        (void)g_platform_guard->movable_buf_release(picked->cell, g_files_views_owner);
     }
-    *picked = (CliPicked){NULL, 0u, 0ULL};
+    *picked = (Picked){NULL, 0u, 0ULL};
 }

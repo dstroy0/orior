@@ -9,21 +9,21 @@
 #include "../../pool/pool.h"
 
 #if !defined(_WIN32)
-int cli_registry_machine_path(const CliOutCtx *args)
+int command_line_registry_machine_path(const OutCtx *args)
 {
     (void)args;
     return 0;
 }
 
-int cli_registry_user_value(const CliOutCapacityCtx *args)
+int command_line_registry_user_value(const OutCapacityCtx *args)
 {
     (void)args;
     return 0;
 }
 
-int cli_registry_set_user_value(const CliErrMsgNameCtx *args)
+int command_line_registry_set_user_value(const ErrMsgNameCtx *args)
 {
-    cli_message_put(&(CliMessageCfg){.id = "registry.windows-only",
+    command_line_message_put(&(MessageCfg){.id = "registry.windows-only",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"name"},
                                      .values = &args->name,
@@ -31,15 +31,15 @@ int cli_registry_set_user_value(const CliErrMsgNameCtx *args)
     return 0;
 }
 
-void cli_registry_announce(void)
+void registry_announce(void)
 {
     // this system has no registry that announces a change
 }
 
-void cli_registry_expand(const CliOutCtx *args)
+void command_line_registry_expand(const OutCtx *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->out,
                             .src = args->text,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1u});
 }
 #endif

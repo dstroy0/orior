@@ -6,7 +6,7 @@
 // JSON array of "path:line" texts, each line from 1. The next start reads them back (bookmarks.c)
 #ifndef CLI_BOOKMARKS_H
 #define CLI_BOOKMARKS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
 
@@ -18,7 +18,7 @@ typedef struct CliBookmarksCfg CliBookmarksCfg;
 // A bookmark: the file's path under the tree, and its line from 0
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int line;
 } CliBookmark;
 
@@ -28,7 +28,7 @@ typedef struct
 // refused with why, -1, where the list is full or the path passes its bound. A bookmark let go leaves the rest in
 // order. Then whether one is there.
 //
-// Then the bookmark at the place `at` into `path_out`, sized for CLI_PATH_MAX_LEN, and `line_out`: 1, or 0 past the
+// Then the bookmark at the place `at` into `path_out`, sized for PATH_MAX_LEN, and `line_out`: 1, or 0 past the
 // last. Last, how many bookmarks there are. The list saves each change in orior's folder
 void cli_bookmarks_begin(const CliBookmarksCfg *args);
 int cli_bookmarks_toggle(const CliBookmarksCfg *args);
@@ -38,7 +38,7 @@ unsigned int cli_bookmarks_count(void);
 struct CliBookmarksCfg
 {
     const char *root;
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     const char *path;
     unsigned int line;
     unsigned int at;

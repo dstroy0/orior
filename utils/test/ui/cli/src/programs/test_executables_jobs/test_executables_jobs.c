@@ -11,25 +11,25 @@
 #include "includes/executables/executables_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliJob s_jobs[256];
-static CliParam s_params[1024];
-static CliStep s_steps[256];
-static CliArg s_args[2048];
+static CatalogJob s_jobs[256];
+static Param s_params[1024];
+static CatalogStep s_steps[256];
+static Arg s_args[2048];
 static unsigned int s_lists[4096];
 static char s_text[1u << 18u];
-static CliCatalog s_catalog;
-static CliValues s_values;
+static Catalog s_catalog;
+static Values s_values;
 static char s_displayed[8][1024];
 static unsigned int s_count;
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 // a file of the tree `dir` written at `path`, its folder made
 static void file_written(const char *dir, const char *path, const char *text)
 {
-    char file[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = path, .joined = file);
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = file, .out = folder))
+    char file[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = path, .joined = file);
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = file, .out = folder))
     {
         (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     }
@@ -41,15 +41,15 @@ static void file_written(const char *dir, const char *path, const char *text)
 // the catalog made empty and the tree's programs' jobs added to it
 static void jobs_listing(const char *dir)
 {
-    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
                .jobs_max = 256u, .params = s_params, .params_max = 1024u, .steps = s_steps, .steps_max = 256u,
                .request = s_args, .args_max = 2048u, .lists = s_lists, .lists_max = 4096u, .text_out = s_text,
                .text_max = sizeof(s_text));
-    EMBED_CALL(cli_catalog_root.executables_jobs, CliCatalogRootCfg, .root = dir, .catalog = &s_catalog);
+    EMBED_CALL(catalog_root.executables_jobs, CatalogRootCfg, .root = dir, .catalog = &s_catalog);
 }
 
 // a line a step shows recorded
-static void line_recorded(const CliEachDisplayedCfg *args)
+static void line_recorded(const EachDisplayedCfg *args)
 {
     if (s_count < 8u)
     {
@@ -65,9 +65,9 @@ static int job_displayed(const char *dir, const char *id)
     char why[1024];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_count = 0u;
-    const unsigned int job = EMBED_CALL(cli_catalog_id.find, CliCatalogIdCfg, .catalog_read = &s_catalog, .id = id);
-    return (job != CLI_CATALOG_NONE) &&
-           EMBED_CALL(cli_runner_err_msg_root.show, CliRunnerErrMsgRootCfg, .root = dir, .catalog = &s_catalog,
+    const unsigned int job = EMBED_CALL(catalog_id.find, CatalogIdCfg, .catalog_read = &s_catalog, .id = id);
+    return (job != CATALOG_NONE) &&
+           EMBED_CALL(runner_err_msg_root.show, RunnerErrMsgRootCfg, .root = dir, .catalog = &s_catalog,
                       .job = job, .values = &s_values, .each = line_recorded, .context = NULL, .err_msg = &err_msg);
 }
 
@@ -98,12 +98,12 @@ static void projects_written(void)
 // the values of a build's trace and the one more value sent
 static void trace_values(const char *trace, const char *key, const char *value)
 {
-    EMBED_CALL(cli_catalog_key_values.values_begin, CliCatalogKeyValuesCfg, .values_out = &s_values);
-    EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = CLI_TRACE,
+    EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
+    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = TRACE,
                .value = trace);
     if (key != NULL)
     {
-        EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = key,
+        EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = key,
                    .value = value);
     }
 }
@@ -140,10 +140,10 @@ void test_a_tree_has_a_job_for_each_program_its_shared_names_titled_by_folder(vo
     for (unsigned int at = 0u; at < s_catalog.jobs; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
-        mmgr_line_put(&line, EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &s_catalog,
+        mmgr_line_put(&line, EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
                                         .text_u32 = s_catalog.job[at].id));
         mmgr_line_ch(&line, ' ');
-        mmgr_line_put(&line, EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &s_catalog,
+        mmgr_line_put(&line, EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
                                         .text_u32 = s_catalog.job[at].title));
     }
     CLI_TEST_ASSERT_TEXT("executable/a/Cargo.toml:same a/same|executable/b/Cargo.toml:same b/same|executable/c/"
@@ -154,8 +154,8 @@ void test_a_tree_has_a_job_for_each_program_its_shared_names_titled_by_folder(vo
 void test_the_compilers_are_queried_from_cmake_before_it_configures_and_builds(void)
 {
     projects_written();
-    EMBED_CALL(cli_catalog_key_values.values_begin, CliCatalogKeyValuesCfg, .values_out = &s_values);
-    EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = "config",
+    EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
+    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "config",
                .value = "Release");
     displayed_or_ignored("executable/c/CMakeLists.txt:cli", 5u);
     TEST_ASSERT_EQUAL_STRING("cmake -E touch build/cmake/c/Release/.cmake/api/v1/query/toolchains-v1", s_displayed[2]);
@@ -169,20 +169,20 @@ void test_each_builds_trace_is_verbose_by_default(void)
     TEST_ASSERT_GREATER_THAN_UINT(0u, s_catalog.jobs);
     for (unsigned int at = 0u; at < s_catalog.jobs; at += 1u)
     {
-        const CliJob *const job = &s_catalog.job[at];
+        const CatalogJob *const job = &s_catalog.job[at];
         int traced = 0;
         for (unsigned int param = job->param_first; param < (job->param_first + job->params); param += 1u)
         {
             const int names_trace = cellul.eq(&(CatenaFinitaCfg){
-                .src = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &s_catalog,
+                .src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
                                   .text_u32 = s_catalog.param[param].key),
-                .other = CLI_TRACE,
-                .cap = CLI_POOL_BYTES});
+                .other = TRACE,
+                .cap = POOL_BYTES});
             const int verbose = cellul.eq(&(CatenaFinitaCfg){
-                .src = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &s_catalog,
+                .src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
                                   .text_u32 = s_catalog.param[param].fallback),
-                .other = CLI_TRACE_VERBOSE,
-                .cap = CLI_POOL_BYTES});
+                .other = TRACE_VERBOSE,
+                .cap = POOL_BYTES});
             traced = traced || (names_trace && verbose);
         }
         TEST_ASSERT_TRUE(traced);
@@ -193,10 +193,10 @@ void test_cargo_is_vv_where_verbose_and_not_where_quiet(void)
 {
     char first[1024];
     traced_tree_written();
-    trace_values(CLI_TRACE_VERBOSE, "profile", "dev");
+    trace_values(TRACE_VERBOSE, "profile", "dev");
     displayed_or_ignored("executable/Cargo.toml:tool", 1u);
     memor.cpy(&(MemoriaCfg){.dst = first, .src = s_displayed[0], .bytes = CLI_UNITY_LENGTH(s_displayed[0]) + 1u});
-    trace_values(CLI_TRACE_QUIET, "profile", "dev");
+    trace_values(TRACE_QUIET, "profile", "dev");
     displayed_or_ignored("executable/Cargo.toml:tool", 1u);
     CLI_TEST_ASSERT_CONTAINS(" -vv", first);
     CLI_TEST_ASSERT_NOT_CONTAINS(" -vv", s_displayed[0]);
@@ -205,7 +205,7 @@ void test_cargo_is_vv_where_verbose_and_not_where_quiet(void)
 void test_cmake_configures_and_builds_verbose(void)
 {
     traced_tree_written();
-    trace_values(CLI_TRACE_VERBOSE, "config", "Release");
+    trace_values(TRACE_VERBOSE, "config", "Release");
     displayed_or_ignored("executable/c/CMakeLists.txt:cli", 5u);
     TEST_ASSERT_EQUAL_STRING("cmake -S c -B build/cmake/c/Release -DCMAKE_BUILD_TYPE=Release --log-level=VERBOSE",
                              s_displayed[3]);
@@ -216,7 +216,7 @@ void test_cmake_configures_and_builds_verbose(void)
 void test_cmake_builds_quiet_where_requested(void)
 {
     traced_tree_written();
-    trace_values(CLI_TRACE_QUIET, "config", "Release");
+    trace_values(TRACE_QUIET, "config", "Release");
     displayed_or_ignored("executable/c/CMakeLists.txt:cli", 5u);
     TEST_ASSERT_EQUAL_STRING("cmake --build build/cmake/c/Release --target cli --config Release", s_displayed[4]);
 }
@@ -224,7 +224,7 @@ void test_cmake_builds_quiet_where_requested(void)
 void test_go_is_v_x_where_verbose(void)
 {
     traced_tree_written();
-    trace_values(CLI_TRACE_VERBOSE, NULL, NULL);
+    trace_values(TRACE_VERBOSE, NULL, NULL);
     displayed_or_ignored("executable/g/go.mod:g", 1u);
     CLI_TEST_ASSERT_CONTAINS(" -trimpath -v -x -o ", s_displayed[0]);
 }
@@ -232,7 +232,7 @@ void test_go_is_v_x_where_verbose(void)
 // a cross build's variable written `name=value` on a line of s_crossed
 static char s_crossed[1024];
 static VerbaLinea s_crossed_line;
-static void cross_recorded(const CliEachNameValueCfg *args)
+static void cross_recorded(const EachNameValueCfg *args)
 {
     mmgr_line_put(&s_crossed_line, args->name);
     mmgr_line_ch(&s_crossed_line, '=');
@@ -243,8 +243,8 @@ static void cross_recorded(const CliEachNameValueCfg *args)
 void test_a_build_for_this_machine_crosses_to_no_other_compiler(void)
 {
     s_crossed_line = (VerbaLinea){s_crossed, sizeof(s_crossed), 0ULL};
-    (void)cli_executables_signs();
-    EMBED_CALL(cli_executables_type.cross_env, CliExecutablesTypeCfg, .type = "go", .values = &s_values,
+    (void)executables_signs();
+    EMBED_CALL(executables_type.cross_env, ExecutablesTypeCfg, .type = "go", .values = &s_values,
                .each = cross_recorded, .context = NULL);
     (void)mmgr_line_finish(&s_crossed_line);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_crossed_line.at);
@@ -253,7 +253,7 @@ void test_a_build_for_this_machine_crosses_to_no_other_compiler(void)
 // the variables that a cross build sets, counted
 static unsigned int s_cross_count;
 
-static void crossed(const CliEachNameValueCfg *args)
+static void crossed(const EachNameValueCfg *args)
 {
     (void)args;
     s_cross_count += 1u;
@@ -262,15 +262,15 @@ static void crossed(const CliEachNameValueCfg *args)
 // the variables that a Rust build for the target `target` sets: their count
 static unsigned int cross_set(const char *target)
 {
-    static CliValues s_values;
+    static Values s_values;
     memor.set(&(MemoriaCfg){.dst = &s_values, .val = 0, .bytes = sizeof(s_values)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_values.key[0], .src = "target", .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_values.key[0], .src = "target", .cap = NAME_MAX_LEN});
     s_values.keys = 1u;
     s_values.count[0] = 1u;
     s_values.items = 1u;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_values.text, .src = target, .cap = CLI_VALUES_TEXT});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_values.text, .src = target, .cap = VALUES_TEXT});
     s_cross_count = 0u;
-    EMBED_CALL(cli_executables_type.cross_env, CliExecutablesTypeCfg, .type = "rust", .values = &s_values,
+    EMBED_CALL(executables_type.cross_env, ExecutablesTypeCfg, .type = "rust", .values = &s_values,
                .each = crossed, .context = NULL);
     return s_cross_count;
 }
@@ -283,26 +283,26 @@ void test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_doe
     static char s_kept[QUERY_ENVIRONMENT_MAX_LEN];
     const int had_path = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
                                     .value_out = s_kept, .capacity = sizeof(s_kept));
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("executables_jobs_zig", folder);
-    char program[CLI_NAME_MAX_LEN];
+    char program[NAME_MAX_LEN];
     VerbaLinea named = {program, sizeof(program), 0ULL};
     mmgr_line_put(&named, "zig");
-    mmgr_line_put(&named, g_cli_system_facts.program_end);
+    mmgr_line_put(&named, g_system_facts.program_end);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&named));
     cli_unity_file(folder, program, "");
-    static char s_path[QUERY_ENVIRONMENT_MAX_LEN + CLI_PATH_MAX_LEN];
+    static char s_path[QUERY_ENVIRONMENT_MAX_LEN + PATH_MAX_LEN];
     VerbaLinea path = {s_path, sizeof(s_path), 0ULL};
     mmgr_line_put(&path, folder);
     mmgr_line_ch(&path, g_platform_list_separator);
     mmgr_line_put(&path, had_path ? s_kept : "");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&path));
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH", .value = s_path);
-    static char s_target[CLI_NAME_MAX_LEN + 1u];
-    memor.set(&(MemoriaCfg){.dst = s_target, .val = 't', .bytes = CLI_NAME_MAX_LEN});
+    static char s_target[NAME_MAX_LEN + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_target, .val = 't', .bytes = NAME_MAX_LEN});
     (void)memor.cpy(&(MemoriaCfg){.dst = s_target, .src = "aarch64-unknown-linux-gnu", .bytes = 25u});
     const unsigned int past = cross_set(s_target);
-    s_target[CLI_NAME_MAX_LEN - 1u] = '\0';
+    s_target[NAME_MAX_LEN - 1u] = '\0';
     const unsigned int fits = cross_set(s_target);
     const unsigned int plain = cross_set("aarch64-unknown-linux-gnu");
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH",

@@ -81,7 +81,7 @@ struct CliVimCfg
     const char *text;
     unsigned long long length;
     int on;
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     VerbaLinea *err_msg;
 };
 
@@ -139,17 +139,17 @@ struct CliViewVimCfg
     const char *key;
     unsigned long long line;
     unsigned long long *count;
-    CliPosition from;
-    CliPosition to;
+    Position from;
+    Position to;
     const char *text;
     unsigned long long length;
-    CliPosition cursor;
-    CliPosition anchor;
+    Position cursor;
+    Position anchor;
     int deeper;
     int redo;
     int back;
     int word_text;
-    CliPosition *place;
+    Position *place;
     VerbaLinea *out;
     VerbaLinea *err_msg;
     const unsigned short *units;

@@ -66,7 +66,7 @@ void cli_requests_iso(const CliRequestsOutSecondsCtx *args)
 // whether `size` bytes of `name` are `word`
 EMBED_INLINE int fill_is(const RequestsFillCtx *args)
 {
-    return (cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = CLI_POOL_BYTES}) == args->size) &&
+    return (cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = POOL_BYTES}) == args->size) &&
            (memor.cmp(&(MemoriaCfg){.src = args->name, .other = args->word_text, .bytes = (embed_word)args->size}) ==
             0);
 }
@@ -77,7 +77,7 @@ EMBED_INLINE int fill_dynamic(const RequestsFillCtx *args)
 {
     unsigned long long size = args->size;
     VerbaLinea *out = args->out;
-    const unsigned long long seconds = cli_wall_milliseconds() / 1000u;
+    const unsigned long long seconds = wall_milliseconds() / 1000u;
     unsigned char bytes[16];
     const int uuid =
         EMBED_CALL(fill_is, RequestsFillCtx, .name = args->name, .size = size, .word_text = "$uuid") ||
@@ -85,9 +85,9 @@ EMBED_INLINE int fill_dynamic(const RequestsFillCtx *args)
     const int number =
         EMBED_CALL(fill_is, RequestsFillCtx, .name = args->name, .size = size, .word_text = "$randomInt");
     if ((uuid || number) &&
-        !EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
+        !EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-fill.system-did-not-give"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-fill.system-did-not-give"));
         return -1;
     }
     if (uuid)
@@ -169,7 +169,7 @@ static int fill_go(const RequestsFillCtx *args)
             {
                 mmgr_line_put(args->err_msg, "{{");
                 mmgr_line_put_n(args->err_msg, text + start, end - start);
-                mmgr_line_put(args->err_msg, cli_message("requests-fill.set-no-variable-file"));
+                mmgr_line_put(args->err_msg, command_line_message("requests-fill.set-no-variable-file"));
             }
             if (made != 1)
             {

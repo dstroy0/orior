@@ -21,41 +21,41 @@
 // The code names the container for the tree, and finds it again by that name. Once brought up, it starts again as it is
 #ifndef DEVCONTAINER_H
 #define DEVCONTAINER_H
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliDevcontainerErrMsgCfg CliDevcontainerErrMsgCfg;
-typedef struct CliDevcontainerPlanCfg CliDevcontainerPlanCfg;
-typedef struct CliDevcontainerRootCfg CliDevcontainerRootCfg;
-typedef struct CliDevcontainerTextCfg CliDevcontainerTextCfg;
-typedef struct CliDevcontainerPlanContainerCfg CliDevcontainerPlanContainerCfg;
-typedef struct CliDevcontainerPlanWordsCfg CliDevcontainerPlanWordsCfg;
-typedef struct CliDevcontainerPlanWordsImageCfg CliDevcontainerPlanWordsImageCfg;
-typedef struct CliDevcontainerCfg CliDevcontainerCfg;
-typedef struct CliDevcontainerRootNameCfg CliDevcontainerRootNameCfg;
-typedef struct CliDevcontainerPlanAtCfg CliDevcontainerPlanAtCfg;
+typedef struct DevcontainerErrMsgCfg DevcontainerErrMsgCfg;
+typedef struct DevcontainerPlanCfg DevcontainerPlanCfg;
+typedef struct DevcontainerRootCfg DevcontainerRootCfg;
+typedef struct DevcontainerTextCfg DevcontainerTextCfg;
+typedef struct DevcontainerPlanContainerCfg DevcontainerPlanContainerCfg;
+typedef struct DevcontainerPlanWordsCfg DevcontainerPlanWordsCfg;
+typedef struct DevcontainerPlanWordsImageCfg DevcontainerPlanWordsImageCfg;
+typedef struct DevcontainerCfg DevcontainerCfg;
+typedef struct DevcontainerRootNameCfg DevcontainerRootNameCfg;
+typedef struct DevcontainerPlanAtCfg DevcontainerPlanAtCfg;
 
 // the max bytes a plan's texts take, the max entries of one of its lists, and the max commands it runs at a time
-#define CLI_PLAN_TEXT (1u << 16u)
+#define PLAN_TEXT (1u << 16u)
 
-#define CLI_PLAN_LIST_MAX 256u
+#define PLAN_LIST_MAX 256u
 
-#define CLI_PLAN_COMMANDS_MAX 64u
+#define PLAN_COMMANDS_MAX 64u
 
 // what the code builds a tree's dev container from: an image, a Dockerfile, or a compose project's service
 enum
 {
-    CLI_SOURCE_IMAGE,
-    CLI_SOURCE_BUILD,
-    CLI_SOURCE_COMPOSE
+    SOURCE_IMAGE,
+    SOURCE_BUILD,
+    SOURCE_COMPOSE
 };
 
 // A list of a plan's texts, each the place in the plan's `text` it starts at
 typedef struct
 {
-    unsigned int at[CLI_PLAN_LIST_MAX];
+    unsigned int at[PLAN_LIST_MAX];
     unsigned int count;
-} CliPlanList;
+} PlanList;
 
 // One command the description runs in the container: a shell's line, its one word, where `line` is 1, else a program's
 // words; `count` of the plan's `words` from `first`
@@ -64,7 +64,7 @@ typedef struct
     int line;
     unsigned int first;
     unsigned int count;
-} CliPlanCommand;
+} PlanCommand;
 
 // A tree's dev container, as its description specifies. Each text is the place in `text` where it starts. That is the
 // description's file, the tree, the container's and the compose project's name, and the tree's folder in the container.
@@ -75,7 +75,7 @@ typedef struct
 // The field `env` contains name and value in turn, and `user` is the container's user where `has_user` is 1
 typedef struct
 {
-    char text[CLI_PLAN_TEXT];
+    char text[PLAN_TEXT];
     unsigned int used;
     unsigned int file;
     unsigned int root;
@@ -85,213 +85,213 @@ typedef struct
     unsigned int image;
     unsigned int dockerfile;
     unsigned int context;
-    CliPlanList args;
+    PlanList args;
     int targeted;
     unsigned int target;
-    CliPlanList files;
+    PlanList files;
     unsigned int service;
-    CliPlanList services;
-    CliPlanList env;
-    CliPlanList mounts;
-    CliPlanList run_args;
+    PlanList services;
+    PlanList env;
+    PlanList mounts;
+    PlanList run_args;
     int has_user;
     unsigned int user;
-    CliPlanList words;
-    CliPlanCommand on_create[CLI_PLAN_COMMANDS_MAX];
+    PlanList words;
+    PlanCommand on_create[PLAN_COMMANDS_MAX];
     unsigned int on_creates;
-    CliPlanCommand on_start[CLI_PLAN_COMMANDS_MAX];
+    PlanCommand on_start[PLAN_COMMANDS_MAX];
     unsigned int on_starts;
-} CliPlan;
+} Plan;
 
 // JSON with comments, and with a comma after the last item, as VS Code's files write it, made plain JSON into `plain`.
 // The code takes out each comment outside a string, and each comma before a closing bracket
-void cli_plain_json(const CliDevcontainerTextCfg *args);
-// the tree's description of its dev container into `file`, sized for CLI_PATH_MAX_LEN: 1, or 0 where it has none
-int cli_devcontainer_find(const CliDevcontainerCfg *args);
-// the container's name for the tree at `root` into `name`, sized for CLI_PATH_MAX_LEN: the tree's folder as docker
+void deploy_plain_json(const DevcontainerTextCfg *args);
+// the tree's description of its dev container into `file`, sized for PATH_MAX_LEN: 1, or 0 where it has none
+int devcontainer_find(const DevcontainerCfg *args);
+// the container's name for the tree at `root` into `name`, sized for PATH_MAX_LEN: the tree's folder as docker
 // takes names, and a mark of its whole path
-void cli_devcontainer_name(const CliDevcontainerRootNameCfg *args);
+void devcontainer_name(const DevcontainerRootNameCfg *args);
 // the tree's dev container as its description specifies into `plan`: 1, or 0 with why given
-int cli_devcontainer_plan(const CliDevcontainerRootCfg *args);
+int devcontainer_plan(const DevcontainerRootCfg *args);
 // the plan's text that starts at `at`
-const char *cli_plan_text(const CliDevcontainerPlanAtCfg *args);
+const char *deploy_plan_text(const DevcontainerPlanAtCfg *args);
 
 // the address a window opens the tree at in the container named `container`, into `address`, sized for
-// CLI_PATH_MAX_LEN
-void cli_plan_address(const CliDevcontainerPlanContainerCfg *args);
+// PATH_MAX_LEN
+void deploy_plan_address(const DevcontainerPlanContainerCfg *args);
 // the words of `docker build` for an image the description builds, and the image's name into `image`, sized for
-// CLI_PATH_MAX_LEN: 1, or 0 where it builds none
-int cli_plan_build_words(const CliDevcontainerPlanWordsCfg *args);
+// PATH_MAX_LEN: 1, or 0 where it builds none
+int deploy_plan_build_words(const DevcontainerPlanWordsCfg *args);
 // the words of `docker run` that make the container from `image`
-void cli_plan_run_words(const CliDevcontainerPlanWordsImageCfg *args);
+void deploy_plan_run_words(const DevcontainerPlanWordsImageCfg *args);
 // the words of `docker compose` that name the description's files and its project: 1, or 0 where it has none
-int cli_plan_compose_words(const CliDevcontainerPlanWordsCfg *args);
+int deploy_plan_compose_words(const DevcontainerPlanWordsCfg *args);
 // the words of `docker exec` that run one of the description's commands in `container`
-void cli_plan_exec_words(const CliDevcontainerPlanCfg *args);
+void deploy_plan_exec_words(const DevcontainerPlanCfg *args);
 // the tree's dev container brought up: 1, or 0 with why given. The code starts it where it exists but does not run, and
 // makes it where it does not exist. It runs its commands as the description specifies, and prints each docker line to
-// `sink`. The address where a window opens the tree goes into `address`, sized for CLI_PATH_MAX_LEN
-int cli_devcontainer_up(const CliDevcontainerErrMsgCfg *args);
+// `sink`. The address where a window opens the tree goes into `address`, sized for PATH_MAX_LEN
+int devcontainer_up(const DevcontainerErrMsgCfg *args);
 
-struct CliDevcontainerErrMsgCfg
+struct DevcontainerErrMsgCfg
 {
     VerbaLinea *err_msg;
-    const CliPlan *plan;
+    const Plan *plan;
     char *address;
     QuerySink sink;
 };
 
-struct CliDevcontainerPlanCfg
+struct DevcontainerPlanCfg
 {
-    const CliPlan *plan;
+    const Plan *plan;
     const char *container;
-    CliWords *words;
-    const CliPlanCommand *command;
+    Words *words;
+    const PlanCommand *command;
 };
 
-struct CliDevcontainerRootCfg
+struct DevcontainerRootCfg
 {
     const char *root;
-    CliPlan *plan_out;
+    Plan *plan_out;
     VerbaLinea *err_msg;
 };
 
-struct CliDevcontainerTextCfg
+struct DevcontainerTextCfg
 {
     const char *text;
     unsigned long long size;
     VerbaLinea *plain;
 };
 
-struct CliDevcontainerPlanContainerCfg
+struct DevcontainerPlanContainerCfg
 {
-    const CliPlan *plan;
+    const Plan *plan;
     const char *container;
     char *address;
 };
 
-struct CliDevcontainerPlanWordsCfg
+struct DevcontainerPlanWordsCfg
 {
-    const CliPlan *plan;
-    CliWords *words;
+    const Plan *plan;
+    Words *words;
     char *image;
 };
 
-struct CliDevcontainerPlanWordsImageCfg
+struct DevcontainerPlanWordsImageCfg
 {
-    const CliPlan *plan;
-    CliWords *words;
+    const Plan *plan;
+    Words *words;
     const char *image_read;
 };
 
-struct CliDevcontainerCfg
+struct DevcontainerCfg
 {
     const char *root;
     char *file;
 };
 
-struct CliDevcontainerRootNameCfg
+struct DevcontainerRootNameCfg
 {
     const char *root;
     char *name;
 };
 
-struct CliDevcontainerPlanAtCfg
+struct DevcontainerPlanAtCfg
 {
-    const CliPlan *plan;
+    const Plan *plan;
     unsigned int at;
 };
 
 typedef struct
 {
-    void (*plain_json)(const CliDevcontainerTextCfg *args);
-} CliDevcontainerTextNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerTextNs, plain_json);
-EMBED_TABLE_STORAGE CliDevcontainerTextNs cli_devcontainer_text EMBED_UNUSED = {
-    .plain_json = cli_plain_json,
+    void (*plain_json)(const DevcontainerTextCfg *args);
+} DevcontainerTextNs;
+EMBED_TABLE_LAYOUT(DevcontainerTextNs, plain_json);
+EMBED_TABLE_STORAGE DevcontainerTextNs devcontainer_text EMBED_UNUSED = {
+    .plain_json = deploy_plain_json,
 };
 
 typedef struct
 {
-    int (*find)(const CliDevcontainerCfg *args);
-} CliDevcontainerNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerNs, find);
-EMBED_TABLE_STORAGE CliDevcontainerNs cli_devcontainer_table EMBED_UNUSED = {
-    .find = cli_devcontainer_find,
+    int (*find)(const DevcontainerCfg *args);
+} DevcontainerNs;
+EMBED_TABLE_LAYOUT(DevcontainerNs, find);
+EMBED_TABLE_STORAGE DevcontainerNs devcontainer_table EMBED_UNUSED = {
+    .find = devcontainer_find,
 };
 
 typedef struct
 {
-    void (*name)(const CliDevcontainerRootNameCfg *args);
-} CliDevcontainerRootNameNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerRootNameNs, name);
-EMBED_TABLE_STORAGE CliDevcontainerRootNameNs cli_devcontainer_root_name EMBED_UNUSED = {
-    .name = cli_devcontainer_name,
+    void (*name)(const DevcontainerRootNameCfg *args);
+} DevcontainerRootNameNs;
+EMBED_TABLE_LAYOUT(DevcontainerRootNameNs, name);
+EMBED_TABLE_STORAGE DevcontainerRootNameNs devcontainer_root_name EMBED_UNUSED = {
+    .name = devcontainer_name,
 };
 
 typedef struct
 {
-    int (*plan)(const CliDevcontainerRootCfg *args);
-} CliDevcontainerRootNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerRootNs, plan);
-EMBED_TABLE_STORAGE CliDevcontainerRootNs cli_devcontainer_root EMBED_UNUSED = {
-    .plan = cli_devcontainer_plan,
+    int (*plan)(const DevcontainerRootCfg *args);
+} DevcontainerRootNs;
+EMBED_TABLE_LAYOUT(DevcontainerRootNs, plan);
+EMBED_TABLE_STORAGE DevcontainerRootNs devcontainer_root EMBED_UNUSED = {
+    .plan = devcontainer_plan,
 };
 
 typedef struct
 {
-    const char *(*plan_text)(const CliDevcontainerPlanAtCfg *args);
-} CliDevcontainerPlanAtNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerPlanAtNs, plan_text);
-EMBED_TABLE_STORAGE CliDevcontainerPlanAtNs cli_devcontainer_plan_at EMBED_UNUSED = {
-    .plan_text = cli_plan_text,
+    const char *(*plan_text)(const DevcontainerPlanAtCfg *args);
+} DevcontainerPlanAtNs;
+EMBED_TABLE_LAYOUT(DevcontainerPlanAtNs, plan_text);
+EMBED_TABLE_STORAGE DevcontainerPlanAtNs devcontainer_plan_at EMBED_UNUSED = {
+    .plan_text = deploy_plan_text,
 };
 
 typedef struct
 {
-    void (*plan_address)(const CliDevcontainerPlanContainerCfg *args);
-} CliDevcontainerPlanContainerNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerPlanContainerNs, plan_address);
-EMBED_TABLE_STORAGE CliDevcontainerPlanContainerNs cli_devcontainer_plan_container EMBED_UNUSED = {
-    .plan_address = cli_plan_address,
+    void (*plan_address)(const DevcontainerPlanContainerCfg *args);
+} DevcontainerPlanContainerNs;
+EMBED_TABLE_LAYOUT(DevcontainerPlanContainerNs, plan_address);
+EMBED_TABLE_STORAGE DevcontainerPlanContainerNs devcontainer_plan_container EMBED_UNUSED = {
+    .plan_address = deploy_plan_address,
 };
 
 typedef struct
 {
-    int (*plan_build_words)(const CliDevcontainerPlanWordsCfg *args);
-    int (*plan_compose_words)(const CliDevcontainerPlanWordsCfg *args);
-} CliDevcontainerPlanWordsNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerPlanWordsNs, plan_build_words, plan_compose_words);
-EMBED_TABLE_STORAGE CliDevcontainerPlanWordsNs cli_devcontainer_plan_words EMBED_UNUSED = {
-    .plan_build_words = cli_plan_build_words,
-    .plan_compose_words = cli_plan_compose_words,
+    int (*plan_build_words)(const DevcontainerPlanWordsCfg *args);
+    int (*plan_compose_words)(const DevcontainerPlanWordsCfg *args);
+} DevcontainerPlanWordsNs;
+EMBED_TABLE_LAYOUT(DevcontainerPlanWordsNs, plan_build_words, plan_compose_words);
+EMBED_TABLE_STORAGE DevcontainerPlanWordsNs devcontainer_plan_words EMBED_UNUSED = {
+    .plan_build_words = deploy_plan_build_words,
+    .plan_compose_words = deploy_plan_compose_words,
 };
 
 typedef struct
 {
-    void (*plan_run_words)(const CliDevcontainerPlanWordsImageCfg *args);
-} CliDevcontainerPlanWordsImageNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerPlanWordsImageNs, plan_run_words);
-EMBED_TABLE_STORAGE CliDevcontainerPlanWordsImageNs cli_devcontainer_plan_words_image EMBED_UNUSED = {
-    .plan_run_words = cli_plan_run_words,
+    void (*plan_run_words)(const DevcontainerPlanWordsImageCfg *args);
+} DevcontainerPlanWordsImageNs;
+EMBED_TABLE_LAYOUT(DevcontainerPlanWordsImageNs, plan_run_words);
+EMBED_TABLE_STORAGE DevcontainerPlanWordsImageNs devcontainer_plan_words_image EMBED_UNUSED = {
+    .plan_run_words = deploy_plan_run_words,
 };
 
 typedef struct
 {
-    void (*plan_exec_words)(const CliDevcontainerPlanCfg *args);
-} CliDevcontainerPlanNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerPlanNs, plan_exec_words);
-EMBED_TABLE_STORAGE CliDevcontainerPlanNs cli_devcontainer_plan_table EMBED_UNUSED = {
-    .plan_exec_words = cli_plan_exec_words,
+    void (*plan_exec_words)(const DevcontainerPlanCfg *args);
+} DevcontainerPlanNs;
+EMBED_TABLE_LAYOUT(DevcontainerPlanNs, plan_exec_words);
+EMBED_TABLE_STORAGE DevcontainerPlanNs devcontainer_plan_table EMBED_UNUSED = {
+    .plan_exec_words = deploy_plan_exec_words,
 };
 
 typedef struct
 {
-    int (*up)(const CliDevcontainerErrMsgCfg *args);
-} CliDevcontainerErrMsgNs;
-EMBED_TABLE_LAYOUT(CliDevcontainerErrMsgNs, up);
-EMBED_TABLE_STORAGE CliDevcontainerErrMsgNs cli_devcontainer_err_msg EMBED_UNUSED = {
-    .up = cli_devcontainer_up,
+    int (*up)(const DevcontainerErrMsgCfg *args);
+} DevcontainerErrMsgNs;
+EMBED_TABLE_LAYOUT(DevcontainerErrMsgNs, up);
+EMBED_TABLE_STORAGE DevcontainerErrMsgNs devcontainer_err_msg EMBED_UNUSED = {
+    .up = devcontainer_up,
 };
 
 #endif

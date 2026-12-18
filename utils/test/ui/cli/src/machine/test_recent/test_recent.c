@@ -14,7 +14,7 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the folder orior's state is in for this suite, set once before the lists are first read
-static char s_home[CLI_PATH_MAX_LEN];
+static char s_home[PATH_MAX_LEN];
 
 static int s_home_set;
 
@@ -44,7 +44,7 @@ static unsigned int listed_into(unsigned int list, unsigned int max, char *text,
 
 // the list `list` into `rows`, sized for CLI_RECENT_MAX: how many. The rows point into the suite's one buffer, and the
 // next call writes over it
-static char s_listed[CLI_RECENT_MAX * CLI_PATH_MAX_LEN];
+static char s_listed[CLI_RECENT_MAX * PATH_MAX_LEN];
 
 static unsigned int listed(unsigned int list, const char **rows)
 {
@@ -76,7 +76,7 @@ void test_a_repeat_moves_to_the_front_and_is_once(void)
     for (unsigned int at = 1u; at < after; at += 1u)
     {
         TEST_ASSERT_FALSE(
-            cellul.eq(&(CatenaFinitaCfg){.src = rows[at], .other = "src/one.c", .cap = CLI_PATH_MAX_LEN}));
+            cellul.eq(&(CatenaFinitaCfg){.src = rows[at], .other = "src/one.c", .cap = PATH_MAX_LEN}));
     }
 }
 
@@ -104,7 +104,7 @@ void test_the_files_and_the_commands_are_apart(void)
     const char *commands[CLI_RECENT_MAX];
     const char *files[CLI_RECENT_MAX];
     // the commands' rows in a copy of this test's own: the helper writes over its copy when it lists the files
-    static char s_commands[CLI_RECENT_MAX * CLI_PATH_MAX_LEN];
+    static char s_commands[CLI_RECENT_MAX * PATH_MAX_LEN];
     const unsigned int command_count =
         listed_into(CLI_RECENT_COMMANDS, CLI_RECENT_MAX, s_commands, sizeof(s_commands), commands);
     const unsigned int file_count = listed(CLI_RECENT_FILES, files);
@@ -113,7 +113,7 @@ void test_the_files_and_the_commands_are_apart(void)
     TEST_ASSERT_EQUAL_STRING("save", commands[1]);
     for (unsigned int at = 0u; at < file_count; at += 1u)
     {
-        TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = files[at], .other = "palette", .cap = CLI_PATH_MAX_LEN}));
+        TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = files[at], .other = "palette", .cap = PATH_MAX_LEN}));
     }
 }
 
@@ -121,10 +121,10 @@ void test_an_empty_entry_or_one_with_a_line_end_changes_nothing(void)
 {
     const char *rows[CLI_RECENT_MAX];
     const unsigned int before = listed(CLI_RECENT_COMMANDS, rows);
-    char first[CLI_PATH_MAX_LEN];
+    char first[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = first,
                             .src = rows[0],
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = rows[0], .cap = CLI_PATH_MAX_LEN}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = rows[0], .cap = PATH_MAX_LEN}) + 1u});
     EMBED_CALL(cli_recent.push, CliRecentCfg, .list = CLI_RECENT_COMMANDS, .entry = "");
     EMBED_CALL(cli_recent.push, CliRecentCfg, .list = CLI_RECENT_COMMANDS, .entry = "two\nlines");
     EMBED_CALL(cli_recent.push, CliRecentCfg, .list = CLI_RECENT_LISTS, .entry = "no list");
@@ -146,18 +146,18 @@ void test_a_list_asked_for_fewer_answers_its_newest(void)
 void test_each_list_is_in_orior_folder_a_line_an_entry(void)
 {
     EMBED_CALL(cli_recent.push, CliRecentCfg, .list = CLI_RECENT_COMMANDS, .entry = "file");
-    CliStateEntries entries =
-        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = s_home, .owner = g_cli_machine_owner});
+    StateEntries entries =
+        state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_machine_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
     char commands_text[256];
-    char files_text[CLI_PATH_MAX_LEN];
+    char files_text[PATH_MAX_LEN];
     TEST_ASSERT_EQUAL_STRING(
         "file\nline\npalette\nsave",
-        cli_state_entry_value(&(CliStateEntryCfg){
+        state_entry_value(&(StateEntryCfg){
             .entries = &entries, .key = "recent.commands", .out = commands_text, .capacity = sizeof(commands_text)}));
-    const char *const files = cli_state_entry_value(&(CliStateEntryCfg){
+    const char *const files = state_entry_value(&(StateEntryCfg){
         .entries = &entries, .key = "recent.files", .out = files_text, .capacity = sizeof(files_text)});
     TEST_ASSERT_NOT_NULL(files);
     TEST_ASSERT_EQUAL_UINT8('f', (unsigned char)files[0]);
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }

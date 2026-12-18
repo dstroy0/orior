@@ -11,7 +11,7 @@
 #define KEYED_WINDOW 1024u
 
 // the hash of a key, FNV-1a over its bytes
-unsigned int cli_keyed_hash(const CliKeyedKeyAdjacentCfg *args)
+unsigned int keyed_hash(const KeyedKeyAdjacentCfg *args)
 {
     unsigned int hash = 2166136261u;
     for (const char *at = args->key; *at != '\0'; at += 1)
@@ -23,13 +23,13 @@ unsigned int cli_keyed_hash(const CliKeyedKeyAdjacentCfg *args)
 
 typedef struct
 {
-    const CliKeyed *keyed;
+    const Keyed *keyed;
     const char *key;
     unsigned int hash;
     const char *why;
-    CliKeyed *keyed_out;
+    Keyed *keyed_out;
     unsigned int at;
-    const CliKeyedEntry *entry;
+    const KeyedEntry *entry;
     unsigned long long needed;
     unsigned long long *capacity_out;
 } KeyedCtx;
@@ -60,7 +60,7 @@ static int keyed_order_of(const void *left, const void *right)
 }
 
 // the record at `at` of the order of `keyed`
-static KeyedOrder keyed_order_at(const CliKeyed *keyed, unsigned int at)
+static KeyedOrder keyed_order_at(const Keyed *keyed, unsigned int at)
 {
     KeyedOrder record = {0u, 0u, 0u};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -73,20 +73,20 @@ static KeyedOrder keyed_order_at(const CliKeyed *keyed, unsigned int at)
 // cell before goes back. Where the call takes no cell, the order is empty, and a find reports no entry
 EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
 {
-    CliKeyed *const keyed = args->keyed_out;
+    Keyed *const keyed = args->keyed_out;
     if (keyed->order != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(keyed->order, g_cli_text_owner);
+        (void)g_platform_guard->movable_buf_release(keyed->order, g_text_owner);
     }
     keyed->order = NULL;
     keyed->ordered = 0u;
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < keyed->entries; at += 1u)
     {
-        CliKeyedEntry one = {0};
+        KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = keyed->page[at / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
+            &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
+                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         count += one.used ? 1u : 0u;
@@ -96,7 +96,7 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
         return;
     }
     KeyedOrder *const records =
-        g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(KeyedOrder), g_cli_text_owner);
+        g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(KeyedOrder), g_text_owner);
     if (records == NULL)
     {
         return;
@@ -104,10 +104,10 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
     unsigned int filled = 0u;
     for (unsigned int at = 0u; at < keyed->entries; at += 1u)
     {
-        CliKeyedEntry one = {0};
+        KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = keyed->page[at / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
+            &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
+                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         if (one.used)
@@ -122,7 +122,7 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
                                                 .bytes = sizeof(KeyedOrder),
                                                 .order = keyed_order_of});
     keyed->order =
-        sorted ? g_platform_guard->movable_buf_alloc((unsigned long long)count * sizeof(KeyedOrder), g_cli_text_owner)
+        sorted ? g_platform_guard->movable_buf_alloc((unsigned long long)count * sizeof(KeyedOrder), g_text_owner)
                : NULL;
     if (keyed->order != NULL)
     {
@@ -130,7 +130,7 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
             .cell = keyed->order, .offset = 0u, .src = records, .bytes = (embed_word)count * sizeof(KeyedOrder)});
         keyed->ordered = count;
     }
-    g_platform_guard->buf_release(records, g_cli_text_owner);
+    g_platform_guard->buf_release(records, g_text_owner);
 }
 
 // The entry stored under `key`, whose hash is `hash`, `entries` where none is. A binary search of the order finds the
@@ -138,10 +138,10 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
 // entry's key is the same where its size and its bytes, 0 and all, are the same
 EMBED_INLINE unsigned int keyed_find(const KeyedCtx *args)
 {
-    const CliKeyed *keyed = args->keyed;
+    const Keyed *keyed = args->keyed;
     // Explicit cast takes the size of a key, a path's, which an unsigned int counts
     const KeyedOrder wanted = {
-        args->hash, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES}), 0u};
+        args->hash, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES}), 0u};
     unsigned int low = 0u;
     unsigned int high = keyed->ordered;
     while (low < high)
@@ -164,10 +164,10 @@ EMBED_INLINE unsigned int keyed_find(const KeyedCtx *args)
         {
             break;
         }
-        CliKeyedEntry one = {0};
+        KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = keyed->page[record.place / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(record.place % CLI_KEYED_PAGE) * sizeof(one),
+            &(CarcerMovableCfg){.cell = keyed->page[record.place / KEYED_PAGE],
+                                .offset = (embed_word)(record.place % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         if (one.used && (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
@@ -182,9 +182,9 @@ EMBED_INLINE unsigned int keyed_find(const KeyedCtx *args)
 // that `keyed` could not store `key`, and why, reported on the standard error
 EMBED_INLINE void keyed_reject(const KeyedCtx *args)
 {
-    char msg_buf[CLI_PATH_MAX_LEN + 256u];
+    char msg_buf[PATH_MAX_LEN + 256u];
     VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "keyed.not-stored",
+    command_line_message_put(&(MessageCfg){.id = "keyed.not-stored",
                                      .out = &line,
                                      .names = (const char *const[]){"store", "key", "reason"},
                                      .values = (const char *const[]){args->keyed->name, args->key, args->why},
@@ -193,24 +193,24 @@ EMBED_INLINE void keyed_reject(const KeyedCtx *args)
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = msg_buf, .length = line.at);
 }
 
-void cli_keyed_begin(const CliKeyedNameCfg *args)
+void keyed_begin(const KeyedNameCfg *args)
 {
     const char *name = args->name;
     unsigned int entries_max = args->entries_max;
     memor.set(&(MemoriaCfg){.dst = args->keyed_out, .val = 0, .bytes = sizeof(*args->keyed_out)});
     args->keyed_out->name = name;
     args->keyed_out->entries_max =
-        (entries_max < (CLI_KEYED_PAGE * CLI_KEYED_PAGES)) ? entries_max : (CLI_KEYED_PAGE * CLI_KEYED_PAGES);
+        (entries_max < (KEYED_PAGE * KEYED_PAGES)) ? entries_max : (KEYED_PAGE * KEYED_PAGES);
 }
 
 // the pages from `at` on given back
 EMBED_INLINE void keyed_pages_release(const KeyedCtx *args)
 {
-    for (unsigned int page = args->at; page < CLI_KEYED_PAGES; page += 1u)
+    for (unsigned int page = args->at; page < KEYED_PAGES; page += 1u)
     {
         if (args->keyed_out->page[page] != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(args->keyed_out->page[page], g_cli_text_owner);
+            (void)g_platform_guard->movable_buf_release(args->keyed_out->page[page], g_text_owner);
         }
         args->keyed_out->page[page] = NULL;
     }
@@ -219,28 +219,28 @@ EMBED_INLINE void keyed_pages_release(const KeyedCtx *args)
 // the entries that contain one moved down together, in the order they are, the pages they leave given back
 EMBED_INLINE void keyed_compact(const KeyedCtx *args)
 {
-    CliKeyed *keyed = args->keyed_out;
+    Keyed *keyed = args->keyed_out;
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < keyed->entries; at += 1u)
     {
-        CliKeyedEntry one = {0};
+        KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = keyed->page[at / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
+            &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
+                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         if (one.used)
         {
             (void)g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = keyed->page[count / CLI_KEYED_PAGE],
-                                    .offset = (embed_word)(count % CLI_KEYED_PAGE) * sizeof(CliKeyedEntry),
+                &(CarcerMovableCfg){.cell = keyed->page[count / KEYED_PAGE],
+                                    .offset = (embed_word)(count % KEYED_PAGE) * sizeof(KeyedEntry),
                                     .src = &one,
-                                    .bytes = sizeof(CliKeyedEntry)});
+                                    .bytes = sizeof(KeyedEntry)});
             count += 1u;
         }
     }
     keyed->entries = count;
-    EMBED_CALL(keyed_pages_release, KeyedCtx, .keyed_out = keyed, .at = (count + CLI_KEYED_PAGE - 1u) / CLI_KEYED_PAGE);
+    EMBED_CALL(keyed_pages_release, KeyedCtx, .keyed_out = keyed, .at = (count + KEYED_PAGE - 1u) / KEYED_PAGE);
     EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = keyed);
 }
 
@@ -248,39 +248,39 @@ EMBED_INLINE void keyed_compact(const KeyedCtx *args)
 // stays for the new entry. Else the entry before goes, and its cell goes back. Returns the cell kept, or NULL for none
 EMBED_INLINE const CarcerMovableEntry *keyed_cell_reused(const KeyedCtx *args)
 {
-    CliKeyed *const keyed = args->keyed_out;
+    Keyed *const keyed = args->keyed_out;
     const unsigned int at = EMBED_CALL(keyed_find, KeyedCtx, .keyed = keyed, .key = args->key, .hash = args->hash);
     if (at >= keyed->entries)
     {
         return NULL;
     }
-    CliKeyedEntry one = {0};
+    KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = keyed->page[at / CLI_KEYED_PAGE],
-                            .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
+        &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
+                            .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
                             .dst = &one,
                             .bytes = sizeof(one)});
     if (!one.used || (one.cell == NULL) || (one.size < args->needed))
     {
-        EMBED_CALL(cli_keyed_table.remove_at, CliKeyedCfg, .keyed_out = keyed, .at = at);
+        EMBED_CALL(keyed_table.remove_at, KeyedCfg, .keyed_out = keyed, .at = at);
         return NULL;
     }
     const CarcerMovableEntry *const retained = one.cell;
     one.used = 0;
     one.cell = NULL;
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = keyed->page[at / CLI_KEYED_PAGE],
-                            .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(CliKeyedEntry),
+        &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
+                            .offset = (embed_word)(at % KEYED_PAGE) * sizeof(KeyedEntry),
                             .src = &one,
-                            .bytes = sizeof(CliKeyedEntry)});
+                            .bytes = sizeof(KeyedEntry)});
     *args->capacity_out = one.size;
     return retained;
 }
 
-int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
+int keyed_append(const KeyedKeyAdjacentCfg *args)
 {
-    const embed_word key_size = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES});
-    const embed_word adjacent_size = cellul.len(&(CatenaFinitaCfg){.src = args->adjacent_value, .cap = CLI_POOL_BYTES});
+    const embed_word key_size = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
+    const embed_word adjacent_size = cellul.len(&(CatenaFinitaCfg){.src = args->adjacent_value, .cap = POOL_BYTES});
     const unsigned long long text_at = key_size + 1u + adjacent_size + 1u;
     const unsigned long long needed = text_at + args->size_value + 1u;
     // a key put again keeps its cell where the cell holds the new texts. A new cell has half its bytes again as room,
@@ -288,31 +288,31 @@ int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
     unsigned long long capacity = needed + (needed / 2ULL);
     const CarcerMovableEntry *const retained =
         EMBED_CALL(keyed_cell_reused, KeyedCtx, .keyed_out = args->keyed_out, .key = args->key,
-                   .hash = cli_keyed_key_adjacent.hash(args), .needed = needed, .capacity_out = &capacity);
+                   .hash = keyed_key_adjacent.hash(args), .needed = needed, .capacity_out = &capacity);
     if (args->keyed_out->entries == args->keyed_out->entries_max)
     {
         EMBED_CALL(keyed_compact, KeyedCtx, .keyed_out = args->keyed_out);
     }
-    const unsigned int page = args->keyed_out->entries / CLI_KEYED_PAGE;
+    const unsigned int page = args->keyed_out->entries / KEYED_PAGE;
     if ((args->keyed_out->entries < args->keyed_out->entries_max) && (args->keyed_out->page[page] == NULL))
     {
         args->keyed_out->page[page] =
-            g_platform_guard->movable_buf_alloc(CLI_KEYED_PAGE * sizeof(CliKeyedEntry), g_cli_text_owner);
+            g_platform_guard->movable_buf_alloc(KEYED_PAGE * sizeof(KeyedEntry), g_text_owner);
     }
     if ((args->keyed_out->entries == args->keyed_out->entries_max) || (args->keyed_out->page[page] == NULL))
     {
-        (void)g_platform_guard->movable_buf_release(retained, g_cli_text_owner);
+        (void)g_platform_guard->movable_buf_release(retained, g_text_owner);
         EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key,
-                   .why = cli_message("keyed.every-entry-taken"));
+                   .why = command_line_message("keyed.every-entry-taken"));
         EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
         return 0;
     }
     const CarcerMovableEntry *const place =
-        (retained != NULL) ? retained : g_platform_guard->movable_buf_alloc(capacity, g_cli_text_owner);
+        (retained != NULL) ? retained : g_platform_guard->movable_buf_alloc(capacity, g_text_owner);
     if (place == NULL)
     {
         EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key,
-                   .why = cli_message("keyed.not-enough-memory"));
+                   .why = command_line_message("keyed.not-enough-memory"));
         EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
         return 0;
     }
@@ -343,8 +343,8 @@ int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = place, .offset = (embed_word)(needed - 1ULL), .src = &s_zero, .bytes = 1u});
     // a key's and a second text's sizes are a path's and a URI's, far inside what an unsigned int represents
-    const CliKeyedEntry entry = {1,
-                                 cli_keyed_key_adjacent.hash(args),
+    const KeyedEntry entry = {1,
+                                 keyed_key_adjacent.hash(args),
                                  place,
                                  capacity,
                                  (unsigned int)key_size,
@@ -352,73 +352,73 @@ int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
                                  text_at,
                                  args->size_value};
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->keyed_out->entries) / CLI_KEYED_PAGE],
-                            .offset = (embed_word)((args->keyed_out->entries) % CLI_KEYED_PAGE) * sizeof(CliKeyedEntry),
+        &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->keyed_out->entries) / KEYED_PAGE],
+                            .offset = (embed_word)((args->keyed_out->entries) % KEYED_PAGE) * sizeof(KeyedEntry),
                             .src = &entry,
-                            .bytes = sizeof(CliKeyedEntry)});
+                            .bytes = sizeof(KeyedEntry)});
     args->keyed_out->entries += 1u;
     EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
     return 1;
 }
 
-unsigned int cli_keyed_find_hash(const CliKeyedKeyCfg *args)
+unsigned int keyed_find_hash(const KeyedKeyCfg *args)
 {
     const unsigned int at =
         EMBED_CALL(keyed_find, KeyedCtx, .keyed = args->keyed, .key = args->key, .hash = args->hash);
-    return (at == args->keyed->entries) ? CLI_KEYED_NONE : at;
+    return (at == args->keyed->entries) ? KEYED_NONE : at;
 }
 
-unsigned int cli_keyed_find(const CliKeyedKeyAdjacentCfg *args)
+unsigned int text_keyed_find(const KeyedKeyAdjacentCfg *args)
 {
-    return EMBED_CALL(cli_keyed_key.find_hash, CliKeyedKeyCfg, .keyed = args->keyed, .key = args->key,
-                      .hash = cli_keyed_key_adjacent.hash(args));
+    return EMBED_CALL(keyed_key.find_hash, KeyedKeyCfg, .keyed = args->keyed, .key = args->key,
+                      .hash = keyed_key_adjacent.hash(args));
 }
 
-void cli_keyed_remove_at(const CliKeyedCfg *args)
+void keyed_remove_at(const KeyedCfg *args)
 {
-    CliKeyedEntry one = {0};
+    KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->at) / CLI_KEYED_PAGE],
-                            .offset = (embed_word)((args->at) % CLI_KEYED_PAGE) * sizeof(one),
+        &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->at) / KEYED_PAGE],
+                            .offset = (embed_word)((args->at) % KEYED_PAGE) * sizeof(one),
                             .dst = &one,
                             .bytes = sizeof(one)});
     if (one.used && (one.cell != NULL))
     {
-        (void)g_platform_guard->movable_buf_release(one.cell, g_cli_text_owner);
+        (void)g_platform_guard->movable_buf_release(one.cell, g_text_owner);
     }
     one.used = 0;
     one.cell = NULL;
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->at) / CLI_KEYED_PAGE],
-                            .offset = (embed_word)((args->at) % CLI_KEYED_PAGE) * sizeof(CliKeyedEntry),
+        &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->at) / KEYED_PAGE],
+                            .offset = (embed_word)((args->at) % KEYED_PAGE) * sizeof(KeyedEntry),
                             .src = &one,
-                            .bytes = sizeof(CliKeyedEntry)});
+                            .bytes = sizeof(KeyedEntry)});
     EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
 }
 
-void cli_keyed_remove(const CliKeyedKeyAdjacentCfg *args)
+void keyed_remove(const KeyedKeyAdjacentCfg *args)
 {
     const unsigned int at = EMBED_CALL(keyed_find, KeyedCtx, .keyed = args->keyed_out, .key = args->key,
-                                       .hash = cli_keyed_key_adjacent.hash(args));
+                                       .hash = keyed_key_adjacent.hash(args));
     if (at < args->keyed_out->entries)
     {
-        EMBED_CALL(cli_keyed_table.remove_at, CliKeyedCfg, .keyed_out = args->keyed_out, .at = at);
+        EMBED_CALL(keyed_table.remove_at, KeyedCfg, .keyed_out = args->keyed_out, .at = at);
     }
 }
 
-void cli_keyed_clear(const CliKeyedNameCfg *args)
+void keyed_clear(const KeyedNameCfg *args)
 {
     for (unsigned int at = 0u; at < args->keyed_out->entries; at += 1u)
     {
-        CliKeyedEntry one = {0};
+        KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->keyed_out->page[at / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
+            &(CarcerMovableCfg){.cell = args->keyed_out->page[at / KEYED_PAGE],
+                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         if (one.used && (one.cell != NULL))
         {
-            (void)g_platform_guard->movable_buf_release(one.cell, g_cli_text_owner);
+            (void)g_platform_guard->movable_buf_release(one.cell, g_text_owner);
         }
     }
     args->keyed_out->entries = 0u;
@@ -426,33 +426,33 @@ void cli_keyed_clear(const CliKeyedNameCfg *args)
     EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
 }
 
-void cli_keyed_each(const CliKeyedEachCfg *args)
+void keyed_each(const KeyedEachCfg *args)
 {
-    const CliKeyed *keyed = args->keyed;
+    const Keyed *keyed = args->keyed;
     for (unsigned int at = 0u; at < keyed->entries; at += 1u)
     {
-        CliKeyedEntry one = {0};
+        KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = keyed->page[at / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
+            &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
+                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         if (one.used)
         {
-            EMBED_CALL(args->each, CliEachKeyedEntryCfg, .context = args->context, .entry = one);
+            EMBED_CALL(args->each, EachKeyedEntryCfg, .context = args->context, .entry = one);
         }
     }
 }
 
-unsigned long long cli_keyed_listing_size(const CliKeyedCfg *args)
+unsigned long long keyed_listing_size(const KeyedCfg *args)
 {
     unsigned long long size = 0ULL;
     for (unsigned int at = 0u; at < args->keyed->entries; at += 1u)
     {
-        CliKeyedEntry one = {0};
+        KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->keyed->page[at / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
+            &(CarcerMovableCfg){.cell = args->keyed->page[at / KEYED_PAGE],
+                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         size += one.used ? ((unsigned long long)one.key_size + one.adjacent_size + 2ULL) : 0ULL;

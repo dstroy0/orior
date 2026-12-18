@@ -14,18 +14,18 @@
 // calls that the system gives are in platform/windows.c and platform/posix.c
 #include "container.h"
 
-CliProcess *cli_processes_alloc(const CliContainerCfg *args)
+Process *container_processes_alloc(const ContainerCfg *args)
 {
     unsigned int *count = args->count_pointer;
-    CliProcess *const processes =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)CLI_PROCESSES_MAX * sizeof(CliProcess), args->owner);
-    *count = (processes != NULL) ? EMBED_CALL(cli_capacity_processes_internal.processes_list, CliCapacityProcessesCtx,
-                                              .processes = processes, .capacity_u32 = CLI_PROCESSES_MAX)
+    Process *const processes =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)PROCESSES_MAX * sizeof(Process), args->owner);
+    *count = (processes != NULL) ? EMBED_CALL(capacity_processes_internal.processes_list, CapacityProcessesCtx,
+                                              .processes = processes, .capacity_u32 = PROCESSES_MAX)
                                  : 0u;
     return processes;
 }
 
-int cli_under(const CliContainerRootIdCfg *args)
+int container_under(const ContainerRootIdCfg *args)
 {
     unsigned int at = args->id;
     // a parent's id that the system gave again to a later process can close a loop. The walk ends after as many steps
@@ -50,7 +50,7 @@ int cli_under(const CliContainerRootIdCfg *args)
     return 0;
 }
 
-unsigned int cli_descendants(const CliContainerRootCfg *args)
+unsigned int container_descendants(const ContainerRootCfg *args)
 {
     unsigned int founds = 0u;
     // the frontier stored at the end of `found`, past what it contains. The walk goes from each found process in turn
@@ -86,16 +86,16 @@ unsigned int cli_descendants(const CliContainerRootCfg *args)
     }
 }
 
-void cli_restarts_init(const CliContainerRestartsCfg *args)
+void container_restarts_init(const ContainerRestartsCfg *args)
 {
     unsigned int max = args->max;
     unsigned long long within = args->within;
-    args->restarts->max = (max < CLI_RESTARTS_MAX) ? max : CLI_RESTARTS_MAX;
+    args->restarts->max = (max < RESTARTS_MAX) ? max : RESTARTS_MAX;
     args->restarts->within = within;
     args->restarts->deaths = 0u;
 }
 
-int cli_restarts_dy(const CliContainerRestartsAtCfg *args)
+int container_restarts_dy(const ContainerRestartsAtCfg *args)
 {
     // deaths older than the span let go from the front
     unsigned int first = 0u;
@@ -108,7 +108,7 @@ int cli_restarts_dy(const CliContainerRestartsAtCfg *args)
                       .src = &args->restarts->death[first],
                       .bytes = (embed_word)(args->restarts->deaths - first) * sizeof(args->restarts->death[0])});
     args->restarts->deaths -= first;
-    if (args->restarts->deaths >= CLI_RESTARTS_MAX)
+    if (args->restarts->deaths >= RESTARTS_MAX)
     {
         memor.move_down(
             &(MemoriaCfg){.dst = &args->restarts->death[0],
@@ -121,7 +121,7 @@ int cli_restarts_dy(const CliContainerRestartsAtCfg *args)
     return args->restarts->deaths <= args->restarts->max;
 }
 
-unsigned int cli_restarts_count(const CliContainerAtCfg *args)
+unsigned int container_restarts_count(const ContainerAtCfg *args)
 {
     unsigned int count = 0u;
     for (unsigned int each = 0u; each < args->restarts_read->deaths; each += 1u)

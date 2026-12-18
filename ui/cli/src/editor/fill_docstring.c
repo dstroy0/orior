@@ -50,7 +50,7 @@ EMBED_INLINE int docstring_around(const FillDocstringCtx *args)
         while (going)
         {
             unsigned long long place = 0ULL;
-            const int closed = (open != NULL) && EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg,
+            const int closed = (open != NULL) && EMBED_CALL(text_size_at.find, TextSizeAtCfg,
                                                             .text = text + rest, .length_value = line.end - rest,
                                                             .required = open, .size = 3u, .at_pointer = &place);
             if ((open != NULL) && !closed)
@@ -76,10 +76,10 @@ EMBED_INLINE int docstring_around(const FillDocstringCtx *args)
             unsigned long long double_at = 0ULL;
             unsigned long long single_at = 0ULL;
             const int has_double =
-                EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text + rest,
+                EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + rest,
                            .length_value = line.end - rest, .required = "\"\"\"", .size = 3u, .at_pointer = &double_at);
             const int has_single =
-                EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text + rest,
+                EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + rest,
                            .length_value = line.end - rest, .required = "'''", .size = 3u, .at_pointer = &single_at);
             if (!has_double && !has_single)
             {
@@ -105,7 +105,7 @@ EMBED_INLINE int docstring_blank(const FillDocstringCtx *args)
     const char *text = args->text;
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = text + args->line->start,
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + args->line->start,
                .size = args->line->end - args->line->start, .from_u64s = &from, .to_u64s = &to);
     return (to == from) ||
            ((to - from == 3u) &&
@@ -123,14 +123,14 @@ EMBED_INLINE void docstring_close(const FillDocstringCtx *args)
     unsigned long long space = 0ULL;
     // A line begins with its lead, `start_of_words` bytes on the last line, and only for a word that follows it. Thus
     // the last line is never shorter than its lead. A space past the lead is a space that the last search finds too
-    if ((EMBED_CALL(cli_text_size_byte.characters, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                    CliTextSizeByteCfg, .text = last, .size = size) +
+    if ((EMBED_CALL(text_size_byte.characters, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                    TextSizeByteCfg, .text = last, .size = size) +
              3u <=
          args->width) ||
         (args->start_of_words > size) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-        !EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = last + args->start_of_words,
+        !EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = last + args->start_of_words,
                     .length_value = size - args->start_of_words, .required = " ", .size = 1u, .at_pointer = &space) ||
-        !EMBED_CALL(cli_text_size_at.find_last, CliTextSizeAtCfg, .text = last, .length_value = size, .required = " ",
+        !EMBED_CALL(text_size_at.find_last, TextSizeAtCfg, .text = last, .length_value = size, .required = " ",
                     .size = 1u, .at_pointer = &space))
     {
         return;
@@ -185,14 +185,14 @@ int cli_fill_docstring(const CliFillTextCtx *args)
         last = after;
     }
     const char *const lead = args->text + first.start;
-    const unsigned long long comment_prefix_size = EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg,
+    const unsigned long long comment_prefix_size = EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg,
                                                               .text = lead, .size = first.end - first.start);
     unsigned long long opening = 0ULL;
     if (first.index == string.start)
     {
         // The string's first line holds its opening quotes after the whitespace at its start, where the walk found them
-        if (!EMBED_CALL(cli_text_size_at.find, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                        CliTextSizeAtCfg, .text = lead + comment_prefix_size,
+        if (!EMBED_CALL(text_size_at.find, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                        TextSizeAtCfg, .text = lead + comment_prefix_size,
                         .length_value = first.end - first.start - comment_prefix_size, .required = string.quote,
                         .size = 3u, .at_pointer = &opening))
         {
@@ -206,7 +206,7 @@ int cli_fill_docstring(const CliFillTextCtx *args)
     // the texts that the call fills, one for each line from the first to the last, a cell of this call
     const unsigned int lines = last.index - first.index + 1u;
     char *const slices = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)lines * (sizeof(const char *) + sizeof(unsigned long long)), g_cli_editor_owner);
+        (unsigned long long)lines * (sizeof(const char *) + sizeof(unsigned long long)), g_editor_owner);
     if (slices == NULL)
     {
         return 0;
@@ -221,7 +221,7 @@ int cli_fill_docstring(const CliFillTextCtx *args)
     {
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = args->text + line.start,
+        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->text + line.start,
                    .size = line.end - line.start, .from_u64s = &from, .to_u64s = &to);
         const char *body = args->text + line.start + from;
         unsigned long long body_size = to - from;
@@ -230,7 +230,7 @@ int cli_fill_docstring(const CliFillTextCtx *args)
             body += opening;
             body_size -= opening;
             const unsigned long long skipped =
-                EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg, .text = body, .size = body_size);
+                EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = body, .size = body_size);
             body += skipped;
             body_size -= skipped;
         }
@@ -242,11 +242,11 @@ int cli_fill_docstring(const CliFillTextCtx *args)
             if ((body_size < 3u) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
                 (memor.cmp(&(MemoriaCfg){.src = body + body_size - 3u, .other = string.quote, .bytes = 3u}) != 0))
             {
-                g_platform_guard->buf_release(slices, g_cli_editor_owner);
+                g_platform_guard->buf_release(slices, g_editor_owner);
                 return 0;
             }
             body_size -= 3u;
-            body_size = EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = body, .size = body_size);
+            body_size = EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = body, .size = body_size);
         }
         slice_text[count] = body;
         slice_size[count] = body_size;
@@ -263,7 +263,7 @@ int cli_fill_docstring(const CliFillTextCtx *args)
                .slice_size = slice_size, .slice = 0u, .count = count, .first = lead,
                .first_size = comment_prefix_size + opening, .rest = lead, .remainder_size = comment_prefix_size,
                .width = args->width);
-    g_platform_guard->buf_release(slices, g_cli_editor_owner);
+    g_platform_guard->buf_release(slices, g_editor_owner);
     if (closing)
     {
         const unsigned long long start_of_words =

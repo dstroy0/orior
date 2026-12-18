@@ -145,7 +145,7 @@ void test_a_header_past_the_count_or_the_room_of_the_head_is_refused(void)
 
 void test_a_request_head_names_its_host_and_orior_and_closes(void)
 {
-    TEST_ASSERT_EQUAL_STRING("GET /a?b=1 HTTP/1.1\r\nHost: example.org\r\nUser-Agent: orior/" CLI_VERSION
+    TEST_ASSERT_EQUAL_STRING("GET /a?b=1 HTTP/1.1\r\nHost: example.org\r\nUser-Agent: orior/" VERSION
                              "\r\nAccept: */*\r\nAccept-Encoding: gzip, deflate\r\nConnection: close\r\n\r\n",
                              head_written());
 }

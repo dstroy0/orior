@@ -7,7 +7,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "lsp_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max files that all servers have open at once, the places of the table of them, and the longest URI of one
 #define CLI_LSP_FILES 2048u
@@ -31,12 +31,12 @@ static unsigned int s_files_capacity;
 
 // The jobs that read and write the files open, one at a time, on a claim and job ring of their own. No send to a
 // server runs in one
-static CliJobRing s_files_jobs = CLI_JOB_RING_INIT(s_files_jobs);
+static JobRing s_files_jobs = JOB_RING_INIT(s_files_jobs);
 
 // `run` with `context` run as one job of the files ring
 static void files_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_files_jobs, run, context);
+    job_ring_run(&s_files_jobs, run, context);
 }
 
 // the place of the record `at` in the files' cell
@@ -46,7 +46,7 @@ typedef struct
 {
     unsigned int place;
     char *path;
-    const CliLsp *lsp;
+    const Lsp *lsp;
     const char *uri;
     unsigned int at;
     const char *text;
@@ -58,25 +58,25 @@ typedef struct
 } LspFilesCtx;
 // the bytes of a text in a movable cell that one write to its file takes
 #define LSP_FILES_WINDOW 4096u
-// the file that holds the text of the open file at `place`, in `path`, with room for CLI_PATH_MAX_LEN. The call makes
+// the file that holds the text of the open file at `place`, in `path`, with room for PATH_MAX_LEN. The call makes
 // its folder
 EMBED_INLINE void files_saved_path(const LspFilesCtx *args)
 {
-    char temporary[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    char temporary[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     char name[64];
     VerbaLinea name_line = {name, sizeof(name), 0ULL};
     mmgr_line_put(&name_line, "orior-lsp-");
-    mmgr_line_decimal(&name_line, cli_process_own(), 1u);
+    mmgr_line_decimal(&name_line, process_own(), 1u);
     mmgr_line_finish(&name_line);
-    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = temporary);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = temporary, .relative = name, .joined = folder);
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = temporary);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = temporary, .relative = name, .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     name_line.at = 0ULL;
     mmgr_line_decimal(&name_line, args->place, 1u);
     mmgr_line_put(&name_line, ".txt");
     mmgr_line_finish(&name_line);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = args->path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = args->path);
 }
 
 // the place of the open file of `uri` the server has, in a job of the files ring: CLI_LSP_FILES where it
@@ -109,18 +109,18 @@ static int files_init(void)
     {
         return 0;
     }
-    unsigned char *const empty = g_platform_guard->temporary_buf_alloc(bytes, g_cli_lsp_files_owner);
+    unsigned char *const empty = g_platform_guard->temporary_buf_alloc(bytes, g_lsp_files_owner);
     const CarcerMovableEntry *const cell =
-        (empty != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_lsp_files_owner) : NULL;
+        (empty != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_lsp_files_owner) : NULL;
     if (cell == NULL)
     {
-        g_platform_guard->buf_release(empty, g_cli_lsp_files_owner);
+        g_platform_guard->buf_release(empty, g_lsp_files_owner);
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = empty, .val = 0, .bytes = (embed_word)bytes});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = empty, .bytes = bytes});
-    g_platform_guard->buf_release(empty, g_cli_lsp_files_owner);
+    g_platform_guard->buf_release(empty, g_lsp_files_owner);
     s_files = cell;
     s_files_capacity = CLI_LSP_FILES;
     return 1;
@@ -130,7 +130,7 @@ static int files_init(void)
 // URI's cell back
 EMBED_INLINE void files_let_go(const LspFilesCtx *args)
 {
-    char saved_path[CLI_PATH_MAX_LEN];
+    char saved_path[PATH_MAX_LEN];
     EMBED_CALL(files_saved_path, LspFilesCtx, .place = args->at, .path = saved_path);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = saved_path);
     CliLspFile file;
@@ -138,7 +138,7 @@ EMBED_INLINE void files_let_go(const LspFilesCtx *args)
         &(CarcerMovableCfg){.cell = s_files, .offset = LSP_FILE_AT(args->at), .dst = &file, .bytes = sizeof(file)});
     if (file.uri != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(file.uri, g_cli_lsp_files_owner);
+        (void)g_platform_guard->movable_buf_release(file.uri, g_lsp_files_owner);
     }
     file = (CliLspFile){0, 0u, NULL, 0ULL, 0ULL};
     (void)g_platform_guard->movable_buf_write(
@@ -150,7 +150,7 @@ EMBED_INLINE void files_let_go(const LspFilesCtx *args)
 EMBED_INLINE unsigned int files_position_alloc(const LspFilesCtx *args)
 {
     unsigned int place = files_position(args);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->uri, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->uri, .cap = POOL_BYTES});
     if ((place < CLI_LSP_FILES) || (length >= CLI_LSP_URI))
     {
         return place;
@@ -169,7 +169,7 @@ EMBED_INLINE unsigned int files_position_alloc(const LspFilesCtx *args)
     }
     const CarcerMovableEntry *const text_cell =
         ((vacant < s_files_capacity) || files_init())
-            ? g_platform_guard->movable_buf_alloc(length + 1ULL, g_cli_lsp_files_owner)
+            ? g_platform_guard->movable_buf_alloc(length + 1ULL, g_lsp_files_owner)
             : NULL;
     if (text_cell == NULL)
     {
@@ -186,7 +186,7 @@ EMBED_INLINE unsigned int files_position_alloc(const LspFilesCtx *args)
 // the text of an open file stored: 1, or 0 with why given
 EMBED_INLINE int files_text_save(const LspFilesCtx *args)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     EMBED_CALL(files_saved_path, LspFilesCtx, .place = args->place, .path = path);
     int written = 1;
     if (args->cell == NULL)
@@ -197,7 +197,7 @@ EMBED_INLINE int files_text_save(const LspFilesCtx *args)
     else
     {
         // a text in a movable cell goes to the file a window at a time, read out of the cell as it goes
-        written = EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = "",
+        written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = "",
                              .size = 0ULL, .fresh = 1);
         for (unsigned long long at = 0ULL; written && (at < args->length);)
         {
@@ -208,14 +208,14 @@ EMBED_INLINE int files_text_save(const LspFilesCtx *args)
                                                                          .offset = (embed_word)(args->cell_at + at),
                                                                          .dst = window,
                                                                          .bytes = (embed_word)bytes});
-            written = EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = window,
+            written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = window,
                                  .size = bytes, .fresh = 0);
             at += bytes;
         }
     }
     if (!written)
     {
-        cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+        command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){path},
@@ -229,7 +229,7 @@ EMBED_INLINE int files_text_save(const LspFilesCtx *args)
 // text went to the disk, and whether the store changes a file open and the version it gives
 typedef struct
 {
-    const CliLspErrMsgTextCfg *text;
+    const LspErrMsgTextCfg *text;
     const char *uri;
     int change;
     unsigned int place;
@@ -243,7 +243,7 @@ static void files_stored_job(void *context)
 {
     // Explicit cast reads the context as the store
     LspFilesStored *const stored = (LspFilesStored *)context;
-    const CliLspErrMsgTextCfg *const args = stored->text;
+    const LspErrMsgTextCfg *const args = stored->text;
     stored->place = EMBED_CALL(files_position_alloc, LspFilesCtx, .lsp = args->lsp, .uri = stored->uri);
     if (stored->place < CLI_LSP_FILES)
     {
@@ -265,7 +265,7 @@ static void files_stored_job(void *context)
 // in a cell of the files' owner, with its size
 typedef struct
 {
-    CliLsp *lsp;
+    Lsp *lsp;
     const char *uri;
     unsigned int place;
     int found;
@@ -285,10 +285,10 @@ static void files_read_job(void *context)
     {
         return;
     }
-    char saved_path[CLI_PATH_MAX_LEN];
+    char saved_path[PATH_MAX_LEN];
     EMBED_CALL(files_saved_path, LspFilesCtx, .place = place, .path = saved_path);
-    read->bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = saved_path, .size_pointer = &read->size,
-                             .owner = g_cli_lsp_files_owner);
+    read->bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = saved_path,
+                             .size_pointer = &read->size, .owner = g_lsp_files_owner);
 }
 
 // the file of the URI let go of the server where it has it open, as a job of the files ring
@@ -303,10 +303,10 @@ static void files_closed_job(void *context)
     }
 }
 
-int cli_lsp_open(const CliLspErrMsgTextCfg *args)
+int lsp_open(const LspErrMsgTextCfg *args)
 {
     char uri[CLI_LSP_URI];
-    EMBED_CALL(cli_lsp_capacity_path.uri_get, CliLspCapacityPathCfg, .path = args->path, .uri_out = uri,
+    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
                .capacity = sizeof(uri));
     LspFilesStored stored = {args, uri, 0, CLI_LSP_FILES, 0, 0ULL};
     files_run(files_stored_job, &stored);
@@ -314,36 +314,36 @@ int cli_lsp_open(const CliLspErrMsgTextCfg *args)
     const int saved = stored.saved;
     if (place == CLI_LSP_FILES)
     {
-        mmgr_line_put(args->err_msg, cli_message("lsp-files.no-more-files-can"));
+        mmgr_line_put(args->err_msg, command_line_message("lsp-files.no-more-files-can"));
         return 0;
     }
     if (!saved)
     {
         return 0;
     }
-    const CliLspPart parts[7] = {
-        CLI_LSP_RAW("{\"textDocument\":{\"uri\":\""),
-        {uri, cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = CLI_POOL_BYTES}), 1, NULL, 0ULL},
-        CLI_LSP_RAW("\",\"languageId\":\""),
-        {args->language_id, cellul.len(&(CatenaFinitaCfg){.src = args->language_id, .cap = CLI_POOL_BYTES}), 1, NULL,
+    const LspPart parts[7] = {
+        LSP_RAW("{\"textDocument\":{\"uri\":\""),
+        {uri, cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), 1, NULL, 0ULL},
+        LSP_RAW("\",\"languageId\":\""),
+        {args->language_id, cellul.len(&(CatenaFinitaCfg){.src = args->language_id, .cap = POOL_BYTES}), 1, NULL,
          0ULL},
-        CLI_LSP_RAW("\",\"version\":1,\"text\":\""),
+        LSP_RAW("\",\"version\":1,\"text\":\""),
         {args->text, args->length, 1, args->cell, args->at},
-        CLI_LSP_RAW("\"}}")};
-    const CliLspPart head = CLI_LSP_RAW("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":");
-    const CliLspPart tail = CLI_LSP_RAW("}");
-    CliLspPart message[9];
+        LSP_RAW("\"}}")};
+    const LspPart head = LSP_RAW("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":");
+    const LspPart tail = LSP_RAW("}");
+    LspPart message[9];
     message[0] = head;
     memor.cpy(&(MemoriaCfg){.dst = message + 1, .src = parts, .bytes = sizeof(parts)});
     message[8] = tail;
-    return EMBED_CALL(cli_lsp_writer_lock.send_parts, CliLspWriterLockCfg, .writer = &args->lsp->input,
+    return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input,
                       .parts = message, .count = 9u, .err_msg = args->err_msg);
 }
 
-int cli_lsp_change(const CliLspErrMsgTextCfg *args)
+int lsp_change(const LspErrMsgTextCfg *args)
 {
     char uri[CLI_LSP_URI];
-    EMBED_CALL(cli_lsp_capacity_path.uri_get, CliLspCapacityPathCfg, .path = args->path, .uri_out = uri,
+    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
                .capacity = sizeof(uri));
     LspFilesStored stored = {args, uri, 1, CLI_LSP_FILES, 0, 0ULL};
     files_run(files_stored_job, &stored);
@@ -352,7 +352,7 @@ int cli_lsp_change(const CliLspErrMsgTextCfg *args)
     const int saved = stored.saved;
     if (place == CLI_LSP_FILES)
     {
-        mmgr_line_put(args->err_msg, cli_message("lsp-files.no-more-files-can"));
+        mmgr_line_put(args->err_msg, command_line_message("lsp-files.no-more-files-can"));
         return 0;
     }
     if (!saved)
@@ -362,44 +362,44 @@ int cli_lsp_change(const CliLspErrMsgTextCfg *args)
     char number[24];
     VerbaLinea number_line = {number, sizeof(number), 0ULL};
     mmgr_line_decimal(&number_line, version, 1u);
-    const CliLspPart message[7] = {
-        CLI_LSP_RAW(
+    const LspPart message[7] = {
+        LSP_RAW(
             "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{\"textDocument\":{\"uri\":\""),
-        {uri, cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = CLI_POOL_BYTES}), 1, NULL, 0ULL},
-        CLI_LSP_RAW("\",\"version\":"),
+        {uri, cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), 1, NULL, 0ULL},
+        LSP_RAW("\",\"version\":"),
         {number, number_line.at, 0, NULL, 0ULL},
-        CLI_LSP_RAW("},\"contentChanges\":[{\"text\":\""),
+        LSP_RAW("},\"contentChanges\":[{\"text\":\""),
         {args->text, args->length, 1, args->cell, args->at},
-        CLI_LSP_RAW("\"}]}}")};
-    return EMBED_CALL(cli_lsp_writer_lock.send_parts, CliLspWriterLockCfg, .writer = &args->lsp->input,
+        LSP_RAW("\"}]}}")};
+    return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input,
                       .parts = message, .count = 7u, .err_msg = args->err_msg);
 }
 
-static int cli_lsp_text_size_run(const CliLspSizePathCfg *args)
+static int cli_lsp_text_size_run(const LspSizePathCfg *args)
 {
     unsigned long long *size = args->size;
     char uri[CLI_LSP_URI];
-    EMBED_CALL(cli_lsp_capacity_path.uri_get, CliLspCapacityPathCfg, .path = args->path, .uri_out = uri,
+    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
                .capacity = sizeof(uri));
     const unsigned int place = EMBED_CALL(files_position, LspFilesCtx, .lsp = args->lsp, .uri = uri);
-    char saved_path[CLI_PATH_MAX_LEN];
+    char saved_path[PATH_MAX_LEN];
     if (place < CLI_LSP_FILES)
     {
         EMBED_CALL(files_saved_path, LspFilesCtx, .place = place, .path = saved_path);
     }
     *size = 0ULL;
     return (place < CLI_LSP_FILES) &&
-           EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = saved_path, .size_pointer = size);
+           EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = saved_path, .size_pointer = size);
 }
 
-// One call of cli_lsp_text_size as a job of the files: its arguments, and its result as the job ends
+// One call of lsp_text_size as a job of the files: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliLspSizePathCfg *args;
+    const LspSizePathCfg *args;
     int result;
 } CliFilesJobLspTextSize;
 
-// the job of cli_lsp_text_size, run by the thread that holds the claim of the files
+// the job of lsp_text_size, run by the thread that holds the claim of the files
 static void cli_lsp_text_size_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -407,42 +407,42 @@ static void cli_lsp_text_size_job(void *context)
     call->result = cli_lsp_text_size_run(call->args);
 }
 
-int cli_lsp_text_size(const CliLspSizePathCfg *args)
+int lsp_text_size(const LspSizePathCfg *args)
 {
     CliFilesJobLspTextSize call = {args, 0};
     files_run(cli_lsp_text_size_job, &call);
     return call.result;
 }
 
-static int cli_lsp_text_run(const CliLspPathOutCfg *args)
+static int cli_lsp_text_run(const LspPathOutCfg *args)
 {
     char uri[CLI_LSP_URI];
-    EMBED_CALL(cli_lsp_capacity_path.uri_get, CliLspCapacityPathCfg, .path = args->path, .uri_out = uri,
+    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
                .capacity = sizeof(uri));
     const unsigned int place = EMBED_CALL(files_position, LspFilesCtx, .lsp = args->lsp, .uri = uri);
     int read = 0;
     if (place < CLI_LSP_FILES)
     {
-        char saved_path[CLI_PATH_MAX_LEN];
+        char saved_path[PATH_MAX_LEN];
         EMBED_CALL(files_saved_path, LspFilesCtx, .place = place, .path = saved_path);
         unsigned long long size = 0ULL;
-        const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = saved_path,
-                                                      .size_pointer = &size, .owner = g_cli_lsp_files_owner);
+        const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = saved_path,
+                                                      .size_pointer = &size, .owner = g_lsp_files_owner);
         mmgr_line_put_n(args->out, (bytes != NULL) ? (const char *)bytes : "", size);
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_lsp_files_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_lsp_files_owner);
         read = 1;
     }
     return read;
 }
 
-// One call of cli_lsp_text as a job of the files: its arguments, and its result as the job ends
+// One call of lsp_text as a job of the files: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliLspPathOutCfg *args;
+    const LspPathOutCfg *args;
     int result;
 } CliFilesJobLspText;
 
-// the job of cli_lsp_text, run by the thread that holds the claim of the files
+// the job of lsp_text, run by the thread that holds the claim of the files
 static void cli_lsp_text_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -450,17 +450,17 @@ static void cli_lsp_text_job(void *context)
     call->result = cli_lsp_text_run(call->args);
 }
 
-int cli_lsp_text(const CliLspPathOutCfg *args)
+int lsp_text(const LspPathOutCfg *args)
 {
     CliFilesJobLspText call = {args, 0};
     files_run(cli_lsp_text_job, &call);
     return call.result;
 }
 
-int cli_lsp_read_again(const CliLspErrMsgTextCfg *args)
+int lsp_read_again(const LspErrMsgTextCfg *args)
 {
     char uri[CLI_LSP_URI];
-    EMBED_CALL(cli_lsp_capacity_path.uri_get, CliLspCapacityPathCfg, .path = args->path, .uri_out = uri,
+    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
                .capacity = sizeof(uri));
     LspFilesRead read = {args->lsp, uri, CLI_LSP_FILES, 0, NULL, 0ULL};
     files_run(files_read_job, &read);
@@ -471,32 +471,32 @@ int cli_lsp_read_again(const CliLspErrMsgTextCfg *args)
     const unsigned char *const bytes = read.bytes;
     const unsigned long long size = read.size;
     const int changed =
-        EMBED_CALL(cli_lsp_err_msg_text.change, CliLspErrMsgTextCfg, .lsp = args->lsp, .path = args->path,
+        EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = args->lsp, .path = args->path,
                    .text = (bytes != NULL) ? (const char *)bytes : "", .length = size, .err_msg = args->err_msg);
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_lsp_files_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_lsp_files_owner);
     return changed;
 }
 
-int cli_lsp_close(const CliLspErrMsgTextCfg *args)
+int lsp_close(const LspErrMsgTextCfg *args)
 {
     char uri[CLI_LSP_URI];
-    EMBED_CALL(cli_lsp_capacity_path.uri_get, CliLspCapacityPathCfg, .path = args->path, .uri_out = uri,
+    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
                .capacity = sizeof(uri));
     LspFilesRead closed = {args->lsp, uri, CLI_LSP_FILES, 0, NULL, 0ULL};
     files_run(files_closed_job, &closed);
-    const CliLspPart message[3] = {
-        CLI_LSP_RAW(
+    const LspPart message[3] = {
+        LSP_RAW(
             "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{\"textDocument\":{\"uri\":\""),
-        {uri, cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = CLI_POOL_BYTES}), 1},
-        CLI_LSP_RAW("\"}}}")};
-    return EMBED_CALL(cli_lsp_writer_lock.send_parts, CliLspWriterLockCfg, .writer = &args->lsp->input,
+        {uri, cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), 1},
+        LSP_RAW("\"}}}")};
+    return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input,
                       .parts = message, .count = 3u, .err_msg = args->err_msg);
 }
 
-static unsigned long long cli_lsp_version_run(const CliLspPathOutCfg *args)
+static unsigned long long cli_lsp_version_run(const LspPathOutCfg *args)
 {
     char uri[CLI_LSP_URI];
-    EMBED_CALL(cli_lsp_capacity_path.uri_get, CliLspCapacityPathCfg, .path = args->path, .uri_out = uri,
+    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
                .capacity = sizeof(uri));
     const unsigned int place = EMBED_CALL(files_position, LspFilesCtx, .lsp = args->lsp, .uri = uri);
     CliLspFile file = {0};
@@ -508,14 +508,14 @@ static unsigned long long cli_lsp_version_run(const CliLspPathOutCfg *args)
     return file.version;
 }
 
-// One call of cli_lsp_version as a job of the files: its arguments, and its result as the job ends
+// One call of lsp_version as a job of the files: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliLspPathOutCfg *args;
+    const LspPathOutCfg *args;
     unsigned long long result;
 } CliFilesJobLspVersion;
 
-// the job of cli_lsp_version, run by the thread that holds the claim of the files
+// the job of lsp_version, run by the thread that holds the claim of the files
 static void cli_lsp_version_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -523,30 +523,30 @@ static void cli_lsp_version_job(void *context)
     call->result = cli_lsp_version_run(call->args);
 }
 
-unsigned long long cli_lsp_version(const CliLspPathOutCfg *args)
+unsigned long long lsp_version(const LspPathOutCfg *args)
 {
     CliFilesJobLspVersion call = {args, 0};
     files_run(cli_lsp_version_job, &call);
     return call.result;
 }
 
-static int cli_lsp_has_run(const CliLspPathOutCfg *args)
+static int cli_lsp_has_run(const LspPathOutCfg *args)
 {
     char uri[CLI_LSP_URI];
-    EMBED_CALL(cli_lsp_capacity_path.uri_get, CliLspCapacityPathCfg, .path = args->path, .uri_out = uri,
+    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->path, .uri_out = uri,
                .capacity = sizeof(uri));
     const int has = (EMBED_CALL(files_position, LspFilesCtx, .lsp = args->lsp, .uri = uri) < CLI_LSP_FILES);
     return has;
 }
 
-// One call of cli_lsp_has as a job of the files: its arguments, and its result as the job ends
+// One call of lsp_has as a job of the files: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliLspPathOutCfg *args;
+    const LspPathOutCfg *args;
     int result;
 } CliFilesJobLspHas;
 
-// the job of cli_lsp_has, run by the thread that holds the claim of the files
+// the job of lsp_has, run by the thread that holds the claim of the files
 static void cli_lsp_has_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -554,14 +554,14 @@ static void cli_lsp_has_job(void *context)
     call->result = cli_lsp_has_run(call->args);
 }
 
-int cli_lsp_has(const CliLspPathOutCfg *args)
+int lsp_has(const LspPathOutCfg *args)
 {
     CliFilesJobLspHas call = {args, 0};
     files_run(cli_lsp_has_job, &call);
     return call.result;
 }
 
-static char *cli_lsp_open_uris_alloc_run(const CliLspSizeCfg *args)
+static char *cli_lsp_open_uris_alloc_run(const LspSizeCfg *args)
 {
     unsigned long long *size = args->size;
     // each file the server has open holds a URI of at max CLI_LSP_URI bytes
@@ -591,14 +591,14 @@ static char *cli_lsp_open_uris_alloc_run(const CliLspSizeCfg *args)
     return uris;
 }
 
-// One call of cli_lsp_open_uris_alloc as a job of the files: its arguments, and its result as the job ends
+// One call of lsp_open_uris_alloc as a job of the files: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliLspSizeCfg *args;
+    const LspSizeCfg *args;
     char *result;
 } CliFilesJobLspOpenUrisAlloc;
 
-// the job of cli_lsp_open_uris_alloc, run by the thread that holds the claim of the files
+// the job of lsp_open_uris_alloc, run by the thread that holds the claim of the files
 static void cli_lsp_open_uris_alloc_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -606,7 +606,7 @@ static void cli_lsp_open_uris_alloc_job(void *context)
     call->result = cli_lsp_open_uris_alloc_run(call->args);
 }
 
-char *cli_lsp_open_uris_alloc(const CliLspSizeCfg *args)
+char *lsp_open_uris_alloc(const LspSizeCfg *args)
 {
     CliFilesJobLspOpenUrisAlloc call = {args, NULL};
     files_run(cli_lsp_open_uris_alloc_job, &call);
@@ -617,7 +617,7 @@ char *cli_lsp_open_uris_alloc(const CliLspSizeCfg *args)
 // bytes, and their count
 typedef struct
 {
-    const CliLspContextCfg *each;
+    const LspContextCfg *each;
     unsigned int *positions;
     char *uris;
     unsigned int count;
@@ -628,7 +628,7 @@ static void files_gathered_job(void *context)
 {
     // Explicit cast reads the context as the copy
     LspFilesGathered *const gathered = (LspFilesGathered *)context;
-    const CliLspContextCfg *const args = gathered->each;
+    const LspContextCfg *const args = gathered->each;
     unsigned int count = 0u;
     unsigned long long bytes = 0ULL;
     for (unsigned int at = 0u; at < s_files_capacity; at += 1u)
@@ -643,8 +643,8 @@ static void files_gathered_job(void *context)
         }
     }
     unsigned int *const positions = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)count + 1ULL) * sizeof(unsigned int), g_cli_lsp_files_owner);
-    char *const uris = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_cli_lsp_files_owner);
+        ((unsigned long long)count + 1ULL) * sizeof(unsigned int), g_lsp_files_owner);
+    char *const uris = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_lsp_files_owner);
     count = ((positions != NULL) && (uris != NULL)) ? count : 0u;
     unsigned int copied = 0u;
     unsigned long long used = 0ULL;
@@ -671,7 +671,7 @@ static void files_gathered_job(void *context)
     gathered->count = count;
 }
 
-void cli_lsp_open_each(const CliLspContextCfg *args)
+void lsp_open_each(const LspContextCfg *args)
 {
     // a job copies the server's files as they are into cells of their count and their URIs' bytes. The call passes each
     // on after the job, so that `each` may open it in another server
@@ -686,8 +686,8 @@ void cli_lsp_open_each(const CliLspContextCfg *args)
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = CLI_LSP_URI});
         const char *const this_uri = uri;
         uri += length + 1ULL;
-        char path[CLI_PATH_MAX_LEN];
-        if (!EMBED_CALL(cli_lsp_length_uri.path_get, CliLspLengthUriCfg, .uri = this_uri, .length = length,
+        char path[PATH_MAX_LEN];
+        if (!EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = this_uri, .length = length,
                         .path_out = path))
         {
             continue;
@@ -696,13 +696,13 @@ void cli_lsp_open_each(const CliLspContextCfg *args)
         files_run(files_read_job, &read);
         const unsigned char *const inner_bytes = read.bytes;
         const unsigned long long size = read.size;
-        EMBED_CALL(args->each, CliEachPathTextLengthCfg, .context = args->context, .path = path,
+        EMBED_CALL(args->each, EachPathTextLengthCfg, .context = args->context, .path = path,
                    .text = (inner_bytes != NULL) ? (const char *)inner_bytes : "",
                    .length = (inner_bytes != NULL) ? size : 0ULL);
-        g_platform_guard->buf_release((void *)(embed_word)inner_bytes, g_cli_lsp_files_owner);
+        g_platform_guard->buf_release((void *)(embed_word)inner_bytes, g_lsp_files_owner);
     }
-    g_platform_guard->buf_release(uris, g_cli_lsp_files_owner);
-    g_platform_guard->buf_release(positions, g_cli_lsp_files_owner);
+    g_platform_guard->buf_release(uris, g_lsp_files_owner);
+    g_platform_guard->buf_release(positions, g_lsp_files_owner);
 }
 
 static void cli_lsp_files_let_go_run(const CliLspTypeCtx *args)

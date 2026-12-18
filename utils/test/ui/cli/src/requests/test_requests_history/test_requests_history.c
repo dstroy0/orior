@@ -23,13 +23,13 @@ static char s_out[16u << 20u];
 
 static char s_big[CLI_REQUESTS_HISTORY_BODY_MAX + 10u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static int s_home_set;
 
 static int s_parsed_live;
 
-static const CliJson *s_json;
+static const Json *s_json;
 
 // the answers stored for the request at `line` of the history's file, read into the shared tree: the array of them
 static unsigned int answers_read(unsigned long long line)
@@ -41,9 +41,9 @@ static unsigned int answers_read(unsigned long long line)
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_requests_text_table.answers, CliRequestsTextCfg, .root = s_root, .path = "calls.http",
                      .text = s_calls, .size = sizeof(s_calls) - 1u, .line = line, .out = &out, .err_msg = &err_msg);
-    unsigned int read = CLI_JSON_NONE;
+    unsigned int read = JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &read);
-    return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json, .object = read,
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json, .object = read,
                       .name = "answers");
 }
 
@@ -91,7 +91,7 @@ static void answers_stored(void)
 
 void setUp(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_begun();
     if (!s_home_set)
     {
@@ -106,8 +106,8 @@ void tearDown(void)
     if (s_parsed_live)
     {
         s_parsed_live = 0;
-        g_platform_guard->buf_release(s_parsed.requests, g_cli_requests_owner);
-        g_platform_guard->buf_release(s_parsed.text, g_cli_requests_owner);
+        g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
+        g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
         s_parsed.requests = NULL;
         s_parsed.requests_capacity = 0u;
         s_parsed.text = NULL;
@@ -123,7 +123,7 @@ void test_a_request_stores_its_last_answers_the_last_first(void)
 {
     answers_stored();
     const unsigned int make = answers_read(1ULL);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json,
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
                                 .node = make, .type = CFG_JSON_ARRAY));
     TEST_ASSERT_EQUAL_UINT(CLI_REQUESTS_HISTORY_MAX, s_json->node[make].count);
     for (unsigned int at = 0u; at < CLI_REQUESTS_HISTORY_MAX; at += 1u)
@@ -131,12 +131,12 @@ void test_a_request_stores_its_last_answers_the_last_first(void)
         char required[16];
         VerbaLinea line = {required, sizeof(required), 0ULL};
         const unsigned int when =
-            EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
-                       .object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                       .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = s_json, .array = make, .index = at),
                        .name = "at");
         mmgr_line_decimal(&line, CLI_REQUESTS_HISTORY_MAX + 1u - at, 1u);
-        TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, when);
+        TEST_ASSERT_NOT_EQUAL(JSON_NONE, when);
         CLI_TEST_ASSERT_TEXT(required, s_json->text + s_json->node[when].text, s_json->node[when].length);
     }
 }
@@ -161,12 +161,12 @@ void test_a_large_answers_body_is_stored_cut(void)
     memor.set(&(MemoriaCfg){.dst = s_big, .val = 'y', .bytes = sizeof(s_big)});
     TEST_ASSERT_TRUE(answer_stored("big", 0ULL, s_big, sizeof(s_big)));
     const unsigned int answers = answers_read(10ULL);
-    const unsigned int big = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+    const unsigned int big = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                         .json_read = s_json, .array = answers, .index = 0u);
-    const unsigned int body = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
+    const unsigned int body = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                          .object = big, .name = "body");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json,
-                                .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
+                                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                    .json_read = s_json, .object = big, .name = "cut"),
                                 .type = CFG_JSON_TRUE));
     TEST_ASSERT_EQUAL_UINT64(CLI_REQUESTS_HISTORY_BODY_MAX, s_json->node[body].length);

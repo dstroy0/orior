@@ -96,7 +96,7 @@ EMBED_INLINE void blur_box(const BoxCtx *args)
 }
 
 // The widths of the three boxes for `sigma`, each odd: 1 where the sigma is 0 or below. The result is 1, or 0 where a
-// box passes GUI_COMPOSITOR_BOX_WIDEST
+// box passes COMPOSITOR_BOX_WIDEST
 static int blur_boxes(BlurBoxes *boxes, float sigma)
 {
     boxes->width[0] = 1u;
@@ -108,7 +108,7 @@ static int blur_boxes(BlurBoxes *boxes, float sigma)
     }
     const double variance = 12.0 * (double)sigma * (double)sigma;
     const double ideal = arith_root((variance / 3.0) + 1.0);
-    if (ideal > (double)GUI_COMPOSITOR_BOX_WIDEST)
+    if (ideal > (double)COMPOSITOR_BOX_WIDEST)
     {
         return 0;
     }
@@ -123,22 +123,22 @@ static int blur_boxes(BlurBoxes *boxes, float sigma)
     {
         boxes->width[at] = (at < narrow) ? lower : (lower + 2u);
     }
-    return boxes->width[2] <= GUI_COMPOSITOR_BOX_WIDEST;
+    return boxes->width[2] <= COMPOSITOR_BOX_WIDEST;
 }
 
-embed_u64 gui_compositor_blur_bytes(const GuiCompositorBlurCfg *args)
+embed_u64 compositor_blur_bytes(const CompositorBlurCfg *args)
 {
     const embed_u64 longest = (args->width > args->height) ? args->width : args->height;
     return (((embed_u64)args->width * args->height) + (2ULL * longest)) * sizeof(embed_u32);
 }
 
 // The blur of the field, in the vector form where `vector` is 1
-static int blur_run(const GuiCompositorBlurCfg *args, int vector)
+static int blur_run(const CompositorBlurCfg *args, int vector)
 {
     // the boxes across, and the boxes down
     BlurBoxes ways[2];
     if ((args->width == 0u) || (args->height == 0u) || (args->stride < args->width) || (args->work == NULL) ||
-        (args->work_bytes < gui_compositor_blur_bytes(args)) || !blur_boxes(&ways[0], args->sigma) ||
+        (args->work_bytes < compositor_blur_bytes(args)) || !blur_boxes(&ways[0], args->sigma) ||
         !blur_boxes(&ways[1], (args->apart == 1u) ? args->sigma_down : args->sigma))
     {
         return 0;
@@ -191,20 +191,20 @@ static int blur_run(const GuiCompositorBlurCfg *args, int vector)
     return 1;
 }
 
-int gui_compositor_blur(const GuiCompositorBlurCfg *args)
+int compositor_blur(const CompositorBlurCfg *args)
 {
     return blur_run(args, 1);
 }
 
-int gui_compositor_blur_scalar(const GuiCompositorBlurCfg *args)
+int compositor_blur_scalar(const CompositorBlurCfg *args)
 {
     return blur_run(args, 0);
 }
 
-int gui_compositor_shadow(const GuiCompositorShadowCfg *args)
+int compositor_shadow(const CompositorShadowCfg *args)
 {
     BlurBoxes boxes;
-    const GuiCompositorBlurCfg blur = {.pixels = args->target,
+    const CompositorBlurCfg blur = {.pixels = args->target,
                                        .width = args->width,
                                        .height = args->height,
                                        .stride = args->stride,
@@ -212,7 +212,7 @@ int gui_compositor_shadow(const GuiCompositorShadowCfg *args)
                                        .work_bytes = args->work_bytes,
                                        .sigma = args->sigma};
     if ((args->width == 0u) || (args->height == 0u) || (args->stride < args->width) || (args->work == NULL) ||
-        (args->work_bytes < gui_compositor_blur_bytes(&blur)) || !blur_boxes(&boxes, args->sigma))
+        (args->work_bytes < compositor_blur_bytes(&blur)) || !blur_boxes(&boxes, args->sigma))
     {
         return 0;
     }
@@ -230,5 +230,5 @@ int gui_compositor_shadow(const GuiCompositorShadowCfg *args)
             args->target[at] = made;
         }
     }
-    return gui_compositor_blur(&blur);
+    return compositor_blur(&blur);
 }

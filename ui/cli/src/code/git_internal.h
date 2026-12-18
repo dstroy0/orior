@@ -72,7 +72,7 @@ int cli_git_seconds(const CliGitLengthTextCtx *args);
 // whether `id` is a commit's id as written: not empty and only hex digits
 int cli_git_is_id(const CliGitCtx *args);
 // the folder that git runs from for a question about a file, in `folder`, and the path of the file from there, with
-// `./` before it, in `displayed`. Each has room for CLI_PATH_MAX_LEN. The folder of the file, or the nearest folder
+// `./` before it, in `displayed`. Each has room for PATH_MAX_LEN. The folder of the file, or the nearest folder
 // above it that still exists where the own folder of the file no longer exists. 1, or 0 with why where the file is
 // outside the tree
 int cli_git_adjacent(const CliGitRootErrMsgCtx *args);

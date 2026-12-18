@@ -68,7 +68,7 @@ static unsigned int read_of(const char *text, Reddo2dGame *game, double *cell, u
     }
     EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = cell, .game = game);
     return EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length_of(text), .game = game,
-                      .owner = g_cli_view_owner, .line_out = &line);
+                      .owner = g_view_owner, .line_out = &line);
 }
 
 // the first row of the world whose object is `object`, REDDO2D_NONE where none
@@ -121,7 +121,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     bodies_checked();
     return cli_on_check();
 }

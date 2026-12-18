@@ -32,7 +32,7 @@ static char s_events[16][4096];
 
 static unsigned int s_event_count;
 
-static CliServersSink s_sink;
+static ServersSink s_sink;
 
 static char s_passed_on[256];
 
@@ -45,7 +45,7 @@ static unsigned long long s_check_done;
 static unsigned long long s_check_total;
 
 // an event received recorded as `event json`
-static void event_recorded(const CliEachEventJsonSizeCfg *args)
+static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
@@ -59,7 +59,7 @@ static void event_recorded(const CliEachEventJsonSizeCfg *args)
 }
 
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
-static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
+static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
     VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
@@ -69,7 +69,7 @@ static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
 }
 
 // the progress of the tree's check, at its last move
-static void check_counted(const CliServerCheckCfg *args)
+static void check_counted(const ServerCheckCfg *args)
 {
     s_check_moves += 1u;
     s_check_done = args->done;
@@ -79,7 +79,7 @@ static void check_counted(const CliServerCheckCfg *args)
 static void servers_set_up(void)
 {
     cli_unity_begun();
-    s_sink = (CliServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
+    s_sink = (ServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
     s_event_count = 0u;
     s_check_moves = 0u;
 }
@@ -92,10 +92,10 @@ void test_edits_are_written_by_utf16_columns_the_line_ends_preserved(void)
 {
     static const char s_text[] = "a\xF0\x9F\x98\x80"
                                  "b x\r\nsecond x\r\n";
-    const CliTextEdit edits[3] = {
+    const TextEdit edits[3] = {
         {{0u, 3u}, {0u, 4u}, "B", 1ULL}, {{1u, 7u}, {1u, 8u}, "yy", 2ULL}, {{0u, 5u}, {0u, 9u}, "!", 1ULL}};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_edits_out.text_apply, CliEditsOutCfg, .text = s_text, .size = sizeof(s_text) - 1u,
+    TEST_ASSERT_TRUE(EMBED_CALL(edits_out.text_apply, EditsOutCfg, .text = s_text, .size = sizeof(s_text) - 1u,
                                 .edits = edits, .count = 3u, .out = &out));
     CLI_TEST_ASSERT_TEXT("a\xF0\x9F\x98\x80"
                          "B !\r\nsecond yy\r\n",
@@ -112,7 +112,7 @@ static const char s_script[] = "if (ready) {\n  start(); // go\n  log(\"started\
 
 static const char s_total[] = "total = a + b * c\nname = \"a + b\"\n";
 
-static CliTextEdit s_edits[64];
+static TextEdit s_edits[64];
 
 static char s_with[1u << 14u];
 
@@ -132,7 +132,7 @@ static void match_recorded(const CliShapeEachCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = s_with + s_used,
                             .src = args->found->has_with ? args->found->with : "",
                             .bytes = args->found->has_with ? args->found->with_size : 0ULL});
-    s_edits[s_count] = (CliTextEdit){args->found->from, args->found->to, s_with + s_used,
+    s_edits[s_count] = (TextEdit){args->found->from, args->found->to, s_with + s_used,
                                      args->found->has_with ? args->found->with_size : 0ULL};
     // the recorded texts stay below the buffer's size, which an unsigned int represents
     s_used += (unsigned int)s_edits[s_count].size;
@@ -156,7 +156,7 @@ static void assert_replaced(const char *required, const char *language, const ch
 {
     (void)matches_of(language, src, pattern, template_text);
     VerbaLinea after = {s_after, sizeof(s_after), 0ULL};
-    (void)EMBED_CALL(cli_edits_out.text_apply, CliEditsOutCfg, .text = src, .size = CLI_UNITY_LENGTH(src),
+    (void)EMBED_CALL(edits_out.text_apply, EditsOutCfg, .text = src, .size = CLI_UNITY_LENGTH(src),
                      .edits = s_edits, .count = s_count, .out = &after);
     CLI_TEST_ASSERT_TEXT(required, s_after, after.at);
 }
@@ -206,38 +206,38 @@ static const char s_text[] = "alpha\nbeta\ngamma\n";
 static void view_edits_set_up(void)
 {
     cli_unity_begun();
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
                                 .size = sizeof(s_text) - 1u, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = "check/edits.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/edits.txt"));
 }
 
 static void view_edits_tear_down(void)
 {
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
 }
 
 void test_a_place_and_an_edit_are_written_as_json_and_a_column_finds_its_byte(void)
 {
     char buffer[96];
     VerbaLinea out = mmgr_line_over(buffer, sizeof(buffer));
-    EMBED_CALL(cli_edits_position.text_position_write, CliEditsPositionCfg, .place = (CliTextPosition){3u, 7u},
+    EMBED_CALL(edits_position.text_position_write, EditsPositionCfg, .place = (TextPosition){3u, 7u},
                .out = &out);
     CLI_TEST_ASSERT_TEXT("{\"line\":3,\"col\":7}", buffer, out.at);
     out = mmgr_line_over(buffer, sizeof(buffer));
-    const CliTextEdit edit = {{1u, 2u}, {1u, 4u}, "a\"b", 3ULL};
-    EMBED_CALL(cli_edits.text_edit_write, CliEditsCfg, .edit = &edit, .out = &out);
+    const TextEdit edit = {{1u, 2u}, {1u, 4u}, "a\"b", 3ULL};
+    EMBED_CALL(text_edits.text_edit_write, EditsCfg, .edit = &edit, .out = &out);
     CLI_TEST_ASSERT_TEXT("{\"from\":{\"line\":1,\"col\":2},\"to\":{\"line\":1,\"col\":4},\"text\":\"a\\\"b\"}", buffer,
                          out.at);
     // "a", a two byte character, a four byte character of two units, "b": column 2 is byte 3, column 4 is byte 7
     const char line[] = "a\xc3\xa9\xf0\x9f\x98\x80"
                         "b";
-    TEST_ASSERT_EQUAL_UINT64(3ULL, EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = line,
+    TEST_ASSERT_EQUAL_UINT64(3ULL, EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = line,
                                               .size = sizeof(line) - 1u, .col = 2u));
-    TEST_ASSERT_EQUAL_UINT64(7ULL, EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = line,
+    TEST_ASSERT_EQUAL_UINT64(7ULL, EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = line,
                                               .size = sizeof(line) - 1u, .col = 4u));
-    TEST_ASSERT_EQUAL_UINT64(8ULL, EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = line,
+    TEST_ASSERT_EQUAL_UINT64(8ULL, EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = line,
                                               .size = sizeof(line) - 1u, .col = 40u));
 }
 
@@ -260,7 +260,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

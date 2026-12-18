@@ -70,7 +70,7 @@ static int skeleton_read(void)
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_text, .length = length,
-                      .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ;
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
 }
 
 // each row of `rows` against the rows that the tree must give, each depth at most `deepest`
@@ -117,7 +117,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     tree_checked();
     return cli_on_check();
 }

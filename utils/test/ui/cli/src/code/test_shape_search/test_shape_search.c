@@ -20,7 +20,7 @@ static const char s_script[] = "if (ready) {\n  start(); // go\n  log(\"started\
 
 static const char s_total[] = "total = a + b * c\nname = \"a + b\"\n";
 
-static CliTextEdit s_edits[64];
+static TextEdit s_edits[64];
 
 static char s_with[1u << 14u];
 
@@ -38,7 +38,7 @@ static void match_recorded(const CliShapeEachCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = s_with + s_used,
                             .src = args->found->has_with ? args->found->with : "",
                             .bytes = args->found->has_with ? args->found->with_size : 0ULL});
-    s_edits[s_count] = (CliTextEdit){args->found->from, args->found->to, s_with + s_used,
+    s_edits[s_count] = (TextEdit){args->found->from, args->found->to, s_with + s_used,
                                      args->found->has_with ? args->found->with_size : 0ULL};
     // the recorded texts stay below the buffer's size, which an unsigned int represents
     s_used += (unsigned int)s_edits[s_count].size;
@@ -92,7 +92,7 @@ void test_a_string_is_one_token(void)
 void test_a_search_sizes_its_memory_to_its_text_and_releases_it(void)
 {
     (void)matches_of("python", s_total, "a + b", NULL);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_shape_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_shape_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(1ULL << 16u, mmgr_owner_high_water(g_cli_shape_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_shape_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_shape_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(1ULL << 16u, mmgr_owner_high_water(g_shape_owner));
 }

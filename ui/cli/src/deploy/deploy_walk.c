@@ -47,7 +47,7 @@ typedef struct
 EMBED_INLINE const char *walk_path(const DeployWalkCtx *args)
 {
     CliDeployPool *pool = args->pool;
-    char path[CLI_PATH_MAX_LEN + 2u];
+    char path[PATH_MAX_LEN + 2u];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_put(&line, (args->folder[0] != '\0') ? "/" : "");
@@ -59,7 +59,7 @@ EMBED_INLINE const char *walk_path(const DeployWalkCtx *args)
 }
 
 // one entry of a folder read: a folder to read in turn or left out, a file sent or left out
-static void walk_entry(const CliEachNameIsFolderCfg *args)
+static void walk_entry(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     // Explicit cast reads the context as the folder that the walk reads and its run
@@ -68,7 +68,7 @@ static void walk_entry(const CliEachNameIsFolderCfg *args)
     const char *const folder = walking->folder;
     const char *const path = EMBED_CALL(walk_path, DeployWalkCtx, .run = run, .pool = &run->walk_pool, .folder = folder,
                                         .name = name, .after = "");
-    char probe[CLI_PATH_MAX_LEN + 4u];
+    char probe[PATH_MAX_LEN + 4u];
     VerbaLinea probe_line = {probe, sizeof(probe), 0ULL};
     mmgr_line_put(&probe_line, path);
     mmgr_line_put(&probe_line, "/x");
@@ -110,8 +110,8 @@ static void walk_entry(const CliEachNameIsFolderCfg *args)
                                                .pool = &run->walk_pool, .size = sizeof(*sent));
     if (sent != NULL)
     {
-        char in_tree[(2u * CLI_PATH_MAX_LEN) + 2u];
-        char full[(2u * CLI_PATH_MAX_LEN) + 2u];
+        char in_tree[(2u * PATH_MAX_LEN) + 2u];
+        char full[(2u * PATH_MAX_LEN) + 2u];
         VerbaLinea tree_line = {in_tree, sizeof(in_tree), 0ULL};
         VerbaLinea full_line = {full, sizeof(full), 0ULL};
         mmgr_line_put(&tree_line, run->walk_from);
@@ -124,7 +124,7 @@ static void walk_entry(const CliEachNameIsFolderCfg *args)
         mmgr_line_finish(&full_line);
         sent->sent.path =
             EMBED_CALL(cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .run = run, .pool = &run->pool,
-                       .text = path, .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}));
+                       .text = path, .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
         sent->sent.mode = EMBED_CALL(cli_deploy_in_tree_internal.mode, CliDeployInTreeCtx, .run = run,
                                      .in_tree = in_tree, .full = full);
         sent->sent.hash[0] = '\0';
@@ -136,8 +136,8 @@ static void walk_entry(const CliEachNameIsFolderCfg *args)
 
 void cli_deploy_full(const CliDeployOutIndexCtx *args)
 {
-    char top[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->run->root, .relative = args->run->deployment.from,
+    char top[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->run->root, .relative = args->run->deployment.from,
                .joined = top);
     mmgr_line_put(args->out, top);
     mmgr_line_ch(args->out, '/');
@@ -152,8 +152,8 @@ EMBED_INLINE void walk_from(const DeployWalkCtx *args)
     {
         embed_word length = 0u;
         length = (embed_word)EMBED_CALL(
-            cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = part, .at = length,
-            .size = length + cellul.len(&(CatenaFinitaCfg){.src = part + length, .cap = CLI_POOL_BYTES}), .set = "/\\");
+            text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = part, .at = length,
+            .size = length + cellul.len(&(CatenaFinitaCfg){.src = part + length, .cap = POOL_BYTES}), .set = "/\\");
         if ((length > 0u) && !((length == 1u) && (part[0] == '.')))
         {
             mmgr_line_put(&line, (line.at > 0u) ? "/" : "");
@@ -190,11 +190,11 @@ static int walk_out_order(const void *one, const void *other)
 int cli_deploy_gather(const CliDeployTextCtx *args)
 {
     CliDeployRun *const run = args->run;
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = run->root, .relative = run->deployment.from,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = run->root, .relative = run->deployment.from,
                .joined = args->run->walk_top);
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->run->walk_top))
     {
-        cli_message_put(&(CliMessageCfg){.id = "deploy-walk.names-which-not-folder",
+        command_line_message_put(&(MessageCfg){.id = "deploy-walk.names-which-not-folder",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name", "from"},
                                          .values = (const char *const[]){run->deployment.name, run->deployment.from},
@@ -212,7 +212,7 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
     for (unsigned int at = 0u; (args->run->walk_folder_patterns != NULL) && (at < run->patterns); at += 1u)
     {
         const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = run->pattern[at], .cap = CLI_POOL_BYTES});
+            cellul.len(&(CatenaFinitaCfg){.src = run->pattern[at], .cap = POOL_BYTES});
         if ((length > 0u) && (run->pattern[at][length - 1u] == '/'))
         {
             args->run->walk_folder_patterns[args->run->walk_folder_pattern_count] = run->pattern[at];
@@ -240,14 +240,14 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
     {
         const char *const folder = args->run->walk_folders->path;
         args->run->walk_folders = args->run->walk_folders->below;
-        char full[(2u * CLI_PATH_MAX_LEN) + 2u];
+        char full[(2u * PATH_MAX_LEN) + 2u];
         VerbaLinea line = {full, sizeof(full), 0ULL};
         mmgr_line_put(&line, args->run->walk_top);
         mmgr_line_put(&line, (folder[0] != '\0') ? "/" : "");
         mmgr_line_put(&line, folder);
         CliDeployWalking walking = {folder, run};
-        // A path of the walk holds CLI_PATH_MAX_LEN + 1 characters at max, since the last byte of its line holds its
-        // end. The folder sent holds CLI_PATH_MAX_LEN - 1. With the slash between, the full path always fits its line
+        // A path of the walk holds PATH_MAX_LEN + 1 characters at max, since the last byte of its line holds its
+        // end. The folder sent holds PATH_MAX_LEN - 1. With the slash between, the full path always fits its line
         if (mmgr_line_finish(&line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = full,
@@ -280,7 +280,7 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
     {
         run->sents = 0u;
         run->outs = 0u;
-        cli_message_put(&(CliMessageCfg){.id = "deploy-walk.sends-more-files-than",
+        command_line_message_put(&(MessageCfg){.id = "deploy-walk.sends-more-files-than",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){run->deployment.name},
@@ -293,23 +293,23 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
                .order = walk_out_order);
     for (unsigned int at = 0u; at < run->sents; at += 1u)
     {
-        char full[(2u * CLI_PATH_MAX_LEN) + 2u];
+        char full[(2u * PATH_MAX_LEN) + 2u];
         VerbaLinea line = {full, sizeof(full), 0ULL};
         EMBED_CALL(cli_deploy_out_index_internal.full, CliDeployOutIndexCtx, .work = args->work, .run = args->run,
                    .index = at, .out = &line);
         unsigned long long size = 0ULL;
-        // A path of the walk holds CLI_PATH_MAX_LEN + 1 characters at max, since the last byte of its line holds its
-        // end. The folder sent holds CLI_PATH_MAX_LEN - 1. With the slash between, the full path always fits its line
+        // A path of the walk holds PATH_MAX_LEN + 1 characters at max, since the last byte of its line holds its
+        // end. The folder sent holds PATH_MAX_LEN - 1. With the slash between, the full path always fits its line
         const unsigned char *const bytes = (mmgr_line_finish(&line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                                               ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
-                                                            .size_pointer = &size, .owner = g_cli_deploy_owner)
+                                               ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
+                                                            .size_pointer = &size, .owner = g_deploy_owner)
                                                : NULL;
         if (bytes != NULL)
         {
             VerbaLinea hash = {run->sent[at].hash, sizeof(run->sent[at].hash), 0ULL};
             EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = bytes, .size = size, .text = &hash);
             mmgr_line_finish(&hash);
-            g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
+            g_platform_guard->buf_release((void *)(embed_word)bytes, g_deploy_owner);
         }
     }
     return 1;

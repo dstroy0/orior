@@ -9,7 +9,7 @@
 // movable cell as a node opens or closes. It reads every record and text out of its cell by copy where it uses it. The
 // press on a row, the menus and the pane's commands are here too.
 #include "db_pane_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "db_internal.h"
@@ -25,7 +25,7 @@
 
 typedef struct
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     unsigned int at;
     const char *name;
@@ -55,15 +55,15 @@ static void cli_db_pane_schema_released_run(const CliDbPaneCtx *args)
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     if (pane->node != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(pane->node, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(pane->node, g_db_pane_owner);
     }
     if (pane->text != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(pane->text, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(pane->text, g_db_pane_owner);
     }
     if (pane->displayed != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(pane->displayed, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(pane->displayed, g_db_pane_owner);
     }
     pane->node = NULL;
     pane->nodes = 0u;
@@ -111,15 +111,15 @@ static void cli_db_pane_tree_retained_run(const CliDbPaneCtx *args)
                                                                  .bytes = sizeof(CliDbPaneTree)});
     if (retained->node != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(retained->node, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(retained->node, g_db_pane_owner);
     }
     if (retained->text != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(retained->text, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(retained->text, g_db_pane_owner);
     }
     if (retained->displayed != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(retained->displayed, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(retained->displayed, g_db_pane_owner);
     }
     retained->node = pane->node;
     retained->nodes = pane->nodes;
@@ -219,8 +219,8 @@ EMBED_INLINE unsigned long long member_length(const DbPaneTreeCtx *args)
 {
     unsigned long long length = 0ULL;
     const char *const text =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = args->name),
                    .length_pointer = &length);
     return (text != NULL) ? length : 0ULL;
@@ -247,7 +247,7 @@ EMBED_INLINE unsigned long long bytes_put(const DbPaneTreeCtx *args)
 EMBED_INLINE unsigned long long text_put(const CliDbPaneCtx *args)
 {
     return EMBED_CALL(bytes_put, DbPaneTreeCtx, .name = args->text,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}));
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
 }
 
 // the string member `name` of the object `node` put after the pane's texts: its place
@@ -255,8 +255,8 @@ EMBED_INLINE unsigned long long member_put(const DbPaneTreeCtx *args)
 {
     unsigned long long length = 0ULL;
     const char *const text =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = args->name),
                    .length_pointer = &length);
     return EMBED_CALL(bytes_put, DbPaneTreeCtx, .name = (text != NULL) ? text : "",
@@ -267,22 +267,22 @@ EMBED_INLINE unsigned long long member_put(const DbPaneTreeCtx *args)
 // new cell, or NULL where the cells cannot meet it, with the old left as it is
 EMBED_INLINE const CarcerMovableEntry *cell_grown(const DbPaneTreeCtx *args)
 {
-    const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(args->bytes, g_cli_db_pane_owner);
+    const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(args->bytes, g_db_pane_owner);
     if ((grown == NULL) || (args->at == 0u))
     {
         return grown;
     }
-    unsigned char *const copied = g_platform_guard->temporary_buf_alloc(args->at, g_cli_db_pane_owner);
+    unsigned char *const copied = g_platform_guard->temporary_buf_alloc(args->at, g_db_pane_owner);
     if (copied == NULL)
     {
-        (void)g_platform_guard->movable_buf_release(grown, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(grown, g_db_pane_owner);
         return NULL;
     }
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = (const CarcerMovableEntry *)args->name, .offset = 0ULL, .dst = copied, .bytes = args->at});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = grown, .offset = 0ULL, .src = copied, .bytes = args->at});
-    g_platform_guard->buf_release(copied, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(copied, g_db_pane_owner);
     return grown;
 }
 
@@ -304,17 +304,17 @@ EMBED_INLINE int store_grown(const DbPaneTreeCtx *args)
     {
         if (node != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(node, g_cli_db_pane_owner);
+            (void)g_platform_guard->movable_buf_release(node, g_db_pane_owner);
         }
         return 0;
     }
     if (pane->node != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(pane->node, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(pane->node, g_db_pane_owner);
     }
     if (pane->text != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(pane->text, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(pane->text, g_db_pane_owner);
     }
     pane->node = node;
     pane->text = text;
@@ -353,7 +353,7 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
         }
         path_count = above.path_count;
     }
-    char *const answer = g_platform_guard->temporary_buf_alloc(TREE_LEVEL, g_cli_db_pane_owner);
+    char *const answer = g_platform_guard->temporary_buf_alloc(TREE_LEVEL, g_db_pane_owner);
     if (answer == NULL)
     {
         return 0;
@@ -363,34 +363,34 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
     const int read = EMBED_CALL(cli_db_out_count.children, CliDbOutCountCfg, .open = open, .path_pointer = path,
                                 .count = path_count, .out = &out, .failure = &failure) &&
                      mmgr_line_ok(&out);
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = read
-                                  ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                                  ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                .json = &json, .text = answer, .size = out.at, .nodes_more = 0u,
-                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_db_pane_owner)
-                                  : CLI_JSON_NONE;
-    const unsigned int count = (root != CLI_JSON_NONE) ? json.node[root].count : 1u;
+                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
+                                  : JSON_NONE;
+    const unsigned int count = (root != JSON_NONE) ? json.node[root].count : 1u;
     // the bytes the level's texts take: each node's label, type, detail and path names with their ends, or the
     // failure's first line
     unsigned long long bytes = 0ULL;
-    for (unsigned int at = 0u; (root != CLI_JSON_NONE) && (at < count); at += 1u)
+    for (unsigned int at = 0u; (root != JSON_NONE) && (at < count); at += 1u)
     {
-        const unsigned int item = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                              .json_read = &json, .array = root, .index = at);
         bytes += EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "label") +
                  EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "type") +
                  EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail") + 3ULL;
-        const unsigned int path_names = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int path_names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                    .json_read = &json, .object = item, .name = "path");
-        for (unsigned int name = 0u; (path_names != CLI_JSON_NONE) && (name < json.node[path_names].count); name += 1u)
+        for (unsigned int name = 0u; (path_names != JSON_NONE) && (name < json.node[path_names].count); name += 1u)
         {
             unsigned long long length = 0ULL;
-            (void)EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                             .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            (void)EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                             .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                 .json_read = &json, .array = path_names, .index = name),
                              .length_pointer = &length);
             bytes += length + 1ULL;
@@ -398,7 +398,7 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
     }
     char first_line[CLI_DB_FIELD];
     VerbaLinea failed_line = {first_line, sizeof(first_line), 0ULL};
-    if (root == CLI_JSON_NONE)
+    if (root == JSON_NONE)
     {
         const char *const message = read ? why : failure.message;
         const unsigned long long whole =
@@ -418,7 +418,7 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
         node.parent = parent;
         node.depth = depth;
         node.first = CLI_DB_PANE_NONE;
-        if (root == CLI_JSON_NONE)
+        if (root == JSON_NONE)
         {
             node.label = EMBED_CALL(text_put, CliDbPaneCtx, .text = first_line);
             node.label_length = failed_line.at;
@@ -432,7 +432,7 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
                                                                           .bytes = sizeof(CliDbPaneNode)});
             continue;
         }
-        const unsigned int item = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                              .json_read = &json, .array = root, .index = at);
         node.label_length = EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "label");
         node.label = EMBED_CALL(member_put, DbPaneTreeCtx, .json = &json, .node = item, .name = "label");
@@ -440,22 +440,22 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
         node.type = EMBED_CALL(member_put, DbPaneTreeCtx, .json = &json, .node = item, .name = "type");
         node.detail_length = EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail");
         node.detail = EMBED_CALL(member_put, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail");
-        node.leaf = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json,
-                               .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        node.leaf = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
+                               .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                   .json_read = &json, .object = item, .name = "leaf"),
                                .type = CFG_JSON_TRUE)
                         ? 1u
                         : 0u;
-        const unsigned int path_names = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int path_names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                    .json_read = &json, .object = item, .name = "path");
         for (unsigned int name = 0u;
-             (path_names != CLI_JSON_NONE) && (name < json.node[path_names].count) && (name < CLI_DB_PANE_PATH);
+             (path_names != JSON_NONE) && (name < json.node[path_names].count) && (name < CLI_DB_PANE_PATH);
              name += 1u)
         {
-            const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                 .json_read = &json, .array = path_names, .index = name);
             unsigned long long length = 0ULL;
-            const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+            const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                 .json_read = &json, .node = one, .length_pointer = &length);
             node.path[name] = EMBED_CALL(bytes_put, DbPaneTreeCtx, .name = (text != NULL) ? text : "",
                                          .bytes = (text != NULL) ? length : 0ULL);
@@ -466,8 +466,8 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
                                                                       .src = &node,
                                                                       .bytes = sizeof(CliDbPaneNode)});
     }
-    g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
-    g_platform_guard->buf_release(answer, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(json.node, g_db_pane_owner);
+    g_platform_guard->buf_release(answer, g_db_pane_owner);
     if (!stored)
     {
         return 0;
@@ -561,7 +561,7 @@ static void cli_db_pane_displayed_positioned_run(const CliDbPaneCtx *args)
         count = put;
         if ((walk == 0u) && (count != 0u))
         {
-            displayed = g_platform_guard->movable_buf_alloc(TREE_DISPLAYED_AT(count), g_cli_db_pane_owner);
+            displayed = g_platform_guard->movable_buf_alloc(TREE_DISPLAYED_AT(count), g_db_pane_owner);
             if (displayed == NULL)
             {
                 count = 0u;
@@ -575,7 +575,7 @@ static void cli_db_pane_displayed_positioned_run(const CliDbPaneCtx *args)
     }
     if (pane->displayed != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(pane->displayed, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(pane->displayed, g_db_pane_owner);
     }
     pane->displayed = displayed;
     pane->displayed_count = (displayed != NULL) ? count : 0u;
@@ -618,7 +618,7 @@ EMBED_INLINE void chosen_set(const DbPaneTreeCtx *args)
                                                                  .offset = CLI_DB_PANE_CONNECTION_AT(args->at),
                                                                  .dst = &connection,
                                                                  .bytes = sizeof(CliDbConnection)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = pane->chosen_name, .src = connection.name, .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = pane->chosen_name, .src = connection.name, .cap = NAME_MAX_LEN});
     EMBED_CALL(cli_db_pane_internal.note_set, CliDbPaneCtx, .text = NULL);
     const int restored = EMBED_CALL(cli_db_pane_internal.tree_restored, CliDbPaneCtx, .at = args->at);
     if (!restored)
@@ -744,9 +744,9 @@ static int cli_db_pane_menu_run(const CliDbPaneTreeCfg *args)
         }
         // the connections to choose among, each running db-choose with its name, which is in the list while the
         // menu is open
-        cli_menus_own_begin();
+        menus_own_begin();
         CliDbConnection connection;
-        for (unsigned int at = 0u; (at < pane->connections) && (at < CLI_MENU_OWN_ROWS); at += 1u)
+        for (unsigned int at = 0u; (at < pane->connections) && (at < MENU_OWN_ROWS); at += 1u)
         {
             // the menu copies the label and the name. The pane's label and this copy thus serve each row in turn
             (void)EMBED_CALL(cli_db_pane_internal.label_read, CliDbPaneCtx, .at = at);
@@ -754,8 +754,8 @@ static int cli_db_pane_menu_run(const CliDbPaneTreeCfg *args)
                                                                          .offset = CLI_DB_PANE_CONNECTION_AT(at),
                                                                          .dst = &connection,
                                                                          .bytes = sizeof(CliDbConnection)});
-            cli_menus_own_row(&(CliMenusCfg){
-                .item = &(CliItem){pane->label, "db-choose", "", connection.name, "", "", 0, 0, 0, 0, 0u}});
+            menus_own_row(&(MenusCfg){
+                .item = &(CommandLineItem){pane->label, "db-choose", "", connection.name, "", "", 0, 0, 0, 0, 0u}});
         }
         return 1;
     }
@@ -779,17 +779,17 @@ static int cli_db_pane_menu_run(const CliDbPaneTreeCfg *args)
     // the menu copies the row. The label in the bytes of this call thus serves it
     char label[CLI_DB_FIELD];
     EMBED_CALL(text_read, DbPaneTreeCtx, .bytes = node.label, .text_out = label, .capacity = sizeof(label));
-    cli_menus_own_begin();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.services.db-copy-name"), "db-copy-name", "",
-                                                        label, "", "", 0, 0, 0, 0, 0u}});
+    menus_own_begin();
+    menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.services.db-copy-name"),
+                                                         "db-copy-name", "", label, "", "", 0, 0, 0, 0, 0u}});
     if (EMBED_CALL(node_readable, DbPaneTreeCtx, .at = place))
     {
-        cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.services.db-first-rows"), "db-first-rows",
-                                                            "", "", "", "", 0, 0, 0, 0, 0u}});
+        menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.services.db-first-rows"),
+                                                             "db-first-rows", "", "", "", "", 0, 0, 0, 0, 0u}});
     }
-    cli_menus_own_line();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.services.db-read-again"), "db-read-again", "",
-                                                        "", "", "", 0, 0, 0, 0, 0u}});
+    menus_own_line();
+    menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.services.db-read-again"),
+                                                         "db-read-again", "", "", "", "", 0, 0, 0, 0, 0u}});
     return 1;
 }
 
@@ -830,7 +830,7 @@ EMBED_INLINE int first_rows_run(const DbPaneTreeCtx *args)
                                                                  .dst = &connection,
                                                                  .bytes = sizeof(CliDbConnection)});
     const unsigned int dialect = EMBED_CALL(cli_sql.dialect, CliSqlCfg, .name = connection.type);
-    char statement[3u * CLI_NAME_MAX_LEN];
+    char statement[3u * NAME_MAX_LEN];
     VerbaLinea line = {statement, sizeof(statement), 0ULL};
     (void)mmgr_line_put(&line, "SELECT * FROM ");
     EMBED_CALL(cli_db_out_name_internal.quoted_name, CliDbOutNameCtx, .out = &line, .name = schema, .dialect = dialect);
@@ -863,7 +863,7 @@ static int cli_db_pane_command_run(const CliDbPaneTreeCfg *args)
                                                                          .offset = CLI_DB_PANE_CONNECTION_AT(at),
                                                                          .dst = &connection,
                                                                          .bytes = sizeof(CliDbConnection)});
-            if (cellul.eq(&(CatenaFinitaCfg){.src = connection.name, .other = first_word, .cap = CLI_NAME_MAX_LEN}))
+            if (cellul.eq(&(CatenaFinitaCfg){.src = connection.name, .other = first_word, .cap = NAME_MAX_LEN}))
             {
                 EMBED_CALL(chosen_set, DbPaneTreeCtx, .at = at);
             }
@@ -874,8 +874,8 @@ static int cli_db_pane_command_run(const CliDbPaneTreeCfg *args)
     {
         if (first_word != NULL)
         {
-            (void)EMBED_CALL(cli_size_text_internal.clipboard_text_write, CliSizeTextCtx, .text = first_word,
-                             .size = cellul.len(&(CatenaFinitaCfg){.src = first_word, .cap = CLI_POOL_BYTES}));
+            (void)EMBED_CALL(size_text_internal.clipboard_text_write, SizeTextCtx, .text = first_word,
+                             .size = cellul.len(&(CatenaFinitaCfg){.src = first_word, .cap = POOL_BYTES}));
         }
         return 1;
     }

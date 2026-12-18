@@ -60,9 +60,9 @@ static const char *rule_values(const CliTestRule *rule, char *out)
 // the file `name` of the folder written with `text`, its folder made
 static void tree_file(const char *dir, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = name, .joined = path);
-    char *const slash = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path,
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = name, .joined = path);
+    char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = path,
                                    .length_value = CLI_UNITY_LENGTH(path), .byte = '/');
     if (slash != NULL)
     {
@@ -164,7 +164,7 @@ void test_a_glob_does_not_match_another_name(void)
 
 void test_a_name_matches_a_rules_values_and_the_trees_rules_come_from_its_files(void)
 {
-    char dir[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
     tree_written(dir);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg,
                                 .rules_read = &s_rules, .rule = &s_rules.functions, .name = "test_alpha",
@@ -184,7 +184,7 @@ void test_a_name_matches_a_rules_values_and_the_trees_rules_come_from_its_files(
 
 void test_a_test_is_written_as_the_window_reads_one_and_the_python_tests_come_file_by_file(void)
 {
-    char dir[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
     char text[256];
     VerbaLinea out = {text, sizeof(text), 0ULL};
     const CliTest test = {"tests/test_a.py::test_a", "tests/test_a.py", "", "test_a", 1u};

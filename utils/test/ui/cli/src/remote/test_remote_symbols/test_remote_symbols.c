@@ -86,19 +86,19 @@ static const char *host_tree_given(void)
     return "/far/tree";
 }
 
-static void wake_all_given(const CliWakeCtx *args)
+static void wake_all_given(const WakeCtx *args)
 {
     (void)args;
     s_woken += 1u;
 }
 
-static unsigned int wake_read_given(const CliWakeCtx *args)
+static unsigned int wake_read_given(const WakeCtx *args)
 {
     (void)args;
     return 0u;
 }
 
-static void wake_wait_seen_given(const CliWakeCtx *args)
+static void wake_wait_seen_given(const WakeCtx *args)
 {
     (void)args;
     if (s_on_wait != NULL)
@@ -107,27 +107,27 @@ static void wake_wait_seen_given(const CliWakeCtx *args)
     }
 }
 
-static int wake_wait_for_given(const CliWakeCtx *args)
+static int wake_wait_for_given(const WakeCtx *args)
 {
     (void)args;
     return 0;
 }
 
 // a wait with a time runs it out
-static int wake_wait_seen_for_given(const CliWakeCtx *args)
+static int wake_wait_seen_for_given(const WakeCtx *args)
 {
     s_now += args->milliseconds_u64;
     return 0;
 }
 
 // a far job run on this thread at once, as a thread of the servers runs it
-static int later_given(const CliServersRunCtx *args)
+static int later_given(const ServersRunCtx *args)
 {
-    args->run(&(CliServersJobCfg){.job = args->job, .size = args->size});
+    args->run(&(ServersJobCfg){.job = args->job, .size = args->size});
     return 1;
 }
 
-static void walk_given(const CliSymbolsRootCfg *args)
+static void walk_given(const SymbolsRootCfg *args)
 {
     (void)args;
     s_walks += 1u;
@@ -141,11 +141,11 @@ static void text_kept(char *out, const char *text, unsigned long long size)
     out[kept] = '\0';
 }
 
-static int declarations_given(const CliSymbolsQueryMaxCfg *args)
+static int declarations_given(const SymbolsQueryMaxCfg *args)
 {
     text_kept(s_far_query, args->query, CLI_UNITY_LENGTH(args->query));
     s_far_max = args->max;
-    args->each(&(CliEachFoundCfg){.context = args->context,
+    args->each(&(EachFoundCfg){.context = args->context,
                                   .name = "main",
                                   .name_length = 4ULL,
                                   .type = "function",
@@ -153,7 +153,7 @@ static int declarations_given(const CliSymbolsQueryMaxCfg *args)
                                   .text = "int main(void)",
                                   .text_length = 14ULL,
                                   .line = 0x01020304u});
-    args->each(&(CliEachFoundCfg){.context = args->context,
+    args->each(&(EachFoundCfg){.context = args->context,
                                   .name = "x",
                                   .name_length = 1ULL,
                                   .type = NULL,
@@ -164,14 +164,14 @@ static int declarations_given(const CliSymbolsQueryMaxCfg *args)
     return s_reading;
 }
 
-static int names_given(const CliSymbolsPathEachCfg *args)
+static int names_given(const SymbolsPathEachCfg *args)
 {
-    args->each(&(CliEachTextLengthCfg){.context = args->context, .text = "alpha", .length = 5ULL});
-    args->each(&(CliEachTextLengthCfg){.context = args->context, .text = "beta", .length = 4ULL});
+    args->each(&(EachTextLengthCfg){.context = args->context, .text = "alpha", .length = 5ULL});
+    args->each(&(EachTextLengthCfg){.context = args->context, .text = "beta", .length = 4ULL});
     return 1;
 }
 
-static int signature_given(const CliSymbolsPathTextSizeOutCfg *args)
+static int signature_given(const SymbolsPathTextSizeOutCfg *args)
 {
     text_kept(s_far_state, args->state, CLI_UNITY_LENGTH(args->state));
     text_kept(s_far_text, args->text, args->size);
@@ -202,7 +202,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
 static void *temporary_counted(size_t size, const CellOwner *owner)
 {
-    if ((owner == g_cli_remote_owner) && (s_grants != ~0u))
+    if ((owner == g_remote_owner) && (s_grants != ~0u))
     {
         if (s_grants == 0u)
         {
@@ -215,7 +215,7 @@ static void *temporary_counted(size_t size, const CellOwner *owner)
 
 static const CarcerMovableEntry *movable_counted(size_t size, const CellOwner *owner)
 {
-    return ((owner == g_cli_remote_owner) && s_movable_refused) ? NULL : pool_guard()->movable_buf_alloc(size, owner);
+    return ((owner == g_remote_owner) && s_movable_refused) ? NULL : pool_guard()->movable_buf_alloc(size, owner);
 }
 
 // the table of texts as the tree gives it, read before the test's takes its name
@@ -239,56 +239,56 @@ static size_t len_kept(const CatenaFinitaCfg *args)
     return cellul_given()->len(args);
 }
 
-static const CliWakeNs s_test_wake = {.wake_all = wake_all_given,
+static const WakeNs s_test_wake = {.wake_all = wake_all_given,
                                       .wake_read = wake_read_given,
                                       .wake_wait_seen = wake_wait_seen_given,
                                       .wake_wait_for = wake_wait_for_given,
                                       .wake_wait_seen_for = wake_wait_seen_for_given};
-static const CliServersRunNs s_test_run = {.later = later_given};
-static CliSymbolsRootNs s_test_root;
-static const CliSymbolsQueryMaxNs s_test_query = {.tree_declarations_each = declarations_given};
-static const CliSymbolsPathEachNs s_test_names = {.names_each = names_given};
-static const CliSymbolsPathTextSizeOutNs s_test_signature = {.signature_read = signature_given};
+static const ServersRunNs s_test_run = {.later = later_given};
+static SymbolsRootNs s_test_root;
+static const SymbolsQueryMaxNs s_test_query = {.tree_declarations_each = declarations_given};
+static const SymbolsPathEachNs s_test_names = {.names_each = names_given};
+static const SymbolsPathTextSizeOutNs s_test_signature = {.signature_read = signature_given};
 
 // the source compiled here, with the test's link, clock, wakes, servers, far tree and guard
 #define cli_remote_mode_sent mode_sent_given
 #define cli_remote_mode_state mode_state_given
-#define cli_clock_milliseconds clock_given
+#define clock_milliseconds clock_given
 #define cli_remote_far_queued far_queued_given
 #define cli_remote_host_tree host_tree_given
-#define cli_wake_internal s_test_wake
-#define cli_servers_run_internal s_test_run
-#define cli_symbols_root s_test_root
-#define cli_symbols_query_max s_test_query
-#define cli_symbols_path_each s_test_names
-#define cli_symbols_path_text_size_out s_test_signature
+#define wake_internal s_test_wake
+#define servers_run_internal s_test_run
+#define symbols_root s_test_root
+#define symbols_query_max s_test_query
+#define symbols_path_each s_test_names
+#define symbols_path_text_size_out s_test_signature
 #define g_platform_guard s_test_guard
 #define cellul s_test_cellul
 #include "ui/cli/src/remote/remote_symbols.c"
 #undef cellul
 #undef cli_remote_mode_sent
 #undef cli_remote_mode_state
-#undef cli_clock_milliseconds
+#undef clock_milliseconds
 #undef cli_remote_far_queued
 #undef cli_remote_host_tree
-#undef cli_wake_internal
-#undef cli_servers_run_internal
-#undef cli_symbols_root
-#undef cli_symbols_query_max
-#undef cli_symbols_path_each
-#undef cli_symbols_path_text_size_out
+#undef wake_internal
+#undef servers_run_internal
+#undef symbols_root
+#undef symbols_query_max
+#undef symbols_path_each
+#undef symbols_path_text_size_out
 #undef g_platform_guard
 
 // the declarations and names that the near end got, each a line of its own
 static char s_got_text[1024];
 static VerbaLinea s_got = {s_got_text, sizeof(s_got_text), 0ULL};
 // the store of a signature that the near end got
-static CliSignatureStore s_store;
+static SignatureStore s_store;
 // the ask that a case holds in SYMBOLS_ASK_FILLING as the mode's thread does, and its number
 static SymbolsAsk *s_held;
 static embed_u32 s_held_number;
 
-static void found_got(const CliEachFoundCfg *args)
+static void found_got(const EachFoundCfg *args)
 {
     mmgr_line_put_n(&s_got, args->name, args->name_length);
     mmgr_line_put(&s_got, " ");
@@ -303,7 +303,7 @@ static void found_got(const CliEachFoundCfg *args)
     (void)mmgr_line_finish(&s_got);
 }
 
-static void name_got(const CliEachTextLengthCfg *args)
+static void name_got(const EachTextLengthCfg *args)
 {
     mmgr_line_put_n(&s_got, args->text, args->length);
     mmgr_line_put(&s_got, "\n");
@@ -314,19 +314,19 @@ static void name_got(const CliEachTextLengthCfg *args)
 static int declarations_asked(const char *query)
 {
     return cli_remote_symbols_declarations(
-        &(CliSymbolsQueryMaxCfg){.query = query, .max = 10u, .each = found_got, .context = NULL});
+        &(SymbolsQueryMaxCfg){.query = query, .max = 10u, .each = found_got, .context = NULL});
 }
 
 // the names of the far tree's file `path`: 1 where an answer came
 static int names_asked(const char *path)
 {
-    return cli_remote_symbols_names(&(CliSymbolsPathEachCfg){.path = path, .each = name_got, .context = NULL});
+    return cli_remote_symbols_names(&(SymbolsPathEachCfg){.path = path, .each = name_got, .context = NULL});
 }
 
 // the signature at line 3 and column 9 of the far tree's file `path`, its text "f(", read in `state`
-static int signature_asked(const char *state, CliSignatureStore *store)
+static int signature_asked(const char *state, SignatureStore *store)
 {
-    return cli_remote_symbols_signature(&(CliSymbolsPathTextSizeOutCfg){
+    return cli_remote_symbols_signature(&(SymbolsPathTextSizeOutCfg){
         .path = "src/a.c", .text = "f(", .size = 2ULL, .state = state, .line = 3u, .col = 9u, .store = store});
 }
 
@@ -356,7 +356,7 @@ static void held_on_sent(const unsigned char *bytes, unsigned long long size)
 }
 
 // the answer that a case crafts, after its head, and its bytes
-static unsigned char s_crafted[SYMBOLS_HEAD + 1u + sizeof(CliSignatureStore)];
+static unsigned char s_crafted[SYMBOLS_HEAD + 1u + sizeof(SignatureStore)];
 static unsigned long long s_crafted_size;
 
 // the crafted answer taken for the ask that a message sent names, as the far end would answer it
@@ -410,7 +410,7 @@ void setUp(void)
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_counted;
     s_guard.movable_buf_alloc = movable_counted;
-    s_test_root = cli_symbols_root;
+    s_test_root = symbols_root;
     s_test_cellul = *cellul_given();
     s_test_cellul.len = len_kept;
     s_caps_kept = 0;
@@ -542,7 +542,7 @@ void test_a_declaration_cut_after_any_of_its_fields_ends_the_answer(void)
 
 void test_a_signature_answer_of_its_size_that_says_none_or_that_the_link_refuses_gives_nothing(void)
 {
-    static char s_none[1u + sizeof(CliSignatureStore)];
+    static char s_none[1u + sizeof(SignatureStore)];
     crafted(s_none, sizeof(s_none));
     TEST_ASSERT_EQUAL_INT(0, signature_asked(NULL, &s_store));
     s_on_sent = NULL;
@@ -579,7 +579,7 @@ void test_a_message_that_is_no_answer_of_a_waiting_ask_is_passed_over(void)
 
 void test_the_end_of_the_mode_frees_each_answer_no_caller_took_and_wakes_the_asks(void)
 {
-    s_symbols.asks[3].cell = g_platform_guard->movable_buf_alloc(8u, g_cli_remote_owner);
+    s_symbols.asks[3].cell = g_platform_guard->movable_buf_alloc(8u, g_remote_owner);
     s_symbols.asks[3].size = 8ULL;
     symbols_ask_set(&s_symbols.asks[3], 77u, SYMBOLS_ASK_CAME);
     symbols_ask_set(&s_symbols.asks[4], 78u, SYMBOLS_ASK_WAITING);
@@ -633,6 +633,6 @@ void test_a_far_ask_whose_cells_the_pool_refuses_gets_no_answer(void)
     TEST_ASSERT_EQUAL_UINT64(SYMBOLS_HEAD + 1ULL, s_far_size);
     s_far_size = 0ULL;
     cli_remote_symbols_far_taken(NULL, (const unsigned char *)"\2", 1ULL);
-    symbols_far_job(&(CliServersJobCfg){.job = NULL, .size = 1ULL});
+    symbols_far_job(&(ServersJobCfg){.job = NULL, .size = 1ULL});
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_far_size);
 }

@@ -26,7 +26,7 @@
 // the cell of the tables of the game, at the alignment of a double
 static double s_cell[1u << 16u];
 static unsigned char s_block[1u << 20u];
-static GuiCompositor s_compositor;
+static Compositor s_compositor;
 static Reddo2dGame s_game;
 static Reddo2dWorld s_world;
 static Reddo2dScene s_scene;
@@ -38,7 +38,7 @@ static const Reddo2dMap *s_maps[1];
 static embed_u32 s_page[16u * 8u];
 static embed_u32 s_tiles[16u * 8u];
 static embed_u32 s_sky[8u * 8u];
-static GuiColor s_pixels[CHECK_WIDTH * CHECK_HEIGHT];
+static Color s_pixels[CHECK_WIDTH * CHECK_HEIGHT];
 
 static const char s_text[] = "game scene\n"
                              "view 32 24\n"
@@ -96,7 +96,7 @@ static unsigned int game_of(const char *text)
     }
     EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = s_cell, .game = &s_game);
     return EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length_of(text), .game = &s_game,
-                      .owner = g_cli_view_owner, .line_out = &line);
+                      .owner = g_view_owner, .line_out = &line);
 }
 
 // the atlas text `text` read into the atlas of the check: the answer
@@ -106,7 +106,7 @@ static unsigned int atlas_of(const char *text)
     s_atlas.regions = s_regions;
     s_atlas.regions_room = CHECK_REGIONS;
     return EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length_of(text), .atlas = &s_atlas,
-                      .owner = g_cli_view_owner, .line_out = &line);
+                      .owner = g_view_owner, .line_out = &line);
 }
 
 // the map text `text` read into the map of the check and finished: the answer
@@ -114,9 +114,9 @@ static unsigned int map_of(const char *text)
 {
     unsigned int line = 0u;
     const unsigned int read = EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = text, .length = length_of(text),
-                                         .map = &s_map, .owner = g_cli_view_owner, .line_out = &line);
+                                         .map = &s_map, .owner = g_view_owner, .line_out = &line);
     return (read == REDDO2D_READ) ? EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map,
-                                               .owner = g_cli_view_owner, .line_out = &line)
+                                               .owner = g_view_owner, .line_out = &line)
                                   : read;
 }
 
@@ -126,7 +126,7 @@ static unsigned int scene_of(unsigned int *line)
     s_atlases[0] = &s_atlas;
     s_maps[0] = &s_map;
     return EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
-                      .atlases = s_atlases, .maps = s_maps, .owner = g_cli_view_owner, .line_out = line);
+                      .atlases = s_atlases, .maps = s_maps, .owner = g_view_owner, .line_out = line);
 }
 
 // `count` pixels of `pixels` from `first` set to `color`
@@ -154,7 +154,7 @@ static void images_given(void)
     const embed_u32 widths[3] = {16u, 8u, 16u};
     for (unsigned int image = 0u; image < 3u; image += 1u)
     {
-        (void)EMBED_CALL(gui_compositor.image, GuiCompositorImageCfg, .compositor = &s_compositor, .image = image,
+        (void)EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = image,
                          .pixels = pixels[image], .width = widths[image], .height = 8u);
     }
 }
@@ -165,14 +165,14 @@ static unsigned int drawn(embed_i32 alpha)
     const unsigned int refused =
         EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .world_read = &s_world,
                    .compositor = &s_compositor, .surface = 0u, .alpha = alpha);
-    GuiRaster raster = {CHECK_WIDTH, CHECK_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
-    (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
+    Raster raster = {CHECK_WIDTH, CHECK_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
                      .raster = &raster);
     return refused;
 }
 
 // the pixel at `x`, `y` of the last compose
-static GuiColor pixel_at(unsigned int x, unsigned int y)
+static Color pixel_at(unsigned int x, unsigned int y)
 {
     return s_pixels[(y * CHECK_WIDTH) + x];
 }
@@ -222,11 +222,11 @@ static void made_checked(void)
 
 static void drawn_checked(void)
 {
-    const GuiCompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
-    cli_check(EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
+    cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                          .block = s_block, .bytes = sizeof(s_block)),
               "the compositor of the check begins");
-    const int open = EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &s_compositor,
+    const int open = EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
                                 .surface = 0u, .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK,
                                 .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
     cli_check(open, "the surface of the view opens");
@@ -242,7 +242,7 @@ static void drawn_checked(void)
               "the image layer, the ground and the tile in front come at their places");
     cli_check((pixel_at(6u, 6u) == CHECK_BLUE) && (pixel_at(11u, 9u) == CHECK_RED) && (pixel_at(10u, 9u) != CHECK_RED),
               "each instance comes at its place less the origin of its frame");
-    const GuiCompositorLayer *const layer = &s_compositor.surface[0].layer[REDDO2D_LAYER_INSTANCES];
+    const CompositorLayer *const layer = &s_compositor.surface[0].layer[REDDO2D_LAYER_INSTANCES];
     cli_check((layer->shown_count == 2u) && (layer->shown[0].x == REDDO2D_FIXED(5)) &&
                   (layer->shown[1].x == REDDO2D_FIXED(11)),
               "the deeper instance draws first");
@@ -251,7 +251,7 @@ static void drawn_checked(void)
     s_world.image_index[hero] = REDDO2D_FIXED(1);
     (void)drawn(REDDO2D_FIXED(1));
     cli_check((pixel_at(9u, 9u) == CHECK_GREEN) && (pixel_at(13u, 9u) != CHECK_GREEN) &&
-                  (layer->shown[1].flip == GUI_COMPOSITOR_FLIP_ACROSS),
+                  (layer->shown[1].flip == COMPOSITOR_FLIP_ACROSS),
               "a negative scale flips the frame about its origin, at the frame of its image index");
     s_world.image_xscale[hero] = REDDO2D_FIXED(1);
     s_world.hspeed[hero] = REDDO2D_FIXED(4);
@@ -268,11 +268,11 @@ static void drawn_checked(void)
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check((atlas_of("a.png\nsize: 8, 8\nturned\n  bounds: 0, 0, 4, 4\n  rotate: 90\n") == REDDO2D_READ) &&
                   (map_of(s_map_text) == REDDO2D_READ) && (scene_of(&line) == REDDO2D_RANGE) && (line == 3u),
               "a turned region does not draw, at the line of its atlas");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check((atlas_of(s_atlas_text) == REDDO2D_READ) &&
                   (map_of("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">"
                           "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\" "
@@ -281,27 +281,27 @@ static void refusals_checked(void)
                    REDDO2D_READ) &&
                   (scene_of(&line) == REDDO2D_RANGE) && (line == 4u),
               "a tile turned across its diagonal does not draw, at the line of its map");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check((map_of("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">"
                       "<tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\"/></map>") ==
                REDDO2D_READ) &&
                   (scene_of(&line) == REDDO2D_UNKNOWN) && (line == 4u),
               "a tileset of single images, with no image of its own, does not draw");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check(
         (game_of("game g\natlas aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa a.atlas\nmap one one.tmx\n") ==
          REDDO2D_READ) &&
             (atlas_of("a.png\nsize: 8, 8\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n  bounds: 0, 0, 4, 4\n") == REDDO2D_READ) &&
             (map_of(s_map_text) == REDDO2D_READ) && (scene_of(&line) == REDDO2D_TEXT_LONG) && (line == 2u),
         "a sprite whose name passes its bound does not draw, at the line of its atlas");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
 }
 
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     made_checked();
     drawn_checked();
     refusals_checked();

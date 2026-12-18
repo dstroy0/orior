@@ -49,14 +49,14 @@ typedef struct CliDbCfg CliDbCfg;
 // confirm
 typedef struct
 {
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     char type[16];
-    char host[CLI_NAME_MAX_LEN];
+    char host[NAME_MAX_LEN];
     unsigned int port;
-    char user[CLI_NAME_MAX_LEN];
-    char database[CLI_NAME_MAX_LEN];
-    char file[CLI_PATH_MAX_LEN];
-    char ssh[CLI_NAME_MAX_LEN];
+    char user[NAME_MAX_LEN];
+    char database[NAME_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char ssh[NAME_MAX_LEN];
     int matters;
     char guard[16];
 } CliDbConnection;
@@ -132,7 +132,7 @@ struct CliDbOutCfg
     CliDbOpen *open;
     const char *path;
     const char *format;
-    void (*progress)(const CliEachWrittenCfg *args);
+    void (*progress)(const EachWrittenCfg *args);
     void *context;
 };
 
@@ -195,7 +195,7 @@ struct CliDbConnectionErrMsgCfg
 {
     CliDbConnection *connection_out;
     VerbaLinea *err_msg;
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
 };
 

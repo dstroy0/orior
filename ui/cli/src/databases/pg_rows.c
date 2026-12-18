@@ -75,7 +75,7 @@ EMBED_INLINE void rows_columns(const PgRowsCtx *args)
         const unsigned long long end = (nul != NULL) ? (unsigned long long)(nul - body) : size;
         CliDbColumn *const column = &args->pg->head.columns[args->pg->head.column_count];
         VerbaLinea name = {column->name, sizeof(column->name), 0ULL};
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &name, .text_bytes = body + at,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name, .text_bytes = body + at,
                    .length = end - at);
         mmgr_line_finish(&name);
         at = end + 1ULL;
@@ -133,7 +133,7 @@ EMBED_INLINE void rows_tag(const PgRowsCtx *args)
             ? args->pg_read->size - 1u
             : args->pg_read->size;
     VerbaLinea line = {args->tag, CLI_DB_TAG, 0ULL};
-    EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &line,
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line,
                .text_bytes = args->pg_read->message, .length = size);
     mmgr_line_finish(&line);
 }
@@ -195,7 +195,7 @@ int cli_pg_start(const CliPgFailureSqlCfg *args)
         }
         case 'G': {
             // the reason that the server reports as the failure of the COPY, with its zero at the end
-            const char *const text = cli_message("pg-rows.copy-from-stdin-unsupported");
+            const char *const text = command_line_message("pg-rows.copy-from-stdin-unsupported");
             const void *const reason[1] = {text};
             const unsigned long long reason_size[1] = {
                 cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_DB_FIELD}) + 1u};
@@ -213,11 +213,11 @@ int cli_pg_start(const CliPgFailureSqlCfg *args)
             memor.cpy(
                 &(MemoriaCfg){.dst = args->pg->head.columns[0].name,
                               .src = "copy",
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = "copy", .cap = CLI_POOL_BYTES}) + 1u});
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = "copy", .cap = POOL_BYTES}) + 1u});
             memor.cpy(
                 &(MemoriaCfg){.dst = args->pg->head.columns[0].type,
                               .src = "text",
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = "text", .cap = CLI_POOL_BYTES}) + 1u});
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = "text", .cap = POOL_BYTES}) + 1u});
             args->pg->head.columns[0].numeric = 0;
             return 1;
         }
@@ -273,7 +273,7 @@ int cli_pg_rows(const CliPgFailureCfg *args)
         }
         case 'd': {
             unsigned long long size = args->pg->size;
-            size = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->pg->message,
+            size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->pg->message,
                               .at = size, .set = "\n");
             args->pg->row[0] = (CliDbValue){(const char *)args->pg->message, size, 0};
             read += 1ULL;
@@ -348,7 +348,7 @@ int cli_pg_finish(const CliPgFailureCfg *args)
             memor.cpy(
                 &(MemoriaCfg){.dst = args->tag,
                               .src = done_tag,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = done_tag, .cap = CLI_POOL_BYTES}) + 1u});
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = done_tag, .cap = POOL_BYTES}) + 1u});
         }
     }
     return 1;

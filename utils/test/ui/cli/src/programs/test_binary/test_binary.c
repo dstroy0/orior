@@ -35,11 +35,11 @@ static int environment_given(const QueryNameValueCtx *args)
 static const QueryNameValueNs s_test_environment = {.environment_read = environment_given};
 
 // the folders of the system's PATH
-static CliToolchainsFolders s_system_folders;
+static ToolchainsFolders s_system_folders;
 
-static CliToolchainsFolders system_folders_given(void)
+static ToolchainsFolders system_folders_given(void)
 {
-    return s_tree_own ? cli_toolchains_system_folders() : s_system_folders;
+    return s_tree_own ? toolchains_system_folders() : s_system_folders;
 }
 
 // what a read of ELF answers
@@ -79,12 +79,12 @@ static const CarcerMovableEntry *movable_refused(size_t size, const CellOwner *o
 // the source compiled here, with the test's environment, system PATH, read of ELF and guard
 #define g_platform_guard s_test_guard
 #define query_name_value_internal s_test_environment
-#define cli_toolchains_system_folders system_folders_given
+#define toolchains_system_folders system_folders_given
 #define cli_binary_path_report s_test_elf
 #include "ui/cli/src/programs/binary.c"
 #undef g_platform_guard
 #undef query_name_value_internal
-#undef cli_toolchains_system_folders
+#undef toolchains_system_folders
 #undef cli_binary_path_report
 
 // ---- the programs of the case ----
@@ -165,40 +165,40 @@ static void pe_written(const char *folder, const char *name, const PeShape *shap
 {
     static unsigned char bytes[3072];
     const unsigned long long size = pe_made(bytes, shape);
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = bytes, .size = size));
 }
 
 // the folders of the case: the program's, Windows', the system's PATH, and orior's PATH
-static char s_program[CLI_PATH_MAX_LEN];
-static char s_win[CLI_PATH_MAX_LEN];
-static char s_path_folder[CLI_PATH_MAX_LEN];
-static char s_orior_folder[CLI_PATH_MAX_LEN];
+static char s_program[PATH_MAX_LEN];
+static char s_win[PATH_MAX_LEN];
+static char s_path_folder[PATH_MAX_LEN];
+static char s_orior_folder[PATH_MAX_LEN];
 static const CarcerMovableEntry *s_orior_cell;
 
 // a movable cell of one folder, `folder`
 static const CarcerMovableEntry *folder_cell(const char *folder)
 {
-    const CarcerMovableEntry *const cell = pool_guard()->movable_buf_alloc(CLI_PATH_MAX_LEN, g_cli_programs_owner);
-    char text[CLI_PATH_MAX_LEN] = {0};
+    const CarcerMovableEntry *const cell = pool_guard()->movable_buf_alloc(PATH_MAX_LEN, g_programs_owner);
+    char text[PATH_MAX_LEN] = {0};
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = text, .src = folder, .cap = sizeof(text)});
     (void)pool_guard()->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = text, .bytes = CLI_PATH_MAX_LEN});
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = text, .bytes = PATH_MAX_LEN});
     return cell;
 }
 
 // the report of the case, and why a read failed
 static CliBinaryReport s_report;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 // the program `name` of the program's folder read: what the read answers
 static int read_of(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_program, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_program, .relative = name, .joined = path);
     s_err.at = 0ULL;
     const int read = cli_binary_read(&(CliBinaryPathOriorPathCfg){
         .path = path, .orior_path = s_orior_cell, .count = 1u, .report = &s_report, .err_msg = &s_err});
@@ -211,7 +211,7 @@ static const CliLibrary *library_of(const char *name)
 {
     for (unsigned int at = 0u; at < s_report.libraries; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = s_report.library[at].name, .other = name, .cap = CLI_NAME_MAX_LEN}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = s_report.library[at].name, .other = name, .cap = NAME_MAX_LEN}))
         {
             return &s_report.library[at];
         }
@@ -223,7 +223,7 @@ static const CliLibrary *library_of(const char *name)
 // is part of one name beside the Windows folder of the case
 static void windows_folder(const char *name, char *out)
 {
-    VerbaLinea line = {out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, s_win);
     mmgr_line_ch(&line, '\\');
     mmgr_line_put(&line, name);
@@ -292,8 +292,8 @@ static void windows_program_written(const char *const *names, unsigned int count
 }
 
 #if defined(_WIN32)
-static char s_main_program[CLI_PATH_MAX_LEN];
-static char s_app[CLI_PATH_MAX_LEN];
+static char s_main_program[PATH_MAX_LEN];
+static char s_app[PATH_MAX_LEN];
 
 // the reader finds the library `name` of the report as `found`, and `by` loads it where `by` is not NULL
 static void assert_found(const char *name, unsigned int found, const char *by)
@@ -301,7 +301,7 @@ static void assert_found(const char *name, unsigned int found, const char *by)
     const CliLibrary *library = NULL;
     for (unsigned int at = 0u; (library == NULL) && (at < s_report.libraries); at += 1u)
     {
-        library = cellul.eq(&(CatenaFinitaCfg){.src = s_report.library[at].name, .other = name, .cap = CLI_POOL_BYTES})
+        library = cellul.eq(&(CatenaFinitaCfg){.src = s_report.library[at].name, .other = name, .cap = POOL_BYTES})
                       ? &s_report.library[at]
                       : NULL;
     }
@@ -319,33 +319,33 @@ static void program_read(void)
 {
     static const char *const s_main[3] = {"kernel32.dll", "helper.dll", "nowhere.dll"};
     static const char *const s_helper[2] = {"kernel32.dll", "deeper.dll"};
-    static char s_dir[CLI_PATH_MAX_LEN];
-    static char s_tools[1][CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    static char s_dir[PATH_MAX_LEN];
+    static char s_tools[1][PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     // the system's own environment and folders read the program
     s_tree_own = 1;
     cli_unity_folder("binary", s_dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "app", .joined = s_app);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "tools", .joined = s_tools[0]);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "app", .joined = s_app);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "tools", .joined = s_tools[0]);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_app));
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_tools[0]));
     windows_program_written(s_helper, 2u);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tools[0], .relative = "helper.dll", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tools[0], .relative = "helper.dll", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = s_bytes, .size = sizeof(s_bytes)));
     windows_program_written(s_main, 3u);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_app, .relative = "main.exe", .joined = s_main_program);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_app, .relative = "main.exe", .joined = s_main_program);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                 .path = s_main_program, .bytes = s_bytes, .size = sizeof(s_bytes)));
     // the tools folder handed as orior's PATH in a movable cell, as the process hands its folders
-    const CarcerMovableEntry *const folders = g_platform_guard->movable_buf_alloc(CLI_PATH_MAX_LEN, g_cli_text_owner);
+    const CarcerMovableEntry *const folders = g_platform_guard->movable_buf_alloc(PATH_MAX_LEN, g_text_owner);
     TEST_ASSERT_NOT_NULL(folders);
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = folders, .offset = 0u, .src = s_tools[0], .bytes = CLI_PATH_MAX_LEN});
+        &(CarcerMovableCfg){.cell = folders, .offset = 0u, .src = s_tools[0], .bytes = PATH_MAX_LEN});
     const int read = EMBED_CALL(cli_binary_path_orior_path.read, CliBinaryPathOriorPathCfg, .path = s_main_program,
                                 .orior_path = folders, .count = 1u, .report = &s_report, .err_msg = &s_err_msg);
-    (void)g_platform_guard->movable_buf_release(folders, g_cli_text_owner);
+    (void)g_platform_guard->movable_buf_release(folders, g_text_owner);
     TEST_ASSERT_TRUE(read);
 }
 #endif
@@ -366,15 +366,15 @@ void setUp(void)
     cli_unity_folder("binary_path", s_path_folder);
     cli_unity_folder("binary_orior", s_orior_folder);
     // the Windows folders beside the case's folder, made empty
-    char system32[CLI_PATH_MAX_LEN];
-    char wow[CLI_PATH_MAX_LEN];
+    char system32[PATH_MAX_LEN];
+    char wow[PATH_MAX_LEN];
     windows_folder("System32", system32);
     windows_folder("SysWOW64", wow);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = system32));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = wow));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = system32));
     s_windows = s_win;
-    s_system_folders = (CliToolchainsFolders){folder_cell(s_path_folder), 1u};
+    s_system_folders = (ToolchainsFolders){folder_cell(s_path_folder), 1u};
     s_orior_cell = folder_cell(s_orior_folder);
     memor.set(&(MemoriaCfg){.dst = &s_report, .val = 0, .bytes = sizeof(s_report)});
     s_err.at = 0ULL;
@@ -383,8 +383,8 @@ void setUp(void)
 
 void tearDown(void)
 {
-    (void)pool_guard()->movable_buf_release(s_system_folders.cell, g_cli_programs_owner);
-    (void)pool_guard()->movable_buf_release(s_orior_cell, g_cli_programs_owner);
+    (void)pool_guard()->movable_buf_release(s_system_folders.cell, g_programs_owner);
+    (void)pool_guard()->movable_buf_release(s_orior_cell, g_programs_owner);
     cli_unity_pool_emptied();
 }
 
@@ -417,7 +417,7 @@ void test_a_text_is_read_to_its_zero_within_the_bytes_and_its_room(void)
 // ---- the imports of a program ----
 
 // the imports of the program of `shape`, `capacity` at most, into `names`: what the read answers
-static char s_names[8][CLI_NAME_MAX_LEN];
+static char s_names[8][NAME_MAX_LEN];
 
 static int imports_of(const PeShape *shape, unsigned int capacity)
 {
@@ -455,12 +455,12 @@ void test_the_imports_and_the_delay_loaded_imports_are_read_once_each(void)
 
 void test_a_program_whose_path_passes_the_room_of_a_path_is_refused(void)
 {
-    static char s_long[CLI_PATH_MAX_LEN + 1u];
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    static char s_long[PATH_MAX_LEN + 1u];
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         s_long[at] = 'p';
     }
-    s_long[CLI_PATH_MAX_LEN] = '\0';
+    s_long[PATH_MAX_LEN] = '\0';
     s_err.at = 0ULL;
     TEST_ASSERT_FALSE(cli_binary_read(&(CliBinaryPathOriorPathCfg){
         .path = s_long, .orior_path = s_orior_cell, .count = 1u, .report = &s_report, .err_msg = &s_err}));
@@ -473,14 +473,14 @@ void test_a_file_that_is_no_windows_program_says_why(void)
     PeShape shape = pe_of(NULL);
     shape.size = 0x3fULL;
     TEST_ASSERT_EQUAL_INT(-1, imports_of(&shape, 8u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("binary.file-ends-inside-headers"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("binary.file-ends-inside-headers"), s_why);
     shape.size = 0x82ULL;
     TEST_ASSERT_EQUAL_INT(-1, imports_of(&shape, 8u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("binary.file-not-windows-executable"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("binary.file-not-windows-executable"), s_why);
     shape.size = 0ULL;
     shape.magic = 0x107u;
     TEST_ASSERT_EQUAL_INT(-1, imports_of(&shape, 8u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("binary.impero-does-not-support"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("binary.impero-does-not-support"), s_why);
     // the signature of a program of 16 bits where PE's goes
     static unsigned char bytes[3072];
     shape.magic = 0x20bu;
@@ -566,7 +566,7 @@ void test_each_library_is_looked_for_where_windows_looks_and_read_in_turn(void)
     pe_written(s_program, "app.exe", &shape);
     shape = pe_of(second);
     pe_written(s_program, "a.dll", &shape);
-    char system32[CLI_PATH_MAX_LEN];
+    char system32[PATH_MAX_LEN];
     windows_folder("System32", system32);
     file_put(system32, "KERNEL32.dll", "k");
     file_put(system32, "vcruntime140.dll", "v");
@@ -600,7 +600,7 @@ void test_each_library_is_looked_for_where_windows_looks_and_read_in_turn(void)
 
 void test_a_program_of_32_bits_on_a_system_of_64_looks_in_syswow64(void)
 {
-    char wow[CLI_PATH_MAX_LEN];
+    char wow[PATH_MAX_LEN];
     windows_folder("SysWOW64", wow);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = wow));
     file_put(wow, "wow.dll", "w");
@@ -623,7 +623,7 @@ void test_a_program_that_breaks_its_form_reads_no_library(void)
     shape.magic = 0x107u;
     pe_written(s_program, "bad.exe", &shape);
     TEST_ASSERT_FALSE(read_of("bad.exe"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("binary.impero-does-not-support"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("binary.impero-does-not-support"), s_why);
 }
 
 void test_a_read_with_no_cell_for_its_names_or_its_queue_reads_what_fits(void)
@@ -631,7 +631,7 @@ void test_a_read_with_no_cell_for_its_names_or_its_queue_reads_what_fits(void)
     static const char *const imports[2] = {"gone.dll", NULL};
     PeShape shape = pe_of(imports);
     pe_written(s_program, "app.exe", &shape);
-    s_refused_size = (size_t)CLI_BINARY_LIBRARIES * CLI_NAME_MAX_LEN;
+    s_refused_size = (size_t)CLI_BINARY_LIBRARIES * NAME_MAX_LEN;
     TEST_ASSERT_FALSE(read_of("app.exe"));
     s_refused_size = 0u;
     s_movable_refused = CLI_BINARY_QUEUE_FIRST;
@@ -701,13 +701,13 @@ void test_a_program_named_with_no_folder_or_past_the_room_of_a_path_finds_nothin
                                               .err_msg = &s_err}));
     TEST_ASSERT_EQUAL_UINT(CLI_FOUND_MISSING, library_of("gone.dll")->found);
     // a folder that leaves no room for the library's name, beside the program and on each PATH
-    static char long_path[CLI_PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = long_path, .val = 'f', .bytes = CLI_PATH_MAX_LEN - 9u});
-    memor.cpy(&(MemoriaCfg){.dst = &long_path[CLI_PATH_MAX_LEN - 9u], .src = "/app.exe", .bytes = 9u});
-    (void)pool_guard()->movable_buf_release(s_orior_cell, g_cli_programs_owner);
-    long_path[CLI_PATH_MAX_LEN - 9u] = '\0';
+    static char long_path[PATH_MAX_LEN];
+    memor.set(&(MemoriaCfg){.dst = long_path, .val = 'f', .bytes = PATH_MAX_LEN - 9u});
+    memor.cpy(&(MemoriaCfg){.dst = &long_path[PATH_MAX_LEN - 9u], .src = "/app.exe", .bytes = 9u});
+    (void)pool_guard()->movable_buf_release(s_orior_cell, g_programs_owner);
+    long_path[PATH_MAX_LEN - 9u] = '\0';
     s_orior_cell = folder_cell(long_path);
-    long_path[CLI_PATH_MAX_LEN - 9u] = '/';
+    long_path[PATH_MAX_LEN - 9u] = '/';
     s_report.libraries = 0u;
     TEST_ASSERT_TRUE(cli_pe_read(&(BinaryCtx){.bytes = bytes,
                                               .size = size,
@@ -735,7 +735,7 @@ void test_a_file_of_macos_or_of_no_program_says_what_the_read_takes(void)
 {
     file_put(s_program, "mac", "\xcf\xfa\xed\xfe....");
     TEST_ASSERT_FALSE(read_of("mac"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("binary.impero-reads-libraries-windows"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("binary.impero-reads-libraries-windows"), s_why);
     file_put(s_program, "fat", "\xca\xfe\xba\xbe....");
     TEST_ASSERT_FALSE(read_of("fat"));
     static const char *const others[3] = {"M", "MA..", "text"};
@@ -759,7 +759,7 @@ void test_a_file_that_cannot_be_read_says_so(void)
 void test_a_windows_program_releases_its_machine_imports_and_delayed_imports(void)
 {
     static const char *const s_names[3] = {"KERNEL32.dll", "libstdc++-6.dll", "late.dll"};
-    static char s_found[8][CLI_NAME_MAX_LEN];
+    static char s_found[8][NAME_MAX_LEN];
     unsigned int machine = 0u;
     windows_program_written(s_names, 3u);
     TEST_ASSERT_EQUAL_INT(3, EMBED_CALL(cli_binary_err_msg.pe_imports, CliBinaryErrMsgCfg, .bytes = s_bytes,

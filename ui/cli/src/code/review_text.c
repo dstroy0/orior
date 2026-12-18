@@ -44,7 +44,7 @@ EMBED_INLINE void cli_lines_get(const ReviewTextCtx *args)
     lines->lines = 0u;
     for (unsigned long long at = 0ULL; (at < size) && (lines->lines < lines->max);)
     {
-        const CliTextLine bounds = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = at, .size = size);
+        const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size);
         const unsigned long long end = bounds.stop;
         unsigned long long length = end - at;
         length -= bounds.stop - bounds.cut;
@@ -65,7 +65,7 @@ void cli_review_trim(const CliReviewTextLengthTypeCtx *args)
     for (unsigned long long at = 0ULL; at < *length;)
     {
         unsigned int character = 0u;
-        const unsigned long long step = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        const unsigned long long step = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                    .text_bytes = (const unsigned char *)*text, .length = *length,
                                                    .at = at, .character = &character);
         if (!EMBED_CALL(cli_files_character_internal.fuzzy_white, CliFilesLetterCtx, .character = character))
@@ -84,8 +84,8 @@ int cli_review_share(const CliReviewOneCtx *args)
     const char *other = args->other;
     unsigned long long *same = args->same;
     unsigned long long *longest = args->longest;
-    const unsigned long long one_size = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = CLI_POOL_BYTES});
-    const unsigned long long other_size = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = CLI_POOL_BYTES});
+    const unsigned long long one_size = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = POOL_BYTES});
+    const unsigned long long other_size = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES});
     // both texts' lines, and a mark for each of the first's that one of the second's contains, in one cell
     const unsigned int one_max =
         EMBED_CALL(text_lines_max, ReviewTextCtx, .review = args->review, .text = args->one, .size = one_size);
@@ -93,7 +93,7 @@ int cli_review_share(const CliReviewOneCtx *args)
         EMBED_CALL(text_lines_max, ReviewTextCtx, .review = args->review, .text = other, .size = other_size);
     const unsigned long long words = (2ULL * one_max) + (2ULL * other_max);
     unsigned int *const cell =
-        g_platform_guard->temporary_buf_alloc((words * sizeof(unsigned int)) + one_max, g_cli_review_owner);
+        g_platform_guard->temporary_buf_alloc((words * sizeof(unsigned int)) + one_max, g_review_owner);
     if (cell == NULL)
     {
         return 0;
@@ -129,7 +129,7 @@ int cli_review_share(const CliReviewOneCtx *args)
             }
         }
     }
-    g_platform_guard->buf_release(cell, g_cli_review_owner);
+    g_platform_guard->buf_release(cell, g_review_owner);
     // two texts of no lines contain all alike
     if (*longest == 0ULL)
     {
@@ -141,15 +141,15 @@ int cli_review_share(const CliReviewOneCtx *args)
 
 int cli_review_calls(const CliReviewCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     if (length == 0ULL)
     {
         return 0;
     }
     for (const char *at = cellul.find(&(CatenaFinitaCfg){
-             .src = args->text, .cap = CLI_POOL_BYTES, .other = args->name, .other_cap = CLI_POOL_BYTES});
+             .src = args->text, .cap = POOL_BYTES, .other = args->name, .other_cap = POOL_BYTES});
          at != NULL; at = cellul.find(&(CatenaFinitaCfg){
-                         .src = at + 1, .cap = CLI_POOL_BYTES, .other = args->name, .other_cap = CLI_POOL_BYTES}))
+                         .src = at + 1, .cap = POOL_BYTES, .other = args->name, .other_cap = POOL_BYTES}))
     {
         // the character before the name, read back to where it starts
         const char *before = at;
@@ -162,16 +162,16 @@ int cli_review_calls(const CliReviewCtx *args)
         if (before > args->text)
         {
             before -= 1;
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                        .text_bytes = (const unsigned char *)before, .length = (unsigned long long)(at - before),
                        .at = 0ULL, .character = &character);
             joined = EMBED_CALL(cli_files_character_internal.hit_wordy, CliFilesLetterCtx, .character = character);
         }
         const char *after = at + length;
-        unsigned long long rest = cellul.len(&(CatenaFinitaCfg){.src = after, .cap = CLI_POOL_BYTES});
+        unsigned long long rest = cellul.len(&(CatenaFinitaCfg){.src = after, .cap = POOL_BYTES});
         while (rest > 0ULL)
         {
-            const unsigned long long step = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            const unsigned long long step = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                        .text_bytes = (const unsigned char *)after, .length = rest,
                                                        .at = 0ULL, .character = &character);
             if (!EMBED_CALL(cli_files_character_internal.fuzzy_white, CliFilesLetterCtx, .character = character))

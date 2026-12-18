@@ -10,7 +10,7 @@
 #include "embed_dispatch_layout.h"
 #include "../../../../includes/plugins/plugins.h"
 #include "validate.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 typedef struct CliValidateProgramCtx CliValidateProgramCtx;
 typedef struct CliValidateTextCtx CliValidateTextCtx;
@@ -103,7 +103,7 @@ typedef struct
     unsigned int gaps;
     unsigned int explains;
     unsigned int repeats;
-} GuiTool;
+} Tool;
 
 // A word of the code: where it starts and its bytes, its line and column, from 0, and its characters
 typedef struct
@@ -164,7 +164,7 @@ typedef struct
 } CliFinding;
 
 // the max tool plugins that a look over the plugins records
-#define CLI_VALIDATE_TOOLS (CLI_USER_PLUGINS + 256u)
+#define CLI_VALIDATE_TOOLS (USER_PLUGINS + 256u)
 
 // What a look over the tool plugins finds: each tool by its id, with the last plugin of that id. The record holds the
 // plugin's place among the plugins, and whether the tool checks the language. On a second read it holds the place
@@ -172,7 +172,7 @@ typedef struct
 typedef struct
 {
     const char *language;
-    char ids[CLI_VALIDATE_TOOLS][CLI_NAME_MAX_LEN];
+    char ids[CLI_VALIDATE_TOOLS][NAME_MAX_LEN];
     unsigned int positions[CLI_VALIDATE_TOOLS];
     int checks[CLI_VALIDATE_TOOLS];
     unsigned int count;
@@ -192,8 +192,8 @@ typedef struct
 // checks run, reported. Also whether a check ran, whether the last ran out of time, and the lines of the file
 typedef struct
 {
-    CliJson json;
-    GuiTool tool;
+    Json json;
+    Tool tool;
     char code[CLI_VALIDATE_CODE];
     unsigned long long code_size;
     CliCodeWord words[CLI_VALIDATE_WORDS];
@@ -205,16 +205,16 @@ typedef struct
     char copy[CLI_VALIDATE_COPY];
     CliProverMessages first;
     CliProverMessages last;
-    CliJsonNode line_nodes[CLI_VALIDATE_LINE_NODES];
+    JsonTreeJsonNode line_nodes[CLI_VALIDATE_LINE_NODES];
     CfgJsonToken line_tokens[CLI_VALIDATE_LINE_NODES];
     char line_text[CLI_VALIDATE_LINE_TEXT];
     CliFinding findings[CLI_VALIDATE_FINDINGS];
     unsigned int finding_count;
     char finding_text[CLI_VALIDATE_FINDING_TEXT];
     unsigned long long finding_used;
-    CliJson manifest;
-    CliFound found;
-    char path[CLI_PATH_TEXT];
+    Json manifest;
+    Found found;
+    char path[PATH_TEXT];
     char *output;
     unsigned long long output_size;
     unsigned long long grown[CLI_VALIDATE_BARRIERS];
@@ -230,9 +230,9 @@ typedef struct
     int late;
     unsigned long long lines;
     CliToolLook look;
-    CliWords checks_words;
+    Words checks_words;
     int checks_hit[CLI_VALIDATE_MESSAGES];
-    char checks_names[CLI_VALIDATE_BARRIERS][CLI_NAME_MAX_LEN];
+    char checks_names[CLI_VALIDATE_BARRIERS][NAME_MAX_LEN];
 } CliValidateWorkState;
 
 // the work state of one validation taken, a cell of the temporary tier that the caller gives back. The result is the
@@ -282,7 +282,7 @@ unsigned int cli_validate_grown_keys(const CliValidateCtx *args);
 
 // the words that run the program on `file` into `words`, with the limits' settings just before the file, where the
 // prover reads its own options. The first of them is at `from`, and there are `settings` of them. The folder they run
-// from goes into `dir`, sized for CLI_PATH_MAX_LEN: 1, or 0 with why given (validate_run.c)
+// from goes into `dir`, sized for PATH_MAX_LEN: 1, or 0 with why given (validate_run.c)
 int cli_validate_command_for(const CliValidateProgramCtx *args);
 // one check run, in the tool's patience at max: 1, or 0 with why given (validate_run.c). Its output, with the error
 // stream after it where it prints anything, goes into the work state's output. The seconds it took go into `seconds`,
@@ -311,7 +311,7 @@ struct CliValidateProgramCtx
     const char *program;
     const char *file;
     const char *project;
-    CliWords *words;
+    Words *words;
     unsigned int *from;
     unsigned int *settings;
     char *dir;
@@ -344,7 +344,7 @@ struct CliValidateTextSizeCtx
 struct CliValidateErrMsgCtx
 {
     VerbaLinea *err_msg;
-    const CliWords *words_read;
+    const Words *words_read;
     const char *dir_read;
     double *seconds;
     CliValidateWorkState *work;
@@ -361,7 +361,7 @@ struct CliValidateLengthCtx
 
 struct CliValidateJsonCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int array;
     const char *text;
     unsigned long long length;

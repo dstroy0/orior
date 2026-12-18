@@ -15,7 +15,7 @@
 
 static FontContours s_contours;
 
-static char s_paths[4][CLI_PATH_MAX_LEN];
+static char s_paths[4][PATH_MAX_LEN];
 
 static unsigned char s_bytes[FONT_BYTES];
 
@@ -90,12 +90,12 @@ void test_an_accented_character_has_an_outline(void)
 // the math font of the preview, read by the same reader, has its letters, its alphabets and its symbols
 void test_the_math_font_reads_with_each_alphabet_and_symbol_drawn(void)
 {
-    char tree[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = tree));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .err_msg = &err_msg,
+    TEST_ASSERT_TRUE(EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = tree));
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .err_msg = &err_msg,
                .relative = "ui/fonts/orior_math.ttf", .joined = path);
     const unsigned long long size = qry_member_file_read(path, s_bytes, sizeof(s_bytes));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);

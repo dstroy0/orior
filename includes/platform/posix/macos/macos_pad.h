@@ -17,9 +17,9 @@ void macos_pads_off(const MacosPadsCfg *args);
 
 struct MacosPadsCfg
 {
-    void (*each)(void *context, const GuiInput *input);
+    void (*each)(void *context, const Input *input);
     void *context;
-    const GuiSystemPadsCfg *pads;
+    const SystemPadsCfg *pads;
 };
 
 #endif

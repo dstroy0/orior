@@ -25,34 +25,34 @@ static const char s_text[] = "alpha\nbeta\ngamma\n";
 void setUp(void)
 {
     cli_unity_begun();
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
                                 .size = sizeof(s_text) - 1u, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = "check/edits.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/edits.txt"));
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
 }
 
-static CliCompletions s_items;
+static Completions s_items;
 
 void test_completion_items_are_put_after_each_other_and_made_unique_by_what_they_show(void)
 {
-    EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = &s_items, .label = "get",
+    EMBED_CALL(edits_items.completions_begin, EditsItemsCfg, .items = &s_items);
+    TEST_ASSERT_TRUE(EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = &s_items, .label = "get",
                                 .label_size = 3ULL, .type = "function", .detail = "int get()", .detail_size = 9ULL,
                                 .insert = "get()", .insert_size = 5ULL, .snippet = 0));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = &s_items, .label = "set",
+    TEST_ASSERT_TRUE(EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = &s_items, .label = "set",
                                 .label_size = 3ULL, .type = "function", .detail = "", .detail_size = 0ULL,
                                 .insert = "set($1)", .insert_size = 7ULL, .snippet = 1));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = &s_items, .label = "get",
+    TEST_ASSERT_TRUE(EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = &s_items, .label = "get",
                                 .label_size = 3ULL, .type = "field", .detail = "", .detail_size = 0ULL, .insert = "get",
                                 .insert_size = 3ULL, .snippet = 0));
     TEST_ASSERT_EQUAL_UINT(3u, s_items.count);
-    EMBED_CALL(cli_edits_items.completions_unique, CliEditsItemsCfg, .items = &s_items);
+    EMBED_CALL(edits_items.completions_unique, EditsItemsCfg, .items = &s_items);
     TEST_ASSERT_EQUAL_UINT(2u, s_items.count);
     TEST_ASSERT_EQUAL_STRING("function", s_items.item[0].type);
     TEST_ASSERT_EQUAL_UINT(5u, s_items.item[0].insert_size);

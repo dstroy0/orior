@@ -47,7 +47,7 @@ typedef struct
 // their hellos. One host runs in a process
 static struct
 {
-    char tree[CLI_PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     int listening;
     unsigned long long listener;
     RemoteHostSession sessions[CLI_REMOTE_SESSIONS];
@@ -56,9 +56,9 @@ static struct
 
 // The thread of the host where a serve began it, whether that thread lives, and the wake that its end moves. They stay
 // out of s_host, which the host's end clears before the thread ends
-static CliThread s_host_thread;
+static Thread s_host_thread;
 static embed_atomic_u32 s_host_thread_live;
-static CliWake s_host_thread_wake = CLI_WAKE_INIT;
+static Wake s_host_thread_wake = WAKE_INIT;
 
 // the bytes of a session's stream read, the bytes of its hello first
 static long long host_read(void *context, unsigned char *bytes, unsigned long long capacity)
@@ -118,22 +118,22 @@ static void host_recv(void *context, unsigned int channel, const unsigned char *
 
 int cli_remote_host_path(const CliRemoteCfg *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, cli_message("remote-host.cannot-find-orior-folder"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-host.cannot-find-orior-folder"));
         return 0;
     }
-    VerbaLinea path = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea path = {args->path_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&path, home);
     mmgr_line_put(&path, "/remote");
     const unsigned long long folder = path.at;
     // The name of the socket is the first 16 bytes of a BLAKE3, in hex. It hashes the tree's path with its 0, then the
     // size of this program's file and the second of its last change. A program built again starts its own host, and
     // the host of the program before it ends once it holds no session
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     unsigned long long stamp[2] = {0ULL, 0ULL};
-    if (EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+    if (EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
                    .capacity_bytes = sizeof(program)))
     {
         (void)platform_file_size(program, &stamp[0]);
@@ -145,7 +145,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     if (args->tree != NULL)
     {
         blake3_taken(&hash, args->tree,
-                     cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = CLI_PATH_MAX_LEN}) + 1ULL);
+                     cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = PATH_MAX_LEN}) + 1ULL);
     }
     blake3_taken(&hash, stamp, sizeof(stamp));
     unsigned char name[BLAKE3_BYTES];
@@ -158,7 +158,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     mmgr_line_put(&path, ".sock");
     if (mmgr_line_finish(&path) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("remote-host.socket-path-host-too"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-host.socket-path-host-too"));
         return 0;
     }
     // the folder that only the reader can open, made where it is not there
@@ -167,7 +167,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     args->path_out[folder] = '/';
     if (!made)
     {
-        mmgr_line_put(args->err_msg, cli_message("remote-host.cannot-make-folder-socket"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-host.cannot-make-folder-socket"));
     }
     return made;
 }
@@ -177,7 +177,7 @@ int cli_remote_host_begun(const CliRemoteCfg *args)
     memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = sizeof(s_host)});
     if (!platform_local_listened(args->path, &s_host.listener))
     {
-        cli_message_put(&(CliMessageCfg){.id = "remote-host.host-cannot-listen",
+        command_line_message_put(&(MessageCfg){.id = "remote-host.host-cannot-listen",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){args->path},
@@ -212,9 +212,9 @@ static unsigned int host_session_found(const unsigned char *hello)
         return CLI_REMOTE_SESSIONS;
     }
     RemoteHostSession *const session = &s_host.sessions[free_place];
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     VerbaLinea named = {name, sizeof(name), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "remote-host.session-name",
+    command_line_message_put(&(MessageCfg){.id = "remote-host.session-name",
                                      .out = &named,
                                      .number_names = (const char *const[]){"number"},
                                      .numbers = (const unsigned long long[]){free_place},
@@ -411,7 +411,7 @@ static int host_held(const char *path, const char *tree, VerbaLinea *err_msg)
     if ((tree != NULL) &&
         (cellul.len(&(CatenaFinitaCfg){.src = tree, .cap = sizeof(s_host.tree)}) == sizeof(s_host.tree)))
     {
-        mmgr_line_put(err_msg, cli_message("remote-host.folder-host-too-long"));
+        mmgr_line_put(err_msg, command_line_message("remote-host.folder-host-too-long"));
         cli_remote_host_ended();
         return 0;
     }
@@ -419,8 +419,8 @@ static int host_held(const char *path, const char *tree, VerbaLinea *err_msg)
     if ((tree != NULL) && (tree[0] != '\0'))
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = tree, .cap = sizeof(s_host.tree)});
-        EMBED_CALL(cli_toolchains_root.set_tree, CliToolchainsRootCfg, .root = s_host.tree);
-        EMBED_CALL(cli_plugins_root.set_tree, CliPluginsRootCfg, .root = s_host.tree);
+        EMBED_CALL(toolchains_root.set_tree, ToolchainsRootCfg, .root = s_host.tree);
+        EMBED_CALL(plugins_root.set_tree, PluginsRootCfg, .root = s_host.tree);
         EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = s_host.tree);
     }
     return 1;
@@ -430,10 +430,10 @@ static int host_held(const char *path, const char *tree, VerbaLinea *err_msg)
 static void host_run(void *context)
 {
     (void)context;
-    unsigned long long idle_from = cli_clock_milliseconds();
+    unsigned long long idle_from = clock_milliseconds();
     for (;;)
     {
-        const unsigned long long now_ms = cli_clock_milliseconds();
+        const unsigned long long now_ms = clock_milliseconds();
         (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = now_ms, .wait_ms = 1000ULL);
         idle_from = (cli_remote_host_sessions() != 0u) ? now_ms : idle_from;
         if ((now_ms - idle_from) > CLI_REMOTE_HOST_IDLE_MS)
@@ -446,7 +446,7 @@ static void host_run(void *context)
 
 int cli_remote_host(const CliRemoteCfg *args)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = args->tree,
                     .err_msg = args->err_msg) ||
         !host_held(path, args->tree, args->err_msg))
@@ -462,7 +462,7 @@ static void host_thread_run(void *context)
 {
     host_run(context);
     EMBED_ATOMIC_STORE(&s_host_thread_live, 0u);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_host_thread_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_host_thread_wake);
 }
 
 // the wait until the host's thread ended, where a serve began one. The call reads the wake before the test. An end
@@ -471,21 +471,21 @@ static void host_thread_waited(void)
 {
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_host_thread_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_host_thread_wake);
         if (EMBED_ATOMIC_LOAD(&s_host_thread_live) == 0u)
         {
             return;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_host_thread_wake, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_host_thread_wake, .seen = seen);
     }
 }
 
 // the host's thread begun, with its mark set first. The return is 1, or 0 where it could not start
 static int host_thread_started(void)
 {
-    s_host_thread = (CliThread){host_thread_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_host_thread = (Thread){host_thread_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     EMBED_ATOMIC_STORE(&s_host_thread_live, 1u);
-    if (EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_host_thread))
+    if (EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_host_thread))
     {
         return 1;
     }
@@ -503,7 +503,7 @@ typedef struct
 // cli_remote_serve, working in `cell`
 static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *cell)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = args->tree,
                     .err_msg = args->err_msg))
     {
@@ -514,7 +514,7 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
     // Where no host listens, this process is the host, on a thread of its own. The host outlives the passes of this
     // serve until it holds no session for CLI_REMOTE_HOST_IDLE_MS. Thus a session outlives a link that drops. A serve
     // that cannot listen joins the host that another serve began in the same moment
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea held_err = {why, sizeof(why), 0ULL};
     // a serve waits at its end only for the thread that it began itself
     const int held = !joined && host_held(path, args->tree, &held_err);
@@ -522,18 +522,18 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
     if (held && !began)
     {
         cli_remote_host_ended();
-        mmgr_line_put(args->err_msg, cli_message("remote-host.thread-host-remote-mode"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-host.thread-host-remote-mode"));
         return 0;
     }
-    const unsigned long long until = cli_clock_milliseconds() + REMOTE_SERVE_START_MS;
-    while (!joined && (cli_clock_milliseconds() < until))
+    const unsigned long long until = clock_milliseconds() + REMOTE_SERVE_START_MS;
+    while (!joined && (clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 50u);
         joined = platform_local_joined(path, &host);
     }
     if (!joined)
     {
-        mmgr_line_put(args->err_msg, cli_message("remote-host.host-remote-mode-did"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-host.host-remote-mode-did"));
         (void)mmgr_line_finish(&held_err);
         if (held_err.at != 0ULL)
         {
@@ -598,7 +598,7 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
 
 int cli_remote_serve(const CliRemoteCfg *args)
 {
-    CliRemoteServeCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_remote_owner);
+    CliRemoteServeCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_remote_owner);
     if (cell == NULL)
     {
         return 0;
@@ -606,6 +606,6 @@ int cli_remote_serve(const CliRemoteCfg *args)
     // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_remote_serve_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_remote_owner);
     return done;
 }

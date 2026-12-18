@@ -5,7 +5,7 @@
 #include "../../../../includes/text/text.h"
 #include "catalog_internal.h"
 #include "../../../../includes/pool/pool.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A reading's lists, in a cell that the read takes and gives back. That is the runs, parts and paths listed,
 // the subjects, and the folders within them and their files. Also the folders of each depth collected. Each list is in
@@ -23,9 +23,9 @@ typedef struct
 
 typedef struct
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     const char *key;
-    char (*list)[CLI_PATH_MAX_LEN];
+    char (*list)[PATH_MAX_LEN];
     unsigned int count;
     int required;
     const char *root;
@@ -37,26 +37,26 @@ typedef struct
     CliCatalogJobsWorkState *jobs;
 } CatalogJobsCtx;
 // the arguments every run of the driver ends with
-EMBED_INLINE void cli_set(const CatalogJobsCtx *args)
+EMBED_INLINE void toolchains_set(const CatalogJobsCtx *args)
 {
-    CliCatalog *catalog = args->catalog;
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_VALUE, .a = "set",
+    Catalog *catalog = args->catalog;
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_VALUE, .a = "set",
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WORDS, .a = "samples",
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS, .a = "samples",
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
 }
 
 // a choice param of the runs listed
-EMBED_INLINE void cli_choice(const CatalogJobsCtx *args)
+EMBED_INLINE void executables_choice(const CatalogJobsCtx *args)
 {
-    CliCatalog *catalog = args->catalog;
+    Catalog *catalog = args->catalog;
     const char *key = args->key;
     int required = args->required;
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = key, .type = "choice",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = key, .type = "choice",
                .required = required);
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = catalog, .choice = args->list[at]);
+        EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog, .choice = args->list[at]);
     }
 }
 
@@ -64,12 +64,12 @@ EMBED_INLINE void cli_choice(const CatalogJobsCtx *args)
 EMBED_INLINE void cli_driver(const CatalogJobsCtx *args)
 {
     const char *root = args->root;
-    CliCatalog *catalog = args->catalog;
-    char source[CLI_PATH_MAX_LEN];
-    char file[CLI_PATH_MAX_LEN];
-    char tracker[CLI_PATH_MAX_LEN];
-    char base[CLI_PATH_MAX_LEN];
-    char cfg[CLI_PATH_MAX_LEN];
+    Catalog *catalog = args->catalog;
+    char source[PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char tracker[PATH_MAX_LEN];
+    char base[PATH_MAX_LEN];
+    char cfg[PATH_MAX_LEN];
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = root,
                .name = "examples/cell_tracking/src/track_driver/track_driver.cu", .path_out = source);
     char *const text = EMBED_CALL(cli_catalog_path_out_internal.script_alloc, CliCatalogPathOutCtx, .path = source);
@@ -85,8 +85,8 @@ EMBED_INLINE void cli_driver(const CatalogJobsCtx *args)
             ? EMBED_CALL(cli_catalog_capacity_internal.driver_parts, CliCatalogCapacityCtx, .source = text,
                          .parts = args->jobs->parts.name, .capacity = args->jobs->parts.capacity)
             : 0u;
-    g_platform_guard->buf_release(text, g_cli_catalog_owner);
-    EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = source, .relative_out = file);
+    g_platform_guard->buf_release(text, g_catalog_owner);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = source, .relative_out = file);
     char *const reserved = EMBED_CALL(cli_catalog_path_internal.about_alloc, CliCatalogPathCtx, .path = source);
     const char *const about = (reserved != NULL) ? reserved : "";
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = root,
@@ -98,101 +98,101 @@ EMBED_INLINE void cli_driver(const CatalogJobsCtx *args)
     unsigned int runs = 0u;
     if (EMBED_CALL(cli_catalog_max_internal.paths_capacity, CliCatalogMaxCtx, .paths = &args->jobs->runs, .max = 1u))
     {
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = base,
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = base,
                    .relative_out = args->jobs->runs.path[0]);
         runs = EMBED_CALL(cli_catalog_filter_internal.paths, CliCatalogFilterCtx, .root = root, .dir = cfg,
                           .filter = cli_catalog_is_cfg, .list = &args->jobs->runs, .at = 1u);
     }
 
-    EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = catalog, .id = "ingest/track_driver",
+    EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog, .id = "ingest/track_driver",
                .group = "ingest", .title = "track_driver --ingest", .file = file, .about = about, .opens = "");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "source", .type = "dir",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "source", .type = "dir",
                .required = 1);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "axes", .type = "word",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "axes", .type = "word",
                .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "channel", .type = "word",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "channel", .type = "word",
                .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "set", .type = "save-dir",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "set", .type = "save-dir",
                .required = 1);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "samples", .type = "words",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "samples", .type = "words",
                .required = 0);
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
-               .program = CLI_PROGRAM_BUILT, .text = "track_driver", .tool_program = NULL, .system = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_LIT, .a = "--ingest",
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
+               .program = PROGRAM_BUILT, .text = "track_driver", .tool_program = NULL, .system = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = "--ingest",
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--source",
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--source",
                .b = "source", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--axes",
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--axes",
                .b = "axes", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--channel",
-               .b = "channel", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_set, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG,
+               .a = "--channel", .b = "channel", .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(toolchains_set, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog);
 
-    EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = catalog, .id = "run/track_driver",
+    EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog, .id = "run/track_driver",
                .group = "run", .title = "track_driver --run", .file = file, .about = about, .opens = "");
-    EMBED_CALL(cli_choice, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog, .key = "cfg",
+    EMBED_CALL(executables_choice, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog, .key = "cfg",
                .list = args->jobs->runs.path, .count = runs, .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "cfg-out", .type = "save",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "cfg-out", .type = "save",
                .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "run", .type = "many",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "run", .type = "many",
                .required = 0);
     for (unsigned int at = 0u; at < parts; at += 1u)
     {
-        EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = catalog,
+        EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog,
                    .choice = args->jobs->parts.name[at]);
     }
-    EMBED_CALL(cli_catalog_choice_table.words, CliCatalogChoiceCfg, .catalog = catalog);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "set", .type = "dir",
+    EMBED_CALL(catalog_choice_table.words, CatalogChoiceCfg, .catalog = catalog);
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "set", .type = "dir",
                .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "samples", .type = "words",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "samples", .type = "words",
                .required = 0);
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
-               .program = CLI_PROGRAM_BUILT, .text = "track_driver", .tool_program = NULL, .system = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--cfg",
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
+               .program = PROGRAM_BUILT, .text = "track_driver", .tool_program = NULL, .system = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--cfg",
                .b = "cfg", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--cfg-out",
-               .b = "cfg-out", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_EACH, .a = "--run",
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG,
+               .a = "--cfg-out", .b = "cfg-out", .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_EACH, .a = "--run",
                .b = "run", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WORDS, .a = "arguments",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_set, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
+               .a = "arguments", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(toolchains_set, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog);
 
-    EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = catalog, .id = "render/track_driver",
+    EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog, .id = "render/track_driver",
                .group = "render", .title = "track_driver --vis", .file = file, .about = about, .opens = "");
-    EMBED_CALL(cli_choice, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog, .key = "cfg",
+    EMBED_CALL(executables_choice, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog, .key = "cfg",
                .list = args->jobs->runs.path, .count = runs, .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "vis", .type = "save",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "vis", .type = "save",
                .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "export", .type = "save",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "export", .type = "save",
                .required = 0);
-    EMBED_CALL(cli_catalog_choice_table.words, CliCatalogChoiceCfg, .catalog = catalog);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "set", .type = "dir",
+    EMBED_CALL(catalog_choice_table.words, CatalogChoiceCfg, .catalog = catalog);
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "set", .type = "dir",
                .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "samples", .type = "words",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "samples", .type = "words",
                .required = 0);
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
-               .program = CLI_PROGRAM_BUILT, .text = "track_driver", .tool_program = NULL, .system = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--cfg",
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
+               .program = PROGRAM_BUILT, .text = "track_driver", .tool_program = NULL, .system = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--cfg",
                .b = "cfg", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--vis",
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--vis",
                .b = "vis", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG, .a = "--export",
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--export",
                .b = "export", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WORDS, .a = "arguments",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_set, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog);
-    g_platform_guard->buf_release(reserved, g_cli_catalog_owner);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
+               .a = "arguments", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(toolchains_set, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog);
+    g_platform_guard->buf_release(reserved, g_catalog_owner);
 }
 
 // The other runners: the Navier-Stokes programs on their cfgs and the qasm circuits
 EMBED_INLINE void cli_runners(const CatalogJobsCtx *args)
 {
     const char *root = args->root;
-    CliCatalog *catalog = args->catalog;
-    char navier[CLI_PATH_MAX_LEN];
-    char script[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    Catalog *catalog = args->catalog;
+    char navier[PATH_MAX_LEN];
+    char script[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = root,
                .name = "examples/navier_stokes/run.sh", .path_out = navier);
     char *const text = EMBED_CALL(cli_catalog_path_out_internal.script_alloc, CliCatalogPathOutCtx, .path = navier);
@@ -208,33 +208,33 @@ EMBED_INLINE void cli_runners(const CatalogJobsCtx *args)
                              .text_read = text, .variable = "PROGRAM", .names_callback = args->jobs->parts.name,
                              .capacity = args->jobs->parts.capacity)
                 : 0u;
-        g_platform_guard->buf_release(text, g_cli_catalog_owner);
+        g_platform_guard->buf_release(text, g_catalog_owner);
         EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = root,
                    .name = "examples/navier_stokes/cfg", .path_out = folder);
         const unsigned int configs =
             EMBED_CALL(cli_catalog_filter_internal.paths, CliCatalogFilterCtx, .root = root, .dir = folder,
                        .filter = cli_catalog_is_cfg, .list = &args->jobs->runs, .at = 0u);
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = navier,
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = navier,
                    .relative_out = script);
         EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = root,
                    .group = "run", .path = navier, .title = NULL, .opens = "");
-        EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "program",
+        EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "program",
                    .type = "choice", .required = 1);
         for (unsigned int at = 0u; at < programs; at += 1u)
         {
-            EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = catalog,
+            EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog,
                        .choice = args->jobs->parts.name[at]);
         }
-        EMBED_CALL(cli_choice, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog, .key = "cfg",
+        EMBED_CALL(executables_choice, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog, .key = "cfg",
                    .list = args->jobs->runs.path, .count = configs, .required = 1);
-        EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
-                   .program = CLI_PROGRAM_BASH, .text = script, .tool_program = NULL, .system = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_VALUE,
+        EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
+                   .program = PROGRAM_BASH, .text = script, .tool_program = NULL, .system = 0);
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_VALUE,
                    .a = "program", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_VALUE, .a = "cfg",
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_VALUE, .a = "cfg",
                    .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     }
-    char qasm[CLI_PATH_MAX_LEN];
+    char qasm[PATH_MAX_LEN];
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = root,
                .name = "examples/qasm/run.sh", .path_out = qasm);
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = qasm))
@@ -244,22 +244,22 @@ EMBED_INLINE void cli_runners(const CatalogJobsCtx *args)
         const unsigned int circuits =
             EMBED_CALL(cli_catalog_filter_internal.paths, CliCatalogFilterCtx, .root = root, .dir = folder,
                        .filter = cli_catalog_is_qasm, .list = &args->jobs->runs, .at = 0u);
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = qasm, .relative_out = script);
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = qasm, .relative_out = script);
         EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = root,
                    .group = "run", .path = qasm, .title = NULL, .opens = "");
-        EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "circuit",
+        EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "circuit",
                    .type = "choice-or-file", .required = 1);
         for (unsigned int at = 0u; at < circuits; at += 1u)
         {
-            EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = catalog,
+            EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog,
                        .choice = args->jobs->runs.path[at]);
         }
-        EMBED_CALL(cli_catalog_choice_table.words, CliCatalogChoiceCfg, .catalog = catalog);
-        EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
-                   .program = CLI_PROGRAM_BASH, .text = script, .tool_program = NULL, .system = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WORDS,
+        EMBED_CALL(catalog_choice_table.words, CatalogChoiceCfg, .catalog = catalog);
+        EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
+                   .program = PROGRAM_BASH, .text = script, .tool_program = NULL, .system = 0);
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
                    .a = "arguments", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_VALUE,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_VALUE,
                    .a = "circuit", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     }
 }
@@ -268,12 +268,12 @@ EMBED_INLINE void cli_runners(const CatalogJobsCtx *args)
 EMBED_INLINE void cli_view(const CatalogJobsCtx *args)
 {
     const char *root = args->root;
-    CliCatalog *catalog = args->catalog;
+    Catalog *catalog = args->catalog;
     const char *path = args->path;
     unsigned int *seen = args->seen;
     for (unsigned int at = 0u; at < *seen; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->jobs->paths.path[at], .other = path, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->jobs->paths.path[at], .other = path, .cap = POOL_BYTES}))
         {
             return;
         }
@@ -282,36 +282,36 @@ EMBED_INLINE void cli_view(const CatalogJobsCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->jobs->paths.path[*seen],
                                 .src = path,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
         *seen += 1u;
     }
-    char file[CLI_PATH_MAX_LEN];
-    char stem[CLI_NAME_MAX_LEN];
-    EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = path, .relative_out = file);
+    char file[PATH_MAX_LEN];
+    char stem[NAME_MAX_LEN];
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = path, .relative_out = file);
     EMBED_CALL(cli_catalog_path_out_internal.stem, CliCatalogPathOutCtx, .path = path, .out = stem);
     const char *title = stem;
-    while (cellul.starts(&(CatenaFinitaCfg){.src = title, .other = "build_", .cap = CLI_POOL_BYTES}))
+    while (cellul.starts(&(CatenaFinitaCfg){.src = title, .other = "build_", .cap = POOL_BYTES}))
     {
         title += 6;
     }
     EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = root,
                .group = "view", .path = path, .title = title, .opens = "views");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = "input", .type = "file",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "input", .type = "file",
                .required = 0);
-    EMBED_CALL(cli_catalog_choice_table.words, CliCatalogChoiceCfg, .catalog = catalog);
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
-               .program = CLI_PROGRAM_PYTHON, .text = file, .tool_program = NULL, .system = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_VALUE, .a = "input",
+    EMBED_CALL(catalog_choice_table.words, CatalogChoiceCfg, .catalog = catalog);
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
+               .program = PROGRAM_PYTHON, .text = file, .tool_program = NULL, .system = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_VALUE, .a = "input",
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WORDS, .a = "arguments",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
+               .a = "arguments", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
 }
 
 // Every page builder: the viewers, and the builders beside the examples that write a page. A builder that takes a file
 // as its first word gets one, and every one takes free words after it
 EMBED_INLINE void cli_views(const CatalogJobsCtx *args)
 {
-    char examples[CLI_PATH_MAX_LEN];
+    char examples[PATH_MAX_LEN];
     unsigned int positions = 0u;
     unsigned int seen = 0u;
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = args->root, .name = "examples",
@@ -329,19 +329,19 @@ EMBED_INLINE void cli_views(const CatalogJobsCtx *args)
     for (unsigned int at = 0u; (at < args->jobs->subjects.count) && ((positions + 2u) <= args->jobs->runs.capacity);
          at += 1u)
     {
-        char subject[CLI_PATH_MAX_LEN];
+        char subject[PATH_MAX_LEN];
         EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = examples,
                    .name = args->jobs->subjects.name[at], .path_out = subject);
         EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = subject, .name = "maint",
                    .path_out = args->jobs->runs.path[positions]);
         memor.cpy(&(MemoriaCfg){.dst = args->jobs->runs.path[positions + 1u],
                                 .src = subject,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = subject, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = subject, .cap = POOL_BYTES}) + 1u});
         positions += 2u;
     }
     for (unsigned int at = 0u; at < positions; at += 1u)
     {
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = args->jobs->runs.path[at],
                    .folders = 0, .filter = cli_catalog_is_builder, .entries = &args->jobs->files);
         (void)EMBED_CALL(cli_catalog_max_internal.paths_capacity, CliCatalogMaxCtx, .paths = &args->jobs->paths,
@@ -370,7 +370,7 @@ EMBED_INLINE void cli_views(const CatalogJobsCtx *args)
 // whether a folder is a stage's: its name two or more characters, a digit and then `_`
 EMBED_INLINE int cli_is_stage(const CatalogJobsCtx *args)
 {
-    return (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) > 2u) && (args->name[0] >= '0') &&
+    return (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) > 2u) && (args->name[0] >= '0') &&
            (args->name[0] <= '9') && (args->name[1] == '_');
 }
 
@@ -379,30 +379,30 @@ EMBED_INLINE int cli_is_stage(const CatalogJobsCtx *args)
 EMBED_INLINE void cli_stage_script(const CatalogJobsCtx *args)
 {
     const char *root = args->root;
-    CliCatalog *catalog = args->catalog;
+    Catalog *catalog = args->catalog;
     unsigned int *seen = args->seen;
-    char script[CLI_PATH_MAX_LEN];
-    char file[CLI_PATH_MAX_LEN];
-    char title[CLI_PATH_MAX_LEN];
+    char script[PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char title[PATH_MAX_LEN];
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = args->path, .name = args->name,
                .path_out = script);
-    EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = script, .relative_out = file);
-    EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->under, .path = script,
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = script, .relative_out = file);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->under, .path = script,
                .relative_out = title);
     if (*seen < args->jobs->paths.capacity)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->jobs->paths.path[*seen],
                                 .src = file,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}) + 1u});
         *seen += 1u;
     }
     EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = root,
                .group = "stage", .path = script, .title = title, .opens = "");
-    EMBED_CALL(cli_catalog_choice_table.words, CliCatalogChoiceCfg, .catalog = catalog);
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
-               .program = CLI_PROGRAM_PYTHON, .text = file, .tool_program = NULL, .system = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WORDS, .a = "arguments",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(catalog_choice_table.words, CatalogChoiceCfg, .catalog = catalog);
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
+               .program = PROGRAM_PYTHON, .text = file, .tool_program = NULL, .system = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
+               .a = "arguments", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
 }
 
 // Each subject's stage scripts, one job a script. Also one pipeline a subject, which runs its stages in order and stops
@@ -410,15 +410,15 @@ EMBED_INLINE void cli_stage_script(const CatalogJobsCtx *args)
 EMBED_INLINE void cli_stages(const CatalogJobsCtx *args)
 {
     const char *root = args->root;
-    CliCatalog *catalog = args->catalog;
-    char examples[CLI_PATH_MAX_LEN];
+    Catalog *catalog = args->catalog;
+    char examples[PATH_MAX_LEN];
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = root, .name = "examples",
                .path_out = examples);
     EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = examples, .folders = 1,
                .filter = NULL, .entries = &args->jobs->subjects);
     for (unsigned int at = 0u; at < args->jobs->subjects.count; at += 1u)
     {
-        char subject[CLI_PATH_MAX_LEN];
+        char subject[PATH_MAX_LEN];
         EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = examples,
                    .name = args->jobs->subjects.name[at], .path_out = subject);
         EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = subject, .folders = 1,
@@ -430,7 +430,7 @@ EMBED_INLINE void cli_stages(const CatalogJobsCtx *args)
             {
                 continue;
             }
-            char folder[CLI_PATH_MAX_LEN];
+            char folder[PATH_MAX_LEN];
             EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = subject,
                        .name = args->jobs->inner.name[stage], .path_out = folder);
             EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = folder, .folders = 0,
@@ -447,16 +447,16 @@ EMBED_INLINE void cli_stages(const CatalogJobsCtx *args)
         {
             continue;
         }
-        char name[CLI_NAME_MAX_LEN];
-        char id[CLI_PATH_MAX_LEN];
-        char file[CLI_PATH_MAX_LEN];
-        char readme[CLI_PATH_MAX_LEN];
+        char name[NAME_MAX_LEN];
+        char id[PATH_MAX_LEN];
+        char file[PATH_MAX_LEN];
+        char readme[PATH_MAX_LEN];
         EMBED_CALL(cli_catalog_path_out_internal.stem, CliCatalogPathOutCtx, .path = subject, .out = name);
         VerbaLinea line = {id, sizeof(id), 0ULL};
         mmgr_line_put(&line, "pipeline/");
         mmgr_line_put(&line, name);
         mmgr_line_finish(&line);
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = subject,
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = subject,
                    .relative_out = file);
         EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = subject,
                    .name = "README.md", .path_out = readme);
@@ -464,15 +464,15 @@ EMBED_INLINE void cli_stages(const CatalogJobsCtx *args)
             EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = readme)
                 ? EMBED_CALL(cli_catalog_path_out_internal.markdown_alloc, CliCatalogPathOutCtx, .path = readme)
                 : NULL;
-        EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = catalog, .id = id, .group = "pipeline",
+        EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog, .id = id, .group = "pipeline",
                    .title = name, .file = file, .about = (about != NULL) ? about : "", .opens = "");
-        g_platform_guard->buf_release(about, g_cli_catalog_owner);
+        g_platform_guard->buf_release(about, g_catalog_owner);
         for (unsigned int each = 0u; each < every; each += 1u)
         {
-            EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
-                       .program = CLI_PROGRAM_PYTHON, .text = args->jobs->paths.path[each], .tool_program = NULL,
+            EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
+                       .program = PROGRAM_PYTHON, .text = args->jobs->paths.path[each], .tool_program = NULL,
                        .system = 0);
-            EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WORDS,
+            EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
                        .a = "arguments", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
         }
     }
@@ -484,7 +484,7 @@ static unsigned int cli_collect(const CatalogJobsCtx *args)
 {
     const char *name = args->name;
     unsigned int count = args->count;
-    char here[CLI_PATH_MAX_LEN];
+    char here[PATH_MAX_LEN];
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = args->under, .name = name,
                .path_out = here);
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = here) &&
@@ -493,7 +493,7 @@ static unsigned int cli_collect(const CatalogJobsCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->jobs->paths.path[count],
                                 .src = here,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = here, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = here, .cap = POOL_BYTES}) + 1u});
         count += 1u;
     }
     if (args->depth >= 16u)
@@ -505,13 +505,13 @@ static unsigned int cli_collect(const CatalogJobsCtx *args)
                .filter = NULL, .entries = &args->jobs->dirs[args->depth]);
     for (unsigned int at = 0u; at < args->jobs->dirs[args->depth].count; at += 1u)
     {
-        char dir[CLI_PATH_MAX_LEN];
+        char dir[PATH_MAX_LEN];
         EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = args->under,
                    .name = args->jobs->dirs[args->depth].name[at], .path_out = dir);
         count = EMBED_CALL(cli_collect, CatalogJobsCtx, .jobs = args->jobs, .under = dir, .name = name, .count = count,
                            .depth = args->depth + 1u);
     }
-    g_platform_guard->buf_release((&args->jobs->dirs[args->depth])->name, g_cli_catalog_owner);
+    g_platform_guard->buf_release((&args->jobs->dirs[args->depth])->name, g_catalog_owner);
     (&args->jobs->dirs[args->depth])->name = NULL;
     (&args->jobs->dirs[args->depth])->count = 0u;
     (&args->jobs->dirs[args->depth])->capacity = 0u;
@@ -522,9 +522,9 @@ static unsigned int cli_collect(const CatalogJobsCtx *args)
 EMBED_INLINE void cli_tests(const CatalogJobsCtx *args)
 {
     const char *root = args->root;
-    CliCatalog *catalog = args->catalog;
-    char under[CLI_PATH_MAX_LEN];
-    char examples[CLI_PATH_MAX_LEN];
+    Catalog *catalog = args->catalog;
+    char under[PATH_MAX_LEN];
+    char examples[PATH_MAX_LEN];
     EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = root, .name = "utils/test",
                .path_out = under);
     unsigned int count = EMBED_CALL(cli_collect, CatalogJobsCtx, .jobs = args->jobs, .under = under, .name = "run.sh",
@@ -535,7 +535,7 @@ EMBED_INLINE void cli_tests(const CatalogJobsCtx *args)
                .filter = NULL, .entries = &args->jobs->subjects);
     for (unsigned int at = 0u; at < args->jobs->subjects.count; at += 1u)
     {
-        char subject[CLI_PATH_MAX_LEN];
+        char subject[PATH_MAX_LEN];
         EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = examples,
                    .name = args->jobs->subjects.name[at], .path_out = subject);
         EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = subject, .name = "test",
@@ -543,7 +543,7 @@ EMBED_INLINE void cli_tests(const CatalogJobsCtx *args)
         count = EMBED_CALL(cli_collect, CatalogJobsCtx, .jobs = args->jobs, .under = under, .name = "run.sh",
                            .count = count, .depth = 0u);
     }
-    EMBED_CALL(cli_text_paths.paths_sort, CliTextPathsCfg, .paths = args->jobs->paths.path, .count = count);
+    EMBED_CALL(text_paths.paths_sort, TextPathsCfg, .paths = args->jobs->paths.path, .count = count);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         EMBED_CALL(cli_catalog_path_internal.bash_alone, CliCatalogPathCtx, .catalog = catalog, .root = root,
@@ -551,52 +551,52 @@ EMBED_INLINE void cli_tests(const CatalogJobsCtx *args)
     }
 }
 
-void cli_catalog_read(const CliCatalogRootCfg *args)
+void command_line_catalog_read(const CatalogRootCfg *args)
 {
-    CliCatalogJobsWorkState *const jobs = g_platform_guard->temporary_buf_alloc(sizeof(*jobs), g_cli_catalog_owner);
+    CliCatalogJobsWorkState *const jobs = g_platform_guard->temporary_buf_alloc(sizeof(*jobs), g_catalog_owner);
     if (jobs == NULL)
     {
         return;
     }
     memor.set(&(MemoriaCfg){.dst = jobs, .val = 0, .bytes = sizeof(*jobs)});
     EMBED_CALL(cli_catalog_path_internal.builds, CliCatalogPathCtx, .root = args->root, .catalog = args->catalog);
-    cli_catalog_root.executables_jobs(args);
-    cli_catalog_root.deploy_jobs(args);
-    cli_catalog_root.query_jobs(args);
+    catalog_root.executables_jobs(args);
+    catalog_root.deploy_jobs(args);
+    catalog_root.query_jobs(args);
     EMBED_CALL(cli_driver, CatalogJobsCtx, .jobs = jobs, .root = args->root, .catalog = args->catalog);
     EMBED_CALL(cli_runners, CatalogJobsCtx, .jobs = jobs, .root = args->root, .catalog = args->catalog);
     EMBED_CALL(cli_catalog_path_internal.sims, CliCatalogPathCtx, .root = args->root, .catalog = args->catalog);
     EMBED_CALL(cli_views, CatalogJobsCtx, .jobs = jobs, .root = args->root, .catalog = args->catalog);
     EMBED_CALL(cli_stages, CatalogJobsCtx, .jobs = jobs, .root = args->root, .catalog = args->catalog);
     EMBED_CALL(cli_tests, CatalogJobsCtx, .jobs = jobs, .root = args->root, .catalog = args->catalog);
-    g_platform_guard->buf_release(jobs->runs.path, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->runs.path, g_catalog_owner);
     jobs->runs.path = NULL;
     jobs->runs.capacity = 0u;
-    g_platform_guard->buf_release(jobs->parts.name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->parts.name, g_catalog_owner);
     jobs->parts.name = NULL;
     jobs->parts.count = 0u;
     jobs->parts.capacity = 0u;
-    g_platform_guard->buf_release(jobs->paths.path, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->paths.path, g_catalog_owner);
     jobs->paths.path = NULL;
     jobs->paths.capacity = 0u;
-    g_platform_guard->buf_release(jobs->subjects.name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->subjects.name, g_catalog_owner);
     jobs->subjects.name = NULL;
     jobs->subjects.count = 0u;
     jobs->subjects.capacity = 0u;
-    g_platform_guard->buf_release(jobs->inner.name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->inner.name, g_catalog_owner);
     jobs->inner.name = NULL;
     jobs->inner.count = 0u;
     jobs->inner.capacity = 0u;
-    g_platform_guard->buf_release(jobs->files.name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->files.name, g_catalog_owner);
     jobs->files.name = NULL;
     jobs->files.count = 0u;
     jobs->files.capacity = 0u;
     for (unsigned int depth = 0u; depth < 17u; depth += 1u)
     {
-        g_platform_guard->buf_release((&jobs->dirs[depth])->name, g_cli_catalog_owner);
+        g_platform_guard->buf_release((&jobs->dirs[depth])->name, g_catalog_owner);
         (&jobs->dirs[depth])->name = NULL;
         (&jobs->dirs[depth])->count = 0u;
         (&jobs->dirs[depth])->capacity = 0u;
     }
-    g_platform_guard->buf_release(jobs, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs, g_catalog_owner);
 }

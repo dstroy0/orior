@@ -63,11 +63,11 @@ typedef struct CliQuickCfg CliQuickCfg;
 typedef struct
 {
     unsigned int type;
-    char label[CLI_PATH_MAX_LEN];
+    char label[PATH_MAX_LEN];
     unsigned long long label_length;
-    char detail[CLI_PATH_MAX_LEN];
+    char detail[PATH_MAX_LEN];
     unsigned long long detail_length;
-    char keys[CLI_LABEL_MAX_LEN];
+    char keys[LABEL_MAX_LEN];
     unsigned long long keys_length;
     unsigned int label_marks[2u * CLI_QUICK_MARKS];
     unsigned int label_mark_count;
@@ -98,7 +98,7 @@ typedef struct
 {
     unsigned int type;
     const char *path;
-    CliPosition place;
+    Position place;
     int placed;
     const char *command;
     const char *keys;

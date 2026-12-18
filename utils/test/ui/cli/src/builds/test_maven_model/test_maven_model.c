@@ -72,11 +72,11 @@ static const CliMavenTextSizeModelNs s_test_alloc = {.model_alloc = model_alloc_
 #define POM_PATH "/t/pom.xml"
 
 // the item of `items` that shows `label`, NULL where none does
-static const CliCompletion *item_labeled(const CliCompletions *items, const char *label)
+static const Completion *item_labeled(const Completions *items, const char *label)
 {
     for (unsigned int at = 0u; at < items->count; at += 1u)
     {
-        const CliCompletion *const item = &items->item[at];
+        const Completion *const item = &items->item[at];
         if ((item->label_size == CLI_UNITY_LENGTH(label)) &&
             (memor.cmp(&(MemoriaCfg){.src = items->text + item->label_at, .other = label, .bytes = item->label_size}) ==
              0))
@@ -88,14 +88,14 @@ static const CliCompletion *item_labeled(const CliCompletions *items, const char
 }
 
 // the item inserts `required`
-static void assert_inserts(const char *required, const CliCompletions *items, const CliCompletion *item)
+static void assert_inserts(const char *required, const Completions *items, const Completion *item)
 {
     TEST_ASSERT_NOT_NULL(item);
     CLI_TEST_ASSERT_TEXT(required, items->text + item->insert_at, item->insert_size);
 }
 
 // what completes the POM ending in `text`
-static const CliCompletions *completed(const char *text)
+static const Completions *completed(const char *text)
 {
     return cli_unity_build_completed("/t", POM_PATH, text);
 }
@@ -130,9 +130,9 @@ void tearDown(void)
 static int file_reads(const char *path, const char *text)
 {
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_checks_owner);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
     const int same = (bytes != NULL) && (size == length) &&
                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = text, .bytes = length}) == 0);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_checks_owner);
@@ -141,22 +141,22 @@ static int file_reads(const char *path, const char *text)
 
 void test_group_id_is_offered_as_a_snippet(void)
 {
-    const CliCompletions *const items = completed("<project>\n  <dependencies>\n    <dependency>\n      <gr");
-    const CliCompletion *const group = item_labeled(items, "groupId");
+    const Completions *const items = completed("<project>\n  <dependencies>\n    <dependency>\n      <gr");
+    const Completion *const group = item_labeled(items, "groupId");
     assert_inserts("groupId>$0</groupId>", items, group);
     TEST_ASSERT_TRUE(group->snippet);
 }
 
 void test_a_closing_tag_is_offered(void)
 {
-    const CliCompletions *const items = completed("<project>\n  <build>\n  </");
+    const Completions *const items = completed("<project>\n  <build>\n  </");
     TEST_ASSERT_GREATER_THAN_UINT(0u, items->count);
     assert_inserts("build>", items, &items->item[0]);
 }
 
 void test_a_property_completes_after_its_dot(void)
 {
-    const CliCompletions *const items = completed("<project><properties><a.b>1</a.b></properties><version>${a.");
+    const Completions *const items = completed("<project><properties><a.b>1</a.b></properties><version>${a.");
     TEST_ASSERT_EQUAL_UINT(1u, items->count);
     TEST_ASSERT_NOT_NULL(item_labeled(items, "b"));
 }
@@ -168,25 +168,25 @@ void test_a_scope_completes(void)
 
 void test_a_compiler_property_completes_inside_the_properties(void)
 {
-    const CliCompletions *const items = completed("<project><properties><maven.");
+    const Completions *const items = completed("<project><properties><maven.");
     assert_inserts("compiler.release>$0</maven.compiler.release>", items, item_labeled(items, "compiler.release"));
 }
 
 void test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("maven_home", home);
-    char was_profile[CLI_PATH_MAX_LEN];
-    char was_home[CLI_PATH_MAX_LEN];
+    char was_profile[PATH_MAX_LEN];
+    char was_home[PATH_MAX_LEN];
     const int had_profile = platform_environment("USERPROFILE", was_profile, sizeof(was_profile)) != 0ULL;
     const int had_home = platform_environment("HOME", was_home, sizeof(was_home)) != 0ULL;
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("USERPROFILE", home));
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("HOME", home));
-    char path[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int found = EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = path);
-    const int made = found && EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx,
+    const int made = found && EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx,
                                          .path = path, .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg);
     const int empty_document =
         made && file_reads(path, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -197,9 +197,9 @@ void test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are
                                  "</settings>\n");
     const int under_m2 =
         cellul.has(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .other = ".m2", .other_cap = sizeof(".m2")});
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path,
+    TEST_ASSERT_TRUE(EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
                                 .bytes = "<settings/>\n", .size = 12u, .fresh = 1));
-    const int again = EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = path,
+    const int again = EMBED_CALL(path_text_err_msg_internal.home_file_ensure, PathTextErrMsgCtx, .path = path,
                                  .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg);
     const int retained = again && file_reads(path, "<settings/>\n");
     (void)platform_environment_set("USERPROFILE", had_profile ? was_profile : "");
@@ -213,8 +213,8 @@ void test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are
 // ---- the model of a POM ----
 
 // The reader's home made the folder `home`, its old values kept to give back, or no home at all where `home` is NULL
-static char s_was_profile[CLI_PATH_MAX_LEN];
-static char s_was_home[CLI_PATH_MAX_LEN];
+static char s_was_profile[PATH_MAX_LEN];
+static char s_was_home[PATH_MAX_LEN];
 static int s_had_profile;
 static int s_had_home;
 
@@ -241,10 +241,10 @@ static void home_given_back(void)
 // the POM `text` written at `relative` under `root`, and its path into `path`
 static void pom_written(const char *root, const char *relative, const char *text, char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = path);
-    char folder[CLI_PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = path);
+    char folder[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder));
+        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     cli_unity_file(root, relative, text);
 }
@@ -279,9 +279,9 @@ static const char s_parent_pom[] =
 
 void test_a_poms_model_takes_its_parents_properties_profiles_and_managed_dependencies(void)
 {
-    char root[CLI_PATH_MAX_LEN];
-    char parent[CLI_PATH_MAX_LEN];
-    char child[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char parent[PATH_MAX_LEN];
+    char child[PATH_MAX_LEN];
     cli_unity_folder("maven_model_tree", root);
     pom_written(root, "parent/pom.xml", s_parent_pom, parent);
     static const char s_child[] = "<project><parent><groupId>g</groupId><artifactId>parent</artifactId>"
@@ -310,9 +310,9 @@ void test_a_poms_model_takes_its_parents_properties_profiles_and_managed_depende
 
 void test_a_parent_found_by_the_default_path_or_in_the_local_repository_or_not_at_all(void)
 {
-    char root[CLI_PATH_MAX_LEN];
-    char parent[CLI_PATH_MAX_LEN];
-    char child[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char parent[PATH_MAX_LEN];
+    char child[PATH_MAX_LEN];
     cli_unity_folder("maven_model_parents", root);
     pom_written(root, "pom.xml", s_parent_pom, parent);
     // a parent with no relative path is the POM of the folder above
@@ -321,20 +321,20 @@ void test_a_parent_found_by_the_default_path_or_in_the_local_repository_or_not_a
     pom_written(root, "a/pom.xml", s_default, child);
     TEST_ASSERT_TRUE(model_of(child, s_default)->whole);
     // an empty relative path finds the parent in the local repository that the settings name
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("maven_model_home", home);
     home_set(home);
-    char repository[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = home, .relative = "repo", .joined = repository);
-    char settings[CLI_PATH_MAX_LEN];
-    char text[CLI_PATH_MAX_LEN + 64u];
+    char repository[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = "repo", .joined = repository);
+    char settings[PATH_MAX_LEN];
+    char text[PATH_MAX_LEN + 64u];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "<settings><localRepository>");
     mmgr_line_put(&line, repository);
     mmgr_line_put(&line, "</localRepository></settings>");
     (void)mmgr_line_finish(&line);
     pom_written(home, ".m2/settings.xml", text, settings);
-    char stored[CLI_PATH_MAX_LEN];
+    char stored[PATH_MAX_LEN];
     pom_written(home, "repo/g/sub/parent/1.0/parent-1.0.pom", s_parent_pom, stored);
     static const char s_stored[] = "<project><parent><groupId>g.sub</groupId><artifactId>parent</artifactId>"
                                    "<version>1.0</version><relativePath/></parent></project>";
@@ -349,7 +349,7 @@ void test_a_parent_found_by_the_default_path_or_in_the_local_repository_or_not_a
     static char s_large[CLI_MAVEN_POM_TEXT + 64u];
     memor.set(&(MemoriaCfg){.dst = s_large, .val = ' ', .bytes = sizeof(s_large) - 1u});
     memor.cpy(&(MemoriaCfg){.dst = s_large, .src = "<project/>", .bytes = 10u});
-    char large[CLI_PATH_MAX_LEN];
+    char large[PATH_MAX_LEN];
     pom_written(root, "large/pom.xml", s_large, large);
     static const char s_to_large[] = "<project><parent><relativePath>../large</relativePath></parent></project>";
     pom_written(root, "d/pom.xml", s_to_large, child);
@@ -359,7 +359,7 @@ void test_a_parent_found_by_the_default_path_or_in_the_local_repository_or_not_a
     TEST_ASSERT_FALSE(model_of(child, s_self)->whole);
     // settings that name no repository fall back to the home's own, and no home names none
     pom_written(home, ".m2/settings.xml", "<settings/>", settings);
-    char named[CLI_PATH_MAX_LEN];
+    char named[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_maven_out_internal.local_repository, CliMavenOutCtx, .out_capacity = named));
     CLI_TEST_ASSERT_CONTAINS(".m2/repository", named);
     home_set(NULL);
@@ -372,8 +372,8 @@ void test_a_parent_found_by_the_default_path_or_in_the_local_repository_or_not_a
 
 void test_an_empty_pom_or_one_the_pool_cannot_read_gives_its_model_what_it_can(void)
 {
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("maven_model_cells", root);
     pom_written(root, "pom.xml", s_parent_pom, path);
     // no root element
@@ -414,11 +414,11 @@ void test_the_names_that_maven_gives_a_pom_are_free(void)
 
 void test_a_build_runs_the_nearest_wrapper_inside_the_tree_or_maven(void)
 {
-    char root[CLI_PATH_MAX_LEN];
-    char inner[CLI_PATH_MAX_LEN];
-    char out[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char inner[PATH_MAX_LEN];
+    char out[PATH_MAX_LEN];
     cli_unity_folder("maven_model_program", root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "a/b", .joined = inner);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "a/b", .joined = inner);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = inner));
     // no wrapper: maven itself; a wrapper at the top: two folders up; a wrapper in the folder: its own
     EMBED_CALL(cli_maven_out_internal.program, CliMavenOutCtx, .out_capacity = out, .root = root, .folder = inner);
@@ -432,14 +432,14 @@ void test_a_build_runs_the_nearest_wrapper_inside_the_tree_or_maven(void)
     // the tree's own folder, and a folder after a `\`, which POSIX keeps in its name, look no higher
     EMBED_CALL(cli_maven_out_internal.program, CliMavenOutCtx, .out_capacity = out, .root = inner, .folder = inner);
     TEST_ASSERT_EQUAL_STRING("./mvnw", out);
-    char back[CLI_PATH_MAX_LEN];
+    char back[PATH_MAX_LEN];
     VerbaLinea named = {back, sizeof(back), 0ULL};
     mmgr_line_put(&named, root);
     mmgr_line_put(&named, "\\x");
     (void)mmgr_line_finish(&named);
     EMBED_CALL(cli_maven_out_internal.program, CliMavenOutCtx, .out_capacity = out, .root = root, .folder = back);
     // a folder outside the tree looks no higher
-    char beside[CLI_PATH_MAX_LEN];
+    char beside[PATH_MAX_LEN];
     cli_unity_folder("maven_model_beside", beside);
     EMBED_CALL(cli_maven_out_internal.program, CliMavenOutCtx, .out_capacity = out, .root = root, .folder = beside);
     TEST_ASSERT_EQUAL_STRING("mvn", out);
@@ -450,9 +450,9 @@ void test_a_build_runs_the_nearest_wrapper_inside_the_tree_or_maven(void)
 
 void test_settings_with_no_repository_in_them_give_the_homes_own(void)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char settings[CLI_PATH_MAX_LEN];
-    char named[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char settings[PATH_MAX_LEN];
+    char named[PATH_MAX_LEN];
     cli_unity_folder("maven_model_settings", home);
     home_set(home);
     // no settings, settings with no element, and settings whose repository is empty
@@ -468,10 +468,10 @@ void test_settings_with_no_repository_in_them_give_the_homes_own(void)
 
 void test_a_parent_that_names_too_little_or_too_much_is_not_found(void)
 {
-    char root[CLI_PATH_MAX_LEN];
-    char child[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char child[PATH_MAX_LEN];
     cli_unity_folder("maven_model_names", root);
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("maven_model_names_home", home);
     home_set(home);
     // a POM's path with no folder in it, and parents that name a group alone, or a group and an artifact
@@ -483,10 +483,10 @@ void test_a_parent_that_names_too_little_or_too_much_is_not_found(void)
         "<project><parent><relativePath/><groupId>g</groupId><artifactId>a</artifactId></parent></project>";
     const int artifact = model_of(child, s_artifact)->whole;
     // a relative path past the room of a path, and coordinates whose place in the repository is past it
-    static char s_long[CLI_PATH_MAX_LEN + 128u];
+    static char s_long[PATH_MAX_LEN + 128u];
     VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
     mmgr_line_put(&line, "<project><parent><relativePath>");
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'r');
     }
@@ -518,8 +518,8 @@ void test_a_parent_that_names_too_little_or_too_much_is_not_found(void)
 
 void test_properties_and_dependencies_the_model_cannot_hold_are_left_out(void)
 {
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("maven_model_holds", root);
     // A property with elements inside it is empty, and so is one past the room of a value. The model manages no
     // dependency with no group, none whose key is past the room of a value, and none past its room

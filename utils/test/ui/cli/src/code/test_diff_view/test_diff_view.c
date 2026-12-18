@@ -21,9 +21,9 @@
 #include "ui/cli/src/code/git.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
-static char s_home[CLI_PATH_MAX_LEN];
+static char s_home[PATH_MAX_LEN];
 
 static char s_out[1u << 16u];
 
@@ -320,15 +320,15 @@ void test_white_space_set_aside_positions_lines_level_and_saves_its_setting(void
     TEST_ASSERT_TRUE(on);
     TEST_ASSERT_EQUAL_UINT(0u, rows());
     empty_is("No changes since the last commit.");
-    CliStateEntries entries =
-        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = s_home, .owner = g_cli_diff_view_owner});
+    StateEntries entries =
+        state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_diff_view_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
     char space[32];
     TEST_ASSERT_EQUAL_STRING("aside",
-                             cli_state_entry_value(&(CliStateEntryCfg){
+                             state_entry_value(&(StateEntryCfg){
                                  .entries = &entries, .key = "diff-space", .out = space, .capacity = sizeof(space)}));
     EMBED_CALL(cli_diff_view_option_on.begin, CliDiffViewOptionOnCfg, .entries = &entries);
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
     (void)EMBED_CALL(cli_diff_view_option_on.option_toggle, CliDiffViewOptionOnCfg, .option = CLI_DIFF_VIEW_SPACE,
                      .at = 0u);
     TEST_ASSERT_EQUAL_UINT(3u, rows());

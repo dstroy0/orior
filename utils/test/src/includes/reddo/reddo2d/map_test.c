@@ -104,7 +104,7 @@ static unsigned int length_of(const char *text)
 static unsigned int read_of(Reddo2dMap *map, const char *text, unsigned int *line)
 {
     return EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = text, .length = length_of(text), .map = map,
-                      .owner = g_cli_view_owner, .line_out = line);
+                      .owner = g_view_owner, .line_out = line);
 }
 
 // whether `count` bytes at `left` and `right` are the same
@@ -141,16 +141,16 @@ static void tmx_checked(void)
                   (map->objects[0].y == REDDO2D_FIXED(20)) && (map->objects[1].gid == 1u) &&
                   (map->objects[1].y == REDDO2D_FIXED(32)),
               "an object keeps its type and its box, and a tile object moves up to its top left");
-    cli_check(EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner,
+    cli_check(EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner,
                          .line_out = &line) == REDDO2D_NAME_UNKNOWN,
               "a map does not finish before its tileset of its own file reads");
     cli_check(
         (EMBED_CALL(reddo2d_map.tileset_read, Reddo2dMapCfg, .map = &s_map, .tileset = 0u, .text = s_tsx,
-                    .length = length_of(s_tsx), .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_RANGE) &&
+                    .length = length_of(s_tsx), .owner = g_view_owner, .line_out = &line) == REDDO2D_RANGE) &&
             (EMBED_CALL(reddo2d_map.tileset_read, Reddo2dMapCfg, .map = &s_map, .tileset = 1u, .text = s_tsx,
-                        .length = length_of(s_tsx), .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ),
+                        .length = length_of(s_tsx), .owner = g_view_owner, .line_out = &line) == REDDO2D_READ),
         "a TSX file reads into the tileset that names it, and into no other");
-    cli_check(EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner,
+    cli_check(EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner,
                          .line_out = &line) == REDDO2D_READ,
               "the map finishes");
     cli_check((map->names_count == 2u) &&
@@ -179,8 +179,8 @@ static void tmj_checked(void)
     cli_check(
         (read_of(&s_twin, s_tmj, &line) == REDDO2D_READ) &&
             (EMBED_CALL(reddo2d_map.tileset_read, Reddo2dMapCfg, .map = &s_twin, .tileset = 1u, .text = s_tsj,
-                        .length = length_of(s_tsj), .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ) &&
-            (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_twin, .owner = g_cli_view_owner,
+                        .length = length_of(s_tsj), .owner = g_view_owner, .line_out = &line) == REDDO2D_READ) &&
+            (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_twin, .owner = g_view_owner,
                         .line_out = &line) == REDDO2D_READ),
         "a TMJ map, its TSJ tileset and its finish read");
     const Reddo2dMap *const twin = &s_twin;
@@ -207,8 +207,8 @@ static void tmj_checked(void)
                   same(twin->bits, s_map.bits, sizeof(embed_u32) * 12u) && same(twin->solid, s_map.solid, 12u) &&
                   same(twin->names, s_map.names, sizeof(twin->names)),
               "the gids, the bits and the solid tiles of TMJ are those of TMX");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_twin, .owner = g_cli_view_owner);
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_twin, .owner = g_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
 }
 
 // The read of a map of 4 by 3 with one layer of the base64 `data` in the compression `compression`. The answer is
@@ -231,7 +231,7 @@ static int base64_read(const char *compression, const char *data)
     text[at] = '\0';
     unsigned int line = 0u;
     const int read = (read_of(&s_map, text, &line) == REDDO2D_READ) && same(s_map.gids, s_front, sizeof(s_front));
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     return read;
 }
 
@@ -293,18 +293,18 @@ static void refusals_checked(void)
                  "<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n"
                  "<tileset firstgid=\"1\" tilecount=\"4\"/>\n<layer><data encoding=\"csv\">9</data></layer></map>",
                  &line) == REDDO2D_READ) &&
-            (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner,
+            (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner,
                         .line_out = &line) == REDDO2D_NAME_UNKNOWN) &&
             (line == 3u),
         "a gid of no tileset does not finish, at the line of its layer");
-    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
 }
 
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     tmx_checked();
     tmj_checked();
     base64_checked();

@@ -16,7 +16,7 @@ typedef struct
     unsigned long long at;
     unsigned long long character_at;
     unsigned int last;
-} CliStep;
+} CatalogStep;
 unsigned long long cli_hit_cut(const CliFilesPathCtx *args)
 {
     // where the last character that is not whitespace ends, and where the last character retained ends
@@ -27,7 +27,7 @@ unsigned long long cli_hit_cut(const CliFilesPathCtx *args)
     while (at < args->size)
     {
         unsigned int character = 0u;
-        at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = args->text,
+        at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = args->text,
                          .length = args->size, .at = at, .character = &character);
         characters += (characters < CLI_HIT_TEXT) ? 1u : 0u;
         max = ((characters == CLI_HIT_TEXT) && (max == args->size)) ? at : max;
@@ -65,7 +65,7 @@ typedef struct
 
 // a place where the sift found the query: a hit where it is the first on its line. It is a whole word where the caller
 // asks for one
-static void cli_hit_at(const CliEachAtCfg *args)
+static void cli_hit_at(const EachAtCfg *args)
 {
     unsigned long long at = args->at;
     CliHitting *const hitting = (CliHitting *)args->context;
@@ -76,7 +76,7 @@ static void cli_hit_at(const CliEachAtCfg *args)
     }
     // Explicit cast reads the file's bytes as its text
     hitting->line +=
-        EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = (const char *)(bytes + hitting->counted),
+        EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = (const char *)(bytes + hitting->counted),
                    .size = at - hitting->counted, .byte = '\n');
     hitting->counted = at;
     if (hitting->line == hitting->last_line)
@@ -84,10 +84,10 @@ static void cli_hit_at(const CliEachAtCfg *args)
         return;
     }
     unsigned long long start = at;
-    start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = (const char *)bytes,
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = (const char *)bytes,
                        .at = start, .set = "\n");
     const unsigned long long end =
-        EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = (const char *)bytes, .at = at, .size = hitting->size)
+        EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = (const char *)bytes, .at = at, .size = hitting->size)
             .stop;
     // the characters before the query on its line, and the last of them
     unsigned long long before = 0ULL;
@@ -96,7 +96,7 @@ static void cli_hit_at(const CliEachAtCfg *args)
         unsigned long long place = start;
         while (place < at)
         {
-            place += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = bytes,
+            place += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = bytes,
                                 .length = at, .at = place, .character = &last);
             before += 1ULL;
         }
@@ -108,7 +108,7 @@ static void cli_hit_at(const CliEachAtCfg *args)
         const int has_next = after < end;
         if (has_next)
         {
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = bytes, .length = end,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = bytes, .length = end,
                        .at = after, .character = &next);
         }
         if (((before != 0ULL) &&
@@ -119,7 +119,7 @@ static void cli_hit_at(const CliEachAtCfg *args)
         }
     }
     hitting->last_line = hitting->line;
-    EMBED_CALL(hitting->put, CliHitAppendCfg, .context = hitting->context, .line = hitting->line, .col = before + 1ULL,
+    EMBED_CALL(hitting->put, HitAppendCfg, .context = hitting->context, .line = hitting->line, .col = before + 1ULL,
                .text = bytes + start,
                .size = EMBED_CALL(cli_files_path_internal.hit_cut, CliFilesPathCtx, .text = bytes + start,
                                   .size = end - start));
@@ -133,7 +133,7 @@ typedef struct
     unsigned long long at;
     const CliNeedle *needle;
     unsigned long long *after;
-    CliStep *step;
+    CatalogStep *step;
     unsigned long long *col;
 } FilesHitsCtx;
 // whether the characters of `line`, `size` bytes, from `at`, read in lower case, are the query's, the byte after them
@@ -149,7 +149,7 @@ EMBED_INLINE int cli_lower_at(const FilesHitsCtx *args)
             return 0;
         }
         unsigned int character = 0u;
-        at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = args->line,
+        at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = args->line,
                          .length = args->size, .at = at, .character = &character);
         if (EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = character) != args->needle->lower[index])
         {
@@ -163,7 +163,7 @@ EMBED_INLINE int cli_lower_at(const FilesHitsCtx *args)
 EMBED_INLINE void cli_on_step(const FilesHitsCtx *args)
 {
     unsigned int character = 0u;
-    args->step->at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = args->line,
+    args->step->at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = args->line,
                                  .length = args->size, .at = args->step->at, .character = &character);
     args->step->character_at += 1ULL;
     args->step->last = EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = character);
@@ -174,7 +174,7 @@ EMBED_INLINE void cli_on_step(const FilesHitsCtx *args)
 EMBED_INLINE int cli_line_match(const FilesHitsCtx *args)
 {
     unsigned long long *col = args->col;
-    CliStep step = {0ULL, 0ULL, 0u};
+    CatalogStep step = {0ULL, 0ULL, 0u};
     while (step.at < args->size)
     {
         unsigned long long after = 0ULL;
@@ -188,7 +188,7 @@ EMBED_INLINE int cli_line_match(const FilesHitsCtx *args)
         const int has_next = after < args->size;
         if (has_next)
         {
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = args->line,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = args->line,
                        .length = args->size, .at = after, .character = &next);
         }
         const int joined =
@@ -228,7 +228,7 @@ void cli_files_hits_in(const CliFilesContextCtx *args)
     unsigned int found = 0u;
     while ((start < args->size) && (found < CLI_HITS_MAX))
     {
-        const CliTextLine bounds = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg,
+        const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg,
                                               .text = (const char *)args->bytes_bytes, .at = start, .size = args->size);
         const unsigned long long end = bounds.stop;
         unsigned long long length = end - start;
@@ -238,7 +238,7 @@ void cli_files_hits_in(const CliFilesContextCtx *args)
         if (EMBED_CALL(cli_line_match, FilesHitsCtx, .line = args->bytes_bytes + start, .size = length,
                        .needle = args->needle, .col = &col))
         {
-            EMBED_CALL(args->put, CliHitAppendCfg, .context = args->context, .line = index, .col = col,
+            EMBED_CALL(args->put, HitAppendCfg, .context = args->context, .line = index, .col = col,
                        .text = args->bytes_bytes + start,
                        .size = EMBED_CALL(cli_files_path_internal.hit_cut, CliFilesPathCtx,
                                           .text = args->bytes_bytes + start, .size = length));

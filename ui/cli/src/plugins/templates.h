@@ -6,7 +6,7 @@
 // patterns show, past git's own folder (templates.c)
 #ifndef TEMPLATES_H
 #define TEMPLATES_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 
@@ -15,7 +15,7 @@ typedef struct CliTemplatesNameCfg CliTemplatesNameCfg;
 typedef struct CliTemplatesCfg CliTemplatesCfg;
 typedef struct CliTemplatesOutCfg CliTemplatesOutCfg;
 
-// the folder that contains the reader's templates, into `folder`, sized for CLI_PATH_MAX_LEN. 1, or 0 where impero has
+// the folder that contains the reader's templates, into `folder`, sized for PATH_MAX_LEN. 1, or 0 where impero has
 // no folder of its own
 int cli_templates_folder(const CliTemplatesCfg *args);
 // a project named `name` written in `parent` from the template `name_of_template`, with its folder into `made`. 1, or 0

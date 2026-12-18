@@ -39,8 +39,8 @@ _Static_assert((CLI_SCRIPTS_PRESSES & (CLI_SCRIPTS_PRESSES - 1u)) == 0u, "CLI_SC
 // of its rows, their count, and the field that has the keys, CLI_SCRIPTS_PANEL_ROWS for none
 typedef struct
 {
-    char id[CLI_NAME_MAX_LEN];
-    char panel[CLI_NAME_MAX_LEN];
+    char id[NAME_MAX_LEN];
+    char panel[NAME_MAX_LEN];
     char title[CLI_SCRIPTS_PANEL_TITLE];
     CliScriptsPanelPart tabs[CLI_SCRIPTS_PANEL_PARTS];
     unsigned int tab_count;
@@ -54,8 +54,8 @@ typedef struct
 // One press that waits: the plugin's id and the panel's id, the command, and its value as JSON
 typedef struct
 {
-    char id[CLI_NAME_MAX_LEN];
-    char panel[CLI_NAME_MAX_LEN];
+    char id[NAME_MAX_LEN];
+    char panel[NAME_MAX_LEN];
     char command[CLI_SCRIPTS_PANEL_COMMAND];
     char value[CLI_SCRIPTS_PANEL_VALUE];
 } ScriptsPress;
@@ -71,9 +71,9 @@ static ScriptsPress s_presses[CLI_SCRIPTS_PRESSES];
 static unsigned int s_press_first;
 static unsigned int s_press_count;
 static int s_press_started;
-static CliJobRing s_panels_jobs = CLI_JOB_RING_INIT(s_panels_jobs);
-static CliWake s_press_wake = CLI_WAKE_INIT;
-static CliThread s_press_worker;
+static JobRing s_panels_jobs = JOB_RING_INIT(s_panels_jobs);
+static Wake s_press_wake = WAKE_INIT;
+static Thread s_press_worker;
 
 // One call of the panels as a job: what the caller asks, and the cell that goes in. Then the cell that goes back after
 // the job, the press that goes in or comes out, and the result. Last, 1 where a field takes the keys, 1 where a key
@@ -104,8 +104,8 @@ static unsigned int panels_found(const CliScriptsPanelsCfg *args)
 {
     for (unsigned int at = 0u; at < s_panel_count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = s_panels[at].id, .other = args->id, .cap = CLI_NAME_MAX_LEN}) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = s_panels[at].panel, .other = args->panel, .cap = CLI_NAME_MAX_LEN}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = s_panels[at].id, .other = args->id, .cap = NAME_MAX_LEN}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = s_panels[at].panel, .other = args->panel, .cap = NAME_MAX_LEN}))
         {
             return at;
         }
@@ -160,23 +160,23 @@ int cli_scripts_panels_show(const CliScriptsPanelsCfg *args)
     ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
     if (args->row_count != 0u)
     {
-        job.cell = g_platform_guard->movable_buf_alloc(CLI_SCRIPTS_ROW_AT(args->row_count), g_cli_scripts_owner);
+        job.cell = g_platform_guard->movable_buf_alloc(CLI_SCRIPTS_ROW_AT(args->row_count), g_scripts_owner);
         if (job.cell == NULL)
         {
-            mmgr_line_put(args->err_msg, cli_message("scripts-calls.no-memory-call"));
+            mmgr_line_put(args->err_msg, command_line_message("scripts-calls.no-memory-call"));
             return 0;
         }
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = job.cell, .offset = 0ULL, .src = args->rows, .bytes = CLI_SCRIPTS_ROW_AT(args->row_count)});
     }
-    cli_job_ring_run(&s_panels_jobs, panels_show_job, &job);
+    job_ring_run(&s_panels_jobs, panels_show_job, &job);
     if (job.released != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(job.released, g_cli_scripts_owner);
+        (void)g_platform_guard->movable_buf_release(job.released, g_scripts_owner);
     }
     if (job.result == 0u)
     {
-        mmgr_line_put(args->err_msg, cli_message("scripts-calls.too-many-panels"));
+        mmgr_line_put(args->err_msg, command_line_message("scripts-calls.too-many-panels"));
     }
     return (int)job.result;
 }
@@ -209,10 +209,10 @@ static void panels_hide_job(void *context)
 void cli_scripts_panels_hide(const CliScriptsPanelsCfg *args)
 {
     ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_hide_job, &job);
+    job_ring_run(&s_panels_jobs, panels_hide_job, &job);
     if (job.released != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(job.released, g_cli_scripts_owner);
+        (void)g_platform_guard->movable_buf_release(job.released, g_scripts_owner);
     }
 }
 
@@ -227,7 +227,7 @@ static void panels_step_job(void *context)
 unsigned int cli_scripts_panels_step(void)
 {
     ScriptsPanelsJob job = {NULL, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_step_job, &job);
+    job_ring_run(&s_panels_jobs, panels_step_job, &job);
     return job.result;
 }
 
@@ -241,14 +241,14 @@ static void panels_count_job(void *context)
 unsigned int cli_scripts_panels_count(void)
 {
     ScriptsPanelsJob job = {NULL, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_count_job, &job);
+    job_ring_run(&s_panels_jobs, panels_count_job, &job);
     return job.result;
 }
 
 unsigned int cli_scripts_panels_displayed(void)
 {
     ScriptsPanelsJob job = {NULL, NULL, NULL, NULL, 0u, 1, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_count_job, &job);
+    job_ring_run(&s_panels_jobs, panels_count_job, &job);
     return job.result;
 }
 
@@ -266,7 +266,7 @@ static void panels_choose_job(void *context)
 void cli_scripts_panels_choose(const CliScriptsPanelsCfg *args)
 {
     ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_choose_job, &job);
+    job_ring_run(&s_panels_jobs, panels_choose_job, &job);
 }
 
 // the job of a title: the title of the panel `at` copied out, 1, or 0 past the last
@@ -284,7 +284,7 @@ static void panels_title_job(void *context)
 int cli_scripts_panels_title(const CliScriptsPanelsCfg *args)
 {
     ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_title_job, &job);
+    job_ring_run(&s_panels_jobs, panels_title_job, &job);
     return (int)job.result;
 }
 
@@ -307,7 +307,7 @@ static void panels_parts_job(void *context)
 unsigned int cli_scripts_panels_parts(const CliScriptsPanelsCfg *args)
 {
     ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_parts_job, &job);
+    job_ring_run(&s_panels_jobs, panels_parts_job, &job);
     return job.result;
 }
 
@@ -336,14 +336,14 @@ static void panels_row_job(void *context)
 unsigned int cli_scripts_panels_rows(void)
 {
     ScriptsPanelsJob job = {NULL, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_row_job, &job);
+    job_ring_run(&s_panels_jobs, panels_row_job, &job);
     return job.result;
 }
 
 int cli_scripts_panels_row(const CliScriptsPanelsCfg *args)
 {
     ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_row_job, &job);
+    job_ring_run(&s_panels_jobs, panels_row_job, &job);
     return (int)job.result;
 }
 
@@ -472,11 +472,11 @@ static void panels_fields_job(void *context)
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = shown->cell, .offset = CLI_SCRIPTS_ROW_AT(at), .dst = &row, .bytes = sizeof(row)});
             mmgr_line_put(job->fields, (job->result != 0u) ? "," : "");
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = job->fields,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = job->fields,
                        .text_bytes = (const unsigned char *)row.name,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = row.name, .cap = sizeof(row.name)}));
             mmgr_line_put(job->fields, ":");
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = job->fields,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = job->fields,
                        .text_bytes = (const unsigned char *)row.detail,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = sizeof(row.detail)}));
         }
@@ -500,28 +500,28 @@ static int panels_fields_gathered(const ScriptsPress *press, char **text_out, un
     for (;;)
     {
         ScriptsPanelsJob counted = {&named, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-        cli_job_ring_run(&s_panels_jobs, panels_fields_job, &counted);
+        job_ring_run(&s_panels_jobs, panels_fields_job, &counted);
         if (counted.result == 0u)
         {
             return 1;
         }
         const unsigned long long capacity = ((unsigned long long)counted.result * CLI_SCRIPTS_FIELD_JSON) + 3ULL;
-        char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_scripts_owner);
+        char *const text = g_platform_guard->temporary_buf_alloc(capacity, g_scripts_owner);
         if (text == NULL)
         {
-            mmgr_line_put(err_msg, cli_message("scripts-calls.no-memory-call"));
+            mmgr_line_put(err_msg, command_line_message("scripts-calls.no-memory-call"));
             return 0;
         }
         VerbaLinea line = mmgr_line_over(text, capacity);
         ScriptsPanelsJob written = {&named, NULL, NULL, NULL, 0u, 0, 0, 0, &line};
-        cli_job_ring_run(&s_panels_jobs, panels_fields_job, &written);
+        job_ring_run(&s_panels_jobs, panels_fields_job, &written);
         if (mmgr_line_ok(&line))
         {
             *text_out = text;
             *length_out = line.at;
             return 1;
         }
-        g_platform_guard->buf_release(text, g_cli_scripts_owner);
+        g_platform_guard->buf_release(text, g_scripts_owner);
     }
 }
 
@@ -533,13 +533,13 @@ static void panels_work(void *context)
     (void)context;
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_press_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_press_wake);
         ScriptsPress press;
         ScriptsPanelsJob taken = {NULL, NULL, NULL, &press, 0u, 0, 0, 0, NULL};
-        cli_job_ring_run(&s_panels_jobs, panels_taken_job, &taken);
+        job_ring_run(&s_panels_jobs, panels_taken_job, &taken);
         if (taken.result == 0u)
         {
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_press_wake, .seen = seen);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_press_wake, .seen = seen);
             continue;
         }
         PlatformPoolPass pass;
@@ -549,7 +549,7 @@ static void panels_work(void *context)
         }
         char answer_text[CLI_SCRIPTS_PRESS_ANSWER];
         VerbaLinea answer = {answer_text, sizeof(answer_text), 0ULL, panels_answer_dropped, NULL, 0ULL};
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const int valued = press.value[0] != '\0';
         char *fields = NULL;
@@ -562,9 +562,9 @@ static void panels_work(void *context)
                          .fields = fields, .fields_length = fields_length, .answer = &answer, .err_msg = &err_msg)) &&
             (mmgr_line_finish(&err_msg) != 0ULL))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+            notice_post(&(NoticesCfg){.text = why, .failed = 1});
         }
-        g_platform_guard->buf_release(fields, g_cli_scripts_owner);
+        g_platform_guard->buf_release(fields, g_scripts_owner);
         platform_pool_pass_left(&pass);
     }
 }
@@ -572,16 +572,16 @@ static void panels_work(void *context)
 int cli_scripts_panels_press(const CliScriptsPanelsCfg *args)
 {
     ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_press_job, &job);
+    job_ring_run(&s_panels_jobs, panels_press_job, &job);
     if (job.start)
     {
-        s_press_worker = (CliThread){panels_work, NULL, 0u};
-        if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_press_worker))
+        s_press_worker = (Thread){panels_work, NULL, 0u};
+        if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_press_worker))
         {
-            cli_job_ring_run(&s_panels_jobs, panels_unstarted_job, NULL);
+            job_ring_run(&s_panels_jobs, panels_unstarted_job, NULL);
         }
     }
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_press_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_press_wake);
     if (args->keys_out != NULL)
     {
         *args->keys_out = job.keys;
@@ -640,15 +640,15 @@ void cli_scripts_panels_type(const CliScriptsPanelsCfg *args)
 {
     // a control character typed, a tab or a return, is no part of the text. The call puts the bytes before the first
     const unsigned long long size =
-        EMBED_CALL(cli_text_at_size_classes.to_class, CliTextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
-                   .size = args->size, .classes = CLI_TEXT_CONTROLS, .set = "");
+        EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
+                   .size = args->size, .classes = TEXT_CONTROLS, .set = "");
     if (size == 0ULL)
     {
         return;
     }
     const CliScriptsPanelsCfg typed = {.text = args->text, .size = size};
     ScriptsPanelsJob job = {&typed, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_type_job, &job);
+    job_ring_run(&s_panels_jobs, panels_type_job, &job);
 }
 
 // The job of a key given to the field that has the keys. Backspace erases the field's last character, and Tab gives
@@ -715,7 +715,7 @@ static void panels_key_job(void *context)
 int cli_scripts_panels_key(const CliScriptsPanelsCfg *args)
 {
     ScriptsPanelsJob job = {args, NULL, NULL, NULL, 0u, 0, 0, 0, NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_key_job, &job);
+    job_ring_run(&s_panels_jobs, panels_key_job, &job);
     if (job.send)
     {
         (void)cli_scripts_panels_press(&(CliScriptsPanelsCfg){.source = CLI_SCRIPTS_PRESS_FOCUSED});
@@ -739,12 +739,12 @@ static void panels_end_job(void *context)
 void cli_scripts_panels_end(void)
 {
     const CarcerMovableEntry *cells[CLI_SCRIPTS_PANELS] = {NULL};
-    cli_job_ring_run(&s_panels_jobs, panels_end_job, cells);
+    job_ring_run(&s_panels_jobs, panels_end_job, cells);
     for (unsigned int at = 0u; at < CLI_SCRIPTS_PANELS; at += 1u)
     {
         if (cells[at] != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(cells[at], g_cli_scripts_owner);
+            (void)g_platform_guard->movable_buf_release(cells[at], g_scripts_owner);
         }
     }
 }

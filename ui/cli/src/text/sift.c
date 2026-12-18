@@ -90,7 +90,7 @@ unsigned long long cli_sift_find_all(const CliSiftLengthCfg *args)
                                            .cap = needle_length,
                                            .ci = args->fold ? EMBED_TRUE : EMBED_FALSE}) == needle_length)
         {
-            EMBED_CALL(args->found, CliEachAtCfg, .context = args->context, .at = at);
+            EMBED_CALL(args->found, EachAtCfg, .context = args->context, .at = at);
             count += 1ULL;
         }
         at += 1ULL;

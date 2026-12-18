@@ -29,21 +29,21 @@ void setUp(void)
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
 }
 
 // the input sent to the view: whether the view took it
-static int sent(const CliViewInput *input)
+static int sent(const ViewInput *input)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    return EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = input, .err_msg = &err_msg);
+    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = input, .err_msg = &err_msg);
 }
 
 // a key pressed, by the window's name for it
 static void pressed(const char *name)
 {
-    const CliViewInput input = {.type = CLI_VIEW_KEY, .name = name};
+    const ViewInput input = {.type = EDITOR_VIEW_KEY, .name = name};
     TEST_ASSERT_TRUE(sent(&input));
 }
 
@@ -58,8 +58,8 @@ static void typed(const char *text)
         name[0] = (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)name[0]}))
                       ? (char)(name[0] - 'a' + 'A')
                       : name[0];
-        const CliViewInput key = {.type = CLI_VIEW_KEY, .name = name};
-        const CliViewInput character = {.type = CLI_VIEW_TEXT, .text = text + at, .length = 1ULL};
+        const ViewInput key = {.type = EDITOR_VIEW_KEY, .name = name};
+        const ViewInput character = {.type = VIEW_TEXT, .text = text + at, .length = 1ULL};
         TEST_ASSERT_TRUE(sent(&key));
         TEST_ASSERT_TRUE(sent(&character));
     }
@@ -68,13 +68,13 @@ static void typed(const char *text)
 // a view opened anew on `text` with Vim's keys on, twenty rows of eighty columns
 static void fresh(const char *text)
 {
-    CliShape shape;
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = text,
+    EditorShape shape;
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = text,
                                 .size = CLI_UNITY_LENGTH(text), .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = "check/vim.txt"));
-    const CliViewInput size = {.type = CLI_VIEW_SIZE, .rows = 20u, .columns = 80u};
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/vim.txt"));
+    const ViewInput size = {.type = VIEW_SIZE, .rows = 20u, .columns = 80u};
     TEST_ASSERT_TRUE(sent(&size));
     EMBED_CALL(cli_vim_view.set, CliVimCfg, .key = s_key, .on = 1);
 }
@@ -82,16 +82,16 @@ static void fresh(const char *text)
 // the cursor asserted at `line`, `col`
 static void at(unsigned long long line, unsigned long long col)
 {
-    CliPosition cursor;
-    CliPosition anchor;
+    Position cursor;
+    Position anchor;
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = s_key, .cursor = &cursor, .anchor = &anchor));
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_key, .cursor = &cursor, .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(line, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(col, cursor.col);
 }
 
 // the lines the document gives asserted to read as the text the context holds
-static void lines_match(const CliEachTextLengthCfg *args)
+static void lines_match(const EachTextLengthCfg *args)
 {
     CLI_TEST_ASSERT_TEXT((const char *)args->context, args->text, args->length);
 }
@@ -99,9 +99,9 @@ static void lines_match(const CliEachTextLengthCfg *args)
 // the whole text asserted to read as `required`, its lines joined by "\n"
 static void reads(const char *required)
 {
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = s_key, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key.lines_each, CliDocumentKeyCfg, .key = s_key, .first = 0ULL,
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.shape, DocumentTextCfg, .key = s_key, .shape = &shape));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = s_key, .first = 0ULL,
                                 .last = shape.lines - 1ULL, .each = lines_match, .context = (void *)required));
 }
 
@@ -127,9 +127,9 @@ void test_vims_steps_count_the_lines_copy_a_line_and_measure_a_spans_bytes(void)
     TEST_ASSERT_NULL(EMBED_CALL(cli_view_vim.line, CliViewVimCfg, .key = s_key, .line = 9ULL, .count = &count));
     // "ab", the line's end, "cd" and the two bytes of the accented letter
     TEST_ASSERT_EQUAL_UINT64(7ULL, EMBED_CALL(cli_view_vim.span_bytes, CliViewVimCfg, .key = s_key,
-                                              .from = (CliPosition){0ULL, 0ULL}, .to = (CliPosition){1ULL, 3ULL}));
+                                              .from = (Position){0ULL, 0ULL}, .to = (Position){1ULL, 3ULL}));
     TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_view_vim.span_bytes, CliViewVimCfg, .key = "check:none",
-                                              .from = (CliPosition){0ULL, 0ULL}, .to = (CliPosition){1ULL, 3ULL}));
+                                              .from = (Position){0ULL, 0ULL}, .to = (Position){1ULL, 3ULL}));
 }
 
 void test_the_motions_move_over_words_blanks_punctuation_and_line_ends_with_counts(void)

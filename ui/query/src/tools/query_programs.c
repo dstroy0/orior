@@ -18,8 +18,8 @@ typedef struct
 } QueryClWalk;
 
 // the byte between the folders of a PATH, and the byte between a path's parts, on this system
-#define QUERY_PATH_SEPARATOR (g_cli_system_facts.list_separator)
-#define QUERY_FOLDER_SEPARATOR (g_cli_system_facts.path_separator)
+#define QUERY_PATH_SEPARATOR (g_system_facts.list_separator)
+#define QUERY_FOLDER_SEPARATOR (g_system_facts.path_separator)
 
 // the longest PATH the query reads
 #define QUERY_RUN_PATH_MAX_LEN 32768u
@@ -56,7 +56,7 @@ EMBED_INLINE int query_in_folder(const ProgramsCtx *args)
     mmgr_line_put_n(&line, args->folder, args->folder_length);
     mmgr_line_ch(&line, QUERY_FOLDER_SEPARATOR);
     mmgr_line_put(&line, args->name);
-    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    mmgr_line_put(&line, g_system_facts.program_end);
     return (mmgr_line_finish(&line) != 0ULL) &&
            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
 }
@@ -84,10 +84,10 @@ EMBED_INLINE int query_on_path_find(const ProgramsCtx *args)
         while (*folder != '\0')
         {
             const char *const end =
-                cellul.chr(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES, .byte = QUERY_PATH_SEPARATOR});
+                cellul.chr(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES, .byte = QUERY_PATH_SEPARATOR});
             const unsigned long long length =
                 (end != NULL) ? (unsigned long long)(end - folder)
-                              : cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES});
+                              : cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES});
             if ((length != 0ULL) && EMBED_CALL(query_in_folder, ProgramsCtx, .folder = folder, .folder_length = length,
                                                .name = args->names[at], .path = args->path, .capacity = args->capacity))
             {
@@ -99,13 +99,13 @@ EMBED_INLINE int query_on_path_find(const ProgramsCtx *args)
     return 0;
 }
 
-static void query_cl_walk(const CliEachNameIsFolderCfg *args);
+static void query_cl_walk(const EachNameIsFolderCfg *args);
 
 // the folder `walk` is in joined with `name`, walked one level down at `depth`, and was back from
 EMBED_INLINE void query_cl_enter(const ProgramsCtx *args)
 {
     unsigned int depth = args->depth;
-    const size_t existing = cellul.len(&(CatenaFinitaCfg){.src = args->walk->folder, .cap = CLI_POOL_BYTES});
+    const size_t existing = cellul.len(&(CatenaFinitaCfg){.src = args->walk->folder, .cap = POOL_BYTES});
     VerbaLinea line = {args->walk->folder, sizeof(args->walk->folder), existing};
     mmgr_line_ch(&line, QUERY_FOLDER_SEPARATOR);
     mmgr_line_put(&line, args->name);
@@ -122,7 +122,7 @@ EMBED_INLINE void query_cl_enter(const ProgramsCtx *args)
 
 // The walk under a base. At depth 0 is a year or a version: the version holds `bin\Hostx64\x64\cl.exe` directly, or the
 // year holds an edition that holds `VC\Tools\MSVC\<version>`. The call records the found one where its path sorts last
-static void query_cl_walk(const CliEachNameIsFolderCfg *args)
+static void query_cl_walk(const EachNameIsFolderCfg *args)
 {
     void *context = args->context;
     const char *name = args->name;
@@ -141,11 +141,11 @@ static void query_cl_walk(const CliEachNameIsFolderCfg *args)
         mmgr_line_put(&line, "\\bin\\Hostx64\\x64\\cl.exe");
         if ((mmgr_line_finish(&line) != 0ULL) &&
             EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = cl) &&
-            (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = cl, .other_pointer = walk->found) > 0))
+            (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = cl, .other_pointer = walk->found) > 0))
         {
             memor.cpy(&(MemoriaCfg){.dst = walk->found,
                                     .src = cl,
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = cl, .cap = CLI_POOL_BYTES}) + 1u});
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = cl, .cap = POOL_BYTES}) + 1u});
         }
     }
     if (walk->depth == 0u)
@@ -154,7 +154,7 @@ static void query_cl_walk(const CliEachNameIsFolderCfg *args)
     }
     else if (walk->depth == 1u)
     {
-        const size_t existing = cellul.len(&(CatenaFinitaCfg){.src = walk->folder, .cap = CLI_POOL_BYTES});
+        const size_t existing = cellul.len(&(CatenaFinitaCfg){.src = walk->folder, .cap = POOL_BYTES});
         VerbaLinea line = {walk->folder, sizeof(walk->folder), existing};
         mmgr_line_ch(&line, QUERY_FOLDER_SEPARATOR);
         mmgr_line_put(&line, name);
@@ -184,7 +184,7 @@ EMBED_INLINE int query_cl_install(const ProgramsCtx *args)
         memor.cpy(
             &(MemoriaCfg){.dst = s_walk.folder,
                           .src = s_bases[base],
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_bases[base], .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_bases[base], .cap = POOL_BYTES}) + 1u});
         s_walk.depth = 0u;
         EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = s_walk.folder,
                    .each = query_cl_walk, .context_bytess = &s_walk);
@@ -209,8 +209,8 @@ static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     static const char *const s_cxx[3] = {"clang++", "c++", "g++"};
     // Python 3's own name on this system first, then the other
     const int named_python =
-        cellul.eq(&(CatenaFinitaCfg){.src = g_cli_system_facts.python_name, .other = "python", .cap = CLI_POOL_BYTES});
-    const char *const pythons[2] = {g_cli_system_facts.python_name, named_python ? "python3" : "python"};
+        cellul.eq(&(CatenaFinitaCfg){.src = g_system_facts.python_name, .other = "python", .cap = POOL_BYTES});
+    const char *const pythons[2] = {g_system_facts.python_name, named_python ? "python3" : "python"};
     static const char *const s_alone[QUERY_ROLE_COUNT] = {NULL, NULL,         "nvcc",   NULL,   NULL, "cl",
                                                           NULL, "nvidia-smi", "docker", "curl", "tar"};
     int found = 0;
@@ -242,8 +242,8 @@ static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)
                        .capacity = sizeof(nvcc)))
         {
             const char *const slash =
-                EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = nvcc,
-                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = nvcc, .cap = CLI_POOL_BYTES}),
+                EMBED_CALL(text_byte.last, TextByteCfg, .text = nvcc,
+                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = nvcc, .cap = POOL_BYTES}),
                            .byte = QUERY_FOLDER_SEPARATOR);
             const unsigned long long folder = (slash != NULL) ? (unsigned long long)(slash - nvcc) : 0ULL;
             found =
@@ -261,8 +261,8 @@ static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     }
     if (!found)
     {
-        cli_message_put(
-            &(CliMessageCfg){.id = "programs.not-on-path",
+        command_line_message_put(
+            &(MessageCfg){.id = "programs.not-on-path",
                              .out = args->err_msg,
                              .names = (const char *const[]){"program"},
                              .values = (const char *const[]){EMBED_CALL(query_table.role_name, QueryCfg, .role = role)},

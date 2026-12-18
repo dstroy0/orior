@@ -79,20 +79,20 @@ typedef struct GuiEditorCfg GuiEditorCfg;
 // the palette each time
 typedef struct
 {
-    const CliViewFrame *frame;
-    char names_key[CLI_NAME_MAX_LEN];
+    const ViewFrame *frame;
+    char names_key[NAME_MAX_LEN];
     unsigned int names_count;
     unsigned int names_serial;
     unsigned int caret_color;
-    GuiRect caret_rect;
+    Rect caret_rect;
     int caret_saved;
-    GuiColor caret_under[GUI_CARET_UNDER_MAX];
+    Color caret_under[GUI_CARET_UNDER_MAX];
     int scroll_y;
     float scroll_x;
-    GuiColor name_color[GUI_EDITOR_NAME_COLORS];
+    Color name_color[GUI_EDITOR_NAME_COLORS];
     unsigned int name_colors;
     unsigned int colored_serial;
-    const GuiPalette *colored_palette;
+    const Palette *colored_palette;
     // whether a space draws as a middle dot and a tab as an arrow, in the quietest text color
     int whitespace;
     // The commit that last changed each line of the displayed file, NULL while Git Blame is off. Each row then shows
@@ -114,7 +114,7 @@ typedef struct
     // The hints that show in the text and not in it, NULL for none. A hint shows on its line where its key is the
     // frame's key. It takes its cells before the unit at its column, and the code after it moves right by them. The
     // caret and the selection go round it, and a press on it is a press before that unit
-    const CliHintsShown *hints;
+    const HintsShown *hints;
 } GuiEditor;
 
 // an editor that shows nothing
@@ -144,15 +144,15 @@ int gui_editor_gutter(const GuiEditorPositionCellCfg *args);
 // The caret's rectangle in the editor drawn at `place` and `scale`, two of the page's pixels wide on the cursor's
 // cell, cut to the text's columns. It is empty where no cursor is, find has the keys, or the cursor's row is out of
 // view
-GuiRect gui_editor_caret_rect(const GuiEditorPositionCfg *args);
+Rect gui_editor_caret_rect(const GuiEditorPositionCfg *args);
 // The caret drawn over the frame at `caret` at the ink the editor has. The pixels under it stay kept where its
 // rectangle's pixels fit the capacity for them. Then the caret drawn again at the ink the editor has now, the pixels
 // kept put back first. Each answers the caret's rectangle, the second empty where it kept none
-GuiRect gui_editor_caret_draw(const GuiEditorRasterCfg *args);
-GuiRect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args);
+Rect gui_editor_caret_draw(const GuiEditorRasterCfg *args);
+Rect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args);
 // the color of the token named by the index `name` among the grammar's names, the editor's text color where no name
 // has the index
-GuiColor gui_editor_color(const GuiEditorPaletteCfg *args);
+Color gui_editor_color(const GuiEditorPaletteCfg *args);
 // The color of each token name kept in the editor for its names and `palette`. The editor reads the colors from the
 // palette again only where the names table, its count or the palette changed since the last read
 void gui_editor_colors_retain(const GuiEditorPaletteCfg *args);
@@ -171,7 +171,7 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args);
 struct GuiEditorPositionCellScaleCfg
 {
     const GuiEditor *editor_read;
-    GuiRect place;
+    Rect place;
     float cell;
     int scale;
     int x;
@@ -183,13 +183,13 @@ struct GuiEditorPositionCellScaleCfg
 struct GuiEditorPositionCellCfg
 {
     const GuiEditor *editor_read;
-    GuiRect place;
+    Rect place;
     float cell;
     int scale;
     unsigned long long line;
     unsigned long long col;
     unsigned long long past;
-    GuiRect *rect;
+    Rect *rect;
     int clamped;
 };
 
@@ -198,37 +198,37 @@ struct GuiEditorPositionCellCfg
 struct GuiEditorPositionScaleCfg
 {
     GuiEditor *editor;
-    GuiRect place;
-    GuiRect notch;
+    Rect place;
+    Rect notch;
     unsigned int radius;
     int scale;
-    GuiGlyphs *glyphs;
-    GuiRaster *raster;
-    const GuiPalette *palette;
+    Glyphs *glyphs;
+    Raster *raster;
+    const Palette *palette;
     const char *key;
 };
 
 struct GuiEditorRasterCfg
 {
     GuiEditor *editor;
-    GuiRaster *raster;
-    const GuiPalette *palette;
-    GuiRect caret;
+    Raster *raster;
+    const Palette *palette;
+    Rect caret;
 };
 
 struct GuiEditorPositionCfg
 {
     const GuiEditor *editor_read;
-    GuiRect place;
+    Rect place;
     int scale;
-    GuiGlyphs *glyphs;
+    Glyphs *glyphs;
 };
 
 struct GuiEditorPaletteCfg
 {
     GuiEditor *editor;
     const GuiEditor *editor_read;
-    const GuiPalette *palette;
+    const Palette *palette;
     unsigned int name;
 };
 
@@ -274,7 +274,7 @@ EMBED_TABLE_STORAGE GuiEditorPositionCellNs gui_editor_position_cell EMBED_UNUSE
 
 typedef struct
 {
-    GuiRect (*caret_rect)(const GuiEditorPositionCfg *args);
+    Rect (*caret_rect)(const GuiEditorPositionCfg *args);
 } GuiEditorPositionNs;
 EMBED_TABLE_LAYOUT(GuiEditorPositionNs, caret_rect);
 EMBED_TABLE_STORAGE GuiEditorPositionNs gui_editor_position EMBED_UNUSED = {
@@ -283,8 +283,8 @@ EMBED_TABLE_STORAGE GuiEditorPositionNs gui_editor_position EMBED_UNUSED = {
 
 typedef struct
 {
-    GuiRect (*caret_draw)(const GuiEditorRasterCfg *args);
-    GuiRect (*caret_redrawn)(const GuiEditorRasterCfg *args);
+    Rect (*caret_draw)(const GuiEditorRasterCfg *args);
+    Rect (*caret_redrawn)(const GuiEditorRasterCfg *args);
 } GuiEditorRasterNs;
 EMBED_TABLE_LAYOUT(GuiEditorRasterNs, caret_draw, caret_redrawn);
 EMBED_TABLE_STORAGE GuiEditorRasterNs gui_editor_raster EMBED_UNUSED = {
@@ -294,7 +294,7 @@ EMBED_TABLE_STORAGE GuiEditorRasterNs gui_editor_raster EMBED_UNUSED = {
 
 typedef struct
 {
-    GuiColor (*color)(const GuiEditorPaletteCfg *args);
+    Color (*color)(const GuiEditorPaletteCfg *args);
     void (*colors_retain)(const GuiEditorPaletteCfg *args);
 } GuiEditorPaletteNs;
 EMBED_TABLE_LAYOUT(GuiEditorPaletteNs, color, colors_retain);

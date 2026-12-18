@@ -21,7 +21,7 @@ unsigned long long cli_build_distance(const CliBuildsACfg *args)
             return ~0ULL;
         }
         unsigned long long length = 0ULL;
-        characters[count] = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->b, .size = args->b_size,
+        characters[count] = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->b, .size = args->b_size,
                                        .at = at, .length = &length);
         at += length;
     }
@@ -33,7 +33,7 @@ unsigned long long cli_build_distance(const CliBuildsACfg *args)
     for (unsigned long long at = 0ULL; at < args->a_size; index += 1u)
     {
         unsigned long long length = 0ULL;
-        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->a,
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->a,
                                                   .size = args->a_size, .at = at, .length = &length);
         at += length;
         unsigned long long last = row[0];
@@ -89,7 +89,7 @@ void cli_build_adjacent_offer(const CliBuildsSizeAdjacentCfg *args)
     {
         return;
     }
-    const unsigned long long characters = EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg,
+    const unsigned long long characters = EMBED_CALL(text_size_byte.characters, TextSizeByteCfg,
                                                      .text = args->adjacent->name, .size = args->adjacent->name_size);
     const unsigned long long max = ((characters / 4u) > 2u) ? (characters / 4u) : 2u;
     const unsigned long long far =

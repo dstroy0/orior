@@ -30,8 +30,8 @@ typedef struct CliShapeCfg CliShapeCfg;
 // template writes in its place, where the caller gives one
 typedef struct
 {
-    CliTextPosition from;
-    CliTextPosition to;
+    TextPosition from;
+    TextPosition to;
     const char *line;
     unsigned long long line_size;
     const char *with;

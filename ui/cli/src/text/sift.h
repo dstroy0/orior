@@ -22,7 +22,7 @@ struct CliSiftLengthCfg
     const unsigned char *needle;
     unsigned long long needle_length;
     const unsigned char *text;
-    void (*found)(const CliEachAtCfg *args);
+    void (*found)(const EachAtCfg *args);
     void *context;
 };
 

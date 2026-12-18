@@ -19,7 +19,7 @@
 // it on the view's (notebook_cells.c, notebook_cells_rows.c).
 #ifndef NOTEBOOK_CELLS_H
 #define NOTEBOOK_CELLS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/editor/view.h"
 #include "embed_dispatch_layout.h"
 
@@ -40,7 +40,7 @@ typedef struct CliNotebookCellsTextCfg CliNotebookCellsTextCfg;
 // the lines an output shows at its start and at its end once the notebook cuts it
 #define CLI_NOTEBOOK_CUT_LINES 40u
 // the bytes of the key of a cell's or an output's document: the notebook's key, then `#` and its numbers
-#define CLI_NOTEBOOK_TEXT_KEY (CLI_PATH_MAX_LEN + 24u)
+#define CLI_NOTEBOOK_TEXT_KEY (PATH_MAX_LEN + 24u)
 
 // A row's types: the row that adds a cell after its cell, and a line of a cell's source. Then a markdown cell out of
 // the edit, laid out as one row, and a line of an output. Last, the row for the lines of a cut output not on display
@@ -181,7 +181,7 @@ struct CliNotebookCellsSaveCfg
     const char *key;
     const char *full;
     VerbaLinea *err_msg;
-    void (*each)(const CliEachTextLengthCfg *args);
+    void (*each)(const EachTextLengthCfg *args);
     void *context;
 };
 

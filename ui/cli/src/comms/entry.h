@@ -20,7 +20,7 @@
 // count and its reason. The sender and the window share one thread. Thus a message changes the state between two draws
 #ifndef ENTRY_H
 #define ENTRY_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliEntryCfg CliEntryCfg;

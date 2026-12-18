@@ -110,19 +110,19 @@ static int skeleton_replayed(CliPreviewItems *items)
 int cli_preview_skeleton_layout(const CliPreviewSkeletonCfg *args)
 {
     PreviewSkeleton *const state = &g_preview_skeleton;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if (args->root != NULL)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->path, .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = args->path, .joined = path);
     }
     else
     {
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = args->path, .cap = CLI_PATH_MAX_LEN);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = args->path, .cap = PATH_MAX_LEN);
     }
-    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = state->path, .cap = CLI_PATH_MAX_LEN))
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = state->path, .cap = PATH_MAX_LEN))
     {
         cli_preview_skeleton_ended(args);
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = state->path, .src = path, .cap = CLI_PATH_MAX_LEN);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = state->path, .src = path, .cap = PATH_MAX_LEN);
         // the count of every put is never this, and so the next look reads the head
         state->count = ~0ULL;
     }

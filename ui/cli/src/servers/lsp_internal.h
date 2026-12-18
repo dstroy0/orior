@@ -10,7 +10,7 @@
 #include "../../../../includes/toolchains/toolchains.h"
 #include "embed_dispatch_layout.h"
 #include "../../../../includes/servers/lsp.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // the places for servers' records, as many as the servers run at once
 #define CLI_LSP_PLACES 16u
@@ -29,7 +29,7 @@ typedef struct
 {
     unsigned int state;
     unsigned long long id;
-    CliLspAnswer *answer;
+    LspAnswer *answer;
     char error[1024];
 } CliLspWaiter;
 
@@ -44,40 +44,40 @@ typedef struct
 //
 // The reader and the callers share `ended`, the next id, the requests that wait, what the server wrote to its errors,
 // and `stopping`. Only a job of the ring `store` reads and writes them
-struct CliLsp
+struct Lsp
 {
     int reserved;
     embed_atomic_u32 refs;
     unsigned int number;
-    CliWords words;
+    Words words;
     PlatformSetting settings[64];
     PlatformProgram spawned;
     int ended;
-    CliLspWriter input;
-    CliJobRing writes;
-    CliJobRing store;
-    CliWake wake;
+    LspWriter input;
+    JobRing writes;
+    JobRing store;
+    Wake wake;
     unsigned long long next;
-    CliLspWaiter waiters[CLI_LSP_WAITERS];
-    char complaint[CLI_LSP_COMPLAINT * 2u];
+    CliLspWaiter waiters[LSP_WAITERS];
+    char complaint[LSP_COMPLAINT * 2u];
     unsigned long long complaint_size;
     embed_atomic_u32 read_state;
     const CarcerMovableEntry *capabilities;
     unsigned long long capabilities_size;
-    CliLspRecvFn recv;
+    LspRecvFn recv;
     void *context;
-    CliThread reader_thread;
-    CliThread complaint_thread;
-    CliLspReader reader;
-    char overseen[CLI_NAME_MAX_LEN];
+    Thread reader_thread;
+    Thread complaint_thread;
+    LspReader reader;
+    char overseen[NAME_MAX_LEN];
     unsigned int overseen_role;
     int stopping;
-    char method[CLI_LSP_METHODS][CLI_LSP_METHOD_LEN];
+    char method[LSP_METHODS][LSP_METHOD_LEN];
     unsigned int methods;
 };
 
 // the server's readers started. A thread of its own reads what the server writes. It passes each answer to the request
-// that waits on it, and what the server sends unprompted to its receiver. It also keeps the last CLI_LSP_COMPLAINT
+// that waits on it, and what the server sends unprompted to its receiver. It also keeps the last LSP_COMPLAINT
 // bytes of what the server writes to its errors (lsp.c)
 void cli_lsp_readers_start(const CliLspCtx *args);
 // the server's process ended where it runs, and waited on (lsp.c)
@@ -89,13 +89,13 @@ void cli_lsp_files_let_go(const CliLspTypeCtx *args);
 
 struct CliLspCtx
 {
-    CliLsp *lsp;
+    Lsp *lsp;
     unsigned int event;
 };
 
 struct CliLspTypeCtx
 {
-    const CliLsp *lsp_read;
+    const Lsp *lsp_read;
 };
 
 typedef struct

@@ -23,9 +23,9 @@
 // it gives for the next draw, and the stage of the paint
 typedef struct
 {
-    GuiBackground *ground;
+    Background *ground;
     unsigned long long elapsed_ms;
-    GuiColor deep;
+    Color deep;
     unsigned long long next_draw_ms;
     unsigned int stage;
 } WindowGroundPaint;
@@ -34,10 +34,10 @@ typedef struct
 // the first wake while no paint waits. The window waits on the second while it settles a paint that runs
 static WindowGroundPaint s_ground_paints[WINDOW_GROUNDS];
 static int s_ground_started;
-static CliJobRing s_ground_jobs = CLI_JOB_RING_INIT(s_ground_jobs);
-static CliWake s_ground_asked = CLI_WAKE_INIT;
-static CliWake s_ground_painted = CLI_WAKE_INIT;
-static CliThread s_ground_worker;
+static JobRing s_ground_jobs = JOB_RING_INIT(s_ground_jobs);
+static Wake s_ground_asked = WAKE_INIT;
+static Wake s_ground_painted = WAKE_INIT;
+static Thread s_ground_worker;
 
 // One call of the paints as a job: the paint that goes in or comes out, the result, and 1 where the call starts the
 // worker
@@ -49,7 +49,7 @@ typedef struct
 } WindowGroundJob;
 
 // the record of the ground `ground`, or NULL where the table has none
-static WindowGroundPaint *window_ground_record(const GuiBackground *ground)
+static WindowGroundPaint *window_ground_record(const Background *ground)
 {
     for (unsigned int at = 0u; at < WINDOW_GROUNDS; at += 1u)
     {
@@ -149,19 +149,19 @@ static void window_ground_work(void *context)
     (void)context;
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_ground_asked);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_ground_asked);
         WindowGroundJob job = {{NULL, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE}, 0u, 0};
-        cli_job_ring_run(&s_ground_jobs, window_ground_taken_job, &job);
+        job_ring_run(&s_ground_jobs, window_ground_taken_job, &job);
         if (job.result == 0u)
         {
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_ground_asked, .seen = seen);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_ground_asked, .seen = seen);
             continue;
         }
         job.paint.next_draw_ms =
-            EMBED_CALL(gui_background_paint_table.paint, GuiBackgroundPaintCfg, .background_fill = job.paint.ground,
+            EMBED_CALL(background_paint_table.paint, BackgroundPaintCfg, .background_fill = job.paint.ground,
                        .elapsed_ms = job.paint.elapsed_ms, .deep = job.paint.deep);
-        cli_job_ring_run(&s_ground_jobs, window_ground_ended_job, &job);
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_ground_painted);
+        job_ring_run(&s_ground_jobs, window_ground_ended_job, &job);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_ground_painted);
         if (g_window_woken != NULL)
         {
             g_window_woken();
@@ -171,22 +171,22 @@ static void window_ground_work(void *context)
 
 int window_ground_tick(const GuiWindowCtx *args)
 {
-    GuiBackground *const ground = args->ground;
-    const unsigned long long now_ms = cli_clock_milliseconds();
+    Background *const ground = args->ground;
+    const unsigned long long now_ms = clock_milliseconds();
     if (ground->next.pixels == NULL)
     {
-        return EMBED_CALL(gui_background_raster.tick, GuiBackgroundRasterCfg, .now_ms = now_ms,
+        return EMBED_CALL(window_background_raster.tick, BackgroundRasterCfg, .now_ms = now_ms,
                           .background_fill = ground, .palette = args->window_read->palette);
     }
-    if (!EMBED_CALL(gui_background_clock.due, GuiBackgroundClockCfg, .background_fill = ground, .now_ms = now_ms))
+    if (!EMBED_CALL(background_clock.due, BackgroundClockCfg, .background_fill = ground, .now_ms = now_ms))
     {
         return 0;
     }
     WindowGroundJob job = {{ground, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE}, 0u, 0};
     job.paint.elapsed_ms =
-        EMBED_CALL(gui_background_clock.elapsed_ms, GuiBackgroundClockCfg, .background_fill = ground, .now_ms = now_ms);
+        EMBED_CALL(background_clock.elapsed_ms, BackgroundClockCfg, .background_fill = ground, .now_ms = now_ms);
     job.paint.deep = args->window_read->palette->deep;
-    cli_job_ring_run(&s_ground_jobs, window_ground_asked_job, &job);
+    job_ring_run(&s_ground_jobs, window_ground_asked_job, &job);
     if (job.result == 0u)
     {
         return 0;
@@ -194,44 +194,44 @@ int window_ground_tick(const GuiWindowCtx *args)
     ground->painting = 1;
     if (job.start)
     {
-        s_ground_worker = (CliThread){window_ground_work, NULL, 0u};
-        if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_ground_worker))
+        s_ground_worker = (Thread){window_ground_work, NULL, 0u};
+        if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_ground_worker))
         {
             // with no worker the paint runs here, on the window's thread, as the ground drew before
-            cli_job_ring_run(&s_ground_jobs, window_ground_unstarted_job, NULL);
-            cli_job_ring_run(&s_ground_jobs, window_ground_settled_job, &job);
-            EMBED_CALL(gui_background_paint_table.shown, GuiBackgroundPaintCfg, .background_fill = ground,
-                       .next_draw_ms = EMBED_CALL(gui_background_paint_table.paint, GuiBackgroundPaintCfg,
+            job_ring_run(&s_ground_jobs, window_ground_unstarted_job, NULL);
+            job_ring_run(&s_ground_jobs, window_ground_settled_job, &job);
+            EMBED_CALL(background_paint_table.shown, BackgroundPaintCfg, .background_fill = ground,
+                       .next_draw_ms = EMBED_CALL(background_paint_table.paint, BackgroundPaintCfg,
                                                   .background_fill = ground, .elapsed_ms = job.paint.elapsed_ms,
                                                   .deep = job.paint.deep));
             return 1;
         }
     }
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_ground_asked);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_ground_asked);
     return 0;
 }
 
 // The paint of `ground` shown where it ended. The result is 1 where it showed
-static int window_ground_shown(GuiBackground *ground)
+static int window_ground_shown(Background *ground)
 {
     if (!ground->painting)
     {
         return 0;
     }
     WindowGroundJob job = {{ground, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE}, 0u, 0};
-    cli_job_ring_run(&s_ground_jobs, window_ground_shown_job, &job);
+    job_ring_run(&s_ground_jobs, window_ground_shown_job, &job);
     if (job.result == 0u)
     {
         return 0;
     }
-    EMBED_CALL(gui_background_paint_table.shown, GuiBackgroundPaintCfg, .background_fill = ground,
+    EMBED_CALL(background_paint_table.shown, BackgroundPaintCfg, .background_fill = ground,
                .next_draw_ms = job.paint.next_draw_ms);
     return 1;
 }
 
 void window_ground_step(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     window->pending = window_ground_shown(&window->background_fill) || window->pending;
     window->preferences_pending = window_ground_shown(&window->preferences_ground) || window->preferences_pending;
     window->dialog_pending = window_ground_shown(&window->dialog_ground) || window->dialog_pending;
@@ -239,21 +239,21 @@ void window_ground_step(const GuiWindowCtx *args)
 
 void window_ground_settled(const GuiWindowCtx *args)
 {
-    GuiBackground *const ground = args->ground;
+    Background *const ground = args->ground;
     if (!ground->painting)
     {
         return;
     }
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_ground_painted);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_ground_painted);
         WindowGroundJob job = {{ground, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE}, 0u, 0};
-        cli_job_ring_run(&s_ground_jobs, window_ground_settled_job, &job);
+        job_ring_run(&s_ground_jobs, window_ground_settled_job, &job);
         if (job.result != 0u)
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_ground_painted, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_ground_painted, .seen = seen);
     }
     // the paint's drawing is not shown: the caller lays the ground out again or lets it go
     ground->painting = 0;

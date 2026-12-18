@@ -27,7 +27,7 @@ static void assert_goes(unsigned int step, const char *reason, unsigned int at, 
 // a breakpoint set on line 2 of the recorded file
 static void breakpoint_set(void)
 {
-    char key[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
     EMBED_CALL(cli_recording_path_internal.replay_key, CliRecordingPathCtx, .path = "/tree/a.py", .key = key);
     memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->break_files[0], .src = key, .bytes = CLI_UNITY_LENGTH(key) + 1ULL});
     g_cli_replay->break_lines[0][0] = 2u;
@@ -45,12 +45,12 @@ void setUp(void)
         "[\"call\",3,1,0,\"grow\",1]\n[\"line\",3,2,{\"n\":\"2\"},[]]\n[\"line\",3,3,{\"n\":\"3\"},[]]\n"
         "[\"raise\",3,3,\"ValueError\",\"too big\"]\n[\"return\",3,\"None\"]\n[\"line\",1,7,{\"b\":\"3\"},[]]\n"
         "[\"end\",0]\n";
-    char dir[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("recording", dir);
     cli_unity_file(dir, "r.jsonl", s_lines);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
     memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
     g_cli_replay->break_file_count = 0u;

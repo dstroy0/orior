@@ -31,14 +31,14 @@ static void cross_set_up(void);
 
 void setUp(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
     cross_set_up();
     if (s_ready)
     {
         return;
     }
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -302,7 +302,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 // the tree of the case, its context, and why a call failed
 static char s_case_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)

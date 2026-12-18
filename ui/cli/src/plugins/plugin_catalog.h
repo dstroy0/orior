@@ -38,7 +38,7 @@ struct CliPluginCatalogAddressCfg
 struct CliPluginCatalogErrMsgCfg
 {
     VerbaLinea *err_msg;
-    const CliJson *json;
+    const Json *json;
     unsigned int entry_u32;
     const char *where;
 };
@@ -52,7 +52,7 @@ struct CliPluginCatalogCfg
 
 struct CliPluginCatalogJsonCfg
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int entry_u32;
     const char *name;
 };

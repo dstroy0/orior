@@ -68,7 +68,7 @@ static unsigned int read_of(const char *text, unsigned int *line)
     }
     EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = s_cell, .game = &s_game);
     return EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length_of(text), .game = &s_game,
-                      .owner = g_cli_view_owner, .line_out = line);
+                      .owner = g_view_owner, .line_out = line);
 }
 
 // whether the terminated texts are the same
@@ -200,7 +200,7 @@ static void rules_checked(void)
         const Reddo2dRule *const rule = &s_game.rules[at];
         keys += ((rule->event == REDDO2D_EVENT_KEY) && same(rule->key, "Left")) ? 1u : 0u;
         pads +=
-            ((rule->event == REDDO2D_EVENT_PAD) && (rule->detail == GUI_GAMEPAD_LEFT) && (rule->state == REDDO2D_DOWN))
+            ((rule->event == REDDO2D_EVENT_PAD) && (rule->detail == GAMEPAD_LEFT) && (rule->state == REDDO2D_DOWN))
                 ? 1u
                 : 0u;
     }
@@ -280,9 +280,9 @@ static void grown_checked(void)
     {
         const Reddo2dRule *const rule = &s_game.rules[at];
         one +=
-            ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == 1u) && (rule->detail == GUI_GAMEPAD_LEFT)) ? 1u : 0u;
+            ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == 1u) && (rule->detail == GAMEPAD_LEFT)) ? 1u : 0u;
         any +=
-            ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == REDDO2D_NONE) && (rule->detail == GUI_GAMEPAD_SOUTH))
+            ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == REDDO2D_NONE) && (rule->detail == GAMEPAD_SOUTH))
                 ? 1u
                 : 0u;
     }
@@ -380,7 +380,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     head_checked();
     objects_checked();
     rules_checked();

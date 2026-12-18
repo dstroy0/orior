@@ -47,8 +47,8 @@ void cli_document_change_marks(const CliChangeCfg *args);
 typedef struct
 {
     void *context;
-    CliPosition from;
-    CliPosition to;
+    Position from;
+    Position to;
     const CarcerMovableEntry *cell;
     unsigned long long length;
 } CliChangeRevertCfg;

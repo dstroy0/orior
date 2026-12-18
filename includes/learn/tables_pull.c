@@ -64,7 +64,7 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     if (missing == 0u)
     {
         line.at = 0ULL;
-        cli_message_put(&(CliMessageCfg){.id = "tables-pull.tables-every-one-architectures",
+        command_line_message_put(&(MessageCfg){.id = "tables-pull.tables-every-one-architectures",
                                          .out = &line,
                                          .names = (const char *const[]){"tables"},
                                          .values = (const char *const[]){tables},
@@ -169,7 +169,7 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     // settings and eleven sources, and the `--`. That is half of QUERY_WORDS_MAX, and none of it is the caller's
     if (fixed >= QUERY_WORDS_MAX) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
-        mmgr_line_put(err_msg, cli_message("scripts-processes.start-too-many-arguments")); // GCOVR_EXCL_LINE
+        mmgr_line_put(err_msg, command_line_message("scripts-processes.start-too-many-arguments")); // GCOVR_EXCL_LINE
         return -1;                                                                         // GCOVR_EXCL_LINE
     }
     const unsigned int room = QUERY_WORDS_MAX - fixed;
@@ -199,7 +199,7 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         }
         if (code != 0LL)
         {
-            cli_message_put(&(CliMessageCfg){.id = "tables-pull.capture-did-not-end",
+            command_line_message_put(&(MessageCfg){.id = "tables-pull.capture-did-not-end",
                                              .out = err_msg,
                                              .names = (const char *const[]){"image"},
                                              .values = (const char *const[]){QUERY_TABLES_IMAGE},
@@ -251,7 +251,7 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line_text);
     }
     line.at = 0ULL;
-    cli_message_put(&(CliMessageCfg){
+    command_line_message_put(&(MessageCfg){
         .id = "tables-pull.tables-architectures-written-under",
         .out = &line,
         .names = (const char *const[]){"tables"},
@@ -274,11 +274,11 @@ int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args)
     {
         return 0;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "read", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "read", .cap = POOL_BYTES}))
     {
         *mode = "class";
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "fields", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "fields", .cap = POOL_BYTES}))
     {
         *mode = "spans";
     }
@@ -292,7 +292,7 @@ int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args)
     }
     if (args->count < 2u)
     {
-        cli_message_put(&(CliMessageCfg){.id = "tables-pull.tables-takes-architecture-sm",
+        command_line_message_put(&(MessageCfg){.id = "tables-pull.tables-takes-architecture-sm",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"words"},
                                          .values = (const char *const[]){args->words[0]},
@@ -300,16 +300,16 @@ int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args)
         return -1;
     }
     const unsigned int tail = args->count - 2u;
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = *mode, .other = "spans", .cap = CLI_POOL_BYTES})) && (tail != 0u))
+    if ((cellul.eq(&(CatenaFinitaCfg){.src = *mode, .other = "spans", .cap = POOL_BYTES})) && (tail != 0u))
     {
-        mmgr_line_put(args->err_msg, cli_message("tables-pull.tables-fields-takes-architecture"));
+        mmgr_line_put(args->err_msg, command_line_message("tables-pull.tables-fields-takes-architecture"));
         return -1;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = *mode, .other = "class", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = *mode, .other = "class", .cap = POOL_BYTES}))
     {
         const int banked =
             (tail != 0u) &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = args->words[2], .other = "--bank", .cap = CLI_POOL_BYTES}));
+            (cellul.eq(&(CatenaFinitaCfg){.src = args->words[2], .other = "--bank", .cap = POOL_BYTES}));
         unsigned int encodings;
         if (banked && (tail >= 2u))
         {
@@ -325,7 +325,7 @@ int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args)
         }
         if ((banked && (tail < 2u)) || (encodings < 2u) || ((encodings % 2u) != 0u))
         {
-            mmgr_line_put(args->err_msg, cli_message("tables-pull.tables-read-takes-architecture"));
+            mmgr_line_put(args->err_msg, command_line_message("tables-pull.tables-read-takes-architecture"));
             return -1;
         }
     }
@@ -372,7 +372,7 @@ int query_tables_run(const QueryLoopCfg *args)
         static char s_reader[QUERY_PATH_MAX_LEN];
         if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = instructions))
         {
-            cli_message_put(&(CliMessageCfg){.id = "tables-pull.no-table-run-imp",
+            command_line_message_put(&(MessageCfg){.id = "tables-pull.no-table-run-imp",
                                              .out = &failed,
                                              .names = (const char *const[]){"words"},
                                              .values = (const char *const[]){words[1]},

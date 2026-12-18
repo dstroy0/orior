@@ -17,23 +17,23 @@ typedef struct
 } CliSconsHand;
 
 // each word of a string passed to the hand
-static void names_word_dispatch(const CliSconsSpanCfg *args)
+static void names_word_dispatch(const SconsSpanCfg *args)
 {
     const CliSconsHand *const hand = args->context;
     const char *const text = args->file->text;
     unsigned long long walk = 0ULL;
     unsigned long long word_text = 0ULL;
     unsigned long long length = 0ULL;
-    while (EMBED_CALL(cli_text_size_length.word_text, CliTextSizeLengthCfg, .text = text + args->from,
+    while (EMBED_CALL(text_size_length.word_text, TextSizeLengthCfg, .text = text + args->from,
                       .size = args->to - args->from, .at_pointer = &walk, .word_text = &word_text, .length = &length))
     {
-        EMBED_CALL(hand->each, CliSconsSpanCfg, .file = args->file, .context = hand->context,
+        EMBED_CALL(hand->each, SconsSpanCfg, .file = args->file, .context = hand->context,
                    .from = args->from + word_text, .to = args->from + word_text + length);
     }
 }
 
 // the strings of an `Import` call's arguments passed on, word by word
-static void names_import_call(const CliSconsSpanCfg *args)
+static void names_import_call(const SconsSpanCfg *args)
 {
     void *context = args->context;
     unsigned long long from = args->from;
@@ -52,28 +52,28 @@ void cli_scons_import(const CliSconsNameCtx *args)
 // The hand that the call passes an exported name to: the function and its context
 typedef struct
 {
-    void (*named)(const CliEachNameSizeCfg *args);
+    void (*named)(const EachNameSizeCfg *args);
     void *context;
 } CliSconsNamed;
 
 // each word of a string passed on as an exported name
-static void names_exported_words(const CliSconsSpanCfg *args)
+static void names_exported_words(const SconsSpanCfg *args)
 {
     const CliSconsNamed *const hand = args->context;
     const char *const text = args->file->text;
     unsigned long long walk = 0ULL;
     unsigned long long word_text = 0ULL;
     unsigned long long length = 0ULL;
-    while (EMBED_CALL(cli_text_size_length.word_text, CliTextSizeLengthCfg, .text = text + args->from,
+    while (EMBED_CALL(text_size_length.word_text, TextSizeLengthCfg, .text = text + args->from,
                       .size = args->to - args->from, .at_pointer = &walk, .word_text = &word_text, .length = &length))
     {
-        EMBED_CALL(hand->named, CliEachNameSizeCfg, .context = hand->context, .name = text + args->from + word_text,
+        EMBED_CALL(hand->named, EachNameSizeCfg, .context = hand->context, .name = text + args->from + word_text,
                    .size = length);
     }
 }
 
 // an argument of an `Export` call: its keyword's name, or its strings' words and its bare name
-static void names_export_argument(const CliSconsSpanCfg *args)
+static void names_export_argument(const SconsSpanCfg *args)
 {
     void *context = args->context;
     unsigned long long from = args->from;
@@ -86,14 +86,14 @@ static void names_export_argument(const CliSconsSpanCfg *args)
     if (EMBED_CALL(cli_scons_from_internal.keyword, CliSconsFromCtx, .file = args->file, .from = from, .to = to,
                    .name_u64s = &name, .name_size = &name_size, .value = &value))
     {
-        EMBED_CALL(hand->named, CliEachNameSizeCfg, .context = hand->context, .name = text + name, .size = name_size);
+        EMBED_CALL(hand->named, EachNameSizeCfg, .context = hand->context, .name = text + name, .size = name_size);
         return;
     }
     EMBED_CALL(cli_scons_each_internal.strings, CliSconsEachCtx, .file = args->file, .from = from, .to = to,
                .each = names_exported_words, .context = context);
     unsigned long long bare_from = 0ULL;
     unsigned long long bare_to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = text + from, .size = to - from,
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + from, .size = to - from,
                .from_u64s = &bare_from, .to_u64s = &bare_to);
     if (bare_to == bare_from)
     {
@@ -102,20 +102,20 @@ static void names_export_argument(const CliSconsSpanCfg *args)
     for (unsigned long long walk = from + bare_from; walk < from + bare_to;)
     {
         unsigned long long length = 0ULL;
-        if (!EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg,
-                        .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text,
+        if (!EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg,
+                        .character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text,
                                                 .size = from + bare_to, .at = walk, .length = &length)))
         {
             return;
         }
         walk += length;
     }
-    EMBED_CALL(hand->named, CliEachNameSizeCfg, .context = hand->context, .name = text + from + bare_from,
+    EMBED_CALL(hand->named, EachNameSizeCfg, .context = hand->context, .name = text + from + bare_from,
                .size = bare_to - bare_from);
 }
 
 // the arguments of an `Export` call
-static void names_export_call(const CliSconsSpanCfg *args)
+static void names_export_call(const SconsSpanCfg *args)
 {
     void *context = args->context;
     unsigned long long from = args->from;
@@ -125,7 +125,7 @@ static void names_export_call(const CliSconsSpanCfg *args)
 }
 
 // an argument of an `SConscript` call: the strings of an `exports` keyword's value
-static void names_exports_argument(const CliSconsSpanCfg *args)
+static void names_exports_argument(const SconsSpanCfg *args)
 {
     void *context = args->context;
     unsigned long long from = args->from;
@@ -144,7 +144,7 @@ static void names_exports_argument(const CliSconsSpanCfg *args)
 }
 
 // the arguments of an `SConscript` call, for what it exports
-static void names_exports_call(const CliSconsSpanCfg *args)
+static void names_exports_call(const SconsSpanCfg *args)
 {
     void *context = args->context;
     unsigned long long from = args->from;
@@ -180,12 +180,12 @@ typedef struct
 } CliSconsCall;
 
 // a string of `dirs` passed on as a script, its slashes at its end left off and the call's name joined to it
-static void names_dir_string(const CliSconsSpanCfg *args)
+static void names_dir_string(const SconsSpanCfg *args)
 {
     const CliSconsCall *const call = args->context;
     const char *const text = args->file->text;
     unsigned long long end = args->to;
-    end = (args->from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+    end = (args->from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                    .text = text + args->from, .at = end - args->from, .set = "/"));
     char written_text[1u << 12u];
     VerbaLinea written = {written_text, sizeof(written_text), 0ULL};
@@ -194,13 +194,13 @@ static void names_dir_string(const CliSconsSpanCfg *args)
     mmgr_line_put_n(&written, call->name, call->name_size);
     if (mmgr_line_ok(&written))
     {
-        EMBED_CALL(call->each, CliSconsScriptCfg, .context = call->context, .written = written_text, .size = written.at,
+        EMBED_CALL(call->each, SconsScriptCfg, .context = call->context, .written = written_text, .size = written.at,
                    .from = args->from, .to = args->to);
     }
 }
 
 // an argument's span recorded
-static void names_argument_store(const CliSconsSpanCfg *args)
+static void names_argument_store(const SconsSpanCfg *args)
 {
     CliSconsCall *const call = args->context;
     if (call->count < CLI_SCONS_ARGUMENTS)
@@ -212,15 +212,15 @@ static void names_argument_store(const CliSconsSpanCfg *args)
 }
 
 // a string of the first argument passed on as a script
-static void names_script_string(const CliSconsSpanCfg *args)
+static void names_script_string(const SconsSpanCfg *args)
 {
     const CliSconsCall *const call = args->context;
-    EMBED_CALL(call->each, CliSconsScriptCfg, .context = call->context, .written = args->file->text + args->from,
+    EMBED_CALL(call->each, SconsScriptCfg, .context = call->context, .written = args->file->text + args->from,
                .size = args->to - args->from, .from = args->from, .to = args->to);
 }
 
 // the first string from `from` to `to`, into `first`: 1, or 0 where there is none
-static void names_first_string(const CliSconsSpanCfg *args)
+static void names_first_string(const SconsSpanCfg *args)
 {
     unsigned long long *const first = args->context;
     if (first[2] == 0u)
@@ -232,7 +232,7 @@ static void names_first_string(const CliSconsSpanCfg *args)
 }
 
 // the scripts an `SConscript` call reads
-static void names_script_call(const CliSconsSpanCfg *args)
+static void names_script_call(const SconsSpanCfg *args)
 {
     const void *context = args->context;
     unsigned long long from = args->from;
@@ -276,7 +276,7 @@ static void names_script_call(const CliSconsSpanCfg *args)
             continue;
         }
         const unsigned long long lead =
-            inner.from[at] + EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg,
+            inner.from[at] + EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg,
                                         .text = text + inner.from[at], .size = inner.to[at] - inner.from[at]);
         if ((at == 0u) && (lead < inner.to[at]) && ((text[lead] == '"') || (text[lead] == '\'') || (text[lead] == '[')))
         {

@@ -6,14 +6,14 @@
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/arith/arith.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
 SkeletonEditor g_skeleton_editor;
 
 // the keys of the views of the tabs open as a skeleton, and their count
-static char s_tabs[CLI_SKELETON_EDITOR_TABS][CLI_NAME_MAX_LEN];
+static char s_tabs[CLI_SKELETON_EDITOR_TABS][NAME_MAX_LEN];
 static unsigned int s_tab_count;
 
 // the place of the key `key` in the tabs open as a skeleton, CLI_SKELETON_EDITOR_TABS where it has none
@@ -22,7 +22,7 @@ static unsigned int skeleton_tab_at(const char *key)
     unsigned int found = CLI_SKELETON_EDITOR_TABS;
     for (unsigned int at = 0u; at < s_tab_count; at += 1u)
     {
-        found = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_tabs[at], .other = key, .cap = CLI_NAME_MAX_LEN)
+        found = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_tabs[at], .other = key, .cap = NAME_MAX_LEN)
                     ? at
                     : found;
     }
@@ -39,7 +39,7 @@ int cli_skeleton_editor_opened(const CliSkeletonEditorCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_tabs[s_tab_count], .src = args->key, .cap = CLI_NAME_MAX_LEN);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_tabs[s_tab_count], .src = args->key, .cap = NAME_MAX_LEN);
     s_tab_count += 1u;
     return 1;
 }
@@ -53,9 +53,9 @@ void cli_skeleton_editor_closed(const CliSkeletonEditorCfg *args)
     }
     // the last key takes the place of the closed one, and the order of the tabs means nothing
     s_tab_count -= 1u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tabs[at], .src = s_tabs[s_tab_count], .bytes = CLI_NAME_MAX_LEN);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tabs[at], .src = s_tabs[s_tab_count], .bytes = NAME_MAX_LEN);
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = g_skeleton_editor.key, .other = args->key,
-                   .cap = CLI_NAME_MAX_LEN))
+                   .cap = NAME_MAX_LEN))
     {
         cli_skeleton_editor_released(args);
         skeleton_editor_changes_cleared();
@@ -71,22 +71,22 @@ int cli_skeleton_editor_is_open(const CliSkeletonEditorCfg *args)
 void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if (args->root != NULL)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->path, .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = args->path, .joined = path);
     }
     else
     {
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = args->path, .cap = CLI_PATH_MAX_LEN);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = path, .src = args->path, .cap = PATH_MAX_LEN);
     }
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->key, .src = args->key, .cap = CLI_NAME_MAX_LEN);
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = editor->path, .cap = CLI_PATH_MAX_LEN))
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->key, .src = args->key, .cap = NAME_MAX_LEN);
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = path, .other = editor->path, .cap = PATH_MAX_LEN))
     {
         return;
     }
     cli_skeleton_editor_released(args);
-    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->path, .src = path, .cap = CLI_PATH_MAX_LEN);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->path, .src = path, .cap = PATH_MAX_LEN);
     editor->head = (CliSheetHead){0};
     editor->frame = (CliSheetFrame){0};
     editor->rows = 0u;
@@ -252,14 +252,14 @@ int cli_skeleton_editor_row(const CliPreviewImageCfg *args)
         return EMBED_CALL(cli_servers_sheets.row, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
                           .page = args->page, .x = args->x, .y = args->y, .width = args->width, .row_out = args->out);
     }
-    const GuiRaster *const frame = &editor->pose_sheet.pose_bake.frame;
+    const Raster *const frame = &editor->pose_sheet.pose_bake.frame;
     const int inside = editor->posed && (args->y < frame->height) && (args->x <= frame->width) &&
                        (args->width <= (frame->width - args->x));
     if (inside)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out,
                    .src = frame->pixels + ((size_t)args->y * frame->width) + args->x,
-                   .bytes = (size_t)args->width * sizeof(GuiColor));
+                   .bytes = (size_t)args->width * sizeof(Color));
     }
     return inside;
 }

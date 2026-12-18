@@ -23,8 +23,8 @@ void cli_transferred_clear(const CliSettingsSyncTransferredPositionCtx *args)
 {
     for (unsigned int at = 0u; at < args->transferred_out->count; at += 1u)
     {
-        g_platform_guard->buf_release(args->transferred_out->value[at], g_cli_machine_owner);
-        g_platform_guard->buf_release(args->transferred_out->place[at], g_cli_machine_owner);
+        g_platform_guard->buf_release(args->transferred_out->value[at], g_machine_owner);
+        g_platform_guard->buf_release(args->transferred_out->place[at], g_machine_owner);
         args->transferred_out->value[at] = NULL;
         args->transferred_out->place[at] = NULL;
     }
@@ -35,7 +35,7 @@ unsigned int cli_transferred_find(const CliSettingsSyncTransferredCtx *args)
 {
     for (unsigned int at = 0u; at < args->synced->count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->synced->place[at], .other = args->place, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->synced->place[at], .other = args->place, .cap = POOL_BYTES}))
         {
             return at;
         }
@@ -55,7 +55,7 @@ const char *cli_transferred_value(const CliSettingsSyncTransferredAtCtx *args)
 
 void cli_settings_sync_work_state_begin(const CliSettingsSyncWorkStateObjectCtx *args)
 {
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &args->work_state->json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &args->work_state->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
@@ -79,7 +79,7 @@ EMBED_INLINE void settings_sync_release(const SettingsSyncCtx *args)
                .transferred_out = args->paths);
     g_platform_guard->buf_release(work_state->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), work_state->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work_state->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work_state->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
@@ -87,7 +87,7 @@ EMBED_INLINE void settings_sync_release(const SettingsSyncCtx *args)
 EMBED_INLINE char *cli_transferred_cell(const SettingsSyncCtx *args)
 {
     char *const cell = (args->size < CLI_TRANSFERRED_TEXT)
-                           ? g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_cli_machine_owner)
+                           ? g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_machine_owner)
                            : NULL;
     if (cell != NULL)
     {
@@ -103,7 +103,7 @@ unsigned long long cli_transferred_sent_capacity(const CliSettingsSyncTransferre
     unsigned long long capacity = 128ULL;
     for (unsigned int at = 0u; at < args->synced->count; at += 1u)
     {
-        capacity += (args->synced->size[at] * 6ULL) + (CLI_NAME_MAX_LEN * 6ULL) + 16ULL;
+        capacity += (args->synced->size[at] * 6ULL) + (NAME_MAX_LEN * 6ULL) + 16ULL;
     }
     return capacity;
 }
@@ -112,14 +112,14 @@ int cli_transferred_append(const CliSettingsSyncTransferredPositionCtx *args)
 {
     unsigned int at = 0u;
     while ((at < args->transferred_out->count) &&
-           (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->transferred_out->place[at],
+           (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = args->transferred_out->place[at],
                        .other_pointer = args->place) < 0))
     {
         at += 1u;
     }
     const int there = (at < args->transferred_out->count) &&
                       (cellul.eq(&(CatenaFinitaCfg){
-                          .src = args->transferred_out->place[at], .other = args->place, .cap = CLI_POOL_BYTES}));
+                          .src = args->transferred_out->place[at], .other = args->place, .cap = POOL_BYTES}));
     if (!there && (args->transferred_out->count >= CLI_TRANSFERRED_MAX))
     {
         return 0;
@@ -129,19 +129,19 @@ int cli_transferred_append(const CliSettingsSyncTransferredPositionCtx *args)
     char *const pooled_position =
         there ? args->transferred_out->place[at]
               : EMBED_CALL(cli_transferred_cell, SettingsSyncCtx, .text = args->place,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = args->place, .cap = CLI_POOL_BYTES}));
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = args->place, .cap = POOL_BYTES}));
     if ((pooled_position == NULL) || (pooled_value == NULL))
     {
-        g_platform_guard->buf_release(pooled_value, g_cli_machine_owner);
+        g_platform_guard->buf_release(pooled_value, g_machine_owner);
         if (!there)
         {
-            g_platform_guard->buf_release(pooled_position, g_cli_machine_owner);
+            g_platform_guard->buf_release(pooled_position, g_machine_owner);
         }
         return 0;
     }
     if (there)
     {
-        g_platform_guard->buf_release(args->transferred_out->value[at], g_cli_machine_owner);
+        g_platform_guard->buf_release(args->transferred_out->value[at], g_machine_owner);
     }
     else
     {
@@ -161,67 +161,67 @@ int cli_transferred_append(const CliSettingsSyncTransferredPositionCtx *args)
 
 int cli_settings_sync_machine(const CliSettingsSyncCtx *args)
 {
-    CliItem node;
-    return cli_setting_node(&(CliCommandsMenuCfg){.word_text = args->key, .item = &node}) && node.machine;
+    CommandLineItem node;
+    return setting_node(&(CommandsMenuCfg){.word_text = args->key, .item = &node}) && node.machine;
 }
 
 // `size` bytes of settings text made plain, which is never longer than the text, and read into the work state's tree.
 // Where `fresh` is 1, that is a fresh tree in a cell sized to it with `nodes_more` nodes and `text_more` bytes over.
 // Else the call reads it beside what the tree contains. The object read, an empty one where it is no object,
-// CLI_JSON_NONE where the tree has no cell
+// JSON_NONE where the tree has no cell
 static unsigned int settings_sync_plain_read(const SettingsSyncCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
     unsigned int nodes_more = args->nodes_more;
     unsigned long long text_more = args->text_more;
-    char *const plain_text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_machine_owner);
+    char *const plain_text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_machine_owner);
     VerbaLinea plain = mmgr_line_over(plain_text, size + 1ULL);
-    EMBED_CALL(cli_devcontainer_text.plain_json, CliDevcontainerTextCfg, .text = text, .size = size, .plain = &plain);
-    char why[CLI_NAME_MAX_LEN];
+    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = text, .size = size, .plain = &plain);
+    char why[NAME_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
-    unsigned int root = CLI_JSON_NONE;
+    unsigned int root = JSON_NONE;
     if (args->fresh)
     {
         g_platform_guard->buf_release(args->work_state->json.node,
                                       mmgr_owner_of_buf(platform_pool_series(), args->work_state->json.node));
-        EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->work_state->json),
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&args->work_state->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         root = (plain_text != NULL)
-                   ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                   ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                 .json = &args->work_state->json, .text = plain_text, .size = plain.at,
                                 .nodes_more = nodes_more, .text_more = text_more, .err_msg = &unread,
-                                .owner = g_cli_machine_owner)
-                   : CLI_JSON_NONE;
+                                .owner = g_machine_owner)
+                   : JSON_NONE;
         if (args->work_state->json.node == NULL)
         {
-            (void)EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg,
+            (void)EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg,
                              .json = &args->work_state->json, .nodes_max = nodes_more, .text_max = text_more,
-                             .owner = g_cli_machine_owner);
+                             .owner = g_machine_owner);
         }
     }
     else if (plain_text != NULL)
     {
         const unsigned int tokens_max =
-            EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = plain_text, .size = plain.at) +
+            EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = plain_text, .size = plain.at) +
             1u;
         CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
-            (unsigned long long)tokens_max * sizeof(*tokens), g_cli_machine_owner);
-        root = (tokens != NULL) ? EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg,
+            (unsigned long long)tokens_max * sizeof(*tokens), g_machine_owner);
+        root = (tokens != NULL) ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
                                              .json = &args->work_state->json, .text = plain_text, .size = plain.at,
                                              .tokens = tokens, .tokens_max = tokens_max, .err_msg = &unread)
-                                : CLI_JSON_NONE;
-        g_platform_guard->buf_release(tokens, g_cli_machine_owner);
+                                : JSON_NONE;
+        g_platform_guard->buf_release(tokens, g_machine_owner);
     }
-    g_platform_guard->buf_release(plain_text, g_cli_machine_owner);
+    g_platform_guard->buf_release(plain_text, g_machine_owner);
     if (args->work_state->json.node == NULL)
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    return EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->work_state->json,
+    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->work_state->json,
                       .node = root, .type = CFG_JSON_OBJECT)
                ? root
-               : EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &args->work_state->json,
+               : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->work_state->json,
                             .type = CFG_JSON_OBJECT);
 }
 
@@ -243,9 +243,9 @@ unsigned int cli_settings_sync_settings_adjacent(const CliSettingsSyncWorkStateC
 
 void cli_settings_sync_settings_write(const CliSettingsSyncWorkStateObjectCtx *args)
 {
-    EMBED_CALL(cli_json_tree_object_name.json_sort, CliJsonTreeObjectNameCfg, .json = &args->work_state->json,
+    EMBED_CALL(json_tree_object_name.json_sort, JsonTreeObjectNameCfg, .json = &args->work_state->json,
                .object = args->object);
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &args->work_state->json,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &args->work_state->json,
                .node = args->object, .out = args->out, .indent = 2u, .sorted = 0);
     mmgr_line_ch(args->out, '\n');
 }
@@ -274,11 +274,11 @@ int cli_settings_sync_allow(const CliSettingsSyncTransferredCtx *args)
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
         const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = s_transferred[at], .cap = CLI_POOL_BYTES});
+            cellul.len(&(CatenaFinitaCfg){.src = s_transferred[at], .cap = POOL_BYTES});
         const int under = (s_transferred[at][length - 1ULL] == '/') &&
-                          EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->place,
+                          EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->place,
                                      .other_pointer = s_transferred[at], .size = length);
-        if ((cellul.eq(&(CatenaFinitaCfg){.src = args->place, .other = s_transferred[at], .cap = CLI_POOL_BYTES})) ||
+        if ((cellul.eq(&(CatenaFinitaCfg){.src = args->place, .other = s_transferred[at], .cap = POOL_BYTES})) ||
             under)
         {
             return 1;
@@ -295,7 +295,7 @@ typedef struct
     CliTransferred *found;
 } CliUnder;
 
-static void cli_under_each(const CliEachNameIsFolderCfg *args)
+static void cli_under_each(const EachNameIsFolderCfg *args)
 {
     const void *context = args->context;
     const CliUnder *const walk = (const CliUnder *)context;
@@ -303,9 +303,9 @@ static void cli_under_each(const CliEachNameIsFolderCfg *args)
     {
         return;
     }
-    char path[CLI_PATH_MAX_LEN];
-    char place[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = walk->folder, .relative = args->name, .joined = path);
+    char path[PATH_MAX_LEN];
+    char place[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = walk->folder, .relative = args->name, .joined = path);
     VerbaLinea line = {place, sizeof(place), 0ULL};
     mmgr_line_put(&line, walk->under);
     mmgr_line_put(&line, args->name);
@@ -326,7 +326,7 @@ static void cli_under_each(const CliEachNameIsFolderCfg *args)
     }
     EMBED_CALL(cli_settings_sync_transferred_position_internal.transferred_append,
                CliSettingsSyncTransferredPositionCtx, .transferred_out = walk->found, .place = place, .value = path,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}));
+               .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
 }
 
 void cli_settings_sync_files(const CliSettingsSyncFolderCtx *args)
@@ -335,31 +335,31 @@ void cli_settings_sync_files(const CliSettingsSyncFolderCtx *args)
                .transferred_out = args->found);
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = s_transferred[at], .cap = CLI_POOL_BYTES});
+            cellul.len(&(CatenaFinitaCfg){.src = s_transferred[at], .cap = POOL_BYTES});
         if (s_transferred[at][length - 1ULL] == '/')
         {
-            char dir[CLI_NAME_MAX_LEN];
+            char dir[NAME_MAX_LEN];
             memor.cpy(&(MemoriaCfg){
                 .dst = dir,
                 .src = s_transferred[at],
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_transferred[at], .cap = CLI_POOL_BYTES}) + 1u});
+                .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_transferred[at], .cap = POOL_BYTES}) + 1u});
             dir[length - 1ULL] = '\0';
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->folder, .relative = dir, .joined = path);
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->folder, .relative = dir, .joined = path);
             const CliUnder walk = {path, s_transferred[at], args->found};
             EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = path,
                        .each = cli_under_each, .context_bytess = (void *)&walk);
             continue;
         }
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->folder, .relative = s_transferred[at],
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->folder, .relative = s_transferred[at],
                    .joined = path);
         if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path))
         {
             EMBED_CALL(cli_settings_sync_transferred_position_internal.transferred_append,
                        CliSettingsSyncTransferredPositionCtx, .transferred_out = args->found,
                        .place = s_transferred[at], .value = path,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}));
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
         }
     }
 }
@@ -367,15 +367,15 @@ void cli_settings_sync_files(const CliSettingsSyncFolderCtx *args)
 // each key of the settings `object` that belongs to one machine alone taken out of it
 EMBED_INLINE void sync_machine_keys_remove(const SettingsSyncCtx *args)
 {
-    CliJson *const json = &args->work_state->json;
-    for (unsigned int member = (args->object != CLI_JSON_NONE) ? json->node[args->object].first : CLI_JSON_NONE;
-         member != CLI_JSON_NONE;)
+    Json *const json = &args->work_state->json;
+    for (unsigned int member = (args->object != JSON_NONE) ? json->node[args->object].first : JSON_NONE;
+         member != JSON_NONE;)
     {
         const unsigned int next = json->node[member].next;
         const char *const key = json->text + json->node[member].key;
         if (EMBED_CALL(cli_settings_sync_internal.machine, CliSettingsSyncCtx, .key = key))
         {
-            EMBED_CALL(cli_json_tree_object_name.json_remove, CliJsonTreeObjectNameCfg, .json = json,
+            EMBED_CALL(json_tree_object_name.json_remove, JsonTreeObjectNameCfg, .json = json,
                        .object = args->object, .name = key);
         }
         member = next;
@@ -405,10 +405,10 @@ static int cli_settings_sync_pack_with(const CliSettingsSyncCfg *args, CliSettin
         const char *const path = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_value,
                                             CliSettingsSyncTransferredAtCtx, .synced = &cell->paths, .at = at);
         unsigned long long size = 0ULL;
-        if (EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &size) &&
+        if (EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size) &&
             (size > CLI_SETTINGS_SYNC_LARGEST))
         {
-            cli_message_put(&(CliMessageCfg){.id = "settings-sync.over-16-mb-max",
+            command_line_message_put(&(MessageCfg){.id = "settings-sync.over-16-mb-max",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"path"},
                                              .values = (const char *const[]){path},
@@ -416,23 +416,23 @@ static int cli_settings_sync_pack_with(const CliSettingsSyncCfg *args, CliSettin
             EMBED_CALL(settings_sync_release, SettingsSyncCtx, .paths = &cell->paths, .work_state = &cell->work_state);
             return 0;
         }
-        const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc_utf8, CliPathCtx, .path = path,
-                                                      .size_pointer = &size, .owner = g_cli_machine_owner);
+        const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc_utf8, CommandLinePathCtx, .path = path,
+                                                      .size_pointer = &size, .owner = g_machine_owner);
         if (bytes == NULL)
         {
             continue;
         }
-        if (cellul.eq(&(CatenaFinitaCfg){.src = place, .other = "settings.json", .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = place, .other = "settings.json", .cap = POOL_BYTES}))
         {
             const unsigned int object = EMBED_CALL(cli_settings_sync_capacity_internal.settings_get,
                                                    CliSettingsSyncWorkStateCtx, .work_state = &cell->work_state,
                                                    .text = (const char *)bytes, .size = size, .adjacent = 0ULL);
             EMBED_CALL(sync_machine_keys_remove, SettingsSyncCtx, .work_state = &cell->work_state, .object = object);
             const unsigned long long written_capacity =
-                EMBED_CALL(cli_json_tree_node_out.json_pretty_capacity, CliJsonTreeNodeOutCfg,
+                EMBED_CALL(json_tree_node_out.json_pretty_capacity, JsonTreeNodeOutCfg,
                            .json_read = &cell->work_state.json, .indent = 2u);
             char *const written_cell =
-                (object != CLI_JSON_NONE) ? g_platform_guard->temporary_buf_alloc(written_capacity, g_cli_machine_owner)
+                (object != JSON_NONE) ? g_platform_guard->temporary_buf_alloc(written_capacity, g_machine_owner)
                                           : NULL;
             VerbaLinea written = mmgr_line_over(written_cell, written_capacity);
             EMBED_CALL(cli_settings_sync_capacity_object_internal.settings_write, CliSettingsSyncWorkStateObjectCtx,
@@ -443,7 +443,7 @@ static int cli_settings_sync_pack_with(const CliSettingsSyncCfg *args, CliSettin
                            CliSettingsSyncTransferredPositionCtx, .transferred_out = args->packed, .place = place,
                            .value = written.out, .size = written.at);
             }
-            g_platform_guard->buf_release(written.out, g_cli_machine_owner);
+            g_platform_guard->buf_release(written.out, g_machine_owner);
         }
         else
         {
@@ -451,7 +451,7 @@ static int cli_settings_sync_pack_with(const CliSettingsSyncCfg *args, CliSettin
                        CliSettingsSyncTransferredPositionCtx, .transferred_out = args->packed, .place = place,
                        .value = (const char *)bytes, .size = size);
         }
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_machine_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_machine_owner);
     }
     EMBED_CALL(settings_sync_release, SettingsSyncCtx, .paths = &cell->paths, .work_state = &cell->work_state);
     return 1;
@@ -459,7 +459,7 @@ static int cli_settings_sync_pack_with(const CliSettingsSyncCfg *args, CliSettin
 
 int cli_settings_sync_pack(const CliSettingsSyncCfg *args)
 {
-    CliSettingsSyncPackCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_machine_owner);
+    CliSettingsSyncPackCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_machine_owner);
     if (cell == NULL)
     {
         return 0;
@@ -467,7 +467,7 @@ int cli_settings_sync_pack(const CliSettingsSyncCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_settings_sync_pack_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_machine_owner);
+    g_platform_guard->buf_release(cell, g_machine_owner);
     return done;
 }
 
@@ -475,8 +475,8 @@ int cli_settings_sync_pack(const CliSettingsSyncCfg *args)
 EMBED_INLINE int cli_has_remote(const SettingsSyncCtx *args)
 {
     static const char *const s_remote[1] = {"remote"};
-    char remotes[CLI_NAME_MAX_LEN * 4u];
-    char why[CLI_NAME_MAX_LEN];
+    char remotes[NAME_MAX_LEN * 4u];
+    char why[NAME_MAX_LEN];
     VerbaLinea out = {remotes, sizeof(remotes), 0ULL};
     VerbaLinea unrun = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
@@ -500,9 +500,9 @@ static int cli_settings_sync_read_with(const CliSettingsSyncFromCfg *args, CliSe
                .transferred_out = args->there_out);
     if (EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->from))
     {
-        char git[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->from, .relative = ".git", .joined = git);
-        char words[CLI_NAME_MAX_LEN * 4u];
+        char git[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->from, .relative = ".git", .joined = git);
+        char words[NAME_MAX_LEN * 4u];
         VerbaLinea pulled = {words, sizeof(words), 0ULL};
         if ((EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = git) ||
              EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git)) &&
@@ -519,10 +519,10 @@ static int cli_settings_sync_read_with(const CliSettingsSyncFromCfg *args, CliSe
         {
             unsigned long long size = 0ULL;
             const unsigned char *const bytes =
-                EMBED_CALL(cli_path_internal.file_alloc_utf8, CliPathCtx,
+                EMBED_CALL(path_internal.file_alloc_utf8, CommandLinePathCtx,
                            .path = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_value,
                                               CliSettingsSyncTransferredAtCtx, .synced = &cell->paths, .at = at),
-                           .size_pointer = &size, .owner = g_cli_machine_owner);
+                           .size_pointer = &size, .owner = g_machine_owner);
             if (bytes != NULL)
             {
                 EMBED_CALL(cli_settings_sync_transferred_position_internal.transferred_append,
@@ -530,18 +530,18 @@ static int cli_settings_sync_read_with(const CliSettingsSyncFromCfg *args, CliSe
                            .place = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_position,
                                                CliSettingsSyncTransferredAtCtx, .synced = &cell->paths, .at = at),
                            .value = (const char *)bytes, .size = size);
-                g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_machine_owner);
+                g_platform_guard->buf_release((void *)(embed_word)bytes, g_machine_owner);
             }
         }
         EMBED_CALL(settings_sync_release, SettingsSyncCtx, .paths = &cell->paths, .work_state = &cell->work_state);
         return 1;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc_utf8, CliPathCtx, .path = args->from,
-                                                  .size_pointer = &size, .owner = g_cli_machine_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc_utf8, CommandLinePathCtx, .path = args->from,
+                                                  .size_pointer = &size, .owner = g_machine_owner);
     if (bytes == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "settings-sync.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "settings-sync.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"from"},
                                          .values = (const char *const[]){args->from},
@@ -549,30 +549,30 @@ static int cli_settings_sync_read_with(const CliSettingsSyncFromCfg *args, CliSe
         EMBED_CALL(settings_sync_release, SettingsSyncCtx, .paths = &cell->paths, .work_state = &cell->work_state);
         return 0;
     }
-    char why[CLI_NAME_MAX_LEN];
+    char why[NAME_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                    .json = &cell->work_state.json, .text = (const char *)bytes, .size = size, .nodes_more = 0u,
-                   .text_more = 0ULL, .err_msg = &unread, .owner = g_cli_machine_owner);
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_machine_owner);
+                   .text_more = 0ULL, .err_msg = &unread, .owner = g_machine_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_machine_owner);
     const char *const mark =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &cell->work_state.json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &cell->work_state.json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                       .json_read = &cell->work_state.json, .object = root, .name = "orior"),
                    .length_pointer = NULL);
-    const unsigned int files = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int files = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                           .json_read = &cell->work_state.json, .object = root, .name = "files");
-    int read = (root != CLI_JSON_NONE) && (mark != NULL) &&
-               (cellul.eq(&(CatenaFinitaCfg){.src = mark, .other = CLI_SETTINGS_SYNC_MARK, .cap = CLI_POOL_BYTES})) &&
-               EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &cell->work_state.json,
+    int read = (root != JSON_NONE) && (mark != NULL) &&
+               (cellul.eq(&(CatenaFinitaCfg){.src = mark, .other = CLI_SETTINGS_SYNC_MARK, .cap = POOL_BYTES})) &&
+               EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &cell->work_state.json,
                           .node = files, .type = CFG_JSON_OBJECT);
-    for (unsigned int member = read ? cell->work_state.json.node[files].first : CLI_JSON_NONE; member != CLI_JSON_NONE;
+    for (unsigned int member = read ? cell->work_state.json.node[files].first : JSON_NONE; member != JSON_NONE;
          member = cell->work_state.json.node[member].next)
     {
         unsigned long long length = 0ULL;
         const char *const text =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                        .json_read = &cell->work_state.json, .node = member, .length_pointer = &length);
         const char *const place = cell->work_state.json.text + cell->work_state.json.node[member].key;
         read = read && (text != NULL);
@@ -586,7 +586,7 @@ static int cli_settings_sync_read_with(const CliSettingsSyncFromCfg *args, CliSe
     }
     if (!read)
     {
-        cli_message_put(&(CliMessageCfg){.id = (root == CLI_JSON_NONE) ? "settings-sync.no-json"
+        command_line_message_put(&(MessageCfg){.id = (root == JSON_NONE) ? "settings-sync.no-json"
                                                                        : "settings-sync.contains-no-settings-impero",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"from"},
@@ -599,7 +599,7 @@ static int cli_settings_sync_read_with(const CliSettingsSyncFromCfg *args, CliSe
 
 int cli_settings_sync_read(const CliSettingsSyncFromCfg *args)
 {
-    CliSettingsSyncReadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_machine_owner);
+    CliSettingsSyncReadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_machine_owner);
     if (cell == NULL)
     {
         return 0;
@@ -607,6 +607,6 @@ int cli_settings_sync_read(const CliSettingsSyncFromCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_settings_sync_read_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_machine_owner);
+    g_platform_guard->buf_release(cell, g_machine_owner);
     return done;
 }

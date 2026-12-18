@@ -68,7 +68,7 @@ EMBED_INLINE int changes_holds(const ChangesCtx *args)
 }
 
 // a change passed by the store: counted, kept where the pass looks for it, and its marks written over the run
-static void changes_passed(const CliEachHunkCfg *args)
+static void changes_passed(const EachHunkCfg *args)
 {
     ChangesPass *const pass = args->context;
     const CliChange change = {args->now_from, args->now_to, args->then_from, args->then_to};
@@ -100,7 +100,7 @@ static void changes_passed(const CliEachHunkCfg *args)
 // one pass over the changes of the text under `key` with `pass` as the reader: 1 where the store has the changes
 static int changes_pass(const ChangesCtx *args)
 {
-    return EMBED_CALL(cli_document_out_key_head_input.changes, CliDocumentOutKeyHeadInputCfg, .key = args->key,
+    return EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = args->key,
                       .each = changes_passed, .context = args->pass);
 }
 
@@ -143,7 +143,7 @@ typedef struct
     unsigned int count;
 } ChangesNearest;
 
-static void changes_nearest_passed(const CliEachHunkCfg *args)
+static void changes_nearest_passed(const EachHunkCfg *args)
 {
     ChangesNearest *const nearest = args->context;
     const CliChange change = {args->now_from, args->now_to, args->then_from, args->then_to};
@@ -180,7 +180,7 @@ int cli_document_change_step(const CliChangeCfg *args)
     // From a line, a step down goes to the first change that starts at or below it, or the first of all where none
     // does. A step up goes to the last that starts above it, or the last of all where none does
     ChangesNearest nearest = {args->line, 0, {0u, 0u, 0u, 0u}, 0u, 0, {0u, 0u, 0u, 0u}, 0u, 0u};
-    if (!EMBED_CALL(cli_document_out_key_head_input.changes, CliDocumentOutKeyHeadInputCfg, .key = args->key,
+    if (!EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = args->key,
                     .each = changes_nearest_passed, .context = &nearest) ||
         (nearest.count == 0u))
     {
@@ -225,8 +225,8 @@ unsigned int cli_document_change_marked_from(const CliChangeCfg *args)
 int cli_document_change_revert(const CliChangeCfg *args)
 {
     const CliChange change = *args->change;
-    CliShape shape = {0ULL, 0ULL};
-    (void)EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = args->key, .shape = &shape);
+    EditorShape shape = {0ULL, 0ULL};
+    (void)EMBED_CALL(document_text.shape, DocumentTextCfg, .key = args->key, .shape = &shape);
     const unsigned long long lines = shape.lines;
     // The older lines' bytes at max: three a unit and a line end each. Add the line end before them at the text's end,
     // and the end after them
@@ -234,14 +234,14 @@ int cli_document_change_revert(const CliChangeCfg *args)
     for (unsigned int line = change.then_from; line < change.then_to; line += 1u)
     {
         unsigned long long count = 0ULL;
-        (void)EMBED_CALL(cli_document_line.head_line_units, CliDocumentLineUnitsCfg, .key = args->key, .line = line,
+        (void)EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = args->key, .line = line,
                          .count = &count);
         bytes += (3ULL * count) + 1ULL;
     }
-    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_editor_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_editor_owner);
     if (text == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("document-changes.not-enough-memory-revert"));
+        mmgr_line_put(args->err_msg, command_line_message("document-changes.not-enough-memory-revert"));
         return 0;
     }
     // The older lines, each with a line end after it, replace the newer lines from their first line's start to the
@@ -257,57 +257,57 @@ int cli_document_change_revert(const CliChangeCfg *args)
     for (unsigned int line = change.then_from; line < change.then_to; line += 1u)
     {
         unsigned long long count = 0ULL;
-        (void)EMBED_CALL(cli_document_line.head_line_units, CliDocumentLineUnitsCfg, .key = args->key, .line = line,
+        (void)EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = args->key, .line = line,
                          .count = &count);
         // the older line's units copied out into a cell of the temporary tier
         unsigned short *const units =
-            (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*units), g_cli_editor_owner) : NULL;
+            (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*units), g_editor_owner) : NULL;
         if (units != NULL)
         {
-            (void)EMBED_CALL(cli_document_line.head_line_units, CliDocumentLineUnitsCfg, .key = args->key, .line = line,
+            (void)EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = args->key, .line = line,
                              .count = &count, .dst = units, .capacity = count);
         }
         if ((line != change.then_from) && at_end)
         {
             mmgr_line_put(&out, "\n");
         }
-        EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &out, .units = units,
+        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &out, .units = units,
                    .count = (units != NULL) ? count : 0ULL);
-        g_platform_guard->buf_release(units, g_cli_editor_owner);
+        g_platform_guard->buf_release(units, g_editor_owner);
         if (!at_end)
         {
             mmgr_line_put(&out, "\n");
         }
     }
     const unsigned long long length = mmgr_line_finish(&out);
-    CliPosition from = {change.now_from, 0ULL};
-    CliPosition to = {change.now_to, 0ULL};
+    Position from = {change.now_from, 0ULL};
+    Position to = {change.now_to, 0ULL};
     if (at_end && (lines != 0ULL))
     {
         unsigned long long last = 0ULL;
-        (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = args->key, .line = lines - 1ULL,
+        (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = args->key, .line = lines - 1ULL,
                          .count = &last);
-        to = (CliPosition){lines - 1ULL, last};
+        to = (Position){lines - 1ULL, last};
         if (above)
         {
             unsigned long long before = 0ULL;
-            (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = args->key,
+            (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = args->key,
                              .line = change.now_from - 1u, .count = &before);
-            from = (CliPosition){change.now_from - 1u, before};
+            from = (Position){change.now_from - 1u, before};
         }
     }
     // The text goes into a movable cell of this module with its 0, and the work cell goes back before the callback
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(length + 1ULL, g_cli_editor_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(length + 1ULL, g_editor_owner);
     if (cell == NULL)
     {
-        g_platform_guard->buf_release(text, g_cli_editor_owner);
-        mmgr_line_put(args->err_msg, cli_message("document-changes.not-enough-memory-revert"));
+        g_platform_guard->buf_release(text, g_editor_owner);
+        mmgr_line_put(args->err_msg, command_line_message("document-changes.not-enough-memory-revert"));
         return 0;
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = text, .bytes = length + 1ULL});
-    g_platform_guard->buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_editor_owner);
     args->each(&(CliChangeRevertCfg){.context = args->context, .from = from, .to = to, .cell = cell, .length = length});
-    (void)g_platform_guard->movable_buf_release(cell, g_cli_editor_owner);
+    (void)g_platform_guard->movable_buf_release(cell, g_editor_owner);
     return 1;
 }

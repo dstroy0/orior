@@ -4,7 +4,7 @@
 #include "structure.h"
 
 #include "../../../includes/code/symbols.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/editor/view.h"
 #include "../../../includes/text/text.h"
 
@@ -33,18 +33,18 @@ typedef struct
 
 // The file that the Outline stays on, its path as the views keep it. It is empty where the Outline follows the file
 // displayed. Then the key of the pinned file's view, as the last read found it
-static char s_structure_pinned[CLI_PATH_MAX_LEN];
-static char s_structure_pinned_key[CLI_NAME_MAX_LEN];
+static char s_structure_pinned[PATH_MAX_LEN];
+static char s_structure_pinned_key[NAME_MAX_LEN];
 
 // the place of the pinned file's view among the views, -1 where the Outline has no pin or no view holds the file
 static int structure_pinned_at(void)
 {
-    char path[CLI_PATH_MAX_LEN];
-    const unsigned int count = cli_view_count();
+    char path[PATH_MAX_LEN];
+    const unsigned int count = editor_view_count();
     for (unsigned int at = 0u; (s_structure_pinned[0] != '\0') && (at < count); at += 1u)
     {
-        if (cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path}) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = path, .other = s_structure_pinned, .cap = CLI_PATH_MAX_LEN}))
+        if (view_path_at(&(ViewAtCfg){.at = at, .path_out = path}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = path, .other = s_structure_pinned, .cap = PATH_MAX_LEN}))
         {
             // the views are fewer than an int counts
             return (int)at;
@@ -75,7 +75,7 @@ static const char *structure_title(const GuiPaneCfg *args)
 static unsigned int structure_rows(const GuiPaneCfg *args)
 {
     (void)args;
-    return EMBED_CALL(cli_outline.rows, CliOutlineCfg, .at = 0u);
+    return EMBED_CALL(code_outline.rows, OutlineCfg, .at = 0u);
 }
 
 // The row of the declaration on the nearest line on or above the cursor's line, the last of the rows on that line. The
@@ -85,13 +85,13 @@ static int structure_current(const GuiPaneCfg *args)
 {
     int current = GUI_PANE_NONE;
     const int pinned = structure_pinned_at();
-    if ((pinned >= 0) && (pinned != cli_view_displayed()))
+    if ((pinned >= 0) && (pinned != editor_view_displayed()))
     {
         return current;
     }
     unsigned long long nearest = 0ULL;
-    CliOutlineRow row;
-    for (unsigned int at = 0u; EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = at, .row = &row); at += 1u)
+    CodeOutlineRow row;
+    for (unsigned int at = 0u; EMBED_CALL(code_outline.row, OutlineCfg, .at = at, .row = &row); at += 1u)
     {
         if ((row.line <= args->cursor_line) && (row.line >= nearest))
         {
@@ -120,24 +120,24 @@ EMBED_INLINE const StructureMark *structure_mark(const StructureCtx *args)
 // a guide down each level the row is under, then the type's mark centered in its box, then the name
 static void structure_row_draw(const GuiPaneCfg *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
-    const GuiFrame *const frame = args->frame;
-    const GuiRect rect = args->rect;
-    const GuiRect on = args->clip;
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
+    const WindowFrame *const frame = args->frame;
+    const Rect rect = args->rect;
+    const Rect on = args->clip;
     const int scale = frame->scale;
-    CliOutlineRow read;
-    if (!EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = args->row, .row = &read))
+    CodeOutlineRow read;
+    if (!EMBED_CALL(code_outline.row, OutlineCfg, .at = args->row, .row = &read))
     {
         return;
     }
-    const unsigned int row_size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const unsigned int row_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                            .pixels = (int)GUI_PANE_ROW_SIZE, .scale = scale);
-    const unsigned int mark_size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const unsigned int mark_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                             .pixels = (int)GUI_STRUCTURE_MARK_SIZE, .scale = scale);
     const int mark_box =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_STRUCTURE_MARK, .scale = scale);
-    const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_STRUCTURE_GAP, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_STRUCTURE_MARK, .scale = scale);
+    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_STRUCTURE_GAP, .scale = scale);
     // the rows are fewer than an int counts
     const int lit = (args->pane_read->pointed == (int)args->row) || (structure_current(args) == (int)args->row);
     const int x = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = raster, .palette = args->palette, .frame = frame,
@@ -145,37 +145,37 @@ static void structure_row_draw(const GuiPaneCfg *args)
     const StructureMark *const mark = EMBED_CALL(structure_mark, StructureCtx, .type = read.type);
     const unsigned long long glyph_length = cellul.len(&(CatenaFinitaCfg){.src = mark->glyph, .cap = 8ULL});
     const float glyph_width =
-        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs, .face = GUI_FACE_HEAD,
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_HEAD,
                    .size = mark_size, .text = mark->glyph, .length = glyph_length);
     (void)EMBED_CALL(
-        gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = GUI_FACE_HEAD,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_HEAD,
         .size = mark_size, .x_f32 = (float)x + (((float)mark_box - glyph_width) / 2.0f),
-        .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = GUI_FACE_HEAD,
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
                         .size = mark_size, .top = rect.y, .pixel_height = rect.height),
         .text = mark->glyph, .length = glyph_length,
-        .color = GUI_FRAME_FADED(args->palette->mark[mark->color], frame->side_share), .clip = on);
+        .color = FRAME_FADED(args->palette->mark[mark->color], frame->side_share), .clip = on);
     (void)EMBED_CALL(
-        gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = GUI_FACE_HEAD,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_HEAD,
         .size = row_size, .x_f32 = (float)(x + mark_box + gap),
-        .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = GUI_FACE_HEAD,
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
                         .size = row_size, .top = rect.y, .pixel_height = rect.height),
         .text = read.name, .length = read.length,
-        .color = GUI_FRAME_FADED(lit ? args->palette->text : args->palette->text_2, frame->side_share), .clip = on);
+        .color = FRAME_FADED(lit ? args->palette->text : args->palette->text_2, frame->side_share), .clip = on);
 }
 
 // the row's declaration: the pinned file, else the file displayed, opened with the cursor on its line
 static int structure_press(const GuiPaneCfg *args)
 {
-    CliOutlineRow row;
+    CodeOutlineRow row;
     const int pinned = structure_pinned_at();
-    const int displayed = (pinned >= 0) ? pinned : cli_view_displayed();
-    if ((displayed < 0) || !EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = args->row, .row = &row))
+    const int displayed = (pinned >= 0) ? pinned : editor_view_displayed();
+    if ((displayed < 0) || !EMBED_CALL(code_outline.row, OutlineCfg, .at = args->row, .row = &row))
     {
         return 0;
     }
     // the displayed view is among the views. The call copies its path into the pane's own buffer, which the open reads
-    static char s_displayed_path[CLI_PATH_MAX_LEN];
-    if (!cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = s_displayed_path}))
+    static char s_displayed_path[PATH_MAX_LEN];
+    if (!view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = s_displayed_path}))
     {
         return 0;
     }
@@ -192,20 +192,20 @@ static void structure_read(const GuiPaneCfg *args)
         return;
     }
     const int pinned = structure_pinned_at();
-    if ((pinned >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)pinned, .key_out = s_structure_pinned_key}))
+    if ((pinned >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)pinned, .key_out = s_structure_pinned_key}))
     {
-        EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = s_structure_pinned_key, .path = s_structure_pinned);
+        EMBED_CALL(code_outline.read, OutlineCfg, .key = s_structure_pinned_key, .path = s_structure_pinned);
         return;
     }
     s_structure_pinned[0] = '\0';
-    EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = args->key, .path = args->path);
+    EMBED_CALL(code_outline.read, OutlineCfg, .key = args->key, .path = args->path);
 }
 
 // Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
 static const char *structure_row_text(const GuiPaneCfg *args)
 {
-    static CliOutlineRow s_named;
-    if (!EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = args->row, .row = &s_named))
+    static CodeOutlineRow s_named;
+    if (!EMBED_CALL(code_outline.row, OutlineCfg, .at = args->row, .row = &s_named))
     {
         *args->length_out = 0ULL;
         return NULL;

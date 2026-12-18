@@ -60,12 +60,12 @@ static const QueryTool *writer_binary_named(char *binary)
 {
     char out[QUERY_PATH_MAX_LEN];
     char name[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/stale", .joined = out);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/stale", .joined = out);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = out);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out));
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = WRITER_TOOL, .binary = name,
                .capacity = sizeof(name));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = name, .joined = binary);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = out, .relative = name, .joined = binary);
     const QueryTool *const tool = EMBED_CALL(query_tools_internal.tool_by_name, QueryToolsCtx, .name = WRITER_TOOL);
     TEST_ASSERT_NOT_NULL(tool);
     return tool;
@@ -83,7 +83,7 @@ static void writer_built(char *binary, unsigned long long capacity)
     {
         TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/tools", .joined = out);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/tools", .joined = out);
     err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(query_name_capacity_internal.tool_built_into, QueryNameCapacityCtx, .root = s_root,
                                 .programs = &programs, .name = WRITER_TOOL, .out_text = out, .binary = binary,
@@ -92,9 +92,9 @@ static void writer_built(char *binary, unsigned long long capacity)
 
 void setUp(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -160,7 +160,7 @@ void test_no_two_sources_of_a_tool_share_an_object(void)
             for (unsigned int other = one + 1u; apart && (other < count); other += 1u)
             {
                 apart =
-                    !cellul.eq(&(CatenaFinitaCfg){.src = s_named[one], .other = s_named[other], .cap = CLI_POOL_BYTES});
+                    !cellul.eq(&(CatenaFinitaCfg){.src = s_named[one], .other = s_named[other], .cap = POOL_BYTES});
             }
         }
         g_platform_guard->buf_release(g_query_c_sources.path, g_query_owner);
@@ -185,8 +185,8 @@ void test_no_tool_links_a_posix_library_on_windows(void)
         for (unsigned int at = 0u; tool->link[at] != NULL; at += 1u)
         {
             const char *const word = tool->link[at];
-            const int posix = cellul.eq(&(CatenaFinitaCfg){.src = word, .other = "-lpthread", .cap = CLI_POOL_BYTES}) ||
-                              cellul.eq(&(CatenaFinitaCfg){.src = word, .other = "-ldl", .cap = CLI_POOL_BYTES});
+            const int posix = cellul.eq(&(CatenaFinitaCfg){.src = word, .other = "-lpthread", .cap = POOL_BYTES}) ||
+                              cellul.eq(&(CatenaFinitaCfg){.src = word, .other = "-ldl", .cap = POOL_BYTES});
             TEST_ASSERT_FALSE_MESSAGE(posix, tool->name);
         }
     }
@@ -208,10 +208,10 @@ void test_the_file_definitions_are_what_every_program_links(void)
         const unsigned long long length = CLI_UNITY_LENGTH(found);
         kfile_lines = kfile_lines || ((length >= 14ULL) && cellul.eq(&(CatenaFinitaCfg){.src = found + length - 14u,
                                                                                         .other = "/kfile_lines.c",
-                                                                                        .cap = CLI_POOL_BYTES}));
+                                                                                        .cap = POOL_BYTES}));
         kdm = kdm ||
               ((length >= 6ULL) &&
-               cellul.eq(&(CatenaFinitaCfg){.src = found + length - 6u, .other = "/kdm.c", .cap = CLI_POOL_BYTES}));
+               cellul.eq(&(CatenaFinitaCfg){.src = found + length - 6u, .other = "/kdm.c", .cap = POOL_BYTES}));
     }
     const unsigned int capacity = s_found.capacity;
     g_platform_guard->buf_release(s_found.path, g_query_owner);
@@ -227,13 +227,13 @@ void test_paths_input_the_compilers_use_forward_slashes(void)
     char source[QUERY_PATH_MAX_LEN];
     char objects[QUERY_PATH_MAX_LEN];
     char object[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root,
                .relative = "includes/file_defs/kfile_lines/kfile_lines.c", .joined = source);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/objects", .joined = objects);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/objects", .joined = objects);
     EMBED_CALL(query_tools_root_objects_internal.object_get, QueryToolsRootObjectsCtx, .root = s_root,
                .objects = objects, .source_text = source, .object_capacity = object);
-    TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = source, .cap = CLI_POOL_BYTES, .byte = '\\'}));
-    TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = object, .cap = CLI_POOL_BYTES, .byte = '\\'}));
+    TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = source, .cap = POOL_BYTES, .byte = '\\'}));
+    TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = object, .cap = POOL_BYTES, .byte = '\\'}));
 }
 
 // `name` as an empty program, with the ending a program takes on this system, in the folder `folder` made empty
@@ -246,7 +246,7 @@ static void program_made(const char *folder, const char *name)
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
-    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    mmgr_line_put(&line, g_system_facts.program_end);
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "", .size = 0ULL));
@@ -259,15 +259,15 @@ void test_the_c_compiler_is_clang_where_an_earlier_folder_of_the_path_holds_gcc(
     char second[QUERY_PATH_MAX_LEN];
     char run_path[2u * QUERY_PATH_MAX_LEN];
     char compiler[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/on_path/first",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/on_path/first",
                .joined = first);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/on_path/second",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/on_path/second",
                .joined = second);
     program_made(first, "gcc");
     program_made(second, "clang");
     VerbaLinea line = {run_path, sizeof(run_path), 0ULL};
     mmgr_line_put(&line, first);
-    mmgr_line_ch(&line, g_cli_system_facts.list_separator);
+    mmgr_line_ch(&line, g_system_facts.list_separator);
     mmgr_line_put(&line, second);
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
     const int held = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
@@ -280,8 +280,8 @@ void test_the_c_compiler_is_clang_where_an_earlier_folder_of_the_path_holds_gcc(
                                  .err_msg = &err_msg);
     TEST_ASSERT_TRUE(platform_environment_set("PATH", held ? s_held : ""));
     TEST_ASSERT_TRUE(found);
-    TEST_ASSERT_NOT_NULL_MESSAGE(cellul.find(&(CatenaFinitaCfg){.src = compiler, .cap = CLI_POOL_BYTES,
-                                                                .other = "clang", .other_cap = CLI_POOL_BYTES}),
+    TEST_ASSERT_NOT_NULL_MESSAGE(cellul.find(&(CatenaFinitaCfg){.src = compiler, .cap = POOL_BYTES,
+                                                                .other = "clang", .other_cap = POOL_BYTES}),
                                  compiler);
 }
 
@@ -322,7 +322,7 @@ void test_the_newest_header_of_a_tool_counts_a_header_beside_its_sources(void)
         EMBED_CALL(query_tools_internal.tool_by_name, QueryToolsCtx, .name = "orior_cubin_run");
     TEST_ASSERT_NOT_NULL(tool);
     char header[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root,
                .relative = "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/cubin_run_internal.h",
                .joined = header);
     unsigned long long header_time = 0ULL;
@@ -387,17 +387,17 @@ static void depends_folder_made(char *folder)
 {
     char path[QUERY_PATH_MAX_LEN];
     char spaced[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/depends",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/depends",
                .joined = folder);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "with space", .joined = spaced);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "with space", .joined = spaced);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = spaced));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "a.h", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "a.h", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "", .size = 0ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_type_internal.modified_set, QueryPathSecondsTypeCtx, .path = path,
                                 .seconds_value = 100ULL));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = spaced, .relative = "b.h", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = spaced, .relative = "b.h", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "", .size = 0ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_type_internal.modified_set, QueryPathSecondsTypeCtx, .path = path,
@@ -411,22 +411,22 @@ static void depends_written(const char *folder, const char *text, char *object)
     char written[4u * QUERY_PATH_MAX_LEN];
     VerbaLinea line = {written, sizeof(written), 0ULL};
     const char *at = text;
-    const char *mark = cellul.chr(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES, .byte = '%'});
+    const char *mark = cellul.chr(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES, .byte = '%'});
     while (mark != NULL)
     {
         mmgr_line_put_n(&line, at, (unsigned long long)(mark - at));
         mmgr_line_put(&line, folder);
         at = mark + 1;
-        mark = cellul.chr(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES, .byte = '%'});
+        mark = cellul.chr(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES, .byte = '%'});
     }
     mmgr_line_put(&line, at);
     const unsigned long long bytes = mmgr_line_finish(&line);
     TEST_ASSERT_NOT_EQUAL(0ULL, bytes);
     char path[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "x.o.d", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "x.o.d", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = written, .size = bytes));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "x.o", .joined = object);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "x.o", .joined = object);
 }
 
 // The C compiler's form: the target and a colon, then one file a line, each line but the last ended by a backslash
@@ -471,7 +471,7 @@ void test_an_object_with_no_dependency_file_is_not_read(void)
     char folder[QUERY_PATH_MAX_LEN];
     char object[QUERY_PATH_MAX_LEN];
     depends_folder_made(folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "x.o", .joined = object);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "x.o", .joined = object);
     unsigned long long newest = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(query_tools_object_newest_internal.depends_newest, QueryToolsObjectNewestCtx,
                                  .object = object, .newest = &newest));
@@ -485,17 +485,17 @@ void test_a_missing_compiler_is_reported_and_nothing_is_built(void)
     char name[QUERY_PATH_MAX_LEN];
     char path[QUERY_PATH_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/noc", .joined = out);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/noc", .joined = out);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = out);
     TEST_ASSERT_FALSE(EMBED_CALL(query_name_capacity_internal.tool_built_into, QueryNameCapacityCtx, .root = s_root,
                                  .programs = &none, .name = "orior_sass_listing_seeds", .out_text = out,
                                  .binary = binary, .capacity = sizeof(binary), .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&err_msg));
     TEST_ASSERT_TRUE(cellul.starts(
-        &(CatenaFinitaCfg){.src = s_error, .other = "the C compiler is not found", .cap = CLI_POOL_BYTES}));
+        &(CatenaFinitaCfg){.src = s_error, .other = "the C compiler is not found", .cap = POOL_BYTES}));
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = "orior_sass_listing_seeds",
                .binary = name, .capacity = sizeof(name));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = out, .relative = name, .joined = path);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
 }
 
@@ -518,14 +518,14 @@ void test_a_built_tool_keeps_a_dependency_file_beside_each_object(void)
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = WRITER_TOOL, .binary = name,
                .capacity = sizeof(name));
     char out[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/tools", .joined = out);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = name, .joined = binary);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/tools", .joined = out);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = out, .relative = name, .joined = binary);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = binary);
     writer_built(binary, sizeof(binary));
     const QueryTool *const tool = EMBED_CALL(query_tools_internal.tool_by_name, QueryToolsCtx, .name = WRITER_TOOL);
     TEST_ASSERT_NOT_NULL(tool);
     char objects[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root,
                .relative = "build/query_test/tools/objects/" WRITER_TOOL, .joined = objects);
     unsigned int c = 0u;
     unsigned int cxx = 0u;

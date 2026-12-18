@@ -7,15 +7,15 @@
 // (reply.c)
 #ifndef REPLY_H
 #define REPLY_H
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliReplyAtOutCfg CliReplyAtOutCfg;
-typedef struct CliReplyArrayCfg CliReplyArrayCfg;
-typedef struct CliReplyObjectCfg CliReplyObjectCfg;
-typedef struct CliReplyAtCfg CliReplyAtCfg;
-typedef struct CliReplyCfg CliReplyCfg;
-typedef struct CliReplyPathCfg CliReplyPathCfg;
+typedef struct ReplyAtOutCfg ReplyAtOutCfg;
+typedef struct ReplyArrayCfg ReplyArrayCfg;
+typedef struct ReplyObjectCfg ReplyObjectCfg;
+typedef struct ReplyAtCfg ReplyAtCfg;
+typedef struct ReplyCfg ReplyCfg;
+typedef struct ReplyPathCfg ReplyPathCfg;
 
 // A reply: its bytes and their count, a file mapped or a program's output as it came. Also no value: a member that an
 // object does not contain, an item past an array's last, or a reply with nothing in it
@@ -23,143 +23,143 @@ typedef struct
 {
     const char *text;
     unsigned long long size;
-} CliReply;
-#define CLI_REPLY_NONE 0xffffffffffffffffULL
+} Reply;
+#define REPLY_NONE 0xffffffffffffffffULL
 
 // the reply file at `path` mapped into `reply`. 1, or 0 with the reply empty where the call cannot read it
-int cli_reply_read(const CliReplyPathCfg *args);
+int text_reply_read(const ReplyPathCfg *args);
 // a reply mapped that way, let go
-void cli_reply_let_go(const CliReplyPathCfg *args);
+void reply_let_go(const ReplyPathCfg *args);
 // the reply's value at its start
-unsigned long long cli_reply_root(const CliReplyCfg *args);
+unsigned long long reply_root(const ReplyCfg *args);
 // the value of member `key` of the object at `object`
-unsigned long long cli_reply_member(const CliReplyObjectCfg *args);
+unsigned long long reply_member(const ReplyObjectCfg *args);
 // the first item of the array at `array`
-unsigned long long cli_reply_first(const CliReplyArrayCfg *args);
+unsigned long long reply_first(const ReplyArrayCfg *args);
 // the item after `item`
-unsigned long long cli_reply_next(const CliReplyCfg *args);
+unsigned long long reply_next(const ReplyCfg *args);
 // the item at `index` of the array at `array`
-unsigned long long cli_reply_item(const CliReplyArrayCfg *args);
+unsigned long long reply_item(const ReplyArrayCfg *args);
 // the place past the value at `at`
-unsigned long long cli_reply_value_end(const CliReplyAtCfg *args);
+unsigned long long reply_value_end(const ReplyAtCfg *args);
 // the bytes that a string at `at` takes, a bound on its decoded characters
-unsigned long long cli_reply_string_span(const CliReplyAtCfg *args);
+unsigned long long reply_string_span(const ReplyAtCfg *args);
 // the string at `at`, decoded into `out`, which has room for `capacity`. 1, or 0 where it is no string or does not fit
-int cli_reply_string(const CliReplyAtOutCfg *args);
+int reply_string(const ReplyAtOutCfg *args);
 // the whole number at `at`, all ones where none is
-unsigned long long cli_reply_integer(const CliReplyAtCfg *args);
+unsigned long long reply_integer(const ReplyAtCfg *args);
 // whether the value at `at` is `true`
-int cli_reply_true(const CliReplyAtCfg *args);
+int text_reply_true(const ReplyAtCfg *args);
 // whether the string at `at` is `word`
-int cli_reply_string_is(const CliReplyAtCfg *args);
+int reply_string_is(const ReplyAtCfg *args);
 
-struct CliReplyAtOutCfg
+struct ReplyAtOutCfg
 {
-    const CliReply *reply;
+    const Reply *reply;
     unsigned long long at;
     char *out;
     unsigned long long capacity;
 };
 
-struct CliReplyArrayCfg
+struct ReplyArrayCfg
 {
-    const CliReply *reply;
+    const Reply *reply;
     unsigned long long array;
     unsigned long long index;
 };
 
-struct CliReplyObjectCfg
+struct ReplyObjectCfg
 {
-    const CliReply *reply;
+    const Reply *reply;
     unsigned long long object;
     const char *key;
 };
 
-struct CliReplyAtCfg
+struct ReplyAtCfg
 {
-    const CliReply *reply;
+    const Reply *reply;
     unsigned long long at;
     const char *word_text;
 };
 
-struct CliReplyCfg
+struct ReplyCfg
 {
-    const CliReply *reply;
+    const Reply *reply;
     unsigned long long item;
 };
 
-struct CliReplyPathCfg
+struct ReplyPathCfg
 {
     const char *path;
-    CliReply *reply_out;
+    Reply *reply_out;
 };
 
 typedef struct
 {
-    int (*read)(const CliReplyPathCfg *args);
-    void (*let_go)(const CliReplyPathCfg *args);
-} CliReplyPathNs;
-EMBED_TABLE_LAYOUT(CliReplyPathNs, read, let_go);
-EMBED_TABLE_STORAGE CliReplyPathNs cli_reply_path EMBED_UNUSED = {
-    .read = cli_reply_read,
-    .let_go = cli_reply_let_go,
+    int (*read)(const ReplyPathCfg *args);
+    void (*let_go)(const ReplyPathCfg *args);
+} ReplyPathNs;
+EMBED_TABLE_LAYOUT(ReplyPathNs, read, let_go);
+EMBED_TABLE_STORAGE ReplyPathNs reply_path EMBED_UNUSED = {
+    .read = text_reply_read,
+    .let_go = reply_let_go,
 };
 
 typedef struct
 {
-    unsigned long long (*root)(const CliReplyCfg *args);
-    unsigned long long (*next)(const CliReplyCfg *args);
-} CliReplyNs;
-EMBED_TABLE_LAYOUT(CliReplyNs, root, next);
-EMBED_TABLE_STORAGE CliReplyNs cli_reply EMBED_UNUSED = {
-    .root = cli_reply_root,
-    .next = cli_reply_next,
+    unsigned long long (*root)(const ReplyCfg *args);
+    unsigned long long (*next)(const ReplyCfg *args);
+} ReplyNs;
+EMBED_TABLE_LAYOUT(ReplyNs, root, next);
+EMBED_TABLE_STORAGE ReplyNs executables_reply EMBED_UNUSED = {
+    .root = reply_root,
+    .next = reply_next,
 };
 
 typedef struct
 {
-    unsigned long long (*member)(const CliReplyObjectCfg *args);
-} CliReplyObjectNs;
-EMBED_TABLE_LAYOUT(CliReplyObjectNs, member);
-EMBED_TABLE_STORAGE CliReplyObjectNs cli_reply_object EMBED_UNUSED = {
-    .member = cli_reply_member,
+    unsigned long long (*member)(const ReplyObjectCfg *args);
+} ReplyObjectNs;
+EMBED_TABLE_LAYOUT(ReplyObjectNs, member);
+EMBED_TABLE_STORAGE ReplyObjectNs reply_object EMBED_UNUSED = {
+    .member = reply_member,
 };
 
 typedef struct
 {
-    unsigned long long (*first)(const CliReplyArrayCfg *args);
-    unsigned long long (*item)(const CliReplyArrayCfg *args);
-} CliReplyArrayNs;
-EMBED_TABLE_LAYOUT(CliReplyArrayNs, first, item);
-EMBED_TABLE_STORAGE CliReplyArrayNs cli_reply_array EMBED_UNUSED = {
-    .first = cli_reply_first,
-    .item = cli_reply_item,
+    unsigned long long (*first)(const ReplyArrayCfg *args);
+    unsigned long long (*item)(const ReplyArrayCfg *args);
+} ReplyArrayNs;
+EMBED_TABLE_LAYOUT(ReplyArrayNs, first, item);
+EMBED_TABLE_STORAGE ReplyArrayNs reply_array EMBED_UNUSED = {
+    .first = reply_first,
+    .item = reply_item,
 };
 
 typedef struct
 {
-    unsigned long long (*value_end)(const CliReplyAtCfg *args);
-    unsigned long long (*string_span)(const CliReplyAtCfg *args);
-    unsigned long long (*whole)(const CliReplyAtCfg *args);
-    int (*reply_true)(const CliReplyAtCfg *args);
-    int (*string_is)(const CliReplyAtCfg *args);
-} CliReplyAtNs;
-EMBED_TABLE_LAYOUT(CliReplyAtNs, value_end, string_span, whole, reply_true, string_is);
-EMBED_TABLE_STORAGE CliReplyAtNs cli_reply_at EMBED_UNUSED = {
-    .value_end = cli_reply_value_end,
-    .string_span = cli_reply_string_span,
-    .whole = cli_reply_integer,
-    .reply_true = cli_reply_true,
-    .string_is = cli_reply_string_is,
+    unsigned long long (*value_end)(const ReplyAtCfg *args);
+    unsigned long long (*string_span)(const ReplyAtCfg *args);
+    unsigned long long (*whole)(const ReplyAtCfg *args);
+    int (*reply_true)(const ReplyAtCfg *args);
+    int (*string_is)(const ReplyAtCfg *args);
+} ReplyAtNs;
+EMBED_TABLE_LAYOUT(ReplyAtNs, value_end, string_span, whole, reply_true, string_is);
+EMBED_TABLE_STORAGE ReplyAtNs reply_at EMBED_UNUSED = {
+    .value_end = reply_value_end,
+    .string_span = reply_string_span,
+    .whole = reply_integer,
+    .reply_true = text_reply_true,
+    .string_is = reply_string_is,
 };
 
 typedef struct
 {
-    int (*string)(const CliReplyAtOutCfg *args);
-} CliReplyAtOutNs;
-EMBED_TABLE_LAYOUT(CliReplyAtOutNs, string);
-EMBED_TABLE_STORAGE CliReplyAtOutNs cli_reply_at_out EMBED_UNUSED = {
-    .string = cli_reply_string,
+    int (*string)(const ReplyAtOutCfg *args);
+} ReplyAtOutNs;
+EMBED_TABLE_LAYOUT(ReplyAtOutNs, string);
+EMBED_TABLE_STORAGE ReplyAtOutNs reply_at_out EMBED_UNUSED = {
+    .string = reply_string,
 };
 
 #endif

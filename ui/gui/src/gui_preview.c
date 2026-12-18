@@ -23,9 +23,9 @@ typedef struct
     const GuiPreviewCfg *preview;
     const CliPreviewItem *item;
     const char *text;
-    GuiRect place;
-    GuiRect clip;
-    GuiColor color;
+    Rect place;
+    Rect clip;
+    Color color;
     unsigned int role;
     int pixels;
     int top;
@@ -35,22 +35,22 @@ typedef struct
 // `pixels` of the page at the frame's scale
 EMBED_INLINE int preview_scaled(const PreviewCtx *args)
 {
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels,
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels,
                       .scale = args->preview->frame->scale);
 }
 
 // the frame's pixels of one unit of the items: the pages' zoom at the frame's scale
 EMBED_INLINE float preview_zoom(const PreviewCtx *args)
 {
-    const int scale = (args->preview->frame->scale > 0) ? args->preview->frame->scale : GUI_SCALE_ONE;
-    return ((float)args->pages->zoom * (float)scale) / ((float)args->pages->unit * (float)GUI_SCALE_ONE);
+    const int scale = (args->preview->frame->scale > 0) ? args->preview->frame->scale : SCALE_ONE;
+    return ((float)args->pages->zoom * (float)scale) / ((float)args->pages->unit * (float)SCALE_ONE);
 }
 
 // `pixels` of the items' unit across, from the rectangle's left, in the frame's pixels: past the pad, at the zoom, with
 // no round
 EMBED_INLINE float preview_across_exact(const PreviewCtx *args)
 {
-    const GuiRect rect = args->preview->frame->preview;
+    const Rect rect = args->preview->frame->preview;
     return (float)rect.x +
            (float)EMBED_CALL(preview_scaled, PreviewCtx, .preview = args->preview, .pixels = args->pages->pad) +
            ((float)args->pixels * EMBED_CALL(preview_zoom, PreviewCtx, .preview = args->preview, .pages = args->pages));
@@ -67,21 +67,21 @@ EMBED_INLINE int preview_across(const PreviewCtx *args)
 // `pixels` of the items' unit down, under the top `top`, in the frame's pixels from the rectangle's top
 EMBED_INLINE int preview_down(const PreviewCtx *args)
 {
-    const GuiRect rect = args->preview->frame->preview;
+    const Rect rect = args->preview->frame->preview;
     const float place = (float)(args->pixels - args->top) *
                         EMBED_CALL(preview_zoom, PreviewCtx, .preview = args->preview, .pages = args->pages);
     return rect.y + (int)arith_round_f32(place);
 }
 
 // the palette's color of the role `role`, or its ink where the items are on pages or the role holds an ink
-EMBED_INLINE GuiColor preview_role_color(const PreviewCtx *args)
+EMBED_INLINE Color preview_role_color(const PreviewCtx *args)
 {
     if ((args->pages->pages != 0u) || ((args->role & CLI_PREVIEW_ROLE_INK) != 0u))
     {
         const unsigned int ink = EMBED_CALL(cli_preview_item.ink, CliPreviewItemCfg, .role = args->role);
-        return GUI_RGB((ink >> 16u) & 0xffu, (ink >> 8u) & 0xffu, ink & 0xffu);
+        return FORMATS_RGB((ink >> 16u) & 0xffu, (ink >> 8u) & 0xffu, ink & 0xffu);
     }
-    const GuiPalette *const palette = args->preview->palette;
+    const Palette *const palette = args->preview->palette;
     switch (args->role)
     {
     case CLI_PREVIEW_ROLE_TEXT:
@@ -100,26 +100,27 @@ EMBED_INLINE GuiColor preview_role_color(const PreviewCtx *args)
     case CLI_PREVIEW_ROLE_LINK:
         return palette->link;
     default:
-        return (args->role >= CLI_PREVIEW_ROLE_SLICE) ? palette->mark[(args->role - CLI_PREVIEW_ROLE_SLICE) % GUI_MARKS]
-                                                      : palette->text;
+        return (args->role >= CLI_PREVIEW_ROLE_SLICE)
+                   ? palette->mark[(args->role - CLI_PREVIEW_ROLE_SLICE) % WINDOW_MARKS]
+                   : palette->text;
     }
 }
 
 // `place` filled in `color`, no further than `clip`
 EMBED_INLINE void preview_fill(const PreviewCtx *args)
 {
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->preview->raster,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->preview->raster,
                .rect =
-                   EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place, .other = args->clip),
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->place, .other = args->clip),
                .color = args->color);
 }
 
 // the border of `place`, a pixel at the scale wide, in `color`, no further than `clip`
 EMBED_INLINE void preview_border(const PreviewCtx *args)
 {
-    const GuiRect place = args->place;
+    const Rect place = args->place;
     const int one = EMBED_CALL(preview_scaled, PreviewCtx, .preview = args->preview, .pixels = 1);
-    const GuiRect edges[4] = {{place.x, place.y, place.width, one},
+    const Rect edges[4] = {{place.x, place.y, place.width, one},
                               {place.x, place.y + place.height - one, place.width, one},
                               {place.x, place.y, one, place.height},
                               {place.x + place.width - one, place.y, one, place.height}};
@@ -141,26 +142,26 @@ EMBED_INLINE void preview_image_draw(const PreviewCtx *args)
 
 void gui_preview_image_draw(const GuiPreviewImageCfg *args)
 {
-    GuiRaster *const raster = args->raster;
+    Raster *const raster = args->raster;
     const CliPreviewImage source = args->source;
-    GuiRect shown = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place, .other = args->clip);
-    shown = EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = raster->clip)
+    Rect shown = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->place, .other = args->clip);
+    shown = EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = raster->clip)
                 ? shown
-                : EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = shown, .other = raster->clip);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = shown) || (source.width == 0u) ||
+                : EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = shown, .other = raster->clip);
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = shown) || (source.width == 0u) ||
         (source.height == 0u))
     {
         return;
     }
     // the shown rectangle is inside the raster, and its sides are not negative
     const unsigned int across = (unsigned int)shown.width;
-    GuiColor *const row =
-        g_platform_guard->temporary_buf_alloc(((size_t)source.width + across) * sizeof(GuiColor), g_cli_preview_owner);
+    Color *const row =
+        g_platform_guard->temporary_buf_alloc(((size_t)source.width + across) * sizeof(Color), g_preview_owner);
     if (row == NULL)
     {
         return;
     }
-    GuiColor *const sample = row + source.width;
+    Color *const sample = row + source.width;
     const long long place_width = args->place.width;
     const long long place_height = args->place.height;
     unsigned int read = 0xffffffffu;
@@ -184,11 +185,11 @@ void gui_preview_image_draw(const GuiPreviewImageCfg *args)
             }
         }
         // the row is inside the raster, as the shown rectangle is
-        EMBED_CALL(gui_compositor_blend.over, GuiCompositorOverCfg,
+        EMBED_CALL(compositor_blend.over, CompositorOverCfg,
                    .target = &raster->pixels[((unsigned int)y * raster->width) + (unsigned int)shown.x],
                    .source = sample, .count = across);
     }
-    g_platform_guard->buf_release(row, g_cli_preview_owner);
+    g_platform_guard->buf_release(row, g_preview_owner);
 }
 
 // The faces of the pages and the math face let go where the LaTeX preview's plugin chose other files. That is, other
@@ -201,11 +202,11 @@ EMBED_INLINE void preview_faces_followed(const PreviewCtx *args)
         return;
     }
     s_faces_changes = changes;
-    for (unsigned int face = GUI_FACE_SERIF; face < GUI_FACES; face += 1u)
+    for (unsigned int face = FACE_SERIF; face < WINDOW_FACES; face += 1u)
     {
-        EMBED_CALL(gui_glyphs.face_free, GuiGlyphsCfg, .glyphs = args->preview->glyphs, .face = face);
+        EMBED_CALL(window_glyphs.face_free, GlyphsCfg, .glyphs = args->preview->glyphs, .face = face);
     }
-    EMBED_CALL(gui_glyphs.face_free, GuiGlyphsCfg, .glyphs = args->preview->glyphs, .face = GUI_FACE_MATH);
+    EMBED_CALL(window_glyphs.face_free, GlyphsCfg, .glyphs = args->preview->glyphs, .face = FACE_MATH);
 }
 
 // The face of the pages `face` read, with each face that it falls back to. Each reads once, at the first run that takes
@@ -213,30 +214,30 @@ EMBED_INLINE void preview_faces_followed(const PreviewCtx *args)
 // sans of the pages, and the sans to the interface face of its style
 static void preview_page_faces_read(const PreviewCtx *args, unsigned int face)
 {
-    static const unsigned int s_heads[4] = {GUI_FACE_HEAD, GUI_FACE_HEAD_BOLD, GUI_FACE_HEAD_ITALIC,
-                                            GUI_FACE_HEAD_BOLD_ITALIC};
-    const unsigned int first = GUI_FACE_SERIF + (((face - GUI_FACE_SERIF) / 4u) * 4u);
+    static const unsigned int s_heads[4] = {FACE_HEAD, FACE_HEAD_BOLD, FACE_HEAD_ITALIC,
+                                            FACE_HEAD_BOLD_ITALIC};
+    const unsigned int first = FACE_SERIF + (((face - FACE_SERIF) / 4u) * 4u);
     const unsigned int style = face - first;
-    GuiGlyphs *const glyphs = args->preview->glyphs;
-    int had = EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = face);
+    Glyphs *const glyphs = args->preview->glyphs;
+    int had = EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = face);
     if (style == 3u)
     {
-        had = EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = first + 1u) || had;
+        had = EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = first + 1u) || had;
     }
-    had = EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = first) || had;
-    if (had || (first == GUI_FACE_PAGE_CODE))
+    had = EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = first) || had;
+    if (had || (first == FACE_PAGE_CODE))
     {
         return;
     }
-    if (first == GUI_FACE_SERIF)
+    if (first == FACE_SERIF)
     {
-        preview_page_faces_read(args, GUI_FACE_PAGE_SANS + style);
+        preview_page_faces_read(args, FACE_PAGE_SANS + style);
         return;
     }
-    (void)EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = s_heads[style]);
+    (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = s_heads[style]);
     if (style == 3u)
     {
-        (void)EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = glyphs, .face = GUI_FACE_HEAD_BOLD);
+        (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = glyphs, .face = FACE_HEAD_BOLD);
     }
 }
 
@@ -249,7 +250,7 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
     const int bold = (item->flags & CLI_PREVIEW_BOLD) != 0u;
     const int italic = (item->flags & CLI_PREVIEW_ITALIC) != 0u;
     const unsigned int style = (bold ? 1u : 0u) + (italic ? 2u : 0u);
-    unsigned int face = GUI_FACE_HEAD;
+    unsigned int face = FACE_HEAD;
     const int math = item->face == CLI_PREVIEW_FACE_MATH;
     // a text set on pages is a LaTeX text, which draws in the files that the LaTeX preview measures with
     const int pages = args->pages->pages != 0u;
@@ -260,33 +261,33 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
     if (math)
     {
         // the math face reads once, at the first run that takes it, and a run draws nothing without it
-        if (!EMBED_CALL(gui_glyphs.math_read, GuiGlyphsCfg, .glyphs = preview->glyphs))
+        if (!EMBED_CALL(window_glyphs.math_read, GlyphsCfg, .glyphs = preview->glyphs))
         {
             return;
         }
-        face = GUI_FACE_MATH;
+        face = FACE_MATH;
     }
     else if (pages || (item->face == CLI_PREVIEW_FACE_SERIF))
     {
-        const unsigned int first = (item->face == CLI_PREVIEW_FACE_SERIF)  ? GUI_FACE_SERIF
-                                   : (item->face == CLI_PREVIEW_FACE_CODE) ? GUI_FACE_PAGE_CODE
-                                                                           : GUI_FACE_PAGE_SANS;
+        const unsigned int first = (item->face == CLI_PREVIEW_FACE_SERIF)  ? FACE_SERIF
+                                   : (item->face == CLI_PREVIEW_FACE_CODE) ? FACE_PAGE_CODE
+                                                                           : FACE_PAGE_SANS;
         face = first + style;
         preview_page_faces_read(args, face);
     }
     else if (item->face == CLI_PREVIEW_FACE_CODE)
     {
-        const unsigned int plain = italic ? GUI_FACE_CODE_ITALIC : GUI_FACE_CODE;
-        face = bold ? (italic ? GUI_FACE_CODE_BOLD_ITALIC : GUI_FACE_CODE_BOLD) : plain;
+        const unsigned int plain = italic ? FACE_CODE_ITALIC : FACE_CODE;
+        face = bold ? (italic ? FACE_CODE_BOLD_ITALIC : FACE_CODE_BOLD) : plain;
     }
     else
     {
         // a bold or an italic run reads its interface face once, at the first run that takes it
-        const unsigned int plain = italic ? GUI_FACE_HEAD_ITALIC : GUI_FACE_HEAD;
-        face = bold ? (italic ? GUI_FACE_HEAD_BOLD_ITALIC : GUI_FACE_HEAD_BOLD) : plain;
-        if (face != GUI_FACE_HEAD)
+        const unsigned int plain = italic ? FACE_HEAD_ITALIC : FACE_HEAD;
+        face = bold ? (italic ? FACE_HEAD_BOLD_ITALIC : FACE_HEAD_BOLD) : plain;
+        if (face != FACE_HEAD)
         {
-            (void)EMBED_CALL(gui_glyphs.styled_read, GuiGlyphsCfg, .glyphs = preview->glyphs, .face = face);
+            (void)EMBED_CALL(window_glyphs.styled_read, GlyphsCfg, .glyphs = preview->glyphs, .face = face);
         }
     }
     // A run on a page draws each glyph at its exact size, at its place to a quarter of a pixel. Thus its glyphs stand
@@ -298,16 +299,16 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
     const unsigned int size =
         paged ? (unsigned int)((rounded > 0) ? rounded : 1)
               : (unsigned int)EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = (int)item->size);
-    const GuiRect place = args->place;
+    const Rect place = args->place;
     // a run on a page starts at its exact place, and the pixel grid moves none of its glyphs
     const float left = paged ? EMBED_CALL(preview_across_exact, PreviewCtx, .preview = preview, .pages = args->pages,
                                           .pixels = item->x)
                              : (float)place.x;
     const int foot = math || ((item->flags & CLI_PREVIEW_FOOT) != 0u);
     const int baseline = foot ? place.y + place.height
-                              : EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = preview->glyphs,
+                              : EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = preview->glyphs,
                                            .face = face, .size = size, .top = place.y, .pixel_height = place.height);
-    (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = preview->raster,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = preview->raster,
                      .glyphs = preview->glyphs, .face = face, .size = size, .x_f32 = left, .y = baseline,
                      .text = args->text, .length = item->length, .color = args->color, .clip = args->clip,
                      .pitch = paged ? pitch : 0.0f);
@@ -315,13 +316,13 @@ EMBED_INLINE void preview_text_draw(const PreviewCtx *args)
     if ((item->flags & CLI_PREVIEW_STRIKE) != 0u)
     {
         EMBED_CALL(preview_fill, PreviewCtx, .preview = preview,
-                   .place = (GuiRect){place.x, place.y + (place.height / 2), place.width, one}, .clip = args->clip,
+                   .place = (Rect){place.x, place.y + (place.height / 2), place.width, one}, .clip = args->clip,
                    .color = args->color);
     }
     if ((item->flags & CLI_PREVIEW_UNDERLINE) != 0u)
     {
         EMBED_CALL(preview_fill, PreviewCtx, .preview = preview,
-                   .place = (GuiRect){place.x, baseline + (2 * one), place.width, one}, .clip = args->clip,
+                   .place = (Rect){place.x, baseline + (2 * one), place.width, one}, .clip = args->clip,
                    .color = args->color);
     }
 }
@@ -331,7 +332,7 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
 {
     const GuiPreviewCfg *const preview = args->preview;
     const CliPreviewItem *const item = args->item;
-    const GuiColor color =
+    const Color color =
         EMBED_CALL(preview_role_color, PreviewCtx, .preview = preview, .role = item->role, .pages = args->pages);
     switch (item->type)
     {
@@ -343,8 +344,8 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
         if (item->role != CLI_PREVIEW_ROLE_NONE)
         {
             // a radius in pixels is a few
-            EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = preview->raster,
-                       .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place,
+            EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = preview->raster,
+                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->place,
                                           .other = args->clip),
                        .radius = (unsigned int)EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview,
                                                           .pixels = (int)item->radius),
@@ -359,10 +360,10 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
         return;
     case CLI_PREVIEW_ITEM_RULE: {
         // a rule thinner than a pixel at the zoom draws a pixel high, as a printed hairline shows
-        const GuiRect place = args->place;
+        const Rect place = args->place;
         const int one = EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = 1);
         EMBED_CALL(preview_fill, PreviewCtx, .preview = preview,
-                   .place = (GuiRect){place.x, place.y, (place.width > 0) ? place.width : one,
+                   .place = (Rect){place.x, place.y, (place.width > 0) ? place.width : one,
                                       (place.height > 0) ? place.height : one},
                    .clip = args->clip, .color = color);
         return;
@@ -372,7 +373,7 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
                    .clip = args->clip);
         return;
     case CLI_PREVIEW_ITEM_SEGMENT:
-        EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = preview->raster, .x0 = args->place.x,
+        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = preview->raster, .x0 = args->place.x,
                    .y0 = args->place.y, .x1 = args->place.x + args->place.width,
                    .y1 = args->place.y + args->place.height, .color = color, .clip = args->clip);
         return;
@@ -380,10 +381,10 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
         if ((item->flags & CLI_PREVIEW_HERE) != 0u)
         {
             const int out = EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = GUI_PREVIEW_MARK_OUT);
-            const GuiRect place = args->place;
+            const Rect place = args->place;
             EMBED_CALL(preview_border, PreviewCtx, .preview = preview,
                        .place =
-                           (GuiRect){place.x - out, place.y - out, place.width + (2 * out), place.height + (2 * out)},
+                           (Rect){place.x - out, place.y - out, place.width + (2 * out), place.height + (2 * out)},
                        .clip = args->clip, .color = color);
         }
         return;
@@ -395,7 +396,7 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
 EMBED_INLINE void preview_thumb_draw(const PreviewCtx *args)
 {
     const GuiPreviewCfg *const preview = args->preview;
-    const GuiRect rect = preview->frame->preview;
+    const Rect rect = preview->frame->preview;
     const int extent =
         EMBED_CALL(preview_down, PreviewCtx, .preview = preview, .pages = args->pages,
                    .pixels = EMBED_CALL(cli_preview_item.extent, CliPreviewItemCfg, .at = 0u), .top = 0) -
@@ -417,14 +418,14 @@ EMBED_INLINE void preview_thumb_draw(const PreviewCtx *args)
     const int width = EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = GUI_PREVIEW_THUMB);
     const int gap = EMBED_CALL(preview_scaled, PreviewCtx, .preview = preview, .pixels = GUI_PREVIEW_THUMB_GAP);
     EMBED_CALL(preview_fill, PreviewCtx, .preview = preview,
-               .place = (GuiRect){rect.x + rect.width - width - gap, y, width, height}, .clip = rect,
+               .place = (Rect){rect.x + rect.width - width - gap, y, width, height}, .clip = rect,
                .color = preview->palette->map_slider);
 }
 
 void gui_preview_draw(const GuiPreviewCfg *args)
 {
-    const GuiRect rect = args->frame->preview;
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = rect))
+    const Rect rect = args->frame->preview;
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = rect))
     {
         return;
     }
@@ -449,8 +450,8 @@ void gui_preview_draw(const GuiPreviewCfg *args)
         const int x = EMBED_CALL(preview_across, PreviewCtx, .preview = args, .pages = &pages, .pixels = 0);
         const int right =
             EMBED_CALL(preview_across, PreviewCtx, .preview = args, .pages = &pages, .pixels = pages.page_width);
-        EMBED_CALL(preview_fill, PreviewCtx, .preview = args, .place = (GuiRect){x, y, right - x, foot - y},
-                   .clip = rect, .color = GUI_RGB(0xffu, 0xffu, 0xffu));
+        EMBED_CALL(preview_fill, PreviewCtx, .preview = args, .place = (Rect){x, y, right - x, foot - y},
+                   .clip = rect, .color = FORMATS_RGB(0xffu, 0xffu, 0xffu));
     }
     const unsigned int count = EMBED_CALL(cli_preview_item.count, CliPreviewItemCfg, .at = 0u);
     for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = top); at < count; at += 1u)
@@ -461,7 +462,7 @@ void gui_preview_draw(const GuiPreviewCfg *args)
         const int x = EMBED_CALL(preview_across, PreviewCtx, .preview = args, .pages = &pages, .pixels = item->x);
         const int y =
             EMBED_CALL(preview_down, PreviewCtx, .preview = args, .pages = &pages, .pixels = item->y, .top = top);
-        const GuiRect place = {
+        const Rect place = {
             x, y,
             EMBED_CALL(preview_across, PreviewCtx, .preview = args, .pages = &pages, .pixels = item->x + item->width) -
                 x,
@@ -491,12 +492,12 @@ int gui_preview_wheel(const GuiPreviewCfg *args)
 
 unsigned int gui_preview_press(const GuiPreviewCfg *args)
 {
-    const GuiRect rect = args->frame->preview;
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = rect, .x = args->x, .y = args->y))
+    const Rect rect = args->frame->preview;
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = rect, .x = args->x, .y = args->y))
     {
         return CLI_PREVIEW_OPEN_NONE;
     }
-    const int scale = (args->frame->scale > 0) ? args->frame->scale : GUI_SCALE_ONE;
-    return EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = ((args->x - rect.x) * GUI_SCALE_ONE) / scale,
-                      .y = ((args->y - rect.y) * GUI_SCALE_ONE) / scale, .open_out = args->open_out);
+    const int scale = (args->frame->scale > 0) ? args->frame->scale : SCALE_ONE;
+    return EMBED_CALL(cli_preview_mark.press, CliPreviewMarkCfg, .x = ((args->x - rect.x) * SCALE_ONE) / scale,
+                      .y = ((args->y - rect.y) * SCALE_ONE) / scale, .open_out = args->open_out);
 }

@@ -17,56 +17,56 @@
 #define JUPYTER_H
 #include "jupyter_calls.h"
 #include "../callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliJupyterErrMsgCfg CliJupyterErrMsgCfg;
-typedef struct CliJupyterErrMsgKernelCfg CliJupyterErrMsgKernelCfg;
-typedef struct CliJupyterErrMsgKernelLengthCfg CliJupyterErrMsgKernelLengthCfg;
-typedef struct CliJupyterSpecCfg CliJupyterSpecCfg;
-typedef struct CliJupyterErrMsgKernelFileCfg CliJupyterErrMsgKernelFileCfg;
-typedef struct CliJupyterNameCfg CliJupyterNameCfg;
-typedef struct CliJupyterCfg CliJupyterCfg;
-typedef struct CliJupyterOutCfg CliJupyterOutCfg;
+typedef struct JupyterErrMsgCfg JupyterErrMsgCfg;
+typedef struct JupyterErrMsgKernelCfg JupyterErrMsgKernelCfg;
+typedef struct JupyterErrMsgKernelLengthCfg JupyterErrMsgKernelLengthCfg;
+typedef struct JupyterSpecCfg JupyterSpecCfg;
+typedef struct JupyterErrMsgKernelFileCfg JupyterErrMsgKernelFileCfg;
+typedef struct JupyterNameCfg JupyterNameCfg;
+typedef struct JupyterCfg JupyterCfg;
+typedef struct JupyterOutCfg JupyterOutCfg;
 
 // every kernel of the machine, each name once, in Jupyter's order, as a JSON array of specs. Also the first of them
 // with the name `name`, into `spec`: 1, or 0 where there is none (jupyter_specs.c)
-void cli_jupyter_specs_write(const CliJupyterOutCfg *args);
-int cli_jupyter_spec_by_name(const CliJupyterNameCfg *args);
+void jupyter_specs_write(const JupyterOutCfg *args);
+int jupyter_spec_by_name(const JupyterNameCfg *args);
 
 // the kernel `spec`, started in `folder`. Each message that it publishes, and each reply to no request, goes to `recv`.
 // The call gives the kernel, with one reference for its starter, once it answers that it is ready, or NULL with why.
 // Also one more reference to the kernel, for as long as a caller uses it. Also a reference given back: the last one
 // lets the kernel go, after its threads end. The name that it shows (jupyter.c)
-CliKernel *cli_jupyter_start(const CliJupyterSpecCfg *args);
-void cli_jupyter_ref(const CliJupyterErrMsgKernelFileCfg *args);
-void cli_jupyter_free(const CliJupyterErrMsgKernelFileCfg *args);
-const char *cli_jupyter_display_name(const CliJupyterCfg *args);
+JupyterKernel *jupyter_start(const JupyterSpecCfg *args);
+void jupyter_ref(const JupyterErrMsgKernelFileCfg *args);
+void jupyter_free(const JupyterErrMsgKernelFileCfg *args);
+const char *jupyter_display_name(const JupyterCfg *args);
 
 // a request of `msg_type` with `length` bytes of JSON `content`, on the "shell" or the "control" socket. Its id goes
-// into `id`, with room for CLI_KERNEL_ID. The same, with a wait of up to `wait` milliseconds for its reply, which goes
+// into `id`, with room for KERNEL_ID. The same, with a wait of up to `wait` milliseconds for its reply, which goes
 // into `reply` as the page reads a message. Code that the kernel runs, its id into `id`, which its output and its reply
 // carry as their parent. Each gives 1, or 0 with why (jupyter_requests.c)
-int cli_jupyter_send(const CliJupyterErrMsgKernelCfg *args);
-int cli_jupyter_request(const CliJupyterErrMsgCfg *args);
-int cli_jupyter_execute(const CliJupyterErrMsgKernelLengthCfg *args);
+int jupyter_send(const JupyterErrMsgKernelCfg *args);
+int jupyter_request(const JupyterErrMsgCfg *args);
+int jupyter_execute(const JupyterErrMsgKernelLengthCfg *args);
 
 // an interrupt of what the kernel runs, as its spec asks: 1, or 0 with why. Whether its process still runs. A request
 // that the kernel stop, and the end of its process where it does not stop within `wait` milliseconds. The return
 // tells whether the call had to end it (jupyter_requests.c)
-int cli_jupyter_interrupt(const CliJupyterErrMsgKernelFileCfg *args);
-int cli_jupyter_alive(const CliJupyterErrMsgCfg *args);
-int cli_jupyter_stop(const CliJupyterErrMsgCfg *args);
+int jupyter_interrupt(const JupyterErrMsgKernelFileCfg *args);
+int jupyter_alive(const JupyterErrMsgCfg *args);
+int jupyter_stop(const JupyterErrMsgCfg *args);
 
 // the next run of the code of the file at `file`, ready for the debugger under the name of that file. The debugger
 // waits in the process of the kernel from the first request on. Its port goes into `port`. 1, or 0 with why
 // (jupyter_debug.c)
-int cli_jupyter_debug_next(const CliJupyterErrMsgKernelFileCfg *args);
+int jupyter_debug_next(const JupyterErrMsgKernelFileCfg *args);
 
-struct CliJupyterErrMsgCfg
+struct JupyterErrMsgCfg
 {
     VerbaLinea *err_msg;
-    CliKernel *kernel;
+    JupyterKernel *kernel;
     const char *channel;
     const char *msg_type;
     const char *content;
@@ -75,10 +75,10 @@ struct CliJupyterErrMsgCfg
     VerbaLinea *reply;
 };
 
-struct CliJupyterErrMsgKernelCfg
+struct JupyterErrMsgKernelCfg
 {
     VerbaLinea *err_msg;
-    CliKernel *kernel;
+    JupyterKernel *kernel;
     const char *channel;
     const char *msg_type;
     const char *content;
@@ -86,128 +86,128 @@ struct CliJupyterErrMsgKernelCfg
     char *id;
 };
 
-struct CliJupyterErrMsgKernelLengthCfg
+struct JupyterErrMsgKernelLengthCfg
 {
     VerbaLinea *err_msg;
-    CliKernel *kernel;
+    JupyterKernel *kernel;
     unsigned long long length;
     char *id;
     const char *code;
 };
 
-struct CliJupyterSpecCfg
+struct JupyterSpecCfg
 {
-    const CliKernelSpec *spec_read;
+    const KernelSpec *spec_read;
     const char *folder;
-    CliKernelRecvFn recv;
+    KernelRecvFn recv;
     void *context;
     VerbaLinea *err_msg;
 };
 
-struct CliJupyterErrMsgKernelFileCfg
+struct JupyterErrMsgKernelFileCfg
 {
     VerbaLinea *err_msg;
-    CliKernel *kernel;
+    JupyterKernel *kernel;
     const char *file;
     unsigned int *port;
 };
 
-struct CliJupyterNameCfg
+struct JupyterNameCfg
 {
     const char *name;
-    CliKernelSpec *spec;
+    KernelSpec *spec;
 };
 
-struct CliJupyterCfg
+struct JupyterCfg
 {
-    const CliKernel *kernel_read;
+    const JupyterKernel *kernel_read;
 };
 
-struct CliJupyterOutCfg
+struct JupyterOutCfg
 {
     VerbaLinea *out;
 };
 
 typedef struct
 {
-    void (*specs_write)(const CliJupyterOutCfg *args);
-} CliJupyterOutNs;
-EMBED_TABLE_LAYOUT(CliJupyterOutNs, specs_write);
-EMBED_TABLE_STORAGE CliJupyterOutNs cli_jupyter_out EMBED_UNUSED = {
-    .specs_write = cli_jupyter_specs_write,
+    void (*specs_write)(const JupyterOutCfg *args);
+} JupyterOutNs;
+EMBED_TABLE_LAYOUT(JupyterOutNs, specs_write);
+EMBED_TABLE_STORAGE JupyterOutNs jupyter_out EMBED_UNUSED = {
+    .specs_write = jupyter_specs_write,
 };
 
 typedef struct
 {
-    int (*spec_by_name)(const CliJupyterNameCfg *args);
-} CliJupyterNameNs;
-EMBED_TABLE_LAYOUT(CliJupyterNameNs, spec_by_name);
-EMBED_TABLE_STORAGE CliJupyterNameNs cli_jupyter_name EMBED_UNUSED = {
-    .spec_by_name = cli_jupyter_spec_by_name,
+    int (*spec_by_name)(const JupyterNameCfg *args);
+} JupyterNameNs;
+EMBED_TABLE_LAYOUT(JupyterNameNs, spec_by_name);
+EMBED_TABLE_STORAGE JupyterNameNs jupyter_name EMBED_UNUSED = {
+    .spec_by_name = jupyter_spec_by_name,
 };
 
 typedef struct
 {
-    CliKernel *(*start)(const CliJupyterSpecCfg *args);
-} CliJupyterSpecNsTable;
-EMBED_TABLE_LAYOUT(CliJupyterSpecNsTable, start);
-EMBED_TABLE_STORAGE CliJupyterSpecNsTable cli_jupyter_spec EMBED_UNUSED = {
-    .start = cli_jupyter_start,
+    JupyterKernel *(*start)(const JupyterSpecCfg *args);
+} JupyterSpecNsTable;
+EMBED_TABLE_LAYOUT(JupyterSpecNsTable, start);
+EMBED_TABLE_STORAGE JupyterSpecNsTable jupyter_spec EMBED_UNUSED = {
+    .start = jupyter_start,
 };
 
 typedef struct
 {
-    void (*ref)(const CliJupyterErrMsgKernelFileCfg *args);
-    void (*free)(const CliJupyterErrMsgKernelFileCfg *args);
-    int (*interrupt)(const CliJupyterErrMsgKernelFileCfg *args);
-    int (*debug_next)(const CliJupyterErrMsgKernelFileCfg *args);
-} CliJupyterErrMsgKernelFileNs;
-EMBED_TABLE_LAYOUT(CliJupyterErrMsgKernelFileNs, ref, free, interrupt, debug_next);
-EMBED_TABLE_STORAGE CliJupyterErrMsgKernelFileNs cli_jupyter_err_msg_kernel_file EMBED_UNUSED = {
-    .ref = cli_jupyter_ref,
-    .free = cli_jupyter_free,
-    .interrupt = cli_jupyter_interrupt,
-    .debug_next = cli_jupyter_debug_next,
+    void (*ref)(const JupyterErrMsgKernelFileCfg *args);
+    void (*free)(const JupyterErrMsgKernelFileCfg *args);
+    int (*interrupt)(const JupyterErrMsgKernelFileCfg *args);
+    int (*debug_next)(const JupyterErrMsgKernelFileCfg *args);
+} JupyterErrMsgKernelFileNs;
+EMBED_TABLE_LAYOUT(JupyterErrMsgKernelFileNs, ref, free, interrupt, debug_next);
+EMBED_TABLE_STORAGE JupyterErrMsgKernelFileNs jupyter_err_msg_kernel_file EMBED_UNUSED = {
+    .ref = jupyter_ref,
+    .free = jupyter_free,
+    .interrupt = jupyter_interrupt,
+    .debug_next = jupyter_debug_next,
 };
 
 typedef struct
 {
-    const char *(*display_name)(const CliJupyterCfg *args);
-} CliJupyterNs;
-EMBED_TABLE_LAYOUT(CliJupyterNs, display_name);
-EMBED_TABLE_STORAGE CliJupyterNs cli_jupyter EMBED_UNUSED = {
-    .display_name = cli_jupyter_display_name,
+    const char *(*display_name)(const JupyterCfg *args);
+} JupyterNs;
+EMBED_TABLE_LAYOUT(JupyterNs, display_name);
+EMBED_TABLE_STORAGE JupyterNs jupyter EMBED_UNUSED = {
+    .display_name = jupyter_display_name,
 };
 
 typedef struct
 {
-    int (*send)(const CliJupyterErrMsgKernelCfg *args);
-} CliJupyterErrMsgKernelNs;
-EMBED_TABLE_LAYOUT(CliJupyterErrMsgKernelNs, send);
-EMBED_TABLE_STORAGE CliJupyterErrMsgKernelNs cli_jupyter_err_msg_kernel EMBED_UNUSED = {
-    .send = cli_jupyter_send,
+    int (*send)(const JupyterErrMsgKernelCfg *args);
+} JupyterErrMsgKernelNs;
+EMBED_TABLE_LAYOUT(JupyterErrMsgKernelNs, send);
+EMBED_TABLE_STORAGE JupyterErrMsgKernelNs jupyter_err_msg_kernel EMBED_UNUSED = {
+    .send = jupyter_send,
 };
 
 typedef struct
 {
-    int (*request)(const CliJupyterErrMsgCfg *args);
-    int (*alive)(const CliJupyterErrMsgCfg *args);
-    int (*stop)(const CliJupyterErrMsgCfg *args);
-} CliJupyterErrMsgNs;
-EMBED_TABLE_LAYOUT(CliJupyterErrMsgNs, request, alive, stop);
-EMBED_TABLE_STORAGE CliJupyterErrMsgNs cli_jupyter_err_msg EMBED_UNUSED = {
-    .request = cli_jupyter_request,
-    .alive = cli_jupyter_alive,
-    .stop = cli_jupyter_stop,
+    int (*request)(const JupyterErrMsgCfg *args);
+    int (*alive)(const JupyterErrMsgCfg *args);
+    int (*stop)(const JupyterErrMsgCfg *args);
+} JupyterErrMsgNs;
+EMBED_TABLE_LAYOUT(JupyterErrMsgNs, request, alive, stop);
+EMBED_TABLE_STORAGE JupyterErrMsgNs jupyter_err_msg EMBED_UNUSED = {
+    .request = jupyter_request,
+    .alive = jupyter_alive,
+    .stop = jupyter_stop,
 };
 
 typedef struct
 {
-    int (*execute)(const CliJupyterErrMsgKernelLengthCfg *args);
-} CliJupyterErrMsgKernelLengthNs;
-EMBED_TABLE_LAYOUT(CliJupyterErrMsgKernelLengthNs, execute);
-EMBED_TABLE_STORAGE CliJupyterErrMsgKernelLengthNs cli_jupyter_err_msg_kernel_length EMBED_UNUSED = {
-    .execute = cli_jupyter_execute,
+    int (*execute)(const JupyterErrMsgKernelLengthCfg *args);
+} JupyterErrMsgKernelLengthNs;
+EMBED_TABLE_LAYOUT(JupyterErrMsgKernelLengthNs, execute);
+EMBED_TABLE_STORAGE JupyterErrMsgKernelLengthNs jupyter_err_msg_kernel_length EMBED_UNUSED = {
+    .execute = jupyter_execute,
 };
 
 #endif

@@ -12,7 +12,7 @@
 // (cli_crumbs.c).
 #ifndef CRUMBS_H
 #define CRUMBS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/editor/document.h"
 #include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
@@ -32,7 +32,7 @@ typedef struct CliCrumbsCfg CliCrumbsCfg;
 typedef struct
 {
     unsigned int type;
-    char text[CLI_PATH_MAX_LEN];
+    char text[PATH_MAX_LEN];
     unsigned long long length;
     unsigned int depth;
 } CliCrumbRow;
@@ -66,8 +66,8 @@ struct CliCrumbsCfg
     CliCrumbRow *row;
     int on;
     const char *text;
-    CliPosition *place_out;
-    const CliStateEntries *entries;
+    Position *place_out;
+    const StateEntries *entries;
 };
 
 typedef struct

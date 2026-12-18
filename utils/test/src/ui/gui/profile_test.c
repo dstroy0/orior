@@ -25,7 +25,7 @@
     "\"memory\":{},\"samples\":10,\"seconds\":1.0}}"
 
 // whether any pixel of `rect` in the raster differs from `ground`
-static int rect_touched(const GuiRaster *raster, GuiRect rect, GuiColor ground)
+static int rect_touched(const Raster *raster, Rect rect, Color ground)
 {
     for (int y = rect.y; y < rect.y + rect.height; y += 1)
     {
@@ -45,41 +45,41 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    EMBED_CALL(gui_frame_displayed.terminal, GuiFrameDisplayedCfg, .frame = &frame, .height = CHECK_HEIGHT, .away = 0);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = CHECK_HEIGHT, .away = 0);
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     EMBED_CALL(cli_profile_pane.begin, CliProfilePaneCfg, .woken = NULL);
 
     const GuiPaneTable *const table = &gui_profile_table;
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "profile") == table, "the Profile tool has the table");
     cli_check(table->foot, "the Profile table is a foot table");
-    const GuiRect region = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = table, .frame = &frame);
+    const Rect region = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = table, .frame = &frame);
     cli_check((region.y == frame.terminal.y) && (region.height == frame.terminal.height) && (region.height > 0),
               "the Profile pane is in the panel at the work's foot");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 1u, "with no counts the notice is the one row");
 
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    const GuiColor ground = 0xFF102030u;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
+    const Color ground = 0xFF102030u;
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Profile", .tree = "");
@@ -96,7 +96,7 @@ int program_main(int word_count, char **words)
               "the notice row opens nothing");
 
     const CliJsonSink sink = EMBED_CALL(cli_profile_pane.sink, CliProfilePaneCfg, .now_ms = 0ULL);
-    sink.emit(&(CliEachJsonSizeCfg){.context = sink.context,
+    sink.emit(&(EachJsonSizeCfg){.context = sink.context,
                                     .json = CHECK_COUNTS,
                                     .size = cellul.len(&(CatenaFinitaCfg){.src = CHECK_COUNTS, .cap = 1ULL << 16u})});
     cli_check(EMBED_CALL(cli_profile_pane.step, CliProfilePaneCfg, .now_ms = 1ULL), "the counts change the pane");
@@ -106,7 +106,7 @@ int program_main(int word_count, char **words)
     cli_check((first != NULL) && (length == 4ULL) &&
                   (memor.cmp(&(MemoriaCfg){.src = first, .other = "main", .bytes = 4u}) == 0),
               "the function with the most time comes first");
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Profile", .tree = "");
@@ -123,7 +123,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

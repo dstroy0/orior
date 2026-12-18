@@ -5,9 +5,9 @@
 
 #if !defined(_WIN32)
 
-int cli_runner_system_bash(const CliRunnerNameCfg *args)
+int runner_system_bash(const RunnerNameCfg *args)
 {
-    VerbaLinea line = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, "bash");
     return mmgr_line_finish(&line) != 0ULL;
 }

@@ -35,8 +35,8 @@ EMBED_INLINE void query_parent_get(const RunCtx *args)
 {
     const char *slash = NULL;
     const unsigned long long slash_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     slash = (slash_end != 0ULL) ? (args->path + (slash_end - 1ULL)) : slash;
     VerbaLinea line = {args->folder, QUERY_PATH_MAX_LEN, 0ULL};
     if (slash != NULL)
@@ -74,10 +74,10 @@ EMBED_INLINE int query_run_writer(const RunCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = args->run->writer.qry,
                             .src = args->qry,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->qry, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->qry, .cap = POOL_BYTES}) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = args->run->writer.top,
                             .src = root,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
     args->run->writer.path = programs->run_path(programs->context);
     return 1;
 }
@@ -96,7 +96,7 @@ int query_run_joining(const QueryErrMsgRootCtx *args)
     if (!EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &args->run->writer) ||
         !EMBED_CALL(query_err_msg_writer_internal.writer_join, QueryErrMsgWriterCtx, .writer_out = &args->run->writer))
     {
-        cli_message_put(&(CliMessageCfg){.id = "run.no-writer-runs",
+        command_line_message_put(&(MessageCfg){.id = "run.no-writer-runs",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"qry"},
                                          .values = (const char *const[]){args->qry},
@@ -136,7 +136,7 @@ int query_run_start(const QueryFolderContextCtx *args)
     }
     if (!query_folder_context_internal.folder_init(args))
     {
-        cli_message_put(&(CliMessageCfg){.id = "run.no-folder",
+        command_line_message_put(&(MessageCfg){.id = "run.no-folder",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"folder"},
                                          .values = (const char *const[]){args->folder},
@@ -162,7 +162,7 @@ int query_run_start(const QueryFolderContextCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = run->folder,
                             .src = args->folder,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = POOL_BYTES}) + 1u});
     if (!EMBED_CALL(query_writer_internal.writer_start, QueryWriterCtx, .writer = &run->writer,
                     .process_u64s = &run->process, .err_msg = args->err_msg))
     {
@@ -170,14 +170,14 @@ int query_run_start(const QueryFolderContextCtx *args)
     }
     if (!EMBED_CALL(query_writer_internal.writer_init, QueryWriterCtx, .writer = &run->writer))
     {
-        mmgr_line_put(args->err_msg, cli_message("run.run-s-writer-did"));
+        mmgr_line_put(args->err_msg, command_line_message("run.run-s-writer-did"));
         return 0;
     }
     if (!EMBED_CALL(query_err_msg_writer_internal.writer_join, QueryErrMsgWriterCtx, .writer_out = &run->writer))
     {
         EMBED_CALL(query_err_msg_writer_internal.writer_stop, QueryErrMsgWriterCtx, .writer_out = &run->writer,
                    .err_msg = args->err_msg);
-        mmgr_line_put(args->err_msg, cli_message("run.run-s-buffer-could"));
+        mmgr_line_put(args->err_msg, command_line_message("run.run-s-buffer-could"));
         return 0;
     }
     EMBED_CALL(query_run_paths_alloc, RunCtx, .run = run);
@@ -189,8 +189,8 @@ EMBED_INLINE const char *query_base(const RunCtx *args)
 {
     const char *base = args->path;
     const unsigned long long base_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     base = (base_end != 0ULL) ? (args->path + base_end) : base;
     return base;
 }
@@ -247,7 +247,7 @@ int query_run_files_add(const QueryCountFolderCtx *args)
                     .full = full_folder, .capacity = sizeof(full_folder)) ||
         !EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = course, .full = full_course,
                     .capacity = sizeof(full_course)) ||
-        (!cellul.eq(&(CatenaFinitaCfg){.src = full_folder, .other = full_course, .cap = CLI_POOL_BYTES}));
+        (!cellul.eq(&(CatenaFinitaCfg){.src = full_folder, .other = full_course, .cap = POOL_BYTES}));
     QueryRuns folder_runs;
     QueryRuns course_runs = {NULL, NULL, 0u};
     (void)EMBED_CALL(query_folder_runs_internal.runs_alloc, QueryFolderRunsCtx, .folder = args->folder,
@@ -290,7 +290,7 @@ int query_run_files_add(const QueryCountFolderCtx *args)
                         .capacity = sizeof(full_named)) &&
              EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->run->writer.qry,
                         .full = full_qry, .capacity = sizeof(full_qry)) &&
-             (cellul.eq(&(CatenaFinitaCfg){.src = full_named, .other = full_qry, .cap = CLI_POOL_BYTES}))))
+             (cellul.eq(&(CatenaFinitaCfg){.src = full_named, .other = full_qry, .cap = POOL_BYTES}))))
         {
             continue;
         }
@@ -320,7 +320,7 @@ int query_run_files_add(const QueryCountFolderCtx *args)
         const unsigned char *const mapped = platform_file_mapped(args->files[file], &size);
         if (mapped == NULL)
         {
-            cli_message_put(&(CliMessageCfg){.id = "run.could-not-read",
+            command_line_message_put(&(MessageCfg){.id = "run.could-not-read",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"files"},
                                              .values = (const char *const[]){args->files[file]},
@@ -355,7 +355,7 @@ int query_run_read(const QueryCountErrMsgCtx *args)
         if (cellul.len(&(CatenaFinitaCfg){.src = args->paths_characters[at], .cap = QUERY_PATH_MAX_LEN}) ==
             QUERY_PATH_MAX_LEN)
         {
-            cli_message_put(&(CliMessageCfg){.id = "run.path-too-long",
+            command_line_message_put(&(MessageCfg){.id = "run.path-too-long",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"path"},
                                              .values = (const char *const[]){args->paths_characters[at]},
@@ -375,7 +375,7 @@ int query_run_read(const QueryCountErrMsgCtx *args)
             const unsigned char *const mapped = platform_file_mapped(args->paths_characters[at], &size);
             if (mapped == NULL)
             {
-                cli_message_put(&(CliMessageCfg){.id = "run.could-not-read-2",
+                command_line_message_put(&(MessageCfg){.id = "run.could-not-read-2",
                                                  .out = args->err_msg,
                                                  .names = (const char *const[]){"paths_characters"},
                                                  .values = (const char *const[]){args->paths_characters[at]},
@@ -397,7 +397,7 @@ int query_run_read(const QueryCountErrMsgCtx *args)
                 .dst = args->run->read.path[args->run->read.count],
                 .src = args->paths_characters[at],
                 .bytes =
-                    cellul.len(&(CatenaFinitaCfg){.src = args->paths_characters[at], .cap = CLI_POOL_BYTES}) + 1u});
+                    cellul.len(&(CatenaFinitaCfg){.src = args->paths_characters[at], .cap = POOL_BYTES}) + 1u});
             args->run->read.count += 1u;
         }
     }
@@ -412,7 +412,7 @@ void query_run_leave(const QueryCountErrMsgCtx *args)
         memor.cpy(&(MemoriaCfg){
             .dst = args->run->left.path[args->run->left.count],
             .src = args->paths_characters[at],
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->paths_characters[at], .cap = CLI_POOL_BYTES}) + 1u});
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->paths_characters[at], .cap = POOL_BYTES}) + 1u});
         args->run->left.count += 1u;
     }
 }
@@ -441,7 +441,7 @@ int query_run_stop(const QueryContextErrMsgRunCtx *args)
     // A writer that ends with an exit other than 0 dropped a record or a file, and placed no file of the run
     if (ended != 0LL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "run.not-whole",
+        command_line_message_put(&(MessageCfg){.id = "run.not-whole",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"qry"},
                                          .values = (const char *const[]){args->run->writer.qry},

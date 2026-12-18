@@ -3,7 +3,7 @@
 // plugins_palette.c: a language plugin's palette, the color that each of its grammar's token names takes. The call
 // reads it from the settings that the plugins module keeps for the plugin under its id. It passes it out one color at
 // a time
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/plugins/plugins.h"
@@ -11,100 +11,100 @@
 // The plugin sought: where each color goes, and whether the plugin carries a palette
 typedef struct
 {
-    CliPluginColorEach each;
+    PluginColorEach each;
     void *context;
     int found;
 } PaletteNeedle;
 
-// the `palette` object of a plugin's tree, CLI_JSON_NONE where the plugin has no tree or carries no palette
-EMBED_INLINE unsigned int cli_palette_object(const CliPlugin *plugin)
+// the `palette` object of a plugin's tree, JSON_NONE where the plugin has no tree or carries no palette
+EMBED_INLINE unsigned int cli_palette_object(const Plugin *plugin)
 {
     if (plugin->json == NULL)
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    const unsigned int palette = EMBED_CALL(cli_plugins_setting_table.setting, CliPluginsSettingCfg,
+    const unsigned int palette = EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg,
                                             .json = plugin->json, .node = plugin->root, .key = "palette");
-    return EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = plugin->json,
+    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = plugin->json,
                       .node = palette, .type = CFG_JSON_OBJECT)
                ? palette
-               : CLI_JSON_NONE;
+               : JSON_NONE;
 }
 
 // each member of the plugin's `palette` object whose value is a string passed on as a color, in the order the plugin
 // writes them
-static void cli_palette_each(const CliEachPluginCfg *args)
+static void cli_palette_each(const EachPluginCfg *args)
 {
     PaletteNeedle *const needle = (PaletteNeedle *)args->context;
-    const CliJson *const json = args->plugin->json;
+    const Json *const json = args->plugin->json;
     const unsigned int palette = cli_palette_object(args->plugin);
-    if (palette == CLI_JSON_NONE)
+    if (palette == JSON_NONE)
     {
         return;
     }
     needle->found = 1;
-    for (unsigned int member = json->node[palette].first; member != CLI_JSON_NONE; member = json->node[member].next)
+    for (unsigned int member = json->node[palette].first; member != JSON_NONE; member = json->node[member].next)
     {
-        const char *const value = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                              .json_read = json, .node = member, .length_pointer = NULL);
         if (value != NULL)
         {
-            needle->each(&(CliPluginColorCfg){
+            needle->each(&(PluginColorCfg){
                 .context = needle->context, .name = json->text + json->node[member].key, .value = value});
         }
     }
 }
 
-int cli_plugins_palette_each(const CliPluginsIdEachCfg *args)
+int plugins_palette_each(const PluginsIdEachCfg *args)
 {
     // the reader's copy of the plugin, where one exists, takes the place of the one that comes with orior
     PaletteNeedle needle = {args->each, args->context, 0};
-    (void)EMBED_CALL(cli_plugins_settings_of_table.of, CliPluginsSettingsOfCfg, .id = args->id,
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id,
                      .each = cli_palette_each, .context = &needle);
     return needle.found;
 }
 
 // each plugin with a palette passed on by its id
-static void cli_palettes_each(const CliEachPluginCfg *args)
+static void cli_palettes_each(const EachPluginCfg *args)
 {
-    const CliPluginsEachIdCfg *const asked = (const CliPluginsEachIdCfg *)args->context;
-    if (cli_palette_object(args->plugin) != CLI_JSON_NONE)
+    const PluginsEachIdCfg *const asked = (const PluginsEachIdCfg *)args->context;
+    if (cli_palette_object(args->plugin) != JSON_NONE)
     {
-        asked->each(&(CliPluginIdCfg){.context = asked->context, .id = args->plugin->id});
+        asked->each(&(PluginIdCfg){.context = asked->context, .id = args->plugin->id});
     }
 }
 
-void cli_plugins_palettes_each(const CliPluginsEachIdCfg *args)
+void plugins_palettes_each(const PluginsEachIdCfg *args)
 {
-    EMBED_CALL(cli_plugins_each_table.each, CliPluginsEachCfg, .each = cli_palettes_each,
+    EMBED_CALL(plugins_each_table.each, PluginsEachCfg, .each = cli_palettes_each,
                .context = (void *)(embed_word)args);
 }
 
 // The plugin's kept tree written whole as the reader's plugin.json, through the plugins module's writer, in place of
 // the one there. `written` is 1, or 0 where the plugin has no tree or the writer refuses
-static void cli_palette_file_write(const CliEachPluginCfg *args)
+static void cli_palette_file_write(const EachPluginCfg *args)
 {
     int *const written = (int *)args->context;
-    char dir[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     *written =
-        (args->plugin->json != NULL) && EMBED_CALL(cli_folder_internal.home_plugins, CliFolderCtx, .folder_out = dir) &&
-        EMBED_CALL(cli_plugins_json_write_table.write, CliPluginsJsonWriteCfg, .json = args->plugin->json,
+        (args->plugin->json != NULL) && EMBED_CALL(folder_internal.home_plugins, FolderCtx, .folder_out = dir) &&
+        EMBED_CALL(plugins_json_write_table.write, PluginsJsonWriteCfg, .json = args->plugin->json,
                    .plugin = args->plugin->root, .dir = dir, .replace = 1, .folder = folder, .err_msg = &err_msg);
 }
 
-int cli_plugins_palette_set(const CliPluginsIdNameValueCfg *args)
+int plugins_palette_set(const PluginsIdNameValueCfg *args)
 {
     // the color changes in the kept settings first, and the call then writes the reader's plugin.json from them
-    if (!EMBED_CALL(cli_plugins_setting_set_table.set, CliPluginsSettingSetCfg, .id = args->id, .object = "palette",
+    if (!EMBED_CALL(plugins_setting_set_table.set, PluginsSettingSetCfg, .id = args->id, .object = "palette",
                     .name = args->name, .value = args->value))
     {
         return 0;
     }
     int written = 0;
-    (void)EMBED_CALL(cli_plugins_settings_of_table.of, CliPluginsSettingsOfCfg, .id = args->id,
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id,
                      .each = cli_palette_file_write, .context = &written);
     return written;
 }

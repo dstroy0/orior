@@ -32,20 +32,20 @@ typedef struct
 // a run's entry `query<n>-<datetime>.qry`, or the folder of its crystal: its number, or 0 where it is no run
 EMBED_INLINE unsigned long long query_run_number(const RunFolderCtx *args)
 {
-    if (!cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "query", .cap = CLI_POOL_BYTES}))
+    if (!cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "query", .cap = POOL_BYTES}))
     {
         return 0ULL;
     }
     const char *const rest = args->name + 5;
-    const size_t digits = EMBED_CALL(cli_text_set_table.over, CliTextSetCfg, .text = rest, .set = "0123456789");
+    const size_t digits = EMBED_CALL(text_set_table.over, TextSetCfg, .text = rest, .set = "0123456789");
     if ((digits == 0u) || (rest[digits] != '-'))
     {
         return 0ULL;
     }
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     const int qry =
         (length > 4u) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4u, .other = ".qry", .cap = CLI_POOL_BYTES}));
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4u, .other = ".qry", .cap = POOL_BYTES}));
     if (qry == args->is_folder)
     {
         return 0ULL;
@@ -58,7 +58,7 @@ EMBED_INLINE unsigned long long query_run_number(const RunFolderCtx *args)
     return number;
 }
 
-static void query_run_walk(const CliEachNameIsFolderCfg *args)
+static void query_run_walk(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     int is_folder = args->is_folder;
@@ -195,22 +195,22 @@ void query_by_name(const QueryCapacityPathNameCtx *args)
                                 .full = full_top, .capacity = sizeof(full_top)) &&
                      EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->path,
                                 .full = full_path, .capacity = sizeof(full_path));
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = full_top, .cap = CLI_POOL_BYTES});
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = full_top, .cap = POOL_BYTES});
     if (both &&
-        EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = full_path, .other_pointer = full_top,
+        EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = full_path, .other_pointer = full_top,
                    .size = length) &&
         ((full_path[length] == '/') || (full_path[length] == '\\')))
     {
         VerbaLinea line = {args->name_out, args->capacity, 0ULL};
-        (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = &line, .text = full_path + length + 1u,
+        (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line, .text = full_path + length + 1u,
                          .from = '\\', .to = '/');
         mmgr_line_finish(&line);
         return;
     }
     const char *base = args->path;
     const unsigned long long base_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     base = (base_end != 0ULL) ? (args->path + base_end) : base;
     VerbaLinea line = {args->name_out, args->capacity, 0ULL};
     mmgr_line_put(&line, base);
@@ -219,9 +219,9 @@ void query_by_name(const QueryCapacityPathNameCtx *args)
 
 int query_open(const QueryCapacityQryPathCtx *args)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->qry_path, .cap = CLI_POOL_BYTES});
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->qry_path, .cap = POOL_BYTES});
     if ((length > 4u) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->qry_path + length - 4u, .other = ".qry", .cap = CLI_POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->qry_path + length - 4u, .other = ".qry", .cap = POOL_BYTES})))
     {
         VerbaLinea named_line = {args->named, args->capacity, 0ULL};
         mmgr_line_put(&named_line, args->qry_path);
@@ -234,8 +234,8 @@ int query_open(const QueryCapacityQryPathCtx *args)
     // the crystal read back into `restored/` beside it, as `<name>.qry`
     const char *base = args->qry_path;
     const unsigned long long base_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->qry_path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->qry_path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->qry_path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->qry_path, .cap = POOL_BYTES}), .set = "/\\");
     base = (base_end != 0ULL) ? (args->qry_path + base_end) : base;
     char restored[QUERY_PATH_MAX_LEN];
     VerbaLinea restored_line = {restored, sizeof(restored), 0ULL};
@@ -335,7 +335,7 @@ int query_latest_run(const QueryLoopsFolderCfg *args)
             ((args->own != NULL) &&
              EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = named, .full = named_full,
                         .capacity = sizeof(named_full)) &&
-             (cellul.eq(&(CatenaFinitaCfg){.src = named_full, .other = own_full, .cap = CLI_POOL_BYTES}))))
+             (cellul.eq(&(CatenaFinitaCfg){.src = named_full, .other = own_full, .cap = POOL_BYTES}))))
         {
             continue;
         }
@@ -344,7 +344,7 @@ int query_latest_run(const QueryLoopsFolderCfg *args)
         s_other.member = 0;
         memor.cpy(&(MemoriaCfg){.dst = s_other.qry,
                                 .src = named,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}) + 1u});
         const unsigned char *bytes = NULL;
         unsigned long long size = 0ULL;
         if (EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_other, .name = name,

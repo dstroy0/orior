@@ -16,7 +16,7 @@ typedef struct
     const char *line;
     unsigned long long length;
     unsigned long long col;
-    const CliEdit *edit;
+    const Edit *edit;
     CliPaged *one;
     FilePageLines *lines_out;
     const FilePageLines *lines;
@@ -36,7 +36,7 @@ EMBED_INLINE unsigned long long cli_byte_at(const PagesEditCtx *args)
             return at;
         }
         unsigned int character = 0u;
-        at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                          .text_bytes = (const unsigned char *)args->line, .length = length, .at = at,
                          .character = &character);
         units += (character > 0xffffu) ? 2ULL : 1ULL;
@@ -60,7 +60,7 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
     }
     if (lines->full)
     {
-        mmgr_line_put(err_msg, cli_message("pages-edit.lines-edit-reaches-more"));
+        mmgr_line_put(err_msg, command_line_message("pages-edit.lines-edit-reaches-more"));
         return 0;
     }
     if ((lines->count == 0ULL) || (lines->count != (reach - args->edit->from.line)))
@@ -84,10 +84,10 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
         return EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx, .answer = FILE_PAGE_PUT_LARGER,
                           .one = one, .err_msg = err_msg);
     }
-    char *const text = g_platform_guard->temporary_buf_alloc(size, g_cli_editor_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(size, g_editor_owner);
     if (text == NULL)
     {
-        mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-edit"));
+        mmgr_line_put(err_msg, command_line_message("pages-edit.not-enough-memory-edit"));
         return 0;
     }
     VerbaLinea written = {text, size, 0ULL};
@@ -97,13 +97,13 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
     mmgr_line_ch(&written, '\n');
     if (!mmgr_line_ok(&written))
     {
-        g_platform_guard->buf_release(text, g_cli_editor_owner);
-        mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-edit"));
+        g_platform_guard->buf_release(text, g_editor_owner);
+        mmgr_line_put(err_msg, command_line_message("pages-edit.not-enough-memory-edit"));
         return 0;
     }
     const FilePageAnswer put = EMBED_CALL(file_paging_put, FilePagingPutCfg, .paged = &one->paged,
                                           .from = args->edit->from.line, .to = reach, .text = text, .size = written.at);
-    g_platform_guard->buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_editor_owner);
     return EMBED_CALL(cli_pages_answer_internal.page_answered, CliPagesAnswerCtx, .answer = put, .one = one,
                       .err_msg = err_msg);
 }
@@ -112,7 +112,7 @@ static int cli_pages_edit_run(const CliPagesOutErrMsgCfg *args)
 {
     CliPaged *const one =
         EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = args->err_msg);
-    FilePageLines lines = {.owner = g_cli_editor_owner};
+    FilePageLines lines = {.owner = g_editor_owner};
     int written = one != NULL;
     const int done = written;
     for (unsigned int change = 0u; written && (change < args->count_u32); change += 1u)
@@ -232,13 +232,13 @@ EMBED_INLINE unsigned long long cli_block_bytes(const PagesEditCtx *args)
 }
 
 // the lines read made a block of UTF-16 lines for find, in `storage` of cli_block_bytes
-EMBED_INLINE CliLines cli_block_get(const PagesEditCtx *args)
+EMBED_INLINE Lines cli_block_get(const PagesEditCtx *args)
 {
     const FilePageLines *lines = args->lines;
     const unsigned long long count = (lines->count < FILE_PAGE_BLOCK) ? lines->count : FILE_PAGE_BLOCK;
     unsigned long long *const start =
         (unsigned long long *)(void *)(args->storage + EMBED_CALL(cli_block_unit_bytes, PagesEditCtx, .lines = lines));
-    CliLines block = {
+    Lines block = {
         (unsigned short *)args->storage, lines->used, 0ULL, start, start + count, (unsigned int)count, 0u, 0};
     for (unsigned long long line = 0ULL; line < count; line += 1ULL)
     {
@@ -248,7 +248,7 @@ EMBED_INLINE CliLines cli_block_get(const PagesEditCtx *args)
         for (unsigned long long at = 0ULL; at < size;)
         {
             unsigned int character = 0u;
-            at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                              .text_bytes = (const unsigned char *)text, .length = size, .at = at,
                              .character = &character);
             const unsigned long long need = (character > 0xffffu) ? 2ULL : 1ULL;
@@ -280,7 +280,7 @@ typedef struct
     unsigned long long found;
 } CliPageFound;
 
-static void cli_page_match(const CliFound3Cfg *args)
+static void cli_page_match(const Found3Cfg *args)
 {
     CliPageFound *const found = (CliPageFound *)args->context;
     mmgr_line_put(found->out, (found->found != 0ULL) ? ",[" : "[");
@@ -295,18 +295,18 @@ static void cli_page_match(const CliFound3Cfg *args)
 
 static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
 {
-    const CliDocNeedle *needle = args->needle;
+    const DocNeedle *needle = args->needle;
     unsigned long long max = args->max;
     VerbaLinea *err_msg = args->err_msg;
     CliPaged *const one =
         EMBED_CALL(cli_pages_err_msg_internal.paged_get, CliPagesErrMsgCtx, .key = args->key, .err_msg = err_msg);
     char *const found_text =
-        (one != NULL) ? g_platform_guard->temporary_buf_alloc(CLI_PAGE_FOUND, g_cli_editor_owner) : NULL;
+        (one != NULL) ? g_platform_guard->temporary_buf_alloc(CLI_PAGE_FOUND, g_editor_owner) : NULL;
     if ((one != NULL) && (found_text == NULL))
     {
-        mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-find"));
+        mmgr_line_put(err_msg, command_line_message("pages-edit.not-enough-memory-find"));
     }
-    FilePageLines lines = {.owner = g_cli_editor_owner};
+    FilePageLines lines = {.owner = g_editor_owner};
     int read = found_text != NULL;
     const int done = read;
     int whole = 0;
@@ -330,7 +330,7 @@ static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
         // code reads a block whose units the cells cannot meet again as half as many lines
         unsigned char *const storage =
             read ? g_platform_guard->temporary_buf_alloc(EMBED_CALL(cli_block_bytes, PagesEditCtx, .lines = &lines),
-                                                         g_cli_editor_owner)
+                                                         g_editor_owner)
                  : NULL;
         if (read && (storage == NULL))
         {
@@ -339,17 +339,17 @@ static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
                 block_max /= 2ULL;
                 continue;
             }
-            mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-find-2"));
+            mmgr_line_put(err_msg, command_line_message("pages-edit.not-enough-memory-find-2"));
             read = 0;
         }
         if (read)
         {
-            const CliLines block = EMBED_CALL(cli_block_get, PagesEditCtx, .lines = &lines, .storage = storage);
+            const Lines block = EMBED_CALL(cli_block_get, PagesEditCtx, .lines = &lines, .storage = storage);
             found.from = from;
-            read = EMBED_CALL(cli_document_lines.find_each, CliDocumentLinesCfg, .lines = &block, .needle = needle,
+            read = EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = &block, .needle = needle,
                               .max = max - found.found, .each = cli_page_match, .context = &found, .err_msg = err_msg);
         }
-        g_platform_guard->buf_release(storage, g_cli_editor_owner);
+        g_platform_guard->buf_release(storage, g_editor_owner);
         from = to;
     }
     if (read)
@@ -362,7 +362,7 @@ static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
     {
         EMBED_CALL(file_paging_lines_free, FilePagingLinesCfg, .lines = &lines);
     }
-    g_platform_guard->buf_release(found_text, g_cli_editor_owner);
+    g_platform_guard->buf_release(found_text, g_editor_owner);
     return read;
 }
 
@@ -399,12 +399,12 @@ static int cli_pages_save_run(const CliPagesPathCfg *args)
     }
     if (!EMBED_ATOMIC_LOAD(&one->paged.index.done))
     {
-        mmgr_line_put(err_msg, cli_message("pages-edit.file-still-being-read"));
+        mmgr_line_put(err_msg, command_line_message("pages-edit.file-still-being-read"));
         return 0;
     }
     // the text goes to the file as the tree writes every file: beside it, then moved over it once whole
-    char adjacent[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_files_path_err_msg.saving_adjacent, CliFilesPathErrMsgCfg, .path = one->paged.path,
+    char adjacent[PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_files_path_err_msg.saving_adjacent, FilesPathErrMsgCfg, .path = one->paged.path,
                     .file = one->paged.path, .adjacent = adjacent, .err_msg = err_msg))
     {
         return 0;
@@ -416,12 +416,12 @@ static int cli_pages_save_run(const CliPagesPathCfg *args)
     {
         return 0;
     }
-    if (!EMBED_CALL(cli_files_path.save, CliFilesPathCfg, .adjacent_read = adjacent, .path = one->paged.path,
+    if (!EMBED_CALL(cli_files_path.save, FilesPathCfg, .adjacent_read = adjacent, .path = one->paged.path,
                     .file = one->paged.path, .err_msg = err_msg))
     {
         return 0;
     }
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){
         .dst = path,
         .src = one->paged.path,

@@ -13,7 +13,7 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the listing of `count` lines, line `at` the text `lines(at)`
-static const CliPrintListing *listing_of(unsigned int count, const char *(*lines)(const CliAtCfg *args))
+static const CliPrintListing *listing_of(unsigned int count, const char *(*lines)(const AtCfg *args))
 {
     static char s_text[1u << 16u];
     VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
@@ -23,14 +23,14 @@ static const CliPrintListing *listing_of(unsigned int count, const char *(*lines
         mmgr_line_put(&text, (at > 0u) ? ",{\"number\":" : "{\"number\":");
         mmgr_line_decimal(&text, at + 1u, 1u);
         mmgr_line_put(&text, ",\"runs\":[{\"text\":");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &text,
-                   .text = EMBED_CALL(lines, CliAtCfg, .at = at),
-                   .length = CLI_UNITY_LENGTH(EMBED_CALL(lines, CliAtCfg, .at = at)));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &text,
+                   .text = EMBED_CALL(lines, AtCfg, .at = at),
+                   .length = CLI_UNITY_LENGTH(EMBED_CALL(lines, AtCfg, .at = at)));
         mmgr_line_put(&text, ",\"color\":\"#112233\"}]}");
     }
     mmgr_line_put(&text, "],\"tab\":4}");
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_text, text.at, &read);
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_text, text.at, &read);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     CliPrintListing *listing = NULL;
@@ -40,7 +40,7 @@ static const CliPrintListing *listing_of(unsigned int count, const char *(*lines
 }
 
 // a short line, a line of two hundred bytes, and a line starting with a tab
-static const char *three_lines(const CliAtCfg *args)
+static const char *three_lines(const AtCfg *args)
 {
     static char s_long[201];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'x', .bytes = 200u});
@@ -49,7 +49,7 @@ static const char *three_lines(const CliAtCfg *args)
 }
 
 // each line's text is its index
-static const char *numbered_lines(const CliAtCfg *args)
+static const char *numbered_lines(const AtCfg *args)
 {
     static char s_number[16];
     VerbaLinea line = {s_number, sizeof(s_number), 0ULL};
@@ -208,8 +208,8 @@ void test_the_papers_name_is_written_as_ipp_and_pwg_write_it(void)
 static int layout_read(const char *text, CliPrintLayout *layout, char *why, unsigned long long capacity)
 {
     VerbaLinea err_msg = {why, capacity, 0ULL};
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &read);
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &read);
     const int done = EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = json, .node = read,
                                 .layout_out = layout, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -219,14 +219,14 @@ static int layout_read(const char *text, CliPrintLayout *layout, char *why, unsi
 void test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads(void)
 {
     static CliPrintLayout s_layout;
-    static char s_text[CLI_NAME_MAX_LEN * 2u];
+    static char s_text[NAME_MAX_LEN * 2u];
     char why[256];
     for (unsigned int extra = 0u; extra < 2u; extra += 1u)
     {
-        // a list of CLI_NAME_MAX_LEN bytes, then one byte shorter: "1," again and again, then 9s to fill it
+        // a list of NAME_MAX_LEN bytes, then one byte shorter: "1," again and again, then 9s to fill it
         VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
         mmgr_line_put(&text, "{\"pages\":\"");
-        for (unsigned int at = extra + 1u; at < CLI_NAME_MAX_LEN; at += 1u)
+        for (unsigned int at = extra + 1u; at < NAME_MAX_LEN; at += 1u)
         {
             mmgr_line_ch(&text, ((at % 2u) == 0u) ? '9' : ',');
         }
@@ -237,8 +237,8 @@ void test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads(v
         TEST_ASSERT_EQUAL_STRING((extra == 0u) ? "the list of pages is longer than impero reads" : "", why);
     }
     TEST_ASSERT_TRUE(s_layout.has_pages);
-    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u,
-                             cellul.len(&(CatenaFinitaCfg){.src = s_layout.pages, .cap = CLI_NAME_MAX_LEN}));
+    TEST_ASSERT_EQUAL_UINT64(NAME_MAX_LEN - 1u,
+                             cellul.len(&(CatenaFinitaCfg){.src = s_layout.pages, .cap = NAME_MAX_LEN}));
     // no list
     TEST_ASSERT_TRUE(layout_read("{}", &s_layout, why, sizeof(why)));
     TEST_ASSERT_FALSE(s_layout.has_pages);
@@ -247,22 +247,22 @@ void test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads(v
 
 void test_a_listings_title_past_its_room_shows_cut_to_it(void)
 {
-    static char s_text[CLI_PATH_MAX_LEN * 2u];
+    static char s_text[PATH_MAX_LEN * 2u];
     VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_put(&text, "{\"title\":\"");
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN + 10u; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN + 10u; at += 1u)
     {
         mmgr_line_ch(&text, 't');
     }
     mmgr_line_put(&text, "\",\"lines\":[],\"tab\":4}");
     (void)mmgr_line_finish(&text);
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_text, text.at, &read);
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_text, text.at, &read);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     CliPrintListing *listing = NULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
                                 .listing_pointer = &listing, .err_msg = &err_msg));
-    TEST_ASSERT_EQUAL_UINT64(CLI_PATH_MAX_LEN - 1u,
-                             cellul.len(&(CatenaFinitaCfg){.src = listing->title, .cap = CLI_PATH_MAX_LEN}));
+    TEST_ASSERT_EQUAL_UINT64(PATH_MAX_LEN - 1u,
+                             cellul.len(&(CatenaFinitaCfg){.src = listing->title, .cap = PATH_MAX_LEN}));
 }

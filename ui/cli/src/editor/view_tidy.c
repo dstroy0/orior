@@ -28,7 +28,7 @@ typedef struct
 EMBED_INLINE unsigned long long tidy_units(const ViewTidyCtx *args)
 {
     unsigned long long count = 0ULL;
-    (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = args->key, .line = args->line,
+    (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = args->key, .line = args->line,
                      .count = &count, .dst = NULL, .capacity = 0ULL);
     return count;
 }
@@ -36,7 +36,7 @@ EMBED_INLINE unsigned long long tidy_units(const ViewTidyCtx *args)
 // the place past the line that starts at `at` of `text`, `size` bytes: the newline's place, or `size` on the last line
 EMBED_INLINE unsigned long long tidy_line_end(const ViewTidyCtx *args)
 {
-    return EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text, .at = args->at,
+    return EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = args->at,
                       .size = args->size, .set = "\n");
 }
 
@@ -78,7 +78,7 @@ EMBED_INLINE unsigned long long tidy_unix_ends(const ViewTidyCtx *args)
     unsigned long long written = 0ULL;
     while (read < args->size)
     {
-        const unsigned long long next = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long next = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = out, .at = read, .size = args->size, .set = "\r");
         if (written != read)
         {
@@ -109,23 +109,23 @@ EMBED_INLINE unsigned long long tidy_unix_ends(const ViewTidyCtx *args)
 typedef struct
 {
     const CliViewTidyCfg *ask;
-    CliEdit *edits;
+    Edit *edits;
     unsigned int count;
     int failed;
 } ViewTidied;
 
 // the edits that tidy the text the document gives, worked out and kept for the tidy to apply
-static void view_tidy_read(const CliEachTextLengthCfg *args)
+static void view_tidy_read(const EachTextLengthCfg *args)
 {
     ViewTidied *const tidied = (ViewTidied *)args->context;
     const CliViewTidyCfg *const ask = tidied->ask;
     const char *const text = args->text;
     const unsigned long long size = args->length;
     const unsigned long long lines = EMBED_CALL(tidy_lines, ViewTidyCtx, .text = text, .size = size);
-    CliEdit *const edits = g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(CliEdit), g_cli_view_owner);
+    Edit *const edits = g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(Edit), g_view_owner);
     if (edits == NULL)
     {
-        mmgr_line_put(ask->err_msg, cli_message("view-tidy.cells-cannot-meet-edits"));
+        mmgr_line_put(ask->err_msg, command_line_message("view-tidy.cells-cannot-meet-edits"));
         tidied->failed = 1;
         return;
     }
@@ -136,17 +136,17 @@ static void view_tidy_read(const CliEachTextLengthCfg *args)
         const unsigned long long end = EMBED_CALL(tidy_line_end, ViewTidyCtx, .text = text, .size = size, .at = at);
         const unsigned long long units = EMBED_CALL(tidy_units, ViewTidyCtx, .key = ask->key, .line = line);
         // the blanks at the line's end are ASCII, each one unit
-        const unsigned long long retained = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+        const unsigned long long retained = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                                        .text = text + at, .at = end - at, .set = " \t");
         const unsigned long long blanks = end - at - retained;
         if (ask->trim && (blanks != 0ULL) && (units >= blanks))
         {
-            edits[count] = (CliEdit){{line, units - blanks}, {line, units}, "", 0ULL};
+            edits[count] = (Edit){{line, units - blanks}, {line, units}, "", 0ULL};
             count += 1u;
         }
         if ((end >= size) && ask->final_newline && (size != 0ULL) && (text[size - 1ULL] != '\n'))
         {
-            edits[count] = (CliEdit){{line, units}, {line, units}, "\n", 1ULL};
+            edits[count] = (Edit){{line, units}, {line, units}, "\n", 1ULL};
             count += 1u;
         }
         at = end + 1ULL;
@@ -158,7 +158,7 @@ static void view_tidy_read(const CliEachTextLengthCfg *args)
 int cli_view_tidy(const CliViewTidyCfg *args)
 {
     ViewTidied tidied = {args, NULL, 0u, 0};
-    if (!EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key, .each = view_tidy_read,
+    if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = view_tidy_read,
                     .context = &tidied))
     {
         // a paged text, or none: nothing to tidy
@@ -171,7 +171,7 @@ int cli_view_tidy(const CliViewTidyCfg *args)
     const int applied =
         (tidied.count == 0u) || EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = args->key,
                                            .edit = tidied.edits, .count = tidied.count, .err_msg = args->err_msg);
-    g_platform_guard->buf_release(tidied.edits, g_cli_view_owner);
+    g_platform_guard->buf_release(tidied.edits, g_view_owner);
     return applied;
 }
 
@@ -179,13 +179,13 @@ int cli_view_tidy(const CliViewTidyCfg *args)
 typedef struct
 {
     const CliViewReplaceCfg *ask;
-    CliEdit edit;
+    Edit edit;
     int same;
 } ViewReplaced;
 
 // the one edit that turns the text the document gives into the ask's text, worked out and kept for the replace to
 // apply
-static void view_replace_read(const CliEachTextLengthCfg *args)
+static void view_replace_read(const EachTextLengthCfg *args)
 {
     ViewReplaced *const replaced = (ViewReplaced *)args->context;
     const CliViewReplaceCfg *const ask = replaced->ask;
@@ -221,9 +221,9 @@ static void view_replace_read(const CliEachTextLengthCfg *args)
     unsigned long long after_stop = after_size;
     while ((prefix + suffix < before_lines) && (prefix + suffix < after_lines))
     {
-        const unsigned long long before_start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+        const unsigned long long before_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                            .text = before, .at = before_stop, .set = "\n");
-        const unsigned long long after_start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+        const unsigned long long after_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                           .text = after, .at = after_stop, .set = "\n");
         if (((before_stop - before_start) != (after_stop - after_start)) ||
             (memor.cmp(&(MemoriaCfg){.src = before + before_start,
@@ -255,24 +255,24 @@ static void view_replace_read(const CliEachTextLengthCfg *args)
         const unsigned long long after_to =
             EMBED_CALL(tidy_line_start, ViewTidyCtx, .text = after, .size = after_size, .line = after_lines - suffix);
         replaced->edit =
-            (CliEdit){{prefix, 0ULL}, {before_lines - suffix, 0ULL}, after + after_from, after_to - after_from};
+            (Edit){{prefix, 0ULL}, {before_lines - suffix, 0ULL}, after + after_from, after_to - after_from};
     }
     else
     {
         const unsigned long long last_units =
             EMBED_CALL(tidy_units, ViewTidyCtx, .key = ask->key, .line = before_lines - 1ULL);
         replaced->edit =
-            (CliEdit){{prefix, 0ULL}, {before_lines - 1ULL, last_units}, after + after_from, after_size - after_from};
+            (Edit){{prefix, 0ULL}, {before_lines - 1ULL, last_units}, after + after_from, after_size - after_from};
     }
 }
 
 int cli_view_replace(const CliViewReplaceCfg *args)
 {
     ViewReplaced replaced = {args, {{0ULL, 0ULL}, {0ULL, 0ULL}, "", 0ULL}, 0};
-    if (!EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key, .each = view_replace_read,
+    if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = view_replace_read,
                     .context = &replaced))
     {
-        mmgr_line_put(args->err_msg, cli_message("view-tidy.no-text-read-whole"));
+        mmgr_line_put(args->err_msg, command_line_message("view-tidy.no-text-read-whole"));
         return 0;
     }
     return replaced.same || EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = args->key, .edit = &replaced.edit,
@@ -291,15 +291,15 @@ typedef struct
 } ViewFormatted;
 
 // the text the document gives run through the formatter into a cell kept for the format to put in place
-static void view_format_read(const CliEachTextLengthCfg *args)
+static void view_format_read(const EachTextLengthCfg *args)
 {
     ViewFormatted *const formatted = (ViewFormatted *)args->context;
     const CliViewFormatCfg *const ask = formatted->ask;
     const unsigned long long capacity = (args->length * 2ULL) + CLI_VIEW_FORMAT_ROOM;
-    formatted->formatted = g_platform_guard->temporary_buf_alloc(capacity, g_cli_view_owner);
+    formatted->formatted = g_platform_guard->temporary_buf_alloc(capacity, g_view_owner);
     if (formatted->formatted == NULL)
     {
-        mmgr_line_put(ask->err_msg, cli_message("view-tidy.cells-cannot-meet-formatted"));
+        mmgr_line_put(ask->err_msg, command_line_message("view-tidy.cells-cannot-meet-formatted"));
         return;
     }
     VerbaLinea out = {formatted->formatted, capacity, 0ULL};
@@ -313,10 +313,10 @@ static void view_format_read(const CliEachTextLengthCfg *args)
 int cli_view_format(const CliViewFormatCfg *args)
 {
     ViewFormatted text = {args, NULL, 0ULL, 0, 0};
-    if (!EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key, .each = view_format_read,
+    if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = view_format_read,
                     .context = &text))
     {
-        mmgr_line_put(args->err_msg, cli_message("view-tidy.no-text-read-whole"));
+        mmgr_line_put(args->err_msg, command_line_message("view-tidy.no-text-read-whole"));
         return 0;
     }
     char *const formatted = text.formatted;
@@ -327,7 +327,7 @@ int cli_view_format(const CliViewFormatCfg *args)
     int replaced = 0;
     if (text.ran && !text.fits)
     {
-        mmgr_line_put(args->err_msg, cli_message("view-tidy.not-enough-memory-formatted"));
+        mmgr_line_put(args->err_msg, command_line_message("view-tidy.not-enough-memory-formatted"));
     }
     else if (text.ran)
     {
@@ -336,6 +336,6 @@ int cli_view_format(const CliViewFormatCfg *args)
         replaced = EMBED_CALL(cli_view_replace_table.replace, CliViewReplaceCfg, .key = args->key, .text = formatted,
                               .length = length, .err_msg = args->err_msg);
     }
-    g_platform_guard->buf_release(formatted, g_cli_view_owner);
+    g_platform_guard->buf_release(formatted, g_view_owner);
     return replaced;
 }

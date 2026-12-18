@@ -24,32 +24,32 @@ static const char s_klq_text[] = "klq Lstar\nkey word_copy\npair word_copy threa
 
 static const char s_rules_text[] = "krs cu\nform word_copy to from = {to} = {from};\n";
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // the view under the key opened anew on `text` as the file `path`, its cursor on `line` at `column`
 static void opened(const char *text, const char *path, unsigned long long line, unsigned long long column)
 {
-    CliShape shape;
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = text,
+    EditorShape shape;
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = text,
                                 .size = CLI_UNITY_LENGTH(text), .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = path));
-    CliViewInput input;
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = path));
+    ViewInput input;
     memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
-    input.type = CLI_VIEW_SIZE;
+    input.type = VIEW_SIZE;
     input.name = "";
     input.rows = 20u;
     input.columns = 80u;
     char error[256];
     VerbaLinea err_msg = {error, sizeof(error), 0ULL};
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg));
-    input.type = CLI_VIEW_POSITION;
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg));
+    input.type = VIEW_POSITION;
     input.row = line;
     input.column = column;
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg));
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg));
 }
 
 // the rows read for the view, as the file `path`
@@ -79,13 +79,13 @@ static unsigned int row_found(unsigned int kind, const char *text, CliDefinition
 void setUp(void)
 {
     cli_unity_begun();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = s_root));
+    TEST_ASSERT_TRUE(EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = s_root));
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
     EMBED_CALL(cli_definitions.clear, CliDefinitionsCfg, .at = 0u);
     (void)EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = s_root, .key = NULL, .path = NULL);
 }

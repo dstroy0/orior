@@ -9,7 +9,7 @@
 #include "../../../../includes/text/text.h"
 #include "db_internal.h"
 #include "sql.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -19,19 +19,19 @@ typedef struct
     unsigned long long size;
 } DbHistoryCtx;
 
-// the connection's history file into `path`, sized for CLI_PATH_MAX_LEN, its folder made: 1, or 0 where impero has
+// the connection's history file into `path`, sized for PATH_MAX_LEN, its folder made: 1, or 0 where impero has
 // no home folder
 EMBED_INLINE int history_file(const DbHistoryCtx *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    char account[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char account[PATH_MAX_LEN];
     char hash[80];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = home, .relative = "databases", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = "databases", .joined = folder);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
         return 0;
@@ -45,7 +45,7 @@ EMBED_INLINE int history_file(const DbHistoryCtx *args)
     hash_line.at = 16ULL;
     mmgr_line_put(&hash_line, ".jsonl");
     mmgr_line_finish(&hash_line);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = hash, .joined = args->path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = hash, .joined = args->path);
     return 1;
 }
 
@@ -58,8 +58,8 @@ typedef struct
 // cli_db_remembered, working in `cell`
 static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRememberedCell *cell)
 {
-    char path[CLI_PATH_MAX_LEN];
-    char next[CLI_PATH_MAX_LEN + 8u];
+    char path[PATH_MAX_LEN];
+    char next[PATH_MAX_LEN + 8u];
     if (!EMBED_CALL(history_file, DbHistoryCtx, .open = args->open, .path = path))
     {
         return;
@@ -70,60 +70,60 @@ static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRemembere
     mmgr_line_finish(&next_line);
     VerbaLinea entry = {cell->entry, sizeof(cell->entry), 0ULL};
     mmgr_line_put(&entry, "{\"at\":");
-    mmgr_line_decimal(&entry, cli_wall_milliseconds(), 1u);
+    mmgr_line_decimal(&entry, wall_milliseconds(), 1u);
     mmgr_line_put(&entry, ",\"sql\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &entry,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &entry,
                .text_bytes = (const unsigned char *)args->statement, .length = args->size);
     mmgr_line_put(&entry, ",\"ms\":");
     mmgr_line_decimal(&entry, args->consumed, 1u);
     mmgr_line_put(&entry, args->failed ? ",\"failed\":" : ",\"result\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &entry,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &entry,
                .text_bytes = (const unsigned char *)args->err_text,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->err_text, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->err_text, .cap = POOL_BYTES}));
     mmgr_line_put(&entry, "}\n");
     // the history's newest lines but one retained, then the entry after them
     unsigned long long history_size = 0ULL;
-    const unsigned char *const history = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                    .size_pointer = &history_size, .owner = g_cli_db_owner);
+    const unsigned char *const history = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                    .size_pointer = &history_size, .owner = g_db_owner);
     // each newline before the last line's end starts one more line retained, counted back from the end
     unsigned long long start = 0ULL;
     unsigned long long end =
         ((history_size > 0u) && (history[history_size - 1u] == '\n')) ? history_size - 1u : history_size;
     unsigned int count = 0u;
-    const char *newline = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = (const char *)history,
+    const char *newline = EMBED_CALL(text_byte.last, TextByteCfg, .text = (const char *)history,
                                      .length_value = end, .byte = '\n');
     while ((newline != NULL) && (count < CLI_DB_HISTORY - 2u))
     {
         count += 1u;
         // a newline found lies in the bytes
-        newline = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = (const char *)history,
+        newline = EMBED_CALL(text_byte.last, TextByteCfg, .text = (const char *)history,
                              .length_value = (unsigned long long)(newline - (const char *)history), .byte = '\n');
     }
     start = (newline != NULL) ? ((unsigned long long)(newline - (const char *)history) + 1ULL) : 0ULL;
-    int written = mmgr_line_ok(&entry) && EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = next,
+    int written = mmgr_line_ok(&entry) && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next,
                                                      .bytes = "", .size = 0ULL, .fresh = 1);
     if (written && (start < history_size))
     {
-        written = EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = next,
+        written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next,
                              .bytes = history + start, .size = history_size - start, .fresh = 0);
         if (written && (history[history_size - 1u] != '\n'))
         {
-            written = EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = next, .bytes = "\n",
+            written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next, .bytes = "\n",
                                  .size = 1ULL, .fresh = 0);
         }
     }
-    g_platform_guard->buf_release((void *)(embed_word)history, g_cli_db_owner);
-    written = written && EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = next,
+    g_platform_guard->buf_release((void *)(embed_word)history, g_db_owner);
+    written = written && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next,
                                     .bytes = entry.out, .size = entry.at, .fresh = 0);
     if (written)
     {
-        (void)EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .from_text = next, .to = path);
+        (void)EMBED_CALL(err_msg_from_internal.move, ErrMsgFromCtx, .from_text = next, .to = path);
     }
 }
 
 void cli_db_remembered(const CliDbStatementCtx *args)
 {
-    CliDbRememberedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    CliDbRememberedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_db_owner);
     if (cell == NULL)
     {
         return;
@@ -131,16 +131,16 @@ void cli_db_remembered(const CliDbStatementCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_db_remembered_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_db_owner);
 }
 
 void cli_db_history(const CliDbOutCountCfg *args)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(history_file, DbHistoryCtx, .open = args->open, .path = path)
-                                           ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                        .size_pointer = &size, .owner = g_cli_db_owner)
+                                           ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                        .size_pointer = &size, .owner = g_db_owner)
                                            : NULL;
     mmgr_line_ch(args->out, '[');
     unsigned int written = 0u;
@@ -148,10 +148,10 @@ void cli_db_history(const CliDbOutCountCfg *args)
     for (unsigned long long end = size; (bytes != NULL) && (end > 0u);)
     {
         unsigned long long start = end;
-        start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = (const char *)bytes,
+        start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = (const char *)bytes,
                            .at = start, .set = "\n");
         VerbaLinea none = {NULL, 0ULL, 0ULL};
-        if ((end > start) && EMBED_CALL(cli_json_tree_text.json_compact, CliJsonTreeTextCfg,
+        if ((end > start) && EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg,
                                         .text = (const char *)bytes + start, .size = end - start, .out = &none))
         {
             mmgr_line_put(args->out, (written > 0u) ? "," : "");
@@ -160,7 +160,7 @@ void cli_db_history(const CliDbOutCountCfg *args)
         }
         end = (start > 0u) ? start - 1u : 0u;
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_db_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_db_owner);
     mmgr_line_ch(args->out, ']');
 }
 

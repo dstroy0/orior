@@ -46,12 +46,12 @@ typedef struct
     Reddo2dReplay replay;
     unsigned int replay_mode;
     char replay_path[REDDO2D_MAP_PATH_BYTES];
-    GuiRaster frame;
+    Raster frame;
     unsigned long long frame_pixels;
     unsigned int monitor_width;
     unsigned int monitor_height;
     unsigned int speed;
-    GuiSystem *system;
+    System *system;
     PlatformWorker pacer;
     embed_atomic_u32 stopped;
     unsigned int ended;
@@ -63,10 +63,10 @@ typedef struct
 } GameCompositor;
 
 // the events of the window of `game`, which game_frame.c answers
-extern const GuiSystemEvents g_game_events;
+extern const SystemEvents g_game_events;
 
 // the input `input` given to the world of `game`, as a key or a pad (game_frame.c)
-void game_input_applied(void *context, const GuiInput *input);
+void game_input_applied(void *context, const Input *input);
 // the pacer of `game`, which wakes the window at each refresh of the display until the game stops (game_frame.c)
 void game_paced(void *context);
 // The cells of the play of `game` given back, then the play made again from its files and the world begun again, as

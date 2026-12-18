@@ -19,17 +19,17 @@ static unsigned long long s_units_pages_size;
 static unsigned short *s_units;
 static unsigned long long s_units_capacity;
 static unsigned long long s_units_at;
-char *g_cli_clipboard_units_text;
-unsigned long long g_cli_clipboard_units_text_size;
+char *g_clipboard_units_text;
+unsigned long long g_clipboard_units_text_size;
 static unsigned char *s_held_pages;
 static unsigned long long s_held_pages_size;
 // the max bytes of a text the clipboard holds that a paste reads; the system commits only the pages the text fills
-#define CLI_CLIPBOARD_PASTE_BYTES (64ULL * 1024ULL * 1024ULL)
+#define CLIPBOARD_PASTE_BYTES (64ULL * 1024ULL * 1024ULL)
 
 // the pages units_take took given back to the system; on X11 the clipboard lets go of the text it served from them
-void cli_clipboard_units_pages_free(void)
+void clipboard_units_pages_free(void)
 {
-    cli_clipboard_units_released();
+    clipboard_units_released();
     if (s_units_pages != NULL)
     {
         platform_pages_released(s_units_pages, s_units_pages_size);
@@ -39,13 +39,13 @@ void cli_clipboard_units_pages_free(void)
     s_units = NULL;
     s_units_capacity = 0ULL;
     s_units_at = 0ULL;
-    g_cli_clipboard_units_text = NULL;
-    g_cli_clipboard_units_text_size = 0ULL;
+    g_clipboard_units_text = NULL;
+    g_clipboard_units_text_size = 0ULL;
 }
 
-int cli_clipboard_units_take(const CliClipboardUnitsCtx *args)
+int clipboard_units_take(const ClipboardUnitsCtx *args)
 {
-    cli_clipboard_units_pages_free();
+    clipboard_units_pages_free();
     s_units_capacity = args->count + args->breaks;
     // a UTF-16 unit makes at most 3 bytes of UTF-8, and the UTF-8 text follows the units in the same pages
     s_units_pages_size = (s_units_capacity * sizeof(*s_units)) + (3ULL * s_units_capacity) + 1ULL;
@@ -60,7 +60,7 @@ int cli_clipboard_units_take(const CliClipboardUnitsCtx *args)
     return s_units_pages != NULL;
 }
 
-int cli_clipboard_units_append(const CarcerMovableCfg *args)
+int clipboard_units_append(const CarcerMovableCfg *args)
 {
     const unsigned long long count = args->bytes / sizeof(*s_units);
     if ((s_units == NULL) || (count > (s_units_capacity - s_units_at)))
@@ -73,7 +73,7 @@ int cli_clipboard_units_append(const CarcerMovableCfg *args)
     return read;
 }
 
-int cli_clipboard_units_append_text(const CliSizeTextCtx *args)
+int clipboard_units_append_text(const SizeTextCtx *args)
 {
     if (s_units == NULL)
     {
@@ -83,7 +83,7 @@ int cli_clipboard_units_append_text(const CliSizeTextCtx *args)
     {
         unsigned long long length = 0ULL;
         const unsigned int character =
-            cli_text_character(&(CliTextAtCfg){.text = args->text, .at = at, .size = args->size, .length = &length});
+            platform_text_character(&(TextAtCfg){.text = args->text, .at = at, .size = args->size, .length = &length});
         at += (length != 0ULL) ? length : 1ULL;
         const unsigned long long units = (character >= 0x10000u) ? 2ULL : 1ULL;
         if (units > (s_units_capacity - s_units_at))
@@ -105,7 +105,7 @@ int cli_clipboard_units_append_text(const CliSizeTextCtx *args)
     return 1;
 }
 
-int cli_clipboard_units_break(const CliClipboardUnitsCtx *args)
+int clipboard_units_break(const ClipboardUnitsCtx *args)
 {
     (void)args;
     if ((s_units == NULL) || (s_units_at >= s_units_capacity))
@@ -119,15 +119,15 @@ int cli_clipboard_units_break(const CliClipboardUnitsCtx *args)
 
 // the units written made UTF-8 after them in the same pages, a pair of units one character: 1, or 0 where a write put
 // none in
-int cli_clipboard_units_text_made(void)
+int clipboard_units_text_made(void)
 {
     if (s_units == NULL)
     {
         return 0;
     }
     // the UTF-8 text starts past the units the pages hold
-    g_cli_clipboard_units_text = (char *)(void *)(s_units + s_units_capacity);
-    VerbaLinea text = {g_cli_clipboard_units_text, (3ULL * s_units_capacity) + 1ULL, 0ULL};
+    g_clipboard_units_text = (char *)(void *)(s_units + s_units_capacity);
+    VerbaLinea text = {g_clipboard_units_text, (3ULL * s_units_capacity) + 1ULL, 0ULL};
     unsigned long long at = 0ULL;
     while (at < s_units_at)
     {
@@ -140,39 +140,39 @@ int cli_clipboard_units_text_made(void)
             character = 0x10000u + ((character - 0xd800u) << 10u) + ((unsigned int)s_units[at] - 0xdc00u);
             at += 1ULL;
         }
-        cli_utf8_append(&(CliLineLetterCtx){.line = &text, .character = character});
+        platform_utf8_append(&(LineLetterCtx){.line = &text, .character = character});
     }
-    g_cli_clipboard_units_text_size = text.at;
+    g_clipboard_units_text_size = text.at;
     return mmgr_line_ok(&text);
 }
 
-const unsigned short *cli_clipboard_units_open(const CliClipboardUnitsCtx *args)
+const unsigned short *clipboard_units_open(const ClipboardUnitsCtx *args)
 {
     *args->count_out = 0ULL;
-    cli_clipboard_units_close(args);
+    clipboard_units_close(args);
     // the text as UTF-8 at the pages' start, and after it as UTF-16 units, no more units than it has bytes
-    s_held_pages_size = (CLI_CLIPBOARD_PASTE_BYTES * (1ULL + sizeof(unsigned short))) + sizeof(unsigned short);
+    s_held_pages_size = (CLIPBOARD_PASTE_BYTES * (1ULL + sizeof(unsigned short))) + sizeof(unsigned short);
     s_held_pages = platform_pages_mapped(s_held_pages_size);
     if (s_held_pages == NULL)
     {
         s_held_pages_size = 0ULL;
         return NULL;
     }
-    VerbaLinea text = {(char *)s_held_pages, CLI_CLIPBOARD_PASTE_BYTES, 0ULL};
-    if (!cli_clipboard_text_read(&(CliCtx){.text_verba_linea_pointer = &text}) || !mmgr_line_ok(&text))
+    VerbaLinea text = {(char *)s_held_pages, CLIPBOARD_PASTE_BYTES, 0ULL};
+    if (!command_line_clipboard_text_read(&(Ctx){.text_verba_linea_pointer = &text}) || !mmgr_line_ok(&text))
     {
-        cli_clipboard_units_close(args);
+        clipboard_units_close(args);
         return NULL;
     }
     // the units start past the text's bytes, at a boundary of a unit
     unsigned short *const units =
-        (unsigned short *)(void *)(s_held_pages + CLI_CLIPBOARD_PASTE_BYTES + sizeof(unsigned short));
+        (unsigned short *)(void *)(s_held_pages + CLIPBOARD_PASTE_BYTES + sizeof(unsigned short));
     unsigned long long count = 0ULL;
     for (unsigned long long at = 0ULL; at < text.at;)
     {
         unsigned long long length = 0ULL;
-        const unsigned int character = cli_text_character(
-            &(CliTextAtCfg){.text = (const char *)s_held_pages, .at = at, .size = text.at, .length = &length});
+        const unsigned int character = platform_text_character(
+            &(TextAtCfg){.text = (const char *)s_held_pages, .at = at, .size = text.at, .length = &length});
         at += (length != 0ULL) ? length : 1ULL;
         if (character >= 0x10000u)
         {
@@ -190,7 +190,7 @@ const unsigned short *cli_clipboard_units_open(const CliClipboardUnitsCtx *args)
     return units;
 }
 
-void cli_clipboard_units_close(const CliClipboardUnitsCtx *args)
+void clipboard_units_close(const ClipboardUnitsCtx *args)
 {
     (void)args;
     if (s_held_pages != NULL)

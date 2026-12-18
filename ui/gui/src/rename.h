@@ -31,13 +31,13 @@ typedef struct
 {
     int open;
     int selected;
-    CliPosition from;
-    CliPosition to;
-    char text[CLI_NAME_MAX_LEN];
+    Position from;
+    Position to;
+    char text[NAME_MAX_LEN];
     unsigned long long length;
-    GuiRect rect;
-    char label[CLI_NAME_MAX_LEN];
-    char hint[CLI_NAME_MAX_LEN];
+    Rect rect;
+    char label[NAME_MAX_LEN];
+    char hint[NAME_MAX_LEN];
 } GuiRename;
 
 // the box closed
@@ -69,11 +69,11 @@ struct GuiRenameCfg
     const char *label;
     const char *hint;
     unsigned long long length;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
-    GuiRect anchor;
-    GuiRect bounds;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
+    Rect anchor;
+    Rect bounds;
     int scale;
     int x;
     int y;

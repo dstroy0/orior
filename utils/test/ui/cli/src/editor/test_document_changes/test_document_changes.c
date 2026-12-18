@@ -26,12 +26,12 @@ void setUp(void)
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
 }
 
 // the store told nothing of a change: the call stores the head alone
-static void head_stored_each(const CliEachHunkCfg *args)
+static void head_stored_each(const EachHunkCfg *args)
 {
     (void)args;
 }
@@ -39,14 +39,14 @@ static void head_stored_each(const CliEachHunkCfg *args)
 // `now` stored under the key with a view open on it, and the head text stored beside it
 static void stored_against(const char *now)
 {
-    CliShape shape;
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = now,
-                                .size = cellul.len(&(CatenaFinitaCfg){.src = now, .cap = CLI_POOL_BYTES}),
+    EditorShape shape;
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = now,
+                                .size = cellul.len(&(CatenaFinitaCfg){.src = now, .cap = POOL_BYTES}),
                                 .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = "check/changes.txt"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_out_key_head_input.changes, CliDocumentOutKeyHeadInputCfg, .key = s_key,
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/changes.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key,
                                 .head_given = 1, .head = s_head, .head_size = sizeof(s_head) - 1u,
                                 .each = head_stored_each, .context = NULL));
 }
@@ -77,7 +77,7 @@ static unsigned int count_is(void)
 }
 
 // the text the document gives asserted to read as the text the context holds
-static void text_matches(const CliEachTextLengthCfg *args)
+static void text_matches(const EachTextLengthCfg *args)
 {
     CLI_TEST_ASSERT_TEXT((const char *)args->context, args->text, args->length);
 }
@@ -85,7 +85,7 @@ static void text_matches(const CliEachTextLengthCfg *args)
 // the whole text asserted to read as `required`
 static void text_is(const char *required)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = s_key, .each = text_matches,
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_key, .each = text_matches,
                                 .context = (void *)required));
 }
 
@@ -96,7 +96,7 @@ static void revert_applied(const CliChangeRevertCfg *each)
     TEST_ASSERT_TRUE(each->length < sizeof(text));
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = each->cell, .offset = 0ULL, .dst = text, .bytes = each->length + 1ULL});
-    const CliEdit edit = {each->from, each->to, text, each->length};
+    const Edit edit = {each->from, each->to, text, each->length};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = s_key, .edit = &edit, .count = 1u,
                                 .err_msg = each->context));
 }
@@ -107,7 +107,7 @@ static void reverted(unsigned long long line)
     CliChange change;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_change.find, CliChangeCfg, .key = s_key, .at = CLI_CHANGE_NONE,
                                 .line = line, .change_out = &change));
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_change.revert, CliChangeCfg, .key = s_key, .change = &change,
                                 .each = revert_applied, .context = &err_msg, .err_msg = &err_msg));
@@ -234,8 +234,8 @@ void test_the_changes_read_again_are_until_the_text_moves(void)
 
 void test_no_head_reads_no_change(void)
 {
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = "one\n",
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = "one\n",
                                 .size = 4ULL, .shape = &shape));
     TEST_ASSERT_EQUAL_UINT(0u, count_is());
     mark_is(0ULL, CLI_CHANGE_NONE, CLI_CHANGE_MARK_NONE);

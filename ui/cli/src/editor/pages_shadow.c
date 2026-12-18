@@ -4,18 +4,18 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "pages_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 void cli_page_adjacent(const CliPagesPathCtx *args)
 {
-    char parent[CLI_PATH_MAX_LEN];
+    char parent[PATH_MAX_LEN];
     const char *name = args->path;
     const unsigned long long name_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (args->path + name_end) : name;
-    VerbaLinea line = {args->adjacent, CLI_PATH_MAX_LEN, 0ULL};
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->path, .out = parent))
+    VerbaLinea line = {args->adjacent, PATH_MAX_LEN, 0ULL};
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = parent))
     {
         mmgr_line_put(&line, parent);
         mmgr_line_ch(&line, '/');

@@ -28,22 +28,22 @@ static VerbaLinea s_err_msg;
 
 static int s_message_allocated;
 
-static char s_uri[CLI_PATH_MAX_LEN];
+static char s_uri[PATH_MAX_LEN];
 
-static char s_host[CLI_NAME_MAX_LEN];
+static char s_host[NAME_MAX_LEN];
 
 static unsigned int s_port;
 
 // the CUPS server ORIOR_CUPS names in s_host and s_port, the test ignored where it names none
 static void server_required(void)
 {
-    char named[CLI_NAME_MAX_LEN];
+    char named[NAME_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_CUPS",
                     .value_out = named, .capacity = sizeof(named)))
     {
         TEST_IGNORE_MESSAGE("ORIOR_CUPS names no server");
     }
-    char *const colon = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = named,
+    char *const colon = EMBED_CALL(text_byte.last, TextByteCfg, .text = named,
                                    .length_value = CLI_UNITY_LENGTH(named), .byte = ':');
     s_port = 0u;
     // Explicit cast reads the byte as its code point
@@ -73,7 +73,7 @@ static void printer_found(void)
     const char *const with = s_shared[0].uri;
     VerbaLinea line = {s_uri, sizeof(s_uri), 0ULL};
     const char *const local = cellul.find(
-        &(CatenaFinitaCfg){.src = with, .cap = CLI_POOL_BYTES, .other = "localhost", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = with, .cap = POOL_BYTES, .other = "localhost", .other_cap = POOL_BYTES});
     const char *const from = (local != NULL) ? local + 9 : with;
     if (local != NULL)
     {
@@ -82,7 +82,7 @@ static void printer_found(void)
         mmgr_line_put(&line, s_host);
     }
     const char *const default_port = cellul.find(
-        &(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES, .other = ":631", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES, .other = ":631", .other_cap = POOL_BYTES});
     if (default_port != NULL)
     {
         // `:631` lies in the address, at or past `from`
@@ -103,8 +103,8 @@ static void document_created(void)
 {
     static const char s_listing[] = "{\"title\":\"ipp test\",\"lines\":[{\"number\":1,\"runs\":[{\"text\":\"printed by "
                                     "orior\",\"color\":\"#000000\"}]}],\"tab\":4}";
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_listing, sizeof(s_listing) - 1u, &read);
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_listing, sizeof(s_listing) - 1u, &read);
     CliPrintListing *listing = NULL;
     CliPrintLayout layout;
     memor.set(&(MemoriaCfg){.dst = &layout, .val = 0, .bytes = sizeof(layout)});
@@ -132,9 +132,9 @@ void tearDown(void)
 {
     if (s_message_allocated)
     {
-        g_platform_guard->buf_release(s_message.group, g_cli_ipp_owner);
+        g_platform_guard->buf_release(s_message.group, g_ipp_owner);
         *(&s_message) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
-        g_platform_guard->buf_release(s_back.group, g_cli_ipp_owner);
+        g_platform_guard->buf_release(s_back.group, g_ipp_owner);
         *(&s_back) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
     }
 }

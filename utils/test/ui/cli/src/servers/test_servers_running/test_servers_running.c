@@ -24,7 +24,7 @@ static char s_events[16][4096];
 
 static unsigned int s_event_count;
 
-static CliServersSink s_sink;
+static ServersSink s_sink;
 
 static char s_passed_on[256];
 
@@ -37,7 +37,7 @@ static unsigned long long s_check_done;
 static unsigned long long s_check_total;
 
 // an event received recorded as `event json`
-static void event_recorded(const CliEachEventJsonSizeCfg *args)
+static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
@@ -51,7 +51,7 @@ static void event_recorded(const CliEachEventJsonSizeCfg *args)
 }
 
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
-static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
+static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
     VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
@@ -61,7 +61,7 @@ static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
 }
 
 // the progress of the tree's check, at its last move
-static void check_counted(const CliServerCheckCfg *args)
+static void check_counted(const ServerCheckCfg *args)
 {
     s_check_moves += 1u;
     s_check_done = args->done;
@@ -71,7 +71,7 @@ static void check_counted(const CliServerCheckCfg *args)
 void setUp(void)
 {
     cli_unity_begun();
-    s_sink = (CliServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
+    s_sink = (ServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
     s_event_count = 0u;
     s_check_moves = 0u;
 }
@@ -82,18 +82,18 @@ void tearDown(void)
 
 void test_with_no_server_and_no_panel_nothing_checks_nothing_is_due_and_the_tools_for_a_language_are_counted(void)
 {
-    static char s_tools[4][CLI_NAME_MAX_LEN];
+    static char s_tools[4][NAME_MAX_LEN];
     const char *const languages[1] = {"c"};
-    TEST_ASSERT_FALSE(cli_servers_checking());
-    TEST_ASSERT_FALSE(cli_servers_problems_checking());
-    cli_servers_panels_hide();
-    TEST_ASSERT_EQUAL_UINT64(0ULL, cli_servers_panels_due_ms());
-    TEST_ASSERT_FALSE(cli_servers_panels_step());
-    const unsigned int count = EMBED_CALL(cli_servers_capacity.tools_for, CliServersCapacityCfg, .languages = languages,
+    TEST_ASSERT_FALSE(servers_checking());
+    TEST_ASSERT_FALSE(servers_problems_checking());
+    servers_panels_hide();
+    TEST_ASSERT_EQUAL_UINT64(0ULL, servers_panels_due_ms());
+    TEST_ASSERT_FALSE(servers_panels_step());
+    const unsigned int count = EMBED_CALL(servers_capacity.tools_for, ServersCapacityCfg, .languages = languages,
                                           .count = 1u, .tools = s_tools, .capacity = 4u);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(1u, count);
     TEST_ASSERT_NOT_EQUAL(0, s_tools[0][0]);
-    cli_servers_forget_tokens();
-    cli_servers_stop_all();
-    TEST_ASSERT_FALSE(cli_servers_checking());
+    servers_forget_tokens();
+    servers_stop_all();
+    TEST_ASSERT_FALSE(servers_checking());
 }

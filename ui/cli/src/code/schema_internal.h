@@ -144,11 +144,11 @@ extern const char *const g_cli_schema_bundled[5][2];
 // that it could not find
 typedef struct
 {
-    CliJson json;
-    char key[CLI_SCHEMA_DOCUMENTS][CLI_PATH_MAX_LEN];
+    Json json;
+    char key[CLI_SCHEMA_DOCUMENTS][PATH_MAX_LEN];
     unsigned int root[CLI_SCHEMA_DOCUMENTS];
     unsigned int documents;
-    char missing[CLI_SCHEMA_MISSING][CLI_PATH_MAX_LEN];
+    char missing[CLI_SCHEMA_MISSING][PATH_MAX_LEN];
     unsigned int missings;
 } CliSchemaStore;
 
@@ -161,14 +161,14 @@ unsigned int cli_schema_load(const CliSchemaStoreCtx *args);
 // (schema_store.c)
 int cli_schema_cache_path(const CliSchemaUrlCtx *args);
 // the schema that `size` bytes of `reference` name from the document at `base`, with that document's key into `key`,
-// sized for CLI_PATH_MAX_LEN. Returns its node, or CLI_SCHEMA_NONE (schema_resolve.c)
+// sized for PATH_MAX_LEN. Returns its node, or CLI_SCHEMA_NONE (schema_resolve.c)
 unsigned int cli_schema_resolve(const CliSchemaSizeCtx *args);
 // where a file's schema is, into `key`: its `$schema` read beside it where it is a path. Else it is a schema that the
 // code knows by the file's name. Returns 1 with the span of the `$schema` value where it names one, and `named` 0 where
 // the code knows it by its name. Else 0 where it has none (schema_resolve.c)
 int cli_schema_on_get(const CliSchemaReadCtx *args);
 
-// a member of a schema object, CLI_JSON_NONE where it has none or is no object (schema_values.c)
+// a member of a schema object, JSON_NONE where it has none or is no object (schema_values.c)
 unsigned int cli_schema_get(const CliSchemaJsonCtx *args);
 // a schema's string member, NULL where it has none (schema_values.c)
 const char *cli_schema_string(const CliSchemaJsonCtx *args);
@@ -417,7 +417,7 @@ struct CliSchemaSizeCtx
 
 struct CliSchemaJsonCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int map;
     const char *name;
     unsigned long long *size_pointer;
@@ -436,7 +436,7 @@ struct CliSchemaTextCtx
 struct CliSchemaReadJsonCtx
 {
     const CliSchemaRead *read;
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     unsigned int value;
     CliSchemaWork *work;
@@ -444,7 +444,7 @@ struct CliSchemaReadJsonCtx
 
 struct CliSchemaJsonOutCtx
 {
-    const CliJson *json;
+    const Json *json;
     VerbaLinea *out;
     unsigned int schema;
     CliSchemaWork *work;
@@ -460,7 +460,7 @@ struct CliSchemaSizeOutCtx
 
 struct CliSchemaJsonNodeCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     double *value_f64s;
     CliSchemaWork *work;
@@ -492,7 +492,7 @@ struct CliSchemaReadOneCtx
 
 struct CliSchemaJsonValueCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int value;
     VerbaLinea *out;
     CliSchemaWork *work;
@@ -508,7 +508,7 @@ struct CliSchemaReadNodeCtx
 
 struct CliSchemaJsonNodeValueU64sCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     unsigned long long *value_u64s;
     CliSchemaWork *work;

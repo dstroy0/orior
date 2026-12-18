@@ -15,8 +15,8 @@
 // The reads of files pass through, but give the blob and node from memory, and fail at the one that a case names. The
 // write of the configuration can fail, and the pool's temporary cells refuse the one that a case names
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/cli_internal.h"
-#include "includes/command_line/cli_internal_calls.h"
+#include "includes/command_line/command_line_base.h"
+#include "includes/command_line/command_line_base_calls.h"
 #include "includes/pool/pool.h"
 #include "includes/executables/executables.h"
 #include "includes/sea/sea.h"
@@ -54,7 +54,7 @@ static const char *s_node_out;
 static const char *s_node_err;
 static long long s_node_code;
 
-static int run_given(const CliWordsCtx *args)
+static int run_given(const WordsCtx *args)
 {
     char words[2048];
     VerbaLinea line = {words, sizeof(words), 0ULL};
@@ -70,9 +70,9 @@ static int run_given(const CliWordsCtx *args)
         mmgr_line_put(args->err_msg, "no such file");
         return 0;
     }
-    args->run_result->out = (char *)cell_of(s_node_out, CLI_UNITY_LENGTH(s_node_out), g_cli_runs_owner);
+    args->run_result->out = (char *)cell_of(s_node_out, CLI_UNITY_LENGTH(s_node_out), g_runs_owner);
     args->run_result->out_size = CLI_UNITY_LENGTH(s_node_out);
-    args->run_result->err = (char *)cell_of(s_node_err, CLI_UNITY_LENGTH(s_node_err), g_cli_runs_owner);
+    args->run_result->err = (char *)cell_of(s_node_err, CLI_UNITY_LENGTH(s_node_err), g_runs_owner);
     args->run_result->err_size = CLI_UNITY_LENGTH(s_node_err);
     args->run_result->code = s_node_code;
     return 1;
@@ -83,7 +83,7 @@ static int s_version_reads;
 static unsigned long long s_major;
 static unsigned long long s_minor;
 
-static int version_given(const CliExecutablesVersionCfg *args)
+static int version_given(const ExecutablesVersionCfg *args)
 {
     said("version:", args->program);
     if (!s_version_reads)
@@ -106,7 +106,7 @@ static const char *extension_given(void)
     return s_extension;
 }
 
-static int older_given(const CliSeaSystemCfg *args)
+static int older_given(const SeaSystemCfg *args)
 {
     said("older", "");
     if (!s_older_goes)
@@ -116,7 +116,7 @@ static int older_given(const CliSeaSystemCfg *args)
     return s_older_goes;
 }
 
-static int copy_given(const CliSeaSystemCfg *args)
+static int copy_given(const SeaSystemCfg *args)
 {
     TEST_ASSERT_EQUAL_MEMORY("NODE", args->program, 4u);
     TEST_ASSERT_EQUAL_MEMORY("BLOB", args->data, 4u);
@@ -135,7 +135,7 @@ static unsigned int s_reads;
 static const char *s_fake_main;
 static const char *s_fake_text;
 
-static unsigned char *file_alloc_given(const CliPathCtx *args)
+static unsigned char *file_alloc_given(const CommandLinePathCtx *args)
 {
     s_reads += 1u;
     if (s_reads == s_read_refused)
@@ -145,22 +145,22 @@ static unsigned char *file_alloc_given(const CliPathCtx *args)
     const unsigned long long length = CLI_UNITY_LENGTH(args->path);
     const char *text = NULL;
     if ((length > 5u) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 5u, .other = ".blob", .cap = CLI_POOL_BYTES}))
+        cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 5u, .other = ".blob", .cap = POOL_BYTES}))
     {
         text = "BLOB";
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = "/opt/node/bin/node", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = "/opt/node/bin/node", .cap = POOL_BYTES}))
     {
         text = "NODE";
     }
     else if ((s_fake_main != NULL) &&
-             cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = s_fake_main, .cap = CLI_POOL_BYTES}))
+             cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = s_fake_main, .cap = POOL_BYTES}))
     {
         text = s_fake_text;
     }
     if (text == NULL)
     {
-        return cli_path_internal.file_alloc(args);
+        return path_internal.file_alloc(args);
     }
     *args->size_pointer = CLI_UNITY_LENGTH(text);
     return cell_of(text, *args->size_pointer, args->owner);
@@ -186,39 +186,39 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CliWordsNs s_test_words = {.run_result_free = cli_run_result_free, .run = run_given};
-static const CliExecutablesVersionNs s_test_version = {.read = version_given};
-static const CliSeaSystemNs s_test_system = {
+static const WordsNs s_test_words = {.run_result_free = runner_run_result_free, .run = run_given};
+static const ExecutablesVersionNs s_test_version = {.read = version_given};
+static const SeaSystemNs s_test_system = {
     .program_extension = extension_given, .older_node = older_given, .copy = copy_given};
-static const CliPathNs s_test_path = {.file_alloc = file_alloc_given};
+static const PathNs s_test_path = {.file_alloc = file_alloc_given};
 static const QueryPathBytesSizeNs s_test_write = {.file_write = file_write_given};
 
-#define cli_words_internal s_test_words
-#define cli_executables_version s_test_version
-#define cli_sea_system s_test_system
-#define cli_path_internal s_test_path
+#define words_internal s_test_words
+#define executables_version s_test_version
+#define sea_system s_test_system
+#define path_internal s_test_path
 #define query_path_bytes_size_internal s_test_write
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/programs/sea_build.c"
-#undef cli_words_internal
-#undef cli_executables_version
-#undef cli_sea_system
-#undef cli_path_internal
+#undef words_internal
+#undef executables_version
+#undef sea_system
+#undef path_internal
 #undef query_path_bytes_size_internal
 #undef g_platform_guard
 
 // ---- the build ----
 
-static char s_error[CLI_PATH_MAX_LEN * 4u];
+static char s_error[PATH_MAX_LEN * 4u];
 static VerbaLinea s_err_msg;
-static char s_dir[CLI_PATH_MAX_LEN];
-static char s_main[CLI_PATH_MAX_LEN];
-static char s_output[CLI_PATH_MAX_LEN];
-static char s_made[CLI_PATH_MAX_LEN + 1u];
+static char s_dir[PATH_MAX_LEN];
+static char s_main[PATH_MAX_LEN];
+static char s_output[PATH_MAX_LEN];
+static char s_made[PATH_MAX_LEN + 1u];
 // the lines the build printed, each after a `|`
 static char s_printed[8192];
 
-static void printed(const CliEachLineSizeCfg *args)
+static void printed(const EachLineSizeCfg *args)
 {
     VerbaLinea line = {s_printed, sizeof(s_printed), CLI_UNITY_LENGTH(s_printed)};
     mmgr_line_ch(&line, '|');
@@ -229,7 +229,7 @@ static void printed(const CliEachLineSizeCfg *args)
 static int built(const char *main, const char *output, int module)
 {
     const QuerySink sink = {printed, NULL};
-    return EMBED_CALL(cli_sea_build, CliSeaNodeCfg, .node = "/opt/node/bin/node", .main = main, .output = output,
+    return EMBED_CALL(sea_build, SeaNodeCfg, .node = "/opt/node/bin/node", .main = main, .output = output,
                       .module = module, .sink = sink, .made = s_made, .err_msg = &s_err_msg);
 }
 
@@ -242,24 +242,24 @@ static const char *said_err(void)
 // the configuration the build wrote beside `made`, read whole
 static const char *config_read(void)
 {
-    static char s_config[CLI_PATH_MAX_LEN * 4u];
-    char path[CLI_PATH_MAX_LEN];
+    static char s_config[PATH_MAX_LEN * 4u];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, s_made);
     mmgr_line_put(&line, ".sea.json");
     (void)mmgr_line_finish(&line);
     unsigned long long size = 0ULL;
     unsigned char *const bytes =
-        cli_path_internal.file_alloc(&(CliPathCtx){.path = path, .size_pointer = &size, .owner = g_cli_sea_owner});
+        path_internal.file_alloc(&(CommandLinePathCtx){.path = path, .size_pointer = &size, .owner = g_sea_owner});
     TEST_ASSERT_NOT_NULL(bytes);
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_config, .src = (const char *)bytes, .cap = sizeof(s_config)});
-    g_platform_guard->buf_release(bytes, g_cli_sea_owner);
+    g_platform_guard->buf_release(bytes, g_sea_owner);
     return s_config;
 }
 
 static void joined(const char *relative, char *out)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = relative, .joined = out);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = relative, .joined = out);
 }
 
 void setUp(void)
@@ -299,20 +299,20 @@ void tearDown(void)
 {
 }
 
-// ---- cli_sea_build ----
+// ---- sea_build ----
 
 void test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched(void)
 {
-    static char s_long[CLI_PATH_MAX_LEN + 1u];
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    static char s_long[PATH_MAX_LEN + 1u];
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         s_long[at] = 'o';
     }
-    s_long[CLI_PATH_MAX_LEN] = '\0';
-    s_made[CLI_PATH_MAX_LEN] = 'z';
+    s_long[PATH_MAX_LEN] = '\0';
+    s_made[PATH_MAX_LEN] = 'z';
     TEST_ASSERT_FALSE(built(s_main, s_long, 0));
     TEST_ASSERT_EQUAL_CHAR('\0', s_made[0]);
-    TEST_ASSERT_EQUAL_CHAR('z', s_made[CLI_PATH_MAX_LEN]);
+    TEST_ASSERT_EQUAL_CHAR('z', s_made[PATH_MAX_LEN]);
     TEST_ASSERT_FALSE(built(s_long, s_main, 0));
     TEST_ASSERT_EQUAL_CHAR('\0', s_made[0]);
     CLI_TEST_ASSERT_CONTAINS("its path is longer than impero supports", said_err());
@@ -323,12 +323,12 @@ void test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_rel
     cli_unity_file(s_dir, "main.js", "const pad = require('left-pad');\nimport x from 'lodash';\n");
     TEST_ASSERT_FALSE(built(s_main, s_output, 0));
     CLI_TEST_ASSERT_CONTAINS("requires left-pad, lodash", said_err());
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_sea_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_sea_owner));
 }
 
 void test_a_script_that_cannot_be_read_or_is_too_large_is_refused(void)
 {
-    char gone[CLI_PATH_MAX_LEN];
+    char gone[PATH_MAX_LEN];
     joined("gone.js", gone);
     TEST_ASSERT_FALSE(built(gone, s_output, 0));
     CLI_TEST_ASSERT_CONTAINS("Cannot read ", said_err());
@@ -381,7 +381,7 @@ void test_an_older_node_makes_a_blob_and_copies_itself_with_it(void)
     const char *const config = config_read();
     CLI_TEST_ASSERT_CONTAINS("/out/app.blob\"", config);
     TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = config, .cap = CLI_POOL_BYTES, .other = "mainFormat", .other_cap = CLI_POOL_BYTES}));
+        &(CatenaFinitaCfg){.src = config, .cap = POOL_BYTES, .other = "mainFormat", .other_cap = POOL_BYTES}));
     TEST_ASSERT_TRUE(built(s_main, s_output, 1));
     CLI_TEST_ASSERT_CONTAINS("\"mainFormat\": \"module\"", config_read());
 }
@@ -444,8 +444,8 @@ void test_a_blob_or_node_that_cannot_be_read_or_a_copy_that_fails_makes_none(voi
     s_printed[0] = '\0';
     TEST_ASSERT_FALSE(built(s_main, s_output, 0));
     TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_printed, .cap = CLI_POOL_BYTES, .other = "fuse", .other_cap = CLI_POOL_BYTES}));
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_sea_owner));
+        &(CatenaFinitaCfg){.src = s_printed, .cap = POOL_BYTES, .other = "fuse", .other_cap = POOL_BYTES}));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_sea_owner));
 }
 
 void test_an_output_with_no_extension_takes_the_systems(void)
@@ -453,7 +453,7 @@ void test_an_output_with_no_extension_takes_the_systems(void)
     s_extension = "exe";
     TEST_ASSERT_TRUE(built(s_main, s_output, 0));
     CLI_TEST_ASSERT_CONTAINS("app.exe", s_made);
-    char named[CLI_PATH_MAX_LEN];
+    char named[PATH_MAX_LEN];
     joined("out/app.bin", named);
     TEST_ASSERT_TRUE(built(s_main, named, 0));
     TEST_ASSERT_EQUAL_STRING(named, s_made);
@@ -476,7 +476,7 @@ void test_an_output_with_no_extension_takes_the_systems(void)
 void test_an_output_whose_folder_cannot_be_made_is_refused(void)
 {
     cli_unity_file(s_dir, "file", "x");
-    char under[CLI_PATH_MAX_LEN];
+    char under[PATH_MAX_LEN];
     joined("file/app", under);
     TEST_ASSERT_FALSE(built(s_main, under, 0));
     CLI_TEST_ASSERT_CONTAINS("Cannot create the folder ", said_err());
@@ -493,12 +493,12 @@ void test_a_configuration_that_cannot_be_written_is_refused(void)
 void test_paths_too_long_for_the_configuration_are_refused(void)
 {
     // a script and an output of quotes, each escaped to twice its length
-    static char s_quoted[CLI_PATH_MAX_LEN];
-    for (unsigned int at = 0u; at < (CLI_PATH_MAX_LEN - 16u); at += 1u)
+    static char s_quoted[PATH_MAX_LEN];
+    for (unsigned int at = 0u; at < (PATH_MAX_LEN - 16u); at += 1u)
     {
         s_quoted[at] = '"';
     }
-    s_quoted[CLI_PATH_MAX_LEN - 16u] = '\0';
+    s_quoted[PATH_MAX_LEN - 16u] = '\0';
     s_fake_main = s_quoted;
     s_fake_text = "console.log(1);\n";
     TEST_ASSERT_FALSE(built(s_quoted, s_quoted, 0));

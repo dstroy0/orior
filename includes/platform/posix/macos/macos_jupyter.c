@@ -7,17 +7,17 @@
 
 #if defined(__APPLE__)
 
-unsigned int cli_jupyter_reader_folders(const CliJupyterSystemCtx *args)
+unsigned int jupyter_reader_folders(const JupyterSystemCtx *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char under[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char under[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME", .value_out = home,
                     .capacity = sizeof(home)))
     {
         return args->count;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = home, .relative = "Library", .joined = under);
-    return EMBED_CALL(cli_jupyter_system.folder_append, CliJupyterSystemCtx, .folders = args->folders,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = "Library", .joined = under);
+    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders,
                       .count = args->count, .folder = under, .name = "Jupyter");
 }
 #endif

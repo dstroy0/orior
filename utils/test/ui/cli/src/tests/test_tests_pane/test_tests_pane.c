@@ -11,7 +11,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_atomic.h"
 #include "embed_types.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/command_line/command_line.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
@@ -68,13 +68,13 @@ static void stop_given(void)
 {
 }
 
-static void notice_given(const CliNoticesCfg *args)
+static void notice_given(const NoticesCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_notice, .src = args->text, .cap = sizeof(s_notice)});
     s_notice_failed = args->failed;
 }
 
-static const char *entry_given(const CliStateEntryCfg *args)
+static const char *entry_given(const StateEntryCfg *args)
 {
     if (s_saved == NULL)
     {
@@ -144,15 +144,15 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 // whether the home folder is not there
 static int s_homeless;
 
-static int home_given(const CliFolderCtx *args)
+static int home_given(const FolderCtx *args)
 {
-    return !s_homeless && cli_home_folder(args);
+    return !s_homeless && machine_home_folder(args);
 }
 
-static const CliFolderNs s_test_home = {.temp_folder = cli_temp_folder,
+static const FolderNs s_test_home = {.temp_folder = platform_temp_folder,
                                         .home_folder = home_given,
-                                        .home_plugins = cli_home_plugins,
-                                        .home_languages = cli_home_languages};
+                                        .home_plugins = machine_home_plugins,
+                                        .home_languages = machine_home_languages};
 static const CliTestingRootNs s_test_find = {.tests_python_find = cli_tests_python_find, .tests_find = find_given};
 static const CliTestRunsRootNs s_test_runs = {.start = start_given};
 
@@ -161,17 +161,17 @@ static const CliTestRunsRootNs s_test_runs = {.start = start_given};
 #define cli_testing_root s_test_find
 #define cli_test_runs_root s_test_runs
 #define cli_test_runs_stop stop_given
-#define cli_notice_post notice_given
-#define cli_state_entry_value entry_given
-#define cli_folder_internal s_test_home
+#define notice_post notice_given
+#define state_entry_value entry_given
+#define folder_internal s_test_home
 #include "ui/cli/src/tests/tests_pane.c"
 #undef g_platform_guard
 #undef cli_testing_root
 #undef cli_test_runs_root
 #undef cli_test_runs_stop
-#undef cli_notice_post
-#undef cli_state_entry_value
-#undef cli_folder_internal
+#undef notice_post
+#undef state_entry_value
+#undef folder_internal
 
 static CliTestRules s_rules;
 
@@ -224,7 +224,7 @@ void tearDown(void)
 
 void test_a_runs_spread_over_the_cores_is_set_and_saved(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("testing_home", home);
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home));
@@ -239,7 +239,7 @@ void test_a_runs_spread_over_the_cores_is_set_and_saved(void)
 // the report `json` passed by a run's thread, then taken by the window's: whether the window took any
 static int reported(const char *json)
 {
-    cli_tests_pane_event(&(CliEachJsonSizeCfg){.context = NULL, .json = json, .size = CLI_UNITY_LENGTH(json)});
+    cli_tests_pane_event(&(EachJsonSizeCfg){.context = NULL, .json = json, .size = CLI_UNITY_LENGTH(json)});
     return cli_tests_pane_changed(&(CliTestsPaneCfg){.root = NULL});
 }
 
@@ -538,7 +538,7 @@ static void pusher(void *context)
     static const char s_other[] = "{\"type\":\"other\"}";
     for (unsigned int at = 0u; at < TESTS_PUSHED; at += 1u)
     {
-        cli_tests_pane_event(&(CliEachJsonSizeCfg){.context = NULL, .json = s_other, .size = sizeof(s_other) - 1u});
+        cli_tests_pane_event(&(EachJsonSizeCfg){.context = NULL, .json = s_other, .size = sizeof(s_other) - 1u});
     }
     s_pushed_all = 1;
 }
@@ -597,9 +597,9 @@ void test_files_and_tests_past_the_panes_room_are_left_out(void)
 void test_a_label_or_a_text_past_its_room_is_left_out(void)
 {
     // a class whose name with the test's passes a label's room
-    static char s_class[CLI_PATH_MAX_LEN + 1u];
-    memor.set(&(MemoriaCfg){.dst = s_class, .val = 'K', .bytes = CLI_PATH_MAX_LEN});
-    s_class[CLI_PATH_MAX_LEN] = '\0';
+    static char s_class[PATH_MAX_LEN + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_class, .val = 'K', .bytes = PATH_MAX_LEN});
+    s_class[PATH_MAX_LEN] = '\0';
     // A name that takes the texts' room but 2000 bytes, and a name of 1023 that fits after it with its label: 966 bytes
     // remain. Then a file whose path does not fit, though the read cuts it at a path's room. Then a name of 964 that
     // fits with no room for its label, and a name that does not fit
@@ -646,7 +646,7 @@ void test_the_times_a_run_writes_are_read_in_milliseconds(void)
     (void)reported("{\"type\":\"result\",\"outcome\":{\"id\":\"q\",\"outcome\":\"failed\",\"message\":\"\\nlater\"}}");
     TEST_ASSERT_EQUAL_UINT(2u, rows());
     // the pane reads an empty report as none
-    cli_tests_pane_event(&(CliEachJsonSizeCfg){.context = NULL, .json = "", .size = 0ULL});
+    cli_tests_pane_event(&(EachJsonSizeCfg){.context = NULL, .json = "", .size = 0ULL});
     TEST_ASSERT_TRUE(cli_tests_pane_changed(&(CliTestsPaneCfg){.root = NULL}));
     run_ended();
 }

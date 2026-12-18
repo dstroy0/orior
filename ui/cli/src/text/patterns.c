@@ -6,17 +6,17 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // the patterns of each part, 1 in `s_created` where the call set them, each read and set in a job of the patterns ring
 static CliPatterns s_set[CLI_PARTS];
 static int s_created[CLI_PARTS];
-static CliJobRing s_patterns_jobs = CLI_JOB_RING_INIT(s_patterns_jobs);
+static JobRing s_patterns_jobs = JOB_RING_INIT(s_patterns_jobs);
 
 // `run` with `context` run as one job of the patterns ring
 static void patterns_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_patterns_jobs, run, context);
+    job_ring_run(&s_patterns_jobs, run, context);
 }
 
 typedef struct
@@ -39,7 +39,7 @@ typedef struct
     const char *path_text;
     unsigned int *characters;
     const char *magic;
-    CliWords *words;
+    Words *words;
     const CliPatterns *one;
     const CliPattern *list;
     const CliPatterns *other;
@@ -50,7 +50,7 @@ typedef struct
 EMBED_INLINE unsigned int cli_fold(const PatternsCtx *args)
 {
     unsigned int character = args->character;
-    return g_cli_system_facts.case_folded ? EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = character)
+    return g_system_facts.case_folded ? EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = character)
                                           : character;
 }
 
@@ -150,20 +150,20 @@ EMBED_INLINE void cli_pattern_read(const PatternsCtx *args)
     const char *from = args->from;
     const char *to = args->to;
     // the line's white space at either end left off
-    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
-    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
     from += (((to - from) >= 2) && (from[0] == '.') && (from[1] == '/')) ? 2 : 0;
     const int folders = (to > from) && (to[-1] == '/');
-    to = from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = from,
+    to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
                            .at = (unsigned long long)(to - from), .set = "/");
     if (from == to)
     {
         return;
     }
     int slashed = 0;
-    slashed = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = from, .at = 0ULL,
+    slashed = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
                          .size = (unsigned long long)(to - from), .set = "/") < (unsigned long long)(to - from);
-    from += slashed ? EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = from, .at = 0ULL,
+    from += slashed ? EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
                                  .size = (unsigned long long)(to - from), .set = "/")
                     : 0ULL;
     unsigned int *const count = args->include ? &args->patterns_out->includes : &args->patterns_out->hides;
@@ -204,8 +204,8 @@ EMBED_INLINE void cli_line_read(const PatternsCtx *args)
     const char *from = args->line;
     const char *to = args->line + args->size;
     // the line's white space at either end left off
-    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
-    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
     if ((from == to) || (from[0] == '#'))
     {
         return;
@@ -223,7 +223,7 @@ void cli_patterns_read(const CliPatternsLinesCfg *args)
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         EMBED_CALL(cli_line_read, PatternsCtx, .patterns_out = args->patterns_out, .line = args->lines[at],
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->lines[at], .cap = CLI_POOL_BYTES}));
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->lines[at], .cap = POOL_BYTES}));
     }
 }
 
@@ -234,13 +234,13 @@ EMBED_INLINE void cli_set_line_read(const PatternsCtx *args)
     const char *from = args->line;
     const char *to = args->line + args->size;
     // the line's white space at either end left off
-    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
-    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = CLI_TEXT_WHITE});
+    from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
+    to -= cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(to - from), .other = TEXT_WHITE});
     if ((from == to) || (from[0] == '#'))
     {
         return;
     }
-    char flipped[CLI_PATH_MAX_LEN];
+    char flipped[PATH_MAX_LEN];
     VerbaLinea line = {flipped, sizeof(flipped), 0ULL};
     if (from[0] != '!')
     {
@@ -261,7 +261,7 @@ void cli_patterns_read_set(const CliPatternsLinesCfg *args)
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         EMBED_CALL(cli_set_line_read, PatternsCtx, .patterns_out = args->patterns_out, .line = args->lines[at],
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->lines[at], .cap = CLI_POOL_BYTES}));
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->lines[at], .cap = POOL_BYTES}));
     }
 }
 
@@ -274,7 +274,7 @@ void cli_patterns_read_set_text(const CliPatternsTextCfg *args)
     unsigned long long from = 0ULL;
     while (from <= args->size)
     {
-        const unsigned long long at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                  .text = args->text, .at = from, .size = args->size, .set = "\n");
         EMBED_CALL(cli_set_line_read, PatternsCtx, .patterns_out = args->patterns_out, .line = args->text + from,
                    .size = at - from);
@@ -292,15 +292,15 @@ int cli_patterns_include_only(const CliPatternsCfg *args)
     return args->patterns->includes != 0u;
 }
 
-// the path's characters, each folded as a pattern compares it, into `characters`, sized for CLI_PATH_MAX_LEN: their
+// the path's characters, each folded as a pattern compares it, into `characters`, sized for PATH_MAX_LEN: their
 // count
 EMBED_INLINE unsigned long long cli_path_characters(const PatternsCtx *args)
 {
     unsigned int *characters = args->characters;
     const unsigned long long length =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->path_text,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->path_text, .cap = CLI_POOL_BYTES}),
-                   .characters = characters, .capacity_u64 = CLI_PATH_MAX_LEN);
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->path_text, .cap = POOL_BYTES}),
+                   .characters = characters, .capacity_u64 = PATH_MAX_LEN);
     for (unsigned long long at = 0ULL; at < length; at += 1ULL)
     {
         characters[at] = EMBED_CALL(cli_fold, PatternsCtx, .character = characters[at]);
@@ -310,7 +310,7 @@ EMBED_INLINE unsigned long long cli_path_characters(const PatternsCtx *args)
 
 int cli_patterns_hides(const CliPatternsPathCfg *args)
 {
-    unsigned int characters[CLI_PATH_MAX_LEN];
+    unsigned int characters[PATH_MAX_LEN];
     const unsigned long long length =
         EMBED_CALL(cli_path_characters, PatternsCtx, .path_text = args->path, .characters = characters);
     for (unsigned int at = 0u; at < args->patterns->hides; at += 1u)
@@ -338,7 +338,7 @@ int cli_patterns_hides(const CliPatternsPathCfg *args)
 
 int cli_patterns_include_folder(const CliPatternsPathCfg *args)
 {
-    unsigned int characters[CLI_PATH_MAX_LEN];
+    unsigned int characters[PATH_MAX_LEN];
     const unsigned long long length =
         EMBED_CALL(cli_path_characters, PatternsCtx, .path_text = args->path, .characters = characters);
     for (unsigned int at = 0u; at < args->patterns->includes; at += 1u)
@@ -355,9 +355,9 @@ int cli_patterns_include_folder(const CliPatternsPathCfg *args)
 // one pattern as git's pathspecs: the path itself and everything in it, under `magic`
 EMBED_INLINE void cli_pattern_specs(const PatternsCtx *args)
 {
-    CliWords *words = args->words;
-    const char *const character_case = g_cli_system_facts.case_folded ? ",icase" : "";
-    char spec[CLI_PATH_MAX_LEN];
+    Words *words = args->words;
+    const char *const character_case = g_system_facts.case_folded ? ",icase" : "";
+    char spec[PATH_MAX_LEN];
     for (int inside = args->pattern->folders ? 1 : 0; inside < 2; inside += 1)
     {
         VerbaLinea line = {spec, sizeof(spec), 0ULL};
@@ -368,7 +368,7 @@ EMBED_INLINE void cli_pattern_specs(const PatternsCtx *args)
         mmgr_line_ch(&line, ')');
         for (unsigned int at = 0u; at < args->pattern->length; at += 1u)
         {
-            EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line,
+            EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
                        .character = args->patterns->characters[args->pattern->first + at]);
         }
         if (inside)
@@ -377,7 +377,7 @@ EMBED_INLINE void cli_pattern_specs(const PatternsCtx *args)
         }
         words->full = words->full || !mmgr_line_ok(&line);
         mmgr_line_finish(&line);
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = spec);
     }
 }
@@ -404,7 +404,7 @@ void cli_patterns_pathspecs(const CliPatternsCfg *args)
 {
     if (args->patterns->includes == 0u)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = ".");
     }
     cli_patterns.include_specs(args);
@@ -432,7 +432,7 @@ EMBED_INLINE int cli_same_list(const PatternsCtx *args)
 static int cli_patterns_set_run(const CliPatternsLinesCountCfg *args)
 {
     // the patterns read, in a cell of the temporary tier of the set. A set that the cells cannot meet changes nothing
-    CliPatterns *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_cli_text_owner);
+    CliPatterns *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_text_owner);
     if (read == NULL)
     {
         return 0;
@@ -447,7 +447,7 @@ static int cli_patterns_set_run(const CliPatternsLinesCountCfg *args)
                                 .other_list = read->include, .count = read->includes);
     memor.cpy(&(MemoriaCfg){.dst = set_at, .src = read, .bytes = sizeof(*read)});
     s_created[args->part] = 1;
-    g_platform_guard->buf_release(read, g_cli_text_owner);
+    g_platform_guard->buf_release(read, g_text_owner);
     return !same;
 }
 

@@ -73,7 +73,7 @@ static void lists_released_given(const CliDebugSessionErrMsgCtx *args)
 // whether a thread starts; a thread that starts is kept, and the case runs it
 static int s_thread_starts;
 
-static int thread_start_given(const CliThreadCtx *args)
+static int thread_start_given(const ThreadCtx *args)
 {
     (void)args;
     said("thread", "", 0ULL);
@@ -102,13 +102,13 @@ static const CliDebugErrMsgIdNs s_test_id = {.take = take_given};
 static const CliDebugSessionCommandNs s_test_command = {.request = request_given, .answer_free = answer_free_given};
 static const CliDebugSessionErrMsgNs s_test_session = {.let_go = let_go_given,
                                                        .lists_released = lists_released_given};
-static const CliThreadNs s_test_thread = {.thread_start = thread_start_given};
+static const ThreadNs s_test_thread = {.thread_start = thread_start_given};
 
 #define cli_debug_run run_given
 #define cli_debug_err_msg_id_internal s_test_id
 #define cli_debug_session_command_internal s_test_command
 #define cli_debug_session_err_msg_internal s_test_session
-#define cli_thread_internal s_test_thread
+#define thread_internal s_test_thread
 #define platform_pool_pass_entered pass_entered_given
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/debug/debug_events.c"
@@ -116,7 +116,7 @@ static const CliThreadNs s_test_thread = {.thread_start = thread_start_given};
 #undef cli_debug_err_msg_id_internal
 #undef cli_debug_session_command_internal
 #undef cli_debug_session_err_msg_internal
-#undef cli_thread_internal
+#undef thread_internal
 #undef platform_pool_pass_entered
 #undef g_platform_guard
 
@@ -127,7 +127,7 @@ static char s_emitted[8192];
 static const CarcerMovableEntry *s_positioned;
 
 // an event the session passed on, after a `|`: its session's number, its name and its body
-static void emitted(const CliDebugEventCfg *args)
+static void emitted(const DebugEventCfg *args)
 {
     TEST_ASSERT_NULL(args->context);
     VerbaLinea line = {s_emitted, sizeof(s_emitted), CLI_UNITY_LENGTH(s_emitted)};
@@ -149,7 +149,7 @@ static void received(const char *event, const char *body)
 // the breakpoints that the reader placed, by their numbers
 static void placed(const long long *numbers, unsigned int count)
 {
-    s_positioned = g_platform_guard->movable_buf_alloc(8u * 4u, g_cli_debug_owner);
+    s_positioned = g_platform_guard->movable_buf_alloc(8u * 4u, g_debug_owner);
     TEST_ASSERT_NOT_NULL(s_positioned);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -165,7 +165,7 @@ void setUp(void)
     cli_unity_begun();
     memor.set(&(MemoriaCfg){.dst = &s_session, .val = 0, .bytes = sizeof(s_session)});
     s_session.info.id = 4u;
-    s_session.sink = (CliDebugSink){emitted, NULL};
+    s_session.sink = (DebugSink){emitted, NULL};
     s_session.reserved = 1;
     s_said[0] = '\0';
     s_emitted[0] = '\0';
@@ -183,7 +183,7 @@ void tearDown(void)
 {
     if (s_positioned != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_positioned, g_cli_debug_owner);
+        (void)g_platform_guard->movable_buf_release(s_positioned, g_debug_owner);
     }
 }
 
@@ -309,7 +309,7 @@ void test_a_stop_at_a_breakpoint_the_reader_did_not_place_is_a_data_breakpoint_s
     EMBED_ATOMIC_STORE(&s_session.watching, 1u);
     received("stopped", "{\"reason\":\"breakpoint\",\"threadId\":1,\"hitBreakpointIds\":[\"x\",3]}");
     CLI_TEST_ASSERT_CONTAINS("\"reason\":\"data breakpoint\"", s_emitted);
-    CLI_TEST_ASSERT_CONTAINS(cli_message("debug-events.data-changed"), s_emitted);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("debug-events.data-changed"), s_emitted);
     CLI_TEST_ASSERT_CONTAINS("\"threadId\":1", s_emitted);
 }
 

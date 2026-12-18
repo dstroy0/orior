@@ -21,7 +21,7 @@
 // the max bytes of the connections' list, and the sentence of the pane with no connection. Also the open mark, and the
 // buttons of the ask before a guarded statement
 #define PANE_LIST (1ULL << 18u)
-#define PANE_NONE_CHOSEN cli_message("db-pane.no-connection")
+#define PANE_NONE_CHOSEN command_line_message("db-pane.no-connection")
 #define PANE_OPEN_MARK " \xE2\x97\x8F"
 
 static const char *const s_run_choices[2] = {"db-pane.run", "db-pane.cancel"};
@@ -31,11 +31,11 @@ static const char *const s_run_choices[2] = {"db-pane.run", "db-pane.cancel"};
 CliDbPaneState g_cli_db_pane_state;
 
 // The jobs of the pane, on a claim and job ring of their own
-static CliJobRing s_db_pane_jobs = CLI_JOB_RING_INIT(s_db_pane_jobs);
+static JobRing s_db_pane_jobs = JOB_RING_INIT(s_db_pane_jobs);
 
 void cli_db_pane_jobs_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_db_pane_jobs, run, context);
+    job_ring_run(&s_db_pane_jobs, run, context);
 }
 
 // the places of the ring of the ended runs as a shift
@@ -49,7 +49,7 @@ static EmbedTicketRing s_ends = {.mask = (1u << PANE_ENDS_SHIFT) - 1u, .slots = 
 static EmbedTurnstiles s_end_turnstiles;
 static embed_atomic_u32 s_end_ticket;
 static embed_u32 s_end_taken;
-static CliWake s_end_wake = CLI_WAKE_INIT;
+static Wake s_end_wake = WAKE_INIT;
 
 // The run `run` pushed on the ring of the ended runs under the next ticket. The run waits while the place of the ticket
 // holds the ticket of one lap before. Then the view's thread wakes
@@ -58,12 +58,12 @@ static void pane_end_pushed(CliDbPaneRunning *run)
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_end_ticket, 1u);
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_end_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_end_wake);
         if (ticket_order_room(&s_ends, ticket))
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_end_wake, .seen = seen);
     }
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the address of the run as the place that the passes enter at
@@ -97,14 +97,14 @@ static int pane_end_taken(void)
                      &found);
     s_end_taken += 1u;
     // the run that waits for the room of its place
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_end_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_end_wake);
     return 1;
 }
 
 typedef struct
 {
     const char *name;
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     CliDbOpen *open;
     unsigned int at;
@@ -164,7 +164,7 @@ static void cli_db_pane_labels_positioned_run(const CliDbPaneCtx *args)
                                                                      .offset = CLI_DB_PANE_CONNECTION_AT(at),
                                                                      .dst = &connection,
                                                                      .bytes = sizeof(CliDbConnection)});
-        bytes += cellul.len(&(CatenaFinitaCfg){.src = connection.name, .cap = CLI_NAME_MAX_LEN}) +
+        bytes += cellul.len(&(CatenaFinitaCfg){.src = connection.name, .cap = NAME_MAX_LEN}) +
                  cellul.len(&(CatenaFinitaCfg){.src = connection.type, .cap = 16ULL}) + sizeof(PANE_OPEN_MARK) + 4ULL;
     }
     // the labels laid out in the temporary tier, each's place first and the texts after, then written into their
@@ -172,11 +172,11 @@ static void cli_db_pane_labels_positioned_run(const CliDbPaneCtx *args)
     const unsigned long long starts = (unsigned long long)pane->connections * sizeof(unsigned long long);
     if (pane->labels != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(pane->labels, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(pane->labels, g_db_pane_owner);
         pane->labels = NULL;
     }
     unsigned char *const positioned =
-        (pane->connections != 0u) ? g_platform_guard->temporary_buf_alloc(starts + bytes, g_cli_db_pane_owner) : NULL;
+        (pane->connections != 0u) ? g_platform_guard->temporary_buf_alloc(starts + bytes, g_db_pane_owner) : NULL;
     if (positioned == NULL)
     {
         return;
@@ -201,13 +201,13 @@ static void cli_db_pane_labels_positioned_run(const CliDbPaneCtx *args)
         (void)mmgr_line_put(&line, (open != NULL) ? ")" PANE_OPEN_MARK : ")");
         mmgr_line_ch(&line, '\0');
     }
-    pane->labels = g_platform_guard->movable_buf_alloc(starts + line.at, g_cli_db_pane_owner);
+    pane->labels = g_platform_guard->movable_buf_alloc(starts + line.at, g_db_pane_owner);
     if (pane->labels != NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = pane->labels, .offset = 0ULL, .src = positioned, .bytes = starts + line.at});
     }
-    g_platform_guard->buf_release(positioned, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(positioned, g_db_pane_owner);
 }
 
 // One cli_db_pane_labels_positioned as a job: what the caller asks
@@ -273,7 +273,7 @@ unsigned long long cli_db_pane_label_read(const CliDbPaneCtx *args)
 static void cli_db_pane_note_set_run(const CliDbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
-    char words[CLI_ERR_MSG_MAX_LEN];
+    char words[ERR_MSG_MAX_LEN];
     VerbaLinea line = {words, sizeof(words), 0ULL};
     const char *text = args->text;
     if (text == NULL)
@@ -299,7 +299,7 @@ static void cli_db_pane_note_set_run(const CliDbPaneCtx *args)
                                     .offset = CLI_DB_PANE_CONNECTION_AT(pane->chosen),
                                     .dst = &connection,
                                     .bytes = sizeof(CliDbConnection)});
-            cli_message_put(&(CliMessageCfg){.id = "db-pane.not-connected",
+            command_line_message_put(&(MessageCfg){.id = "db-pane.not-connected",
                                              .out = &line,
                                              .names = (const char *const[]){"name"},
                                              .values = (const char *const[]){connection.name},
@@ -356,7 +356,7 @@ EMBED_INLINE CliDbOpen *open_named(const DbPaneCtx *args)
                                                                      .dst = &connection,
                                                                      .bytes = sizeof(CliDbConnection)});
         if ((open != NULL) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = connection.name, .other = args->name, .cap = CLI_NAME_MAX_LEN}))
+            cellul.eq(&(CatenaFinitaCfg){.src = connection.name, .other = args->name, .cap = NAME_MAX_LEN}))
         {
             return open;
         }
@@ -369,23 +369,23 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     pane->root = args->root;
     char *const listed =
-        (args->root != NULL) ? g_platform_guard->temporary_buf_alloc(PANE_LIST, g_cli_db_pane_owner) : NULL;
+        (args->root != NULL) ? g_platform_guard->temporary_buf_alloc(PANE_LIST, g_db_pane_owner) : NULL;
     VerbaLinea out = {listed, (listed != NULL) ? PANE_LIST : 0ULL, 0ULL};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int list_read = (listed != NULL) &&
                           EMBED_CALL(cli_db_out_root.list, CliDbOutRootCfg, .root = args->root, .opens = NULL,
                                      .count = 0u, .out = &out, .err_msg = &err_msg) &&
                           mmgr_line_ok(&out);
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int root = list_read
-                                  ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                                  ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                .json = &json, .text = listed, .size = out.at, .nodes_more = 0u,
-                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_db_pane_owner)
-                                  : CLI_JSON_NONE;
-    const unsigned int count = (root != CLI_JSON_NONE) ? json.node[root].count : 0u;
+                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
+                                  : JSON_NONE;
+    const unsigned int count = (root != JSON_NONE) ? json.node[root].count : 0u;
     // the connections, the open one of each, the transactions and the kept trees, laid out in a cell of the read sized
     // to the list. The code then writes them once into the connections cell
     const unsigned long long connection_bytes = (unsigned long long)count * sizeof(CliDbConnection);
@@ -394,7 +394,7 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
     const unsigned long long retained_bytes = (unsigned long long)count * sizeof(CliDbPaneTree);
     const unsigned long long bytes = connection_bytes + open_bytes + transaction_bytes + retained_bytes;
     unsigned char *const cell =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(bytes, g_cli_db_pane_owner) : NULL;
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(bytes, g_db_pane_owner) : NULL;
     CliDbConnection *const connection = (CliDbConnection *)(void *)cell;
     CliDbOpen **const open = (cell != NULL) ? (CliDbOpen **)(void *)(cell + connection_bytes) : NULL;
     char (*const transaction)[CLI_DB_PANE_TRANSACTION] =
@@ -408,11 +408,11 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
     unsigned int read_count = 0u;
     for (unsigned int at = 0u; (cell != NULL) && (at < count); at += 1u)
     {
-        const unsigned int item = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                              .json_read = &json, .array = root, .index = at);
         if (!EMBED_CALL(cli_db_connection_err_msg.connection_get, CliDbConnectionErrMsgCfg,
                         .connection_out = &connection[read_count], .err_msg = &err_msg, .json = &json,
-                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                            .object = item, .name = "connection")))
         {
             continue;
@@ -428,8 +428,8 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
         }
         read_count += 1u;
     }
-    g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
-    g_platform_guard->buf_release(listed, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(json.node, g_db_pane_owner);
+    g_platform_guard->buf_release(listed, g_db_pane_owner);
     // the code closes an open connection that the tree no longer lists. A kept tree moves to its connection's new
     // place, and the code releases one of a connection that the tree no longer lists
     CliDbConnection before;
@@ -456,7 +456,7 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
             listed_still = listed_still || (open[each] == open_before);
             if ((retained != NULL) && !moved &&
                 cellul.eq(
-                    &(CatenaFinitaCfg){.src = connection[each].name, .other = before.name, .cap = CLI_NAME_MAX_LEN}))
+                    &(CatenaFinitaCfg){.src = connection[each].name, .other = before.name, .cap = NAME_MAX_LEN}))
             {
                 retained[each] = retained_before;
                 moved = 1;
@@ -469,25 +469,25 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
         }
         if (!moved && (retained_before.node != NULL))
         {
-            (void)g_platform_guard->movable_buf_release(retained_before.node, g_cli_db_pane_owner);
-            (void)g_platform_guard->movable_buf_release(retained_before.text, g_cli_db_pane_owner);
+            (void)g_platform_guard->movable_buf_release(retained_before.node, g_db_pane_owner);
+            (void)g_platform_guard->movable_buf_release(retained_before.text, g_db_pane_owner);
         }
         if (!moved && (retained_before.displayed != NULL))
         {
-            (void)g_platform_guard->movable_buf_release(retained_before.displayed, g_cli_db_pane_owner);
+            (void)g_platform_guard->movable_buf_release(retained_before.displayed, g_db_pane_owner);
         }
     }
     if (pane->connections_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(pane->connections_cell, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(pane->connections_cell, g_db_pane_owner);
     }
-    pane->connections_cell = (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_db_pane_owner) : NULL;
+    pane->connections_cell = (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_db_pane_owner) : NULL;
     if (pane->connections_cell != NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = pane->connections_cell, .offset = 0ULL, .src = cell, .bytes = bytes});
     }
-    g_platform_guard->buf_release(cell, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(cell, g_db_pane_owner);
     pane->open_at = connection_bytes;
     pane->transaction_at = connection_bytes + open_bytes;
     pane->retained_at = connection_bytes + open_bytes + transaction_bytes;
@@ -502,7 +502,7 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
                                                                      .dst = &before,
                                                                      .bytes = sizeof(CliDbConnection)});
         pane->chosen =
-            cellul.eq(&(CatenaFinitaCfg){.src = before.name, .other = pane->chosen_name, .cap = CLI_NAME_MAX_LEN})
+            cellul.eq(&(CatenaFinitaCfg){.src = before.name, .other = pane->chosen_name, .cap = NAME_MAX_LEN})
                 ? at
                 : pane->chosen;
     }
@@ -736,7 +736,7 @@ static void pane_closed(void)
     CliDbPaneRunning *const run = &g_cli_db_pane_state.run;
     if (run->located && (run->open != NULL))
     {
-        char why[CLI_NAME_MAX_LEN];
+        char why[NAME_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .err_msg = &err_msg, .open = run->open);
     }
@@ -795,8 +795,8 @@ static int cli_db_pane_run_run(const CliDbPaneCfg *args)
         s_close_hooked = platform_at_close(pane_closed);
     }
     // where the jobs' ring cannot start a thread, this call runs the job itself, as threads.c asks
-    run->thread = (CliThread){pane_run_work, run, PLATFORM_PRIORITY_WORK, {0}, 0u};
-    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &run->thread))
+    run->thread = (Thread){pane_run_work, run, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &run->thread))
     {
         pane_run_work(run);
     }
@@ -854,7 +854,7 @@ void cli_db_pane_waited(const CliDbPaneCfg *args)
     (void)args;
     if (EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .root = NULL))
     {
-        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &g_cli_db_pane_state.run.thread);
+        EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &g_cli_db_pane_state.run.thread);
     }
 }
 
@@ -880,24 +880,24 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     CliDbPaneRunning *const run = &pane->run;
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+    const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = args->text, .size = args->size, .nodes_more = 0u,
-                                         .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_db_pane_owner);
-    const unsigned int confirm = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+                                         .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner);
+    const unsigned int confirm = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = root, .name = "confirm");
     const char *const reason =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                       .object = confirm, .name = "why"),
                    .length_pointer = NULL);
     const char *const count =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                       .object = confirm, .name = "count"),
                    .length_pointer = NULL);
     CliDbConnection connection;
@@ -906,17 +906,17 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
                                                                  .dst = &connection,
                                                                  .bytes = sizeof(CliDbConnection)});
     const char *const name = connection.name;
-    char sentence[CLI_ERR_MSG_MAX_LEN];
+    char sentence[ERR_MSG_MAX_LEN];
     VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
     if ((reason != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "every row", .cap = 16ULL}))
     {
         // the first word of the statement, as the server reads it, in capitals
         const unsigned long long start =
-            cellul.span(&(CatenaFinitaCfg){.src = run->statement, .cap = run->size, .other = CLI_TEXT_WHITE});
+            cellul.span(&(CatenaFinitaCfg){.src = run->statement, .cap = run->size, .other = TEXT_WHITE});
         const unsigned long long end =
             start + cellul.span_not(&(CatenaFinitaCfg){
-                        .src = run->statement + start, .cap = run->size - start, .other = CLI_TEXT_WHITE});
-        char word[CLI_NAME_MAX_LEN];
+                        .src = run->statement + start, .cap = run->size - start, .other = TEXT_WHITE});
+        char word[NAME_MAX_LEN];
         VerbaLinea word_line = {word, sizeof(word), 0ULL};
         for (unsigned long long at = start; at < end; at += 1ULL)
         {
@@ -928,8 +928,8 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
                                          : character);
         }
         (void)mmgr_line_finish(&word_line);
-        cli_message_put(
-            &(CliMessageCfg){.id = (count != NULL) ? "db-pane.confirm-every-row" : "db-pane.confirm-every-row-unknown",
+        command_line_message_put(
+            &(MessageCfg){.id = (count != NULL) ? "db-pane.confirm-every-row" : "db-pane.confirm-every-row-unknown",
                              .out = &line,
                              .names = (const char *const[]){"statement", "connection", "count"},
                              .values = (const char *const[]){word, name, (count != NULL) ? count : ""},
@@ -937,14 +937,14 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
     }
     else
     {
-        cli_message_put(&(CliMessageCfg){.id = "db-pane.confirm-protected-write",
+        command_line_message_put(&(MessageCfg){.id = "db-pane.confirm-protected-write",
                                          .out = &line,
                                          .names = (const char *const[]){"connection"},
                                          .values = (const char *const[]){name},
                                          .count = 1u});
     }
     (void)mmgr_line_finish(&line);
-    g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(json.node, g_db_pane_owner);
     // the statement that the ask confirms stays until the reader answers it, copied into a buffer of its own outside
     // the pool
     static char s_confirming[CLI_DB_PANE_STATEMENT];
@@ -953,7 +953,7 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
     pane->confirming_size = run->size;
     run->statement = NULL;
     // the ask copies the labels of its buttons. The texts of the catalog thus serve for this call alone
-    const char *const choices[2] = {cli_message(s_run_choices[0]), cli_message(s_run_choices[1])};
+    const char *const choices[2] = {command_line_message(s_run_choices[0]), command_line_message(s_run_choices[1])};
     pane->asking = EMBED_CALL(cli_prompt.open, CliPromptCfg, .mode = CLI_PROMPT_CONFIRM, .sentence = sentence,
                               .statement = pane->confirming, .statement_size = pane->confirming_size,
                               .choices = choices, .count = 2u, .then = pane_confirmed, .context = pane);
@@ -969,7 +969,7 @@ static int cli_db_pane_step_run(const CliDbPaneCfg *args)
         return 0;
     }
     // the run pushed itself as its last act, and its ticket ends at once after
-    EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &run->thread);
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &run->thread);
     run->located = 0;
     CliDbConnection connection;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = g_cli_db_pane_state.connections_cell,

@@ -310,7 +310,7 @@ void svg_layer_over(const SvgPaint *paint, const embed_u32 *pixels, embed_u32 *u
         {
             paint->row[x] = svg_pixel_scaled(pixels[start + x], share);
         }
-        EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg, .target = under + start,
+        EMBED_CALL(compositor_over, CompositorOverCfg, .target = under + start,
                    .source = (share == 255u) ? (pixels + start) : paint->row, .count = width);
     }
 }

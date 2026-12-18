@@ -11,7 +11,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/reddo/reddo2d/answer.h"
 #include "../builds/builds.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "../../../../includes/servers/servers_internal.h"
@@ -26,12 +26,12 @@ typedef struct
 } SheetsBake;
 
 // A page of the bake copied into a movable cell of its own, with its size
-static void bake_page_put(void *context, unsigned int page, const GuiRaster *raster)
+static void bake_page_put(void *context, unsigned int page, const Raster *raster)
 {
     SheetsBake *const bake = (SheetsBake *)context;
-    const size_t bytes = (size_t)raster->width * raster->height * sizeof(GuiColor);
+    const size_t bytes = (size_t)raster->width * raster->height * sizeof(Color);
     const CarcerMovableEntry *const cell =
-        (page < REDDO2D_PAGES) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_servers_owner) : NULL;
+        (page < REDDO2D_PAGES) ? g_platform_guard->movable_buf_alloc(bytes, g_servers_owner) : NULL;
     if (cell == NULL)
     {
         bake->lost = 1;
@@ -80,14 +80,14 @@ static int bake_kept(SheetsBake *bake)
     const size_t spans_bytes = (size_t)sheet->skeleton.count.animations * sizeof(CliSheetSpan);
     const size_t bones_bytes = (size_t)atlas->regions_count * bones_count * sizeof(Reddo2dBakeBone);
     unsigned char *const laid =
-        g_platform_guard->temporary_buf_alloc(frames_bytes + spans_bytes + bones_bytes + 8u, g_cli_servers_owner);
-    made->frames = (frames_bytes != 0u) ? g_platform_guard->movable_buf_alloc(frames_bytes, g_cli_servers_owner) : NULL;
-    made->spans = (spans_bytes != 0u) ? g_platform_guard->movable_buf_alloc(spans_bytes, g_cli_servers_owner) : NULL;
-    made->bones = (bones_bytes != 0u) ? g_platform_guard->movable_buf_alloc(bones_bytes, g_cli_servers_owner) : NULL;
+        g_platform_guard->temporary_buf_alloc(frames_bytes + spans_bytes + bones_bytes + 8u, g_servers_owner);
+    made->frames = (frames_bytes != 0u) ? g_platform_guard->movable_buf_alloc(frames_bytes, g_servers_owner) : NULL;
+    made->spans = (spans_bytes != 0u) ? g_platform_guard->movable_buf_alloc(spans_bytes, g_servers_owner) : NULL;
+    made->bones = (bones_bytes != 0u) ? g_platform_guard->movable_buf_alloc(bones_bytes, g_servers_owner) : NULL;
     if ((laid == NULL) || ((frames_bytes != 0u) && (made->frames == NULL)) ||
         ((spans_bytes != 0u) && (made->spans == NULL)) || ((bones_bytes != 0u) && (made->bones == NULL)))
     {
-        g_platform_guard->buf_release(laid, g_cli_servers_owner);
+        g_platform_guard->buf_release(laid, g_servers_owner);
         return 0;
     }
     CliSheetFrame *const frames = (CliSheetFrame *)(void *)laid;
@@ -124,7 +124,7 @@ static int bake_kept(SheetsBake *bake)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = made->bones, .offset = 0u, .src = bones, .bytes = bones_bytes});
     }
-    g_platform_guard->buf_release(laid, g_cli_servers_owner);
+    g_platform_guard->buf_release(laid, g_servers_owner);
     made->head.frames = atlas->regions_count;
     unsigned int setup_count = 0u;
     made->head.setup = EMBED_CALL(reddo2d_atlas.frames, Reddo2dAtlasCfg, .atlas_read = atlas,
@@ -179,10 +179,10 @@ static const char *bake_relative(const char *root, const char *path)
     {
         return path;
     }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = root, .cap = CLI_PATH_MAX_LEN);
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = root, .cap = PATH_MAX_LEN);
     const int inside =
         (length != 0u) &&
-        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = path, .cap = CLI_PATH_MAX_LEN, .other = root) &&
+        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .other = root) &&
         ((path[length] == '/') || (path[length] == '\\'));
     return inside ? path + length + 1u : path;
 }
@@ -201,12 +201,12 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
             ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text, .length = (unsigned int)args->size,
                          .folder = folder, .page_side = REDDO2D_BAKE_SIDE, .budget = CLI_SHEETS_BUDGET, .bones = 1u,
                          .setup = 1u, .page_put = bake_page_put, .context = bake, .sheet = &bake->sheet,
-                         .owner = g_cli_servers_owner, .line_out = &line, .step_out = &step)
+                         .owner = g_servers_owner, .line_out = &line, .step_out = &step)
             : answer;
     if (answer == REDDO2D_READ)
     {
         answer = (!bake->lost && bake_kept(bake)) ? REDDO2D_READ : REDDO2D_NO_CELL;
-        EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &bake->sheet, .owner = g_cli_servers_owner);
+        EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &bake->sheet, .owner = g_servers_owner);
     }
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = made->head.name, .src = bake->sheet.skeleton.name,
                .cap = REDDO2D_CHAIN_BYTES);
@@ -247,10 +247,10 @@ static int bake_same(const CliSheetMark *had, const unsigned char *digest, const
 
 void cli_servers_sheets_baked(const CliServersSheetsCfg *args)
 {
-    char key[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->path, .out = folder))
+    char key[PATH_MAX_LEN];
+    EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = args->path, .key_out = key);
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = folder))
     {
         folder[0] = '.';
         folder[1] = '\0';
@@ -263,7 +263,7 @@ void cli_servers_sheets_baked(const CliServersSheetsCfg *args)
         bake_diagnostics(args->out, &had);
         return;
     }
-    SheetsBake *const bake = g_platform_guard->temporary_buf_alloc(sizeof(SheetsBake), g_cli_servers_owner);
+    SheetsBake *const bake = g_platform_guard->temporary_buf_alloc(sizeof(SheetsBake), g_servers_owner);
     if (bake == NULL)
     {
         const CliSheetMark lost = {.answer = REDDO2D_NO_CELL};
@@ -275,5 +275,5 @@ void cli_servers_sheets_baked(const CliServersSheetsCfg *args)
     bake_made(args, bake, folder);
     bake_diagnostics(args->out, &bake->made.mark);
     (void)cli_servers_sheets_put(key, args->run, &bake->made);
-    g_platform_guard->buf_release(bake, g_cli_servers_owner);
+    g_platform_guard->buf_release(bake, g_servers_owner);
 }

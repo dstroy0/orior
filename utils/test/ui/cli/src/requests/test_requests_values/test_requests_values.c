@@ -21,7 +21,7 @@ static char s_body[1u << 16u];
 
 static char s_out[16u << 20u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_error[1024];
 
@@ -32,11 +32,11 @@ static int s_parsed_live;
 // the folder `name` of the run's, its api/v1 made, in s_root
 static void root_created(const char *name)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder(name, s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "api", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "api", .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "api/v1", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "api/v1", .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
 }
 
@@ -64,7 +64,7 @@ static const char *value_of(const char *name)
 // the values' cell given back and the values emptied
 static void values_released(void)
 {
-    g_platform_guard->buf_release(s_values.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(s_values.text, g_requests_owner);
     s_values.text = NULL;
     s_values.capacity = 0ULL;
     s_values.used = 0ULL;
@@ -85,15 +85,15 @@ static void private_created(VerbaLinea *out)
 // the file `name` under s_root read into s_body: its size
 static unsigned long long body_read(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_body, sizeof(s_body));
     return (size != QRY_MEMBER_UNREAD) ? size : 0ULL;
 }
 
 void setUp(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_begun();
     if (!s_home_set)
     {
@@ -108,8 +108,8 @@ void tearDown(void)
     if (s_parsed_live)
     {
         s_parsed_live = 0;
-        g_platform_guard->buf_release(s_parsed.requests, g_cli_requests_owner);
-        g_platform_guard->buf_release(s_parsed.text, g_cli_requests_owner);
+        g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
+        g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
         s_parsed.requests = NULL;
         s_parsed.requests_capacity = 0u;
         s_parsed.text = NULL;
@@ -152,8 +152,8 @@ void test_the_environments_and_their_values_are_read_in_cells_each_released(void
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_err_msg_root_internal.values, CliRequestsErrMsgRootCtx, .root = s_root,
                                 .path = "api/v1/calls.http", .env = "dev", .values = &s_values, .err_msg = &err_msg));
     values_released();
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_requests_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_requests_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_requests_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_requests_owner));
 }
 
 void test_a_certificate_is_checked_unless_the_environment_specifies_not_to(void)
@@ -179,12 +179,12 @@ void test_the_private_file_is_created_adjacent_the_file(void)
 void test_the_private_file_has_the_shared_files_environments(void)
 {
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    unsigned int read = CLI_JSON_NONE;
+    unsigned int read = JSON_NONE;
     private_created(&out);
     const unsigned long long size = body_read("api/" CLI_REQUESTS_PRIVATE);
-    const CliJson *const json = cli_unity_parsed(s_body, size, &read);
+    const Json *const json = cli_unity_parsed(s_body, size, &read);
     out.at = 0ULL;
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = read, .out = &out,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = read, .out = &out,
                .indent = 0u, .sorted = 0);
     CLI_TEST_ASSERT_TEXT("{\"local\":{},\"stage\":{}}", s_out, out.at);
 }

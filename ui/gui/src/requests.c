@@ -4,7 +4,7 @@
 // each drawn from the CLI's texts and numbers. Also its presses, passed to the CLI
 #include "requests.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/requests/requests.h"
 
 typedef struct
@@ -30,24 +30,24 @@ static unsigned int requests_rows(const GuiPaneCfg *args)
 
 // the rectangle of the head's choice `which`. Send and Copy as curl take half the first row each, and the environments
 // share the second
-EMBED_INLINE GuiRect requests_choice_rect(const RequestsPartCtx *args)
+EMBED_INLINE Rect requests_choice_rect(const RequestsPartCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const GuiRect rect = pane->rect;
+    const Rect rect = pane->rect;
     const int row_height = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE);
     if (args->which < CLI_REQUESTS_CHOICE_ENV)
     {
         const int half = rect.width / 2;
         return (args->which == CLI_REQUESTS_CHOICE_SEND)
-                   ? (GuiRect){rect.x, rect.y, half, row_height}
-                   : (GuiRect){rect.x + half, rect.y, rect.width - half, row_height};
+                   ? (Rect){rect.x, rect.y, half, row_height}
+                   : (Rect){rect.x + half, rect.y, rect.width - half, row_height};
     }
     const unsigned int choices = EMBED_CALL(cli_requests_pane.choices, CliRequestsPaneCfg, .at = 0u);
     // the environments are few, far inside an int
     const int envs = (int)(choices - CLI_REQUESTS_CHOICE_ENV);
     const int place = (int)(args->which - CLI_REQUESTS_CHOICE_ENV);
     const int part = (envs > 0) ? rect.width / envs : rect.width;
-    return (GuiRect){rect.x + (place * part), rect.y + row_height,
+    return (Rect){rect.x + (place * part), rect.y + row_height,
                      (place + 1 == envs) ? rect.width - (place * part) : part, row_height};
 }
 
@@ -75,7 +75,7 @@ static unsigned int requests_head_hit(const GuiPaneCfg *args)
     const unsigned int choices = EMBED_CALL(cli_requests_pane.choices, CliRequestsPaneCfg, .at = 0u);
     for (unsigned int at = 0u; at < choices; at += 1u)
     {
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                        .rect = EMBED_CALL(requests_choice_rect, RequestsPartCtx, .pane = args, .which = at),
                        .x = args->x, .y = args->y))
         {
@@ -113,9 +113,9 @@ static void requests_action(const GuiPaneCfg *args)
 }
 
 // the color of a row's `tone`
-EMBED_INLINE GuiColor requests_tone_color(const RequestsPartCtx *args)
+EMBED_INLINE Color requests_tone_color(const RequestsPartCtx *args)
 {
-    const GuiPalette *const palette = args->pane->palette;
+    const Palette *const palette = args->pane->palette;
     switch (args->tone)
     {
     case CLI_REQUESTS_TONE_GOOD:
@@ -150,20 +150,20 @@ static void requests_row_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const GuiPalette *const palette = args->palette;
-    const GuiRect rect = args->rect;
+    const Palette *const palette = args->palette;
+    const Rect rect = args->rect;
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     const int share = EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = args);
     int x = rect.x + pad;
-    unsigned int face = GUI_FACE_HEAD;
-    GuiColor color = EMBED_CALL(requests_tone_color, RequestsPartCtx, .pane = args, .tone = row.tone);
+    unsigned int face = FACE_HEAD;
+    Color color = EMBED_CALL(requests_tone_color, RequestsPartCtx, .pane = args, .tone = row.tone);
     switch (row.type)
     {
     case CLI_REQUESTS_ROW_GROUP: {
         const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_ARROW);
         EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = args->raster, .x = x,
                    .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = row.open,
-                   .color = GUI_FRAME_FADED(palette->text_2, share), .clip = args->clip);
+                   .color = FRAME_FADED(palette->text_2, share), .clip = args->clip);
         x += arrow + pad;
         color = palette->text_2;
         break;
@@ -172,17 +172,17 @@ static void requests_row_draw(const GuiPaneCfg *args)
     case CLI_REQUESTS_ROW_SENT:
         x = EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = args->raster, .palette = palette, .frame = args->frame,
                        .table = args->table, .rect = rect, .clip = args->clip, .depth = 1u);
-        face = GUI_FACE_CODE;
+        face = FACE_CODE;
         color = palette->text_2;
         break;
     case CLI_REQUESTS_ROW_BODY:
-        face = GUI_FACE_CODE;
+        face = FACE_CODE;
         break;
     case CLI_REQUESTS_ROW_SIGN: {
-        face = GUI_FACE_CODE;
+        face = FACE_CODE;
         const char sign[1] = {row.sign};
         // the x after the sign is inside the row, far inside what an int represents
-        x = (int)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE_BOLD,
+        x = (int)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_CODE_BOLD,
                             .size = GUI_REQUESTS_SIZE, .x_f32 = (float)x, .text = sign, .length = 1ULL,
                             .color = color) +
             pad;
@@ -192,11 +192,11 @@ static void requests_row_draw(const GuiPaneCfg *args)
     case CLI_REQUESTS_ROW_ANSWER: {
         const int side = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_REQUESTS_BOX);
         EMBED_CALL(gui_pane_field.box_draw, GuiPaneFieldCfg, .pane = args,
-                   .rect = (GuiRect){x, rect.y + ((rect.height - side) / 2), side, side}, .radius = 2,
+                   .rect = (Rect){x, rect.y + ((rect.height - side) / 2), side, side}, .radius = 2,
                    .color = row.checked ? palette->signal : palette->line,
                    .inside = row.checked ? palette->signal : palette->editor_background);
         x = rect.x + EMBED_CALL(requests_box_end, RequestsPartCtx, .pane = args);
-        face = GUI_FACE_CODE;
+        face = FACE_CODE;
         color = row.displayed ? palette->text : palette->text_2;
         break;
     }
@@ -225,10 +225,10 @@ static int requests_press(const GuiPaneCfg *args)
         EMBED_CALL(cli_requests_pane.toggle, CliRequestsPaneCfg, .at = args->row);
         return 0;
     case CLI_REQUESTS_ROW_ANSWER: {
-        const GuiRect rect = (args->frame != NULL)
+        const Rect rect = (args->frame != NULL)
                                  ? EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
                                               .pane_read = args->pane_read, .row = args->row)
-                                 : (GuiRect){0, 0, 0, 0};
+                                 : (Rect){0, 0, 0, 0};
         const int on_box =
             (args->frame != NULL) && (args->x < rect.x + EMBED_CALL(requests_box_end, RequestsPartCtx, .pane = args));
         if (on_box)

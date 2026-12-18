@@ -18,7 +18,7 @@ EMBED_INLINE void line_append(const RequestsCurlLineCtx *args)
 {
     VerbaLinea *out = args->out;
     const char *text = args->text;
-    EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = out,
+    EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = out,
                .text_bytes = (const unsigned char *)text, .length = args->size);
 }
 
@@ -54,21 +54,21 @@ void cli_requests_curl_write(const CliRequestsOutCtx *args)
     mmgr_line_ch(args->out, '"');
     EMBED_CALL(line_append, RequestsCurlLineCtx, .out = args->out, .text = "curl", .size = 4u);
     const char *const fallback = (args->sent->body_size == 0u) ? "GET" : "POST";
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->sent->method, .other = "HEAD", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->sent->method, .other = "HEAD", .cap = POOL_BYTES}))
     {
         EMBED_CALL(line_join, RequestsCurlLineCtx, .out = args->out);
         EMBED_CALL(line_append, RequestsCurlLineCtx, .out = args->out, .text = "--head", .size = 6u);
     }
-    else if (!cellul.eq(&(CatenaFinitaCfg){.src = args->sent->method, .other = fallback, .cap = CLI_POOL_BYTES}))
+    else if (!cellul.eq(&(CatenaFinitaCfg){.src = args->sent->method, .other = fallback, .cap = POOL_BYTES}))
     {
         EMBED_CALL(line_join, RequestsCurlLineCtx, .out = args->out);
         EMBED_CALL(line_append, RequestsCurlLineCtx, .out = args->out, .text = "-X ", .size = 3u);
         EMBED_CALL(line_append, RequestsCurlLineCtx, .out = args->out, .text = args->sent->method,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->sent->method, .cap = CLI_POOL_BYTES}));
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->sent->method, .cap = POOL_BYTES}));
     }
     EMBED_CALL(line_join, RequestsCurlLineCtx, .out = args->out);
     EMBED_CALL(line_quote, RequestsCurlLineCtx, .out = args->out, .text = args->sent->url,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->sent->url, .cap = CLI_POOL_BYTES}));
+               .size = cellul.len(&(CatenaFinitaCfg){.src = args->sent->url, .cap = POOL_BYTES}));
     for (unsigned int at = 0u; at < args->sent->headers; at += 1u)
     {
         char header[CLI_REQUESTS_NAME + CLI_REQUESTS_VALUE + 2u];
@@ -100,7 +100,7 @@ int cli_requests_curl(const CliRequestsTextCfg *args)
     CliRequestsWorkState *const work_state = cli_requests_work_state_alloc();
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-curl-line.not-enough-memory-request"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-curl-line.not-enough-memory-request"));
         return 0;
     }
     const int ready =

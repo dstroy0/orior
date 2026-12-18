@@ -16,7 +16,7 @@ static void pad_stick_set(Reddo2dPad *pad, unsigned int axis, int dead)
     const float x = (float)pad->axes_given[across];
     const float y = (float)pad->axes_given[across + 1u];
     const float distance = arith_hypot_f32(x, y);
-    const float full = (float)GUI_GAMEPAD_FULL;
+    const float full = (float)GAMEPAD_FULL;
     const float zone = (float)dead;
     if (distance <= zone)
     {
@@ -33,40 +33,40 @@ static void pad_stick_set(Reddo2dPad *pad, unsigned int axis, int dead)
 
 void reddo2d_pad_folded(const Reddo2dPadCfg *args)
 {
-    const GuiInput *const input = args->input;
-    if (input->pad >= GUI_GAMEPADS)
+    const Input *const input = args->input;
+    if (input->pad >= GAMEPADS)
     {
         return;
     }
     Reddo2dPad *const pad = &args->pads->pads[input->pad];
-    if (input->type == GUI_INPUT_PAD_JOINED)
+    if (input->type == INPUT_PAD_JOINED)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pad, .val = 0, .bytes = sizeof(*pad));
         pad->joined = 1u;
         const size_t name = (input->name == NULL) ? 0u
                                                   : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = input->name,
-                                                               .cap = GUI_GAMEPAD_NAME_BYTES - 1u);
+                                                               .cap = GAMEPAD_NAME_BYTES - 1u);
         if (name != 0u)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pad->name, .src = input->name, .bytes = name);
         }
     }
-    else if (input->type == GUI_INPUT_PAD_LEFT)
+    else if (input->type == INPUT_PAD_LEFT)
     {
         const embed_u32 released = pad->released | pad->down;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = pad, .val = 0, .bytes = sizeof(*pad));
         pad->released = released;
     }
-    else if ((input->type == GUI_INPUT_PAD_BUTTON) && (input->control < GUI_GAMEPAD_BUTTONS))
+    else if ((input->type == INPUT_PAD_BUTTON) && (input->control < GAMEPAD_BUTTONS))
     {
         const embed_u32 bit = 1u << input->control;
-        const embed_u32 down = (input->value >= GUI_GAMEPAD_PRESS) ? bit : 0u;
+        const embed_u32 down = (input->value >= GAMEPAD_PRESS) ? bit : 0u;
         pad->pressed |= down & ~pad->down;
         pad->released |= ~down & pad->down & bit;
         pad->down = (pad->down & ~bit) | down;
         pad->buttons[input->control] = input->value;
     }
-    else if ((input->type == GUI_INPUT_PAD_AXIS) && (input->control < GUI_GAMEPAD_AXES))
+    else if ((input->type == INPUT_PAD_AXIS) && (input->control < GAMEPAD_AXES))
     {
         pad->axes_given[input->control] = input->value;
         pad_stick_set(pad, input->control, (args->dead_zone == 0) ? REDDO2D_PAD_DEAD_ZONE : args->dead_zone);
@@ -75,7 +75,7 @@ void reddo2d_pad_folded(const Reddo2dPadCfg *args)
 
 void reddo2d_pad_ticked(const Reddo2dPadCfg *args)
 {
-    for (unsigned int at = 0u; at < GUI_GAMEPADS; at += 1u)
+    for (unsigned int at = 0u; at < GAMEPADS; at += 1u)
     {
         args->pads->pads[at].pressed = 0u;
         args->pads->pads[at].released = 0u;

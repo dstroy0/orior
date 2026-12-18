@@ -156,7 +156,7 @@ static void art_shape(const Bake *bake, VerbaLinea *line, const Reddo2dShape *sh
 }
 
 // the width and the height of the image of the attachment: the keys that it gives, else the size of the raster
-static void art_image_size(const Reddo2dAttachment *attachment, const GuiRaster *raster, float *size)
+static void art_image_size(const Reddo2dAttachment *attachment, const Raster *raster, float *size)
 {
     const int wide = (attachment->given & (1u << REDDO2D_ATTACHMENT_WIDTH)) != 0u;
     const int tall = (attachment->given & (1u << REDDO2D_ATTACHMENT_HEIGHT)) != 0u;
@@ -217,16 +217,16 @@ unsigned long long bake_art_bytes(const Reddo2dSkeleton *skeleton)
     return bytes;
 }
 
-unsigned int bake_covered(const GuiRaster *raster, unsigned int *box)
+unsigned int bake_covered(const Raster *raster, unsigned int *box)
 {
-    const size_t row_bytes = (size_t)raster->width * sizeof(GuiColor);
+    const size_t row_bytes = (size_t)raster->width * sizeof(Color);
     unsigned int top = raster->height;
     unsigned int bottom = 0u;
     unsigned int left = raster->width;
     unsigned int right = 0u;
     for (unsigned int y = 0u; y < raster->height; y += 1u)
     {
-        const GuiColor *const row = raster->pixels + ((size_t)y * raster->width);
+        const Color *const row = raster->pixels + ((size_t)y * raster->width);
         const size_t clear = EMBED_CALL(memor.run, MemoriaCfg, .src = row, .bytes = row_bytes, .val = 0u);
         if (clear == row_bytes)
         {
@@ -234,8 +234,8 @@ unsigned int bake_covered(const GuiRaster *raster, unsigned int *box)
         }
         const size_t clear_end = EMBED_CALL(memor.run_last, MemoriaCfg, .src = row, .bytes = row_bytes, .val = 0u);
         // a row holds fewer pixels than an unsigned int counts
-        const unsigned int first = (unsigned int)(clear / sizeof(GuiColor));
-        const unsigned int last = raster->width - (unsigned int)(clear_end / sizeof(GuiColor));
+        const unsigned int first = (unsigned int)(clear / sizeof(Color));
+        const unsigned int last = raster->width - (unsigned int)(clear_end / sizeof(Color));
         top = (y < top) ? y : top;
         bottom = y + 1u;
         left = (first < left) ? first : left;
@@ -248,12 +248,12 @@ unsigned int bake_covered(const GuiRaster *raster, unsigned int *box)
     return (box[2] > 0u) ? 1u : 0u;
 }
 
-void bake_cleared(const GuiRaster *raster, const unsigned int *box)
+void bake_cleared(const Raster *raster, const unsigned int *box)
 {
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = raster->pixels + ((size_t)(box[1] + y) * raster->width) + box[0],
-                   .val = 0u, .bytes = (size_t)box[2] * sizeof(GuiColor));
+                   .val = 0u, .bytes = (size_t)box[2] * sizeof(Color));
     }
 }
 
@@ -262,7 +262,7 @@ void bake_cleared(const GuiRaster *raster, const unsigned int *box)
 // of a group that a mesh takes go onto the text of the images of the meshes. The answer is REDDO2D_READ, or the refusal
 // of the paint at the line of `attachment`
 static unsigned int art_group_box(Bake *bake, const Reddo2dAttachment *attachment, unsigned int group,
-                                  GuiRaster *raster, unsigned int *boxes)
+                                  Raster *raster, unsigned int *boxes)
 {
     const Reddo2dBakeCfg *const args = bake->args;
     unsigned int *const kept = &boxes[BAKE_GROUP_INTS * group];
@@ -300,7 +300,7 @@ static void art_group_placed(Bake *bake, unsigned int at, const unsigned int *bo
     // a box with no pixels takes a side of 1, and the scale of the region divides by it
     const float width = (box[2] > 0u) ? (float)box[2] : 1.0f;
     const float height = (box[3] > 0u) ? (float)box[3] : 1.0f;
-    const GuiRaster size = {.width = box[2], .height = box[3]};
+    const Raster size = {.width = box[2], .height = box[3]};
     float image[2];
     art_image_size(attachment, &size, image);
     const double *const value = attachment->value;
@@ -332,11 +332,11 @@ static unsigned int art_groups_placed(Bake *bake)
         return REDDO2D_READ;
     }
     // the size of the art is far inside what an unsigned int counts, and a side of 0 takes 1
-    GuiRaster raster = {.width = (unsigned int)arith_ceil_f32(art->width),
+    Raster raster = {.width = (unsigned int)arith_ceil_f32(art->width),
                         .height = (unsigned int)arith_ceil_f32(art->height)};
     raster.width = (raster.width == 0u) ? 1u : raster.width;
     raster.height = (raster.height == 0u) ? 1u : raster.height;
-    const size_t pixels = (size_t)raster.width * raster.height * sizeof(GuiColor);
+    const size_t pixels = (size_t)raster.width * raster.height * sizeof(Color);
     const size_t boxes = (size_t)art->groups_count * BAKE_GROUP_INTS * sizeof(unsigned int);
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(pixels + boxes + 8u, args->owner);
     if (cell == NULL)
@@ -344,7 +344,7 @@ static unsigned int art_groups_placed(Bake *bake)
         return REDDO2D_NO_CELL;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = pixels + boxes);
-    raster.pixels = (GuiColor *)(void *)cell;
+    raster.pixels = (Color *)(void *)cell;
     unsigned int *const box = (unsigned int *)(void *)(cell + pixels);
     const unsigned int attachments = bake->skeleton->count.attachments;
     for (unsigned int at = 0u; at < attachments; at += 1u)
@@ -371,7 +371,7 @@ static unsigned int art_groups_placed(Bake *bake)
         }
         if ((answer == REDDO2D_READ) && (region->kind == BAKE_MESH_GROUP))
         {
-            region->image = (GuiRaster){.width = kept[3], .height = kept[4]};
+            region->image = (Raster){.width = kept[3], .height = kept[4]};
             region->image_place = kept[BAKE_GROUP_KEPT];
         }
     }
@@ -429,13 +429,13 @@ unsigned int bake_art_made(Bake *bake)
                                      .persistent = (args->pose_bake != NULL) ? 1u : 0u, .line_out = args->refused_out);
     const unsigned int shapes = bake->shapes.document.shapes_count;
     bake->images = (answer == REDDO2D_READ)
-                       ? bake_cell_taken(args, (size_t)((shapes == 0u) ? 1u : shapes) * sizeof(GuiRaster *))
+                       ? bake_cell_taken(args, (size_t)((shapes == 0u) ? 1u : shapes) * sizeof(Raster *))
                        : NULL;
     answer = ((answer == REDDO2D_READ) && (bake->images == NULL)) ? REDDO2D_NO_CELL : answer;
     if (answer == REDDO2D_READ)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->images, .val = 0u,
-                   .bytes = (size_t)((shapes == 0u) ? 1u : shapes) * sizeof(GuiRaster *));
+                   .bytes = (size_t)((shapes == 0u) ? 1u : shapes) * sizeof(Raster *));
     }
     if (answer != REDDO2D_READ)
     {

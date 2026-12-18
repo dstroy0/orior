@@ -61,9 +61,9 @@ static unsigned long long position_of(const char *needle)
 {
     // the needle lies in the sample, at or past its start
     return (unsigned long long)(cellul.find(&(CatenaFinitaCfg){.src = s_positions,
-                                                               .cap = CLI_POOL_BYTES,
+                                                               .cap = POOL_BYTES,
                                                                .other = needle,
-                                                               .other_cap = CLI_POOL_BYTES}) -
+                                                               .other_cap = POOL_BYTES}) -
                                 s_positions);
 }
 

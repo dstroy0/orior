@@ -15,13 +15,13 @@
 #define DIFF_VIEW_STRUCTURE_ON "on"
 
 // the boxes' words and the sentence for two texts the diff will not set side by side, as the page shows them
-#define DIFF_VIEW_SPACE_WORDS cli_message("diff-view.ignore-whitespace")
-#define DIFF_VIEW_STRUCTURE_WORDS cli_message("diff-view.compare-structure")
-#define DIFF_VIEW_FAR cli_message("diff-view.too-different")
+#define DIFF_VIEW_SPACE_WORDS command_line_message("diff-view.ignore-whitespace")
+#define DIFF_VIEW_STRUCTURE_WORDS command_line_message("diff-view.compare-structure")
+#define DIFF_VIEW_FAR command_line_message("diff-view.too-different")
 
 typedef struct
 {
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     const char *key;
     const char *value;
     unsigned int at;
@@ -35,7 +35,7 @@ typedef struct
 EMBED_INLINE int setting_is(const DiffViewOptionCtx *args)
 {
     char read_text[64];
-    const char *const read = cli_state_entry_value(&(CliStateEntryCfg){
+    const char *const read = state_entry_value(&(StateEntryCfg){
         .entries = args->entries, .key = args->key, .out = read_text, .capacity = sizeof(read_text)});
     return (read != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = read, .other = args->value, .cap = 16ULL});
 }
@@ -141,12 +141,12 @@ static unsigned int cli_diff_view_option_toggle_run(const CliDiffViewOptionOnCfg
         return args->at;
     }
     view->space = !view->space;
-    char folder[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        (void)cli_state_value_save(&(CliStateValueCfg){.folder = folder,
+        (void)state_value_save(&(StateValueCfg){.folder = folder,
                                                        .key = DIFF_VIEW_SPACE_KEY,
                                                        .value = view->space ? DIFF_VIEW_SPACE_ON : DIFF_VIEW_SPACE_OFF,
                                                        .err_msg = &err_msg});
@@ -168,11 +168,11 @@ static unsigned int cli_diff_view_option_toggle_run(const CliDiffViewOptionOnCfg
     err_msg.at = 0ULL;
     // the view's sources copied out before the open releases them: the texts into this call's bytes, the clipboard's
     // text into a cell of this call
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char other_path[CLI_PATH_MAX_LEN];
-    char id[CLI_NAME_MAX_LEN];
-    char other_id[CLI_NAME_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char other_path[PATH_MAX_LEN];
+    char id[NAME_MAX_LEN];
+    char other_id[NAME_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = root, .src = view->root, .bytes = sizeof(root)});
     memor.cpy(&(MemoriaCfg){.dst = path, .src = view->path, .bytes = sizeof(path)});
     memor.cpy(&(MemoriaCfg){.dst = other_path, .src = view->other_path, .bytes = sizeof(other_path)});
@@ -182,7 +182,7 @@ static unsigned int cli_diff_view_option_toggle_run(const CliDiffViewOptionOnCfg
     const int has_id = view->has_id;
     const int has_other_id = view->has_other_id;
     const unsigned long long size = view->size;
-    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_diff_view_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_diff_view_owner);
     if (text == NULL)
     {
         return 0u;
@@ -198,7 +198,7 @@ static unsigned int cli_diff_view_option_toggle_run(const CliDiffViewOptionOnCfg
                    .path = path, .other_path = has_other_path ? other_path : NULL, .id = has_id ? id : NULL,
                    .other_id = has_other_id ? other_id : NULL, .at_ms = view->at_ms, .text = text, .size = size,
                    .err_msg = &err_msg);
-    g_platform_guard->buf_release(text, g_cli_diff_view_owner);
+    g_platform_guard->buf_release(text, g_diff_view_owner);
     if (!opened)
     {
         return 0u;
@@ -538,7 +538,7 @@ static const char *cli_diff_view_empty_run(const CliDiffViewAtRowLengthCfg *args
     if (view->open && view->refused)
     {
         return diff_view_text_copied(args, DIFF_VIEW_FAR,
-                                     cellul.len(&(CatenaFinitaCfg){.src = DIFF_VIEW_FAR, .cap = CLI_POOL_BYTES}));
+                                     cellul.len(&(CatenaFinitaCfg){.src = DIFF_VIEW_FAR, .cap = POOL_BYTES}));
     }
     if (view->open && (view->changes == 0u))
     {

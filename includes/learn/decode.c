@@ -16,7 +16,7 @@ int query_decode_run(const QueryLoopCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     if (args->count == 0u)
     {
-        mmgr_line_put(err_msg, cli_message("decode.decode-takes-decoder-s"));
+        mmgr_line_put(err_msg, command_line_message("decode.decode-takes-decoder-s"));
         return -1;
     }
     static char s_decoder[QUERY_PATH_MAX_LEN];

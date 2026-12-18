@@ -43,12 +43,12 @@ static unsigned int image_decoded(const SvgPaint *paint, const char *text, Reddo
 
 // The raster of the image of the shape into `raster`: the raster of the caller, or the PNG of its data url. `taken` is
 // 1 where the pixels lie in a cell that the caller gives back. The answer is REDDO2D_READ, or a refusal
-static unsigned int image_raster(const SvgPaint *paint, const Reddo2dSvgShape *shape, GuiRaster *raster,
+static unsigned int image_raster(const SvgPaint *paint, const Reddo2dSvgShape *shape, Raster *raster,
                                  unsigned int *taken)
 {
     const char *const text = paint->document->xml->text;
     const unsigned int place = (unsigned int)(shape - paint->document->shapes);
-    const GuiRaster *const given = (paint->images != NULL) ? paint->images[place] : NULL;
+    const Raster *const given = (paint->images != NULL) ? paint->images[place] : NULL;
     *taken = 0u;
     if (given != NULL)
     {
@@ -82,7 +82,7 @@ unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape,
 {
     pattern->tile = NULL;
     pattern->smooth = (shape->style.image_pixelated == 1u) ? 0u : 1u;
-    GuiRaster raster;
+    Raster raster;
     unsigned int taken = 0u;
     const unsigned int answer = image_raster(paint, shape, &raster, &taken);
     const embed_u64 pixels = (answer == REDDO2D_READ) ? ((embed_u64)raster.width * raster.height) : 0u;

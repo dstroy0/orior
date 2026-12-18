@@ -32,7 +32,7 @@ static const char *s_specs;
 static unsigned int s_specs_past;
 static unsigned int s_specs_writes;
 
-static void specs_write_given(const CliJupyterOutCfg *args)
+static void specs_write_given(const JupyterOutCfg *args)
 {
     s_specs_writes += 1u;
     if (s_specs_writes <= s_specs_past)
@@ -45,7 +45,7 @@ static void specs_write_given(const CliJupyterOutCfg *args)
     }
     if (s_specs == NULL)
     {
-        cli_jupyter_out.specs_write(args);
+        jupyter_out.specs_write(args);
         return;
     }
     mmgr_line_put(args->out, s_specs);
@@ -55,61 +55,61 @@ static void specs_write_given(const CliJupyterOutCfg *args)
 static int s_spec_refused;
 static int s_start_refused;
 
-static int spec_by_name_given(const CliJupyterNameCfg *args)
+static int spec_by_name_given(const JupyterNameCfg *args)
 {
-    return !s_spec_refused && cli_jupyter_name.spec_by_name(args);
+    return !s_spec_refused && jupyter_name.spec_by_name(args);
 }
 
-static CliKernel *start_given(const CliJupyterSpecCfg *args)
+static JupyterKernel *start_given(const JupyterSpecCfg *args)
 {
     if (s_start_refused)
     {
         mmgr_line_put(args->err_msg, "no start");
         return NULL;
     }
-    return cli_jupyter_spec.start(args);
+    return jupyter_spec.start(args);
 }
 
 // A kernel that the case puts in a model, which no call of Jupyter reaches. Its stop says that the code had to end its
 // process, and its release does nothing
 static _Alignas(16) unsigned char s_fake_bytes[64];
-#define FAKE_KERNEL ((CliKernel *)(void *)s_fake_bytes)
+#define FAKE_KERNEL ((JupyterKernel *)(void *)s_fake_bytes)
 
-static int stop_given(const CliJupyterErrMsgCfg *args)
+static int stop_given(const JupyterErrMsgCfg *args)
 {
-    return (args->kernel == FAKE_KERNEL) ? 1 : cli_jupyter_err_msg.stop(args);
+    return (args->kernel == FAKE_KERNEL) ? 1 : jupyter_err_msg.stop(args);
 }
 
-static void free_given(const CliJupyterErrMsgKernelFileCfg *args)
+static void free_given(const JupyterErrMsgKernelFileCfg *args)
 {
     if (args->kernel != FAKE_KERNEL)
     {
-        cli_jupyter_err_msg_kernel_file.free(args);
+        jupyter_err_msg_kernel_file.free(args);
     }
 }
 
-static int interrupt_given(const CliJupyterErrMsgKernelFileCfg *args)
+static int interrupt_given(const JupyterErrMsgKernelFileCfg *args)
 {
-    return cli_jupyter_err_msg_kernel_file.interrupt(args);
+    return jupyter_err_msg_kernel_file.interrupt(args);
 }
 
 // whether the kernel takes no code, and whether the document gives no text of a cell
 static int s_execute_refused;
 static int s_text_refused;
 
-static int execute_given(const CliJupyterErrMsgKernelLengthCfg *args)
+static int execute_given(const JupyterErrMsgKernelLengthCfg *args)
 {
     if (s_execute_refused)
     {
         mmgr_line_put(args->err_msg, "not sent");
         return 0;
     }
-    return cli_jupyter_err_msg_kernel_length.execute(args);
+    return jupyter_err_msg_kernel_length.execute(args);
 }
 
-static int text_each_given(const CliDocumentKeyCfg *args)
+static int text_each_given(const DocumentKeyCfg *args)
 {
-    return !s_text_refused && cli_document_key.text_each(args);
+    return !s_text_refused && document_key.text_each(args);
 }
 
 // the temporary cell at count `s_refused` that the pool refuses, none where 0, and whether it refuses each movable cell
@@ -130,30 +130,30 @@ static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *own
     return s_movable_refused ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
 }
 
-static const CliJupyterOutNs s_test_out = {.specs_write = specs_write_given};
-static const CliJupyterNameNs s_test_name = {.spec_by_name = spec_by_name_given};
-static const CliJupyterSpecNsTable s_test_spec = {.start = start_given};
-static const CliJupyterErrMsgNs s_test_stop = {.stop = stop_given};
-static const CliJupyterErrMsgKernelFileNs s_test_file = {.free = free_given, .interrupt = interrupt_given};
-static const CliJupyterErrMsgKernelLengthNs s_test_execute = {.execute = execute_given};
-static const CliDocumentKeyNs s_test_document = {.text_each = text_each_given};
+static const JupyterOutNs s_test_out = {.specs_write = specs_write_given};
+static const JupyterNameNs s_test_name = {.spec_by_name = spec_by_name_given};
+static const JupyterSpecNsTable s_test_spec = {.start = start_given};
+static const JupyterErrMsgNs s_test_stop = {.stop = stop_given};
+static const JupyterErrMsgKernelFileNs s_test_file = {.free = free_given, .interrupt = interrupt_given};
+static const JupyterErrMsgKernelLengthNs s_test_execute = {.execute = execute_given};
+static const DocumentKeyNs s_test_document = {.text_each = text_each_given};
 
-#define cli_jupyter_out s_test_out
-#define cli_jupyter_name s_test_name
-#define cli_jupyter_spec s_test_spec
-#define cli_jupyter_err_msg s_test_stop
-#define cli_jupyter_err_msg_kernel_file s_test_file
-#define cli_jupyter_err_msg_kernel_length s_test_execute
-#define cli_document_key s_test_document
+#define jupyter_out s_test_out
+#define jupyter_name s_test_name
+#define jupyter_spec s_test_spec
+#define jupyter_err_msg s_test_stop
+#define jupyter_err_msg_kernel_file s_test_file
+#define jupyter_err_msg_kernel_length s_test_execute
+#define document_key s_test_document
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/notebooks/notebook_kernel.c"
-#undef cli_jupyter_out
-#undef cli_jupyter_name
-#undef cli_jupyter_spec
-#undef cli_jupyter_err_msg
-#undef cli_jupyter_err_msg_kernel_file
-#undef cli_jupyter_err_msg_kernel_length
-#undef cli_document_key
+#undef jupyter_out
+#undef jupyter_name
+#undef jupyter_spec
+#undef jupyter_err_msg
+#undef jupyter_err_msg_kernel_file
+#undef jupyter_err_msg_kernel_length
+#undef document_key
 #undef g_platform_guard
 
 // The kernels read again from `specs`, NULL for Jupyter's own. The cell of the rows read before goes back
@@ -161,7 +161,7 @@ static void kernels_given(const char *specs)
 {
     if (s_kernel_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_kernel_cell, g_cli_notebook_open_owner);
+        (void)g_platform_guard->movable_buf_release(s_kernel_cell, g_notebook_open_owner);
     }
     s_kernel_cell = NULL;
     s_kernels = 0u;
@@ -191,7 +191,7 @@ static char s_why[512];
 
 static VerbaLinea s_err_msg;
 
-static char s_path[CLI_PATH_MAX_LEN];
+static char s_path[PATH_MAX_LEN];
 
 void setUp(void)
 {
@@ -229,7 +229,7 @@ void tearDown(void)
 // the notebook `text` opened under kernel:a as a file of a folder of the suite's own: its model
 static CliNotebookModel *opened(const char *text)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_kernel", folder);
     VerbaLinea path = {s_path, sizeof(s_path), 0ULL};
     mmgr_line_put(&path, folder);
@@ -250,7 +250,7 @@ static int python_found(void)
         CliNotebookKernelRow row;
         if (EMBED_CALL(cli_notebook_kernel_pick.kernel, CliNotebookKernelPickCfg, .at = at, .row = &row) &&
             !row.lacks &&
-            cellul.eq(&(CatenaFinitaCfg){.src = row.language, .other = "python", .cap = CLI_NAME_MAX_LEN}))
+            cellul.eq(&(CatenaFinitaCfg){.src = row.language, .other = "python", .cap = NAME_MAX_LEN}))
         {
             return 1;
         }
@@ -261,7 +261,7 @@ static int python_found(void)
 // the step run until no cell of the model runs, up to KERNEL_PATIENCE: 1 where none runs
 static int runs_waited(const CliNotebookModel *model)
 {
-    const unsigned long long until = cli_clock_milliseconds() + KERNEL_PATIENCE;
+    const unsigned long long until = clock_milliseconds() + KERNEL_PATIENCE;
     for (;;)
     {
         (void)EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL);
@@ -274,7 +274,7 @@ static int runs_waited(const CliNotebookModel *model)
         {
             return 1;
         }
-        if (cli_clock_milliseconds() >= until)
+        if (clock_milliseconds() >= until)
         {
             return 0;
         }
@@ -456,10 +456,10 @@ void test_specs_past_their_cell_are_written_again_into_one_twice_as_large(void)
     kernels_given("[]");
     TEST_ASSERT_EQUAL_UINT(0u, kernels_counted());
     // the row cuts a name past its field to the field
-    static char s_long[CLI_NAME_MAX_LEN * 2u];
+    static char s_long[NAME_MAX_LEN * 2u];
     VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
     mmgr_line_put(&line, "[{\"name\":\"");
-    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN + 8u; at += 1u)
+    for (unsigned int at = 0u; at < NAME_MAX_LEN + 8u; at += 1u)
     {
         mmgr_line_ch(&line, 'n');
     }
@@ -468,7 +468,7 @@ void test_specs_past_their_cell_are_written_again_into_one_twice_as_large(void)
     kernels_given(s_long);
     TEST_ASSERT_EQUAL_UINT(1u, kernels_counted());
     TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_kernel_pick.kernel, CliNotebookKernelPickCfg, .at = 0u, .row = &row));
-    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, CLI_UNITY_LENGTH(row.name));
+    TEST_ASSERT_EQUAL_UINT64(NAME_MAX_LEN - 1u, CLI_UNITY_LENGTH(row.name));
 }
 
 void test_a_cell_that_the_pool_refuses_leaves_no_kernel_row(void)
@@ -588,7 +588,7 @@ void test_a_restart_or_an_end_with_no_notebook_or_no_kernel(void)
     // back with the restart
     kernels_given(s_specs_three);
     s_spec_refused = 1;
-    model->gone_cell = g_platform_guard->movable_buf_alloc(64u, g_cli_notebook_open_owner);
+    model->gone_cell = g_platform_guard->movable_buf_alloc(64u, g_notebook_open_owner);
     model->gone_count = 1u;
     TEST_ASSERT_NOT_NULL(model->gone_cell);
     s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
@@ -610,7 +610,7 @@ void test_a_kernel_picked_starts_in_its_notebooks_folder_or_says_why_not(void)
     CliNotebookKernelRow row;
     unsigned int python = 0u;
     while (!EMBED_CALL(cli_notebook_kernel_pick.kernel, CliNotebookKernelPickCfg, .at = python, .row = &row) ||
-           row.lacks || !cellul.eq(&(CatenaFinitaCfg){.src = row.language, .other = "python", .cap = CLI_NAME_MAX_LEN}))
+           row.lacks || !cellul.eq(&(CatenaFinitaCfg){.src = row.language, .other = "python", .cap = NAME_MAX_LEN}))
     {
         python += 1u;
     }

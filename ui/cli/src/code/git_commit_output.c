@@ -14,7 +14,7 @@ void cli_git_commit_line(const CliGitLengthOutCtx *args)
     while (line < end)
     {
         const char *stop = line;
-        stop += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = stop, .at = 0ULL,
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = stop, .at = 0ULL,
                            .size = (unsigned long long)(end - stop), .set = "\n");
         const unsigned long long size =
             (unsigned long long)(stop - line) - (((stop > line) && (stop[-1] == '\r')) ? 1ULL : 0ULL);
@@ -39,7 +39,7 @@ void cli_git_commit_line(const CliGitLengthOutCtx *args)
 void cli_git_failed_after(const CliGitLengthCtx *args)
 {
     const unsigned long long joined_capacity = (args->out_read->at - args->from_u64) + args->length + 2ULL;
-    char *const joined_cell = g_platform_guard->temporary_buf_alloc(joined_capacity, g_cli_code_owner);
+    char *const joined_cell = g_platform_guard->temporary_buf_alloc(joined_capacity, g_code_owner);
     VerbaLinea joined = mmgr_line_over(joined_cell, joined_capacity);
     if (joined.out == NULL)
     {
@@ -54,5 +54,5 @@ void cli_git_failed_after(const CliGitLengthCtx *args)
     EMBED_CALL(cli_git_from_internal.trim, CliGitFromCtx, .from = &start, .to = &stop);
     // the trimmed text's length, a difference of two places in it, `stop` never before `start`
     mmgr_line_put_n(args->err_msg, start, (unsigned long long)(stop - start));
-    g_platform_guard->buf_release(joined.out, g_cli_code_owner);
+    g_platform_guard->buf_release(joined.out, g_code_owner);
 }

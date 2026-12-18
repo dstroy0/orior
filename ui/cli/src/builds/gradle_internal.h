@@ -87,7 +87,7 @@ int cli_gradle_block_by_name(const CliGradleCtx *args);
 
 // each statement that the block at `block` itself contains before `end`, not those of the blocks inside it. Its first
 // word, where the word starts, and what follows it on its line go to `each`
-typedef void (*CliGradleStatement)(const CliGradleStatementCfg *args);
+typedef void (*CliGradleStatement)(const GradleStatementCfg *args);
 void cli_gradle_statements(const CliGradleLinesCtx *args);
 
 // the configurations the script declares, by name in a `configurations` block, by `create`, `register` or
@@ -97,7 +97,7 @@ void cli_gradle_declare(const CliGradleLinesCtx *args);
 // whether `size` bytes of `word` are a configuration Gradle or the script declares
 int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args);
 
-// the folder of the Gradle build that the file at `path` belongs to, into `out`, sized for CLI_PATH_MAX_LEN. That is
+// the folder of the Gradle build that the file at `path` belongs to, into `out`, sized for PATH_MAX_LEN. That is
 // the nearest above it, in the tree, that contains a settings script or a wrapper. A catalog belongs to the build above
 // its `gradle` folder. Where none does, the file's own folder
 void cli_gradle_build_root(const CliGradleRootCtx *args);
@@ -108,8 +108,8 @@ void cli_gradle_build_root(const CliGradleRootCtx *args);
 // The catalogs of a build: each one's accessor, its name before `.versions.toml`, and its path, sorted
 typedef struct
 {
-    char name[CLI_GRADLE_CATALOGS][CLI_NAME_MAX_LEN];
-    char path[CLI_GRADLE_CATALOGS][CLI_PATH_MAX_LEN];
+    char name[CLI_GRADLE_CATALOGS][NAME_MAX_LEN];
+    char path[CLI_GRADLE_CATALOGS][PATH_MAX_LEN];
     unsigned int count;
 } CliGradleCatalogs;
 
@@ -130,7 +130,7 @@ struct CliGradleTextCtx
     unsigned long long at;
     const char *root;
     const char *path;
-    CliCompletions *items;
+    Completions *items;
     const CliGradleScript *script;
 };
 

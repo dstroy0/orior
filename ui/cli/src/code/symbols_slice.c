@@ -91,7 +91,7 @@ typedef struct
     const unsigned int *head_first;
     const unsigned int *head_end;
     unsigned int heads;
-    CliSliceLine each;
+    SliceLine each;
     void *context;
     unsigned int open;
     CliEffect *effect;
@@ -151,7 +151,7 @@ EMBED_INLINE void cli_slice_name_append(const SymbolsSliceCtx *args)
     for (unsigned int at = 0u; at < args->slice->names; at += 1u)
     {
         if ((args->slice->name[at].length == args->length) &&
-            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->slice->name[at].text,
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->slice->name[at].text,
                        .other_pointer = args->text, .size = args->length))
         {
             return;
@@ -348,7 +348,7 @@ EMBED_INLINE unsigned int cli_slice_head(const SymbolsSliceCtx *args)
 EMBED_INLINE void cli_slice_pick(const SymbolsSliceCtx *args)
 {
     const CliEffectSeen *const one = &args->slice->effect->seen[args->seen];
-    if ((args->slice->written[args->seen] != 0u) || (one->branch == CLI_JSON_NONE))
+    if ((args->slice->written[args->seen] != 0u) || (one->branch == JSON_NONE))
     {
         return;
     }
@@ -366,20 +366,20 @@ EMBED_INLINE void cli_slice_follow(const SymbolsSliceCtx *args)
     CliEffect *const effect = args->slice->effect;
     const unsigned int macro = EMBED_CALL(cli_symbols_name_internal.effect_macro, CliSymbolsNameCtx,
                                           .effect_read = effect, .name = name.text, .length = name.length);
-    if (macro != CLI_JSON_NONE)
+    if (macro != JSON_NONE)
     {
-        if (effect->macro[macro].seen != CLI_JSON_NONE)
+        if (effect->macro[macro].seen != JSON_NONE)
         {
             EMBED_CALL(cli_slice_pick, SymbolsSliceCtx, .slice = args->slice, .seen = effect->macro[macro].seen);
         }
         return;
     }
-    unsigned int chosen = CLI_JSON_NONE;
+    unsigned int chosen = JSON_NONE;
     for (unsigned int at = effect->seens; at > 0u; at -= 1u)
     {
         CliEffectSeen *const one = &effect->seen[at - 1u];
-        if ((one->is != CLI_SEEN_DECLARED) || (one->branch == CLI_JSON_NONE) || (one->length != name.length) ||
-            !EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg,
+        if ((one->is != CLI_SEEN_DECLARED) || (one->branch == JSON_NONE) || (one->length != name.length) ||
+            !EMBED_CALL(text_size_one.same, TextSizeOneCfg,
                         .one = EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx, .effect_read = effect,
                                           .at_value = one->name),
                         .other_pointer = name.text, .size = name.length))
@@ -390,19 +390,19 @@ EMBED_INLINE void cli_slice_follow(const SymbolsSliceCtx *args)
             cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx,
                                                            .effect_read = effect, .at_value = one->type),
                                          .other = "function",
-                                         .cap = CLI_POOL_BYTES});
+                                         .cap = POOL_BYTES});
         int defined = 0;
         one->end = EMBED_CALL(
             cli_slice_statement, SymbolsSliceCtx,
             .read = EMBED_CALL(cli_slice_read, SymbolsSliceCtx, .slice_read = args->slice, .branch = one->branch),
             .first = one->first, .function = function, .defined = &defined);
-        chosen = ((chosen == CLI_JSON_NONE) || !defined) ? (at - 1u) : chosen;
+        chosen = ((chosen == JSON_NONE) || !defined) ? (at - 1u) : chosen;
         if (!defined)
         {
             break;
         }
     }
-    if (chosen != CLI_JSON_NONE)
+    if (chosen != JSON_NONE)
     {
         EMBED_CALL(cli_slice_pick, SymbolsSliceCtx, .slice = args->slice, .seen = chosen);
     }
@@ -450,7 +450,7 @@ EMBED_INLINE void cli_slice_locals(const SymbolsSliceCtx *args)
             for (unsigned int at = 0u; at < args->slice->names; at += 1u)
             {
                 named = ((args->slice->name[at].length == length) &&
-                         EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->slice->name[at].text,
+                         EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->slice->name[at].text,
                                     .other_pointer = text, .size = length))
                             ? at
                             : named;
@@ -514,7 +514,7 @@ EMBED_INLINE void cli_slice_lines_dispatch(const SymbolsSliceCtx *args)
             any = 1;
             leaf += 1u;
         }
-        EMBED_CALL(args->each, CliSliceLineCfg, .context = args->context, .path = path, .line = line,
+        EMBED_CALL(args->each, SliceLineCfg, .context = args->context, .path = path, .line = line,
                    .text = (const char *)whole->bytes + from, .length = to - from);
     }
 }
@@ -553,7 +553,7 @@ EMBED_INLINE void cli_slice_dispatch(const SymbolsSliceCtx *args)
     {
         const CliEffectSeen *const one = &effect->seen[at];
         const int writes = (one->is == CLI_SEEN_INCLUDE) || (args->slice_read->written[at] != 0u);
-        if (writes && (one->branch != CLI_JSON_NONE))
+        if (writes && (one->branch != JSON_NONE))
         {
             EMBED_CALL(cli_slice_lines_dispatch, SymbolsSliceCtx, .slice_read = args->slice_read, .branch = one->branch,
                        .first = one->first, .end = one->end, .each = args->each, .context = args->context);
@@ -593,7 +593,7 @@ EMBED_INLINE void cli_slice_dispatch(const SymbolsSliceCtx *args)
                                      : "";
         if (length > 0ULL)
         {
-            EMBED_CALL(args->each, CliSliceLineCfg, .context = args->context, .path = NULL, .line = CLI_SLICE_NOWHERE,
+            EMBED_CALL(args->each, SliceLineCfg, .context = args->context, .path = NULL, .line = SLICE_NOWHERE,
                        .text = text, .length = length);
         }
     }
@@ -635,8 +635,8 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
     CliEffect *effect = args->effect;
     const unsigned long long name_bytes = CLI_EFFECT_LIST_MAX * sizeof(CliSliceName);
     char *const lists = g_platform_guard->temporary_buf_alloc(name_bytes + (CLI_EFFECT_LIST_MAX * sizeof(CliSlicePart)),
-                                                              g_cli_code_owner);
-    CliSlice slice = {effect, CLI_JSON_NONE, NULL, 0u, 0u, NULL, 0u, 0u, NULL};
+                                                              g_code_owner);
+    CliSlice slice = {effect, JSON_NONE, NULL, 0u, 0u, NULL, 0u, 0u, NULL};
     if (lists != NULL)
     {
         slice.name = (CliSliceName *)(void *)lists;
@@ -655,12 +655,12 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
                                                                      .effect_read = effect,
                                                                      .at_value = effect->branch_read[at].path),
                                                    .other = args->path,
-                                                   .cap = CLI_POOL_BYTES})
+                                                   .cap = POOL_BYTES})
                           ? at
                           : slice.start;
     }
     slice.written = (effect->seens != 0u)
-                        ? g_platform_guard->temporary_buf_alloc((unsigned long long)effect->seens, g_cli_code_owner)
+                        ? g_platform_guard->temporary_buf_alloc((unsigned long long)effect->seens, g_code_owner)
                         : NULL;
     effect->refused |= (effect->seens != 0u) && (slice.written == NULL);
     if (slice.written != NULL)
@@ -670,7 +670,7 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
     unsigned int head_first[CLI_SLICE_OPENERS];
     unsigned int head_end[CLI_SLICE_OPENERS];
     const unsigned int heads = (args->openers < CLI_SLICE_OPENERS) ? args->openers : CLI_SLICE_OPENERS;
-    if (!effect->refused && (slice.start != CLI_JSON_NONE))
+    if (!effect->refused && (slice.start != JSON_NONE))
     {
         const CliLeafRead *const read =
             EMBED_CALL(cli_slice_read, SymbolsSliceCtx, .slice_read = &slice, .branch = slice.start);
@@ -729,24 +729,24 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
         carry->used += one->length;
         carry->again = 1;
     }
-    if (!effect->refused && (slice.start != CLI_JSON_NONE) && ((carry == NULL) || !carry->again))
+    if (!effect->refused && (slice.start != JSON_NONE) && ((carry == NULL) || !carry->again))
     {
         EMBED_CALL(cli_slice_dispatch, SymbolsSliceCtx, .slice_read = &slice, .each = args->each,
                    .context = args->context);
     }
-    g_platform_guard->buf_release(lists, g_cli_code_owner);
-    g_platform_guard->buf_release(slice.written, g_cli_code_owner);
+    g_platform_guard->buf_release(lists, g_code_owner);
+    g_platform_guard->buf_release(slice.written, g_code_owner);
     return !effect->refused;
 }
 
-int cli_symbols_slice_each(const CliSymbolsPathCfg *args)
+int symbols_slice_each(const SymbolsPathCfg *args)
 {
     // the names every walk sifts for and the texts of those carried from a walk before, in one cell
     const unsigned long long name_bytes = CLI_EFFECT_SIFT_NAMES * (sizeof(const char *) + sizeof(unsigned long long));
-    char *const cell = g_platform_guard->temporary_buf_alloc(name_bytes + CLI_SLICE_CARRIED_BYTES, g_cli_code_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(name_bytes + CLI_SLICE_CARRIED_BYTES, g_code_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-slice.not-enough-memory-slice"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-slice.not-enough-memory-slice"));
         return 0;
     }
     CliSliceCarry carry = {(const char **)(void *)cell,
@@ -804,10 +804,10 @@ int cli_symbols_slice_each(const CliSymbolsPathCfg *args)
         }
         carry.rounds_left -= 1u;
     }
-    g_platform_guard->buf_release(cell, g_cli_code_owner);
+    g_platform_guard->buf_release(cell, g_code_owner);
     if (!cut)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-slice.not-enough-memory-slice"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-slice.not-enough-memory-slice"));
     }
     return cut;
 }
@@ -819,8 +819,8 @@ typedef struct
 {
     CliEffect *effect;
     const char *path;
-    CliSliceLine each;
-    CliSliceWindow window;
+    SliceLine each;
+    SliceWindow window;
     void *context;
     unsigned int height;
     unsigned int next;
@@ -865,7 +865,7 @@ static int cli_slices_reach(const CliEffectReachedCfg *args)
         if (!EMBED_CALL(cli_slice_cut, SymbolsSliceCtx, .effect = slices->effect, .path = slices->path, .first = first,
                         .last_value = last, .opener = slices->opener, .openers = slices->openers, .each = slices->each,
                         .context = slices->context) ||
-            !EMBED_CALL(slices->window, CliSliceWindowCfg, .context = slices->context, .first = first, .last = last,
+            !EMBED_CALL(slices->window, SliceWindowCfg, .context = slices->context, .first = first, .last = last,
                         .opener = slices->opener, .openers = slices->openers))
         {
             return 0;
@@ -900,7 +900,7 @@ static int cli_slices_reach(const CliEffectReachedCfg *args)
     return 1;
 }
 
-int cli_symbols_slices_each(const CliSymbolsPathTextSizeContextErrMsgCfg *args)
+int symbols_slices_each(const SymbolsPathTextSizeContextErrMsgCfg *args)
 {
     // This walk hands its slices on as it reaches their lines, and a second walk would hand them on twice. Thus its
     // cell takes the max scale
@@ -931,7 +931,7 @@ int cli_symbols_slices_each(const CliSymbolsPathTextSizeContextErrMsgCfg *args)
     EMBED_CALL(cli_symbols_text_length_internal.effect_input_back, CliSymbolsTextLengthCtx, .effect = effect);
     if (refused)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-slice.not-enough-memory-slices"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-slice.not-enough-memory-slices"));
     }
     return !refused;
 }

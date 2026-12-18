@@ -60,9 +60,9 @@ typedef struct
 // carriage return and a newline, and the indentation and its step. The indentation is tabs 1, spaces 0, or -1 where
 // nothing set it. Then the bytes that orior holds in RAM, 0 where no reading came.
 //
-// Then the notice's first line, empty for none, whether it is a failure's, and whether Do Not Disturb holds the notices
-// and how many wait on it. Then where the items go, NULL for the bar as it starts. Last, the plugins' badges, empty or
-// NULL for none
+// Then the notice's first line, empty for none, and whether it is a failure's. Then whether Do Not Disturb holds the
+// notices, and how many wait on it. Then where the items go, NULL for the bar as it starts. Last, the plugins'
+// badges, empty or NULL for none
 typedef struct
 {
     const char *path;
@@ -87,9 +87,9 @@ typedef struct
 // shows not
 typedef struct
 {
-    GuiRect notice;
-    GuiRect silence;
-    GuiRect focus;
+    Rect notice;
+    Rect silence;
+    Rect focus;
 } GuiStatusPlaces;
 
 // the memory reading in megabytes, to a tenth under a hundred, into `text` of `size` bytes
@@ -108,20 +108,20 @@ unsigned int gui_statusbar_hit(const GuiStatusbarXCfg *args);
 struct GuiStatusbarStatusCfg
 {
     const GuiStatus *status;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    GuiIcons *icons;
-    const GuiPalette *palette;
-    const GuiFrame *frame;
+    Raster *raster;
+    Glyphs *glyphs;
+    Icons *icons;
+    const Palette *palette;
+    const WindowFrame *frame;
     GuiStatusPlaces *places;
 };
 
 struct GuiStatusbarXCfg
 {
     const GuiStatus *status;
-    GuiGlyphs *glyphs;
-    GuiIcons *icons;
-    const GuiFrame *frame;
+    Glyphs *glyphs;
+    Icons *icons;
+    const WindowFrame *frame;
     int x;
     int y;
 };

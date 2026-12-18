@@ -64,8 +64,8 @@ typedef struct
     unsigned int mode;
     int goal_set;
     unsigned long long goal;
-    CliPosition visual_anchor;
-    CliPosition visual_head;
+    Position visual_anchor;
+    Position visual_head;
     int prompt_open;
     int prompt_back;
     int searched;
@@ -133,20 +133,20 @@ typedef struct
 typedef struct
 {
     int found;
-    CliPosition to;
+    Position to;
     int inclusive;
     int linewise;
     int goal_stays;
     int has_end;
-    CliPosition end;
+    Position end;
 } CliVimFound;
 
 // A span of the text: whether one is, its start, the place after it, and whether it takes whole lines
 typedef struct
 {
     int found;
-    CliPosition start;
-    CliPosition end;
+    Position start;
+    Position end;
     int lines;
 } CliVimSpan;
 
@@ -164,10 +164,10 @@ struct CliVimCtx
     unsigned long long line;
     unsigned long long count;
     int counted;
-    CliPosition place;
-    CliPosition from;
-    CliPosition to;
-    CliPosition *place_out;
+    Position place;
+    Position from;
+    Position to;
+    Position *place_out;
     unsigned int character;
     unsigned int how;
     unsigned int name;
@@ -228,7 +228,7 @@ unsigned long long cli_vim_first_character(const CliVimCtx *args);
 // a line's last character (vim_motions.c)
 unsigned long long cli_vim_last_col(const CliVimCtx *args);
 // the place that Vim's cursor is at, the selection's head in visual mode (vim_motions.c)
-CliPosition cli_vim_head(const CliVimCtx *args);
+Position cli_vim_head(const CliVimCtx *args);
 // the cursor put at `place`, with the line and the column cut to the text, on a character outside insert mode. The code
 // lets go the column that moves go back to, unless `goal_stays` (vim_motions.c)
 void cli_vim_put(const CliVimCtx *args);
@@ -307,7 +307,7 @@ typedef struct
     unsigned int (*type)(const CliVimCtx *args);
     unsigned long long (*first_character)(const CliVimCtx *args);
     unsigned long long (*last_col)(const CliVimCtx *args);
-    CliPosition (*head)(const CliVimCtx *args);
+    Position (*head)(const CliVimCtx *args);
     void (*put)(const CliVimCtx *args);
     void (*motion)(const CliVimCtx *args);
     void (*move_by)(const CliVimCtx *args);

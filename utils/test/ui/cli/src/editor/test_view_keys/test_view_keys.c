@@ -26,35 +26,35 @@ static const char s_key[] = "check:view";
 
 static char s_error[256];
 
-static CliViewInput view_key(const char *name)
+static ViewInput view_key(const char *name)
 {
-    CliViewInput input;
+    ViewInput input;
     memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
-    input.type = CLI_VIEW_KEY;
+    input.type = EDITOR_VIEW_KEY;
     input.name = name;
     return input;
 }
 
 // the input sent to the view `key`, asserted accepted
-static void input_sent_to(const char *key, const CliViewInput *input)
+static void input_sent_to(const char *key, const ViewInput *input)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const int accepted =
-        EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(accepted, s_error);
 }
 
 // the input sent to the view, asserted accepted
-static void input_sent(const CliViewInput *input)
+static void input_sent(const ViewInput *input)
 {
     input_sent_to(s_key, input);
 }
 
 // a key sent to the view, asserted accepted
-static void key(const CliNameCfg *args)
+static void key(const NameCfg *args)
 {
-    const CliViewInput input = view_key(args->name);
+    const ViewInput input = view_key(args->name);
     input_sent(&input);
 }
 
@@ -65,8 +65,8 @@ void setUp(void)
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
 }
 
 void test_the_view_knows_each_command_that_it_runs_by_name_and_no_other(void)
@@ -78,10 +78,10 @@ void test_the_view_knows_each_command_that_it_runs_by_name_and_no_other(void)
         "unique-lines",     "upper-case"};
     for (unsigned int at = 0u; at < (sizeof(s_known) / sizeof(s_known[0])); at += 1u)
     {
-        TEST_ASSERT_TRUE_MESSAGE(cli_view_command_known(&(CliViewAtCfg){.key = s_known[at]}), s_known[at]);
+        TEST_ASSERT_TRUE_MESSAGE(view_command_known(&(ViewAtCfg){.key = s_known[at]}), s_known[at]);
     }
-    TEST_ASSERT_FALSE(cli_view_command_known(&(CliViewAtCfg){.key = "split-down"}));
-    TEST_ASSERT_FALSE(cli_view_command_known(&(CliViewAtCfg){.key = "sort"}));
-    TEST_ASSERT_FALSE(cli_view_command_known(&(CliViewAtCfg){.key = "upper-cases"}));
-    TEST_ASSERT_FALSE(cli_view_command_known(&(CliViewAtCfg){.key = ""}));
+    TEST_ASSERT_FALSE(view_command_known(&(ViewAtCfg){.key = "split-down"}));
+    TEST_ASSERT_FALSE(view_command_known(&(ViewAtCfg){.key = "sort"}));
+    TEST_ASSERT_FALSE(view_command_known(&(ViewAtCfg){.key = "upper-cases"}));
+    TEST_ASSERT_FALSE(view_command_known(&(ViewAtCfg){.key = ""}));
 }

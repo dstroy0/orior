@@ -137,7 +137,7 @@ EMBED_INLINE int cli_decode(const ArchiveDeflateCtx *args)
         unsigned int bit = 0u;
         if (!EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = args->bits, .count = 1u, .value = &bit))
         {
-            mmgr_line_put(args->err_msg, cli_message("archive-deflate.deflated-data-ends-early"));
+            mmgr_line_put(args->err_msg, command_line_message("archive-deflate.deflated-data-ends-early"));
             return 0;
         }
         // a bit and a count are small, which an int stores
@@ -148,7 +148,7 @@ EMBED_INLINE int cli_decode(const ArchiveDeflateCtx *args)
             const int place = index + code - first;
             if ((place < 0) || (place >= 320))
             {
-                mmgr_line_put(args->err_msg, cli_message("archive-deflate.code-past-table"));
+                mmgr_line_put(args->err_msg, command_line_message("archive-deflate.code-past-table"));
                 return 0;
             }
             // a place in the table, not negative as checked above
@@ -159,7 +159,7 @@ EMBED_INLINE int cli_decode(const ArchiveDeflateCtx *args)
         first = (first + count) << 1;
         code <<= 1;
     }
-    mmgr_line_put(args->err_msg, cli_message("archive-deflate.code-no-table-contains"));
+    mmgr_line_put(args->err_msg, command_line_message("archive-deflate.code-no-table-contains"));
     return 0;
 }
 
@@ -179,7 +179,7 @@ static int cli_codes(const ArchiveDeflateCtx *args)
         {
             if (*size >= args->capacity)
             {
-                mmgr_line_put(args->err_msg, cli_message("archive-deflate.inflated-data-larger-than"));
+                mmgr_line_put(args->err_msg, command_line_message("archive-deflate.inflated-data-larger-than"));
                 return 0;
             }
             // a literal is below 256, a byte
@@ -198,8 +198,9 @@ static int cli_codes(const ArchiveDeflateCtx *args)
         if ((at >= 29u) || !EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = args->bits,
                                        .count = g_cli_length_extra[at], .value = &extra))
         {
-            mmgr_line_put(args->err_msg, (at >= 29u) ? cli_message("archive-deflate.length-past-table")
-                                                     : cli_message("archive-deflate.deflated-data-ends-early"));
+            mmgr_line_put(args->err_msg, (at >= 29u)
+                                             ? command_line_message("archive-deflate.length-past-table")
+                                             : command_line_message("archive-deflate.deflated-data-ends-early"));
             return 0;
         }
         const unsigned long long length = g_cli_length_base[at] + extra;
@@ -211,19 +212,20 @@ static int cli_codes(const ArchiveDeflateCtx *args)
         if ((code >= 30u) || !EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = args->bits,
                                          .count = g_cli_distance_extra[code], .value = &distance_extra))
         {
-            mmgr_line_put(args->err_msg, (code >= 30u) ? cli_message("archive-deflate.distance-past-table")
-                                                       : cli_message("archive-deflate.deflated-data-ends-early"));
+            mmgr_line_put(args->err_msg, (code >= 30u)
+                                             ? command_line_message("archive-deflate.distance-past-table")
+                                             : command_line_message("archive-deflate.deflated-data-ends-early"));
             return 0;
         }
         const unsigned long long distance = g_cli_distance_base[code] + distance_extra;
         if (distance > *size)
         {
-            mmgr_line_put(args->err_msg, cli_message("archive-deflate.distance-back-past-start"));
+            mmgr_line_put(args->err_msg, command_line_message("archive-deflate.distance-back-past-start"));
             return 0;
         }
         if ((*size + length) > args->capacity)
         {
-            mmgr_line_put(args->err_msg, cli_message("archive-deflate.inflated-data-larger-than"));
+            mmgr_line_put(args->err_msg, command_line_message("archive-deflate.inflated-data-larger-than"));
             return 0;
         }
         const unsigned long long from = *size - distance;
@@ -258,24 +260,24 @@ static int cli_block_stored(const ArchiveDeflateCtx *args)
     const unsigned long long at = args->bits->at;
     if ((at + 4ULL) > args->data_size)
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-deflate.header-stored-block-ends"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-deflate.header-stored-block-ends"));
         return 0;
     }
     const unsigned int length = args->data[at] | ((unsigned int)args->data[at + 1ULL] << 8u);
     const unsigned int check = args->data[at + 2ULL] | ((unsigned int)args->data[at + 3ULL] << 8u);
     if (length != ((~check) & 0xffffu))
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-deflate.length-stored-block-not"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-deflate.length-stored-block-not"));
         return 0;
     }
     if ((at + 4ULL + length) > args->data_size)
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-deflate.stored-block-ends-too"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-deflate.stored-block-ends-too"));
         return 0;
     }
     if ((*args->size + length) > args->capacity)
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-deflate.inflated-data-larger-than"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-deflate.inflated-data-larger-than"));
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->out + *args->size, .src = args->data + at + 4ULL, .bytes = length});
@@ -319,7 +321,7 @@ EMBED_INLINE int cli_length_symbol(const ArchiveDeflateCtx *args)
     }
     if ((symbol == 16u) && (args->count == 0u))
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-deflate.repeat-nothing-before"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-deflate.repeat-nothing-before"));
         return 0;
     }
     static const unsigned int s_extra_bits[3] = {2u, 3u, 7u};
@@ -328,7 +330,7 @@ EMBED_INLINE int cli_length_symbol(const ArchiveDeflateCtx *args)
     const unsigned int repeat = symbol - 16u;
     if (!EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = args->bits, .count = s_extra_bits[repeat], .value = &extra))
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-deflate.deflated-data-ends-early"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-deflate.deflated-data-ends-early"));
         return 0;
     }
     *args->value = (symbol == 16u) ? args->lengths_out[args->count - 1u] : 0u;
@@ -361,7 +363,7 @@ EMBED_INLINE int cli_lengths_read(const ArchiveDeflateCtx *args)
         }
         if (count > whole)
         {
-            mmgr_line_put(args->err_msg, cli_message("archive-deflate.code-lengths-overrun"));
+            mmgr_line_put(args->err_msg, command_line_message("archive-deflate.code-lengths-overrun"));
             return 0;
         }
     }
@@ -395,7 +397,7 @@ static int cli_block_dynamic(const ArchiveDeflateCtx *args)
     }
     if (!done)
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-deflate.deflated-data-ends-early"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-deflate.deflated-data-ends-early"));
         return 0;
     }
     EMBED_CALL(cli_huffman_get, ArchiveDeflateCtx, .lengths = lengths, .count = 19u, .huffman = &s_lengths_code);
@@ -407,7 +409,7 @@ static int cli_block_dynamic(const ArchiveDeflateCtx *args)
     }
     if ((literals > 288u) || (distances > 32u))
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-deflate.code-lengths-overrun"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-deflate.code-lengths-overrun"));
         return 0;
     }
     EMBED_CALL(cli_huffman_get, ArchiveDeflateCtx, .lengths = all, .count = literals, .huffman = &s_literals);
@@ -429,12 +431,12 @@ int cli_inflate(const CliArchiveSizeCfg *args)
         if (!EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = &bits, .count = 1u, .value = &last) ||
             !EMBED_CALL(cli_alloc, ArchiveDeflateCtx, .bits = &bits, .count = 2u, .value = &type))
         {
-            mmgr_line_put(args->err_msg, cli_message("archive-deflate.deflated-data-ends-early"));
+            mmgr_line_put(args->err_msg, command_line_message("archive-deflate.deflated-data-ends-early"));
             return 0;
         }
         if (type >= 3u)
         {
-            mmgr_line_put(args->err_msg, cli_message("archive-deflate.block-type-deflate-none"));
+            mmgr_line_put(args->err_msg, command_line_message("archive-deflate.block-type-deflate-none"));
             return 0;
         }
         if (!EMBED_CALL(s_blocks[type], ArchiveDeflateCtx, .bits = &bits, .data = args->data, .data_size = args->size,

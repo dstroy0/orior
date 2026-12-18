@@ -139,7 +139,7 @@ int cli_ipp_value_text(const CliIppMessageValueCfg *args);
 int cli_ipp_first_text(const CliIppNameCfg *args);
 // the first number of an attribute. It answers as cli_ipp_first_text does
 int cli_ipp_first_number(const CliIppNameCfg *args);
-// where an ipp:// address reaches: its host, its port and its path, each host and path sized for CLI_PATH_MAX_LEN: 1,
+// where an ipp:// address reaches: its host, its port and its path, each host and path sized for PATH_MAX_LEN: 1,
 // or 0 with why given
 int cli_ipp_address(const CliIppErrMsgCfg *args);
 // `request` sent to the printer at `uri`, `document` of `size` bytes after it, and its answer read into `answer`,
@@ -163,9 +163,9 @@ typedef struct
 // A printer a CUPS server shares: its name, its ipp:// address and what it is
 typedef struct
 {
-    char name[CLI_PATH_MAX_LEN];
-    char uri[CLI_PATH_MAX_LEN];
-    char about[CLI_PATH_MAX_LEN];
+    char name[PATH_MAX_LEN];
+    char uri[PATH_MAX_LEN];
+    char about[PATH_MAX_LEN];
 } CliIppShared;
 
 // what an IPP status means, in words into `err_msg`, and whether it is success (ipp_jobs.c)

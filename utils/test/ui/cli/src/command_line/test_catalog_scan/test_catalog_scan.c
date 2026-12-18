@@ -25,7 +25,7 @@ void tearDown(void)
 
 void test_case_names_reads_the_line_after_the_case(void)
 {
-    char names[8][CLI_NAME_MAX_LEN];
+    char names[8][NAME_MAX_LEN];
     TEST_ASSERT_EQUAL_UINT(3u, EMBED_CALL(cli_catalog_text_variable_internal.case_names, CliCatalogTextVariableCtx,
                                           .text_read = "case \"$SIM\" in\n    a|b_c|d) ;;\n    *) exit 2 ;;\nesac\n",
                                           .variable = "SIM", .names_callback = names, .capacity = 8u));
@@ -39,7 +39,7 @@ void test_a_drivers_parts_join_its_literals(void)
     static const char s_source[] =
         "\"  --run names one part; the parts running in the order given: schedule, iapx-prove,\"\n"
         "            \" entropy, floor\\n\"";
-    char parts[8][CLI_NAME_MAX_LEN];
+    char parts[8][NAME_MAX_LEN];
     TEST_ASSERT_EQUAL_UINT(4u, EMBED_CALL(cli_catalog_capacity_internal.driver_parts, CliCatalogCapacityCtx,
                                           .source = s_source, .parts = parts, .capacity = 8u));
     TEST_ASSERT_EQUAL_STRING("schedule", parts[0]);

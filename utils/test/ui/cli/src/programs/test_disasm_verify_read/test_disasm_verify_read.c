@@ -64,7 +64,7 @@ static const char s_ghidra[] = "== cells_release\n"
 
 static CliDisasmInstruction s_one_units[CLI_DISASM_INSTRUCTIONS];
 static CliDisasmInstruction s_other_units[CLI_DISASM_INSTRUCTIONS];
-static char s_names[CLI_DISASM_FUNCTIONS][CLI_NAME_MAX_LEN];
+static char s_names[CLI_DISASM_FUNCTIONS][NAME_MAX_LEN];
 static CliDisasmReadState s_objdump_read_state;
 static CliDisasmReadState s_ghidra_read_state;
 static unsigned int s_at;
@@ -116,7 +116,7 @@ void test_the_irs_functions_are_counted_with_no_names_to_write(void)
 
 void test_a_defined_function_has_its_own_name_as_its_symbol(void)
 {
-    char symbol[CLI_NAME_MAX_LEN];
+    char symbol[NAME_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_verify_size_text.disasm_symbol_get, CliDisasmVerifySizeTextCfg,
                                 .text = s_symbols, .size = sizeof(s_symbols) - 1u, .name = "cells_release",
                                 .symbol_out = symbol));
@@ -125,7 +125,7 @@ void test_a_defined_function_has_its_own_name_as_its_symbol(void)
 
 void test_a_promoted_locals_symbol_has_the_link_time_suffix(void)
 {
-    char symbol[CLI_NAME_MAX_LEN];
+    char symbol[NAME_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_verify_size_text.disasm_symbol_get, CliDisasmVerifySizeTextCfg,
                                 .text = s_symbols, .size = sizeof(s_symbols) - 1u, .name = "cells_taken",
                                 .symbol_out = symbol));
@@ -134,7 +134,7 @@ void test_a_promoted_locals_symbol_has_the_link_time_suffix(void)
 
 void test_a_function_the_program_lacks_has_no_symbol(void)
 {
-    char symbol[CLI_NAME_MAX_LEN];
+    char symbol[NAME_MAX_LEN];
     TEST_ASSERT_FALSE(EMBED_CALL(cli_disasm_verify_size_text.disasm_symbol_get, CliDisasmVerifySizeTextCfg,
                                  .text = s_symbols, .size = sizeof(s_symbols) - 1u, .name = "cells_given",
                                  .symbol_out = symbol));

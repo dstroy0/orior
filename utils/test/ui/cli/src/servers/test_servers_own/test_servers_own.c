@@ -81,26 +81,26 @@ static void schema_check_given(const CliSchemaCfg *args)
 
 static void input_names_given(const CliBuildsPathTextCfg *args)
 {
-    args->each(&(CliEachNameSizeCfg){.context = args->context, .name = "alpha", .size = 5ULL});
-    args->each(&(CliEachNameSizeCfg){.context = args->context, .name = "beta", .size = 4ULL});
+    args->each(&(EachNameSizeCfg){.context = args->context, .name = "alpha", .size = 5ULL});
+    args->each(&(EachNameSizeCfg){.context = args->context, .name = "beta", .size = 4ULL});
 }
 
 // whether a check's run is still the last of its file
 static int s_last;
 
-static unsigned long long run_count_given(const CliServersKeyCtx *args)
+static unsigned long long run_count_given(const ServersKeyCtx *args)
 {
     (void)args;
     return 7ULL;
 }
 
-static int run_last_given(const CliServersKeyCtx *args)
+static int run_last_given(const ServersKeyCtx *args)
 {
     TEST_ASSERT_EQUAL_UINT64(7ULL, args->run_u64);
     return s_last;
 }
 
-static void key_get_given(const CliServersPathKeyCtx *args)
+static void key_get_given(const ServersPathKeyCtx *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->key_out, .src = args->path, .bytes = CLI_UNITY_LENGTH(args->path) + 1ULL});
 }
@@ -111,16 +111,16 @@ static char s_found[1u << 16u];
 static int s_always;
 static unsigned int s_stores;
 
-static int later_given(const CliServersRunCtx *args)
+static int later_given(const ServersRunCtx *args)
 {
     s_jobs += 1u;
-    args->run(&(CliServersJobCfg){.job = args->job, .size = args->size});
+    args->run(&(ServersJobCfg){.job = args->job, .size = args->size});
     return 1;
 }
 
-static void findings_store_given(const CliServersSizeCtx *args)
+static void findings_store_given(const ServersSizeCtx *args)
 {
-    TEST_ASSERT_EQUAL_STRING(CLI_SERVERS_OWN, args->id);
+    TEST_ASSERT_EQUAL_STRING(SERVERS_OWN, args->id);
     TEST_ASSERT_EQUAL_STRING("sinktree", args->sink->tree);
     VerbaLinea line = {s_found, sizeof(s_found), 0ULL};
     mmgr_line_put_n(&line, args->found, args->size);
@@ -144,47 +144,47 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 static const CliBuildsPathNs s_test_builds = {.build_type_get = build_type_get_given, .build_check = build_check_given};
 static const CliSchemaNs s_test_schema = {.reads = schema_reads_given, .check = schema_check_given};
 static const CliBuildsPathTextNs s_test_names = {.build_input_names = input_names_given};
-static const CliServersKeyNs s_test_key = {.run_count = run_count_given, .run_last = run_last_given};
-static const CliServersPathKeyNs s_test_key_get = {.key_get = key_get_given};
-static const CliServersRunNs s_test_run = {.later = later_given};
-static const CliServersSizeNs s_test_size = {.findings_store = findings_store_given};
+static const ServersKeyNs s_test_key = {.run_count = run_count_given, .run_last = run_last_given};
+static const ServersPathKeyNs s_test_key_get = {.key_get = key_get_given};
+static const ServersRunNs s_test_run = {.later = later_given};
+static const ServersSizeNs s_test_size = {.findings_store = findings_store_given};
 
 #define cli_builds_path s_test_builds
 #define cli_schema s_test_schema
 #define cli_builds_path_text s_test_names
-#define cli_servers_key_internal s_test_key
-#define cli_servers_path_key_internal s_test_key_get
-#define cli_servers_run_internal s_test_run
-#define cli_servers_size_internal s_test_size
+#define servers_key_internal s_test_key
+#define servers_path_key_internal s_test_key_get
+#define servers_run_internal s_test_run
+#define servers_size_internal s_test_size
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/servers/servers_own.c"
 #undef cli_builds_path
 #undef cli_schema
 #undef cli_builds_path_text
-#undef cli_servers_key_internal
-#undef cli_servers_path_key_internal
-#undef cli_servers_run_internal
-#undef cli_servers_size_internal
+#undef servers_key_internal
+#undef servers_path_key_internal
+#undef servers_run_internal
+#undef servers_size_internal
 #undef g_platform_guard
 
 // ---- the fixture ----
 
-static char s_root[CLI_PATH_MAX_LEN];
-static CliServersSink s_sink;
+static char s_root[PATH_MAX_LEN];
+static ServersSink s_sink;
 
 // the text the store `keyed` keeps under `key`, into `out` with a 0 after it, sized 256: 1, or 0 where it keeps none
-static int stored(const CliKeyed *keyed, const char *key, char *out)
+static int stored(const Keyed *keyed, const char *key, char *out)
 {
     const unsigned int place =
-        EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = keyed, .key = key);
-    if (place == CLI_KEYED_NONE)
+        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = keyed, .key = key);
+    if (place == KEYED_NONE)
     {
         return 0;
     }
-    CliKeyedEntry one = {0};
+    KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = keyed->page[place / CLI_KEYED_PAGE],
-                            .offset = (embed_word)(place % CLI_KEYED_PAGE) * sizeof(one),
+        &(CarcerMovableCfg){.cell = keyed->page[place / KEYED_PAGE],
+                            .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
                             .dst = &one,
                             .bytes = sizeof(one)});
     TEST_ASSERT_TRUE(one.text_size < 256ULL);
@@ -197,7 +197,7 @@ static int stored(const CliKeyed *keyed, const char *key, char *out)
 // the checked findings of `key` stored as `text`
 static void checked_put(const char *key, const char *text)
 {
-    TEST_ASSERT_TRUE(cli_servers_store_put(&(CliKeyedKeyAdjacentCfg){.keyed_out = &g_cli_servers_checked,
+    TEST_ASSERT_TRUE(servers_store_put(&(KeyedKeyAdjacentCfg){.keyed_out = &g_servers_checked,
                                                                      .key = key,
                                                                      .adjacent_value = "",
                                                                      .text = text,
@@ -207,25 +207,25 @@ static void checked_put(const char *key, const char *text)
 // the file at `path` checked as its text `text` is
 static void own_checked(const char *path, const char *text, unsigned long long size)
 {
-    cli_servers_check_own(
-        &(CliServersPathSizeRootSinkCtx){.path = path, .size = size, .root = "/tree", .sink = &s_sink, .text = text});
+    servers_check_own(
+        &(ServersPathSizeRootSinkCtx){.path = path, .size = size, .root = "/tree", .sink = &s_sink, .text = text});
 }
 
 // the full path of `name` in the case's tree
 static const char *full_of(const char *name)
 {
-    static char s_full[4][CLI_PATH_MAX_LEN];
+    static char s_full[4][PATH_MAX_LEN];
     static unsigned int s_next;
     char *const full = s_full[s_next % 4u];
     s_next += 1u;
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = full);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = full);
     return full;
 }
 
 // the tree's files `files` checked as the disk stores them
 static void tree_checked(const char *const *files, unsigned int count)
 {
-    cli_servers_check_tree_own(&(CliServersFilesCtx){.files = files, .count = count, .root = s_root, .sink = &s_sink});
+    servers_check_tree_own(&(ServersServersFilesCtx){.files = files, .count = count, .root = s_root, .sink = &s_sink});
 }
 
 void setUp(void)
@@ -249,16 +249,16 @@ void tearDown(void)
 {
 }
 
-// ---- cli_servers_own_reads ----
+// ---- servers_own_reads ----
 
 void test_orior_reads_build_files_and_json_itself(void)
 {
-    TEST_ASSERT_TRUE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/CMakeLists.txt"}));
-    TEST_ASSERT_TRUE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/a.json"}));
-    TEST_ASSERT_TRUE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/hero.SKELETON"}));
-    TEST_ASSERT_TRUE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/fight.game"}));
-    TEST_ASSERT_FALSE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/.game"}));
-    TEST_ASSERT_FALSE(cli_servers_own_reads(&(CliServersPathSizeRootSinkCtx){.path = "/tree/a.py"}));
+    TEST_ASSERT_TRUE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/CMakeLists.txt"}));
+    TEST_ASSERT_TRUE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/a.json"}));
+    TEST_ASSERT_TRUE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/hero.SKELETON"}));
+    TEST_ASSERT_TRUE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/fight.game"}));
+    TEST_ASSERT_FALSE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/.game"}));
+    TEST_ASSERT_FALSE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/a.py"}));
 }
 
 void test_a_skeleton_bakes_and_its_refusal_is_a_diagnostic_at_its_line(void)
@@ -295,7 +295,7 @@ void test_a_game_that_reads_whole_has_no_diagnostics(void)
     TEST_ASSERT_EQUAL_STRING("[[\"/tree/good.game\",[]]]", s_found);
 }
 
-// ---- cli_servers_check_own and own_job ----
+// ---- servers_check_own and own_job ----
 
 void test_a_build_file_is_checked_as_its_text_is_and_its_names_recorded(void)
 {
@@ -304,7 +304,7 @@ void test_a_build_file_is_checked_as_its_text_is_and_its_names_recorded(void)
     TEST_ASSERT_EQUAL_STRING("[[\"/tree/CMakeLists.txt\",[\"build\"]]]", s_found);
     TEST_ASSERT_EQUAL_INT(1, s_always);
     char names[256];
-    TEST_ASSERT_TRUE(stored(&g_cli_servers_input, "/tree/CMakeLists.txt", names));
+    TEST_ASSERT_TRUE(stored(&g_servers_input, "/tree/CMakeLists.txt", names));
     TEST_ASSERT_EQUAL_STRING("alpha\nbeta\n", names);
 }
 
@@ -325,7 +325,7 @@ void test_a_check_whose_run_is_no_longer_the_last_stores_nothing(void)
 void test_a_file_orior_does_not_read_or_past_the_largest_is_not_checked(void)
 {
     own_checked("/tree/a.py", "x", 1ULL);
-    own_checked("/tree/a.json", "{}", CLI_SERVERS_LARGEST + 1ULL);
+    own_checked("/tree/a.json", "{}", SERVERS_LARGEST + 1ULL);
     TEST_ASSERT_EQUAL_UINT(0u, s_jobs);
 }
 
@@ -341,7 +341,7 @@ void test_a_check_whose_names_cell_the_pool_refuses_records_no_names(void)
     s_refused = 1u;
     own_checked("/tree/CMakeLists.txt", "project(x)", 10ULL);
     char names[256];
-    TEST_ASSERT_TRUE(stored(&g_cli_servers_input, "/tree/CMakeLists.txt", names));
+    TEST_ASSERT_TRUE(stored(&g_servers_input, "/tree/CMakeLists.txt", names));
     TEST_ASSERT_EQUAL_STRING("", names);
     TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
 }
@@ -358,11 +358,11 @@ void test_a_job_shorter_than_its_text_does_nothing(void)
     static CliServersOwnJob s_job;
     memor.set(&(MemoriaCfg){.dst = &s_job, .val = 0, .bytes = sizeof(s_job)});
     s_job.size = 8ULL;
-    own_job(&(CliServersJobCfg){.job = &s_job, .size = sizeof(s_job)});
+    own_job(&(ServersJobCfg){.job = &s_job, .size = sizeof(s_job)});
     TEST_ASSERT_EQUAL_UINT(0u, s_stores);
 }
 
-// ---- cli_servers_check_tree_own, own_tree_job, own_tree_file and own_had ----
+// ---- servers_check_tree_own, own_tree_job, own_tree_file and own_had ----
 
 void test_the_tree_s_files_are_checked_as_the_disk_stores_them(void)
 {
@@ -381,10 +381,10 @@ void test_the_tree_s_files_are_checked_as_the_disk_stores_them(void)
     const char *const a = full_of("a.json");
     const char *const had = full_of("had.json");
     mmgr_line_put(&line, "[[");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &line,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &line,
                .text_bytes = (const unsigned char *)a, .length = CLI_UNITY_LENGTH(a));
     mmgr_line_put(&line, ",[1]],[");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &line,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &line,
                .text_bytes = (const unsigned char *)had, .length = CLI_UNITY_LENGTH(had));
     mmgr_line_put(&line, ",[]]]");
     (void)mmgr_line_finish(&line);

@@ -73,7 +73,7 @@ FILLED = {
 }
 VALUE = "sweep"
 
-# The menus open at once at most, as the window's CLI_MENU_LEVELS is. Also the steps of one door macro at most, as its
+# The menus open at once at most, as the window's MENU_LEVELS is. Also the steps of one door macro at most, as its
 # CLI_DOOR_MACRO_STEPS is. Last, the seconds that window.log rests before the sweep counts a macro's steps as done
 MENU_LEVELS = 4
 MACRO_STEPS = 64

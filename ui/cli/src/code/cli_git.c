@@ -46,7 +46,7 @@ int cli_git_head(const CliGitRootCommitCfg *args)
     const char *to = result->out + result->out_size;
     EMBED_CALL(cli_git_from_internal.trim, CliGitFromCtx, .from = &from, .to = &to);
     const char *space = from;
-    space += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = space, .at = 0ULL,
+    space += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = space, .at = 0ULL,
                         .size = (unsigned long long)(to - space), .set = " ");
     // Explicit cast reads the byte as its code point
     found = found && (space < to) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)space[1]});
@@ -61,7 +61,7 @@ int cli_git_head(const CliGitRootCommitCfg *args)
     }
     if (found)
     {
-        VerbaLinea line = {args->commit, CLI_NAME_MAX_LEN, 0ULL};
+        VerbaLinea line = {args->commit, NAME_MAX_LEN, 0ULL};
         mmgr_line_put_n(&line, from, (unsigned long long)(space - from));
         mmgr_line_finish(&line);
         *when = seconds;
@@ -121,29 +121,29 @@ int cli_git_branch(const CliGitCfg *args)
     static const char *const s_named[3] = {"rev-parse", "--abbrev-ref", "HEAD"};
     static const char *const s_short[3] = {"rev-parse", "--short", "HEAD"};
     if (!EMBED_CALL(cli_query_line, GitCtx, .root = args->root, .request = s_named, .count = 3u, .out = args->name,
-                    .capacity = CLI_NAME_MAX_LEN))
+                    .capacity = NAME_MAX_LEN))
     {
         return 0;
     }
-    return (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "HEAD", .cap = CLI_POOL_BYTES})) ||
+    return (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "HEAD", .cap = POOL_BYTES})) ||
            EMBED_CALL(cli_query_line, GitCtx, .root = args->root, .request = s_short, .count = 3u, .out = args->name,
-                      .capacity = CLI_NAME_MAX_LEN);
+                      .capacity = NAME_MAX_LEN);
 }
 
 void cli_git_name(const CliGitCfg *args)
 {
     static const char *const s_remote[3] = {"config", "--get", "remote.origin.url"};
-    char remote[CLI_PATH_MAX_LEN];
+    char remote[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_query_line, GitCtx, .root = args->root, .request = s_remote, .count = 3u, .out = remote,
                     .capacity = sizeof(remote)))
     {
         remote[0] = '\0';
     }
-    unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = remote, .cap = CLI_POOL_BYTES});
-    length = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = remote, .at = length,
+    unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = remote, .cap = POOL_BYTES});
+    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = remote, .at = length,
                         .set = "/");
     unsigned long long start = length;
-    start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = remote, .at = start,
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = remote, .at = start,
                        .set = "/:\\");
     if (((length - start) >= 4ULL) &&
         (memor.cmp(&(MemoriaCfg){.src = remote + length - 4ULL, .other = ".git", .bytes = 4u}) == 0))
@@ -152,36 +152,36 @@ void cli_git_name(const CliGitCfg *args)
     }
     if (length > start)
     {
-        VerbaLinea line = {args->name, CLI_NAME_MAX_LEN, 0ULL};
+        VerbaLinea line = {args->name, NAME_MAX_LEN, 0ULL};
         mmgr_line_put_n(&line, remote + start, length - start);
         mmgr_line_finish(&line);
         return;
     }
     // the folder's own name, the last part of its path
-    unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES});
-    end = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->root, .at = end,
+    unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
+    end = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->root, .at = end,
                      .set = "/\\");
     unsigned long long first = end;
-    first = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->root, .at = first,
+    first = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->root, .at = first,
                        .set = "/\\");
     const int is_drive = ((end - first) == 2ULL) && (args->root[first + 1ULL] == ':');
-    VerbaLinea line = {args->name, CLI_NAME_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->name, NAME_MAX_LEN, 0ULL};
     mmgr_line_put_n(&line, args->root + first, is_drive ? 0ULL : (end - first));
     mmgr_line_finish(&line);
 }
 
 int cli_git_stage_text(const CliGitRootFileStageCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char displayed[CLI_PATH_MAX_LEN];
-    char why[CLI_NAME_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char displayed[PATH_MAX_LEN];
+    char why[NAME_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_git_root_err_msg_internal.adjacent, CliGitRootErrMsgCtx, .root = args->root, .file = args->file,
                     .folder = folder, .displayed = displayed, .err_msg = &err_msg))
     {
         return 0;
     }
-    char named[CLI_PATH_MAX_LEN + 8u];
+    char named[PATH_MAX_LEN + 8u];
     VerbaLinea line = {named, sizeof(named), 0ULL};
     mmgr_line_ch(&line, ':');
     mmgr_line_decimal(&line, args->stage, 1u);
@@ -208,7 +208,7 @@ const char *cli_git_owner(const CliGitCountCtx *args)
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const char *const repo = args->repos[at];
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = repo, .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = repo, .cap = POOL_BYTES});
         const int contains = (size == 0ULL) ||
                              ((size == args->length) &&
                               (memor.cmp(&(MemoriaCfg){.src = args->path, .other = repo, .bytes = size}) == 0)) ||
@@ -232,7 +232,7 @@ EMBED_INLINE void cli_changed_at(const GitCtx *args)
     unsigned int count = args->count;
     static const char *const s_prefix[2] = {"rev-parse", "--show-prefix"};
     static const char *const s_status[5] = {"status", "--porcelain=v1", "-z", "--untracked-files=all", "--"};
-    char prefix[CLI_PATH_MAX_LEN];
+    char prefix[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_query_line, GitCtx, .root = args->folder, .request = s_prefix, .count = 2u, .out = prefix,
                     .capacity = sizeof(prefix)))
     {
@@ -246,14 +246,14 @@ EMBED_INLINE void cli_changed_at(const GitCtx *args)
         EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
         return;
     }
-    const unsigned long long prefix_length = cellul.len(&(CatenaFinitaCfg){.src = prefix, .cap = CLI_POOL_BYTES});
-    const unsigned long long repo_length = cellul.len(&(CatenaFinitaCfg){.src = args->repo, .cap = CLI_POOL_BYTES});
+    const unsigned long long prefix_length = cellul.len(&(CatenaFinitaCfg){.src = prefix, .cap = POOL_BYTES});
+    const unsigned long long repo_length = cellul.len(&(CatenaFinitaCfg){.src = args->repo, .cap = POOL_BYTES});
     const char *record = result->out;
     const char *const end = result->out + result->out_size;
     int skip = 0;
     while (record < end)
     {
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = record, .cap = CLI_POOL_BYTES});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = record, .cap = POOL_BYTES});
         const char *const next = record + length + 1;
         if (length == 0ULL)
         {
@@ -275,11 +275,11 @@ EMBED_INLINE void cli_changed_at(const GitCtx *args)
         const char tree = record[1];
         // the path that a rename or a copy came from follows it
         skip = (index == 'R') || (index == 'C');
-        if (EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = record + 3, .other_pointer = prefix,
+        if (EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = record + 3, .other_pointer = prefix,
                        .size = prefix_length) &&
             (args->found->count < CLI_GIT_CHANGED))
         {
-            char path[CLI_PATH_MAX_LEN];
+            char path[PATH_MAX_LEN];
             VerbaLinea line = {path, sizeof(path), 0ULL};
             mmgr_line_put(&line, args->repo);
             mmgr_line_put(&line, (repo_length != 0ULL) ? "/" : "");
@@ -287,20 +287,20 @@ EMBED_INLINE void cli_changed_at(const GitCtx *args)
             unsigned long long size = mmgr_line_finish(&line);
             // a repository under this one shows in its changes as a folder of new files
             unsigned long long trimmed = size;
-            trimmed = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = path,
+            trimmed = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = path,
                                  .at = trimmed, .set = "/");
             const char *const owner = EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = repos,
                                                  .count = count, .path = path, .length = trimmed);
             if ((size != 0ULL) && (owner != NULL) &&
-                (cellul.eq(&(CatenaFinitaCfg){.src = owner, .other = args->repo, .cap = CLI_POOL_BYTES})))
+                (cellul.eq(&(CatenaFinitaCfg){.src = owner, .other = args->repo, .cap = POOL_BYTES})))
             {
                 args->found->item[args->found->count].path = EMBED_CALL(
                     cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text, .from = path, .length = size);
                 args->found->item[args->found->count].state =
                     EMBED_CALL(cli_git_index_internal.state_get, CliGitIndexCtx, .index_value = index, .tree = tree);
-                // the name's place is below CLI_PATH_MAX_LEN, which an unsigned int counts
+                // the name's place is below PATH_MAX_LEN, which an unsigned int counts
                 args->found->item[args->found->count].name = (unsigned int)EMBED_CALL(
-                    cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = path, .at = size, .set = "/");
+                    text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path, .at = size, .set = "/");
                 args->found->count += 1u;
             }
         }
@@ -337,7 +337,7 @@ static void cli_git_change_with(const CliGitRootReposCfg *args, CliGitChangeCell
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         VerbaLinea line = {folder, sizeof(folder), 0ULL};
         mmgr_line_put(&line, args->root);
         if (repos[at][0] != '\0')
@@ -357,7 +357,7 @@ static void cli_git_change_with(const CliGitRootReposCfg *args, CliGitChangeCell
 
 void cli_git_change(const CliGitRootReposCfg *args)
 {
-    CliGitChangeCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_git_owner);
+    CliGitChangeCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_git_owner);
     if (cell == NULL)
     {
         return;
@@ -365,5 +365,5 @@ void cli_git_change(const CliGitRootReposCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_git_change_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_git_owner);
+    g_platform_guard->buf_release(cell, g_git_owner);
 }

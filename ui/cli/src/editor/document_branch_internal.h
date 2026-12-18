@@ -13,7 +13,7 @@
 #include "highlight.h"
 #include "pages.h"
 
-// The words of a text in one cell of the temporary tier, for one call of cli_document_words_each: each one's start
+// The words of a text in one cell of the temporary tier, for one call of document_words_each: each one's start
 // among `text` and its length
 typedef struct
 {
@@ -43,7 +43,7 @@ typedef struct
 // - `walking`: whether it walks, as a job of the store
 typedef struct
 {
-    CliThread thread;
+    Thread thread;
     int walking;
 } CliBranchWalker;
 // A range of lines that the walk colors:
@@ -246,7 +246,7 @@ typedef struct
     unsigned int close;
     unsigned int regions;
     unsigned int filled;
-    CliFoldEach each;
+    FoldEach each;
     void *context;
     VerbaLinea *colors;
     CliBranchWalker *walker;
@@ -295,7 +295,7 @@ typedef struct
 } DocumentBranchCtx;
 
 // The state that more than one of the document_branch files reads. The file that defines each one describes it
-extern CliDocColored g_document_colored;
+extern DocColored g_document_colored;
 extern int g_document_threaded;
 extern unsigned int g_document_walkers_max;
 extern CliBranchWalker g_document_walkers[CLI_DOC_WALKERS + 1u];
@@ -319,7 +319,7 @@ void branch_roles_read(const DocumentBranchCtx *args);
 unsigned int branch_roles(const DocumentBranchCtx *args);
 unsigned int branch_depth_rank(const DocumentBranchCtx *args);
 unsigned int branch_regions_get(const DocumentBranchCtx *args);
-void branch_name_pass(const CliNameEachCfg *args);
+void branch_name_pass(const NameEachCfg *args);
 int branch_claims_any(const DocumentBranchCtx *args);
 void branch_bounds(const DocumentBranchCtx *args);
 CliBranchRange branch_range_begin(const DocumentBranchCtx *args);

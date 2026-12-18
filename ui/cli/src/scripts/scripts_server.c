@@ -31,9 +31,9 @@ static ScriptsServerMessage *s_waiting[CLI_SCRIPTS_SERVER_PLACES];
 static unsigned int s_first;
 static unsigned int s_count;
 static int s_started;
-static CliJobRing s_server_jobs = CLI_JOB_RING_INIT(s_server_jobs);
-static CliWake s_queue_wake = CLI_WAKE_INIT;
-static CliThread s_worker;
+static JobRing s_server_jobs = JOB_RING_INIT(s_server_jobs);
+static Wake s_queue_wake = WAKE_INIT;
+static Thread s_worker;
 
 typedef struct
 {
@@ -96,7 +96,7 @@ static void server_unstarted_job(void *context)
 // the member `name` of the event's JSON: where its JSON starts and its bytes. 1, or 0 where the event has none
 EMBED_INLINE int server_member(const ScriptsServerCtx *args)
 {
-    return EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = args->body, .size_value = args->size,
+    return EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->body, .size_value = args->size,
                       .name = args->name, .start = args->start, .length_pointer = args->length);
 }
 
@@ -108,14 +108,14 @@ EMBED_INLINE int server_string(const ScriptsServerCtx *args)
     unsigned long long length = 0ULL;
     return EMBED_CALL(server_member, ScriptsServerCtx, .body = args->body, .size = args->size, .name = args->name,
                       .start = &start, .length = &length) &&
-           EMBED_CALL(cli_lsp_capacity.string, CliLspCapacityCfg, .text = args->body + start, .length = length,
+           EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = args->body + start, .length = length,
                       .out_capacity = args->out, .capacity = args->capacity);
 }
 
 // One message taken to the host of its plugin. A request of the server gets the host's answer
 EMBED_INLINE void server_taken(const ScriptsServerCtx *args)
 {
-    char id[CLI_NAME_MAX_LEN];
+    char id[NAME_MAX_LEN];
     char method[256];
     unsigned long long params = 0ULL;
     unsigned long long params_size = 0ULL;
@@ -132,9 +132,9 @@ EMBED_INLINE void server_taken(const ScriptsServerCtx *args)
     {
         return;
     }
-    char *const answer_text = g_platform_guard->temporary_buf_alloc(CLI_SCRIPTS_SERVER_ANSWER, g_cli_scripts_owner);
+    char *const answer_text = g_platform_guard->temporary_buf_alloc(CLI_SCRIPTS_SERVER_ANSWER, g_scripts_owner);
     VerbaLinea answer = mmgr_line_over(answer_text, (answer_text != NULL) ? CLI_SCRIPTS_SERVER_ANSWER : 0ULL);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int answered =
         EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = id, .source = CLI_SCRIPTS_SERVER, .name = method,
@@ -149,11 +149,11 @@ EMBED_INLINE void server_taken(const ScriptsServerCtx *args)
         request_text[request_size] = '\0';
         const int has = answered && mmgr_line_ok(&answer) && (answer.at > 0ULL);
         err_msg.at = 0ULL;
-        (void)EMBED_CALL(cli_servers_err_msg_id.plugin_answer, CliServersErrMsgIdCfg, .err_msg = &err_msg, .id = id,
+        (void)EMBED_CALL(servers_err_msg_id.plugin_answer, ServersErrMsgIdCfg, .err_msg = &err_msg, .id = id,
                          .request = request_text, .result_text = has ? answer_text : "null",
                          .length = has ? answer.at : 4ULL);
     }
-    g_platform_guard->buf_release(answer_text, g_cli_scripts_owner);
+    g_platform_guard->buf_release(answer_text, g_scripts_owner);
 }
 
 // The worker: each message taken in the order that it came, and a wait while no message waits. No caller waits for
@@ -164,12 +164,12 @@ static void server_work(void *context)
     (void)context;
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_queue_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_queue_wake);
         ScriptsServerJob taken = {NULL, 0, 0};
-        cli_job_ring_run(&s_server_jobs, server_taken_job, &taken);
+        job_ring_run(&s_server_jobs, server_taken_job, &taken);
         if (taken.message == NULL)
         {
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_queue_wake, .seen = seen);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_queue_wake, .seen = seen);
             continue;
         }
         PlatformPoolPass pass;
@@ -178,19 +178,19 @@ static void server_work(void *context)
             return;
         }
         EMBED_CALL(server_taken, ScriptsServerCtx, .body = taken.message->json, .size = taken.message->size);
-        g_platform_guard->buf_release(taken.message->json, g_cli_scripts_owner);
-        g_platform_guard->buf_release(taken.message, g_cli_scripts_owner);
+        g_platform_guard->buf_release(taken.message->json, g_scripts_owner);
+        g_platform_guard->buf_release(taken.message, g_scripts_owner);
         platform_pool_pass_left(&pass);
     }
 }
 
-void cli_scripts_server_emit(const CliEachEventJsonSizeCfg *args)
+void cli_scripts_server_emit(const EachEventJsonSizeCfg *args)
 {
     if (!cellul.eq(&(CatenaFinitaCfg){.src = args->event, .other = "plugin-server", .cap = 16u}))
     {
         return;
     }
-    char *const json = g_platform_guard->persistent_buf_alloc(args->size + 1ULL, g_cli_scripts_owner);
+    char *const json = g_platform_guard->persistent_buf_alloc(args->size + 1ULL, g_scripts_owner);
     if (json == NULL)
     {
         return;
@@ -198,28 +198,28 @@ void cli_scripts_server_emit(const CliEachEventJsonSizeCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = json, .src = args->json, .bytes = (embed_word)args->size});
     json[args->size] = '\0';
     ScriptsServerMessage *const message = (ScriptsServerMessage *)g_platform_guard->persistent_buf_alloc(
-        sizeof(ScriptsServerMessage), g_cli_scripts_owner);
+        sizeof(ScriptsServerMessage), g_scripts_owner);
     if (message == NULL)
     {
-        g_platform_guard->buf_release(json, g_cli_scripts_owner);
+        g_platform_guard->buf_release(json, g_scripts_owner);
         return;
     }
     *message = (ScriptsServerMessage){json, args->size};
     ScriptsServerJob pushed = {message, 0, 0};
-    cli_job_ring_run(&s_server_jobs, server_pushed_job, &pushed);
+    job_ring_run(&s_server_jobs, server_pushed_job, &pushed);
     // the call drops a message that finds the table full, as the emit waits for no worker
     if (!pushed.pushed)
     {
-        g_platform_guard->buf_release(message, g_cli_scripts_owner);
-        g_platform_guard->buf_release(json, g_cli_scripts_owner);
+        g_platform_guard->buf_release(message, g_scripts_owner);
+        g_platform_guard->buf_release(json, g_scripts_owner);
     }
     if (pushed.start)
     {
-        s_worker = (CliThread){server_work, NULL, 0u};
-        if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_worker))
+        s_worker = (Thread){server_work, NULL, 0u};
+        if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_worker))
         {
-            cli_job_ring_run(&s_server_jobs, server_unstarted_job, NULL);
+            job_ring_run(&s_server_jobs, server_unstarted_job, NULL);
         }
     }
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_queue_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_queue_wake);
 }

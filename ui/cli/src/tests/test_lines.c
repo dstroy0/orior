@@ -6,7 +6,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "test_runs_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -18,7 +18,7 @@ typedef struct
 // whether `length` bytes from `start` of `text` contain `part`
 EMBED_INLINE int python_contains(const TestLinesCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->part, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->part, .cap = POOL_BYTES});
     for (unsigned long long at = 0ULL; at + size <= args->length; at += 1ULL)
     {
         if (memor.cmp(&(MemoriaCfg){.src = args->text + at, .other = args->part, .bytes = size}) == 0)
@@ -39,14 +39,14 @@ int cli_test_pytest_line(const CliTestRunsSizeCtx *args)
     static const char *const s_outcomes[6] = {"passed", "failed", "failed", "skipped", "skipped", "passed"};
     while ((size > 0ULL) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n\f\v", .cap = CLI_POOL_BYTES, .byte = args->line[size - 1ULL]}) != NULL))
+                .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[size - 1ULL]}) != NULL))
     {
         size -= 1ULL;
     }
     for (unsigned int word_text = 0u; word_text < 6u; word_text += 1u)
     {
         const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = s_words[word_text], .cap = CLI_POOL_BYTES});
+            cellul.len(&(CatenaFinitaCfg){.src = s_words[word_text], .cap = POOL_BYTES});
         unsigned long long at = 0ULL;
         while ((at + length <= size) &&
                (memor.cmp(&(MemoriaCfg){.src = args->line + at, .other = s_words[word_text], .bytes = length}) != 0))
@@ -60,12 +60,12 @@ int cli_test_pytest_line(const CliTestRunsSizeCtx *args)
         unsigned long long start = 0ULL;
         unsigned long long end = at;
         while ((start < end) &&
-               (cellul.chr(&(CatenaFinitaCfg){.src = " \t", .cap = CLI_POOL_BYTES, .byte = args->line[start]}) != NULL))
+               (cellul.chr(&(CatenaFinitaCfg){.src = " \t", .cap = POOL_BYTES, .byte = args->line[start]}) != NULL))
         {
             start += 1ULL;
         }
         while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                     .src = " \t", .cap = CLI_POOL_BYTES, .byte = args->line[end - 1ULL]}) != NULL))
+                                     .src = " \t", .cap = POOL_BYTES, .byte = args->line[end - 1ULL]}) != NULL))
         {
             end -= 1ULL;
         }
@@ -100,26 +100,26 @@ int cli_test_unittest_line(const CliTestRunsSizeLineCtx *args)
         return 0;
     }
     unsigned long long open = 0ULL;
-    open = EMBED_CALL(cli_text_at_size_first.to_pair, CliTextAtSizeFirstCfg, .text = args->line, .at = 0ULL,
+    open = EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg, .text = args->line, .at = 0ULL,
                       .size = split, .first = ' ', .second = '(');
     if (open + 2ULL > split)
     {
         return 0;
     }
     const unsigned long long dotted_size =
-        EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->line + open + 2ULL,
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->line + open + 2ULL,
                    .at = split - open - 2ULL, .set = ")");
     unsigned long long tail = split + 5ULL;
     unsigned long long tail_size = args->size - tail;
     while ((tail_size > 0ULL) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = CLI_POOL_BYTES, .byte = args->line[tail]}) != NULL))
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n", .cap = POOL_BYTES, .byte = args->line[tail]}) != NULL))
     {
         tail += 1ULL;
         tail_size -= 1ULL;
     }
     while ((tail_size > 0ULL) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n", .cap = CLI_POOL_BYTES, .byte = args->line[tail + tail_size - 1ULL]}) != NULL))
+                .src = " \t\r\n", .cap = POOL_BYTES, .byte = args->line[tail + tail_size - 1ULL]}) != NULL))
     {
         tail_size -= 1ULL;
     }
@@ -157,12 +157,12 @@ int cli_test_unittest_line(const CliTestRunsSizeLineCtx *args)
 
 void cli_test_dot(const CliTestRunsCtx *args)
 {
-    char dotted[CLI_PATH_MAX_LEN * 2u];
+    char dotted[PATH_MAX_LEN * 2u];
     VerbaLinea line = {dotted, sizeof(dotted), 0ULL};
     const char *const path = cellul.find(
-        &(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES, .other = "::", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
     unsigned long long module = (path != NULL) ? (unsigned long long)(path - args->id)
-                                               : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES});
+                                               : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
     while ((module >= 3ULL) &&
            (memor.cmp(&(MemoriaCfg){.src = args->id + module - 3ULL, .other = ".py", .bytes = 3u}) == 0))
     {
@@ -176,15 +176,15 @@ void cli_test_dot(const CliTestRunsCtx *args)
     {
         rest += 2;
         const char *const next = cellul.find(
-            &(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .other = "::", .other_cap = CLI_POOL_BYTES});
+            &(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
         mmgr_line_ch(&line, '.');
         mmgr_line_put_n(&line, rest,
                         (next != NULL) ? (unsigned long long)(next - rest)
-                                       : cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES}));
+                                       : cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}));
         rest = next;
     }
     mmgr_line_finish(&line);
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = dotted);
 }
 

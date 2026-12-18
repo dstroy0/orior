@@ -9,7 +9,7 @@
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/ed25519.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/text/base64.h"
@@ -183,7 +183,7 @@ static const char *s_host;
 static unsigned int s_port;
 static unsigned long long s_rekey;
 static unsigned long long s_now;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 // the seeds and the public keys of the reader and of the far host
@@ -766,7 +766,7 @@ static const char *message_of(const char *id, const char *name, const char *valu
 {
     static char text[1024];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = id,
+    command_line_message_put(&(MessageCfg){.id = id,
                                      .out = &line,
                                      .names = (const char *const[]){name},
                                      .values = (const char *const[]){value},
@@ -1093,8 +1093,8 @@ void test_a_connection_that_cannot_begin_says_so(void)
 
 void test_the_paths_come_from_the_home_of_the_reader(void)
 {
-    char key[CLI_PATH_MAX_LEN];
-    char known[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
+    char known[PATH_MAX_LEN];
     const CliRemoteSshCfg paths = {.key_path_out = key, .known_hosts_path_out = known};
     TEST_ASSERT_TRUE(cli_remote_ssh_paths(&paths));
     TEST_ASSERT_EQUAL_STRING("/home/u/.ssh/id_ed25519", key);
@@ -1109,16 +1109,16 @@ void test_the_paths_come_from_the_home_of_the_reader(void)
 
 void test_a_home_past_the_room_of_a_path_gives_no_paths(void)
 {
-    char key[CLI_PATH_MAX_LEN];
-    char known[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
+    char known[PATH_MAX_LEN];
     const CliRemoteSshCfg paths = {.key_path_out = key, .known_hosts_path_out = known};
-    static char home[CLI_PATH_MAX_LEN];
+    static char home[PATH_MAX_LEN];
     // a home that leaves room for the key's path alone, and then for neither
     static const unsigned int cuts[2] = {17u, 2u};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        memor.set(&(MemoriaCfg){.dst = home, .val = 'h', .bytes = CLI_PATH_MAX_LEN - cuts[at]});
-        home[CLI_PATH_MAX_LEN - cuts[at]] = '\0';
+        memor.set(&(MemoriaCfg){.dst = home, .val = 'h', .bytes = PATH_MAX_LEN - cuts[at]});
+        home[PATH_MAX_LEN - cuts[at]] = '\0';
         s_home = home;
         TEST_ASSERT_FALSE(cli_remote_ssh_paths(&paths));
     }
@@ -1444,8 +1444,8 @@ void test_a_disconnect_fails_the_client_with_its_reason_cut_to_its_room(void)
     memor.set(&(MemoriaCfg){.dst = &rest[8], .val = 'r', .bytes = 300u});
     server_message(SSH_DISCONNECT, rest, 308ULL);
     (void)stepped();
-    const unsigned long long head =
-        cellul.len(&(CatenaFinitaCfg){.src = cli_message("remote-ssh.far-host-ended-connection"), .cap = 256u});
+    const unsigned long long head = cellul.len(
+        &(CatenaFinitaCfg){.src = command_line_message("remote-ssh.far-host-ended-connection"), .cap = 256u});
     TEST_ASSERT_EQUAL_UINT64(head + 200ULL, cellul.len(&(CatenaFinitaCfg){.src = s_ssh.why, .cap = 512u}));
 }
 
@@ -1460,7 +1460,7 @@ void test_a_disconnect_with_a_short_reason_gives_all_of_it(void)
     (void)stepped();
     static char expected[256];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
-    mmgr_line_put(&line, cli_message("remote-ssh.far-host-ended-connection"));
+    mmgr_line_put(&line, command_line_message("remote-ssh.far-host-ended-connection"));
     mmgr_line_put(&line, "bye");
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING(expected, s_ssh.why);
@@ -1819,27 +1819,27 @@ static void far_command_ran(const char *command, const char *wanted)
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST names no far host");
     }
-    char key_path[CLI_PATH_MAX_LEN];
-    char known_path[CLI_PATH_MAX_LEN];
+    char key_path[PATH_MAX_LEN];
+    char known_path[PATH_MAX_LEN];
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = key_path,
                                 .known_hosts_path_out = known_path));
     const int begun = EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .host = host, .port = 22u,
                                  .user = user, .command = command, .key_path = key_path, .known_hosts_path = known_path,
-                                 .now_ms = cli_clock_milliseconds(), .err_msg = &err_msg);
+                                 .now_ms = clock_milliseconds(), .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(begun, why);
     CliRemoteTransport transport;
     EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .transport_out = &transport);
     static char s_data[4096];
     unsigned long long data_size = 0ULL;
-    const unsigned long long until = cli_clock_milliseconds() + 20000ULL;
+    const unsigned long long until = clock_milliseconds() + 20000ULL;
     int found = 0;
     long long read = 0LL;
-    while (!found && (read >= 0LL) && (ssh_s_ssh.state != CLI_SSH_FAILED) && (cli_clock_milliseconds() < until))
+    while (!found && (read >= 0LL) && (ssh_s_ssh.state != CLI_SSH_FAILED) && (clock_milliseconds() < until))
     {
-        if (!EMBED_CALL(cli_remote_ssh.step, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .now_ms = cli_clock_milliseconds()))
+        if (!EMBED_CALL(cli_remote_ssh.step, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .now_ms = clock_milliseconds()))
         {
             EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 5u);
         }
@@ -1847,7 +1847,7 @@ static void far_command_ran(const char *command, const char *wanted)
         data_size += (read > 0LL) ? (unsigned long long)read : 0ULL;
         s_data[data_size] = '\0';
         found = cellul.find(&(CatenaFinitaCfg){
-                    .src = s_data, .cap = sizeof(s_data), .other = wanted, .other_cap = CLI_POOL_BYTES}) != NULL;
+                    .src = s_data, .cap = sizeof(s_data), .other = wanted, .other_cap = POOL_BYTES}) != NULL;
     }
     static char s_failure[2048];
     VerbaLinea failure = {s_failure, sizeof(s_failure), 0ULL};
@@ -1890,8 +1890,8 @@ static void echo_taken(void *context, unsigned int channel, const unsigned char 
 // A new client on the far host that runs its serve, its channel given to the link once it is open
 static void link_over_ssh(const char *user, const char *host, const char *command, unsigned long long rekey_bytes)
 {
-    char key_path[CLI_PATH_MAX_LEN];
-    char known_path[CLI_PATH_MAX_LEN];
+    char key_path[PATH_MAX_LEN];
+    char known_path[PATH_MAX_LEN];
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = key_path,
@@ -1899,22 +1899,22 @@ static void link_over_ssh(const char *user, const char *host, const char *comman
     const int begun =
         EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .host = host, .port = 22u, .user = user,
                    .command = command, .rekey_bytes = rekey_bytes, .key_path = key_path, .known_hosts_path = known_path,
-                   .now_ms = cli_clock_milliseconds(), .err_msg = &err_msg);
+                   .now_ms = clock_milliseconds(), .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(begun, why);
     CliRemoteTransport transport;
     EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .transport_out = &transport);
     EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &s_link, .transport = &transport,
-               .now_ms = cli_clock_milliseconds());
+               .now_ms = clock_milliseconds());
 }
 
 // the client and the link stepped until the echo gave back `count` bodies, thirty seconds at most
 static void link_stepped_until(unsigned int count)
 {
-    const unsigned long long until = cli_clock_milliseconds() + 30000ULL;
-    while ((s_echo_count < count) && (ssh_s_ssh.state != CLI_SSH_FAILED) && (cli_clock_milliseconds() < until))
+    const unsigned long long until = clock_milliseconds() + 30000ULL;
+    while ((s_echo_count < count) && (ssh_s_ssh.state != CLI_SSH_FAILED) && (clock_milliseconds() < until))
     {
-        const unsigned long long now_ms = cli_clock_milliseconds();
+        const unsigned long long now_ms = clock_milliseconds();
         const int ssh = EMBED_CALL(cli_remote_ssh.step, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .now_ms = now_ms);
         const int link = EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_link, .now_ms = now_ms);
         if (!ssh && !link)
@@ -1949,12 +1949,12 @@ void test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_c
 {
     char user[256];
     char host[256];
-    char imp[CLI_PATH_MAX_LEN];
+    char imp[PATH_MAX_LEN];
     if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST and ORIOR_REMOTE_TEST_IMP name no far host and its imp");
     }
-    char command[CLI_PATH_MAX_LEN + 32u];
+    char command[PATH_MAX_LEN + 32u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve");
@@ -1972,7 +1972,7 @@ void test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_c
     link_stepped_until(20u);
     // the connection ends, as the near end's network drops, and the far host keeps the session
     EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &ssh_s_ssh);
-    EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_link, .now_ms = cli_clock_milliseconds());
+    EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_link, .now_ms = clock_milliseconds());
     for (unsigned long long at = 20ULL; at < 40ULL; at += 1ULL)
     {
         echo_sent(at);
@@ -1991,12 +1991,12 @@ void test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_e
 {
     char user[256];
     char host[256];
-    char imp[CLI_PATH_MAX_LEN];
+    char imp[PATH_MAX_LEN];
     if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST and ORIOR_REMOTE_TEST_IMP name no far host and its imp");
     }
-    char command[CLI_PATH_MAX_LEN + 32u];
+    char command[PATH_MAX_LEN + 32u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve");
@@ -2094,7 +2094,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

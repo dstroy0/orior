@@ -27,11 +27,11 @@ void tearDown(void)
 void test_a_page_stays_within_its_limit_and_names_its_template_and_category(void)
 {
     memor.set(&(MemoriaCfg){.dst = s_logs, .val = 'x', .bytes = sizeof(s_logs) - 1u});
-    const CliReport report = {"ui", "t", "w", "", s_logs};
+    const Report report = {"ui", "t", "w", "", s_logs};
     VerbaLinea page = {s_page, sizeof(s_page), 0ULL};
-    EMBED_CALL(cli_report_root_out.page, CliReportRootOutCfg, .report = &report, .root = NULL, .out = &page);
+    EMBED_CALL(report_root_out.page, ReportRootOutCfg, .report = &report, .root = NULL, .out = &page);
     (void)mmgr_line_finish(&page);
-    TEST_ASSERT_LESS_OR_EQUAL_UINT64(CLI_REPORT_ADDRESS + 200u, page.at);
+    TEST_ASSERT_LESS_OR_EQUAL_UINT64(REPORT_ADDRESS + 200u, page.at);
     CLI_TEST_ASSERT_CONTAINS("template=bug_report.yml", s_page);
     CLI_TEST_ASSERT_CONTAINS("category=ui", s_page);
 }

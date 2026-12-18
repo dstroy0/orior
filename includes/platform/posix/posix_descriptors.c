@@ -9,12 +9,12 @@
 #include "posix_kernel.h"
 
 // the max descriptors one read brings
-#define CLI_DESCRIPTORS_READ 16u
+#define DESCRIPTORS_READ 16u
 
 typedef struct
 {
 #if (!defined(_WIN32))
-    CliDescriptors *pending;
+    Descriptors *pending;
     int fd;
 #endif
 } PosixDescriptorsCtx;
@@ -22,23 +22,23 @@ typedef struct
 EMBED_INLINE void descriptors_append(const PosixDescriptorsCtx *args)
 {
     (void)kernel_fcntl(args->fd, KERNEL_F_SETFD, KERNEL_FD_CLOEXEC);
-    if (args->pending->count < CLI_DESCRIPTORS_PENDING_MAX)
+    if (args->pending->count < DESCRIPTORS_PENDING_MAX)
     {
-        args->pending->fd[(args->pending->start + args->pending->count) % CLI_DESCRIPTORS_PENDING_MAX] = args->fd;
+        args->pending->fd[(args->pending->start + args->pending->count) % DESCRIPTORS_PENDING_MAX] = args->fd;
         args->pending->count += 1u;
         return;
     }
     kernel_close(args->fd);
 }
 
-long long cli_socket_receive(const CliTransferSocketCfg *args)
+long long socket_receive(const TransferSocketCfg *args)
 {
     unsigned long long capacity = args->capacity;
-    CliDescriptors *pending = args->pending;
-    int received[CLI_DESCRIPTORS_READ];
+    Descriptors *pending = args->pending;
+    int received[DESCRIPTORS_READ];
     unsigned int received_count = 0u;
     const kernel_ssize got = kernel_receive_descriptors(args->socket, args->buffer, (size_t)capacity, received,
-                                                        CLI_DESCRIPTORS_READ, &received_count);
+                                                        DESCRIPTORS_READ, &received_count);
     if (got < 0)
     {
         return -1LL;
@@ -50,21 +50,21 @@ long long cli_socket_receive(const CliTransferSocketCfg *args)
     return (long long)got;
 }
 
-int cli_descriptor_alloc(const CliTransferSocketCfg *args)
+int descriptor_alloc(const TransferSocketCfg *args)
 {
     int fd = -1;
     if (args->pending->count > 0u)
     {
         fd = args->pending->fd[args->pending->start];
-        args->pending->start = (args->pending->start + 1u) % CLI_DESCRIPTORS_PENDING_MAX;
+        args->pending->start = (args->pending->start + 1u) % DESCRIPTORS_PENDING_MAX;
         args->pending->count -= 1u;
     }
     return fd;
 }
 
-void cli_descriptors_close(const CliTransferSocketCfg *args)
+void descriptors_close(const TransferSocketCfg *args)
 {
-    for (int fd = cli_descriptor_alloc(args); fd >= 0; fd = cli_descriptor_alloc(args))
+    for (int fd = descriptor_alloc(args); fd >= 0; fd = descriptor_alloc(args))
     {
         kernel_close(fd);
     }

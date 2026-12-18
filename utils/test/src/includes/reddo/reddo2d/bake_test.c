@@ -23,7 +23,7 @@ static double s_cell[CHECK_CELL_DOUBLES];
 static Reddo2dSkeleton s_skeleton;
 static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
 static Reddo2dAtlas s_atlas;
-static GuiColor s_page[CHECK_PAGE_PIXELS];
+static Color s_page[CHECK_PAGE_PIXELS];
 static unsigned int s_page_width;
 static unsigned int s_page_height;
 static unsigned int s_pages;
@@ -214,11 +214,11 @@ static unsigned int read_of(const char *text)
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length_of(text),
-                      .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line);
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line);
 }
 
 // the page that the bake gives, kept where it fits the check
-static void page_kept(void *context, unsigned int page, const GuiRaster *raster)
+static void page_kept(void *context, unsigned int page, const Raster *raster)
 {
     (void)context;
     (void)page;
@@ -229,7 +229,7 @@ static void page_kept(void *context, unsigned int page, const GuiRaster *raster)
     if (pixels <= CHECK_PAGE_PIXELS)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
-                   .bytes = (size_t)pixels * sizeof(GuiColor));
+                   .bytes = (size_t)pixels * sizeof(Color));
     }
 }
 
@@ -244,11 +244,11 @@ static unsigned int baked(unsigned long long budget, unsigned int *refused)
     s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .skin = REDDO2D_NONE,
                       .page_side = 64u, .scale = s_scale, .budget = budget, .atlas = &s_atlas, .page_put = page_kept,
-                      .owner = g_cli_view_owner, .refused_out = refused);
+                      .owner = g_view_owner, .refused_out = refused);
 }
 
 // the pixel of the page at x, y of the region `at`
-static GuiColor pixel_of(unsigned int at, unsigned int x, unsigned int y)
+static Color pixel_of(unsigned int at, unsigned int x, unsigned int y)
 {
     const Reddo2dAtlasRegion *const region = &s_regions[at];
     return s_page[((region->y + y) * s_page_width) + region->x + x];
@@ -295,7 +295,7 @@ static void clip_checked(void)
     cli_check(read_of(s_clipped) == REDDO2D_READ, "the skeleton of the clip reads");
     cli_check(baked(0ULL, &refused) == REDDO2D_READ, "the clipped square bakes");
     cli_check((s_regions[0].width == 4u) && (s_regions[0].height == 8u), "the clip keeps the left half of the square");
-    const GuiColor pixel = pixel_of(0u, 1u, 1u);
+    const Color pixel = pixel_of(0u, 1u, 1u);
     const unsigned int red = (pixel >> 16u) & 0xffu;
     cli_check(((pixel >> 24u) == 0xffu) && (red >= 0x7fu) && (red <= 0x81u) && ((pixel & 0xffffu) == 0u),
               "the color of the slot tints the square");
@@ -348,15 +348,15 @@ static void art_checked(void)
     unsigned int refused = 0u;
     Reddo2dSvgFile file;
     cli_check(EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = s_art, .length = length_of(s_art),
-                         .file = &file, .owner = g_cli_view_owner, .line_out = &refused) == REDDO2D_READ,
+                         .file = &file, .owner = g_view_owner, .line_out = &refused) == REDDO2D_READ,
               "the file of the art reads");
     cli_check(read_of(s_face) == REDDO2D_READ, "the skeleton of the art reads");
     s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
     const unsigned int answer =
         EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .art_read = &file.document,
                    .skin = REDDO2D_NONE, .page_side = 64u, .atlas = &s_atlas, .page_put = page_kept,
-                   .owner = g_cli_view_owner, .refused_out = &refused);
-    EMBED_CALL(reddo2d_svg_file.ended, Reddo2dSvgFileCfg, .file = &file, .owner = g_cli_view_owner);
+                   .owner = g_view_owner, .refused_out = &refused);
+    EMBED_CALL(reddo2d_svg_file.ended, Reddo2dSvgFileCfg, .file = &file, .owner = g_view_owner);
     cli_check(answer == REDDO2D_READ, "a region from a group of the art bakes");
     cli_check((s_regions[0].width == 6u) && (s_regions[0].height == 4u), "the image of a group is its covered box");
     cli_check((s_regions[0].offset_x == 5) && (s_regions[0].offset_y == 6),
@@ -367,15 +367,15 @@ static void art_checked(void)
 static void part_checked(void)
 {
     unsigned int refused = 0u;
-    static GuiColor blue[4] = {0xff0000ffu, 0xff0000ffu, 0xff0000ffu, 0xff0000ffu};
-    const GuiRaster raster = {.width = 2u, .height = 2u, .pixels = blue};
-    const GuiRaster *const rasters[1] = {&raster};
+    static Color blue[4] = {0xff0000ffu, 0xff0000ffu, 0xff0000ffu, 0xff0000ffu};
+    const Raster raster = {.width = 2u, .height = 2u, .pixels = blue};
+    const Raster *const rasters[1] = {&raster};
     const Reddo2dPngPart part = {.name = "face", .index = -1, .file = 0u};
     cli_check(read_of(s_sized) == REDDO2D_READ, "the skeleton of the PNG part reads");
     s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
     cli_check(EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .parts_read = &part,
                          .parts_count = 1u, .rasters = rasters, .skin = REDDO2D_NONE, .page_side = 64u,
-                         .atlas = &s_atlas, .page_put = page_kept, .owner = g_cli_view_owner,
+                         .atlas = &s_atlas, .page_put = page_kept, .owner = g_view_owner,
                          .refused_out = &refused) == REDDO2D_READ,
               "a region from a PNG part bakes");
     cli_check((s_regions[0].width == 4u) && (s_regions[0].height == 4u) && (s_regions[0].offset_x == 6),
@@ -387,7 +387,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     square_checked();
     clip_checked();
     stepped_checked();

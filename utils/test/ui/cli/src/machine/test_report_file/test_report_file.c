@@ -34,15 +34,15 @@ static char s_opened[1024];
 static unsigned int s_grants;
 
 // the run's result of the test's GitHub CLI, and its output
-static CliRunResult s_run;
+static RunResult s_run;
 static char s_run_out[1024];
 
-static CliRunResult *run_result_given(void)
+static RunResult *run_result_given(void)
 {
     return &s_run;
 }
 
-static int feed_given(const CliWordsCtx *args)
+static int feed_given(const WordsCtx *args)
 {
     unsigned int count = 0u;
     while (args->words[count] != NULL)
@@ -58,11 +58,11 @@ static int feed_given(const CliWordsCtx *args)
     (void)mmgr_line_finish(&input);
     const char *out = "";
     int well = 1;
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[1], .other = "auth", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[1], .other = "auth", .cap = POOL_BYTES}))
     {
         well = s_signed_in;
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[2], .other = "list", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[2], .other = "list", .cap = POOL_BYTES}))
     {
         well = s_list_works;
         out = s_listed;
@@ -80,12 +80,12 @@ static int feed_given(const CliWordsCtx *args)
     return s_gh_starts;
 }
 
-static void free_given(const CliWordsCtx *args)
+static void free_given(const WordsCtx *args)
 {
     (void)args;
 }
 
-static int started_given(const CliWordsIdCtx *args)
+static int started_given(const WordsIdCtx *args)
 {
     VerbaLinea opened = {s_opened, sizeof(s_opened), 0ULL};
     for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
@@ -97,7 +97,7 @@ static int started_given(const CliWordsIdCtx *args)
     return s_opener_starts;
 }
 
-static int reach_given(const CliNetAddressCfg *args)
+static int reach_given(const NetAddressCfg *args)
 {
     (void)args;
     return s_reaches;
@@ -119,20 +119,20 @@ static const MinimumSecurityGuard *pool_guard(void)
     return g_platform_guard;
 }
 
-static const CliSystemFacts *facts_given(void)
+static const SystemFacts *facts_given(void)
 {
-    return &g_cli_system_facts;
+    return &g_system_facts;
 }
 
 // The test's guard: the pool's, which refuses a temporary cell of the machine owner once s_grants runs out
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 // the test's facts of the system, whose opener a case sets
-static CliSystemFacts s_test_facts;
+static SystemFacts s_test_facts;
 
 static void *temporary_counted(size_t size, const CellOwner *owner)
 {
-    if ((owner == g_cli_machine_owner) && (s_grants != ~0u))
+    if ((owner == g_machine_owner) && (s_grants != ~0u))
     {
         if (s_grants == 0u)
         {
@@ -162,62 +162,62 @@ static size_t line_put_given(VerbaLinea *line, const char *text)
 }
 
 // a report's body written as the tree writes it, its line filled where its capacity is s_fill_capacity
-static void body_given(const CliReportCtx *args)
+static void body_given(const MachineReportCtx *args)
 {
-    cli_report_internal.body(args);
+    report_internal.body(args);
     if (args->out->capacity == s_fill_capacity)
     {
         args->out->at = args->out->capacity;
     }
 }
 
-static CliReportNs s_test_report;
-static CliWordsNs s_test_words;
-static const CliWordsIdNs s_test_started = {.started_outside = started_given};
-static CliNetAddressNs s_test_net;
+static ReportNs s_test_report;
+static WordsNs s_test_words;
+static const WordsIdNs s_test_started = {.started_outside = started_given};
+static NetAddressNs s_test_net;
 
 // the source compiled here, with the test's GitHub CLI, opener, network, facts of the system and guard
-#define cli_run_result_alloc run_result_given
-#define cli_words_internal s_test_words
-#define cli_words_id_internal s_test_started
-#define cli_net_address s_test_net
-#define cli_report_auto report_auto_given
-#define cli_net_is_disable net_off_given
-#define g_cli_system_facts s_test_facts
+#define run_result_alloc run_result_given
+#define words_internal s_test_words
+#define words_id_internal s_test_started
+#define net_address s_test_net
+#define report_auto report_auto_given
+#define net_is_disable net_off_given
+#define g_system_facts s_test_facts
 #define g_platform_guard s_test_guard
 #define mmgr_line_put line_put_given
-#define cli_report_internal s_test_report
+#define report_internal s_test_report
 #include "includes/machine/report_file.c"
 #undef mmgr_line_put
-#undef cli_report_internal
-#undef cli_run_result_alloc
-#undef cli_words_internal
-#undef cli_words_id_internal
-#undef cli_net_address
-#undef cli_report_auto
-#undef cli_net_is_disable
-#undef g_cli_system_facts
+#undef report_internal
+#undef run_result_alloc
+#undef words_internal
+#undef words_id_internal
+#undef net_address
+#undef report_auto
+#undef net_is_disable
+#undef g_system_facts
 #undef g_platform_guard
 
 // the folder of a case's tree, what a case filed and how, and why a page did not open
-static char s_dir[CLI_PATH_MAX_LEN];
-static CliFiled s_filed_out;
+static char s_dir[PATH_MAX_LEN];
+static Filed s_filed_out;
 static char s_why_text[1024];
 static VerbaLinea s_why = {s_why_text, sizeof(s_why_text), 0ULL};
 
-#define TEST_HOME "https://github.com/" CLI_REPORT_REPOSITORY
+#define TEST_HOME "https://github.com/" REPORT_REPOSITORY
 
 // the report of a crash filed
 static void report_filed(void)
 {
-    static const CliReport s_report = {"cli", "it fell over", "ran it", "1. run", "a log line"};
-    cli_report_file(&(CliReportRootCfg){.root = s_dir, .report = &s_report, .filed = &s_filed_out});
+    static const Report s_report = {"cli", "it fell over", "ran it", "1. run", "a log line"};
+    report_file(&(ReportRootCfg){.root = s_dir, .report = &s_report, .filed = &s_filed_out});
 }
 
 // the error `message` of the category "build" filed on its own: 1 where it filed it
 static int error_filed(const char *message)
 {
-    return cli_report_error(&(CliReportCategoryCfg){
+    return report_error(&(ReportCategoryCfg){
         .category = "build", .root = s_dir, .filed = &s_filed_out, .message = message, .detail = "the detail"});
 }
 
@@ -225,7 +225,7 @@ static int error_filed(const char *message)
 static int page_opened(const char *url)
 {
     s_why.at = 0ULL;
-    const int opened = cli_report_open_page(&(CliReportErrMsgCfg){.err_msg = &s_why, .url = url});
+    const int opened = report_open_page(&(ReportErrMsgCfg){.err_msg = &s_why, .url = url});
     (void)mmgr_line_finish(&s_why);
     return opened;
 }
@@ -254,15 +254,15 @@ void setUp(void)
     s_test_facts = *facts_given();
     s_test_facts.opener = "xdg-open";
     s_test_facts.opener_word = NULL;
-    s_test_words = cli_words_internal;
+    s_test_words = words_internal;
     s_test_words.run_result_feed = feed_given;
     s_test_words.run_result_free = free_given;
     s_fill_capacity = 0ULL;
     s_puts = 0u;
     s_fill_put = 0u;
-    s_test_report = cli_report_internal;
+    s_test_report = report_internal;
     s_test_report.body = body_given;
-    s_test_net = cli_net_address;
+    s_test_net = net_address;
     s_test_net.reach = reach_given;
     s_filed_count = 0u;
     memor.set(&(MemoriaCfg){.dst = &s_filed_out, .val = 0, .bytes = sizeof(s_filed_out)});
@@ -281,7 +281,7 @@ void test_only_a_page_of_the_repository_opens(void)
     TEST_ASSERT_EQUAL_STRING("xdg-open " TEST_HOME, s_opened);
     TEST_ASSERT_EQUAL_INT(1, page_opened(TEST_HOME "/issues/new?title=x"));
     TEST_ASSERT_EQUAL_INT(0, page_opened(TEST_HOME "x"));
-    CLI_TEST_ASSERT_CONTAINS(CLI_REPORT_REPOSITORY, s_why_text);
+    CLI_TEST_ASSERT_CONTAINS(REPORT_REPOSITORY, s_why_text);
     TEST_ASSERT_EQUAL_INT(0, page_opened("https://example.com/"));
     TEST_ASSERT_NOT_EQUAL(0ULL, s_why.at);
 }
@@ -301,10 +301,10 @@ void test_a_report_whose_error_is_an_open_issue_files_as_nothing(void)
 {
     s_listed = "  " TEST_HOME "/issues/7\n";
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_KNOWN, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_KNOWN, s_filed_out.type);
     TEST_ASSERT_EQUAL_STRING(TEST_HOME "/issues/7", s_filed_out.url);
     CLI_TEST_ASSERT_CONTAINS("gh auth status\n", s_requests_text);
-    CLI_TEST_ASSERT_CONTAINS("gh issue list --repo " CLI_REPORT_REPOSITORY " --state open --search \"orior-report ",
+    CLI_TEST_ASSERT_CONTAINS("gh issue list --repo " REPORT_REPOSITORY " --state open --search \"orior-report ",
                              s_requests_text);
     CLI_TEST_ASSERT_NOT_CONTAINS("create", s_requests_text);
 }
@@ -312,9 +312,9 @@ void test_a_report_whose_error_is_an_open_issue_files_as_nothing(void)
 void test_a_report_files_through_the_github_cli_with_its_labels_and_its_body_on_input(void)
 {
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_FILED, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_FILED, s_filed_out.type);
     TEST_ASSERT_EQUAL_STRING(TEST_HOME "/issues/9", s_filed_out.url);
-    CLI_TEST_ASSERT_CONTAINS("gh issue create --repo " CLI_REPORT_REPOSITORY
+    CLI_TEST_ASSERT_CONTAINS("gh issue create --repo " REPORT_REPOSITORY
                              " --title [bug] it fell over --body-file - "
                              "--label bug --label cli\n",
                              s_requests_text);
@@ -327,7 +327,7 @@ void test_a_repository_with_no_label_of_the_category_takes_the_issue_unlabelled(
     s_labelled_made = 0;
     s_created = TEST_HOME "/issues/10";
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_FILED, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_FILED, s_filed_out.type);
     TEST_ASSERT_EQUAL_STRING(TEST_HOME "/issues/10", s_filed_out.url);
     CLI_TEST_ASSERT_CONTAINS("--body-file -\n", s_requests_text);
 }
@@ -337,7 +337,7 @@ void test_a_report_the_github_cli_cannot_file_opens_the_new_issue_page(void)
     s_labelled_made = 0;
     s_plain_made = 0;
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_PAGE, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_PAGE, s_filed_out.type);
     CLI_TEST_ASSERT_CONTAINS(TEST_HOME "/issues/new", s_filed_out.url);
     CLI_TEST_ASSERT_CONTAINS("xdg-open " TEST_HOME "/issues/new", s_opened);
 }
@@ -346,7 +346,7 @@ void test_a_report_whose_list_of_issues_fails_files_a_new_one(void)
 {
     s_list_works = 0;
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_FILED, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_FILED, s_filed_out.type);
 }
 
 void test_the_github_cli_takes_eighteen_words_of_a_request_at_most(void)
@@ -355,52 +355,52 @@ void test_the_github_cli_takes_eighteen_words_of_a_request_at_most(void)
                                               "k", "l", "m", "n", "o", "p", "q", "r", "s", "t"};
     char out[64];
     s_signed_in = 1;
-    (void)EMBED_CALL(cli_gh, ReportFileCtx, .request = s_request, .count = 20u, .input = NULL, .out = out,
+    (void)EMBED_CALL(machine_gh, ReportFileCtx, .request = s_request, .count = 20u, .input = NULL, .out = out,
                      .capacity = sizeof(out));
     TEST_ASSERT_EQUAL_STRING("gh a b c d e f g h i j k l m n o p q r\n", s_requests_text);
 }
 
 void test_a_report_whose_body_or_fingerprint_text_runs_past_its_line_still_files(void)
 {
-    s_fill_capacity = 5ULL * CLI_REPORT_FIELD_CAPACITY;
+    s_fill_capacity = 5ULL * REPORT_FIELD_CAPACITY;
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_FILED, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_FILED, s_filed_out.type);
     TEST_ASSERT_EQUAL_STRING("", s_input);
     s_fill_capacity = 0ULL;
     // the second text put is the logs that the fingerprint's text joins to the title
     s_puts = 0u;
     s_fill_put = 2u;
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_FILED, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_FILED, s_filed_out.type);
 }
 
 void test_a_report_with_no_reach_no_sign_in_or_no_cli_opens_the_new_issue_page(void)
 {
     s_reaches = 0;
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_PAGE, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_PAGE, s_filed_out.type);
     TEST_ASSERT_EQUAL_STRING("", s_requests_text);
     s_reaches = 1;
     s_signed_in = 0;
     report_filed();
     TEST_ASSERT_EQUAL_STRING("gh auth status\n", s_requests_text);
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_PAGE, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_PAGE, s_filed_out.type);
     s_signed_in = 1;
     s_gh_starts = 0;
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_PAGE, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_PAGE, s_filed_out.type);
 }
 
 void test_a_report_whose_cells_the_pool_refuses_opens_the_new_issue_page(void)
 {
     s_grants = 0u;
     report_filed();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_PAGE, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_PAGE, s_filed_out.type);
     s_grants = ~0u;
-    cli_unity_pool_filled(g_cli_machine_owner);
+    cli_unity_pool_filled(g_machine_owner);
     report_filed();
     cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_PAGE, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_PAGE, s_filed_out.type);
 }
 
 void test_an_error_files_once_under_its_first_line_and_its_category(void)
@@ -474,8 +474,8 @@ void test_an_error_whose_first_line_starts_no_character_is_cut_at_the_end_of_its
 
 void test_an_error_whose_cells_the_pool_refuses_still_files_with_what_it_has(void)
 {
-    cli_unity_pool_filled(g_cli_machine_owner);
+    cli_unity_pool_filled(g_machine_owner);
     TEST_ASSERT_EQUAL_INT(1, error_filed("it broke"));
     cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_UINT(CLI_FILED_PAGE, s_filed_out.type);
+    TEST_ASSERT_EQUAL_UINT(FILED_PAGE, s_filed_out.type);
 }

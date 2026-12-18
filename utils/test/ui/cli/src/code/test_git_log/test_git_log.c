@@ -16,7 +16,7 @@
 
 static char s_out[1u << 16u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_error[1024];
 

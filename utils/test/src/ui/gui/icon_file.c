@@ -5,7 +5,7 @@
 // bitmap with its alpha and an empty mask
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/command_line/cli_internal.h"
+#include "../../../../../includes/command_line/command_line_base.h"
 #include "../../../../../ui/gui/src/window.h"
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows
@@ -42,10 +42,10 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     char why_text[1024];
     VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
-    static GuiWindow window;
+    static WindowWindow window;
     if (!EMBED_CALL(gui_window_woken.begin, GuiWindowWokenCfg, .window = &window, .err_msg = &why))
     {
         mmgr_line_finish(&why);
@@ -100,7 +100,7 @@ int program_main(int word_count, char **words)
     for (unsigned int at = 0u; at < ICON_SIZES; at += 1u)
     {
         const unsigned int size = s_sizes[at];
-        GuiRaster icon;
+        Raster icon;
         memor.set(&(MemoriaCfg){.dst = &icon, .val = 0, .bytes = sizeof(icon)});
         if (!EMBED_CALL(cli_window_icon.icon, GuiWindowIconCfg, .window = &window, .icon = &icon, .size = size))
         {
@@ -140,7 +140,7 @@ int program_main(int word_count, char **words)
         {
             put(file, 0u, 1u);
         }
-        g_platform_guard->buf_release(icon.pixels, g_gui_raster_owner);
+        g_platform_guard->buf_release(icon.pixels, g_raster_owner);
         icon.pixels = NULL;
         icon.width = 0u;
         icon.height = 0u;

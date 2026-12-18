@@ -12,9 +12,9 @@
 #include "ui/cli/src/editor/history.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
-static char s_home[CLI_PATH_MAX_LEN];
+static char s_home[PATH_MAX_LEN];
 
 static char s_out[256];
 

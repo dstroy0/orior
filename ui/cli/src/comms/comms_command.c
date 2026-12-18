@@ -29,39 +29,39 @@ typedef struct
     const char *key;
     const char *path;
     unsigned long long line;
-    char key_text[CLI_NAME_MAX_LEN];
-    char path_text[CLI_PATH_MAX_LEN];
+    char key_text[NAME_MAX_LEN];
+    char path_text[PATH_MAX_LEN];
 } CommsShown;
 
 static const CommsCommand s_commands[] = {
-    {"send-request", CLI_COMMS_VIEW_REQUESTS},
+    {"send-request", COMMS_VIEW_REQUESTS},
     {"copy-as-curl", COMMAND_NO_VIEW},
     {"private-environment", COMMAND_NO_VIEW},
-    {"network", CLI_COMMS_VIEW_NETWORK},
+    {"network", COMMS_VIEW_NETWORK},
     {"network-off", COMMAND_NO_VIEW},
-    {"report-issue", CLI_COMMS_VIEW_REPORT},
+    {"report-issue", COMMS_VIEW_REPORT},
     {"remote-rejoin", COMMAND_NO_VIEW},
     {"remote-copy-address", COMMAND_NO_VIEW},
     {"input", COMMAND_NO_VIEW},
-    {"comms-channels", CLI_COMMS_VIEW_CHANNELS},
-    {"comms-requests", CLI_COMMS_VIEW_REQUESTS},
+    {"comms-channels", COMMS_VIEW_CHANNELS},
+    {"comms-requests", COMMS_VIEW_REQUESTS},
     {"comms-refresh", COMMAND_NO_VIEW},
     {"switch-environment", COMMAND_NO_VIEW},
 };
 
 // The environment of the Requests view that the word `<number>` names, 0 for none and 1 for the first. A word that is
 // not a number, or a number past the last environment, chooses nothing
-EMBED_INLINE void command_environment(const CliCommsCommandCfg *args)
+EMBED_INLINE void command_environment(const CommsCommandCfg *args)
 {
     if (args->count == 0u)
     {
         return;
     }
     const char *const word = args->words[0];
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = NAME_MAX_LEN});
     unsigned long long end = 0ULL;
     const unsigned long long number =
-        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
     if ((size == 0ULL) || (end != size) || (number > (unsigned long long)(0xffffffffu - CLI_REQUESTS_CHOICE_ENV)))
     {
         return;
@@ -73,32 +73,32 @@ EMBED_INLINE void command_environment(const CliCommsCommandCfg *args)
 
 // The input of the fonts that sends the macros of text entry. Its word turns on the input of that name, or `off` turns
 // it off. A notice says the input that is on. With no word, the notice also names the inputs of the loaded fonts
-EMBED_INLINE void command_input(const CliCommsCommandCfg *args)
+EMBED_INLINE void command_input(const CommsCommandCfg *args)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if ((args->count != 0u) &&
-        !EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = args->words[0], .err_msg = &err_msg))
+        !EMBED_CALL(plugins_font.input_choose, PluginsFontCfg, .name = args->words[0], .err_msg = &err_msg))
     {
         if (mmgr_line_finish(&err_msg) != 0ULL)
         {
-            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+            notice_post(&(NoticesCfg){.text = why, .failed = 1});
         }
         return;
     }
     char on[FONT_PROGRAM_NAME];
-    char names[CLI_ERR_MSG_MAX_LEN];
+    char names[ERR_MSG_MAX_LEN];
     VerbaLinea listed = {names, sizeof(names), 0ULL};
-    EMBED_CALL(cli_plugins_font.inputs, CliPluginsFontCfg, .err_msg = &listed, .name_out = on);
+    EMBED_CALL(plugins_font.inputs, PluginsFontCfg, .err_msg = &listed, .name_out = on);
     (void)mmgr_line_finish(&listed);
-    cli_message_put(&(CliMessageCfg){.id = (args->count != 0u) ? "plugins-font.input-on" : "plugins-font.inputs",
+    command_line_message_put(&(MessageCfg){.id = (args->count != 0u) ? "plugins-font.input-on" : "plugins-font.inputs",
                                      .out = &err_msg,
                                      .names = (const char *const[]){"name", "names"},
                                      .values = (const char *const[]){on, names},
                                      .count = 2u});
     if (mmgr_line_finish(&err_msg) != 0ULL)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 0});
+        notice_post(&(NoticesCfg){.text = why, .failed = 0});
     }
 }
 
@@ -113,19 +113,19 @@ typedef struct
 EMBED_INLINE int command_displayed(const CommsCommandCtx *args)
 {
     CommsShown *const displayed_out = args->displayed_out;
-    const int displayed = cli_view_displayed();
+    const int displayed = editor_view_displayed();
     if (displayed < 0)
     {
         return 0;
     }
     // the view displayed is among the views: its key and path copied into the displayed record's own buffers
     const int named =
-        cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = displayed_out->key_text}) &&
-        cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_out->path_text});
+        editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = displayed_out->key_text}) &&
+        view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_out->path_text});
     displayed_out->key = named ? displayed_out->key_text : NULL;
     displayed_out->path = named ? displayed_out->path_text : NULL;
-    CliPosition cursor = {0ULL, 0ULL};
-    const int placed = (displayed_out->key != NULL) && EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg,
+    Position cursor = {0ULL, 0ULL};
+    const int placed = (displayed_out->key != NULL) && EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg,
                                                                   .key = displayed_out->key, .cursor = &cursor);
     displayed_out->line = cursor.line;
     return placed && (displayed_out->path != NULL);
@@ -135,35 +135,35 @@ EMBED_INLINE int command_displayed(const CommsCommandCtx *args)
 // makes it where none is. 1, or 0 where it could not
 EMBED_INLINE int command_private(const CommsCommandCtx *args)
 {
-    char written[CLI_PATH_MAX_LEN + 8u];
+    char written[PATH_MAX_LEN + 8u];
     VerbaLinea quoted = {written, sizeof(written), 0ULL};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_requests_text_table.private_init, CliRequestsTextCfg, .root = cli_command_line_root(),
+    if (!EMBED_CALL(cli_requests_text_table.private_init, CliRequestsTextCfg, .root = command_line_root(),
                     .path = args->path, .out = &quoted, .err_msg = &err_msg) ||
         !mmgr_line_ok(&quoted))
     {
         return 0;
     }
     // the call writes the path as a JSON string, with its characters read through a tree of this call alone
-    CliJson read = {0};
+    Json read = {0};
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &read,
-                   .text = written, .size = quoted.at, .err_msg = &err_msg, .owner = g_cli_comms_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &read,
+                   .text = written, .size = quoted.at, .err_msg = &err_msg, .owner = g_comms_owner);
     unsigned long long length = 0ULL;
-    const char *const characters = (root != CLI_JSON_NONE)
-                                       ? EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+    const char *const characters = (root != JSON_NONE)
+                                       ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                     .json_read = &read, .node = root, .length_pointer = &length)
                                        : NULL;
     if (characters != NULL)
     {
         (void)mmgr_line_put_n(args->out, characters, length);
     }
-    g_platform_guard->buf_release(read.node, g_cli_comms_owner);
+    g_platform_guard->buf_release(read.node, g_comms_owner);
     return characters != NULL;
 }
 
-int cli_comms_command_run(const CliCommsCommandCfg *args)
+int comms_command_run(const CommsCommandCfg *args)
 {
     unsigned int found = sizeof(s_commands) / sizeof(s_commands[0]);
     for (unsigned int at = 0u; at < sizeof(s_commands) / sizeof(s_commands[0]); at += 1u)
@@ -176,12 +176,12 @@ int cli_comms_command_run(const CliCommsCommandCfg *args)
         return 0;
     }
     const CommsCommand *const command = &s_commands[found];
-    const char *const root = cli_command_line_root();
+    const char *const root = command_line_root();
     // a view chosen, or the layer listed again, reads the layer at once
     if (command->view != COMMAND_NO_VIEW)
     {
-        EMBED_CALL(cli_comms_pane.choose, CliCommsPaneCfg, .view = command->view);
-        (void)EMBED_CALL(cli_comms_pane.step, CliCommsPaneCfg, .root = root, .displayed = 1, .force = 1);
+        EMBED_CALL(comms_pane.choose, CommsPaneCfg, .view = command->view);
+        (void)EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = root, .displayed = 1, .force = 1);
         *args->displayed_out = 1;
     }
     CommsShown displayed = {NULL, NULL, 0ULL};
@@ -213,18 +213,18 @@ int cli_comms_command_run(const CliCommsCommandCfg *args)
         const char *const first_word = (args->count != 0u) ? args->words[0] : "";
         const int on = cellul.eq(&(CatenaFinitaCfg){.src = first_word, .other = "on", .cap = 8ULL});
         const int off = cellul.eq(&(CatenaFinitaCfg){.src = first_word, .other = "off", .cap = 8ULL});
-        EMBED_CALL(cli_net.disable, CliNetCfg, .off = on || (!off && !cli_net_is_disable()));
+        EMBED_CALL(machine_net.disable, NetCfg, .off = on || (!off && !net_is_disable()));
         return 1;
     }
     case 8u:
-        EMBED_CALL(command_input, CliCommsCommandCfg, .words = args->words, .count = args->count);
+        EMBED_CALL(command_input, CommsCommandCfg, .words = args->words, .count = args->count);
         return 1;
     case 11u:
-        (void)EMBED_CALL(cli_comms_pane.step, CliCommsPaneCfg, .root = root, .displayed = 1, .force = 1);
+        (void)EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = root, .displayed = 1, .force = 1);
         *args->displayed_out = 1;
         return 1;
     case 12u:
-        EMBED_CALL(command_environment, CliCommsCommandCfg, .words = args->words, .count = args->count);
+        EMBED_CALL(command_environment, CommsCommandCfg, .words = args->words, .count = args->count);
         return 1;
     default:
         return 1;

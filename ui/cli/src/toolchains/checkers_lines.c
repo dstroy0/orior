@@ -25,10 +25,10 @@ EMBED_INLINE void cli_trim(const CheckersLinesCtx *args)
     const char **at = args->at;
     unsigned long long *length = args->length;
     const unsigned long long leading =
-        cellul.span(&(CatenaFinitaCfg){.src = *at, .cap = *length, .other = CLI_TEXT_WHITE});
+        cellul.span(&(CatenaFinitaCfg){.src = *at, .cap = *length, .other = TEXT_WHITE});
     *at += leading;
     *length -= leading;
-    *length -= cellul.span_last(&(CatenaFinitaCfg){.src = *at, .cap = *length, .other = CLI_TEXT_WHITE});
+    *length -= cellul.span_last(&(CatenaFinitaCfg){.src = *at, .cap = *length, .other = TEXT_WHITE});
 }
 
 // a line of findings, `path:line:col: rest`, read into a finding, with the column where the checker writes it. 1 with
@@ -44,8 +44,8 @@ EMBED_INLINE int cli_line_parts(const CheckersLinesCtx *args)
             continue;
         }
         unsigned long long digits = 0ULL;
-        digits = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = line, .at = at + 1ULL,
-                            .size = args->length_value, .classes = CLI_TEXT_DIGITS, .set = "") -
+        digits = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = line, .at = at + 1ULL,
+                            .size = args->length_value, .classes = TEXT_DIGITS, .set = "") -
                  (at + 1ULL);
         if ((digits == 0ULL) || ((at + 1ULL + digits) >= args->length_value) || (line[at + 1ULL + digits] != ':'))
         {
@@ -58,8 +58,8 @@ EMBED_INLINE int cli_line_parts(const CheckersLinesCtx *args)
         }
         const unsigned long long after = at + 2ULL + digits;
         unsigned long long col_digits = 0ULL;
-        col_digits = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = line, .at = after,
-                                .size = args->length_value, .classes = CLI_TEXT_DIGITS, .set = "") -
+        col_digits = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = line, .at = after,
+                                .size = args->length_value, .classes = TEXT_DIGITS, .set = "") -
                      after;
         unsigned long long col = 1ULL;
         unsigned long long rest = after;
@@ -92,7 +92,7 @@ EMBED_INLINE unsigned int cli_severity_get(const CheckersLinesCtx *args)
     static const unsigned int s_severity[4] = {1u, 2u, 3u, 3u};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_words[at], .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_words[at], .cap = POOL_BYTES});
         if ((args->finding->message_length >= size) &&
             (memor.cmp(&(MemoriaCfg){.src = args->finding->message, .other = s_words[at], .bytes = size}) == 0))
         {
@@ -150,7 +150,7 @@ EMBED_INLINE void cli_code_get(const CheckersLinesCtx *args)
         }
     }
     const unsigned long long first =
-        cellul.span_not(&(CatenaFinitaCfg){.src = rest, .cap = length, .other = CLI_TEXT_WHITE});
+        cellul.span_not(&(CatenaFinitaCfg){.src = rest, .cap = length, .other = TEXT_WHITE});
     // Explicit cast reads the byte as its code point
     int code = (first >= 2ULL) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)rest[0]});
     {
@@ -177,8 +177,8 @@ void cli_checkers_lines_read(const CliCheckersTextCtx *args)
 {
     for (unsigned long long at = 0ULL; at < args->size;)
     {
-        const CliTextLine bounds =
-            EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = args->text, .at = at, .size = args->size);
+        const TextLine bounds =
+            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = args->text, .at = at, .size = args->size);
         const unsigned long long end = bounds.stop;
         unsigned long long length = end - at;
         length -= bounds.stop - bounds.cut;

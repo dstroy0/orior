@@ -6,7 +6,7 @@
 #include "../../../../includes/runner/runner.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "link.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -53,12 +53,12 @@ EMBED_INLINE void address_trim(const LinkAddressCtx *args)
     const char *text = args->text;
     unsigned long long *start = args->start;
     unsigned long long *size = args->size;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
     unsigned long long begin = 0ULL;
     unsigned int character = 0u;
     while (begin < length)
     {
-        const unsigned long long reserved = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        const unsigned long long reserved = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                        .text_bytes = (const unsigned char *)text, .length = length,
                                                        .at = begin, .character = &character);
         if (!EMBED_CALL(address_white, LinkAddressCtx, .character = character))
@@ -72,7 +72,7 @@ EMBED_INLINE void address_trim(const LinkAddressCtx *args)
     while (at < length)
     {
         const unsigned long long reserved =
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                        .text_bytes = (const unsigned char *)text, .length = length, .at = at, .character = &character);
         at += reserved;
         end = EMBED_CALL(address_white, LinkAddressCtx, .character = character) ? end : at;
@@ -84,7 +84,7 @@ EMBED_INLINE void address_trim(const LinkAddressCtx *args)
 // `size` bytes of `text` stored as a field of an address: 1, or 0 where they are empty or do not fit
 EMBED_INLINE int address_field_set(const LinkAddressCtx *args)
 {
-    if ((args->size_value == 0u) || (args->size_value >= CLI_PATH_MAX_LEN))
+    if ((args->size_value == 0u) || (args->size_value >= PATH_MAX_LEN))
     {
         return 0;
     }
@@ -147,11 +147,11 @@ int cli_link_address_parse(const CliLinkTextCfg *args)
     }
     if (!read)
     {
-        char address[CLI_PATH_MAX_LEN];
+        char address[PATH_MAX_LEN];
         VerbaLinea address_line = {address, sizeof(address), 0ULL};
         (void)mmgr_line_put_n(&address_line, trimmed, size);
         (void)mmgr_line_finish(&address_line);
-        cli_message_put(&(CliMessageCfg){.id = "link.address-not-valid",
+        command_line_message_put(&(MessageCfg){.id = "link.address-not-valid",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"address"},
                                          .values = (const char *const[]){address},
@@ -173,107 +173,107 @@ void cli_link_address_text(const CliLinkOutCfg *args)
 void cli_link_machine(const CliLinkOutCfg *args)
 {
     const char *const at = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->address->name,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->address->name, .cap = CLI_POOL_BYTES}), .byte = '@');
+        text_byte.last, TextByteCfg, .text = args->address->name,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->address->name, .cap = POOL_BYTES}), .byte = '@');
     mmgr_line_put(args->out, ((args->address->way == CLI_LINK_SSH) && (at != NULL)) ? (at + 1) : args->address->name);
 }
 
 void cli_link_runs(const CliLinkAddressCfg *args)
 {
-    CliWords *words = args->words;
+    Words *words = args->words;
     memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = sizeof(*words)});
     if (args->address->way == CLI_LINK_SSH)
     {
-        if (!EMBED_CALL(cli_runner_variable.program_words, CliRunnerVariableCfg, .variable = "ORIOR_SSH",
+        if (!EMBED_CALL(runner_variable.program_words, RunnerVariableCfg, .variable = "ORIOR_SSH",
                         .words = words))
         {
             memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = sizeof(*words)});
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = "ssh");
         }
         if (args->terminal)
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = "-tt");
         }
         else
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = "-T");
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = "-o");
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = "BatchMode=yes");
         }
         static const char *const alive[4] = {"-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"};
         for (unsigned int at = 0u; at < 4u; at += 1u)
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = alive[at]);
         }
         if (args->forward != NULL)
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = "-R");
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = args->forward);
         }
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = args->address->name);
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = args->line);
         return;
     }
     if (args->address->way == CLI_LINK_DOCKER)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = "docker");
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = "exec");
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = args->terminal ? "-it" : "-i");
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = args->address->name);
     }
     else if (args->address->way == CLI_LINK_WSL)
     {
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = "wsl");
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = "-d");
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = args->address->name);
-        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = "--");
     }
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                .word_text = "sh");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                .word_text = "-c");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                .word_text = args->line);
 }
 
 int cli_link_remote_run(const CliLinkSizeCfg *args)
 {
     if ((args->address->way == CLI_LINK_SSH) &&
-        !EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = args->address->name,
-                    .purpose = cli_message("link-address.ssh-command"), .err_msg = args->err_msg))
+        !EMBED_CALL(net_address.reach, NetAddressCfg, .address = args->address->name,
+                    .purpose = command_line_message("link-address.ssh-command"), .err_msg = args->err_msg))
     {
         return 0;
     }
-    CliWords words;
+    Words words;
     EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = args->address, .line = args->line,
                .terminal = 0, .words = &words);
-    CliRunResult *const run_result = cli_run_result_alloc();
-    const int started = !words.full && EMBED_CALL(cli_words_internal.run_result_feed, CliWordsCtx,
+    RunResult *const run_result = run_result_alloc();
+    const int started = !words.full && EMBED_CALL(words_internal.run_result_feed, WordsCtx,
                                                   .words = words.word_text, .folder = NULL, .settings = NULL,
                                                   .count = 0u, .input = (args->input != NULL) ? args->input : "",
                                                   .length = (args->input != NULL) ? args->size : 0ULL,
                                                   .run_result = run_result, .err_msg = args->err_msg);
     if (words.full)
     {
-        mmgr_line_put(args->err_msg, cli_message("link-address.line-longer-than-impero"));
+        mmgr_line_put(args->err_msg, command_line_message("link-address.line-longer-than-impero"));
     }
     const int done = started && (run_result->code == 0);
     if (started && !done)
@@ -283,16 +283,16 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
         EMBED_CALL(address_trim, LinkAddressCtx, .text = run_result->err, .start = &start, .size = &length);
         if (length > 0u)
         {
-            EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = args->err_msg,
+            EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->err_msg,
                        .text_bytes = (const unsigned char *)run_result->err + start, .length = length);
         }
         else
         {
-            char machine[CLI_PATH_MAX_LEN];
+            char machine[PATH_MAX_LEN];
             VerbaLinea machine_line = {machine, sizeof(machine), 0ULL};
             EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = args->address, .out = &machine_line);
             (void)mmgr_line_finish(&machine_line);
-            cli_message_put(&(CliMessageCfg){.id = "link.machine-unreachable",
+            command_line_message_put(&(MessageCfg){.id = "link.machine-unreachable",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"machine"},
                                              .values = (const char *const[]){machine},
@@ -301,9 +301,9 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
     }
     if (done)
     {
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)run_result->out, .length = run_result->out_size);
     }
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return done;
 }

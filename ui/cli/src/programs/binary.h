@@ -17,7 +17,7 @@
 #ifndef BINARY_H
 #define BINARY_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliBinaryErrMsgCfg CliBinaryErrMsgCfg;
@@ -65,11 +65,11 @@ enum
 // library that the program loads
 typedef struct
 {
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     unsigned int found;
-    char at[CLI_PATH_MAX_LEN];
+    char at[PATH_MAX_LEN];
     int has_at;
-    char by[CLI_NAME_MAX_LEN];
+    char by[NAME_MAX_LEN];
 } CliLibrary;
 
 // What a program loads: its libraries, and the run paths of a Linux program that name folders of the machine that built
@@ -78,9 +78,9 @@ typedef struct
 {
     CliLibrary library[CLI_BINARY_LIBRARIES];
     unsigned int libraries;
-    char build_path[CLI_BINARY_BUILD_PATHS][CLI_PATH_MAX_LEN];
+    char build_path[CLI_BINARY_BUILD_PATHS][PATH_MAX_LEN];
     unsigned int build_paths;
-    char glibc[CLI_NAME_MAX_LEN];
+    char glibc[NAME_MAX_LEN];
     int has_glibc;
 } CliBinaryReport;
 
@@ -118,11 +118,11 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args);
 // What a dynamic section gives: its needed libraries, its RPATH and RUNPATH, and the newest glibc it requires
 typedef struct
 {
-    char needed[64][CLI_NAME_MAX_LEN];
+    char needed[64][NAME_MAX_LEN];
     unsigned int count;
-    char rpath[CLI_PATH_MAX_LEN * 2u];
-    char runpath[CLI_PATH_MAX_LEN * 2u];
-    char glibc[CLI_NAME_MAX_LEN];
+    char rpath[PATH_MAX_LEN * 2u];
+    char runpath[PATH_MAX_LEN * 2u];
+    char glibc[NAME_MAX_LEN];
     int has_glibc;
 } CliDynamic;
 
@@ -135,7 +135,7 @@ struct CliBinaryErrMsgCfg
     const unsigned char *bytes;
     unsigned long long size;
     unsigned int *machine;
-    char (*names)[CLI_NAME_MAX_LEN];
+    char (*names)[NAME_MAX_LEN];
     int count_i32;
     unsigned int capacity_u32;
 };
@@ -145,7 +145,7 @@ struct CliBinaryPathCfg
     const char *path;
     VerbaLinea *err_msg;
     const CliBinaryReport *report_read;
-    void (*copied)(const CliEachNameCfg *args);
+    void (*copied)(const EachNameCfg *args);
     void *context;
 };
 
@@ -208,7 +208,7 @@ struct CliBinaryReportCfg
 
 struct CliBinaryCfg
 {
-    char (*folders)[CLI_PATH_MAX_LEN];
+    char (*folders)[PATH_MAX_LEN];
 };
 
 typedef struct

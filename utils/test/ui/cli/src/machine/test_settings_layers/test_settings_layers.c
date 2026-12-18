@@ -48,15 +48,15 @@ static void text_begun_given(PlatformText *text, unsigned long long max, unsigne
 
 // ---- the layers ----
 
-static char s_root[CLI_PATH_MAX_LEN];
-static CliChain s_reader;
-static CliChain s_tree;
-static CliLayers s_layers;
+static char s_root[PATH_MAX_LEN];
+static MachineChain s_reader;
+static MachineChain s_tree;
+static Layers s_layers;
 
-static void chain_let_go(CliChain *chain)
+static void chain_let_go(MachineChain *chain)
 {
     g_platform_guard->buf_release(chain->json.node, mmgr_owner_of_buf(platform_pool_series(), chain->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &chain->json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &chain->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     chain->files = 0u;
     chain->problems = 0u;
@@ -72,23 +72,23 @@ static void file(const char *name, const char *text)
 // tree at `root`
 static void layers_read(const char *root)
 {
-    char reader[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "reader/settings.json",
+    char reader[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "reader/settings.json",
                .joined = reader);
-    EMBED_CALL(cli_settings_path_table.chain, CliSettingsPathCfg, .path = reader, .root = s_root, .chain = &s_reader);
-    EMBED_CALL(cli_settings_path_table.tree, CliSettingsPathCfg, .root = s_root, .chain = &s_tree);
-    EMBED_CALL(cli_settings_root.layers, CliSettingsRootCfg, .root = root, .reader = &s_reader, .tree = &s_tree,
+    EMBED_CALL(settings_path_table.chain, SettingsPathCfg, .path = reader, .root = s_root, .chain = &s_reader);
+    EMBED_CALL(settings_path_table.tree, SettingsPathCfg, .root = s_root, .chain = &s_tree);
+    EMBED_CALL(settings_root.layers, SettingsRootCfg, .root = root, .reader = &s_reader, .tree = &s_tree,
                .layers = &s_layers);
 }
 
 static const char *over(const char *key)
 {
-    return EMBED_CALL(cli_settings_key.layer, CliSettingsKeyCfg, .key = key, .layers_read = &s_layers, .over = 1);
+    return EMBED_CALL(settings_key.layer, SettingsKeyCfg, .key = key, .layers_read = &s_layers, .over = 1);
 }
 
 static const char *under(const char *key)
 {
-    return EMBED_CALL(cli_settings_key.layer, CliSettingsKeyCfg, .key = key, .layers_read = &s_layers, .over = 0);
+    return EMBED_CALL(settings_key.layer, SettingsKeyCfg, .key = key, .layers_read = &s_layers, .over = 0);
 }
 
 static const char *text_at(unsigned int place)
@@ -102,9 +102,9 @@ static int problem_found(const char *part)
     for (unsigned int at = 0u; at < s_layers.problems; at += 1u)
     {
         if (cellul.find(&(CatenaFinitaCfg){.src = text_at(s_layers.problem[at]),
-                                           .cap = CLI_POOL_BYTES,
+                                           .cap = POOL_BYTES,
                                            .other = part,
-                                           .other_cap = CLI_POOL_BYTES}) != NULL)
+                                           .other_cap = POOL_BYTES}) != NULL)
         {
             return 1;
         }
@@ -116,26 +116,26 @@ static int problem_found(const char *part)
 static const char *filled(const char *text)
 {
     // the folder as a JSON string writes it, its backslashes escaped, without its quotes
-    char quoted[CLI_PATH_MAX_LEN * 2u];
+    char quoted[PATH_MAX_LEN * 2u];
     VerbaLinea json = {quoted, sizeof(quoted), 0ULL};
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &json, .text = s_root,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &json, .text = s_root,
                .length = CLI_UNITY_LENGTH(s_root));
     TEST_ASSERT_TRUE(mmgr_line_finish(&json));
     quoted[json.at - 1u] = '\0';
-    static char s_json_filled[CLI_PATH_MAX_LEN * 2u];
+    static char s_json_filled[PATH_MAX_LEN * 2u];
     VerbaLinea json_line = {s_json_filled, sizeof(s_json_filled), 0ULL};
-    EMBED_CALL(cli_text_out_name.append_fill, CliTextOutNameCfg, .out = &json_line, .text = text, .name = "{json_root}",
+    EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &json_line, .text = text, .name = "{json_root}",
                .value = quoted + 1);
     (void)mmgr_line_finish(&json_line);
-    static char s_filled[CLI_PATH_MAX_LEN * 2u];
+    static char s_filled[PATH_MAX_LEN * 2u];
     VerbaLinea line = {s_filled, sizeof(s_filled), 0ULL};
-    EMBED_CALL(cli_text_out_name.append_fill, CliTextOutNameCfg, .out = &line, .text = s_json_filled, .name = "{root}",
+    EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = s_json_filled, .name = "{root}",
                .value = s_root);
     (void)mmgr_line_finish(&line);
-    static char s_again[CLI_PATH_MAX_LEN * 2u];
+    static char s_again[PATH_MAX_LEN * 2u];
     VerbaLinea again = {s_again, sizeof(s_again), 0ULL};
-    EMBED_CALL(cli_text_out_name.append_fill, CliTextOutNameCfg, .out = &again, .text = s_filled, .name = "{system}",
-               .value = cli_settings_system());
+    EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &again, .text = s_filled, .name = "{system}",
+               .value = settings_system());
     (void)mmgr_line_finish(&again);
     return s_again;
 }
@@ -150,10 +150,10 @@ void setUp(void)
     s_text_refused = 0;
     s_text_max = 0ULL;
     cli_unity_folder("settings_layers", s_root);
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = ".orior", .joined = folder);
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = ".orior", .joined = folder);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "reader", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "reader", .joined = folder);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
 }
 
@@ -167,7 +167,7 @@ void tearDown(void)
     }
 }
 
-// ---- cli_settings_layers ----
+// ---- settings_layers ----
 
 void test_the_tree_goes_over_the_readers_own_file_and_the_files_it_takes_go_under(void)
 {
@@ -176,7 +176,7 @@ void test_the_tree_goes_over_the_readers_own_file_and_the_files_it_takes_go_unde
     file(".orior/settings.json", "{\"b\": \"x\"}");
     layers_read(s_root);
     TEST_ASSERT_EQUAL_STRING("x", over("b"));
-    TEST_ASSERT_EQUAL_STRING(cli_settings_system(), over("n"));
+    TEST_ASSERT_EQUAL_STRING(settings_system(), over("n"));
     TEST_ASSERT_NULL(over("a"));
     TEST_ASSERT_EQUAL_STRING("2", under("c"));
     TEST_ASSERT_NULL(under("a"));
@@ -190,7 +190,7 @@ void test_the_tree_goes_over_the_readers_own_file_and_the_files_it_takes_go_unde
     CLI_TEST_ASSERT_CONTAINS("settings.json", s_layers.own_file);
     TEST_ASSERT_EQUAL_UINT(3u, s_layers.files);
     TEST_ASSERT_EQUAL_UINT(0u, s_layers.problems);
-    TEST_ASSERT_EQUAL_STRING(cli_settings_system(), s_layers.system);
+    TEST_ASSERT_EQUAL_STRING(settings_system(), s_layers.system);
 }
 
 void test_a_value_the_tree_sets_is_over_the_readers_own(void)
@@ -225,7 +225,7 @@ void test_each_name_in_a_value_reads_what_gives_it(void)
     TEST_ASSERT_EQUAL_STRING(filled("{root}/x"), over("t"));
     TEST_ASSERT_EQUAL_STRING(filled("{root}/x"), over("s"));
     TEST_ASSERT_TRUE(CLI_UNITY_LENGTH(over("e")) > 2u);
-    TEST_ASSERT_EQUAL_STRING(cli_settings_system(), over("y"));
+    TEST_ASSERT_EQUAL_STRING(settings_system(), over("y"));
     TEST_ASSERT_EQUAL_STRING("a", over("ac"));
     TEST_ASSERT_NOT_NULL(over("h"));
     TEST_ASSERT_EQUAL_UINT(0u, s_layers.problems);
@@ -282,9 +282,9 @@ static void keys_file(const char *name, const char *prefix, unsigned int count, 
 
 void test_the_problems_stop_at_their_max(void)
 {
-    keys_file("reader/settings.json", "k", (CLI_SETTINGS_PROBLEMS * 2u) + 4u, "\"${nope}\"", 0, 1);
+    keys_file("reader/settings.json", "k", (SETTINGS_PROBLEMS * 2u) + 4u, "\"${nope}\"", 0, 1);
     layers_read(s_root);
-    TEST_ASSERT_EQUAL_UINT(CLI_SETTINGS_PROBLEMS * 2u, s_layers.problems);
+    TEST_ASSERT_EQUAL_UINT(SETTINGS_PROBLEMS * 2u, s_layers.problems);
 }
 
 void test_the_missing_names_of_one_value_stop_at_their_max(void)
@@ -292,7 +292,7 @@ void test_the_missing_names_of_one_value_stop_at_their_max(void)
     keys_file("reader/settings.json", "${a}", 1u, "\"\"", 0, 0);
     VerbaLinea line = {s_big, sizeof(s_big), 0ULL};
     mmgr_line_put(&line, "{\"v\": \"");
-    for (unsigned int at = 0u; at < CLI_SETTINGS_PROBLEMS + 2u; at += 1u)
+    for (unsigned int at = 0u; at < SETTINGS_PROBLEMS + 2u; at += 1u)
     {
         mmgr_line_put(&line, "${a}");
     }
@@ -321,36 +321,36 @@ void test_a_value_too_long_to_read_stores_the_empty_text(void)
 
 void test_the_keys_over_stop_at_their_max(void)
 {
-    keys_file(".orior/settings.json", "k", CLI_LAYERS_KEYS + 1u, "1", 0, 1);
+    keys_file(".orior/settings.json", "k", LAYERS_KEYS + 1u, "1", 0, 1);
     layers_read(s_root);
-    TEST_ASSERT_EQUAL_UINT(CLI_LAYERS_KEYS, s_layers.overs);
+    TEST_ASSERT_EQUAL_UINT(LAYERS_KEYS, s_layers.overs);
     TEST_ASSERT_NULL(over("k4096"));
 }
 
 void test_the_readers_own_keys_stop_at_their_max(void)
 {
-    keys_file("reader/settings.json", "k", CLI_LAYERS_KEYS + 1u, "\"${system}\"", 0, 1);
+    keys_file("reader/settings.json", "k", LAYERS_KEYS + 1u, "\"${system}\"", 0, 1);
     layers_read(s_root);
-    TEST_ASSERT_EQUAL_UINT(CLI_LAYERS_KEYS, s_layers.owner);
+    TEST_ASSERT_EQUAL_UINT(LAYERS_KEYS, s_layers.owner);
 }
 
 void test_the_types_settings_stop_at_their_max(void)
 {
-    keys_file(".orior/settings.json", "t", CLI_LAYERS_KEYS + 1u, "{\"theme.dark\": \"x\"}", 1, 1);
+    keys_file(".orior/settings.json", "t", LAYERS_KEYS + 1u, "{\"theme.dark\": \"x\"}", 1, 1);
     layers_read(s_root);
-    TEST_ASSERT_EQUAL_UINT(CLI_LAYERS_KEYS, s_layers.types);
+    TEST_ASSERT_EQUAL_UINT(LAYERS_KEYS, s_layers.types);
 }
 
 void test_past_the_sources_max_the_file_read_first_stays_in_force(void)
 {
     // The tree's keys fill the sources. Then two files the reader's own takes set one key, which ranks under. The call
     // reads the one nearer the reader's own first, and it stays in force
-    keys_file(".orior/settings.json", "k", CLI_LAYERS_SOURCES, "1", 0, 1);
+    keys_file(".orior/settings.json", "k", LAYERS_SOURCES, "1", 0, 1);
     file("reader/settings.json", "{\"takes\": \"base.json\"}");
     file("reader/base.json", "{\"takes\": \"base2.json\", \"z\": \"first\"}");
     file("reader/base2.json", "{\"z\": \"second\"}");
     layers_read(s_root);
-    TEST_ASSERT_EQUAL_UINT(CLI_LAYERS_SOURCES, s_layers.froms);
+    TEST_ASSERT_EQUAL_UINT(LAYERS_SOURCES, s_layers.froms);
     TEST_ASSERT_EQUAL_STRING("first", under("z"));
 }
 
@@ -377,10 +377,10 @@ void test_a_list_or_an_object_reads_the_names_in_its_texts(void)
 
 void test_a_text_in_a_list_too_long_to_read_reads_empty(void)
 {
-    static char s_text[(CLI_LAYER_VALUE / 2u) + 256u];
+    static char s_text[(LAYER_VALUE / 2u) + 256u];
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_put(&line, "{\"big\": \"");
-    for (unsigned int at = 0u; at < (CLI_LAYER_VALUE / 4u); at += 1u)
+    for (unsigned int at = 0u; at < (LAYER_VALUE / 4u); at += 1u)
     {
         mmgr_line_ch(&line, 'z');
     }
@@ -405,7 +405,7 @@ void test_a_types_themes_are_its_own_and_another_setting_of_it_is_a_problem(void
     TEST_ASSERT_EQUAL_STRING("theme.dark", text_at(s_layers.type[1].key));
     TEST_ASSERT_EQUAL_STRING("t", text_at(s_layers.type[1].text));
     TEST_ASSERT_EQUAL_STRING("theme.light", text_at(s_layers.type[2].key));
-    TEST_ASSERT_EQUAL_STRING(cli_settings_system(), text_at(s_layers.type[2].text));
+    TEST_ASSERT_EQUAL_STRING(settings_system(), text_at(s_layers.type[2].text));
     TEST_ASSERT_TRUE(problem_found("[markdown] sets fontSize, but a file type sets only its own theme"));
     TEST_ASSERT_EQUAL_STRING("[python] theme.dark", text_at(s_layers.from[0].key));
     TEST_ASSERT_EQUAL_STRING("[markdown] theme.dark", text_at(s_layers.from[1].key));

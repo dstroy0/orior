@@ -18,36 +18,36 @@
 // what the check's adapter was last asked to step
 static char s_how[32];
 
-static void sessions_written(const CliDebugOutErrMsgIdStepCfg *args)
+static void sessions_written(const DebugOutErrMsgIdStepCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":1,\"name\":\"prog.py\",\"tool\":\"debugpy\",\"language\":\"python\","
                              "\"step_back\":false}]");
 }
 
-static int threads_written(const CliDebugOutErrMsgIdStepCfg *args)
+static int threads_written(const DebugOutErrMsgIdStepCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":7,\"name\":\"main\"}]");
     return 1;
 }
 
-static int stack_written(const CliDebugOutErrMsgIdThreadCfg *args)
+static int stack_written(const DebugOutErrMsgIdThreadCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":100,\"name\":\"inner\",\"path\":");
     args->named(
-        &(CliDebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
+        &(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":11,\"col\":0,\"ip\":null},{\"id\":101,\"name\":\"outer\",\"path\":");
-    args->named(&(CliDebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
+    args->named(&(DebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":3,\"col\":0,\"ip\":null}]");
     return 1;
 }
 
-static int scopes_written(const CliDebugOutErrMsgCfg *args)
+static int scopes_written(const DebugOutErrMsgCfg *args)
 {
     mmgr_line_put(args->out, "[{\"name\":\"Locals\",\"reference\":10,\"expensive\":false}]");
     return 1;
 }
 
-static int variables_written(const CliDebugOutCfg *args)
+static int variables_written(const DebugOutCfg *args)
 {
     if (args->reference == 10LL)
     {
@@ -60,14 +60,14 @@ static int variables_written(const CliDebugOutCfg *args)
     return 1;
 }
 
-static int evaluated(const CliDebugOutErrMsgCfg *args)
+static int evaluated(const DebugOutErrMsgCfg *args)
 {
     (void)args->expression;
     mmgr_line_put(args->out, "{\"name\":\"count\",\"value\":\"3\",\"type\":\"int\",\"reference\":0,\"memory\":null}");
     return 1;
 }
 
-static int stepped(const CliDebugOutErrMsgIdThreadHowCfg *args)
+static int stepped(const DebugOutErrMsgIdThreadHowCfg *args)
 {
     VerbaLinea how = {s_how, sizeof(s_how), 0ULL};
     mmgr_line_put(&how, args->how);
@@ -75,18 +75,18 @@ static int stepped(const CliDebugOutErrMsgIdThreadHowCfg *args)
     return 1;
 }
 
-static int stepped_across(const CliDebugRootOutErrMsgCfg *args)
+static int stepped_across(const DebugRootOutErrMsgCfg *args)
 {
     (void)args;
     return 1;
 }
 
-static void stopped(const CliDebugCfg *args)
+static void stopped(const DebugCfg *args)
 {
     (void)args;
 }
 
-static const CliDebugPaneRequestsNs s_requests = {
+static const DebugPaneRequestsNs s_requests = {
     .sessions = sessions_written,
     .threads = threads_written,
     .stack = stack_written,
@@ -104,23 +104,23 @@ static int command_ran(void *context, const char *name, const char *const *words
     (void)context;
     (void)words;
     (void)count;
-    return EMBED_CALL(cli_debug_pane_bar.step_run, CliDebugPaneBarCfg, .root = CHECK_ROOT, .name = name);
+    return EMBED_CALL(debug_pane_bar.step_run, DebugPaneBarCfg, .root = CHECK_ROOT, .name = name);
 }
 
 // the event `event` with `body` of the check's session passed to the pane's sink and read
 static void event_read(const char *event, const char *body)
 {
-    const CliDebugSink sink = EMBED_CALL(cli_debug_pane_view.sink, CliDebugPaneViewCfg, .root = CHECK_ROOT);
-    sink.emit(&(CliDebugEventCfg){.context = sink.context,
+    const DebugSink sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = CHECK_ROOT);
+    sink.emit(&(DebugEventCfg){.context = sink.context,
                                   .session = 1ULL,
                                   .event = event,
                                   .body = body,
                                   .size = cellul.len(&(CatenaFinitaCfg){.src = body, .cap = 1ULL << 16u})});
-    (void)EMBED_CALL(cli_debug_pane_view.step, CliDebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+    (void)EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
 }
 
 // whether any pixel of `rect` in the raster differs from `ground`
-static int rect_touched(const GuiRaster *raster, GuiRect rect, GuiColor ground)
+static int rect_touched(const Raster *raster, Rect rect, Color ground)
 {
     for (int y = rect.y; y < rect.y + rect.height; y += 1)
     {
@@ -140,41 +140,41 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    EMBED_CALL(gui_frame_displayed.terminal, GuiFrameDisplayedCfg, .frame = &frame, .height = CHECK_HEIGHT, .away = 0);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = CHECK_HEIGHT, .away = 0);
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    EMBED_CALL(cli_debug_pane_view.begin, CliDebugPaneViewCfg, .root = CHECK_ROOT, .requests = &s_requests);
+    EMBED_CALL(debug_pane_view.begin, DebugPaneViewCfg, .root = CHECK_ROOT, .requests = &s_requests);
 
     const GuiPaneTable *const table = &gui_debug_table;
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "debug") == table, "the Debug tool has the table");
     cli_check(table->foot, "the Debug table is a foot table");
-    const GuiRect region = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = table, .frame = &frame);
+    const Rect region = EMBED_CALL(gui_pane.region, GuiPaneCfg, .table = table, .frame = &frame);
     cli_check((region.y == frame.terminal.y) && (region.height == frame.terminal.height) && (region.height > 0),
               "the Debug pane is in the panel at the work's foot");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 1u, "with no session Frames has its notice alone");
 
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    const GuiColor ground = 0xFF102030u;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
+    const Color ground = 0xFF102030u;
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Debug", .tree = "");
@@ -190,15 +190,15 @@ int program_main(int word_count, char **words)
     const int pitch = GUI_DEBUG_STEP + GUI_DEBUG_STEP_GAP;
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                          .glyphs = &glyphs, .x = step_x,
-                         .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEP_CONTINUE,
+                         .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_CONTINUE,
               "the bar's first box is Continue");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                          .glyphs = &glyphs, .x = step_x + (5 * pitch),
-                         .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEP_RESTART,
+                         .y = top_menu_y) == GUI_DEBUG_STEP_FIRST + DEBUG_STEP_RESTART,
               "the steps backward not displayed take no box, Restart located sixth");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                          .glyphs = &glyphs, .x = frame.terminal.x + GUI_DEBUG_VIEW + (GUI_DEBUG_VIEW / 2),
-                         .y = views_y) == GUI_DEBUG_VIEW_FIRST + CLI_DEBUG_VIEW_VARIABLES,
+                         .y = views_y) == GUI_DEBUG_VIEW_FIRST + DEBUG_VIEW_VARIABLES,
               "the second choice is Variables");
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
                          .glyphs = &glyphs, .x = frame.terminal.x + 40, .y = field_y) == 0u,
@@ -220,11 +220,11 @@ int program_main(int word_count, char **words)
               "the first frame chosen again");
 
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane,
-               .which = GUI_DEBUG_VIEW_FIRST + CLI_DEBUG_VIEW_VARIABLES, .root = CHECK_ROOT);
-    cli_check(EMBED_CALL(cli_debug_pane_view.view, CliDebugPaneViewCfg, .at = 0u) == CLI_DEBUG_VIEW_VARIABLES,
+               .which = GUI_DEBUG_VIEW_FIRST + DEBUG_VIEW_VARIABLES, .root = CHECK_ROOT);
+    cli_check(EMBED_CALL(debug_pane_view.view, DebugPaneViewCfg, .at = 0u) == DEBUG_VIEW_VARIABLES,
               "the choice shows Variables");
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "Variables lists the open scope and its variable");
-    const GuiRect items =
+    const Rect items =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u);
     (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = 1u,
                      .x = items.x + items.width - 20, .root = CHECK_ROOT, .open_out = &open);
@@ -250,12 +250,12 @@ int program_main(int word_count, char **words)
               "Escape lets the keys go");
 
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane,
-               .which = GUI_DEBUG_STEP_FIRST + CLI_DEBUG_STEP_OVER, .root = CHECK_ROOT, .command_run = command_ran);
+               .which = GUI_DEBUG_STEP_FIRST + DEBUG_STEP_OVER, .root = CHECK_ROOT, .command_run = command_ran);
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = s_how, .other = "next", .cap = 32ULL}),
               "Step Over pressed reaches the adapter as next");
 
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane,
-               .which = GUI_DEBUG_VIEW_FIRST + CLI_DEBUG_VIEW_CONSOLE, .root = CHECK_ROOT);
+               .which = GUI_DEBUG_VIEW_FIRST + DEBUG_VIEW_CONSOLE, .root = CHECK_ROOT);
     char lines[2048];
     VerbaLinea body = {lines, sizeof(lines), 0ULL};
     mmgr_line_put(&body, "{\"category\":\"stderr\",\"output\":\"");
@@ -278,7 +278,7 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

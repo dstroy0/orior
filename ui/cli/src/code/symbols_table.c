@@ -123,7 +123,7 @@ EMBED_INLINE void cli_run_merged_with(const SymbolsTableCtx *args, CliRunMergedC
 // the run sorted once and merged into the order from its end, each record marked empty taken out as it goes
 EMBED_INLINE void cli_run_merged(const SymbolsTableCtx *args)
 {
-    CliRunMergedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_code_owner);
+    CliRunMergedCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_code_owner);
     if (cell == NULL)
     {
         return;
@@ -131,7 +131,7 @@ EMBED_INLINE void cli_run_merged(const SymbolsTableCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_run_merged_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_code_owner);
+    g_platform_guard->buf_release(cell, g_code_owner);
 }
 
 // the first record of the order at or past `hash`, by a binary search: its place in the order, `s_ordered` where none
@@ -195,7 +195,7 @@ void cli_branch_write(const CliSymbolsTreeAtCfg *args)
 
 char *cli_branch_copy_alloc(void)
 {
-    return g_platform_guard->temporary_buf_alloc(s_cell_max, g_cli_code_owner);
+    return g_platform_guard->temporary_buf_alloc(s_cell_max, g_code_owner);
 }
 
 const char *cli_branch_copy_path(const CliSymbolsTreeBranchScratchCfg *args)
@@ -212,7 +212,7 @@ void cli_branch_path_read(const CliSymbolsTreeBranchPathCfg *args)
 {
     const embed_word measured = g_platform_guard->movable_buf_measure(
         &(CarcerMovableCfg){.cell = args->branch->cell, .offset = args->branch->path});
-    const embed_word bytes = (measured < CLI_PATH_MAX_LEN) ? measured : (CLI_PATH_MAX_LEN - 1u);
+    const embed_word bytes = (measured < PATH_MAX_LEN) ? measured : (PATH_MAX_LEN - 1u);
 
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = args->branch->cell, .offset = args->branch->path, .dst = args->path_out, .bytes = bytes});
@@ -227,7 +227,7 @@ void cli_branch_cell_count(const CliSymbolsTreeCfg *args)
 unsigned int cli_branch_get(const CliSymbolsTreePathCfg *args)
 {
     // the path with its terminator, so that a stored path it only starts differs from it there
-    const embed_word bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u;
+    const embed_word bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u;
     const unsigned long long hash = cli_hash(&(SymbolsTableCtx){.path = args->path});
     for (unsigned int at = 0u; at < s_run_count; at += 1u)
     {
@@ -277,7 +277,7 @@ EMBED_INLINE unsigned int cli_place_taken(const SymbolsTableCtx *args)
     if (s_chunk[chunk] == NULL)
     {
         s_chunk[chunk] = g_platform_guard->movable_buf_alloc(
-            (unsigned long long)CLI_BRANCH_CHUNK * sizeof(CliTreeBranch), g_cli_code_owner);
+            (unsigned long long)CLI_BRANCH_CHUNK * sizeof(CliTreeBranch), g_code_owner);
         if (s_chunk[chunk] == NULL)
         {
             return CLI_BRANCHES_MAX;
@@ -311,7 +311,7 @@ EMBED_INLINE void cli_place_left(const SymbolsTableCtx *args)
     s_chunk_used[chunk] -= 1u;
     if (s_chunk_used[chunk] == 0u)
     {
-        (void)g_platform_guard->movable_buf_release(s_chunk[chunk], g_cli_code_owner);
+        (void)g_platform_guard->movable_buf_release(s_chunk[chunk], g_code_owner);
         s_chunk[chunk] = NULL;
     }
 }
@@ -346,7 +346,7 @@ EMBED_INLINE void cli_bucket_unlinked(const SymbolsTableCtx *args)
 EMBED_INLINE unsigned int cli_branch_init(const SymbolsTableCtx *args)
 {
     unsigned long long bytes = args->bytes;
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_code_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_code_owner);
     if (cell == NULL)
     {
         return CLI_BRANCHES_MAX;
@@ -354,11 +354,11 @@ EMBED_INLINE unsigned int cli_branch_init(const SymbolsTableCtx *args)
     const unsigned int place = EMBED_CALL(cli_place_taken, SymbolsTableCtx, .file = 0u);
     if (place == CLI_BRANCHES_MAX)
     {
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_code_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_code_owner);
         return CLI_BRANCHES_MAX;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = args->path, .bytes = bytes});
-    // a path is below CLI_PATH_MAX_LEN, which an unsigned int counts
+    // a path is below PATH_MAX_LEN, which an unsigned int counts
     const CliTreeBranch branch = {.cell = cell,
                                   .bytes = (unsigned int)bytes,
                                   .used = 1,
@@ -393,18 +393,18 @@ unsigned int cli_branch_exists(const CliSymbolsTreePathCfg *args)
     {
         return found;
     }
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES});
-    if (length >= CLI_PATH_MAX_LEN)
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
+    if (length >= PATH_MAX_LEN)
     {
         return CLI_BRANCHES_MAX;
     }
     unsigned int parent = (args->path[0] == '@') ? CLI_BRANCH_MOUNTED : CLI_BRANCH_TOP;
-    char above[CLI_PATH_MAX_LEN];
+    char above[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = above, .src = args->path, .bytes = (embed_word)length + 1u});
-    for (unsigned long long slash = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+    for (unsigned long long slash = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                .text = args->path, .at = 0ULL, .size = length, .set = "/");
          (parent != CLI_BRANCH_MOUNTED) && (slash < length);
-         slash = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->path,
+         slash = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->path,
                             .at = slash + 1ULL, .size = length, .set = "/"))
     {
         above[slash] = '\0';
@@ -439,16 +439,16 @@ void cli_branch_leave(const CliSymbolsTreeFileCfg *args)
     {
         CliTreeBranch branch;
         EMBED_CALL(cli_branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &branch);
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = &branch,
                    .path_out = path);
         EMBED_CALL(cli_bucket_unlinked, SymbolsTableCtx, .path = path, .file = at);
-        (void)g_platform_guard->movable_buf_release(branch.cell, g_cli_code_owner);
+        (void)g_platform_guard->movable_buf_release(branch.cell, g_code_owner);
         const unsigned int parent = branch.parent;
         if (!branch.folder && (parent != CLI_BRANCH_MOUNTED))
         {
             s_files -= 1u;
-            s_file_bytes -= cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1ULL;
+            s_file_bytes -= cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1ULL;
         }
         const CliTreeBranch left = {0};
         EMBED_CALL(cli_branch_write, CliSymbolsTreeAtCfg, .file = at, .branch = &left);
@@ -480,12 +480,12 @@ void cli_tree_clear(void)
     {
         CliTreeBranch branch;
         EMBED_CALL(cli_branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &branch);
-        (void)g_platform_guard->movable_buf_release(branch.cell, g_cli_code_owner);
+        (void)g_platform_guard->movable_buf_release(branch.cell, g_code_owner);
     }
     g_cli_branch_count = 0u;
     for (unsigned int chunk = 0u; chunk < CLI_BRANCH_CHUNKS; chunk += 1u)
     {
-        (void)g_platform_guard->movable_buf_release(s_chunk[chunk], g_cli_code_owner);
+        (void)g_platform_guard->movable_buf_release(s_chunk[chunk], g_code_owner);
         s_chunk[chunk] = NULL;
     }
     memor.set(&(MemoriaCfg){.dst = s_chunk_used, .val = 0, .bytes = sizeof(s_chunk_used)});

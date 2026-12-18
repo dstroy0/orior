@@ -17,16 +17,16 @@
 #include "../system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliTransferRegionCfg CliTransferRegionCfg;
-typedef struct CliTransferCfg CliTransferCfg;
-typedef struct CliTransferRegionBytesCfg CliTransferRegionBytesCfg;
-typedef struct CliTransferSocketCfg CliTransferSocketCfg;
-typedef struct CliTransferSizeCfg CliTransferSizeCfg;
+typedef struct TransferRegionCfg TransferRegionCfg;
+typedef struct TransferCfg TransferCfg;
+typedef struct TransferRegionBytesCfg TransferRegionBytesCfg;
+typedef struct TransferSocketCfg TransferSocketCfg;
+typedef struct TransferSizeCfg TransferSizeCfg;
 
 // the least body, in bytes, that goes through the transfer layer, and a smaller one goes in its frame. Also the max
 // that a region contains
-#define CLI_TRANSFER_SMALL (64u << 10u)
-#define CLI_TRANSFER_MAX (1ULL << 30u)
+#define TRANSFER_SMALL (64u << 10u)
+#define TRANSFER_MAX (1ULL << 30u)
 
 // A region of memory shared with another process: its section's handle on Windows, and its descriptor elsewhere. Also
 // this process's view of it, its length, and whether it contains one
@@ -36,82 +36,82 @@ typedef struct
     const unsigned char *view;
     unsigned long long length;
     int mapped;
-} CliRegion;
+} Region;
 
 // a region that contains `size` bytes of `bytes`, sealed on Linux against every change from now on: 1, or 0 with why
 // given (posix_transfer.c, windows_transfer.c)
-int cli_region_with(const CliTransferRegionBytesCfg *args);
+int platform_region_with(const TransferRegionBytesCfg *args);
 // the region of `length` bytes that the container made in this process as `handle`, or whose descriptor `handle` came
 // from another process: 1, or 0 with why given (posix_transfer.c, windows_transfer.c)
-int cli_region_receive(const CliTransferRegionCfg *args);
+int platform_region_receive(const TransferRegionCfg *args);
 // the region let go (posix_transfer.c, windows_transfer.c)
-void cli_region_close(const CliTransferRegionBytesCfg *args);
+void platform_region_close(const TransferRegionBytesCfg *args);
 
 // a handle to the region, made in the process `process`, which reads the region and cannot write it. Its value there
 // goes into `theirs`: 1, or 0 with why given. Windows alone has it (windows_transfer.c)
-int cli_region_free(const CliTransferCfg *args);
+int region_free(const TransferCfg *args);
 // the region of `length` bytes that the process `process` names by its handle `handle` there, taken into this process
 // for reads: 1, or 0 with why given. Windows alone has it (windows_transfer.c)
-int cli_region_alloc(const CliTransferRegionCfg *args);
+int region_alloc(const TransferRegionCfg *args);
 
 // the max descriptors kept that came with bytes read and are not yet taken
-#define CLI_DESCRIPTORS_PENDING_MAX 64u
+#define DESCRIPTORS_PENDING_MAX 64u
 
 // The descriptors that came with the bytes read from a socket and are not yet taken, in the order they came. The code
 // closes those that it never takes with them
 typedef struct
 {
-    int fd[CLI_DESCRIPTORS_PENDING_MAX];
+    int fd[DESCRIPTORS_PENDING_MAX];
     unsigned int start;
     unsigned int count;
-} CliDescriptors;
+} Descriptors;
 
 // the `size` bytes of `frame` written to `socket`, with the descriptor `fd` sent with the first byte: 1, or 0 where the
 // write failed. Linux and macOS alone have it (posix_transfer.c)
-int cli_socket_sent_with(const CliTransferSizeCfg *args);
+int socket_sent_with(const TransferSizeCfg *args);
 // what came on `socket` read into `buffer`, sized for `capacity`, with each descriptor that came with it stored in
 // `pending`. The call gives the count read, 0 at the end, or -1 where the read failed. Linux and macOS alone have it
 // (posix_descriptors.c)
-long long cli_socket_receive(const CliTransferSocketCfg *args);
+long long socket_receive(const TransferSocketCfg *args);
 // the first descriptor stored, taken: -1 where none is. Linux and macOS alone have it (posix_descriptors.c)
-int cli_descriptor_alloc(const CliTransferSocketCfg *args);
+int descriptor_alloc(const TransferSocketCfg *args);
 // every pending descriptor closed. Linux and macOS alone have it (posix_descriptors.c)
-void cli_descriptors_close(const CliTransferSocketCfg *args);
+void descriptors_close(const TransferSocketCfg *args);
 
-struct CliTransferRegionCfg
+struct TransferRegionCfg
 {
-    CliRegion *region;
+    Region *region;
     VerbaLinea *err_msg;
     unsigned long long handle;
     unsigned long long length;
     unsigned int process;
 };
 
-struct CliTransferCfg
+struct TransferCfg
 {
     VerbaLinea *err_msg;
-    const CliRegion *region_read;
+    const Region *region_read;
     unsigned int process;
     unsigned long long *theirs;
 };
 
-struct CliTransferRegionBytesCfg
+struct TransferRegionBytesCfg
 {
-    CliRegion *region;
+    Region *region;
     const void *bytes;
     unsigned long long size;
     VerbaLinea *err_msg;
 };
 
-struct CliTransferSocketCfg
+struct TransferSocketCfg
 {
     int socket;
     void *buffer;
     unsigned long long capacity;
-    CliDescriptors *pending;
+    Descriptors *pending;
 };
 
-struct CliTransferSizeCfg
+struct TransferSizeCfg
 {
     unsigned long long size;
     int socket;
@@ -121,22 +121,22 @@ struct CliTransferSizeCfg
 
 typedef struct
 {
-    int (*region_with)(const CliTransferRegionBytesCfg *args);
-    void (*region_close)(const CliTransferRegionBytesCfg *args);
-} CliTransferRegionBytesNs;
-EMBED_TABLE_LAYOUT(CliTransferRegionBytesNs, region_with, region_close);
-EMBED_TABLE_STORAGE CliTransferRegionBytesNs cli_transfer_region_bytes EMBED_UNUSED = {
-    .region_with = cli_region_with,
-    .region_close = cli_region_close,
+    int (*region_with)(const TransferRegionBytesCfg *args);
+    void (*region_close)(const TransferRegionBytesCfg *args);
+} TransferRegionBytesNs;
+EMBED_TABLE_LAYOUT(TransferRegionBytesNs, region_with, region_close);
+EMBED_TABLE_STORAGE TransferRegionBytesNs transfer_region_bytes EMBED_UNUSED = {
+    .region_with = platform_region_with,
+    .region_close = platform_region_close,
 };
 
 typedef struct
 {
-    int (*region_receive)(const CliTransferRegionCfg *args);
-} CliTransferRegionNs;
-EMBED_TABLE_LAYOUT(CliTransferRegionNs, region_receive);
-EMBED_TABLE_STORAGE CliTransferRegionNs cli_transfer_region EMBED_UNUSED = {
-    .region_receive = cli_region_receive,
+    int (*region_receive)(const TransferRegionCfg *args);
+} TransferRegionNs;
+EMBED_TABLE_LAYOUT(TransferRegionNs, region_receive);
+EMBED_TABLE_STORAGE TransferRegionNs transfer_region EMBED_UNUSED = {
+    .region_receive = platform_region_receive,
 };
 
 #endif

@@ -8,7 +8,7 @@
 #include "embed_types.h"
 
 #include "../../../includes/window/palette.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/json_tree/json_tree.h"
 #include "../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -18,7 +18,7 @@ static const char s_base[] = "dark";
 
 typedef struct
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     GuiTheme *theme;
     const GuiTheme *theme_read;
@@ -33,7 +33,7 @@ typedef struct
     unsigned long long length;
     const GuiThemes *themes_read;
     unsigned int at;
-    GuiColor color;
+    Color color;
     int on;
     const char *mark;
     const char *color_text;
@@ -111,9 +111,9 @@ EMBED_INLINE void theme_text_copy(const ThemesCtx *args)
 // the string member `name` of the object `node`, NULL where none is or it is no string
 EMBED_INLINE const char *theme_member_text(const ThemesCtx *args)
 {
-    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                            .json_read = args->json, .object = args->node, .name = args->name);
-    return EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
+    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                       .node = member, .length_pointer = NULL);
 }
 
@@ -121,31 +121,31 @@ EMBED_INLINE const char *theme_member_text(const ThemesCtx *args)
 // out a color whose value does not read, and an icon without a pattern
 EMBED_INLINE int theme_object_read(const ThemesCtx *args)
 {
-    const CliJson *const json = args->json;
+    const Json *const json = args->json;
     GuiTheme *const theme = args->theme;
     const char *const name = EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = args->node, .name = "name");
     const char *const base = EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = args->node, .name = "base");
-    const unsigned int colors = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int colors = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                            .object = args->node, .name = "colors");
     if ((name == NULL) || (name[0] == '\0') || (base == NULL) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = base, .other = s_base, .cap = sizeof(s_base)}) ||
-        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = colors,
+        !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = colors,
                     .type = CFG_JSON_OBJECT))
     {
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = theme, .val = 0, .bytes = sizeof(*theme)});
     EMBED_CALL(theme_text_copy, ThemesCtx, .text = name, .out_text = theme->name, .capacity = sizeof(theme->name));
-    for (unsigned int member = json->node[colors].first; member != CLI_JSON_NONE; member = json->node[member].next)
+    for (unsigned int member = json->node[colors].first; member != JSON_NONE; member = json->node[member].next)
     {
         unsigned long long length = 0ULL;
-        const char *const value = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                              .json_read = json, .node = member, .length_pointer = &length);
-        GuiColor color = 0u;
+        Color color = 0u;
         const char *const key = json->text + json->node[member].key;
         if ((value != NULL) && (theme->colors < GUI_THEME_COLORS) &&
             (cellul.len(&(CatenaFinitaCfg){.src = key, .cap = GUI_THEME_NAME}) < GUI_THEME_NAME) &&
-            EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = value, .length = length,
+            EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = value, .length = length,
                        .current = 0xff000000u, .color_pointer = &color))
         {
             GuiThemeColor *const one = &theme->color[theme->colors];
@@ -154,13 +154,13 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
             theme->colors += 1u;
         }
     }
-    const unsigned int icons = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int icons = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = args->node, .name = "icons");
-    for (unsigned int item = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                         .node = icons, .type = CFG_JSON_ARRAY)
                                  ? json->node[icons].first
-                                 : CLI_JSON_NONE;
-         item != CLI_JSON_NONE; item = json->node[item].next)
+                                 : JSON_NONE;
+         item != JSON_NONE; item = json->node[item].next)
     {
         const char *const pattern =
             EMBED_CALL(theme_member_text, ThemesCtx, .json = json, .node = item, .name = "pattern");
@@ -183,8 +183,8 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
     // theme gives no whole number up to the max
     unsigned long long image_length = 0ULL;
     const char *const image =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = args->node, .name = "image"),
                    .length_pointer = &image_length);
     if ((image != NULL) && (image_length < GUI_THEME_IMAGE))
@@ -193,14 +193,14 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
                    .capacity = sizeof(theme->image));
     }
     theme->image_share = GUI_THEME_IMAGE_SHARE;
-    const unsigned int share = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int share = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = args->node, .name = "image_share");
-    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = share,
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = share,
                    .type = CFG_JSON_NUMBER))
     {
         unsigned long long end = 0ULL;
         const unsigned long long value =
-            EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = json->text + json->node[share].text,
+            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = json->text + json->node[share].text,
                        .at = 0ULL, .size = json->node[share].length, .end = &end);
         if ((end == json->node[share].length) && (end != 0ULL) && (value <= GUI_THEME_IMAGE_SHARE_MAX))
         {
@@ -211,18 +211,18 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
     return 1;
 }
 
-// the tree of `text`, `length` bytes, read in a cell of `owner`: its root, or CLI_JSON_NONE where it is no JSON
-EMBED_INLINE unsigned int theme_tree_alloc(const GuiThemesTextCfg *args, CliJson *json)
+// the tree of `text`, `length` bytes, read in a cell of `owner`: its root, or JSON_NONE where it is no JSON
+EMBED_INLINE unsigned int theme_tree_alloc(const GuiThemesTextCfg *args, Json *json)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if ((args->text == NULL) || (args->size == 0ULL))
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = json,
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json,
                       .text = args->text, .size = args->size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
                       .owner = args->owner);
 }
@@ -231,19 +231,19 @@ void gui_themes_read(const GuiThemesTextCfg *args)
 {
     GuiThemes *const themes = args->themes;
     themes->count = 0u;
-    CliJson json;
+    Json json;
     const unsigned int root = theme_tree_alloc(args, &json);
-    if (root == CLI_JSON_NONE)
+    if (root == JSON_NONE)
     {
         return;
     }
     // each theme read into a record of this call, then written into the themes' cell
     GuiTheme *const one = g_platform_guard->temporary_buf_alloc(sizeof(*one), args->owner);
-    for (unsigned int item = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json,
+    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                         .node = root, .type = CFG_JSON_ARRAY)
                                  ? json.node[root].first
-                                 : CLI_JSON_NONE;
-         (one != NULL) && (item != CLI_JSON_NONE) && (themes->count < GUI_THEMES_MAX); item = json.node[item].next)
+                                 : JSON_NONE;
+         (one != NULL) && (item != JSON_NONE) && (themes->count < GUI_THEMES_MAX); item = json.node[item].next)
     {
         if (EMBED_CALL(theme_object_read, ThemesCtx, .json = &json, .node = item, .theme = one))
         {
@@ -257,10 +257,10 @@ void gui_themes_read(const GuiThemesTextCfg *args)
 
 int gui_theme_read(const GuiThemeTextCfg *args)
 {
-    CliJson json;
+    Json json;
     const unsigned int root =
         theme_tree_alloc(&(GuiThemesTextCfg){.text = args->text, .size = args->size, .owner = args->owner}, &json);
-    if (root == CLI_JSON_NONE)
+    if (root == JSON_NONE)
     {
         return 0;
     }
@@ -286,8 +286,8 @@ EMBED_INLINE void theme_break(const ThemesCtx *args)
 // `text` written as a JSON string
 EMBED_INLINE void theme_quote(const ThemesCtx *args)
 {
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out, .text = args->text,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = args->text,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
 }
 
 // the member `name` with the string `text` as its value, after a comma where `node` is not 0
@@ -320,7 +320,7 @@ EMBED_INLINE void theme_write(const ThemesCtx *args)
     for (unsigned int at = 0u; at < theme->colors; at += 1u)
     {
         char value[GUI_THEME_COLOR_TEXT];
-        EMBED_CALL(gui_palette_size_color.value_text, GuiPaletteSizeColorCfg, .color = theme->color[at].color,
+        EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = theme->color[at].color,
                    .text = value, .size = sizeof(value), .alpha_always = 0);
         EMBED_CALL(theme_member_write, ThemesCtx, .out = out, .pretty = pretty, .indent = inner + 1u, .node = at,
                    .name = theme->color[at].name, .text = value);
@@ -755,7 +755,7 @@ EMBED_INLINE int theme_pattern_covers(const ThemesCtx *args)
             return 0;
         }
     }
-    reading += cellul.span(&(CatenaFinitaCfg){.src = &pattern[reading], .cap = CLI_POOL_BYTES, .other = "*"});
+    reading += cellul.span(&(CatenaFinitaCfg){.src = &pattern[reading], .cap = POOL_BYTES, .other = "*"});
     return pattern[reading] == '\0';
 }
 

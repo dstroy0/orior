@@ -19,7 +19,7 @@ static const char s_part_text[] = "one\nTWO\nthree\nfour\n";
 
 static char s_out[1u << 16u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_error[1024];
 
@@ -54,8 +54,8 @@ static void repository_created(const char *name)
 // the file `name` of the tree read into s_out
 static const char *file_read(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, sizeof(s_out) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     s_out[size] = '\0';
@@ -106,11 +106,11 @@ void test_a_commit_with_no_message_is_refused(void)
 void test_a_commit_releases_its_memory_created_or_refused(void)
 {
     part_ready();
-    const unsigned long long before = mmgr_owner_in_use(g_cli_git_owner);
+    const unsigned long long before = mmgr_owner_in_use(g_git_owner);
     (void)part_committed("  \n");
-    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_cli_git_owner));
+    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_git_owner));
     TEST_ASSERT_TRUE(part_committed("part of a"));
-    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_cli_git_owner));
+    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_git_owner));
 }
 
 void test_the_file_stays_as_it_was(void)
@@ -132,9 +132,9 @@ static char git_history_s_error[1024];
 
 static int s_repos_created;
 
-static char s_repos_root[CLI_PATH_MAX_LEN];
+static char s_repos_root[PATH_MAX_LEN];
 
-static char s_repos_inner[CLI_PATH_MAX_LEN];
+static char s_repos_inner[PATH_MAX_LEN];
 
 static int s_repos_committed;
 
@@ -202,7 +202,7 @@ static int changed_contains(const char *path, char state)
         if (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
                                                            .text_read = &s_changed.text, .at = s_changed.item[at].path),
                                          .other = path,
-                                         .cap = CLI_POOL_BYTES}) &&
+                                         .cap = POOL_BYTES}) &&
             (s_changed.item[at].state == state))
         {
             return 1;
@@ -215,7 +215,7 @@ static int changed_contains(const char *path, char state)
 static void repositories_created(void)
 {
     static const char *const s_paths[2] = {"a.txt", "libs/inner/b.txt"};
-    char libs[CLI_PATH_MAX_LEN];
+    char libs[PATH_MAX_LEN];
     char out[1024];
     VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
     VerbaLinea line = {out, sizeof(out), 0ULL};
@@ -226,12 +226,12 @@ static void repositories_created(void)
     s_repos_created = 1;
     cli_unity_folder("git_repos", s_repos_root);
     repository_started(s_repos_root, "main", "t", "a.txt", "one\n");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repos_root, .relative = "libs", .joined = libs);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repos_root, .relative = "libs", .joined = libs);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = libs);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repos_root, .relative = "libs/inner",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repos_root, .relative = "libs/inner",
                .joined = s_repos_inner);
     repository_started(s_repos_inner, "trunk", "t", "b.txt", "two\n");
-    g_platform_guard->buf_release(s_repos.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_repos.text.bytes, g_git_owner);
     s_repos.text.bytes = NULL;
     s_repos.text.used = 0ULL;
     s_repos.text.capacity = 0ULL;
@@ -239,7 +239,7 @@ static void repositories_created(void)
                .found_repositories_pointer = &s_repos);
     cli_unity_file(s_repos_root, "a.txt", "one more\n");
     cli_unity_file(s_repos_inner, "b.txt", "two more\n");
-    g_platform_guard->buf_release(s_changed.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_changed.text.bytes, g_git_owner);
     s_changed.text.bytes = NULL;
     s_changed.text.used = 0ULL;
     s_changed.text.capacity = 0ULL;
@@ -254,7 +254,7 @@ static void repositories_created(void)
     text_stored(s_repos_outer_subject, sizeof(s_repos_outer_subject), git_history_s_out);
     (void)git_history_git_run_result(s_repos_inner, "log", "-1", "--format=%s", NULL);
     text_stored(s_repos_inner_subject, sizeof(s_repos_inner_subject), git_history_s_out);
-    g_platform_guard->buf_release(s_changed.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_changed.text.bytes, g_git_owner);
     s_changed.text.bytes = NULL;
     s_changed.text.used = 0ULL;
     s_changed.text.capacity = 0ULL;
@@ -303,7 +303,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

@@ -98,11 +98,11 @@ static void released(CliPreviewItems *items)
 {
     if (items->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items->cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items->cell, g_preview_owner);
     }
     if (items->text_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items->text_cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items->text_cell, g_preview_owner);
     }
     *items = (CliPreviewItems){0};
 }

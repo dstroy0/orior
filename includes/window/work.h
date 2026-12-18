@@ -4,35 +4,35 @@
 // hooks for each view, one open at a time. It draws in the editor rectangle of the frame in place of the editor, its
 // map and the underline of the problems. While it is open it takes the presses, the wheel, the keys and the text
 // there, and Escape closes it. The own state of the host is the open table and the rows scrolled off its top (work.c)
-#ifndef GUI_WINDOW_WORK_H
-#define GUI_WINDOW_WORK_H
+#ifndef WINDOW_WORK_H
+#define WINDOW_WORK_H
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"
 #include "icons.h"
 #include "palette.h"
 
-typedef struct GuiWorkCfg GuiWorkCfg;
-typedef struct GuiWorkTable GuiWorkTable;
+typedef struct WorkCfg WorkCfg;
+typedef struct WorkTable WorkTable;
 
 // a pixel off the open table's rectangle, and one on it that is on no control or row of it
-#define GUI_WORK_OUTSIDE 0xFFFFFFFFu
-#define GUI_WORK_NOTHING 0xFFFFFFFEu
+#define WORK_OUTSIDE 0xFFFFFFFFu
+#define WORK_NOTHING 0xFFFFFFFEu
 
 // What a hook answers of an input: not taken, taken, and taken with the view to close. Then taken with the cursor of
 // the tab's view moved, and taken with the text of the tab's view changed
-#define GUI_WORK_PASSED 0u
-#define GUI_WORK_TAKEN 1u
-#define GUI_WORK_CLOSES 2u
-#define GUI_WORK_CURSOR 3u
-#define GUI_WORK_EDITED 4u
+#define WORK_PASSED 0u
+#define WORK_TAKEN 1u
+#define WORK_CLOSES 2u
+#define WORK_CURSOR 3u
+#define WORK_EDITED 4u
 
 // The state of the host: the open table, NULL for none, and how many rows the view scrolled off its top
 typedef struct
 {
-    const GuiWorkTable *open;
+    const WorkTable *open;
     unsigned int scroll;
-} GuiWork;
+} Work;
 
 // The table of a view:
 // - its name;
@@ -46,22 +46,22 @@ typedef struct
 // - the pointer moved to x, y while a press on the view holds, which gives one of the answers above. NULL for none;
 // - the press let go. NULL for none;
 // - the control or row `index` pressed with the right button, which gives one of the answers above. A view that takes
-//   it holds the press until the release, as a press of the left button does. GUI_WORK_PASSED leaves the press to the
+//   it holds the press until the release, as a press of the left button does. WORK_PASSED leaves the press to the
 //   menu of the view. NULL for none.
-struct GuiWorkTable
+struct WorkTable
 {
     const char *name;
-    void (*draw)(const GuiWorkCfg *args);
-    int (*hit)(const GuiWorkCfg *args);
-    unsigned int (*press)(const GuiWorkCfg *args);
-    unsigned int (*wheel)(const GuiWorkCfg *args);
-    unsigned int (*key)(const GuiWorkCfg *args);
-    unsigned int (*text)(const GuiWorkCfg *args);
-    int (*menu)(const GuiWorkCfg *args);
-    void (*close)(const GuiWorkCfg *args);
-    unsigned int (*moved)(const GuiWorkCfg *args);
-    void (*released)(const GuiWorkCfg *args);
-    unsigned int (*right_press)(const GuiWorkCfg *args);
+    void (*draw)(const WorkCfg *args);
+    int (*hit)(const WorkCfg *args);
+    unsigned int (*press)(const WorkCfg *args);
+    unsigned int (*wheel)(const WorkCfg *args);
+    unsigned int (*key)(const WorkCfg *args);
+    unsigned int (*text)(const WorkCfg *args);
+    int (*menu)(const WorkCfg *args);
+    void (*close)(const WorkCfg *args);
+    unsigned int (*moved)(const WorkCfg *args);
+    void (*released)(const WorkCfg *args);
+    unsigned int (*right_press)(const WorkCfg *args);
 };
 
 // The calls of the host:
@@ -71,8 +71,8 @@ struct GuiWorkTable
 // - the open view closed;
 // - whether a view is open;
 // - the open view drawn in the editor rectangle of the frame;
-// - what the pixel at x, y is on. GUI_WORK_OUTSIDE is off the editor and the map, or with no view open.
-//   GUI_WORK_NOTHING is on neither a control nor a row;
+// - what the pixel at x, y is on. WORK_OUTSIDE is off the editor and the map, or with no view open.
+//   WORK_NOTHING is on neither a control nor a row;
 // - the control or row `index` pressed;
 // - the wheel turned `rows` over the editor or the map;
 // - the key `name`, where Escape closes the view;
@@ -80,41 +80,41 @@ struct GuiWorkTable
 // - the menu at `index`.
 //
 // The last five give 1 where the open view took the input, and 0 with no view open or where the view passed it on.
-// The key gives the view's answer in place of 1, and GUI_WORK_TAKEN where Escape closes the view. The text gives the
-// view's answer, and GUI_WORK_TAKEN where the view has no call for text. The press gives the view's answer, and
-// GUI_WORK_TAKEN where the press is on no control or row of it.
+// The key gives the view's answer in place of 1, and WORK_TAKEN where Escape closes the view. The text gives the
+// view's answer, and WORK_TAKEN where the view has no call for text. The press gives the view's answer, and
+// WORK_TAKEN where the press is on no control or row of it.
 //
 // Then come the move of the pointer to x, y while a press on the view holds, which gives the view's answer. Then comes
 // the release of that press. Last comes the control or row `index` pressed with the right button. It gives the view's
-// answer, and GUI_WORK_PASSED with no view open, off the view, or where the view has no call for it.
+// answer, and WORK_PASSED with no view open, off the view, or where the view has no call for it.
 //
 // A press and a move hold the modifier keys down in `mods`, as GUI_MOD_* bits. A press also holds the count of the
 // presses in a row in `clicks`, 2 for a double press
-void gui_work_init(const GuiWorkCfg *args);
-void gui_work_open(const GuiWorkCfg *args);
-void gui_work_close(const GuiWorkCfg *args);
-int gui_work_is_open(const GuiWorkCfg *args);
-void gui_work_draw(const GuiWorkCfg *args);
-unsigned int gui_work_hit(const GuiWorkCfg *args);
-int gui_work_press(const GuiWorkCfg *args);
-int gui_work_wheel(const GuiWorkCfg *args);
-int gui_work_key(const GuiWorkCfg *args);
-int gui_work_text(const GuiWorkCfg *args);
-int gui_work_menu(const GuiWorkCfg *args);
-unsigned int gui_work_moved(const GuiWorkCfg *args);
-void gui_work_released(const GuiWorkCfg *args);
-unsigned int gui_work_right_press(const GuiWorkCfg *args);
-struct GuiWorkCfg
+void window_work_init(const WorkCfg *args);
+void work_open(const WorkCfg *args);
+void work_close(const WorkCfg *args);
+int work_is_open(const WorkCfg *args);
+void work_draw(const WorkCfg *args);
+unsigned int work_hit(const WorkCfg *args);
+int work_press(const WorkCfg *args);
+int work_wheel(const WorkCfg *args);
+int work_key(const WorkCfg *args);
+int work_text(const WorkCfg *args);
+int work_menu(const WorkCfg *args);
+unsigned int work_moved(const WorkCfg *args);
+void work_released(const WorkCfg *args);
+unsigned int work_right_press(const WorkCfg *args);
+struct WorkCfg
 {
-    GuiWork *work;
-    const GuiWork *work_read;
-    const GuiWorkTable *table;
-    const GuiFrame *frame;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    GuiIcons *icons;
-    const GuiPalette *palette;
-    GuiRect rect;
+    Work *work;
+    const Work *work_read;
+    const WorkTable *table;
+    const WindowFrame *frame;
+    Raster *raster;
+    Glyphs *glyphs;
+    Icons *icons;
+    const Palette *palette;
+    Rect rect;
     int x;
     int y;
     unsigned int index;
@@ -130,38 +130,38 @@ struct GuiWorkCfg
 
 typedef struct
 {
-    void (*init)(const GuiWorkCfg *args);
-    void (*open)(const GuiWorkCfg *args);
-    void (*close)(const GuiWorkCfg *args);
-    int (*is_open)(const GuiWorkCfg *args);
-    void (*draw)(const GuiWorkCfg *args);
-    unsigned int (*hit)(const GuiWorkCfg *args);
-    int (*press)(const GuiWorkCfg *args);
-    int (*wheel)(const GuiWorkCfg *args);
-    int (*key)(const GuiWorkCfg *args);
-    int (*text)(const GuiWorkCfg *args);
-    int (*menu)(const GuiWorkCfg *args);
-    unsigned int (*moved)(const GuiWorkCfg *args);
-    void (*released)(const GuiWorkCfg *args);
-    unsigned int (*right_press)(const GuiWorkCfg *args);
-} GuiWorkNs;
-EMBED_TABLE_LAYOUT(GuiWorkNs, init, open, close, is_open, draw, hit, press, wheel, key, text, menu, moved, released,
+    void (*init)(const WorkCfg *args);
+    void (*open)(const WorkCfg *args);
+    void (*close)(const WorkCfg *args);
+    int (*is_open)(const WorkCfg *args);
+    void (*draw)(const WorkCfg *args);
+    unsigned int (*hit)(const WorkCfg *args);
+    int (*press)(const WorkCfg *args);
+    int (*wheel)(const WorkCfg *args);
+    int (*key)(const WorkCfg *args);
+    int (*text)(const WorkCfg *args);
+    int (*menu)(const WorkCfg *args);
+    unsigned int (*moved)(const WorkCfg *args);
+    void (*released)(const WorkCfg *args);
+    unsigned int (*right_press)(const WorkCfg *args);
+} WorkNs;
+EMBED_TABLE_LAYOUT(WorkNs, init, open, close, is_open, draw, hit, press, wheel, key, text, menu, moved, released,
                    right_press);
-EMBED_TABLE_STORAGE GuiWorkNs gui_work EMBED_UNUSED = {
-    .init = gui_work_init,
-    .open = gui_work_open,
-    .close = gui_work_close,
-    .is_open = gui_work_is_open,
-    .draw = gui_work_draw,
-    .hit = gui_work_hit,
-    .press = gui_work_press,
-    .wheel = gui_work_wheel,
-    .key = gui_work_key,
-    .text = gui_work_text,
-    .menu = gui_work_menu,
-    .moved = gui_work_moved,
-    .released = gui_work_released,
-    .right_press = gui_work_right_press,
+EMBED_TABLE_STORAGE WorkNs window_work EMBED_UNUSED = {
+    .init = window_work_init,
+    .open = work_open,
+    .close = work_close,
+    .is_open = work_is_open,
+    .draw = work_draw,
+    .hit = work_hit,
+    .press = work_press,
+    .wheel = work_wheel,
+    .key = work_key,
+    .text = work_text,
+    .menu = work_menu,
+    .moved = work_moved,
+    .released = work_released,
+    .right_press = work_right_press,
 };
 
 #endif

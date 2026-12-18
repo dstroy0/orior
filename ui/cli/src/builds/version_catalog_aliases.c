@@ -12,7 +12,7 @@ const char *cli_versions_text(const CliVersionCatalogCtx *args)
 
 unsigned int cli_versions_get(const CliVersionCatalogFirstCtx *args)
 {
-    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES});
+    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
     for (unsigned int at = args->first; at != CLI_VERSIONS_NONE; at = args->versions->parsed.field[at].next)
     {
         const CliVersionsField *const field = &args->versions->parsed.field[at];
@@ -162,7 +162,7 @@ EMBED_INLINE unsigned int aliases_type(const VersionCatalogAliasesCtx *args)
                                                                CliVersionCatalogCtx, .versions = args->versions,
                                                                .at = args->section->name_at),
                                              .other = s_sections[one],
-                                             .cap = CLI_POOL_BYTES}))
+                                             .cap = POOL_BYTES}))
                    ? one
                    : type;
     }
@@ -190,12 +190,12 @@ EMBED_INLINE int aliases_alloc(const VersionCatalogAliasesCtx *args)
     // the capacity is under CLI_VERSIONS_ALIASES_TEXT. Thus it fits an unsigned int
     aliases->capacity = (unsigned int)((capacity < CLI_VERSIONS_ALIASES_TEXT) ? capacity : CLI_VERSIONS_ALIASES_TEXT);
     aliases->alias =
-        g_platform_guard->temporary_buf_alloc((count + 1ULL) * sizeof(CliVersionsAlias), g_cli_versions_owner);
-    aliases->text = g_platform_guard->temporary_buf_alloc(aliases->capacity + 1ULL, g_cli_versions_owner);
+        g_platform_guard->temporary_buf_alloc((count + 1ULL) * sizeof(CliVersionsAlias), g_versions_owner);
+    aliases->text = g_platform_guard->temporary_buf_alloc(aliases->capacity + 1ULL, g_versions_owner);
     if ((aliases->alias == NULL) || (aliases->text == NULL))
     {
-        g_platform_guard->buf_release(aliases->text, g_cli_versions_owner);
-        g_platform_guard->buf_release(aliases->alias, g_cli_versions_owner);
+        g_platform_guard->buf_release(aliases->text, g_versions_owner);
+        g_platform_guard->buf_release(aliases->alias, g_versions_owner);
         aliases->alias = NULL;
         aliases->text = NULL;
         aliases->count = 0u;
@@ -259,7 +259,7 @@ static int cli_versions_aliases_read(const CliVersionCatalogTextSizeAliasesCtx *
 
 int cli_versions_aliases(const CliVersionCatalogTextSizeAliasesCtx *args)
 {
-    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(sizeof(*versions), g_cli_versions_owner);
+    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(sizeof(*versions), g_versions_owner);
     if (versions == NULL)
     {
         return 0;
@@ -269,6 +269,6 @@ int cli_versions_aliases(const CliVersionCatalogTextSizeAliasesCtx *args)
     CliVersionCatalogTextSizeAliasesCtx named = *args;
     named.versions = versions;
     const int done = cli_versions_aliases_read(&named);
-    g_platform_guard->buf_release(versions, g_cli_versions_owner);
+    g_platform_guard->buf_release(versions, g_versions_owner);
     return done;
 }

@@ -6,11 +6,11 @@
 #define BOUNDS_H
 
 // the longest path and the longest line the command line handles
-#define CLI_PATH_MAX_LEN 1024u
+#define PATH_MAX_LEN 1024u
 
-#define CLI_ERR_MSG_MAX_LEN 4096u
+#define ERR_MSG_MAX_LEN 4096u
 
 // the longest name of a process, a mount or a file that the command line keeps
-#define CLI_NAME_MAX_LEN 256u
+#define NAME_MAX_LEN 256u
 
 #endif

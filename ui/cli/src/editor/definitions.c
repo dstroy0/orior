@@ -40,13 +40,13 @@ typedef struct
     unsigned int form;
     unsigned int gloss;
     char table[CLI_DEFINITIONS_PATH];
-    CliJson json;
+    Json json;
 } DefinitionsBuild;
 
 // The words of one line of the view, three at max, each with its end, and how many
 typedef struct
 {
-    char word[3][CLI_NAME_MAX_LEN];
+    char word[3][NAME_MAX_LEN];
     unsigned int count;
 } DefinitionsWords;
 
@@ -56,13 +56,13 @@ typedef struct
 // them. Last, the search's text, and whether a change to it waits for the next read.
 static const CarcerMovableEntry *s_definitions_cell;
 static unsigned int s_definitions_count;
-static char s_definitions_path[CLI_PATH_MAX_LEN];
-static char s_definitions_word[CLI_NAME_MAX_LEN];
+static char s_definitions_path[PATH_MAX_LEN];
+static char s_definitions_word[NAME_MAX_LEN];
 static int s_definitions_mapped;
 static int s_definitions_fallback;
 static unsigned long long s_definitions_line;
-static char s_definitions_under[CLI_NAME_MAX_LEN];
-static CliTyped s_definitions_query;
+static char s_definitions_under[NAME_MAX_LEN];
+static Typed s_definitions_query;
 static int s_definitions_stale;
 
 typedef struct
@@ -109,8 +109,8 @@ EMBED_INLINE void definitions_refused(const DefinitionsCtx *args)
     VerbaLinea rows = {rows_text, sizeof(rows_text), 0ULL};
     mmgr_line_decimal(&rows, CLI_DEFINITIONS_ROWS, 1u);
     (void)mmgr_line_finish(&rows);
-    cli_message_put(
-        &(CliMessageCfg){.id = args->name,
+    command_line_message_put(
+        &(MessageCfg){.id = args->name,
                          .out = &why,
                          .names = (const char *const[]){"path", "line", "rows"},
                          .values = (const char *const[]){(args->path != NULL) ? args->path : "", line_text, rows_text},
@@ -124,7 +124,7 @@ EMBED_INLINE void definitions_row_added(const DefinitionsCtx *args)
 {
     DefinitionsBuild *const build = args->build;
     const char *const path = (args->path != NULL) ? args->path : "";
-    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
     if (build->refused)
     {
         return;
@@ -189,10 +189,10 @@ static void definitions_form_read(const CliDefsLineEachCfg *args)
 EMBED_INLINE const char *definitions_ending(const DefinitionsCtx *args)
 {
     const char *const path = args->path;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
     const unsigned long long name =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = path, .at = length, .set = "/");
-    const unsigned long long past_dot = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path, .at = length, .set = "/");
+    const unsigned long long past_dot = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                    .text = path + name, .at = length - name, .set = ".");
     return (past_dot <= 1ULL) ? "" : path + name + past_dot;
 }
@@ -203,7 +203,7 @@ EMBED_INLINE void definitions_type_read(const DefinitionsCtx *args)
 {
     DefinitionsBuild *const build = args->build;
     const char *const type = EMBED_CALL(definitions_ending, DefinitionsCtx, .path = args->path);
-    const unsigned long long type_length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long type_length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = PATH_MAX_LEN});
     VerbaLinea table = {build->table, sizeof(build->table), 0ULL};
     mmgr_line_put(&table, DEFINITIONS_TABLE_HEAD);
     mmgr_line_put_n(&table, type, type_length);
@@ -214,8 +214,8 @@ EMBED_INLINE void definitions_type_read(const DefinitionsCtx *args)
     {
         return;
     }
-    char whole[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = build->table, .joined = whole);
+    char whole[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = build->table, .joined = whole);
     const unsigned int head = build->count;
     EMBED_CALL(definitions_row_added, DefinitionsCtx, .build = build, .kind = CLI_DEFINITIONS_HEAD, .text = type,
                .text_length = type_length, .aside = "", .path = build->table);
@@ -232,18 +232,18 @@ EMBED_INLINE void definitions_type_read(const DefinitionsCtx *args)
 // whether `text` is `word`
 EMBED_INLINE int definitions_is(const DefinitionsCtx *args)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->text, .other = args->word, .cap = CLI_NAME_MAX_LEN});
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->text, .other = args->word, .cap = NAME_MAX_LEN});
 }
 
 // The first three words of the line `line` of the text under `view` into `words`. A line past the room of the read
-// gives no words, and a word past CLI_NAME_MAX_LEN ends the words before it
+// gives no words, and a word past NAME_MAX_LEN ends the words before it
 EMBED_INLINE void definitions_words_read(const DefinitionsCtx *args)
 {
     DefinitionsWords *const words = args->words;
     words->count = 0u;
     char text[DEFINITIONS_LINE_ROOM];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    if (!EMBED_CALL(cli_document_key.lines_read, CliDocumentKeyCfg, .key = args->view, .first = args->line,
+    if (!EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = args->view, .first = args->line,
                     .last = args->line, .out = &line))
     {
         return;
@@ -259,7 +259,7 @@ EMBED_INLINE void definitions_words_read(const DefinitionsCtx *args)
         }
         const unsigned long long size =
             cellul.span_not(&(CatenaFinitaCfg){.src = text + at, .cap = length - at, .other = DEFINITIONS_BLANKS});
-        if (size >= CLI_NAME_MAX_LEN)
+        if (size >= NAME_MAX_LEN)
         {
             return;
         }
@@ -270,10 +270,10 @@ EMBED_INLINE void definitions_words_read(const DefinitionsCtx *args)
     }
 }
 
-// `text` copied with its end into `text_out`, sized for CLI_NAME_MAX_LEN
+// `text` copied with its end into `text_out`, sized for NAME_MAX_LEN
 EMBED_INLINE void definitions_name_put(const DefinitionsCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_NAME_MAX_LEN - 1u});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = NAME_MAX_LEN - 1u});
     memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = args->text, .bytes = length});
     args->text_out[length] = '\0';
 }
@@ -292,7 +292,7 @@ EMBED_INLINE void definitions_key_find(const DefinitionsCtx *args)
     const int klq = EMBED_CALL(definitions_is, DefinitionsCtx, .text = ending, .word = "klq");
     const int klm = EMBED_CALL(definitions_is, DefinitionsCtx, .text = ending, .word = "klm");
     if (!klq && !klm &&
-        !cellul.starts(&(CatenaFinitaCfg){.src = args->path, .other = CLI_BRIDGE_DIR "/", .cap = CLI_PATH_MAX_LEN}))
+        !cellul.starts(&(CatenaFinitaCfg){.src = args->path, .other = CLI_BRIDGE_DIR "/", .cap = PATH_MAX_LEN}))
     {
         return;
     }
@@ -336,7 +336,7 @@ EMBED_INLINE void definitions_key_find(const DefinitionsCtx *args)
         return;
     }
     const unsigned long long first_length =
-        (words.count >= 2u) ? cellul.len(&(CatenaFinitaCfg){.src = words.word[0], .cap = CLI_NAME_MAX_LEN}) : 0ULL;
+        (words.count >= 2u) ? cellul.len(&(CatenaFinitaCfg){.src = words.word[0], .cap = NAME_MAX_LEN}) : 0ULL;
     const int entry =
         (first_length != 0ULL) &&
         (cellul.span(&(CatenaFinitaCfg){.src = words.word[0], .cap = first_length, .other = DEFINITIONS_ENTRY_WORD}) ==
@@ -349,8 +349,8 @@ EMBED_INLINE void definitions_key_find(const DefinitionsCtx *args)
 EMBED_INLINE const char *definitions_text(const DefinitionsCtx *args)
 {
     const char *const text =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &args->build->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->build->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                       .json_read = &args->build->json, .object = args->node, .name = args->name),
                    .length_pointer = NULL);
     return (text != NULL) ? text : "";
@@ -359,16 +359,16 @@ EMBED_INLINE const char *definitions_text(const DefinitionsCtx *args)
 // the `line` of a node of the bridge's tree, counted from 0, 0 where it has none
 EMBED_INLINE unsigned long long definitions_line(const DefinitionsCtx *args)
 {
-    const CliJson *const json = &args->build->json;
-    const unsigned int line = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const Json *const json = &args->build->json;
+    const unsigned int line = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                          .object = args->node, .name = "line");
     unsigned long long number = 0ULL;
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = line,
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = line,
                     .type = CFG_JSON_NUMBER))
     {
         return 0ULL;
     }
-    const CliJsonNode *const one = &json->node[line];
+    const JsonTreeJsonNode *const one = &json->node[line];
     // each digit is a step of the number
     for (unsigned long long at = 0ULL; at < one->length; at += 1ULL)
     {
@@ -383,19 +383,19 @@ EMBED_INLINE unsigned long long definitions_line(const DefinitionsCtx *args)
     return number;
 }
 
-// the first item of a node of `type`, CLI_JSON_NONE where the node is of another type or has no items.
+// the first item of a node of `type`, JSON_NONE where the node is of another type or has no items.
 EMBED_INLINE unsigned int definitions_first(const DefinitionsCtx *args)
 {
-    return EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->build->json,
+    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->build->json,
                       .node = args->node, .type = args->kind)
                ? args->build->json.node[args->node].first
-               : CLI_JSON_NONE;
+               : JSON_NONE;
 }
 
 // the member `name` of the node `node` of the bridge's tree
 EMBED_INLINE unsigned int definitions_member(const DefinitionsCtx *args)
 {
-    return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &args->build->json,
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &args->build->json,
                       .object = args->node, .name = args->name);
 }
 
@@ -417,7 +417,7 @@ EMBED_INLINE unsigned long long definitions_note_text(const DefinitionsCtx *args
     }
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = text, .size = line.at, .from_u64s = &from,
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text, .size = line.at, .from_u64s = &from,
                .to_u64s = &to);
     memor.cpy(&(MemoriaCfg){.dst = args->text_out, .src = text + from, .bytes = to - from});
     return to - from;
@@ -440,7 +440,7 @@ EMBED_INLINE const char *definitions_verdict_word(const DefinitionsCtx *args)
 {
     const unsigned int verdict =
         EMBED_CALL(definitions_member, DefinitionsCtx, .build = args->build, .node = args->node, .name = "verdict");
-    return EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->build->json,
+    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->build->json,
                       .node = verdict, .type = CFG_JSON_OBJECT)
                ? EMBED_CALL(definitions_text, DefinitionsCtx, .build = args->build, .node = verdict, .name = "word")
                : "";
@@ -458,7 +458,7 @@ EMBED_INLINE unsigned long long definitions_tally(const DefinitionsCtx *args)
                                         .node = EMBED_CALL(definitions_member, DefinitionsCtx, .build = build,
                                                            .node = args->node, .name = "pairs"),
                                         .kind = CFG_JSON_ARRAY);
-         pair != CLI_JSON_NONE; pair = build->json.node[pair].next)
+         pair != JSON_NONE; pair = build->json.node[pair].next)
     {
         const char *const verdict = EMBED_CALL(definitions_verdict_word, DefinitionsCtx, .build = build, .node = pair);
         pairs += 1ULL;
@@ -470,7 +470,7 @@ EMBED_INLINE unsigned long long definitions_tally(const DefinitionsCtx *args)
         return 0ULL;
     }
     VerbaLinea tally = {args->text_out, CLI_DEFINITIONS_TEXT, 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "definitions.tally",
+    command_line_message_put(&(MessageCfg){.id = "definitions.tally",
                                      .out = &tally,
                                      .number_names = (const char *const[]){"pairs", "open", "closed"},
                                      .numbers = (const unsigned long long[]){pairs, open, closed},
@@ -488,7 +488,7 @@ EMBED_INLINE void definitions_pairs_read(const DefinitionsCtx *args)
     unsigned int count = 0u;
     for (unsigned int pair =
              EMBED_CALL(definitions_first, DefinitionsCtx, .build = build, .node = pairs, .kind = CFG_JSON_ARRAY);
-         pair != CLI_JSON_NONE; pair = build->json.node[pair].next)
+         pair != JSON_NONE; pair = build->json.node[pair].next)
     {
         count += 1u;
         char text[CLI_DEFINITIONS_TEXT * 2u];
@@ -504,7 +504,7 @@ EMBED_INLINE void definitions_pairs_read(const DefinitionsCtx *args)
             EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = pair, .name = "verdict");
         char verdict_text[CLI_DEFINITIONS_TEXT * 2u];
         const unsigned long long verdict_length =
-            EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &build->json,
+            EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json,
                        .node = verdict, .type = CFG_JSON_OBJECT)
                 ? EMBED_CALL(definitions_note_text, DefinitionsCtx, .build = build, .node = verdict,
                              .text_out = verdict_text)
@@ -517,7 +517,7 @@ EMBED_INLINE void definitions_pairs_read(const DefinitionsCtx *args)
             EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = pair, .name = "notes");
         for (unsigned int note =
                  EMBED_CALL(definitions_first, DefinitionsCtx, .build = build, .node = notes, .kind = CFG_JSON_ARRAY);
-             note != CLI_JSON_NONE; note = build->json.node[note].next)
+             note != JSON_NONE; note = build->json.node[note].next)
         {
             EMBED_CALL(definitions_note_added, DefinitionsCtx, .build = build, .node = note, .depth = 2u,
                        .path = args->path);
@@ -525,7 +525,7 @@ EMBED_INLINE void definitions_pairs_read(const DefinitionsCtx *args)
     }
     if (count == 0u)
     {
-        const char *const none = cli_message("definitions.no-pairs");
+        const char *const none = command_line_message("definitions.no-pairs");
         EMBED_CALL(definitions_row_added, DefinitionsCtx, .build = build, .kind = CLI_DEFINITIONS_NOTE, .depth = 1u,
                    .text = none,
                    .text_length = cellul.len(&(CatenaFinitaCfg){.src = none, .cap = CLI_DEFINITIONS_TEXT}), .aside = "",
@@ -544,7 +544,7 @@ EMBED_INLINE void definitions_maps_read(const DefinitionsCtx *args)
     int any = 0;
     for (unsigned int map =
              EMBED_CALL(definitions_first, DefinitionsCtx, .build = build, .node = maps, .kind = CFG_JSON_ARRAY);
-         map != CLI_JSON_NONE; map = build->json.node[map].next)
+         map != JSON_NONE; map = build->json.node[map].next)
     {
         const unsigned int names =
             EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = map, .name = "names");
@@ -552,7 +552,7 @@ EMBED_INLINE void definitions_maps_read(const DefinitionsCtx *args)
             EMBED_CALL(definitions_text, DefinitionsCtx, .build = build, .node = map, .name = "path");
         for (unsigned int entry =
                  EMBED_CALL(definitions_first, DefinitionsCtx, .build = build, .node = names, .kind = CFG_JSON_OBJECT);
-             entry != CLI_JSON_NONE; entry = build->json.node[entry].next)
+             entry != JSON_NONE; entry = build->json.node[entry].next)
         {
             const char *const named = build->json.text + build->json.node[entry].key;
             const char *const key =
@@ -580,12 +580,12 @@ EMBED_INLINE void definitions_maps_read(const DefinitionsCtx *args)
             }
             EMBED_CALL(definitions_row_added, DefinitionsCtx, .build = build, .kind = CLI_DEFINITIONS_MAP, .depth = 1u,
                        .text = language,
-                       .text_length = cellul.len(&(CatenaFinitaCfg){.src = language, .cap = CLI_POOL_BYTES}),
+                       .text_length = cellul.len(&(CatenaFinitaCfg){.src = language, .cap = POOL_BYTES}),
                        .aside = aside, .aside_length = mmgr_line_ok(&line) ? line.at : sizeof(aside), .path = map_path,
                        .line = EMBED_CALL(definitions_line, DefinitionsCtx, .build = build, .node = entry));
             const unsigned int type =
                 EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = entry, .name = "type");
-            if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &build->json,
+            if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json,
                            .node = type, .type = CFG_JSON_OBJECT))
             {
                 EMBED_CALL(definitions_note_added, DefinitionsCtx, .build = build, .node = type, .depth = 2u,
@@ -595,7 +595,7 @@ EMBED_INLINE void definitions_maps_read(const DefinitionsCtx *args)
                 EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = entry, .name = "breaks");
             for (unsigned int broken = EMBED_CALL(definitions_first, DefinitionsCtx, .build = build, .node = breaks,
                                                   .kind = CFG_JSON_ARRAY);
-                 broken != CLI_JSON_NONE; broken = build->json.node[broken].next)
+                 broken != JSON_NONE; broken = build->json.node[broken].next)
             {
                 EMBED_CALL(definitions_note_added, DefinitionsCtx, .build = build, .node = broken, .depth = 2u,
                            .path = map_path);
@@ -613,12 +613,12 @@ EMBED_INLINE void definitions_rulesets_read(const DefinitionsCtx *args)
     int any = 0;
     for (unsigned int ruleset =
              EMBED_CALL(definitions_first, DefinitionsCtx, .build = build, .node = rulesets, .kind = CFG_JSON_ARRAY);
-         ruleset != CLI_JSON_NONE; ruleset = build->json.node[ruleset].next)
+         ruleset != JSON_NONE; ruleset = build->json.node[ruleset].next)
     {
         const char *const path =
             EMBED_CALL(definitions_text, DefinitionsCtx, .build = build, .node = ruleset, .name = "path");
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES});
-        const unsigned long long file = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
+        const unsigned long long file = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                    .text = path, .at = length, .set = "/");
         const unsigned int entries = EMBED_CALL(
             definitions_member, DefinitionsCtx, .build = build,
@@ -626,7 +626,7 @@ EMBED_INLINE void definitions_rulesets_read(const DefinitionsCtx *args)
             .name = args->word);
         for (unsigned int entry =
                  EMBED_CALL(definitions_first, DefinitionsCtx, .build = build, .node = entries, .kind = CFG_JSON_ARRAY);
-             entry != CLI_JSON_NONE; entry = build->json.node[entry].next)
+             entry != JSON_NONE; entry = build->json.node[entry].next)
         {
             if (!any)
             {
@@ -638,7 +638,7 @@ EMBED_INLINE void definitions_rulesets_read(const DefinitionsCtx *args)
                 EMBED_CALL(definitions_text, DefinitionsCtx, .build = build, .node = entry, .name = "type");
             EMBED_CALL(definitions_row_added, DefinitionsCtx, .build = build, .kind = CLI_DEFINITIONS_RULESET,
                        .depth = 1u, .text = path + file, .text_length = length - file, .aside = type,
-                       .aside_length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = CLI_POOL_BYTES}), .path = path,
+                       .aside_length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = POOL_BYTES}), .path = path,
                        .line = EMBED_CALL(definitions_line, DefinitionsCtx, .build = build, .node = entry));
         }
     }
@@ -650,7 +650,7 @@ EMBED_INLINE const char *definitions_klq_head(const DefinitionsCtx *args)
     const char *const klq_path =
         EMBED_CALL(definitions_text, DefinitionsCtx, .build = args->build, .node = args->node, .name = "path");
     EMBED_CALL(definitions_row_added, DefinitionsCtx, .build = args->build, .kind = CLI_DEFINITIONS_HEAD,
-               .text = klq_path, .text_length = cellul.len(&(CatenaFinitaCfg){.src = klq_path, .cap = CLI_POOL_BYTES}),
+               .text = klq_path, .text_length = cellul.len(&(CatenaFinitaCfg){.src = klq_path, .cap = POOL_BYTES}),
                .aside = "", .path = klq_path);
     return klq_path;
 }
@@ -663,7 +663,7 @@ EMBED_INLINE void definitions_tree_released(const DefinitionsCtx *args)
     {
         g_platform_guard->buf_release(build->json.node, mmgr_owner_of_buf(platform_pool_series(), build->json.node));
     }
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &build->json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &build->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
@@ -675,7 +675,7 @@ EMBED_INLINE const char *definitions_map_key(const DefinitionsCtx *args)
         EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = args->bridge, .name = "maps");
     for (unsigned int map =
              EMBED_CALL(definitions_first, DefinitionsCtx, .build = build, .node = maps, .kind = CFG_JSON_ARRAY);
-         map != CLI_JSON_NONE; map = build->json.node[map].next)
+         map != JSON_NONE; map = build->json.node[map].next)
     {
         if (EMBED_CALL(definitions_is, DefinitionsCtx,
                        .text =
@@ -715,19 +715,19 @@ EMBED_INLINE void definitions_bridge_read(const DefinitionsCtx *args)
         word = (mapped[0] != '\0') ? mapped : word;
     }
     unsigned int key = EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = keys, .name = word);
-    const int held = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &build->json,
+    const int held = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json,
                                 .node = key, .type = CFG_JSON_OBJECT);
     if (!held && (args->under != NULL) && (args->under[0] != '\0'))
     {
         word = args->under;
         key = EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = keys, .name = word);
     }
-    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &build->json, .node = key,
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json, .node = key,
                    .type = CFG_JSON_OBJECT))
     {
         const char *const klq_path = EMBED_CALL(definitions_klq_head, DefinitionsCtx, .build = build, .node = klq);
         EMBED_CALL(definitions_row_added, DefinitionsCtx, .build = build, .kind = CLI_DEFINITIONS_KEY, .text = word,
-                   .text_length = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_NAME_MAX_LEN}), .aside = "",
+                   .text_length = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = NAME_MAX_LEN}), .aside = "",
                    .path = klq_path, .line = EMBED_CALL(definitions_line, DefinitionsCtx, .build = build, .node = key));
         EMBED_CALL(definitions_pairs_read, DefinitionsCtx, .build = build, .node = key, .path = klq_path);
         EMBED_CALL(definitions_maps_read, DefinitionsCtx, .build = build, .bridge = bridge, .word = word);
@@ -750,17 +750,17 @@ EMBED_INLINE void definitions_listed_read(const DefinitionsCtx *args)
     const unsigned int first =
         EMBED_CALL(definitions_first, DefinitionsCtx, .build = build, .node = keys, .kind = CFG_JSON_OBJECT);
     const char *const klq_path =
-        (first != CLI_JSON_NONE) ? EMBED_CALL(definitions_klq_head, DefinitionsCtx, .build = build, .node = klq) : "";
-    for (unsigned int key = first; key != CLI_JSON_NONE; key = build->json.node[key].next)
+        (first != JSON_NONE) ? EMBED_CALL(definitions_klq_head, DefinitionsCtx, .build = build, .node = klq) : "";
+    for (unsigned int key = first; key != JSON_NONE; key = build->json.node[key].next)
     {
         const char *const name = build->json.text + build->json.node[key].key;
-        if (!cellul.has(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES, .other = args->query, .ci = 1}))
+        if (!cellul.has(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES, .other = args->query, .ci = 1}))
         {
             continue;
         }
         char tally[CLI_DEFINITIONS_TEXT];
         EMBED_CALL(definitions_row_added, DefinitionsCtx, .build = build, .kind = CLI_DEFINITIONS_LISTED, .depth = 1u,
-                   .text = name, .text_length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}),
+                   .text = name, .text_length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}),
                    .aside = tally,
                    .aside_length =
                        EMBED_CALL(definitions_tally, DefinitionsCtx, .build = build, .node = key, .text_out = tally),
@@ -775,7 +775,7 @@ EMBED_INLINE void definitions_released(const DefinitionsCtx *args)
     (void)args;
     if (s_definitions_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_definitions_cell, g_cli_editor_owner);
+        (void)g_platform_guard->movable_buf_release(s_definitions_cell, g_editor_owner);
     }
     s_definitions_cell = NULL;
     s_definitions_count = 0u;
@@ -801,7 +801,7 @@ EMBED_INLINE void definitions_published(const DefinitionsCtx *args)
         return;
     }
     const embed_word bytes = (embed_word)build->count * sizeof(CliDefinitionsRow);
-    s_definitions_cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_editor_owner);
+    s_definitions_cell = g_platform_guard->movable_buf_alloc(bytes, g_editor_owner);
     if (s_definitions_cell == NULL)
     {
         return;
@@ -817,9 +817,9 @@ EMBED_INLINE void definitions_memory_refused(const DefinitionsCtx *args)
     (void)args;
     CliDefinitionsRow row = {.kind = CLI_DEFINITIONS_REFUSED};
     VerbaLinea why = {row.text, sizeof(row.text), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "definitions.not-enough-memory", .out = &why});
+    command_line_message_put(&(MessageCfg){.id = "definitions.not-enough-memory", .out = &why});
     (void)mmgr_line_finish(&why);
-    s_definitions_cell = g_platform_guard->movable_buf_alloc(sizeof(row), g_cli_editor_owner);
+    s_definitions_cell = g_platform_guard->movable_buf_alloc(sizeof(row), g_editor_owner);
     if (s_definitions_cell == NULL)
     {
         return;
@@ -834,7 +834,7 @@ EMBED_INLINE void definitions_memory_refused(const DefinitionsCtx *args)
 EMBED_INLINE int definitions_kept(const DefinitionsCtx *args)
 {
     return (s_definitions_path[0] != '\0') &&
-           cellul.eq(&(CatenaFinitaCfg){.src = s_definitions_path, .other = args->path, .cap = CLI_PATH_MAX_LEN}) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = s_definitions_path, .other = args->path, .cap = PATH_MAX_LEN}) &&
            EMBED_CALL(definitions_is, DefinitionsCtx, .text = s_definitions_word, .word = args->word) &&
            (s_definitions_mapped == args->mapped) && (s_definitions_fallback == args->fallback) &&
            (!s_definitions_fallback ||
@@ -845,7 +845,7 @@ EMBED_INLINE int definitions_kept(const DefinitionsCtx *args)
 // word `under` stands for the key where the bridge does not hold it, and NULL gives no such word
 EMBED_INLINE void definitions_built(const DefinitionsCtx *args)
 {
-    DefinitionsBuild *const build = g_platform_guard->temporary_buf_alloc(sizeof(*build), g_cli_editor_owner);
+    DefinitionsBuild *const build = g_platform_guard->temporary_buf_alloc(sizeof(*build), g_editor_owner);
     if (build == NULL)
     {
         EMBED_CALL(definitions_memory_refused, DefinitionsCtx, .build = NULL);
@@ -854,7 +854,7 @@ EMBED_INLINE void definitions_built(const DefinitionsCtx *args)
     build->count = 0u;
     build->refused = 0;
     build->why[0] = '\0';
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &build->json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &build->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (args->query[0] != '\0')
     {
@@ -867,16 +867,16 @@ EMBED_INLINE void definitions_built(const DefinitionsCtx *args)
                    .under = args->under, .mapped = args->mapped, .root = args->root);
     }
     EMBED_CALL(definitions_published, DefinitionsCtx, .build = build);
-    g_platform_guard->buf_release(build, g_cli_editor_owner);
+    g_platform_guard->buf_release(build, g_editor_owner);
 }
 
 int cli_definitions_read(const CliDefinitionsCfg *args)
 {
-    char under[CLI_NAME_MAX_LEN];
+    char under[NAME_MAX_LEN];
     under[0] = '\0';
-    CliPosition cursor = {0ULL, 0ULL};
+    Position cursor = {0ULL, 0ULL};
     if ((args->key == NULL) || (args->path == NULL) ||
-        !cli_view_cursor(&(CliViewCursorCfg){.key = args->key, .cursor = &cursor, .anchor = NULL}))
+        !view_cursor(&(ViewCursorCfg){.key = args->key, .cursor = &cursor, .anchor = NULL}))
     {
         const int had = s_definitions_count != 0u;
         EMBED_CALL(definitions_released, DefinitionsCtx, .build = NULL);
@@ -884,21 +884,21 @@ int cli_definitions_read(const CliDefinitionsCfg *args)
     }
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    if (!EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = args->key, .line_value = cursor.line,
+    if (!EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = args->key, .line_value = cursor.line,
                     .col_value = cursor.col, .from = &from, .to = &to, .word_text = under, .capacity = sizeof(under)))
     {
         under[0] = '\0';
     }
-    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
     const int again = args->again || s_definitions_stale;
     // the place is as the last read found it: the same path, line and word
     if (!again && (s_definitions_path[0] != '\0') && (cursor.line == s_definitions_line) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = s_definitions_path, .other = args->path, .cap = CLI_PATH_MAX_LEN}) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = s_definitions_path, .other = args->path, .cap = PATH_MAX_LEN}) &&
         EMBED_CALL(definitions_is, DefinitionsCtx, .text = s_definitions_under, .word = under))
     {
         return 0;
     }
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     int mapped = 0;
     int fallback = 0;
     EMBED_CALL(definitions_key_find, DefinitionsCtx, .view = args->key, .path = args->path, .line = cursor.line,
@@ -912,7 +912,7 @@ int cli_definitions_read(const CliDefinitionsCfg *args)
         return 0;
     }
     char query[CLI_DEFINITIONS_QUERY];
-    (void)EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed_read = &s_definitions_query, .dst = query,
+    (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed_read = &s_definitions_query, .dst = query,
                      .capacity = sizeof(query));
     EMBED_CALL(definitions_released, DefinitionsCtx, .build = NULL);
     s_definitions_stale = 0;
@@ -958,27 +958,27 @@ const char *cli_definitions_word(const CliDefinitionsCfg *args)
 
 void cli_definitions_type(const CliDefinitionsCfg *args)
 {
-    EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &s_definitions_query, .text = args->text, .size = args->length,
-               .max = CLI_DEFINITIONS_QUERY, .owner = g_cli_editor_owner);
+    EMBED_CALL(text_typed.put, TypedCfg, .typed = &s_definitions_query, .text = args->text, .size = args->length,
+               .max = CLI_DEFINITIONS_QUERY, .owner = g_editor_owner);
     s_definitions_stale = 1;
 }
 
 void cli_definitions_erase(const CliDefinitionsCfg *args)
 {
     (void)args;
-    EMBED_CALL(cli_typed.erase, CliTypedCfg, .typed = &s_definitions_query, .owner = g_cli_editor_owner);
+    EMBED_CALL(text_typed.erase, TypedCfg, .typed = &s_definitions_query, .owner = g_editor_owner);
     s_definitions_stale = 1;
 }
 
 void cli_definitions_clear(const CliDefinitionsCfg *args)
 {
     (void)args;
-    EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &s_definitions_query, .owner = g_cli_editor_owner);
+    EMBED_CALL(text_typed.release, TypedCfg, .typed = &s_definitions_query, .owner = g_editor_owner);
     s_definitions_stale = 1;
 }
 
 unsigned long long cli_definitions_query(const CliDefinitionsCfg *args)
 {
-    return EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed_read = &s_definitions_query, .dst = args->text_out,
+    return EMBED_CALL(text_typed.copy, TypedCfg, .typed_read = &s_definitions_query, .dst = args->text_out,
                       .capacity = CLI_DEFINITIONS_QUERY);
 }

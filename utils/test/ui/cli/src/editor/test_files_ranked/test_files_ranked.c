@@ -21,13 +21,13 @@
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // a file of the tree `root` written at `name`, `size` bytes of `bytes`
 static void bytes_written(const char *root, const char *name, const void *bytes, unsigned long long size)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                         .bytes = bytes, .size = size),
                              name);
@@ -40,27 +40,27 @@ static void files_set_up(void)
 
 static void files_tear_down(void)
 {
-    cli_tree_forgotten();
+    tree_forgotten();
 }
 
 void test_a_tree_unread_is_read_behind_the_window_until_it_is_listed(void)
 {
     cli_unity_folder("files_behind", s_root);
     bytes_written(s_root, "a.txt", "x", 1ULL);
-    cli_tree_forgotten();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_paths.unread, CliFilesRootPathsCfg, .root = s_root));
-    EMBED_CALL(cli_files_root_paths.read_behind, CliFilesRootPathsCfg, .root = s_root);
-    const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
-    while (EMBED_CALL(cli_files_root_paths.unread, CliFilesRootPathsCfg, .root = s_root) &&
-           (cli_clock_milliseconds() < until))
+    tree_forgotten();
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_paths.unread, FilesRootPathsCfg, .root = s_root));
+    EMBED_CALL(cli_files_root_paths.read_behind, FilesRootPathsCfg, .root = s_root);
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
+    while (EMBED_CALL(cli_files_root_paths.unread, FilesRootPathsCfg, .root = s_root) &&
+           (clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 5u);
     }
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_root_paths.unread, CliFilesRootPathsCfg, .root = s_root));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_root_paths.unread, FilesRootPathsCfg, .root = s_root));
     // the warm of a tree listed already makes no second listing
-    EMBED_CALL(cli_files_root_paths.warm, CliFilesRootPathsCfg, .root = s_root);
+    EMBED_CALL(cli_files_root_paths.warm, FilesRootPathsCfg, .root = s_root);
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 50u);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_root_paths.unread, CliFilesRootPathsCfg, .root = s_root));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_root_paths.unread, FilesRootPathsCfg, .root = s_root));
 }
 
 // ---- the cases of the first suite test_files_rank ----
@@ -92,12 +92,12 @@ typedef struct
     int cell;
     int reading;
     CliFileRanked row[RANKED_ROWS];
-    char path[RANKED_ROWS][CLI_PATH_MAX_LEN];
+    char path[RANKED_ROWS][PATH_MAX_LEN];
     unsigned int hit[RANKED_ROWS][RANKED_HITS];
 } RankedRead;
 
 // the ranked tree's folder, and the answer of the last find
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 
 static RankedRead s_ranked;
 
@@ -110,7 +110,7 @@ static void ranked_read(const CliFilesRankedEachCfg *each)
     s_ranked.reading = ranked->reading;
     for (unsigned int at = 0u; (at < ranked->count) && (at < RANKED_ROWS); at += 1u)
     {
-        TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_rows.ranked_at, CliFilesRankedAtCfg, .ranked = ranked, .index = at,
+        TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_rows.ranked_at, FilesRankedAtCfg, .ranked = ranked, .index = at,
                                     .row_out = &s_ranked.row[at], .path_out = s_ranked.path[at],
                                     .hits_out = s_ranked.hit[at], .hits_max = RANKED_HITS));
     }
@@ -121,8 +121,8 @@ static void tree_file(const char *folder, const char *name)
 {
     if (folder != NULL)
     {
-        char path[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = folder, .joined = path);
+        char path[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = folder, .joined = path);
         (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
     }
     cli_unity_file(s_tree, name, "x");
@@ -143,7 +143,7 @@ static void tree_listed(void)
         tree_file("a", "a/notes.txt");
         tree_file("b", "b/notes.txt");
     }
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_tree);
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_tree);
 }
 
 // the files of `root` that answer `query` with `fuzzy`, `recents` of `recent` ranked lately, into s_ranked: how many
@@ -151,7 +151,7 @@ static unsigned int ranked(const char *root, const char *query, int fuzzy, const
                            unsigned int recents)
 {
     s_ranked = (RankedRead){0};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_rows.ranked_find, CliFilesRootRowsCfg, .root = root, .query = query,
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_rows.ranked_find, FilesRootRowsCfg, .root = root, .query = query,
                                 .recent = recent, .recents = recents, .max = RANKED_ROWS, .fuzzy = fuzzy,
                                 .each = ranked_read));
     return s_ranked.count;
@@ -197,7 +197,7 @@ void test_with_fuzzy_off_a_path_answers_only_where_it_contains_the_query(void)
 void test_with_the_tree_unread_only_the_recent_files_answer_and_reading_is_1(void)
 {
     tree_listed();
-    static char s_other[CLI_PATH_MAX_LEN];
+    static char s_other[PATH_MAX_LEN];
     cli_unity_folder("build/harness/files_rank_other", s_other);
     cli_unity_file(s_other, "one.c", "x");
     const char *const recent[2] = {"x/one.c", "y/two.c"};
@@ -220,7 +220,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

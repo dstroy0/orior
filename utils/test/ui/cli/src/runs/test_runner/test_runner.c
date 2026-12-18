@@ -12,32 +12,32 @@
 #include "includes/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliJob s_jobs[256];
+static CatalogJob s_jobs[256];
 
-static CliParam s_params[1024];
+static Param s_params[1024];
 
-static CliStep s_steps[256];
+static CatalogStep s_steps[256];
 
-static CliArg s_args[2048];
+static Arg s_args[2048];
 
 static unsigned int s_lists[4096];
 
 static char s_text[1u << 18u];
 
-static CliCatalog s_catalog;
+static Catalog s_catalog;
 
-static CliValues s_values;
+static Values s_values;
 
-static CliCommand s_command;
+static Command s_command;
 
 static char s_displayed[256];
 
 static char s_words_text[256];
 
 // the catalog emptied
-static CliCatalog *catalog_emptied(void)
+static Catalog *catalog_emptied(void)
 {
-    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
                .jobs_max = 256u, .params = s_params, .params_max = 1024u, .steps = s_steps, .steps_max = 256u,
                .request = s_args, .args_max = 2048u, .lists = s_lists, .lists_max = 4096u, .text_out = s_text,
                .text_max = sizeof(s_text));
@@ -47,10 +47,10 @@ static CliCatalog *catalog_emptied(void)
 // the test ignored where the machine has no bash
 static void bash_required(void)
 {
-    char bash[CLI_PATH_MAX_LEN];
+    char bash[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_runner_name.bash, CliRunnerNameCfg, .path = bash, .err_msg = &err_msg))
+    if (!EMBED_CALL(runner_name.bash, RunnerNameCfg, .path = bash, .err_msg = &err_msg))
     {
         TEST_IGNORE_MESSAGE("the machine has no bash");
     }
@@ -62,7 +62,7 @@ static void command_created(void)
     VerbaLinea line = {s_displayed, sizeof(s_displayed), 0ULL};
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_runner_command_table.command, CliRunnerCommandCfg, .root = ".",
+    TEST_ASSERT_TRUE(EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = ".",
                                 .catalog = &s_catalog, .step = &s_catalog.step[0], .values = &s_values,
                                 .command = &s_command, .displayed = &line, .err_msg = &err_msg));
     (void)mmgr_line_finish(&line);
@@ -71,47 +71,47 @@ static void command_created(void)
 // a job of a step with a value and two settings, the first given
 static void setting_job_created(void)
 {
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = catalog_emptied(), .id = "run",
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog_emptied(), .id = "run",
                      .group = "build", .title = "run", .file = "run.sh", .about = "", .opens = "");
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = &s_catalog,
-               .program = CLI_PROGRAM_BASH, .text = "run.sh", .tool_program = NULL, .system = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_VALUE, .a = "mode",
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_catalog,
+               .program = PROGRAM_BASH, .text = "run.sh", .tool_program = NULL, .system = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_VALUE, .a = "mode",
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_ENV, .a = "KLQ_SEED",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_ENV,
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_ENV,
+               .a = "KLQ_SEED", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_ENV,
                .a = "KLQ_TRACE", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_key_values.values_begin, CliCatalogKeyValuesCfg, .values_out = &s_values);
-    EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = "mode",
+    EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
+    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "mode",
                .value = "pair");
-    EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = "KLQ_SEED",
+    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "KLQ_SEED",
                .value = "2");
 }
 
 // a job of a step whose variable is set when the param `trace` is verbose, the param set to `trace`
 static void conditional_job_created(const char *trace)
 {
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = catalog_emptied(), .id = "build",
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog_emptied(), .id = "build",
                      .group = "build", .title = "build", .file = "build.sh", .about = "", .opens = "");
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = &s_catalog,
-               .program = CLI_PROGRAM_BASH, .text = "build.sh", .tool_program = NULL, .system = 0);
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_SET_WHEN,
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_catalog,
+               .program = PROGRAM_BASH, .text = "build.sh", .tool_program = NULL, .system = 0);
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_SET_WHEN,
                .a = "trace", .b = "verbose", .c = "SHELLOPTS", .d = "xtrace", .separated = 0);
-    EMBED_CALL(cli_catalog_key_values.values_begin, CliCatalogKeyValuesCfg, .values_out = &s_values);
-    EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = "trace",
+    EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
+    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "trace",
                .value = trace);
 }
 
 // the words of `text` split, `|` between them, into s_words_text: 1, 0 where they do not split, -1 where there are none
 static int words_split(const char *text)
 {
-    static CliWords s_words;
+    static Words s_words;
     s_words.count = 0u;
     s_words.used = 0u;
     s_words.full = 0;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_runner_text.shell_words, CliRunnerTextCfg, .text = text, .words = &s_words,
+    if (!EMBED_CALL(runner_text.shell_words, RunnerTextCfg, .text = text, .words = &s_words,
                     .err_msg = &err_msg))
     {
         return 0;
@@ -135,9 +135,9 @@ void tearDown(void)
 {
 }
 
-static embed_u8 s_line_text[CLI_LINES_TEXT];
+static embed_u8 s_line_text[LINES_TEXT];
 
-static CliRunnerLine s_line_records[CLI_LINES_MAX];
+static RunnerLine s_line_records[LINES_MAX];
 
 void test_a_setting_is_set_in_the_steps_environment(void)
 {
@@ -201,21 +201,22 @@ void test_a_quote_left_open_does_not_split(void)
 
 void test_a_command_is_begun_with_its_program_and_takes_words_settings_and_a_folder(void)
 {
-    EMBED_CALL(cli_runner.command_begin, CliRunnerCfg, .command = &s_command, .program = "python");
-    EMBED_CALL(cli_runner_command_word.command_word, CliRunnerCommandWordCfg, .command = &s_command, .word_text = "-m");
-    EMBED_CALL(cli_runner_command_word.command_word, CliRunnerCommandWordCfg, .command = &s_command,
+    EMBED_CALL(platform_runner.command_begin, RunnerCfg, .command = &s_command, .program = "python");
+    EMBED_CALL(platform_runner_command_word.command_word, RunnerCommandWordCfg, .command = &s_command,
+               .word_text = "-m");
+    EMBED_CALL(platform_runner_command_word.command_word, RunnerCommandWordCfg, .command = &s_command,
                .word_text = "pytest");
     TEST_ASSERT_EQUAL_UINT(3u, s_command.words.count);
     TEST_ASSERT_EQUAL_STRING("python", s_command.words.word_text[0]);
     TEST_ASSERT_EQUAL_STRING("pytest", s_command.words.word_text[2]);
-    EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = &s_command,
+    EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = &s_command,
                .name = "PYTHONPATH", .value = "src");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_runner_name_command.command_sets, CliRunnerNameCommandCfg, .name = "PYTHONPATH",
+    TEST_ASSERT_TRUE(EMBED_CALL(runner_name_command.command_sets, RunnerNameCommandCfg, .name = "PYTHONPATH",
                                 .command_read = &s_command));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_runner_name_command.command_sets, CliRunnerNameCommandCfg, .name = "HOME",
+    TEST_ASSERT_FALSE(EMBED_CALL(runner_name_command.command_sets, RunnerNameCommandCfg, .name = "HOME",
                                  .command_read = &s_command));
     TEST_ASSERT_FALSE(s_command.has_folder);
-    EMBED_CALL(cli_runner_command_folder.command_folder, CliRunnerCommandFolderCfg, .command = &s_command,
+    EMBED_CALL(runner_runner_command_folder.command_folder, RunnerCommandFolderCfg, .command = &s_command,
                .folder = "tests");
     TEST_ASSERT_TRUE(s_command.has_folder);
     TEST_ASSERT_EQUAL_STRING("tests", s_command.folder);
@@ -223,38 +224,38 @@ void test_a_command_is_begun_with_its_program_and_takes_words_settings_and_a_fol
 
 void test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared(void)
 {
-    static CliRunLines s_lines;
+    static RunLines s_lines;
     char out[16];
     s_lines.text_bytes = s_line_text;
     s_lines.line_bytes = s_line_records;
     s_lines.positioned = 0;
-    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_lines, .text = "alpha", .length = 5ULL);
-    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_lines, .text = "be", .length = 2ULL);
+    EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = &s_lines, .text = "alpha", .length = 5ULL);
+    EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = &s_lines, .text = "be", .length = 2ULL);
     TEST_ASSERT_EQUAL_UINT(
-        2u, EMBED_CALL(cli_runner_lines_index.lines_count, CliRunnerLinesIndexCfg, .lines_read = &s_lines));
+        2u, EMBED_CALL(runner_lines_index.lines_count, RunnerLinesIndexCfg, .lines_read = &s_lines));
     TEST_ASSERT_EQUAL_UINT64(
-        5ULL, EMBED_CALL(cli_runner_lines_index.lines_longest, CliRunnerLinesIndexCfg, .lines_read = &s_lines));
+        5ULL, EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = &s_lines));
     TEST_ASSERT_EQUAL_UINT64(5ULL,
-                             EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg,
+                             EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg,
                                         .lines_read = &s_lines, .index = 0u, .out = out, .capacity = sizeof(out)));
     TEST_ASSERT_EQUAL_STRING("alpha", out);
     TEST_ASSERT_EQUAL_UINT64(2ULL,
-                             EMBED_CALL(cli_runner_lines_index.lines_read, CliRunnerLinesIndexCfg,
+                             EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg,
                                         .lines_read = &s_lines, .index = 1u, .out = out, .capacity = sizeof(out)));
     TEST_ASSERT_EQUAL_STRING("be", out);
-    cli_lines_clear(&(CliRunLinesCfg){.lines = &s_lines});
+    lines_clear(&(RunLinesCfg){.lines = &s_lines});
     TEST_ASSERT_EQUAL_UINT(
-        0u, EMBED_CALL(cli_runner_lines_index.lines_count, CliRunnerLinesIndexCfg, .lines_read = &s_lines));
+        0u, EMBED_CALL(runner_lines_index.lines_count, RunnerLinesIndexCfg, .lines_read = &s_lines));
 }
 
 void test_a_variables_program_and_words_are_read_as_a_shell_splits_them(void)
 {
-    static CliWords s_words;
+    static Words s_words;
     TEST_ASSERT_TRUE(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_RUNNER_WORDS",
                                 .value = "python -u -m x"));
     s_words.count = 0u;
     s_words.used = 0u;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_runner_variable.program_words, CliRunnerVariableCfg,
+    TEST_ASSERT_TRUE(EMBED_CALL(runner_variable.program_words, RunnerVariableCfg,
                                 .variable = "ORIOR_RUNNER_WORDS", .words = &s_words));
     TEST_ASSERT_EQUAL_UINT(4u, s_words.count);
     TEST_ASSERT_EQUAL_STRING("python", s_words.word_text[0]);
@@ -263,6 +264,6 @@ void test_a_variables_program_and_words_are_read_as_a_shell_splits_them(void)
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_RUNNER_WORDS", .value = ""));
     s_words.count = 0u;
     s_words.used = 0u;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_runner_variable.program_words, CliRunnerVariableCfg,
+    TEST_ASSERT_FALSE(EMBED_CALL(runner_variable.program_words, RunnerVariableCfg,
                                  .variable = "ORIOR_RUNNER_WORDS", .words = &s_words));
 }

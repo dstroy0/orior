@@ -7,7 +7,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
@@ -39,9 +39,9 @@
 // the text it put in ends. Last, that text and the text it took out
 typedef struct
 {
-    CliPosition from;
-    CliPosition to;
-    CliPosition end;
+    Position from;
+    Position to;
+    Position end;
     char *put;
     unsigned long long append_length;
     char *consumed;
@@ -52,9 +52,9 @@ typedef struct
 // after it. The text put in follows the record, with its zero, and the text taken out follows that
 typedef struct
 {
-    CliPosition from;
-    CliPosition to;
-    CliPosition end;
+    Position from;
+    Position to;
+    Position end;
     unsigned long long append_length;
     unsigned long long consumed_length;
     const CarcerMovableEntry *before;
@@ -70,10 +70,10 @@ typedef struct
     unsigned int edits;
     unsigned int type;
     unsigned long long at_ms;
-    CliPosition cursor_before;
-    CliPosition anchor_before;
-    CliPosition cursor_after;
-    CliPosition anchor_after;
+    Position cursor_before;
+    Position anchor_before;
+    Position cursor_after;
+    Position anchor_after;
     const CarcerMovableEntry *cursors;
     unsigned int cursors_before;
     unsigned int cursors_after;
@@ -82,8 +82,8 @@ typedef struct
 // keeps them
 typedef struct
 {
-    CliPosition cursor;
-    CliPosition anchor;
+    Position cursor;
+    Position anchor;
     unsigned long long goal;
     int goal_saved;
 } CliViewCursor;
@@ -157,9 +157,9 @@ typedef struct
 {
     int used;
     int closing;
-    char key[CLI_NAME_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char served[CLI_PATH_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char served[PATH_MAX_LEN];
     int changed;
     int paged;
     unsigned int pair_open[CLI_VIEW_PAIRS];
@@ -195,11 +195,11 @@ typedef struct
     unsigned long long widest;
     unsigned int rows;
     unsigned int columns;
-    CliPosition cursor;
-    CliPosition anchor;
+    Position cursor;
+    Position anchor;
     unsigned long long goal;
     int goal_saved;
-    // the cursors beside the view's own in the order they came, in a movable cell taken once at CLI_VIEW_CURSORS, and
+    // the cursors beside the view's own in the order they came, in a movable cell taken once at VIEW_CURSORS, and
     // how many
     const CarcerMovableEntry *others;
     unsigned int others_count;
@@ -207,10 +207,10 @@ typedef struct
     int occurrences_word;
     // the cells that the cursor stands past its line's end while the cursor may go past the ends, 0 in the text
     unsigned long long past;
-    CliPosition grown[CLI_VIEW_GROWN][2];
+    Position grown[CLI_VIEW_GROWN][2];
     unsigned int grown_count;
-    CliPosition grown_cursor;
-    CliPosition grown_anchor;
+    Position grown_cursor;
+    Position grown_anchor;
     CliIndent indent;
     unsigned int table;
     unsigned int table_quote;
@@ -234,16 +234,16 @@ typedef struct
     int line_known;
     int pair_known;
     int pair_found;
-    CliPosition pair_cursor;
+    Position pair_cursor;
     unsigned long long pair_serial;
     unsigned int pair_states;
-    CliPosition pair[2];
+    Position pair[2];
     const CarcerMovableEntry *frame;
     unsigned long long frame_bytes;
     unsigned long long frame_capacity;
     ViewFrameLayout frame_layout;
     unsigned int place;
-    char group[CLI_VIEW_GROUP];
+    char group[VIEW_GROUP];
     int folded;
 } CliView;
 // The rows a frame shows: their line numbers and, for a paged text's lines read, their texts, in one cell; and how
@@ -335,7 +335,7 @@ typedef struct ViewCtx
     CliView *view;
     CliView *copy;
     unsigned int from_u32;
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     char *mark;
     unsigned long long capacity;
@@ -346,7 +346,7 @@ typedef struct ViewCtx
     unsigned long long max;
     unsigned long long first;
     unsigned long long last;
-    const CliEdit *edit;
+    const Edit *edit;
     const char *text;
     unsigned long long size;
     unsigned short *units;
@@ -354,11 +354,11 @@ typedef struct ViewCtx
     unsigned long long col;
     unsigned long long cell;
     unsigned int unit;
-    CliPosition place;
-    CliPosition one;
-    CliPosition other;
-    CliPosition *from_pointer;
-    CliPosition *to_pointer;
+    Position place;
+    Position one;
+    Position other;
+    Position *from_pointer;
+    Position *to_pointer;
     int extend;
     int saved;
     long long by;
@@ -372,11 +372,11 @@ typedef struct ViewCtx
     int shift;
     int alt;
     int exact;
-    const CliEdit *const *edits;
+    const Edit *const *edits;
     const unsigned int *counts;
     VerbaLinea *err_msg;
-    CliPosition from;
-    CliPosition to;
+    Position from;
+    Position to;
     unsigned long long bytes;
     VerbaLinea *out;
     unsigned long long append_bytes;
@@ -384,18 +384,18 @@ typedef struct ViewCtx
     CliViewEdit *made;
     unsigned int type;
     unsigned long long length;
-    CliPosition cursor;
-    CliPosition anchor;
+    Position cursor;
+    Position anchor;
     unsigned int open;
     unsigned int close;
     int quoted;
     unsigned int character;
-    CliPosition *pair;
+    Position *pair;
     unsigned long long *from_u64s;
     unsigned long long *to_u64s;
     unsigned long long *first_pointer;
     unsigned long long *last_pointer;
-    CliPosition end;
+    Position end;
     int after;
     int up;
     int deeper;
@@ -404,7 +404,7 @@ typedef struct ViewCtx
     unsigned int *order;
     unsigned int *work;
     unsigned int count_u32;
-    int (*compare)(const CliCompareCfg *args);
+    int (*compare)(const CompareCfg *args);
     int descending;
     int unique;
     int upper;
@@ -414,7 +414,7 @@ typedef struct ViewCtx
     int *shift_pointer;
     int *alt_pointer;
     const char *supplied;
-    const CliViewInput *input;
+    const ViewInput *input;
     const CliViewRows *displayed;
     const CliViewFoldsSeen *folds;
     unsigned long long otherwise;
@@ -429,13 +429,13 @@ typedef struct ViewCtx
     unsigned long long (*table)[2];
     unsigned long long at;
     CliViewRows *rows_out;
-    CliViewFrame *frame;
-    const CliViewFrame *frame_read;
+    ViewFrame *frame;
+    const ViewFrame *frame_read;
     int tabs;
     int marked;
     int selected;
-    CliPosition *cursor_pointer;
-    CliPosition *anchor_pointer;
+    Position *cursor_pointer;
+    Position *anchor_pointer;
     unsigned long long *sticky;
     const CarcerMovableEntry *entry;
     const CarcerMovableEntry *before;
@@ -455,7 +455,7 @@ typedef struct ViewCtx
     ViewWrapRow *wrap_out;
     int (*run)(const struct ViewCtx *args);
     CliViewCursor *cursors;
-    const CliDocNeedle *needle;
+    const DocNeedle *needle;
 } ViewCtx;
 // The matches as a search finds them, in a temporary cell of the max. Each is a line, a from and a to column, and then
 // how many
@@ -477,7 +477,7 @@ extern int g_view_sticky;
 extern int g_view_past_ends;
 extern int g_view_comments_hidden;
 extern int g_view_word_wrap;
-extern const CliViewWatcher *g_view_watcher;
+extern const ViewWatcher *g_view_watcher;
 extern unsigned long long g_view_fill_columns;
 extern ViewCarried g_view_carried;
 
@@ -518,10 +518,10 @@ void view_column_measure_all(const ViewCtx *args);
 const CarcerMovableEntry *view_table_map_alloc(const ViewCtx *args);
 int view_word_unit(const ViewCtx *args);
 int view_blank_unit(const ViewCtx *args);
-CliPosition view_leave(const ViewCtx *args);
-CliPosition view_right(const ViewCtx *args);
-CliPosition view_word_leave(const ViewCtx *args);
-CliPosition view_word_right(const ViewCtx *args);
+Position view_leave(const ViewCtx *args);
+Position view_right(const ViewCtx *args);
+Position view_word_leave(const ViewCtx *args);
+Position view_word_right(const ViewCtx *args);
 unsigned long long view_first_character(const ViewCtx *args);
 int view_before(const ViewCtx *args);
 void view_selection(const ViewCtx *args);
@@ -553,7 +553,7 @@ int view_unfolded(const ViewCtx *args);
 int view_folds_all(const ViewCtx *args);
 void view_folds_none(const ViewCtx *args);
 unsigned long long view_span_bytes(const ViewCtx *args);
-CliPosition view_position_end(const ViewCtx *args);
+Position view_position_end(const ViewCtx *args);
 CliViewEdit *view_edit_cell(const ViewCtx *args);
 int view_edit_cell_write(const ViewCtx *args);
 int view_edit(const ViewCtx *args);
@@ -568,7 +568,7 @@ int view_on_tab(const ViewCtx *args);
 void view_span_write(const ViewCtx *args);
 int view_character_type(const ViewCtx *args);
 void view_lines_cover(const ViewCtx *args);
-CliPosition view_position_map(const ViewCtx *args);
+Position view_position_map(const ViewCtx *args);
 int view_cell_replace(const ViewCtx *args);
 int view_lines_join(const ViewCtx *args);
 int view_lines_fill(const ViewCtx *args);

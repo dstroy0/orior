@@ -20,7 +20,7 @@
 // thread opens, reads and closes the review (review.c, review_compare.c, review_text.c)
 #ifndef REVIEW_H
 #define REVIEW_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliReviewOpenCfg CliReviewOpenCfg;
@@ -57,7 +57,7 @@ typedef struct
 {
     unsigned int type;
     unsigned int how;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int line;
     char text[CLI_REVIEW_ROW_TEXT_MAX];
     unsigned long long length;

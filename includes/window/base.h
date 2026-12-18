@@ -9,17 +9,17 @@
 // each grain level is an entry of the lanes of the ink and the rest of the lattice. The start of a frame is one read of
 // the lattice and one write through the runs. It lays out the map for a layout, and again only as the layout, the stage
 // of the claim or the palette changes (base.c)
-#ifndef GUI_BASE_H
-#define GUI_BASE_H
+#ifndef BASE_H
+#define BASE_H
 #include "../glass/glass.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "palette.h"
 
-typedef struct GuiBaseRasterCfg GuiBaseRasterCfg;
-typedef struct GuiBaseFrameCfg GuiBaseFrameCfg;
-typedef struct GuiBaseCfg GuiBaseCfg;
-typedef struct GuiBaseWidthCfg GuiBaseWidthCfg;
+typedef struct BaseRasterCfg BaseRasterCfg;
+typedef struct BaseFrameCfg BaseFrameCfg;
+typedef struct BaseCfg BaseCfg;
+typedef struct BaseWidthCfg BaseWidthCfg;
 
 // the levels of the grain, 0 to its max alpha, and the sixteenths that a share sits in. Then the layers:
 //   - nothing over the lattice.
@@ -32,19 +32,19 @@ typedef struct GuiBaseWidthCfg GuiBaseWidthCfg;
 //     sheet and the pane, by its share.
 //
 // Then the entries in all
-#define GUI_BASE_GRAIN_LEVELS 19u
-#define GUI_BASE_PARTS ((unsigned int)GUI_FRAME_PARTS)
-#define GUI_BASE_CLEAR 0u
-#define GUI_BASE_EDITOR 1u
-#define GUI_BASE_SIDE 2u
-#define GUI_BASE_TABS 3u
-#define GUI_BASE_TABS_PART 4u
-#define GUI_BASE_SIDE_PART (GUI_BASE_TABS_PART + GUI_BASE_PARTS - 1u)
-#define GUI_BASE_EDITOR_PART (GUI_BASE_SIDE_PART + GUI_BASE_PARTS - 1u)
-#define GUI_BASE_GLASS (GUI_BASE_EDITOR_PART + GUI_BASE_PARTS - 1u)
-#define GUI_BASE_PANE (GUI_BASE_GLASS + GUI_BASE_GRAIN_LEVELS)
-#define GUI_BASE_PANE_PART (GUI_BASE_PANE + GUI_BASE_GRAIN_LEVELS)
-#define GUI_BASE_ENTRIES (GUI_BASE_PANE_PART + ((GUI_BASE_PARTS - 1u) * GUI_BASE_GRAIN_LEVELS))
+#define BASE_GRAIN_LEVELS 19u
+#define BASE_PARTS ((unsigned int)FRAME_PARTS)
+#define BASE_CLEAR 0u
+#define BASE_EDITOR 1u
+#define BASE_SIDE 2u
+#define BASE_TABS 3u
+#define BASE_TABS_PART 4u
+#define BASE_SIDE_PART (BASE_TABS_PART + BASE_PARTS - 1u)
+#define BASE_EDITOR_PART (BASE_SIDE_PART + BASE_PARTS - 1u)
+#define BASE_GLASS (BASE_EDITOR_PART + BASE_PARTS - 1u)
+#define BASE_PANE (BASE_GLASS + BASE_GRAIN_LEVELS)
+#define BASE_PANE_PART (BASE_PANE + BASE_GRAIN_LEVELS)
+#define BASE_ENTRIES (BASE_PANE_PART + ((BASE_PARTS - 1u) * BASE_GRAIN_LEVELS))
 
 // An entry: the lanes of a layer over the lattice, red and blue in one word and green in another. Each lane is the
 // share of the layer of its color, with half of 255 in it. Then the rest of 255 that the pixel of the lattice keeps
@@ -53,20 +53,20 @@ typedef struct
     unsigned int red_blue;
     unsigned int green;
     unsigned int rest;
-} GuiBaseEntry;
+} BaseEntry;
 
 // the most rectangles in the map, and the most bands of rows that their edges cut it into. Then the most runs that a
 // band holds, each an edge of a rectangle or of the map at max
-#define GUI_BASE_LAYERS 48u
-#define GUI_BASE_BANDS (2u * GUI_BASE_LAYERS)
-#define GUI_BASE_RUNS (2u * GUI_BASE_LAYERS)
+#define BASE_LAYERS 48u
+#define BASE_BANDS (2u * BASE_LAYERS)
+#define BASE_RUNS (2u * BASE_LAYERS)
 
 // A rectangle of one layer positioned on the map
 typedef struct
 {
-    GuiRect rect;
+    Rect rect;
     unsigned int layer;
-} GuiBaseLayer;
+} BaseLayer;
 
 // A run of one layer along a row: where it starts, its pixels and the layer
 typedef struct
@@ -74,7 +74,7 @@ typedef struct
     unsigned int from;
     unsigned int count;
     unsigned int layer;
-} GuiBaseRun;
+} BaseRun;
 
 // A map read for drawing: how many bands; the row each starts at, the last's end after them. Where each band's runs
 // start among the runs, the last's end after them; and the runs
@@ -83,8 +83,8 @@ typedef struct
     unsigned int bands;
     const unsigned int *band_from;
     const unsigned int *run_first;
-    const GuiBaseRun *run;
-} GuiBaseMap;
+    const BaseRun *run;
+} BaseMap;
 
 // The base:
 //   - the size of its map, and the entries.
@@ -102,117 +102,117 @@ typedef struct
 {
     unsigned int width;
     unsigned int height;
-    GuiBaseEntry entry[GUI_BASE_ENTRIES];
+    BaseEntry entry[BASE_ENTRIES];
     unsigned int *tile_red_blue;
     unsigned int *tile_green;
     unsigned int *tile_remainder;
-    GuiBaseLayer layer[GUI_BASE_LAYERS];
+    BaseLayer layer[BASE_LAYERS];
     unsigned int layers;
-    unsigned int band_from[GUI_BASE_BANDS + 1u];
-    unsigned int run_first[GUI_BASE_BANDS + 1u];
+    unsigned int band_from[BASE_BANDS + 1u];
+    unsigned int run_first[BASE_BANDS + 1u];
     unsigned int bands;
-    GuiBaseRun run[GUI_BASE_BANDS * GUI_BASE_RUNS];
-    GuiFrame frame;
-    GuiColor editor_background;
-    GuiColor side_background;
-    GuiColor surface;
-    GuiColor glass;
+    BaseRun run[BASE_BANDS * BASE_RUNS];
+    WindowFrame frame;
+    Color editor_background;
+    Color side_background;
+    Color surface;
+    Color glass;
     int controls_steady;
     int positioned;
     int painted;
     unsigned int positioned_count;
-} GuiBase;
+} Base;
 
 // the base made for a window `width` by `height`, with its tile tables in a cell of their own, and no layout yet. The
 // result is 1, or 0 where the call got no cell. Then its cell given back
-int gui_base_init(const GuiBaseWidthCfg *args);
+int base_init(const BaseWidthCfg *args);
 // the map of the base, sized to a window `width` by `height`, with its tile tables kept. It has no layout until the
 // next layout
-void gui_base_resize(const GuiBaseWidthCfg *args);
+void base_resize(const BaseWidthCfg *args);
 // the map positioned for `frame` in the colors of `palette`, where the base does not already have that layout. Where
 // `controls_steady` is not 0, the pane of the controls gets a place as a pane. The result is 1 where the call made the
 // layout, 0 where it was already in place
-int gui_base_layout(const GuiBaseFrameCfg *args);
+int window_base_layout(const BaseFrameCfg *args);
 // the layer the map holds at x, y: the last rectangle positioned over the pixel, or nothing
-unsigned int gui_base_layer_at(const GuiBaseCfg *args);
+unsigned int base_layer_at(const BaseCfg *args);
 // the entries made for `palette`'s colors, where they are not already; a map read over them saves its runs
-void gui_base_paint(const GuiBaseFrameCfg *args);
+void base_paint(const BaseFrameCfg *args);
 // every pixel of `raster` written once from `background_fill`'s pixel, or `color` where the ground is not the raster's
 // size, through the runs of its row's band. And the same through `map`, a map made for a stage, which the base's own
 // entries color
-void gui_base_draw(const GuiBaseRasterCfg *args);
-void gui_base_map_draw(const GuiBaseRasterCfg *args);
-struct GuiBaseRasterCfg
+void base_draw(const BaseRasterCfg *args);
+void base_map_draw(const BaseRasterCfg *args);
+struct BaseRasterCfg
 {
-    const GuiBase *base_read;
-    GuiRaster *raster;
-    const GuiRaster *background_fill;
-    GuiColor color;
-    const GuiBaseMap *map;
+    const Base *base_read;
+    Raster *raster;
+    const Raster *background_fill;
+    Color color;
+    const BaseMap *map;
 };
 
-struct GuiBaseFrameCfg
+struct BaseFrameCfg
 {
-    GuiBase *base;
-    const GuiFrame *frame;
-    const GuiPalette *palette;
+    Base *base;
+    const WindowFrame *frame;
+    const Palette *palette;
     int controls_steady;
 };
 
-struct GuiBaseCfg
+struct BaseCfg
 {
-    const GuiBase *base_read;
+    const Base *base_read;
     int x;
     int y;
 };
 
-struct GuiBaseWidthCfg
+struct BaseWidthCfg
 {
-    GuiBase *base;
+    Base *base;
     unsigned int width;
     unsigned int height;
 };
 
 typedef struct
 {
-    int (*init)(const GuiBaseWidthCfg *args);
-    void (*resize)(const GuiBaseWidthCfg *args);
-} GuiBaseWidthNs;
-EMBED_TABLE_LAYOUT(GuiBaseWidthNs, init, resize);
-EMBED_TABLE_STORAGE GuiBaseWidthNs gui_base_width EMBED_UNUSED = {
-    .init = gui_base_init,
-    .resize = gui_base_resize,
+    int (*init)(const BaseWidthCfg *args);
+    void (*resize)(const BaseWidthCfg *args);
+} BaseWidthNs;
+EMBED_TABLE_LAYOUT(BaseWidthNs, init, resize);
+EMBED_TABLE_STORAGE BaseWidthNs base_width EMBED_UNUSED = {
+    .init = base_init,
+    .resize = base_resize,
 };
 
 typedef struct
 {
-    int (*layout)(const GuiBaseFrameCfg *args);
-    void (*paint)(const GuiBaseFrameCfg *args);
-} GuiBaseFrameNs;
-EMBED_TABLE_LAYOUT(GuiBaseFrameNs, layout, paint);
-EMBED_TABLE_STORAGE GuiBaseFrameNs gui_base_frame EMBED_UNUSED = {
-    .layout = gui_base_layout,
-    .paint = gui_base_paint,
+    int (*layout)(const BaseFrameCfg *args);
+    void (*paint)(const BaseFrameCfg *args);
+} BaseFrameNs;
+EMBED_TABLE_LAYOUT(BaseFrameNs, layout, paint);
+EMBED_TABLE_STORAGE BaseFrameNs base_frame EMBED_UNUSED = {
+    .layout = window_base_layout,
+    .paint = base_paint,
 };
 
 typedef struct
 {
-    unsigned int (*layer_at)(const GuiBaseCfg *args);
-} GuiBaseNs;
-EMBED_TABLE_LAYOUT(GuiBaseNs, layer_at);
-EMBED_TABLE_STORAGE GuiBaseNs gui_base_table EMBED_UNUSED = {
-    .layer_at = gui_base_layer_at,
+    unsigned int (*layer_at)(const BaseCfg *args);
+} BaseNs;
+EMBED_TABLE_LAYOUT(BaseNs, layer_at);
+EMBED_TABLE_STORAGE BaseNs base_table EMBED_UNUSED = {
+    .layer_at = base_layer_at,
 };
 
 typedef struct
 {
-    void (*draw)(const GuiBaseRasterCfg *args);
-    void (*map_draw)(const GuiBaseRasterCfg *args);
-} GuiBaseRasterNs;
-EMBED_TABLE_LAYOUT(GuiBaseRasterNs, draw, map_draw);
-EMBED_TABLE_STORAGE GuiBaseRasterNs gui_base_raster EMBED_UNUSED = {
-    .draw = gui_base_draw,
-    .map_draw = gui_base_map_draw,
+    void (*draw)(const BaseRasterCfg *args);
+    void (*map_draw)(const BaseRasterCfg *args);
+} BaseRasterNs;
+EMBED_TABLE_LAYOUT(BaseRasterNs, draw, map_draw);
+EMBED_TABLE_STORAGE BaseRasterNs base_raster EMBED_UNUSED = {
+    .draw = base_draw,
+    .map_draw = base_map_draw,
 };
 
 #endif

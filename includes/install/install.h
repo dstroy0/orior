@@ -10,33 +10,33 @@
 // shims in the install folder's bin, which the install puts on the reader's Path. The install leaves to its program a
 // name that already answers to another program on the PATH, and says so. The option --no-imp or --no-tab leaves a name
 // out by choice
-#ifndef CLI_INSTALL_H
-#define CLI_INSTALL_H
+#ifndef INSTALL_H
+#define INSTALL_H
 #include "install_calls.h"
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 // the setting the install writes the Linux host the window's checks run on under, which Preferences edits
-#define CLI_INSTALL_CHECKS_HOST_KEY "checks.host"
+#define INSTALL_CHECKS_HOST_KEY "checks.host"
 
 // the names of the two programs on the command line, impero's then tabvla's
-extern const char *const g_cli_install_names[CLI_INSTALL_PROGRAMS];
+extern const char *const g_install_names[INSTALL_PROGRAMS];
 
 typedef struct
 {
-    int (*options)(const CliInstallCfg *args);
-    int (*default_folder)(const CliInstallCfg *args);
-    unsigned int (*collision)(const CliInstallCfg *args);
-    int (*install)(const CliInstallCfg *args);
-    int (*uninstall)(const CliInstallCfg *args);
-} CliInstallNs;
-EMBED_TABLE_LAYOUT(CliInstallNs, options, default_folder, collision, install, uninstall);
-EMBED_TABLE_STORAGE CliInstallNs cli_install EMBED_UNUSED = {
-    .options = cli_install_options,
-    .default_folder = cli_install_default_folder,
-    .collision = cli_install_collision,
-    .install = cli_install_run,
-    .uninstall = cli_uninstall_run,
+    int (*options)(const InstallCfg *args);
+    int (*default_folder)(const InstallCfg *args);
+    unsigned int (*collision)(const InstallCfg *args);
+    int (*install)(const InstallCfg *args);
+    int (*uninstall)(const InstallCfg *args);
+} InstallNs;
+EMBED_TABLE_LAYOUT(InstallNs, options, default_folder, collision, install, uninstall);
+EMBED_TABLE_STORAGE InstallNs install_install EMBED_UNUSED = {
+    .options = install_options,
+    .default_folder = install_default_folder,
+    .collision = install_collision,
+    .install = install_install_run,
+    .uninstall = uninstall_run,
 };
 
 #endif

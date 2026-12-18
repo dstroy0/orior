@@ -27,10 +27,10 @@ typedef struct GuiStagesReadCfg GuiStagesReadCfg;
 // A stage: its frame; the holes the parts make in the work; its map; and its titles, in the stages' cell
 typedef struct
 {
-    GuiFrame frame;
-    GuiRect holes[4];
+    WindowFrame frame;
+    Rect holes[4];
     unsigned int hole_count;
-    GuiBaseMap map;
+    BaseMap map;
     const GuiTitle *title;
     unsigned int titles;
     unsigned int folded_from;
@@ -63,21 +63,21 @@ void gui_stage_autohide_alloc(const GuiStagesCfg *args);
 struct GuiStagesAutohideCfg
 {
     GuiStages *stages;
-    GuiAutohide *claim;
-    const GuiSides *sides_read;
-    const GuiSideMenu *side_menu_read;
-    const GuiDocks *docks_read;
-    const GuiFrame *frame;
-    GuiBase *base;
-    const GuiPalette *palette;
+    Autohide *claim;
+    const Sides *sides_read;
+    const SideMenu *side_menu_read;
+    const Docks *docks_read;
+    const WindowFrame *frame;
+    Base *base;
+    const Palette *palette;
     GuiMenubar *menubar;
-    GuiGlyphs *glyphs;
+    Glyphs *glyphs;
     unsigned long long time_ms;
 };
 
 struct GuiStagesCfg
 {
-    GuiAutohide *claim;
+    Autohide *claim;
     const GuiStage *stage;
 };
 

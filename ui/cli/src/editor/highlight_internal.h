@@ -205,7 +205,7 @@ typedef struct
     unsigned int *cols;
     unsigned int *run_col;
     unsigned int *run_name;
-    char (*stack)[CLI_NAME_MAX_LEN];
+    char (*stack)[NAME_MAX_LEN];
     char *picked;
     char *key;
     char *endings;
@@ -252,7 +252,7 @@ struct CliHighlightWorkStateCtx
 
 struct CliHighlightJsonCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int def;
     CliGrammarWorkState *grammar_work_state_pointer;
     CliGrammar *grammar_out;

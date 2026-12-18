@@ -73,7 +73,7 @@ EMBED_INLINE void read_error(const SchemaReadCtx *args)
     }
     (void)mmgr_line_finish(&name_line);
     VerbaLinea err_msg = {args->work->texts.read_error_err_buf, sizeof(args->work->texts.read_error_err_buf), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = args->message,
+    command_line_message_put(&(MessageCfg){.id = args->message,
                                      .out = &err_msg,
                                      .names = (const char *const[]){"name"},
                                      .values = (const char *const[]){name},
@@ -96,22 +96,22 @@ EMBED_INLINE void read_blank(const SchemaReadCtx *args)
     const unsigned long long size = args->reader->read->size;
     for (;;)
     {
-        args->reader->at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+        args->reader->at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                       .at = args->reader->at, .size = size, .set = " \t\n\r\f");
         unsigned long long end = 0ULL;
-        if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = text + args->reader->at,
+        if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text + args->reader->at,
                        .size = size - args->reader->at, .prefix = "//"))
         {
             args->reader->at =
-                EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text + args->reader->at,
+                EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + args->reader->at,
                            .length_value = size - args->reader->at, .required = "\n", .size = 1u, .at_pointer = &end)
                     ? args->reader->at + end
                     : size;
         }
-        else if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = text + args->reader->at,
+        else if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text + args->reader->at,
                             .size = size - args->reader->at, .prefix = "/*"))
         {
-            args->reader->at = EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text + args->reader->at + 2u,
+            args->reader->at = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + args->reader->at + 2u,
                                           .length_value = size - args->reader->at - 2u, .required = "*/", .size = 2u,
                                           .at_pointer = &end)
                                    ? args->reader->at + 2u + end + 2u
@@ -131,7 +131,7 @@ EMBED_INLINE unsigned long long read_stop(const SchemaReadCtx *args)
     unsigned long long end = args->reader_read->at;
     while ((end < size) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = args->stops, .cap = CLI_POOL_BYTES, .byte = args->reader_read->read->text[end]}) == NULL))
+                .src = args->stops, .cap = POOL_BYTES, .byte = args->reader_read->read->text[end]}) == NULL))
     {
         end += 1u;
     }
@@ -150,7 +150,7 @@ static void read_string(const SchemaReadCtx *args)
     while (going && (args->reader->at < size))
     {
         unsigned long long length = 0ULL;
-        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = size,
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text, .size = size,
                                                   .at = args->reader->at, .length = &length);
         if (character == '"')
         {
@@ -173,7 +173,7 @@ static void read_string(const SchemaReadCtx *args)
             going = 0;
             continue;
         }
-        const unsigned int next = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = size,
+        const unsigned int next = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text, .size = size,
                                              .at = args->reader->at, .length = &length);
         args->reader->at += length;
         static const char s_from[5] = {'n', 't', 'r', 'b', 'f'};
@@ -189,11 +189,11 @@ static void read_string(const SchemaReadCtx *args)
             const unsigned long long left = (args->reader->at + 4u <= size) ? 4u : size - args->reader->at;
             unsigned long long end = 0ULL;
             const unsigned long long value =
-                EMBED_CALL(cli_text_at_size.hex, CliTextAtSizeCfg, .text = text, .at = args->reader->at,
+                EMBED_CALL(text_at_size.hex, TextAtSizeCfg, .text = text, .at = args->reader->at,
                            .size = args->reader->at + left, .end = &end);
             if ((left == 4u) && (end == args->reader->at + 4ULL) && ((value < 0xd800ULL) || (value > 0xdfffULL)))
             {
-                EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = args->out,
+                EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = args->out,
                            .character = (unsigned int)value);
             }
             args->reader->at += left;
@@ -435,8 +435,8 @@ EMBED_INLINE unsigned int read_word(const SchemaReadCtx *args)
 {
     const char *const text = args->reader->read->text;
     args->reader->at =
-        EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = text, .at = args->reader->at,
-                   .size = args->reader->read->size, .classes = CLI_TEXT_CHARACTERS, .set = "");
+        EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = args->reader->at,
+                   .size = args->reader->read->size, .classes = TEXT_CHARACTERS, .set = "");
     const unsigned long long size = args->reader->at - args->from;
     const int is_true =
         (size == 4u) && (memor.cmp(&(MemoriaCfg){.src = text + args->from, .other = "true", .bytes = 4u}) == 0);
@@ -464,8 +464,8 @@ EMBED_INLINE unsigned int read_number(const SchemaReadCtx *args)
 {
     const char *const text = args->reader->read->text;
     args->reader->at =
-        EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = text, .at = args->reader->at,
-                   .size = args->reader->read->size, .classes = CLI_TEXT_DIGITS, .set = "+-.eE");
+        EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = args->reader->at,
+                   .size = args->reader->read->size, .classes = TEXT_DIGITS, .set = "+-.eE");
     char raw[512];
     const unsigned long long size = args->reader->at - args->from;
     double value = 0.0;
@@ -567,7 +567,7 @@ void cli_schema_read(const CliSchemaReadTextCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
-    g_platform_guard->buf_release(args->read_out->node, g_cli_schema_owner);
+    g_platform_guard->buf_release(args->read_out->node, g_schema_owner);
     args->read_out->node = NULL;
     args->read_out->member = NULL;
     args->read_out->pool = NULL;
@@ -587,7 +587,7 @@ void cli_schema_read(const CliSchemaReadTextCtx *args)
     const unsigned long long node_bytes = (unsigned long long)args->read_out->nodes_max * sizeof(CliSchemaNode);
     const unsigned long long member_bytes = (unsigned long long)args->read_out->members_max * sizeof(CliSchemaMember);
     char *const cell =
-        g_platform_guard->temporary_buf_alloc(node_bytes + member_bytes + args->read_out->pool_max, g_cli_schema_owner);
+        g_platform_guard->temporary_buf_alloc(node_bytes + member_bytes + args->read_out->pool_max, g_schema_owner);
     args->read_out->node = (CliSchemaNode *)(void *)cell;
     args->read_out->member = NULL;
     args->read_out->pool = NULL;

@@ -19,13 +19,13 @@
 #include "../../../../../ui/gui/src/reviewview.h"
 #include "../cli/cli_check.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // git run at the root with `request`, `count` words, what it writes into `out`: 1, or 0 with why as the check's
 // failure
 static int git_written(const char *const *request, unsigned int count, VerbaLinea *out, const char *why_not)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int ran = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root,
                                .out = out, .count = count, .err_msg = &err_msg, .request = request);
@@ -44,27 +44,27 @@ static int git_ran(const char *const *request, unsigned int count, const char *w
 // the file `relative` of the tree written with `text`
 static void file_written(const char *relative, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                          .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 4096ULL})),
               relative);
 }
 
 // the pixel at x, y of the raster
-static GuiColor pixel(const GuiRaster *raster, int x, int y)
+static Color pixel(const Raster *raster, int x, int y)
 {
     // the pixel is inside the raster
     return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
 }
 
 // the raster positioned with `ground` and the view drawn over it
-static void drawn(GuiRaster *raster, const GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, GuiIcons *icons,
-                  const GuiPalette *palette, GuiColor ground)
+static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, Glyphs *glyphs, Icons *icons,
+                  const Palette *palette, Color ground)
 {
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = (GuiRect){0, 0, 1440, 920},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = (Rect){0, 0, 1440, 920},
                .color = ground);
-    EMBED_CALL(gui_work.draw, GuiWorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
                .icons = icons, .palette = palette);
 }
 
@@ -87,15 +87,15 @@ static int types_are(const char *required)
 }
 
 // the review opened over the editor for `commit`, NULL for the tree: 1 where the CLI opened it
-static int review_opened(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, const char *commit)
+static int review_opened(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *commit)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int opened =
         EMBED_CALL(cli_review_opening.open, CliReviewOpenCfg, .root = s_root, .commit = commit, .err_msg = &err_msg);
     if (opened)
     {
-        EMBED_CALL(gui_work.open, GuiWorkCfg, .work = work, .table = &gui_reviewview_table, .frame = frame,
+        EMBED_CALL(window_work.open, WorkCfg, .work = work, .table = &gui_reviewview_table, .frame = frame,
                    .glyphs = glyphs);
     }
     return opened;
@@ -105,28 +105,28 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    GuiIcons icons;
-    EMBED_CALL(gui_icons.init, GuiIconsCfg, .icons = &icons);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    Icons icons;
+    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    const GuiColor ground = 0xFF102030u;
+    const Color ground = 0xFF102030u;
 
     // the repository: two functions and a note committed, then a line of the first function and the note changed
     cli_check_folder("reviewview_tree", s_root);
@@ -148,8 +148,8 @@ int program_main(int word_count, char **words)
     file_written("a.py", "def one():\n    return 2\n\n\ndef two():\n    return 3\n");
     file_written("notes.zzz", "two\n");
 
-    GuiWork work;
-    EMBED_CALL(gui_work.init, GuiWorkCfg, .work = &work);
+    Work work;
+    EMBED_CALL(window_work.init, WorkCfg, .work = &work);
     cli_check(review_opened(&work, &frame, &glyphs, NULL), "the tree's change opens against the last commit");
     cli_check(types_are("PSRAGO") && (work.scroll == 0u),
               "the view opens on the CLI's rows: the changed function's head and lines, a gap, the file named apart");
@@ -180,48 +180,48 @@ int program_main(int word_count, char **words)
     // the close tool and the rows are where a press finds them
     const int tools_y = frame.editor.y + (GUI_REVIEWVIEW_BAR / 2);
     const int right = frame.editor.x + frame.editor.width - GUI_REVIEWVIEW_PAD;
-    const unsigned int close = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame,
+    const unsigned int close = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &work, .frame = &frame,
                                           .x = right - GUI_REVIEWVIEW_TOOL + 4, .y = tools_y);
     const unsigned int added_row =
-        EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame, .x = frame.editor.x + 200,
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = &work, .frame = &frame, .x = frame.editor.x + 200,
                    .y = added_y);
     cli_check((close == GUI_REVIEWVIEW_CLOSE) && (added_row == GUI_REVIEWVIEW_ROWS + 3u),
               "the close tool is at the bar's right, and a row is under its band");
 
     // the wheel and the keys: no further than the rows fill the body, which holds them all
-    cli_check(EMBED_CALL(gui_work.wheel, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
+    cli_check(EMBED_CALL(window_work.wheel, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
                          .x = frame.editor.x + 40, .y = body_y + 40, .rows = 1000) &&
                   (work.scroll == 0u),
               "the wheel scrolls no further than the rows fill the body");
-    cli_check(EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Down") &&
+    cli_check(EMBED_CALL(window_work.key, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Down") &&
                   (work.scroll == 0u),
               "an arrow scrolls no further than the rows fill the body");
     cli_check(
-        EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Backspace") &&
-            EMBED_CALL(gui_work.text, GuiWorkCfg, .work = &work, .frame = &frame, .text = "x", .length = 1ULL),
+        EMBED_CALL(window_work.key, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Backspace") &&
+            EMBED_CALL(window_work.text, WorkCfg, .work = &work, .frame = &frame, .text = "x", .length = 1ULL),
         "a key that edits and text typed are taken, the editor under the view left as it is");
 
     // a press on a row with no place does nothing, and a press on a line put in goes to its place
-    char went[CLI_PATH_MAX_LEN];
+    char went[PATH_MAX_LEN];
     unsigned int line = 0u;
-    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs,
                      .index = GUI_REVIEWVIEW_ROWS + 4u);
-    cli_check(EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &work) && !gui_reviewview_went(went, &line),
+    cli_check(EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &work) && !gui_reviewview_went(went, &line),
               "a press on the gap leaves the view open and goes nowhere");
-    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = added_row);
-    cli_check(!EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &work) &&
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .index = added_row);
+    cli_check(!EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &work) &&
                   (EMBED_CALL(cli_review_row_table.rows, CliReviewRowCfg, .at = 0u) == 0u),
               "a press on a line put in closes the view and the CLI's review");
     cli_check(gui_reviewview_went(went, &line) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = went, .other = "a.py", .cap = CLI_PATH_MAX_LEN}) && (line == 1u),
+                  cellul.eq(&(CatenaFinitaCfg){.src = went, .other = "a.py", .cap = PATH_MAX_LEN}) && (line == 1u),
               "the window gets the line's file and its line from 0");
     cli_check(!gui_reviewview_went(went, &line), "and gets them once");
 
     // Escape closes the view through the host
     cli_check(review_opened(&work, &frame, &glyphs, NULL), "the review opens again");
     cli_check(
-        EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Escape") &&
-            !EMBED_CALL(gui_work.is_open, GuiWorkCfg, .work_read = &work) &&
+        EMBED_CALL(window_work.key, WorkCfg, .work = &work, .frame = &frame, .glyphs = &glyphs, .name = "Escape") &&
+            !EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &work) &&
             !EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = NULL),
         "Escape closes the view and the CLI's review");
 
@@ -236,8 +236,8 @@ int program_main(int word_count, char **words)
     id[cellul.span_not(&(CatenaFinitaCfg){.src = id, .cap = id_line.at, .other = "\r\n"})] = '\0';
     cli_check(review_opened(&work, &frame, &glyphs, id), "the last commit's change opens");
     cli_check(types_are("PSRAGO"), "and shows the same rows");
-    EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &work);
-    char refused[CLI_ERR_MSG_MAX_LEN];
+    EMBED_CALL(window_work.close, WorkCfg, .work = &work);
+    char refused[ERR_MSG_MAX_LEN];
     VerbaLinea refused_line = {refused, sizeof(refused), 0ULL};
     cli_check(!EMBED_CALL(cli_review_opening.open, CliReviewOpenCfg, .root = s_root, .commit = "0123456789abcdef",
                           .err_msg = &refused_line) &&
@@ -259,12 +259,12 @@ int program_main(int word_count, char **words)
     }
     cli_check(sentence_drawn && (pixel(&raster, right_end, body_y + (3 * GUI_REVIEWVIEW_ROW)) == ground),
               "the CLI's sentence is drawn in place of rows");
-    EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &work);
+    EMBED_CALL(window_work.close, WorkCfg, .work = &work);
 
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

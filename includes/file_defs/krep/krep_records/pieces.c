@@ -169,7 +169,7 @@ int krep_walk_read(const KrepFile *file, KrepWalk *walk, KrepRecord *record, uns
 }
 
 // The pieces built again, with the records from `from` to before `to` of the order left out and the piece `put` in
-// their place. This is the shape of cli_on_replace (pages_edit.c). The pieces go into a cell of the temporary tier
+// their place. This is the shape of on_replace (pages_edit.c). The pieces go into a cell of the temporary tier
 // sized to the pieces and the two more that a cut adds. Then they go into a movable cell sized to them, and the old
 // cell goes back. The call keeps no empty piece. 1, or 0 where the pool cannot meet a cell, the pieces as they were
 static int krep_pieces_replaced(KrepFile *file, unsigned int from, unsigned int to, KrepPiece put)

@@ -22,10 +22,10 @@
 #define BENCH_FILES 4096u
 #define BENCH_NEEDLE "buf_release"
 
-static char (*s_paths)[CLI_PATH_MAX_LEN];
+static char (*s_paths)[PATH_MAX_LEN];
 static unsigned int s_count;
 static unsigned int s_repeat = 5u;
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static BenchFile *s_corpus;
 
@@ -58,7 +58,7 @@ static BenchMeasure bench_pass(BenchEach each, void *context)
     for (unsigned int round = 0u; round < s_repeat; round += 1u)
     {
         unsigned long long bytes = 0ULL;
-        const unsigned long long began = cli_clock_microseconds();
+        const unsigned long long began = clock_microseconds();
         for (unsigned int at = 0u; at < s_count; at += 1u)
         {
             if (s_corpus[at].bytes != NULL)
@@ -68,7 +68,7 @@ static BenchMeasure bench_pass(BenchEach each, void *context)
                 bytes += s_corpus[at].size;
             }
         }
-        const unsigned long long consumed = cli_clock_microseconds() - began;
+        const unsigned long long consumed = clock_microseconds() - began;
         measure.bytes = bytes;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
     }
@@ -83,7 +83,7 @@ static void each_read(const BenchEachCfg *args)
     (void)bytes;
     (void)size;
     unsigned long long read = 0ULL;
-    const unsigned char *const again = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+    const unsigned char *const again = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &read, .owner = g_checks_owner);
     g_platform_guard->buf_release((void *)(embed_word)again, (g_checks_owner));
 }
@@ -96,7 +96,7 @@ static void each_utf8(const BenchEachCfg *args)
     (void)bytes;
     (void)size;
     unsigned long long read = 0ULL;
-    const unsigned char *const again = EMBED_CALL(cli_path_internal.file_alloc_utf8, CliPathCtx, .path = path,
+    const unsigned char *const again = EMBED_CALL(path_internal.file_alloc_utf8, CommandLinePathCtx, .path = path,
                                                   .size_pointer = &read, .owner = g_checks_owner);
     g_platform_guard->buf_release((void *)(embed_word)again, (g_checks_owner));
 }
@@ -106,7 +106,7 @@ static void each_units(const BenchEachCfg *args)
     unsigned long long size = args->size;
     void *context = args->context;
     *(unsigned long long *)context +=
-        EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg, .text = (const char *)args->bytes, .size = size);
+        EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = (const char *)args->bytes, .size = size);
 }
 
 static void each_characters(const BenchEachCfg *args)
@@ -123,7 +123,7 @@ static void each_lossy(const BenchEachCfg *args)
 {
     VerbaLinea *const line = args->context;
     line->at = 0ULL;
-    EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = line, .text_bytes = args->bytes,
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = line, .text_bytes = args->bytes,
                .length = args->size);
 }
 
@@ -133,11 +133,11 @@ static void each_find(const BenchEachCfg *args)
     void *context = args->context;
     unsigned long long at = 0ULL;
     *(unsigned long long *)context += (unsigned long long)EMBED_CALL(
-        cli_text_size_at.find, CliTextSizeAtCfg, .text = (const char *)args->bytes, .length_value = size,
+        text_size_at.find, TextSizeAtCfg, .text = (const char *)args->bytes, .length_value = size,
         .required = BENCH_NEEDLE, .size = sizeof(BENCH_NEEDLE) - 1u, .at_pointer = &at);
 }
 
-static void sift_found(const CliEachAtCfg *args)
+static void sift_found(const EachAtCfg *args)
 {
     void *context = args->context;
     *(unsigned long long *)context += 1ULL;
@@ -173,18 +173,18 @@ static void bench_sift_file(unsigned long long whole)
     for (unsigned int round = 0u; round < s_repeat; round += 1u)
     {
         unsigned long long sum = 0ULL;
-        const unsigned long long began = cli_clock_microseconds();
+        const unsigned long long began = clock_microseconds();
         (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = text, .length = used,
                          .needle = (const unsigned char *)BENCH_NEEDLE, .needle_length = sizeof(BENCH_NEEDLE) - 1u,
                          .fold = 0, .found = sift_found, .context = &sum);
-        const unsigned long long consumed = cli_clock_microseconds() - began;
+        const unsigned long long consumed = clock_microseconds() - began;
         counted.min = (consumed < counted.min) ? consumed : counted.min;
     }
     g_platform_guard->buf_release(text, g_checks_owner);
     bench_row("sift whole", counted);
 }
 
-static void declared(const CliDeclaredCfg *args)
+static void declared(const DeclaredCfg *args)
 {
     void *context = args->context;
     *(unsigned long long *)context += 1ULL;
@@ -195,7 +195,7 @@ static void each_symbols(const BenchEachCfg *args)
     const char *path = args->path;
     unsigned long long size = args->size;
     void *context = args->context;
-    EMBED_CALL(cli_symbols_path_text_size.declare, CliSymbolsPathTextSizeCfg, .path = path,
+    EMBED_CALL(symbols_path_text_size.declare, SymbolsPathTextSizeCfg, .path = path,
                .text = (const char *)args->bytes, .size = size, .each_declared = declared, .context = context);
 }
 
@@ -226,7 +226,7 @@ static void each_color(const BenchEachCfg *args)
             coloring->lines[count] = coloring->copy + at + 1ULL;
         }
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     coloring->out.at = 0ULL;
     coloring->colored += (unsigned long long)EMBED_CALL(
@@ -259,7 +259,7 @@ BenchMeasure bench_colored(const char *key, const BenchFile *files, unsigned int
 static int bench_corpus(const char *list)
 {
     unsigned long long size = 0ULL;
-    const unsigned char *const text = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = list,
+    const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = list,
                                                  .size_pointer = &size, .owner = g_checks_owner);
     if (text == NULL)
     {
@@ -275,7 +275,7 @@ static int bench_corpus(const char *list)
         return 0;
     }
     s_paths =
-        g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * CLI_PATH_MAX_LEN, g_checks_owner);
+        g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * PATH_MAX_LEN, g_checks_owner);
     s_corpus =
         g_platform_guard->persistent_buf_alloc((unsigned long long)BENCH_FILES * sizeof(BenchFile), g_checks_owner);
     unsigned long long start = 0ULL;
@@ -287,12 +287,12 @@ static int bench_corpus(const char *list)
         }
         unsigned long long end = at;
         end -= ((end > start) && (text[end - 1ULL] == '\r')) ? 1ULL : 0ULL;
-        if ((end > start) && (end - start < CLI_PATH_MAX_LEN))
+        if ((end > start) && (end - start < PATH_MAX_LEN))
         {
             memor.cpy(&(MemoriaCfg){.dst = s_paths[s_count], .src = text + start, .bytes = end - start});
             s_paths[s_count][end - start] = '\0';
             s_corpus[s_count].bytes =
-                EMBED_CALL(cli_path_internal.file_alloc_utf8, CliPathCtx, .path = s_paths[s_count],
+                EMBED_CALL(path_internal.file_alloc_utf8, CommandLinePathCtx, .path = s_paths[s_count],
                            .size_pointer = &s_corpus[s_count].size, .owner = g_checks_owner);
             s_count += 1u;
         }
@@ -305,29 +305,29 @@ static int bench_corpus(const char *list)
 // the C grammar of the tree's plugin cached under bench-c: 1, or 0
 static int bench_grammar_cached(void)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "ui/plugins/c/plugin.json",
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "ui/plugins/c/plugin.json",
                .joined = path);
     unsigned long long size = 0ULL;
-    const unsigned char *const text = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+    const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                  .size_pointer = &size, .owner = g_checks_owner);
     if (text == NULL)
     {
         return 0;
     }
-    CliJson json;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    Json json;
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+    const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = (const char *)text, .size = size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_checks_owner);
-    const int cached = (root != CLI_JSON_NONE) &&
+    const int cached = (root != JSON_NONE) &&
                        EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = "bench-c", .json = &json,
-                                  .def = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                  .def = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                     .json_read = &json, .object = root, .name = "grammar"),
                                   .err_msg = &err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
     return cached;
@@ -349,23 +349,23 @@ static BenchMeasure bench_json_tokens(unsigned long long *sum)
         unsigned long long consumed = 0ULL;
         for (unsigned int at = 0u; at < 2u; at += 1u)
         {
-            char path[CLI_PATH_MAX_LEN];
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = s_json_files[at],
+            char path[PATH_MAX_LEN];
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = s_json_files[at],
                        .joined = path);
             unsigned long long size = 0ULL;
-            const unsigned char *const text = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+            const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                          .size_pointer = &size, .owner = g_checks_owner);
             if (text == NULL)
             {
                 continue;
             }
-            const unsigned long long began = cli_clock_microseconds();
+            const unsigned long long began = clock_microseconds();
             for (unsigned int times = 0u; times < 200u; times += 1u)
             {
-                *sum += EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = (const char *)text,
+                *sum += EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = (const char *)text,
                                    .size = size);
             }
-            consumed += cli_clock_microseconds() - began;
+            consumed += clock_microseconds() - began;
             bytes += 200ULL * size;
             g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
         }
@@ -386,11 +386,11 @@ static BenchMeasure bench_json(BenchMeasure *write)
         unsigned long long consumed_write = 0ULL;
         for (unsigned int at = 0u; at < 2u; at += 1u)
         {
-            char path[CLI_PATH_MAX_LEN];
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = s_json_files[at],
+            char path[PATH_MAX_LEN];
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = s_json_files[at],
                        .joined = path);
             unsigned long long size = 0ULL;
-            const unsigned char *const text = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+            const unsigned char *const text = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                                          .size_pointer = &size, .owner = g_checks_owner);
             if (text == NULL)
             {
@@ -399,25 +399,25 @@ static BenchMeasure bench_json(BenchMeasure *write)
             const unsigned long long out_capacity = size + 1024ULL;
             char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_checks_owner);
             VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
-            char why[CLI_ERR_MSG_MAX_LEN];
+            char why[ERR_MSG_MAX_LEN];
             VerbaLinea err_msg = {why, sizeof(why), 0ULL};
             for (unsigned int times = 0u; times < 20u; times += 1u)
             {
-                CliJson json;
-                const unsigned long long began = cli_clock_microseconds();
+                Json json;
+                const unsigned long long began = clock_microseconds();
                 const unsigned int root =
-                    EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
+                    EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                                .text = (const char *)text, .size = size, .nodes_more = 0u, .text_more = 0ULL,
                                .err_msg = &err_msg, .owner = g_checks_owner);
-                const unsigned long long read = cli_clock_microseconds();
+                const unsigned long long read = clock_microseconds();
                 out.at = 0ULL;
-                EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &json, .node = root,
+                EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &json, .node = root,
                            .out = &out, .indent = 0u, .sorted = 0);
-                consumed_write += cli_clock_microseconds() - read;
+                consumed_write += clock_microseconds() - read;
                 consumed += read - began;
                 g_platform_guard->buf_release(json.node,
                                                          mmgr_owner_of_buf(platform_pool_series(), json.node));
-                EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
+                EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                            .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
                 bytes += size;
             }
@@ -436,15 +436,15 @@ static BenchMeasure bench_json(BenchMeasure *write)
 static BenchMeasure bench_sorted(void)
 {
     BenchMeasure measure = {0ULL, ~0ULL};
-    char (*const copy)[CLI_PATH_MAX_LEN] =
-        g_platform_guard->persistent_buf_alloc((unsigned long long)s_count * CLI_PATH_MAX_LEN, g_checks_owner);
+    char (*const copy)[PATH_MAX_LEN] =
+        g_platform_guard->persistent_buf_alloc((unsigned long long)s_count * PATH_MAX_LEN, g_checks_owner);
     for (unsigned int round = 0u; round < s_repeat; round += 1u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = copy, .src = s_paths, .bytes = (unsigned long long)s_count * CLI_PATH_MAX_LEN});
-        const unsigned long long began = cli_clock_microseconds();
-        EMBED_CALL(cli_text_paths.paths_sort, CliTextPathsCfg, .paths = copy, .count = s_count);
-        const unsigned long long consumed = cli_clock_microseconds() - began;
-        measure.bytes = (unsigned long long)s_count * CLI_PATH_MAX_LEN;
+        memor.cpy(&(MemoriaCfg){.dst = copy, .src = s_paths, .bytes = (unsigned long long)s_count * PATH_MAX_LEN});
+        const unsigned long long began = clock_microseconds();
+        EMBED_CALL(text_paths.paths_sort, TextPathsCfg, .paths = copy, .count = s_count);
+        const unsigned long long consumed = clock_microseconds() - began;
+        measure.bytes = (unsigned long long)s_count * PATH_MAX_LEN;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
     }
     g_platform_guard->buf_release(copy, g_checks_owner);
@@ -459,13 +459,13 @@ static BenchMeasure bench_cells(void)
     BenchMeasure measure = {0ULL, ~0ULL};
     for (unsigned int round = 0u; round < s_repeat; round += 1u)
     {
-        const unsigned long long began = cli_clock_microseconds();
+        const unsigned long long began = clock_microseconds();
         for (unsigned int turn = 0u; turn < BENCH_CELL_TURNS; turn += 1u)
         {
             void *const cell = g_platform_guard->persistent_buf_alloc(4096ULL, g_checks_owner);
             g_platform_guard->buf_release(cell, g_checks_owner);
         }
-        const unsigned long long consumed = cli_clock_microseconds() - began;
+        const unsigned long long consumed = clock_microseconds() - began;
         measure.bytes = (unsigned long long)BENCH_CELL_TURNS * 4096ULL;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
     }
@@ -474,7 +474,7 @@ static BenchMeasure bench_cells(void)
 
 int main(int argc, char **argv)
 {
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     if (argc < 3)
     {
         {
@@ -492,7 +492,7 @@ int main(int argc, char **argv)
     s_repeat = (s_repeat == 0u) ? 1u : s_repeat;
     memor.cpy(&(MemoriaCfg){.dst = s_root,
                             .src = argv[2],
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = argv[2], .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = argv[2], .cap = POOL_BYTES}) + 1u});
     if (!bench_corpus(argv[1]))
     {
         return 1;

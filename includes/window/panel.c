@@ -11,10 +11,10 @@
 // Then the y of the top of the line, the height of the line, and the sizes of the faces
 typedef struct
 {
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
-    GuiRect clip;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
+    Rect clip;
     int left;
     int pixel_width;
     float x;
@@ -24,34 +24,34 @@ typedef struct
     int text_line;
     int code_line;
     int scale;
-} GuiLayout;
-void gui_panel_box_draw(const GuiPanelCfg *args)
+} WindowLayout;
+void panel_box_draw(const PanelCfg *args)
 {
     int scale = args->scale;
     const unsigned int radius =
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANEL_RADIUS, .scale = scale);
-    const int line = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale);
-    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = args->raster, .rect = args->rect,
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_RADIUS, .scale = scale);
+    const int line = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale);
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = args->raster, .rect = args->rect,
                .radius = radius, .color = args->palette->widget_line);
-    const GuiRect inside = {args->rect.x + line, args->rect.y + line, args->rect.width - (2 * line),
+    const Rect inside = {args->rect.x + line, args->rect.y + line, args->rect.width - (2 * line),
                             args->rect.height - (2 * line)};
     // the inner corners round by the radius less the line, no less than nothing
     const unsigned int inner = ((unsigned int)line < radius) ? radius - (unsigned int)line : 0u;
-    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = args->raster, .rect = inside,
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = args->raster, .rect = inside,
                .radius = inner, .color = args->palette->surface);
 }
 
 typedef struct
 {
-    const GuiLayout *layout_read;
+    const WindowLayout *layout_read;
     unsigned int face;
     unsigned int size;
     int y;
     int pixel_height;
-    GuiLayout *layout;
+    WindowLayout *layout;
     const char *text;
     unsigned long long length;
-    GuiColor color;
+    Color color;
     char mark;
 } PanelCtx;
 
@@ -63,21 +63,21 @@ EMBED_INLINE void layout_run(const PanelCtx *args)
     unsigned int size = args->size;
     const char *text = args->text;
     unsigned long long length = args->length;
-    GuiColor color = args->color;
+    Color color = args->color;
     if (args->layout->raster != NULL)
     {
         const int baseline =
-            EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->layout->glyphs, .face = face,
+            EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->layout->glyphs, .face = face,
                        .size = size, .top = args->layout->y, .pixel_height = args->pixel_height);
         args->layout->x =
-            EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->layout->raster,
+            EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->layout->raster,
                        .glyphs = args->layout->glyphs, .face = face, .size = size, .x_f32 = args->layout->x,
                        .y = baseline, .text = text, .length = length, .color = color, .clip = args->layout->clip);
     }
     else
     {
         args->layout->x +=
-            EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
+            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
                        .face = face, .size = size, .text = text, .length = length);
     }
 }
@@ -96,7 +96,7 @@ EMBED_INLINE void layout_characters(const PanelCtx *args)
         (void)EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = text, .size = length, .at = at, .length = &consumed);
         consumed = (consumed != 0ULL) ? consumed : 1ULL;
         const float character_width =
-            EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
+            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
                        .face = args->face, .size = args->size, .text = text + at, .length = consumed);
         if ((args->layout->x + character_width > right) && (args->layout->x > (float)args->layout->left))
         {
@@ -114,7 +114,7 @@ EMBED_INLINE void layout_characters(const PanelCtx *args)
 EMBED_INLINE void layout_code_line(const PanelCtx *args)
 {
     args->layout->x = (float)args->layout->left;
-    EMBED_CALL(layout_characters, PanelCtx, .layout = args->layout, .face = GUI_FACE_CODE,
+    EMBED_CALL(layout_characters, PanelCtx, .layout = args->layout, .face = FACE_CODE,
                .size = args->layout->code_size, .pixel_height = args->layout->code_line, .text = args->text,
                .length = args->length, .color = args->color);
     args->layout->y += args->layout->code_line;
@@ -129,7 +129,7 @@ EMBED_INLINE void layout_word(const PanelCtx *args)
     const char *text = args->text;
     unsigned long long length = args->length;
     const float pixel_width =
-        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->layout->glyphs, .face = face,
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs, .face = face,
                    .size = size, .text = text, .length = length);
     const float right = (float)(args->layout->left + args->layout->pixel_width);
     if ((args->layout->x + pixel_width > right) && (args->layout->x > (float)args->layout->left))
@@ -153,7 +153,7 @@ EMBED_INLINE void layout_paragraph_line(const PanelCtx *args)
 {
     const char *text = args->text;
     unsigned long long length = args->length;
-    const GuiColor type = EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = args->layout->palette,
+    const Color type = EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = args->layout->palette,
                                      .name_read = "type", .length = 4ULL);
     int code = 0;
     unsigned long long at = 0ULL;
@@ -168,8 +168,8 @@ EMBED_INLINE void layout_paragraph_line(const PanelCtx *args)
         if (text[at] == ' ')
         {
             args->layout->x +=
-                EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
-                           .face = GUI_FACE_TEXT, .size = args->layout->text_size, .text = " ", .length = 1ULL);
+                EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
+                           .face = FACE_TEXT, .size = args->layout->text_size, .text = " ", .length = 1ULL);
             at += 1ULL;
             continue;
         }
@@ -177,19 +177,19 @@ EMBED_INLINE void layout_paragraph_line(const PanelCtx *args)
         end = EMBED_CALL(utf8_set.to_any, Utf8SetCfg, .text = text, .at = end, .size = length, .set = " `");
         if (code)
         {
-            EMBED_CALL(layout_word, PanelCtx, .layout = args->layout, .face = GUI_FACE_CODE,
+            EMBED_CALL(layout_word, PanelCtx, .layout = args->layout, .face = FACE_CODE,
                        .size = args->layout->code_size, .text = text + at, .length = end - at, .color = type);
         }
         else
         {
-            EMBED_CALL(layout_word, PanelCtx, .layout = args->layout, .face = GUI_FACE_TEXT,
+            EMBED_CALL(layout_word, PanelCtx, .layout = args->layout, .face = FACE_TEXT,
                        .size = args->layout->text_size, .text = text + at, .length = end - at,
                        .color = args->layout->palette->text);
         }
         at = end;
     }
-    args->layout->x += EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
-                                  .face = GUI_FACE_TEXT, .size = args->layout->text_size, .text = " ", .length = 1ULL);
+    args->layout->x += EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->layout->glyphs,
+                                  .face = FACE_TEXT, .size = args->layout->text_size, .text = " ", .length = 1ULL);
 }
 
 // whether `length` bytes of a line are `fence`, the three backticks, or three dashes, with blanks about them
@@ -215,12 +215,12 @@ EMBED_INLINE int layout_line_is(const PanelCtx *args)
     return (args->mark == '`') || (to - from == 3ULL);
 }
 
-int gui_panel_markdown(const GuiPanelRasterCfg *args)
+int panel_markdown(const PanelRasterCfg *args)
 {
     int x = args->x;
     int y = args->y;
     int scale = args->scale;
-    GuiLayout layout = {
+    WindowLayout layout = {
         args->raster,
         args->glyphs,
         args->palette,
@@ -229,12 +229,12 @@ int gui_panel_markdown(const GuiPanelRasterCfg *args)
         args->pixel_width,
         (float)x,
         y,
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANEL_TEXT_SIZE,
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_TEXT_SIZE,
                                  .scale = scale),
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANEL_CODE_SIZE,
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_CODE_SIZE,
                                  .scale = scale),
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANEL_TEXT_LINE, .scale = scale),
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANEL_CODE_LINE, .scale = scale),
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_TEXT_LINE, .scale = scale),
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_CODE_LINE, .scale = scale),
         scale};
     int fenced = 0;
     int in_paragraph = 0;
@@ -252,8 +252,8 @@ int gui_panel_markdown(const GuiPanelRasterCfg *args)
         {
             if (in_paragraph)
             {
-                layout.y += layout.text_line + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                          .pixels = GUI_PANEL_PARAGRAPH, .scale = scale);
+                layout.y += layout.text_line + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                          .pixels = PANEL_PARAGRAPH, .scale = scale);
                 in_paragraph = 0;
             }
             fenced = !fenced;
@@ -269,32 +269,32 @@ int gui_panel_markdown(const GuiPanelRasterCfg *args)
         {
             if (in_paragraph)
             {
-                layout.y += layout.text_line + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                          .pixels = GUI_PANEL_PARAGRAPH, .scale = scale);
+                layout.y += layout.text_line + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                          .pixels = PANEL_PARAGRAPH, .scale = scale);
                 in_paragraph = 0;
             }
             const int margin =
-                EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANEL_RULE, .scale = scale);
+                EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_RULE, .scale = scale);
             if (args->raster != NULL)
             {
-                EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                           .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                              .one = (GuiRect){x, layout.y + margin, args->pixel_width,
-                                                               EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                           .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                              .one = (Rect){x, layout.y + margin, args->pixel_width,
+                                                               EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                           .pixels = 1, .scale = scale)},
                                               .other = args->clip),
                            .color = args->palette->widget_line);
             }
             layout.y +=
-                (2 * margin) + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale);
+                (2 * margin) + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale);
             continue;
         }
         if (line_length == 0ULL)
         {
             if (in_paragraph)
             {
-                layout.y += layout.text_line + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                          .pixels = GUI_PANEL_PARAGRAPH, .scale = scale);
+                layout.y += layout.text_line + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                          .pixels = PANEL_PARAGRAPH, .scale = scale);
                 in_paragraph = 0;
             }
             continue;
@@ -313,10 +313,10 @@ int gui_panel_markdown(const GuiPanelRasterCfg *args)
     return layout.y - y;
 }
 
-GuiRect gui_panel_position(const GuiPanelWidthCfg *args)
+Rect panel_position(const PanelWidthCfg *args)
 {
     int scale = args->scale;
-    const int off = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANEL_OFF, .scale = scale);
+    const int off = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = PANEL_OFF, .scale = scale);
     const int below_y = args->anchor.y + args->anchor.height + off;
     const int above_y = args->anchor.y - off - args->pixel_height;
     const int fits_below = below_y + args->pixel_height <= args->bounds.y + args->bounds.height;
@@ -336,5 +336,5 @@ GuiRect gui_panel_position(const GuiPanelWidthCfg *args)
     const int right = args->bounds.x + args->bounds.width - args->pixel_width;
     x = (x > right) ? right : x;
     x = (x < args->bounds.x) ? args->bounds.x : x;
-    return (GuiRect){x, y, args->pixel_width, args->pixel_height};
+    return (Rect){x, y, args->pixel_width, args->pixel_height};
 }

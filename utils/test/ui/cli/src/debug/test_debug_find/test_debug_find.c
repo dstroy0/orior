@@ -46,54 +46,54 @@ static int s_fill_after_run;
 // the words of the last run, each after a space
 static char s_words[1024];
 // the system's facts as the test gives them
-static CliSystemFacts s_facts;
+static SystemFacts s_facts;
 
 // whether `word` is among the words of `list`, each between spaces
 static int listed(const char *list, const char *word)
 {
-    char between[CLI_NAME_MAX_LEN];
+    char between[NAME_MAX_LEN];
     VerbaLinea line = {between, sizeof(between), 0ULL};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, word);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_finish(&line);
     return cellul.find(&(CatenaFinitaCfg){
-               .src = list, .cap = CLI_POOL_BYTES, .other = between, .other_cap = CLI_POOL_BYTES}) != NULL;
+               .src = list, .cap = POOL_BYTES, .other = between, .other_cap = POOL_BYTES}) != NULL;
 }
 
 // the test's manifest read into `json_out`, as the tree reads its own: its array of toolchains
-static unsigned int manifest_given(const CliToolchainsJsonNodesMoreCfg *args)
+static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
     const unsigned long long size = CLI_UNITY_LENGTH(s_manifest);
     const unsigned int tokens_max =
-        EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = s_manifest, .size = size) + 1u;
+        EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_manifest, .size = size) + 1u;
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_cli_toolchains_owner);
+        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_toolchains_owner);
     TEST_ASSERT_NOT_NULL(tokens);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = args->json_out,
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
                                 .nodes_max = tokens_max + 1u + args->nodes_more,
-                                .text_max = size + 1ULL + args->text_more, .owner = g_cli_toolchains_owner));
+                                .text_max = size + 1ULL + args->text_more, .owner = g_toolchains_owner));
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = args->json_out,
+        EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json_out,
                    .text = s_manifest, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
-    g_platform_guard->buf_release(tokens, g_cli_toolchains_owner);
-    return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json_out,
+    g_platform_guard->buf_release(tokens, g_toolchains_owner);
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
                       .object = root, .name = "tools");
 }
 
 // a toolchain found in /t/<id>, with its program /t/<id>/<id>, where its id is among s_found
-static void find_given(const CliToolchainsJsonCfg *args)
+static void find_given(const ToolchainsJsonCfg *args)
 {
     const char *const id = cli_debug_text(
         &(CliDebugJsonNodeFallbackCtx){.json = args->json,
-                                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                           .json_read = args->json, .object = args->tool, .name = "id"),
                                        .fallback = ""});
     const int found = listed(s_found, id);
-    VerbaLinea folder = {args->found->folder, CLI_PATH_MAX_LEN, 0ULL};
-    VerbaLinea program = {args->found->program, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea folder = {args->found->folder, PATH_MAX_LEN, 0ULL};
+    VerbaLinea program = {args->found->program, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&folder, found ? "/t/" : "");
     mmgr_line_put(&folder, found ? id : "");
     (void)mmgr_line_finish(&folder);
@@ -104,18 +104,18 @@ static void find_given(const CliToolchainsJsonCfg *args)
     args->found->has_program = found;
     if (s_fill_in_find)
     {
-        cli_unity_pool_filled(g_cli_debug_owner);
+        cli_unity_pool_filled(g_debug_owner);
     }
 }
 
 // the program of the first name in the folder, where s_present names it
-static int program_in_given(const CliToolchainsDirCfg *args)
+static int program_in_given(const ToolchainsDirCfg *args)
 {
     if (!listed(s_present, args->names[0]))
     {
         return 0;
     }
-    VerbaLinea path = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea path = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&path, args->dir);
     mmgr_line_ch(&path, '/');
     mmgr_line_put(&path, args->names[0]);
@@ -128,14 +128,14 @@ static const char *system_given(void)
 }
 
 // the build tool at /usr/bin/<name>, where the test finds it
-static int tool_given(const CliExecutablesToolCfg *args)
+static int tool_given(const ExecutablesToolCfg *args)
 {
     if (!s_tool_found)
     {
         mmgr_line_put(args->err_msg, "no tool");
         return 0;
     }
-    VerbaLinea path = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea path = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&path, "/usr/bin/");
     mmgr_line_put(&path, args->name);
     return mmgr_line_finish(&path) != 0ULL;
@@ -145,14 +145,14 @@ static int tool_given(const CliExecutablesToolCfg *args)
 static char *ran_text(const char *text, unsigned long long *size)
 {
     *size = CLI_UNITY_LENGTH(text);
-    char *const cell = g_platform_guard->temporary_buf_alloc(*size + 1ULL, g_cli_runs_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(*size + 1ULL, g_runs_owner);
     TEST_ASSERT_NOT_NULL(cell);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = text, .bytes = *size + 1ULL});
     return cell;
 }
 
 // a run as the test gives it, its words kept
-static int run_given(const CliWordsCtx *args)
+static int run_given(const WordsCtx *args)
 {
     VerbaLinea words = {s_words, sizeof(s_words), 0ULL};
     for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
@@ -172,49 +172,49 @@ static int run_given(const CliWordsCtx *args)
     args->run_result->err = ran_text(s_errors, &args->run_result->err_size);
     if (s_fill_after_run)
     {
-        cli_unity_pool_filled(g_cli_debug_owner);
+        cli_unity_pool_filled(g_debug_owner);
     }
     return 1;
 }
 
 // the system's facts of the tree, read before the test's take their name
-static const CliSystemFacts *facts_of_the_tree(void)
+static const SystemFacts *facts_of_the_tree(void)
 {
-    return &g_cli_system_facts;
+    return &g_system_facts;
 }
 
-static const CliToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
-static const CliToolchainsJsonNs s_test_find = {.find = find_given};
-static const CliToolchainsDirNs s_test_dir = {.program_in = program_in_given};
-static const CliExecutablesToolNs s_test_tool = {.program = tool_given};
-static const CliWordsNs s_test_words = {.run_result_free = cli_run_result_free,
+static const ToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
+static const ToolchainsJsonNs s_test_find = {.find = find_given};
+static const ToolchainsDirNs s_test_dir = {.program_in = program_in_given};
+static const ExecutablesToolNs s_test_tool = {.program = tool_given};
+static const WordsNs s_test_words = {.run_result_free = runner_run_result_free,
                                         .run = run_given,
-                                        .run_result_feed = cli_run_result_feed,
+                                        .run_result_feed = runner_run_result_feed,
                                         .run_result_within = run_given};
 
 // the source compiled here, with the test's manifest, search, system, tool, runs and facts
-#define cli_toolchains_json_nodes_more s_test_manifest
-#define cli_toolchains_json s_test_find
-#define cli_toolchains_dir s_test_dir
-#define cli_toolchains_system system_given
-#define cli_executables_tool s_test_tool
-#define cli_words_internal s_test_words
-#define g_cli_system_facts s_facts
+#define toolchains_json_nodes_more s_test_manifest
+#define toolchains_json s_test_find
+#define toolchains_dir s_test_dir
+#define toolchains_system system_given
+#define executables_tool s_test_tool
+#define words_internal s_test_words
+#define g_system_facts s_facts
 #include "ui/cli/src/debug/debug_find.c"
-#undef cli_toolchains_json_nodes_more
-#undef cli_toolchains_json
-#undef cli_toolchains_dir
-#undef cli_toolchains_system
-#undef cli_executables_tool
-#undef cli_words_internal
-#undef g_cli_system_facts
+#undef toolchains_json_nodes_more
+#undef toolchains_json
+#undef toolchains_dir
+#undef toolchains_system
+#undef executables_tool
+#undef words_internal
+#undef g_system_facts
 
 // the spec that a search copies, and what a call says of why it failed
-static CliJson s_spec;
+static Json s_spec;
 static char s_why[2048];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 // the folder of a case's files
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 // the adapter of `language` searched, with `ahead` first: whether the call found one
 static int adapter_found(const char *language, const char *ahead, char *tool, char *tool_id, char *program,
@@ -282,22 +282,22 @@ void setUp(void)
     s_facts.program_end = "";
     s_err.at = 0ULL;
     s_why[0] = '\0';
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &s_spec,
-                                .nodes_max = 64u, .text_max = 1024ULL, .owner = g_cli_debug_owner));
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &s_spec,
+                                .nodes_max = 64u, .text_max = 1024ULL, .owner = g_debug_owner));
     cli_unity_folder("debug_find", s_dir);
 }
 
 void tearDown(void)
 {
     cli_unity_pool_emptied();
-    g_platform_guard->buf_release(s_spec.node, g_cli_debug_owner);
+    g_platform_guard->buf_release(s_spec.node, g_debug_owner);
 }
 
 void test_a_language_that_no_toolchain_debugs_names_no_debugger(void)
 {
-    char tool[CLI_NAME_MAX_LEN];
-    char tool_id[CLI_NAME_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char tool[NAME_MAX_LEN];
+    char tool_id[NAME_MAX_LEN];
+    char program[PATH_MAX_LEN];
     unsigned int spec = 0u;
     TEST_ASSERT_FALSE(adapter_found("rust", "", tool, tool_id, program, &spec));
     CLI_TEST_ASSERT_CONTAINS("rust", s_why);
@@ -305,14 +305,14 @@ void test_a_language_that_no_toolchain_debugs_names_no_debugger(void)
 
 void test_a_language_whose_debuggers_are_not_found_names_each_toolchain(void)
 {
-    char tool[CLI_NAME_MAX_LEN];
-    char tool_id[CLI_NAME_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char tool[NAME_MAX_LEN];
+    char tool_id[NAME_MAX_LEN];
+    char program[PATH_MAX_LEN];
     unsigned int spec = 0u;
     s_found = " gcc ";
     TEST_ASSERT_FALSE(adapter_found("c", "", tool, tool_id, program, &spec));
     CLI_TEST_ASSERT_CONTAINS("GCC", s_why);
-    CLI_TEST_ASSERT_CONTAINS(cli_message("list.or"), s_why);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("list.or"), s_why);
     CLI_TEST_ASSERT_CONTAINS("LLVM", s_why);
     CLI_TEST_ASSERT_NOT_CONTAINS("Other", s_why);
     CLI_TEST_ASSERT_NOT_CONTAINS("Python", s_why);
@@ -320,9 +320,9 @@ void test_a_language_whose_debuggers_are_not_found_names_each_toolchain(void)
 
 void test_the_first_toolchain_whose_folder_holds_its_debugger_gives_the_adapter(void)
 {
-    char tool[CLI_NAME_MAX_LEN];
-    char tool_id[CLI_NAME_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char tool[NAME_MAX_LEN];
+    char tool_id[NAME_MAX_LEN];
+    char program[PATH_MAX_LEN];
     unsigned int spec = 0u;
     s_found = " gcc llvm ";
     s_present = " gdb lldb-dap ";
@@ -332,18 +332,18 @@ void test_the_first_toolchain_whose_folder_holds_its_debugger_gives_the_adapter(
     TEST_ASSERT_EQUAL_STRING("/t/gcc/gdb", program);
     TEST_ASSERT_EQUAL_STRING("gdb", cli_debug_text(&(CliDebugJsonNodeFallbackCtx){
                                         .json = &s_spec,
-                                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = &s_spec, .object = spec, .name = "program"),
                                         .fallback = ""}));
 }
 
 void test_a_toolchain_whose_name_or_id_passes_its_place_gives_way_to_the_next(void)
 {
-    // a toolchain whose name fills CLI_NAME_MAX_LEN, one whose id does, and GCC, each found with its debugger
-    static char s_wide[CLI_NAME_MAX_LEN + 1u];
-    static char s_text[CLI_NAME_MAX_LEN * 4u];
-    static char s_ids[CLI_NAME_MAX_LEN * 2u];
-    memor.set(&(MemoriaCfg){.dst = s_wide, .val = 'w', .bytes = CLI_NAME_MAX_LEN});
+    // a toolchain whose name fills NAME_MAX_LEN, one whose id does, and GCC, each found with its debugger
+    static char s_wide[NAME_MAX_LEN + 1u];
+    static char s_text[NAME_MAX_LEN * 4u];
+    static char s_ids[NAME_MAX_LEN * 2u];
+    memor.set(&(MemoriaCfg){.dst = s_wide, .val = 'w', .bytes = NAME_MAX_LEN});
     static const char s_debugger[] = "\"debugger\": {\"languages\": [\"c\"], \"systems\": [], \"program\": \"gdb\"}}";
     VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_put(&text, "{\"tools\": [{\"id\": \"long\", \"name\": \"");
@@ -366,15 +366,15 @@ void test_a_toolchain_whose_name_or_id_passes_its_place_gives_way_to_the_next(vo
     s_manifest = s_text;
     s_found = s_ids;
     s_present = " gdb ";
-    char tool[CLI_NAME_MAX_LEN];
-    char tool_id[CLI_NAME_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char tool[NAME_MAX_LEN];
+    char tool_id[NAME_MAX_LEN];
+    char program[PATH_MAX_LEN];
     unsigned int spec = 0u;
     TEST_ASSERT_TRUE_MESSAGE(adapter_found("c", "", tool, tool_id, program, &spec), s_why);
     TEST_ASSERT_EQUAL_STRING("GCC", tool);
     TEST_ASSERT_EQUAL_STRING("gcc", tool_id);
     // a name one byte shorter fits
-    s_wide[CLI_NAME_MAX_LEN - 1u] = '\0';
+    s_wide[NAME_MAX_LEN - 1u] = '\0';
     text.at = 0ULL;
     mmgr_line_put(&text, "{\"tools\": [{\"id\": \"long\", \"name\": \"");
     mmgr_line_put(&text, s_wide);
@@ -390,9 +390,9 @@ void test_a_toolchain_whose_name_or_id_passes_its_place_gives_way_to_the_next(vo
 
 void test_the_toolchain_named_ahead_is_searched_first(void)
 {
-    char tool[CLI_NAME_MAX_LEN];
-    char tool_id[CLI_NAME_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char tool[NAME_MAX_LEN];
+    char tool_id[NAME_MAX_LEN];
+    char program[PATH_MAX_LEN];
     unsigned int spec = 0u;
     s_found = " gcc llvm ";
     s_present = " gdb lldb-dap ";
@@ -403,9 +403,9 @@ void test_the_toolchain_named_ahead_is_searched_first(void)
 
 void test_a_toolchain_found_without_its_debugger_gives_way_to_the_next(void)
 {
-    char tool[CLI_NAME_MAX_LEN];
-    char tool_id[CLI_NAME_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char tool[NAME_MAX_LEN];
+    char tool_id[NAME_MAX_LEN];
+    char program[PATH_MAX_LEN];
     unsigned int spec = 0u;
     s_found = " gcc llvm ";
     s_present = " lldb-dap ";
@@ -415,7 +415,7 @@ void test_a_toolchain_found_without_its_debugger_gives_way_to_the_next(void)
 
 void test_a_build_tool_that_is_not_found_builds_nothing(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     s_tool_found = 0;
     TEST_ASSERT_FALSE(program_built("cmake", program));
     CLI_TEST_ASSERT_CONTAINS("no tool", s_why);
@@ -423,7 +423,7 @@ void test_a_build_tool_that_is_not_found_builds_nothing(void)
 
 void test_a_cmake_program_builds_its_target_in_its_configuration(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(program_built("cmake", program));
     TEST_ASSERT_EQUAL_STRING(" /usr/bin/cmake --build /b --target app --config Debug", s_words);
     TEST_ASSERT_EQUAL_STRING("/b/app", program);
@@ -431,14 +431,14 @@ void test_a_cmake_program_builds_its_target_in_its_configuration(void)
 
 void test_a_meson_program_compiles_its_target(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(program_built("meson", program));
     TEST_ASSERT_EQUAL_STRING(" /usr/bin/meson compile -C /b app", s_words);
 }
 
 void test_a_build_tool_that_cannot_start_says_why(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     s_ran = 0;
     TEST_ASSERT_FALSE(program_built("cmake", program));
     TEST_ASSERT_EQUAL_STRING("/usr/bin/cmake: cannot start", s_why);
@@ -446,7 +446,7 @@ void test_a_build_tool_that_cannot_start_says_why(void)
 
 void test_a_failed_build_reports_the_last_lines_that_are_not_blank(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     s_code = 2LL;
     s_output = "one\r\ntwo\n  \n\t\n\nthree\nfour\nfive\nsix\nseven\neight\n";
     s_errors = "nine\nten\neleven\ntwelve\nthirteen\n";
@@ -459,7 +459,7 @@ void test_a_failed_build_reports_the_last_lines_that_are_not_blank(void)
 
 void test_a_failed_build_whose_output_the_pool_cannot_hold_reports_its_target(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     s_code = 1LL;
     s_output = "oops";
     s_fill_after_run = 1;
@@ -471,7 +471,7 @@ void test_a_failed_build_whose_output_the_pool_cannot_hold_reports_its_target(vo
 
 void test_a_language_with_no_build_of_its_own_needs_none(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 1;
     TEST_ASSERT_TRUE(built("rust", "main.rs", program, &made));
     TEST_ASSERT_FALSE(made);
@@ -479,7 +479,7 @@ void test_a_language_with_no_build_of_its_own_needs_none(void)
 
 void test_a_build_whose_compiler_is_not_found_names_each_toolchain(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 1;
     TEST_ASSERT_FALSE(built("c", "main.c", program, &made));
     CLI_TEST_ASSERT_CONTAINS("GCC", s_why);
@@ -488,8 +488,8 @@ void test_a_build_whose_compiler_is_not_found_names_each_toolchain(void)
 
 void test_a_build_by_the_files_extension_runs_its_words_into_build_debug(void)
 {
-    char program[CLI_PATH_MAX_LEN];
-    char required[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
+    char required[PATH_MAX_LEN];
     int made = 0;
     s_found = " gcc ";
     TEST_ASSERT_TRUE(built("c", "src/main.c", program, &made));
@@ -505,7 +505,7 @@ void test_a_build_by_the_files_extension_runs_its_words_into_build_debug(void)
 
 void test_a_program_takes_the_ending_of_the_system_in_place_of_its_own(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 0;
     s_found = " gcc ";
     s_facts.program_end = ".exe";
@@ -517,7 +517,7 @@ void test_a_program_takes_the_ending_of_the_system_in_place_of_its_own(void)
 
 void test_a_build_of_the_language_alone_finds_its_programs_in_the_compilers_folder(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 0;
     s_found = " llvm ";
     s_present = " cc  ";
@@ -527,7 +527,7 @@ void test_a_build_of_the_language_alone_finds_its_programs_in_the_compilers_fold
 
 void test_a_file_with_no_extension_or_a_leading_dot_builds_by_its_language_alone(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 0;
     s_found = " llvm ";
     s_present = " cc  ";
@@ -539,7 +539,7 @@ void test_a_file_with_no_extension_or_a_leading_dot_builds_by_its_language_alone
 
 void test_a_name_that_starts_with_its_dot_keeps_it_before_the_ending_of_the_system(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 0;
     s_found = " gcc ";
     s_facts.program_end = ".exe";
@@ -549,7 +549,7 @@ void test_a_name_that_starts_with_its_dot_keeps_it_before_the_ending_of_the_syst
 
 void test_a_compiler_with_no_folder_finds_its_programs_in_none(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 0;
     s_found = " llvm ";
     s_present = " cc  ";
@@ -560,18 +560,18 @@ void test_a_compiler_with_no_folder_finds_its_programs_in_none(void)
 
 void test_a_build_whose_words_the_pool_cannot_hold_says_so(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 1;
     s_found = " gcc ";
     s_fill_in_find = 1;
     TEST_ASSERT_FALSE(built("c", "main.c", program, &made));
     cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-find.cell-words-build-read"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-find.cell-words-build-read"), s_why);
 }
 
 void test_a_build_word_whose_program_is_not_in_the_compilers_folder_names_it(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 1;
     s_found = " llvm ";
     TEST_ASSERT_FALSE(built("c", "main.h", program, &made));
@@ -582,17 +582,17 @@ void test_a_build_word_whose_program_is_not_in_the_compilers_folder_names_it(voi
 
 void test_a_build_of_no_words_says_it_has_no_program(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 1;
     s_found = " llvm ";
     TEST_ASSERT_FALSE(built("cpp", "main.cpp", program, &made));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-find.build-no-program"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-find.build-no-program"), s_why);
 }
 
 void test_a_build_in_a_tree_whose_build_folder_cannot_be_made_says_so(void)
 {
-    char program[CLI_PATH_MAX_LEN];
-    char root[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     int made = 1;
     s_found = " gcc ";
     cli_unity_file(s_dir, "file", "x");
@@ -609,12 +609,12 @@ void test_a_build_in_a_tree_whose_build_folder_cannot_be_made_says_so(void)
                                                                   .built = &made});
     (void)mmgr_line_finish(&s_err);
     TEST_ASSERT_FALSE(done);
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-find.build-debug-cannot-make"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-find.build-debug-cannot-make"), s_why);
 }
 
 void test_a_build_that_cannot_start_says_why(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 1;
     s_found = " gcc ";
     s_ran = 0;
@@ -624,17 +624,17 @@ void test_a_build_that_cannot_start_says_why(void)
 
 void test_a_build_that_ran_past_its_time_says_so(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 1;
     s_found = " gcc ";
     s_stopped = 1;
     TEST_ASSERT_FALSE(built("c", "main.c", program, &made));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-find.build-took-longer-than"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-find.build-took-longer-than"), s_why);
 }
 
 void test_a_failed_build_reports_its_errors_then_its_output_trimmed(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     char required[1024];
     int made = 1;
     s_found = " gcc ";
@@ -643,7 +643,7 @@ void test_a_failed_build_reports_its_errors_then_its_output_trimmed(void)
     s_output = "note: y \r\n";
     TEST_ASSERT_FALSE(built("c", "main.c", program, &made));
     VerbaLinea line = {required, sizeof(required), 0ULL};
-    mmgr_line_put(&line, cli_message("debug-find.build-debugging-failed"));
+    mmgr_line_put(&line, command_line_message("debug-find.build-debugging-failed"));
     mmgr_line_put(&line, "error: x\nnote: y");
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING(required, s_why);
@@ -651,10 +651,10 @@ void test_a_failed_build_reports_its_errors_then_its_output_trimmed(void)
 
 void test_a_failed_build_that_wrote_nothing_reports_no_text(void)
 {
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int made = 1;
     s_found = " gcc ";
     s_code = 1LL;
     TEST_ASSERT_FALSE(built("c", "main.c", program, &made));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-find.build-debugging-failed"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-find.build-debugging-failed"), s_why);
 }

@@ -26,7 +26,7 @@ static TesseraServiceAccountCtx s_tessera_service_account;
 // whether `job` is the job `name`
 static int tessera_service_is(const char *job, const char *name)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = job, .other = name, .cap = CLI_POOL_BYTES});
+    return cellul.eq(&(CatenaFinitaCfg){.src = job, .other = name, .cap = POOL_BYTES});
 }
 
 // whether `job` is one of the jobs
@@ -42,20 +42,20 @@ static int tessera_service_known(const char *job)
     return 0;
 }
 
-void cli_tessera_service_said(const CliTesseraServiceCfg *job, const char *text)
+void tessera_service_said(const TesseraServiceCfg *job, const char *text)
 {
     job->say(job->context, text);
 }
 
-int cli_tessera_service_path(const CliTesseraServicePathCfg *args)
+int tessera_service_path(const TesseraServicePathCfg *args)
 {
-    VerbaLinea line = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->job->root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->part);
     if (mmgr_line_finish(&line) == 0ULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.path-orior-s-tree",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.path-orior-s-tree",
                                          .out = args->job->err_msg,
                                          .names = (const char *const[]){"root"},
                                          .values = (const char *const[]){args->job->root},
@@ -66,17 +66,17 @@ int cli_tessera_service_path(const CliTesseraServicePathCfg *args)
 }
 
 // the line in `line`, `length` bytes, said on the job's account under the program that printed it
-static void tessera_service_printed(const CliTesseraServiceCfg *job, char *line, unsigned long long length)
+static void tessera_service_printed(const TesseraServiceCfg *job, char *line, unsigned long long length)
 {
     length -= EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = line, .cap = (size_t)length, .other = "\r");
     line[length] = '\0';
     job->say(job->context, line);
 }
 
-long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
+long long tessera_service_ran(const TesseraServiceRunCfg *args)
 {
     // the words said first, as a shell would read them
-    char said[CLI_PATH_MAX_LEN];
+    char said[PATH_MAX_LEN];
     VerbaLinea words = {said, sizeof(said), 0ULL};
     mmgr_line_put(&words, "  $");
     for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
@@ -92,7 +92,7 @@ long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = args->words,
                     .folder = NULL, .output = QUERY_OUTPUT_PIPED))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
                                          .out = args->job->err_msg,
                                          .names = (const char *const[]){"words"},
                                          .values = (const char *const[]){args->words[0]},
@@ -163,29 +163,29 @@ long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
 
 // The daemon built in orior's tree with the reader's own rights, as `harness.py build tessera` builds it. 1, or 0 with
 // why
-static int tessera_service_built(const CliTesseraServiceCfg *args)
+static int tessera_service_built(const TesseraServiceCfg *args)
 {
-    char bash[CLI_PATH_MAX_LEN];
-    char script[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "bash", .name = "bash", .path = bash,
+    char bash[PATH_MAX_LEN];
+    char script[PATH_MAX_LEN];
+    if (!EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "bash", .name = "bash", .path = bash,
                     .err_msg = args->err_msg) ||
-        !EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args,
-                    .part = CLI_TESSERA_SERVICE_SOURCES "/build.sh", .path = script))
+        !EMBED_CALL(tessera_service_path, TesseraServicePathCfg, .job = args,
+                    .part = TESSERA_SERVICE_SOURCES "/build.sh", .path = script))
     {
         return 0;
     }
-    args->say(args->context, cli_message("tessera-service.building"));
+    args->say(args->context, command_line_message("tessera-service.building"));
     const char *const words[3] = {bash, script, NULL};
-    if (EMBED_CALL(cli_tessera_service_ran, CliTesseraServiceRunCfg, .job = args, .words = words) != 0LL)
+    if (EMBED_CALL(tessera_service_ran, TesseraServiceRunCfg, .job = args, .words = words) != 0LL)
     {
-        mmgr_line_put(args->err_msg, cli_message("tessera-service.daemon-s-build-failed"));
+        mmgr_line_put(args->err_msg, command_line_message("tessera-service.daemon-s-build-failed"));
         return 0;
     }
     return 1;
 }
 
 // the account of a job that runs raised, said by the reader's process: each line of the file at `path`
-static void tessera_service_account_said(const CliTesseraServiceCfg *args, const char *path)
+static void tessera_service_account_said(const TesseraServiceCfg *args, const char *path)
 {
     // Explicit cast reads the account's bytes as its text
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_tessera_service_account.text,
@@ -211,39 +211,39 @@ static void tessera_service_account_said(const CliTesseraServiceCfg *args, const
 // The job run with the rights that the system prompts the reader for: orior's own program again, as `imp
 // tessera-raised`. Its account goes to a file in a folder of the reader's own, and this process says it after. 1, or 0
 // with why
-static int tessera_service_raised_run(const CliTesseraServiceCfg *args)
+static int tessera_service_raised_run(const TesseraServiceCfg *args)
 {
-    char program[CLI_PATH_MAX_LEN];
-    char base[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    char account[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = base);
+    char program[PATH_MAX_LEN];
+    char base[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char account[PATH_MAX_LEN];
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = base);
     VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
     mmgr_line_put(&folder_line, base);
     mmgr_line_put(&folder_line, "/orior-raised");
     VerbaLinea account_line = {account, sizeof(account), 0ULL};
     mmgr_line_put(&account_line, (mmgr_line_finish(&folder_line) != 0ULL) ? folder : "");
     mmgr_line_put(&account_line, "/tessera-");
-    mmgr_line_decimal(&account_line, cli_process_own(), 0u);
+    mmgr_line_decimal(&account_line, process_own(), 0u);
     mmgr_line_put(&account_line, ".txt");
     if ((mmgr_line_finish(&account_line) == 0ULL) ||
-        !EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+        !EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)) ||
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder) ||
         !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = account, .bytes = "",
                     .size = 0ULL))
     {
-        mmgr_line_put(args->err_msg, cli_message("tessera-service.file-raised-job-s"));
+        mmgr_line_put(args->err_msg, command_line_message("tessera-service.file-raised-job-s"));
         return 0;
     }
-    args->say(args->context, cli_message("tessera-service.elevating"));
+    args->say(args->context, command_line_message("tessera-service.elevating"));
     if (!tessera_service_is(args->job, "start") && !tessera_service_is(args->job, "install"))
     {
-        args->say(args->context, cli_message("tessera-service.draining"));
+        args->say(args->context, command_line_message("tessera-service.draining"));
     }
     const char *const words[6] = {program, "tessera-raised", args->job, args->root, account, NULL};
     long long code = 1LL;
-    const int ran = cli_raised_run(&(CliRaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg});
+    const int ran = raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg});
     if (ran)
     {
         tessera_service_account_said(args, account);
@@ -251,7 +251,7 @@ static int tessera_service_raised_run(const CliTesseraServiceCfg *args)
     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = account);
     if (ran && (code != 0LL))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.tessera-failed",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.tessera-failed",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"job"},
                                          .values = (const char *const[]){args->job},
@@ -260,26 +260,26 @@ static int tessera_service_raised_run(const CliTesseraServiceCfg *args)
     return ran && (code == 0LL);
 }
 
-int cli_tessera_service_asked(const CliTesseraServiceCfg *args)
+int tessera_service_asked(const TesseraServiceCfg *args)
 {
-    char files[CLI_PATH_MAX_LEN];
+    char files[PATH_MAX_LEN];
     if (!tessera_service_known(args->job))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.tessera-takes",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.tessera-takes",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"jobs"},
-                                         .values = (const char *const[]){CLI_TESSERA_SERVICE_JOBS},
+                                         .values = (const char *const[]){TESSERA_SERVICE_JOBS},
                                          .count = 1u});
         return 0;
     }
-    if (!EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args, .part = CLI_TESSERA_SERVICE_FILES,
+    if (!EMBED_CALL(tessera_service_path, TesseraServicePathCfg, .job = args, .part = TESSERA_SERVICE_FILES,
                     .path = files))
     {
         return 0;
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = files))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.not-orior-s-tree",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.not-orior-s-tree",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"root"},
                                          .values = (const char *const[]){args->root},
@@ -288,13 +288,13 @@ int cli_tessera_service_asked(const CliTesseraServiceCfg *args)
     }
     // A process that holds the rights builds nothing, since its build would leave files that the reader cannot change.
     // It installs the daemon that the reader built
-    const int held = cli_raised_held();
+    const int held = raised_held();
     const int builds = tessera_service_is(args->job, "install") || tessera_service_is(args->job, "reinstall");
     if (builds && !held && !tessera_service_built(args))
     {
         return 0;
     }
-    return held ? cli_tessera_service_raised(args) : tessera_service_raised_run(args);
+    return held ? tessera_service_raised(args) : tessera_service_raised_run(args);
 }
 
 // a line of the raised job's account kept, and the account written whole to its file for the reader's process
@@ -315,30 +315,30 @@ static void tessera_service_account_line(void *context, const char *text)
                      .size = s_tessera_service_account.used);
 }
 
-int cli_tessera_service_program(const char *const *words, unsigned int count)
+int tessera_service_program(const char *const *words, unsigned int count)
 {
     (void)count;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_tessera_service_account.path = words[3];
     s_tessera_service_account.used = 0ULL;
-    const CliTesseraServiceCfg job = {
+    const TesseraServiceCfg job = {
         .job = words[1], .root = words[2], .say = tessera_service_account_line, .context = NULL, .err_msg = &err_msg};
-    const int done = tessera_service_known(words[1]) && cli_tessera_service_raised(&job);
+    const int done = tessera_service_known(words[1]) && tessera_service_raised(&job);
     if (!done)
     {
         if (!tessera_service_known(words[1]))
         {
-            cli_message_put(&(CliMessageCfg){.id = "tessera-service.tessera-takes",
+            command_line_message_put(&(MessageCfg){.id = "tessera-service.tessera-takes",
                                              .out = &err_msg,
                                              .names = (const char *const[]){"jobs"},
-                                             .values = (const char *const[]){CLI_TESSERA_SERVICE_JOBS},
+                                             .values = (const char *const[]){TESSERA_SERVICE_JOBS},
                                              .count = 1u});
         }
         if (mmgr_line_finish(&err_msg) == 0ULL)
         {
             err_msg.at = 0ULL;
-            cli_message_put(&(CliMessageCfg){.id = "tessera-service.tessera-failed",
+            command_line_message_put(&(MessageCfg){.id = "tessera-service.tessera-failed",
                                              .out = &err_msg,
                                              .names = (const char *const[]){"job"},
                                              .values = (const char *const[]){words[1]},

@@ -13,7 +13,7 @@
 // file. The window's thread alone calls these, and the state is the process's own (merge_view.c)
 #ifndef CLI_MERGE_VIEW_H
 #define CLI_MERGE_VIEW_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliMergeCfg CliMergeCfg;
@@ -58,7 +58,7 @@ typedef struct
 int cli_merge_open(const CliMergeCfg *args);
 // the view closed, and its text let go
 void cli_merge_close(const CliMergeCfg *args);
-// the file's path under its tree into `path_out`, sized for CLI_PATH_MAX_LEN: 1, or 0 where no view is open
+// the file's path under its tree into `path_out`, sized for PATH_MAX_LEN: 1, or 0 where no view is open
 int cli_merge_path(const CliMergeCfg *args);
 // how many rows the view has, and the row `at` into `row_out`: 1, or 0 past them
 unsigned int cli_merge_rows(const CliMergeCfg *args);

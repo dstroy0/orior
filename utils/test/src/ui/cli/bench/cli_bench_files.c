@@ -19,10 +19,10 @@ typedef struct
     unsigned int next;
     unsigned int running;
     int plain;
-    CliWake wake;
+    Wake wake;
 } BenchReaders;
 
-static BenchReaders s_readers = {NULL, 0u, 0u, 0, CLI_WAKE_INIT};
+static BenchReaders s_readers = {NULL, 0u, 0u, 0, WAKE_INIT};
 
 // each file read in turn: through the cells, or through the system's allocator alone where the readers are plain
 static void readers_run(void *context)
@@ -41,32 +41,32 @@ static void readers_run(void *context)
         if (s_readers.plain)
         {
             // capacity for the whole file from the system's allocator, outside the cells
-            unsigned char *capacity = EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx,
+            unsigned char *capacity = EMBED_CALL(path_size_internal.file_size, PathSizeCtx,
                                                  .path = corpus->paths[index], .size_pointer = &size)
                                           ? platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner,
                                                                 PLATFORM_TIER_TEMPORARY)
                                           : NULL;
             if (capacity != NULL)
             {
-                (void)EMBED_CALL(cli_path_from_internal.file_read_at, CliPathFromCtx, .path = corpus->paths[index],
+                (void)EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = corpus->paths[index],
                                  .from = 0ULL, .bytes_bytes = capacity, .count_u64 = size, .got = &size);
             }
             platform_cell_released(capacity, platform_place_g_program_owner);
             continue;
         }
         const unsigned char *const bytes =
-            EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = corpus->paths[index], .size_pointer = &size,
-                       .owner = g_checks_owner);
+            EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = corpus->paths[index],
+                       .size_pointer = &size, .owner = g_checks_owner);
         g_platform_guard->buf_release((void *)(embed_word)bytes, (g_checks_owner));
     }
     s_readers.running -= 1u;
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_readers.wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_readers.wake);
 }
 
 BenchMeasure bench_files_read_by(const BenchCorpus *corpus, unsigned int threads, int plain)
 {
     BenchMeasure measure = {0ULL, ~0ULL};
-    static CliThread s_thread[16];
+    static Thread s_thread[16];
     threads = (threads > 16u) ? 16u : threads;
     s_readers.corpus = corpus;
     s_readers.plain = plain;
@@ -74,27 +74,27 @@ BenchMeasure bench_files_read_by(const BenchCorpus *corpus, unsigned int threads
     {
         s_readers.next = 0u;
         s_readers.running = threads;
-        const unsigned long long began = cli_clock_microseconds();
+        const unsigned long long began = clock_microseconds();
         for (unsigned int at = 0u; at < threads; at += 1u)
         {
-            s_thread[at] = (CliThread){readers_run, NULL, PLATFORM_PRIORITY_WORK};
-            if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread[at]))
+            s_thread[at] = (Thread){readers_run, NULL, PLATFORM_PRIORITY_WORK};
+            if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_thread[at]))
             {
                 readers_run(NULL);
             }
         }
         while (s_readers.running > 0u)
         {
-            EMBED_CALL(cli_wake_internal.wake_wait, CliWakeCtx, .wake = &s_readers.wake);
+            EMBED_CALL(wake_internal.wake_wait, WakeCtx, .wake = &s_readers.wake);
         }
-        const unsigned long long consumed = cli_clock_microseconds() - began;
+        const unsigned long long consumed = clock_microseconds() - began;
         measure.bytes = corpus->whole;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
     }
     return measure;
 }
 
-static int picked_include(const CliEachPathCfg *args)
+static int picked_include(const EachPathCfg *args)
 {
     (void)args;
     return 1;
@@ -103,20 +103,20 @@ static int picked_include(const CliEachPathCfg *args)
 BenchMeasure bench_picked(const BenchCorpus *corpus)
 {
     BenchMeasure measure = {0ULL, ~0ULL};
-    char under[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = corpus->root, .relative = "ui/cli/src", .joined = under);
+    char under[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = corpus->root, .relative = "ui/cli/src", .joined = under);
     for (unsigned int round = 0u; round < corpus->repeat; round += 1u)
     {
         // the view is read once, as the window caches it between searches; the first repeat pays for it
         if (round == 0u)
         {
-            cli_tree_forgotten();
+            tree_forgotten();
         }
-        CliPicked picked = {NULL, 0u, 0ULL};
-        const unsigned long long began = cli_clock_microseconds();
+        Picked picked = {NULL, 0u, 0ULL};
+        const unsigned long long began = clock_microseconds();
         (void)EMBED_CALL(cli_files_picked_internal.pick, CliFilesPickedCtx, .picked = &picked, .root = under,
                          .filter = picked_include, .context = NULL);
-        const unsigned long long consumed = cli_clock_microseconds() - began;
+        const unsigned long long consumed = clock_microseconds() - began;
         EMBED_CALL(cli_files_picked_internal.picked_let, CliFilesPickedCtx, .picked = &picked);
         measure.bytes = corpus->whole;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
@@ -127,25 +127,25 @@ BenchMeasure bench_picked(const BenchCorpus *corpus)
 BenchMeasure bench_search(const BenchCorpus *corpus, const char *needle)
 {
     BenchMeasure measure = {0ULL, ~0ULL};
-    char under[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = corpus->root, .relative = "ui/cli/src", .joined = under);
+    char under[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = corpus->root, .relative = "ui/cli/src", .joined = under);
     const unsigned long long out_capacity = 1ULL << 20u;
     char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_checks_owner);
     VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
     for (unsigned int round = 0u; round < corpus->repeat; round += 1u)
     {
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const CliPatterns none = {0};
         out.at = 0ULL;
         if (round == 0u)
         {
-            cli_tree_forgotten();
+            tree_forgotten();
         }
-        const unsigned long long began = cli_clock_microseconds();
-        (void)EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = under, .query = needle,
+        const unsigned long long began = clock_microseconds();
+        (void)EMBED_CALL(cli_files_root_out_err_msg.search, FilesRootOutErrMsgCfg, .root = under, .query = needle,
                          .how = (CliSearching){0, 0, 0, 0}, .set = &none, .out = &out, .err_msg = &err_msg);
-        const unsigned long long consumed = cli_clock_microseconds() - began;
+        const unsigned long long consumed = clock_microseconds() - began;
         measure.bytes = corpus->whole;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
     }

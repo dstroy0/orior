@@ -91,7 +91,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
 static void *temporary_counted(size_t size, const CellOwner *owner)
 {
-    if ((owner == g_cli_plugins_owner) && (s_grants != ~0u))
+    if ((owner == g_plugins_owner) && (s_grants != ~0u))
     {
         if (s_grants == 0u)
         {
@@ -168,7 +168,7 @@ void setUp(void)
     memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = sizeof(s_work)});
     s_work.tool.name = "lean";
     s_work.tool.patience = 120ULL;
-    s_work.tool.trusted = CLI_JSON_NONE;
+    s_work.tool.trusted = JSON_NONE;
     s_work.lines = 100ULL;
     for (unsigned int at = 0u; at < 16u; at += 1u)
     {
@@ -196,7 +196,7 @@ void test_a_check_that_found_nothing_passes(void)
     reported(NULL);
     CLI_TEST_ASSERT_CONTAINS("{\"tool\":\"lean\",\"file\":\"Main.lean\",\"project\":null,\"passes\":true",
                              s_report_text);
-    CLI_TEST_ASSERT_CONTAINS(cli_message("validate-report.checks"), s_report_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("validate-report.checks"), s_report_text);
     CLI_TEST_ASSERT_CONTAINS("\"checks\":[{\"n\":1}],\"findings\":[]}", s_report_text);
 }
 
@@ -302,12 +302,12 @@ void test_an_audit_takes_out_the_mathematics_that_a_better_message_repeats_and_n
     static const char s_trusted[] = "[\"propext\", \"Quot.sound\"]";
     char why[128];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_work.json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_work.json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     s_work.tool.trusted =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &s_work.json,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_work.json,
                    .text = s_trusted, .size = CLI_UNITY_LENGTH(s_trusted), .nodes_more = 0u, .text_more = 0ULL,
-                   .err_msg = &err_msg, .owner = g_cli_plugins_owner);
+                   .err_msg = &err_msg, .owner = g_plugins_owner);
     s_work.tool.audited = 1;
     s_math_lines[0] = 4u;
     s_math_lines[1] = 8u;
@@ -318,7 +318,7 @@ void test_an_audit_takes_out_the_mathematics_that_a_better_message_repeats_and_n
     finding_put(&s_work, "note", 1u, 0u, 3u, "a note");
     finding_put(&s_work, "math", 4u, 2u, 1u, "another column");
     reported(NULL);
-    g_platform_guard->buf_release(s_work.json.node, g_cli_plugins_owner);
+    g_platform_guard->buf_release(s_work.json.node, g_plugins_owner);
     TEST_ASSERT_EQUAL_UINT(3u, s_work.finding_count);
     CLI_TEST_ASSERT_CONTAINS("pi_irrational", s_report_text);
     CLI_TEST_ASSERT_CONTAINS("propext, Quot.sound", s_report_text);
@@ -368,7 +368,7 @@ void test_a_finding_past_the_max_or_past_its_text_is_left_out(void)
 
 void test_a_report_whose_cells_the_pool_refuses_writes_nothing_or_its_findings_unsorted(void)
 {
-    cli_unity_pool_filled(g_cli_plugins_owner);
+    cli_unity_pool_filled(g_plugins_owner);
     reported(NULL);
     cli_unity_pool_emptied();
     TEST_ASSERT_EQUAL_STRING("", s_report_text);

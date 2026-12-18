@@ -17,7 +17,7 @@ typedef struct
 // The names a folder lists, its folders where `folders` is 1, else its files ending `.tsv`, in a cell of `capacity`
 typedef struct
 {
-    char (*name)[CLI_NAME_MAX_LEN];
+    char (*name)[NAME_MAX_LEN];
     unsigned int count;
     unsigned int capacity;
     int folders;
@@ -50,8 +50,8 @@ EMBED_INLINE CliDefsFile cli_map(const DefsCtx *args)
 {
     const char *path = args->path;
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                  .size_pointer = &size, .owner = g_cli_defs_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                  .size_pointer = &size, .owner = g_defs_owner);
     // the call reads a file's bytes as its text
     return (CliDefsFile){(const char *)bytes, size};
 }
@@ -61,7 +61,7 @@ EMBED_INLINE void cli_unmapped(const DefsCtx *args)
     if (args->file.text != NULL)
     {
         // the text is the bytes of the file's mapping
-        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file.text), g_cli_defs_owner);
+        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file.text), g_defs_owner);
     }
 }
 
@@ -71,7 +71,7 @@ EMBED_INLINE const char *cli_line(const DefsCtx *args)
     const char *at = args->at;
     const char **stop = args->stop;
     const char *next = at;
-    next += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = next, .at = 0ULL,
+    next += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = next, .at = 0ULL,
                        .size = (unsigned long long)(args->end - next), .set = "\n");
     *stop = ((next > at) && (next[-1] == '\r')) ? (next - 1) : next;
     return (next < args->end) ? (next + 1) : next;
@@ -87,7 +87,7 @@ EMBED_INLINE int cli_skip(const DefsCtx *args)
     }
     // the line lies at or before its end
     const size_t length = (size_t)(args->to - from);
-    return cellul.span(&(CatenaFinitaCfg){.src = from, .cap = length, .other = CLI_TEXT_WHITE}) == length;
+    return cellul.span(&(CatenaFinitaCfg){.src = from, .cap = length, .other = TEXT_WHITE}) == length;
 }
 
 // a line's cells between tabs, from `from` before `to`, into `line`

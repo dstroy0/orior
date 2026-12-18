@@ -10,23 +10,23 @@
 #if !defined(_WIN32)
 #include "posix_kernel.h"
 
-unsigned int cli_system_error(void)
+unsigned int system_error(void)
 {
     // the number of the error is not negative after a call that failed
     return (unsigned int)kernel_error_last();
 }
 
-unsigned long long cli_path_top(const CliPathCtx *args)
+unsigned long long path_top(const CommandLinePathCtx *args)
 {
     return (args->path[0] == '/') ? 1ULL : 0ULL;
 }
 
-int cli_path_absolute(const CliPathCtx *args)
+int path_absolute(const CommandLinePathCtx *args)
 {
     return args->path[0] == '/';
 }
 
-void cli_path_onto(const CliPathJoinCtx *args)
+void path_onto(const PathJoinCtx *args)
 {
     if (args->path[0] != '/')
     {
@@ -83,7 +83,7 @@ static const PosixErrorName s_error_names[] = {
     {KERNEL_ECONNREFUSED, "ECONNREFUSED"},
 };
 
-void cli_system_reason(const CliErrorCtx *args)
+void command_line_system_reason(const ErrorCtx *args)
 {
     mmgr_line_put(args->err_msg, ": ");
     for (unsigned int at = 0u; at < (sizeof(s_error_names) / sizeof(s_error_names[0])); at += 1u)
@@ -96,19 +96,19 @@ void cli_system_reason(const CliErrorCtx *args)
         }
     }
     const unsigned long long code = args->error;
-    cli_message_put(&(CliMessageCfg){.id = "system.error-code",
+    command_line_message_put(&(MessageCfg){.id = "system.error-code",
                                      .out = args->err_msg,
                                      .number_names = (const char *const[]){"code"},
                                      .numbers = &code,
                                      .number_count = 1u});
 }
 
-int cli_file_read_at(const CliPathFromCtx *args)
+int files_read_at(const PathFromCtx *args)
 {
     return platform_file_read_at(args->path, args->from, args->bytes_bytes, args->count_u64, args->got);
 }
 
-int cli_file_stamp(const CliPathSizeCtx *args)
+int platform_file_stamp(const PathSizeCtx *args)
 {
     unsigned long long *size = args->size_pointer;
     unsigned long long *changed = args->changed;
@@ -123,10 +123,10 @@ int cli_file_stamp(const CliPathSizeCtx *args)
     return 1;
 }
 
-int cli_resource_add(const CliPathErrMsgCtx *args)
+int platform_resource_add(const PathErrMsgCtx *args)
 {
     const char *const named_path = args->path;
-    cli_message_put(&(CliMessageCfg){.id = "files.resource-windows-only",
+    command_line_message_put(&(MessageCfg){.id = "files.resource-windows-only",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"path"},
                                      .values = &named_path,
@@ -135,24 +135,24 @@ int cli_resource_add(const CliPathErrMsgCtx *args)
 }
 
 // the bytes of randomness a temporary file's name carries
-#define CLI_TEMPORARY_NAME_BYTES 8u
+#define TEMPORARY_NAME_BYTES 8u
 
 // the file loses its name at the moment that the call makes it. Thus the system deletes it after the close of the last
 // descriptor, however the process ends
-int cli_temporary_file_init(const CliFileTemporaryFileCtx *args)
+int command_line_temporary_file_init(const FileTemporaryFileCtx *args)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = path);
-    unsigned char random[CLI_TEMPORARY_NAME_BYTES];
-    if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = path);
+    unsigned char random[TEMPORARY_NAME_BYTES];
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
     {
         return 0;
     }
-    VerbaLinea named = {path, sizeof(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES})};
+    VerbaLinea named = {path, sizeof(path), cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES})};
     mmgr_line_put(&named, "/orior-");
-    mmgr_line_decimal(&named, cli_process_own(), 1u);
+    mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '-');
-    for (unsigned int at = 0u; at < CLI_TEMPORARY_NAME_BYTES; at += 1u)
+    for (unsigned int at = 0u; at < TEMPORARY_NAME_BYTES; at += 1u)
     {
         mmgr_line_hex(&named, random[at], 2u);
     }
@@ -171,7 +171,7 @@ int cli_temporary_file_init(const CliFileTemporaryFileCtx *args)
     return 1;
 }
 
-int cli_temporary_file_write(const CliBytesCtx *args)
+int command_line_temporary_file_write(const BytesCtx *args)
 {
     const unsigned char *const from = (const unsigned char *)args->bytes;
     unsigned long long done = 0ULL;
@@ -189,7 +189,7 @@ int cli_temporary_file_write(const CliBytesCtx *args)
     return 1;
 }
 
-int cli_temporary_file_read(const CliSizeCtx *args)
+int command_line_temporary_file_read(const SizeCtx *args)
 {
     unsigned char *const into = (unsigned char *)args->bytes_out;
     unsigned long long done = 0ULL;
@@ -207,7 +207,7 @@ int cli_temporary_file_read(const CliSizeCtx *args)
     return 1;
 }
 
-void cli_temporary_file_let_go(const CliFileTemporaryFileCtx *args)
+void command_line_temporary_file_let_go(const FileTemporaryFileCtx *args)
 {
     if (args->file_temporary_file_pointer->handle != 0ULL)
     {

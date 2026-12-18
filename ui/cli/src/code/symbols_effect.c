@@ -93,7 +93,7 @@ unsigned int cli_effect_append(const CliSymbolsTextLengthCtx *args)
     mmgr_line_put_n(&args->effect->text, args->text, args->length);
     mmgr_line_ch(&args->effect->text, '\0');
     args->effect->refused |= !mmgr_line_ok(&args->effect->text);
-    return mmgr_line_ok(&args->effect->text) ? at : CLI_JSON_NONE;
+    return mmgr_line_ok(&args->effect->text) ? at : JSON_NONE;
 }
 
 typedef struct
@@ -129,17 +129,17 @@ typedef struct
     unsigned int *declared_at;
 } SymbolsEffectCtx;
 // what a slice's walk met, put in the walk's cell after what it met before. Returns its place among them. Else
-// CLI_JSON_NONE where the walk is no slice's, or where the cells cannot meet it and refuse the walk
+// JSON_NONE where the walk is no slice's, or where the cells cannot meet it and refuse the walk
 EMBED_INLINE unsigned int cli_effect_visit(const SymbolsEffectCtx *args)
 {
     if (!args->effect->slicing)
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
     if (args->effect->seens >= args->effect->seen_capacity)
     {
         args->effect->refused = 1;
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
     args->effect->seen[args->effect->seens] = *args->seen;
     args->effect->seens += 1u;
@@ -153,14 +153,14 @@ unsigned int cli_effect_macro(const CliSymbolsNameCtx *args)
         const char *const named =
             EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx, .effect_read = args->effect_read,
                        .at_value = args->effect_read->macro[at - 1u].name);
-        if ((cellul.len(&(CatenaFinitaCfg){.src = named, .cap = CLI_POOL_BYTES}) == args->length) &&
-            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = named, .other_pointer = args->name,
+        if ((cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}) == args->length) &&
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = named, .other_pointer = args->name,
                        .size = args->length))
         {
-            return args->effect_read->macro[at - 1u].undefined ? CLI_JSON_NONE : (at - 1u);
+            return args->effect_read->macro[at - 1u].undefined ? JSON_NONE : (at - 1u);
         }
     }
-    return CLI_JSON_NONE;
+    return JSON_NONE;
 }
 
 // the leaf `leaf` of `read`, put in the walk's cell of value leaves after those before it, with its text among the
@@ -176,8 +176,8 @@ EMBED_INLINE int cli_effect_value_leaf_append(const SymbolsEffectCtx *args)
     const unsigned int put = (effect->value_leaves < effect->value_leaf_capacity)
                                  ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx,
                                               .effect = effect, .text = text, .length = length)
-                                 : CLI_JSON_NONE;
-    if (put == CLI_JSON_NONE)
+                                 : JSON_NONE;
+    if (put == JSON_NONE)
     {
         effect->refused = 1;
         return 0;
@@ -199,13 +199,13 @@ static void cli_effect_intersect(const SymbolsEffectCtx *args)
         (effect->macros < effect->macro_capacity)
             ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
                          .text = args->met->name, .length = args->met->name_length)
-            : CLI_JSON_NONE;
+            : JSON_NONE;
     const unsigned int valued =
-        (named != CLI_JSON_NONE)
+        (named != JSON_NONE)
             ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
                          .text = args->met->value, .length = args->met->value_length)
-            : CLI_JSON_NONE;
-    if (valued == CLI_JSON_NONE)
+            : JSON_NONE;
+    if (valued == JSON_NONE)
     {
         effect->refused = 1;
         return;
@@ -248,16 +248,16 @@ static void cli_effect_intersect(const SymbolsEffectCtx *args)
     effect->macros += 1u;
 }
 
-// the path `path` made whole into `out`, sized for CLI_PATH_MAX_LEN. Each `.` goes, and each `..` takes the folder
+// the path `path` made whole into `out`, sized for PATH_MAX_LEN. Each `.` goes, and each `..` takes the folder
 // before it away. Returns 0 where a `..` leaves the tree's top
 EMBED_INLINE int cli_effect_path_init(const SymbolsEffectCtx *args)
 {
-    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
     unsigned long long at = 0ULL;
     unsigned long long length = 0ULL;
     while (at < whole)
     {
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = args->path, .at = at, .size = whole, .set = "/");
         const unsigned long long size = end - at;
         if ((size == 2ULL) && (memor.cmp(&(MemoriaCfg){.src = args->path + at, .other = "..", .bytes = 2u}) == 0))
@@ -266,12 +266,12 @@ EMBED_INLINE int cli_effect_path_init(const SymbolsEffectCtx *args)
             {
                 return 0;
             }
-            length = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->out,
+            length = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->out,
                                 .at = length, .set = "/");
             length -= (length > 0ULL) ? 1ULL : 0ULL;
         }
         else if ((size != 0ULL) && !((size == 1ULL) && (args->path[at] == '.')) &&
-                 ((length + size + 2ULL) < CLI_PATH_MAX_LEN))
+                 ((length + size + 2ULL) < PATH_MAX_LEN))
         {
             if (length > 0ULL)
             {
@@ -292,7 +292,7 @@ EMBED_INLINE int cli_effect_path_init(const SymbolsEffectCtx *args)
 // file of the tree. The call runs as a job of the tree
 EMBED_INLINE int cli_effect_tree_file_run(const SymbolsEffectCtx *args)
 {
-    char joined[CLI_PATH_MAX_LEN];
+    char joined[PATH_MAX_LEN];
     VerbaLinea line = {joined, sizeof(joined), 0ULL, NULL, NULL, 0ULL};
     mmgr_line_put_n(&line, args->folder, args->folder_length);
     mmgr_line_put(&line, ((args->folder_length != 0ULL) && (args->folder[args->folder_length - 1u] != '/')) ? "/" : "");
@@ -325,7 +325,7 @@ EMBED_INLINE int cli_effect_tree_file(const SymbolsEffectCtx *args)
 }
 
 // the file of the tree that an include of `named`, `length` bytes, in the branch at `path` reaches, into `out`, sized
-// for CLI_PATH_MAX_LEN. Each is a file that the tree holds, its own or a mount's. The code looks beside the branch
+// for PATH_MAX_LEN. Each is a file that the tree holds, its own or a mount's. The code looks beside the branch
 // where the include names it in quotes, then from the tree's top. Else it takes the first of the tree's files whose
 // path ends with it. Returns 1, or 0 where none does
 EMBED_INLINE int cli_effect_include_run(const SymbolsEffectCtx *args)
@@ -333,8 +333,8 @@ EMBED_INLINE int cli_effect_include_run(const SymbolsEffectCtx *args)
     const char *path = args->path;
     unsigned long long length = args->length;
     const char *const slash =
-        EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}), .byte = '/');
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = path,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}), .byte = '/');
     // the branch's folder runs to its last slash, at or past its start
     int found =
         !args->angled && EMBED_CALL(cli_effect_tree_file, SymbolsEffectCtx, .folder = path,
@@ -348,17 +348,17 @@ EMBED_INLINE int cli_effect_include_run(const SymbolsEffectCtx *args)
         CliTreeBranch read;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &read);
         const CliTreeBranch *const branch = &read;
-        char stored_path[CLI_PATH_MAX_LEN] = {'\0'};
+        char stored_path[PATH_MAX_LEN] = {'\0'};
         if (branch->used)
         {
             EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = branch,
                        .path_out = stored_path);
         }
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = stored_path, .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = stored_path, .cap = POOL_BYTES});
         const int ends = (size > length) && (stored_path[size - length - 1u] == '/') &&
-                         EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = stored_path + size - length,
+                         EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = stored_path + size - length,
                                     .other_pointer = args->named, .size = length);
-        if (ends && (size < CLI_PATH_MAX_LEN))
+        if (ends && (size < PATH_MAX_LEN))
         {
             memor.cpy(&(MemoriaCfg){.dst = args->out, .src = stored_path, .bytes = (embed_word)size + 1u});
             found = 1;
@@ -424,7 +424,7 @@ typedef struct
 // get a mark
 typedef struct
 {
-    CliDeclared each;
+    Declared each;
     void *context;
     const unsigned int *origin;
     unsigned int origins;
@@ -439,7 +439,7 @@ typedef struct
     CliEffectSifted *sifted;
     const unsigned char *marked;
     CliLeafRead *read;
-    CliDeclared each;
+    Declared each;
     void *context;
     unsigned long long at;
     unsigned int line;
@@ -490,7 +490,7 @@ EMBED_INLINE int effect_sift_named(const EffectSiftCtx *args)
 // one place where the sift found its needle. The grammar's directive mark marks its line, and each line that it carries
 // on to, where a line ends with the grammar's mark for that. The lex of the lines decides by their roles which are
 // directives. A name marks its line
-static void effect_sift_hit(const CliEachAtCfg *args)
+static void effect_sift_hit(const EachAtCfg *args)
 {
     CliEffectSiftHit *const hit = (CliEffectSiftHit *)args->context;
     CliEffectSifted *const sifted = hit->sifted;
@@ -527,7 +527,7 @@ static void effect_sift_hit(const CliEachAtCfg *args)
 
 // one declaration that a sifted read's lexed lines name, passed on at the branch's line it is on. That line gets a mark
 // where it declares a name that the walk sifts for
-static void effect_sift_declaring(const CliDeclaredCfg *args)
+static void effect_sift_declaring(const DeclaredCfg *args)
 {
     const CliEffectSiftDeclaring *const declaring = (const CliEffectSiftDeclaring *)args->context;
     const unsigned int line = (args->line < declaring->origins) ? declaring->origin[args->line] : args->line;
@@ -539,7 +539,7 @@ static void effect_sift_declaring(const CliDeclaredCfg *args)
     }
     if (declaring->each != NULL)
     {
-        EMBED_CALL(declaring->each, CliDeclaredCfg, .context = declaring->context, .name = args->name,
+        EMBED_CALL(declaring->each, DeclaredCfg, .context = declaring->context, .name = args->name,
                    .length = args->length, .type = args->type, .line = line);
     }
 }
@@ -567,11 +567,11 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
     {
         return 1;
     }
-    char *const joined = g_platform_guard->temporary_buf_alloc(bytes, g_cli_code_owner);
+    char *const joined = g_platform_guard->temporary_buf_alloc(bytes, g_code_owner);
     unsigned int *const origin =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(unsigned int), g_cli_code_owner);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(unsigned int), g_code_owner);
     unsigned long long *const joined_at =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(unsigned long long), g_cli_code_owner);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(unsigned long long), g_code_owner);
     int leaved = (joined != NULL) && (origin != NULL) && (joined_at != NULL);
     unsigned long long used = 0ULL;
     unsigned int placed = 0u;
@@ -611,9 +611,9 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
     args->read->size = sifted->size;
     args->read->lines = sifted->lines;
     args->read->first = NULL;
-    g_platform_guard->buf_release(joined_at, g_cli_code_owner);
-    g_platform_guard->buf_release(origin, g_cli_code_owner);
-    g_platform_guard->buf_release(joined, g_cli_code_owner);
+    g_platform_guard->buf_release(joined_at, g_code_owner);
+    g_platform_guard->buf_release(origin, g_code_owner);
+    g_platform_guard->buf_release(joined, g_code_owner);
     return leaved;
 }
 
@@ -623,7 +623,7 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
 EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
 {
     CliEffectSifted *const sifted = args->sifted;
-    unsigned char *const window = g_platform_guard->temporary_buf_alloc(sifted->lines, g_cli_code_owner);
+    unsigned char *const window = g_platform_guard->temporary_buf_alloc(sifted->lines, g_code_owner);
     if (window == NULL)
     {
         return args->line;
@@ -668,14 +668,14 @@ EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
                 ended = 1;
             }
         }
-        g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(read.leaf, g_leaves_owner);
         if (ended || (last == sifted->lines))
         {
             end = ended ? end : (last - 1u);
             break;
         }
     }
-    g_platform_guard->buf_release(window, g_cli_code_owner);
+    g_platform_guard->buf_release(window, g_code_owner);
     return end;
 }
 
@@ -702,10 +702,10 @@ EMBED_INLINE int effect_sift_index(const EffectSiftCtx *args)
     }
     *sifted = (CliEffectSifted){text, size, NULL, lines, NULL, NULL, NULL};
     sifted->start = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)lines + 1ULL) * sizeof(unsigned long long), g_cli_code_owner);
-    sifted->taken = g_platform_guard->temporary_buf_alloc(lines, g_cli_code_owner);
-    sifted->declares = g_platform_guard->temporary_buf_alloc(lines, g_cli_code_owner);
-    sifted->named = g_platform_guard->temporary_buf_alloc(lines, g_cli_code_owner);
+        ((unsigned long long)lines + 1ULL) * sizeof(unsigned long long), g_code_owner);
+    sifted->taken = g_platform_guard->temporary_buf_alloc(lines, g_code_owner);
+    sifted->declares = g_platform_guard->temporary_buf_alloc(lines, g_code_owner);
+    sifted->named = g_platform_guard->temporary_buf_alloc(lines, g_code_owner);
     if ((sifted->start == NULL) || (sifted->taken == NULL) || (sifted->declares == NULL) || (sifted->named == NULL))
     {
         return 0;
@@ -731,10 +731,10 @@ EMBED_INLINE int effect_sift_index(const EffectSiftCtx *args)
 // the cells of the index `sifted` given back
 EMBED_INLINE void effect_sift_index_free(const EffectSiftCtx *args)
 {
-    g_platform_guard->buf_release(args->sifted->named, g_cli_code_owner);
-    g_platform_guard->buf_release(args->sifted->declares, g_cli_code_owner);
-    g_platform_guard->buf_release(args->sifted->taken, g_cli_code_owner);
-    g_platform_guard->buf_release(args->sifted->start, g_cli_code_owner);
+    g_platform_guard->buf_release(args->sifted->named, g_code_owner);
+    g_platform_guard->buf_release(args->sifted->declares, g_code_owner);
+    g_platform_guard->buf_release(args->sifted->taken, g_code_owner);
+    g_platform_guard->buf_release(args->sifted->start, g_code_owner);
 }
 
 // the branch at `path`, `size` bytes of `text`, read as a sifted walk reads it into `read`. The sift finds each mark of
@@ -757,15 +757,15 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
     unsigned char *const declares = sifted.declares;
     // the directives by the marks of the branch's grammar, then the view's lines where the walk starts here, then each
     // name that it sifts for. The sift finds no directive where the grammar names no mark
-    CliLanguageGrammar grammar = {0};
+    LanguageGrammar grammar = {0};
     (void)cli_symbols_grammar_read(&(CliSymbolsGrammarReadCtx){.path = args->path, .grammar_out = &grammar});
     const char *const mark = grammar.directive_mark;
     const char *const continued = grammar.directive_continued;
-    const unsigned long long mark_length = cellul.len(&(CatenaFinitaCfg){.src = mark, .cap = CLI_LANGUAGE_MARK_MAX});
+    const unsigned long long mark_length = cellul.len(&(CatenaFinitaCfg){.src = mark, .cap = LANGUAGE_MARK_MAX});
     CliEffectSiftHit hit = {&sifted,   mark_length,
                             1,         0u,
                             0u,        0u,
-                            continued, cellul.len(&(CatenaFinitaCfg){.src = continued, .cap = CLI_LANGUAGE_MARK_MAX})};
+                            continued, cellul.len(&(CatenaFinitaCfg){.src = continued, .cap = LANGUAGE_MARK_MAX})};
     if (leaved && (mark_length != 0ULL))
     {
         (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = (const unsigned char *)text,
@@ -795,7 +795,7 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
                              .marked = sifted.named, .read = &found, .each = NULL, .context = NULL);
     if (leaved)
     {
-        g_platform_guard->buf_release(found.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(found.leaf, g_leaves_owner);
     }
     unsigned int reached = 0u;
     for (unsigned int line = 0u; leaved && (line < lines); line += 1u)
@@ -866,7 +866,7 @@ EMBED_INLINE void effect_sift_view_names(const EffectSiftCtx *args)
         effect->sift_length[effect->sift_names] = length;
         effect->sift_names += 1u;
     }
-    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_leaves_owner);
     EMBED_CALL(effect_sift_index_free, EffectSiftCtx, .sifted = &sifted);
 }
 
@@ -881,7 +881,7 @@ EMBED_INLINE int cli_effect_on_walk(const SymbolsEffectCtx *args)
         if (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx,
                                                            .effect_read = effect, .at_value = effect->walked[at]),
                                          .other = args->path,
-                                         .cap = CLI_POOL_BYTES}))
+                                         .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -890,9 +890,9 @@ EMBED_INLINE int cli_effect_on_walk(const SymbolsEffectCtx *args)
         (effect->walks < effect->walk_capacity)
             ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
                          .text = args->path,
-                         .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}))
-            : CLI_JSON_NONE;
-    if (put == CLI_JSON_NONE)
+                         .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}))
+            : JSON_NONE;
+    if (put == JSON_NONE)
     {
         effect->refused = 1;
         return 1;
@@ -911,7 +911,7 @@ EMBED_INLINE void cli_effect_find_run(const SymbolsEffectCtx *args)
     branch->needles = 0u;
     branch->declared = args->effect->slicing
                            ? g_platform_guard->temporary_buf_alloc(CLI_EFFECT_DECLARED_MAX * sizeof(CliEffectDeclared),
-                                                                   g_cli_code_owner)
+                                                                   g_code_owner)
                            : NULL;
     branch->declareds = 0u;
     branch->declared_capacity = (branch->declared != NULL) ? CLI_EFFECT_DECLARED_MAX : 0u;
@@ -938,14 +938,14 @@ EMBED_INLINE void cli_effect_find_run(const SymbolsEffectCtx *args)
         const CliDeclaration *const symbol = &EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_declarations,
                                                          CliSymbolsTreeBranchScratchCfg, .scratch_read = scratch)[each];
         if ((symbol->length == args->effect->length) && (branch->needles < CLI_EFFECT_NEEDLE) &&
-            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = scratch + symbol->name,
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = scratch + symbol->name,
                        .other_pointer = args->effect->name, .size = args->effect->length))
         {
             branch->needle[branch->needles] = symbol->line;
             branch->needles += 1u;
         }
     }
-    g_platform_guard->buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_code_owner);
 }
 
 // One call of cli_effect_find as a job of the tree: its arguments, and its result as the job ends
@@ -971,14 +971,14 @@ EMBED_INLINE void cli_effect_find(const SymbolsEffectCtx *args)
 // a declaration that the leaves of a branch name, when a slice's walk or a walk that notes reads the leaves. A branch's
 // own text, the editor's or one that the tree did not read yet, declares what its leaves name. For a walk that notes,
 // its line goes among those of the name sought. For a slice's walk, it goes after those before it
-static void cli_effect_declaring(const CliDeclaredCfg *args)
+static void cli_effect_declaring(const DeclaredCfg *args)
 {
     unsigned long long length = args->length;
     CliEffectDeclaring *const declaring = (CliEffectDeclaring *)args->context;
     CliEffect *const effect = declaring->effect;
     CliEffectBranch *const branch = declaring->branch;
     if ((effect->length != 0ULL) && (length == effect->length) && (branch->needles < CLI_EFFECT_NEEDLE) &&
-        EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->name, .other_pointer = effect->name,
+        EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name, .other_pointer = effect->name,
                    .size = length))
     {
         branch->needle[branch->needles] = args->line;
@@ -997,8 +997,8 @@ static void cli_effect_declaring(const CliDeclaredCfg *args)
                                           .effect = effect, .text = args->name, .length = length);
     const unsigned int typed = EMBED_CALL(
         cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect, .text = args->type,
-        .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_POOL_BYTES}));
-    if ((named != CLI_JSON_NONE) && (typed != CLI_JSON_NONE))
+        .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}));
+    if ((named != JSON_NONE) && (typed != JSON_NONE))
     {
         // a name a grammar's token covers is below 2^32 bytes
         branch->declared[branch->declareds] = (CliEffectDeclared){args->line, named, (unsigned int)length, typed};
@@ -1048,7 +1048,7 @@ EMBED_INLINE long long cli_effect_judged(const SymbolsEffectCtx *args)
     CliEffect *effect = args->effect;
     const CliLeafRead *read = args->read;
     CliEffectToken *const token = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)((args->to - args->from) + 1u) * sizeof(CliEffectToken), g_cli_code_owner);
+        (unsigned long long)((args->to - args->from) + 1u) * sizeof(CliEffectToken), g_code_owner);
     if (token == NULL)
     {
         effect->refused = 1;
@@ -1069,7 +1069,7 @@ EMBED_INLINE long long cli_effect_judged(const SymbolsEffectCtx *args)
     }
     const long long value = EMBED_CALL(cli_symbols_effect_internal.effect_value, CliSymbolsEffectCtx, .effect = effect,
                                        .token = token, .count = count, .through = 0u);
-    g_platform_guard->buf_release(token, g_cli_code_owner);
+    g_platform_guard->buf_release(token, g_code_owner);
     return value;
 }
 
@@ -1087,7 +1087,7 @@ EMBED_INLINE void cli_effect_define(const SymbolsEffectCtx *args)
     unsigned int path = args->path_u32;
     unsigned int end = args->end;
     const CliEffectSeen seen = {
-        CLI_SEEN_MACRO, args->read_at, read->leaf[args->role].line, args->from, end, CLI_JSON_NONE, 0u, CLI_JSON_NONE};
+        CLI_SEEN_MACRO, args->read_at, read->leaf[args->role].line, args->from, end, JSON_NONE, 0u, JSON_NONE};
     CliEffectMet met = {.seen = EMBED_CALL(cli_effect_visit, SymbolsEffectCtx, .effect = args->effect, .seen = &seen),
                         .read = read,
                         .path = path,
@@ -1144,7 +1144,7 @@ EMBED_INLINE void cli_effect_condition_open(const SymbolsEffectCtx *args)
     const int active = (branch->open == 0u) || branch->condition[branch->open - 1u].active;
     const int defined = (args->length != 0ULL) &&
                         (EMBED_CALL(cli_symbols_name_internal.effect_macro, CliSymbolsNameCtx, .effect_read = effect,
-                                    .name = args->named, .length = args->length) != CLI_JSON_NONE);
+                                    .name = args->named, .length = args->length) != JSON_NONE);
     int holds;
     if ((is & CLI_LEAF_IF) != 0u)
     {
@@ -1218,7 +1218,7 @@ EMBED_INLINE void cli_effect_directive_include(const SymbolsEffectCtx *args)
     const char *const file = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
                                         .read_read = read, .leaf = included, .length_pointer = &size);
     const int angled = (read->leaf[included].is & CLI_LEAF_ADJACENT) == 0u;
-    char reached[CLI_PATH_MAX_LEN];
+    char reached[PATH_MAX_LEN];
     // a sifted walk reads no header: each include goes to the server as its line, and the server reads the file
     if (!effect->sifting && EMBED_CALL(cli_effect_include, SymbolsEffectCtx, .effect_read = effect,
                                        .path = EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx,
@@ -1230,8 +1230,8 @@ EMBED_INLINE void cli_effect_directive_include(const SymbolsEffectCtx *args)
         return;
     }
     const CliEffectSeen seen = {
-        CLI_SEEN_INCLUDE, args->branch->read_at, read->leaf[args->role].line, args->from, args->end, CLI_JSON_NONE, 0u,
-        CLI_JSON_NONE};
+        CLI_SEEN_INCLUDE, args->branch->read_at, read->leaf[args->role].line, args->from, args->end, JSON_NONE, 0u,
+        JSON_NONE};
     (void)EMBED_CALL(cli_effect_visit, SymbolsEffectCtx, .effect = effect, .seen = &seen);
 }
 
@@ -1277,13 +1277,13 @@ static void cli_effect_directive(const SymbolsEffectCtx *args)
 }
 
 // a branch that a slice's walk read whole, its bytes and its leaves, put in the walk's cell after those read before.
-// Returns its place among them, or CLI_JSON_NONE, with the walk refused, where the cells cannot meet it
+// Returns its place among them, or JSON_NONE, with the walk refused, where the cells cannot meet it
 EMBED_INLINE unsigned int cli_effect_branch_read_append(const SymbolsEffectCtx *args)
 {
     if (args->effect->branches_read >= args->effect->branch_read_capacity)
     {
         args->effect->refused = 1;
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
     args->effect->branch_read[args->effect->branches_read] =
         (CliEffectBranchRead){args->path_u32, args->bytes, args->size, args->from_disk, *args->read};
@@ -1306,7 +1306,7 @@ EMBED_INLINE void cli_effect_noted_line(const SymbolsEffectCtx *args)
                                             .read_read = read, .leaf = leaf, .length_pointer = &length);
         if (((read->leaf[leaf].is & CLI_LEAF_NAME) == 0u) ||
             ((read->leaf[leaf].is & (CLI_LEAF_COMMENT | CLI_LEAF_STRING)) != 0u) || (length != effect->length) ||
-            !EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = text, .other_pointer = effect->name,
+            !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text, .other_pointer = effect->name,
                         .size = length))
         {
             continue;
@@ -1314,7 +1314,7 @@ EMBED_INLINE void cli_effect_noted_line(const SymbolsEffectCtx *args)
         const unsigned int macro = EMBED_CALL(cli_symbols_name_internal.effect_macro, CliSymbolsNameCtx,
                                               .effect_read = effect, .name = effect->name, .length = effect->length);
         const char *defined;
-        if (macro != CLI_JSON_NONE)
+        if (macro != JSON_NONE)
         {
             defined = EMBED_CALL(cli_symbols_internal.effect_text, CliSymbolsCtx, .effect_read = effect,
                                  .at_value = effect->macro[macro].path);
@@ -1328,7 +1328,7 @@ EMBED_INLINE void cli_effect_noted_line(const SymbolsEffectCtx *args)
         {
             defined = NULL;
         }
-        const unsigned int line = (macro != CLI_JSON_NONE) ? effect->macro[macro].line : effect->first_line;
+        const unsigned int line = (macro != JSON_NONE) ? effect->macro[macro].line : effect->first_line;
         EMBED_CALL(effect->noted, CliEffectNotedCfg, .context = effect->noted_context, .read = read, .leaf = leaf,
                    .path = defined, .line = line);
     }
@@ -1356,7 +1356,7 @@ EMBED_INLINE void cli_effect_line_found(const SymbolsEffectCtx *args)
     effect->found_path = args->path_u32;
     effect->found_text = output;
     effect->found_line = line;
-    effect->found = output != CLI_JSON_NONE;
+    effect->found = output != JSON_NONE;
     effect->first_path = effect->first_found ? effect->first_path : args->path_u32;
     effect->first_line = effect->first_found ? effect->first_line : line;
     effect->first_found = 1;
@@ -1465,12 +1465,12 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
         return;
     }
     const unsigned int path_at = effect->walked[effect->walks - 1u];
-    CliEffectBranch *const branch = g_platform_guard->temporary_buf_alloc(sizeof(CliEffectBranch), g_cli_code_owner);
-    char full[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = effect->root, .relative = path, .joined = full);
+    CliEffectBranch *const branch = g_platform_guard->temporary_buf_alloc(sizeof(CliEffectBranch), g_code_owner);
+    char full[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = effect->root, .relative = path, .joined = full);
     // the branch the walk starts from is the editor's text where the caller gives one, else every branch is the disk's
     const int from_disk = (effect->start_text == NULL) ||
-                          !cellul.eq(&(CatenaFinitaCfg){.src = path, .other = effect->start, .cap = CLI_POOL_BYTES});
+                          !cellul.eq(&(CatenaFinitaCfg){.src = path, .other = effect->start, .cap = POOL_BYTES});
     unsigned long long size = from_disk ? 0ULL : effect->start_size;
     const unsigned char *bytes;
     if (branch == NULL)
@@ -1479,8 +1479,8 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
     }
     else if (from_disk)
     {
-        bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = &size,
-                           .owner = g_cli_code_owner);
+        bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full, .size_pointer = &size,
+                           .owner = g_code_owner);
     }
     else
     {
@@ -1489,11 +1489,11 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
     if (bytes == NULL)
     {
         effect->refused |= branch == NULL;
-        g_platform_guard->buf_release(branch, g_cli_code_owner);
+        g_platform_guard->buf_release(branch, g_code_owner);
         return;
     }
     branch->open = 0u;
-    branch->read_at = CLI_JSON_NONE;
+    branch->read_at = JSON_NONE;
     EMBED_CALL(cli_effect_find, SymbolsEffectCtx, .effect = effect, .path = path, .branch = branch);
     const char *const text = (const char *)bytes;
     CliEffectDeclaring declaring = {effect, branch};
@@ -1511,26 +1511,26 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
         (leaved && effect->slicing)
             ? EMBED_CALL(cli_effect_branch_read_append, SymbolsEffectCtx, .effect = effect, .path_u32 = path_at,
                          .bytes = bytes, .size = size, .from_disk = from_disk, .read = &branch->read)
-            : CLI_JSON_NONE;
+            : JSON_NONE;
     if (leaved)
     {
         EMBED_CALL(cli_effect_leaves_walk, SymbolsEffectCtx, .effect = effect, .branch = branch, .path_u32 = path_at,
                    .bytes = bytes, .upto = args->upto, .depth = args->depth);
     }
     // a branch that a slice's walk read whole stays in the walk's cell until the code gives the walk back
-    if (branch->read_at == CLI_JSON_NONE)
+    if (branch->read_at == JSON_NONE)
     {
-        g_platform_guard->buf_release(branch->read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(branch->read.leaf, g_leaves_owner);
         branch->read.leaf = NULL;
         branch->read.count = 0u;
         branch->read.capacity = 0u;
         if (from_disk)
         {
-            g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_code_owner);
+            g_platform_guard->buf_release((void *)(embed_word)bytes, g_code_owner);
         }
     }
-    g_platform_guard->buf_release(branch->declared, g_cli_code_owner);
-    g_platform_guard->buf_release(branch, g_cli_code_owner);
+    g_platform_guard->buf_release(branch->declared, g_code_owner);
+    g_platform_guard->buf_release(branch, g_code_owner);
 }
 
 // the least scale that fit the last walk taken whole, where the next walk starts
@@ -1584,7 +1584,7 @@ static CliEffect *cli_effect_init_run(const CliSymbolsPathNameCtx *args)
     const unsigned int values = CLI_EFFECT_VALUES_MAX >> down;
     const unsigned long long texts = CLI_EFFECT_TEXT_CAPACITY >> down;
     // the effect lives for the one walk that takes it: a cell of the temporary tier
-    CliEffect *const effect = g_platform_guard->temporary_buf_alloc(sizeof(CliEffect), g_cli_code_owner);
+    CliEffect *const effect = g_platform_guard->temporary_buf_alloc(sizeof(CliEffect), g_code_owner);
     // the walk's lists and texts in one cell, each at the scale's size
     const unsigned long long branch_bytes = list * sizeof(CliEffectBranchRead);
     const unsigned long long macro_bytes = list * sizeof(CliEffectMacro);
@@ -1593,16 +1593,16 @@ static CliEffect *cli_effect_init_run(const CliSymbolsPathNameCtx *args)
     const unsigned long long walked_bytes = list * sizeof(unsigned int);
     const unsigned long long list_bytes = branch_bytes + macro_bytes + seen_bytes + leaf_bytes + walked_bytes;
     char *const cell =
-        (effect != NULL) ? g_platform_guard->temporary_buf_alloc(list_bytes + texts, g_cli_code_owner) : NULL;
+        (effect != NULL) ? g_platform_guard->temporary_buf_alloc(list_bytes + texts, g_code_owner) : NULL;
     if (cell == NULL)
     {
-        g_platform_guard->buf_release(effect, g_cli_code_owner);
-        mmgr_line_put(args->err_msg, cli_message("symbols-effect.not-enough-memory-analysis"));
+        g_platform_guard->buf_release(effect, g_code_owner);
+        mmgr_line_put(args->err_msg, command_line_message("symbols-effect.not-enough-memory-analysis"));
         return NULL;
     }
     effect->scale = scale;
     effect->text = (VerbaLinea){cell + list_bytes, texts, 0ULL};
-    memor.cpy(&(MemoriaCfg){.dst = effect->root, .src = g_cli_tree_root, .bytes = CLI_PATH_MAX_LEN});
+    memor.cpy(&(MemoriaCfg){.dst = effect->root, .src = g_cli_tree_root, .bytes = PATH_MAX_LEN});
     effect->start = args->path;
     effect->start_text = NULL;
     effect->start_size = 0ULL;
@@ -1622,9 +1622,9 @@ static CliEffect *cli_effect_init_run(const CliSymbolsPathNameCtx *args)
     effect->walks = 0u;
     effect->walk_capacity = list;
     effect->name = name;
-    effect->length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
+    effect->length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
     effect->found = 0;
-    effect->first_path = CLI_JSON_NONE;
+    effect->first_path = JSON_NONE;
     effect->first_line = 0u;
     effect->first_found = 0;
     effect->slicing = slicing;
@@ -1681,15 +1681,15 @@ void cli_effect_input_back(const CliSymbolsTextLengthCtx *args)
 {
     for (unsigned int at = 0u; at < args->effect->branches_read; at += 1u)
     {
-        g_platform_guard->buf_release((&args->effect->branch_read[at].read)->leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release((&args->effect->branch_read[at].read)->leaf, g_leaves_owner);
         (&args->effect->branch_read[at].read)->leaf = NULL;
         (&args->effect->branch_read[at].read)->count = 0u;
         (&args->effect->branch_read[at].read)->capacity = 0u;
         if (args->effect->branch_read[at].from_disk)
         {
-            g_platform_guard->buf_release((void *)(embed_word)(args->effect->branch_read[at].bytes), g_cli_code_owner);
+            g_platform_guard->buf_release((void *)(embed_word)(args->effect->branch_read[at].bytes), g_code_owner);
         }
     }
-    g_platform_guard->buf_release(args->effect->branch_read, g_cli_code_owner);
-    g_platform_guard->buf_release(args->effect, g_cli_code_owner);
+    g_platform_guard->buf_release(args->effect->branch_read, g_code_owner);
+    g_platform_guard->buf_release(args->effect, g_code_owner);
 }

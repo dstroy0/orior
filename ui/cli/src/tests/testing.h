@@ -14,7 +14,7 @@
 // its file first, `src/files.rs::listing::name` (testing.c, testing_found.c).
 #ifndef TESTING_H
 #define TESTING_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
 
@@ -246,7 +246,7 @@ EMBED_TABLE_STORAGE CliTestingRootNs cli_testing_root EMBED_UNUSED = {
 #define CLI_TESTS_PARALLEL 5u
 // the max bytes of a summary with its end, and of a row's text with its end
 #define CLI_TESTS_SUMMARY 320u
-#define CLI_TESTS_ROW_TEXT CLI_ERR_MSG_MAX_LEN
+#define CLI_TESTS_ROW_TEXT ERR_MSG_MAX_LEN
 
 // A row of the pane: its type, and the file's path in the tree. Also its name and the name's bytes. The name is a
 // file's own, a test's label, a message's first line, or a coverage row's path. Then a file row's folder, the bytes of
@@ -301,7 +301,7 @@ int cli_tests_pane_any_failed(const CliTestsPaneCfg *args);
 // what a run reports, as test_runs.h passes it. A run's start marks as running the tests it got. A result sets its
 // test's outcome, time and message. The coverage lists the files' lines. The end counts the run, and leaves no test
 // running. The run's thread pushes each report on a ring, and wakes the window
-void cli_tests_pane_event(const CliEachJsonSizeCfg *args);
+void cli_tests_pane_event(const EachJsonSizeCfg *args);
 // the reports that came, read into the rows on the window's thread: 1 where any came
 int cli_tests_pane_changed(const CliTestsPaneCfg *args);
 // whether there is a summary, of a run that goes on or that ended
@@ -316,7 +316,7 @@ void cli_tests_pane_parallel_set(const CliTestsPaneCfg *args);
 struct CliTestsPaneCfg
 {
     void (*woken)(void);
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     const char *root;
     unsigned int at;
     CliTestsRow *row;

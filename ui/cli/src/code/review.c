@@ -30,8 +30,8 @@ typedef struct
 } ReviewKept;
 
 // the max bytes of a bar's sentence with its end, and of a head row's text. Also the bytes of a commit's short id
-#define REVIEW_SENTENCE_MAX (CLI_NAME_MAX_LEN + 64u)
-#define REVIEW_HEAD_MAX ((2u * CLI_PATH_MAX_LEN) + (2u * CLI_NAME_MAX_LEN) + 64u)
+#define REVIEW_SENTENCE_MAX (NAME_MAX_LEN + 64u)
+#define REVIEW_HEAD_MAX ((2u * PATH_MAX_LEN) + (2u * NAME_MAX_LEN) + 64u)
 #define REVIEW_SHORT_ID 7ULL
 
 // The open review: the bar's two sentences, the rows cell, and the texts cell with its bytes. Also the count of the
@@ -102,7 +102,7 @@ typedef struct
     unsigned int type;
     unsigned int *at_out;
     unsigned long long *size_out;
-    CliLines *lines;
+    Lines *lines;
     unsigned char **cell_out;
     ReviewSide *side;
     unsigned int line;
@@ -114,11 +114,11 @@ static void review_released(void)
 {
     if (s_open.rows_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_open.rows_cell, g_cli_review_owner);
+        (void)g_platform_guard->movable_buf_release(s_open.rows_cell, g_review_owner);
     }
     if (s_open.texts_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_open.texts_cell, g_cli_review_owner);
+        (void)g_platform_guard->movable_buf_release(s_open.texts_cell, g_review_owner);
     }
     s_open.rows_cell = NULL;
     s_open.texts_cell = NULL;
@@ -145,7 +145,7 @@ EMBED_INLINE CliReviewFile *file_begun(const ReviewCtx *args)
     {
         return NULL;
     }
-    char joined[CLI_PATH_MAX_LEN];
+    char joined[PATH_MAX_LEN];
     CliReviewFile *const file = &review->file[review->files];
     VerbaLinea line = {joined, sizeof(joined), 0ULL};
     mmgr_line_put(&line, args->at);
@@ -169,8 +169,8 @@ EMBED_INLINE CliReviewFile *file_begun(const ReviewCtx *args)
 EMBED_INLINE int git_text_put(const ReviewCtx *args)
 {
     PlatformText text;
-    platform_text_begun(&text, CLI_REVIEW_TEXT_CAPACITY, platform_place_g_cli_review_owner, PLATFORM_TIER_TEMPORARY);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    platform_text_begun(&text, CLI_REVIEW_TEXT_CAPACITY, platform_place_g_review_owner, PLATFORM_TIER_TEMPORARY);
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea quiet = {why, sizeof(why), 0ULL};
     int read = 0;
     if (args->type == 0u)
@@ -207,15 +207,15 @@ EMBED_INLINE int commit_read(const ReviewCtx *args)
     EMBED_CALL(cli_git_root_found_repositories.repositories, CliGitRootFoundRepositoriesCfg, .root = args->root,
                .found_repositories_pointer = &work->repositories);
     const char *repo = NULL;
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     for (unsigned int at = 0u; (repo == NULL) && (at < work->repositories.count); at += 1u)
     {
         const char *const path =
             EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &work->repositories.text,
                        .at = work->repositories.item[at].path);
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea unread = {why, sizeof(why), 0ULL};
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = path, .joined = folder);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = path, .joined = folder);
         EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &work->touched.text);
         work->touched.count = 0u;
         if (EMBED_CALL(cli_git_root_err_msg.touch, CliGitRootErrMsgCfg, .root = folder, .id = args->id,
@@ -227,14 +227,14 @@ EMBED_INLINE int commit_read(const ReviewCtx *args)
     }
     if (repo == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-commit",
+        command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->id},
                                          .count = 1u});
         return 0;
     }
-    char prefix[CLI_PATH_MAX_LEN];
+    char prefix[PATH_MAX_LEN];
     VerbaLinea before = {prefix, sizeof(prefix), 0ULL};
     if (repo[0] != '\0')
     {
@@ -277,7 +277,7 @@ EMBED_INLINE void tree_read(const ReviewCtx *args)
     {
         const char *const path = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
                                             .text_read = &work->changed.text, .at = work->changed.item[index].path);
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
         if ((length == 0ULL) || (path[length - 1ULL] == '/'))
         {
             continue;
@@ -290,10 +290,10 @@ EMBED_INLINE void tree_read(const ReviewCtx *args)
         }
         file->has_was = EMBED_CALL(git_text_put, ReviewCtx, .files = args->files, .root = args->root, .path = path,
                                    .type = 0u, .at_out = &file->was, .size_out = &file->was_size);
-        char full[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = path, .joined = full);
-        CliReply mapped = {NULL, 0ULL};
-        if (EMBED_CALL(cli_reply_path.read, CliReplyPathCfg, .path = full, .reply_out = &mapped))
+        char full[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = path, .joined = full);
+        Reply mapped = {NULL, 0ULL};
+        if (EMBED_CALL(reply_path.read, ReplyPathCfg, .path = full, .reply_out = &mapped))
         {
             if ((mapped.size == 0ULL) ||
                 (memor.chr(&(MemoriaCfg){.src = mapped.text, .val = '\0', .bytes = mapped.size}) == NULL))
@@ -303,7 +303,7 @@ EMBED_INLINE void tree_read(const ReviewCtx *args)
                 file->now_size = mapped.size;
                 file->has_now = 1;
             }
-            EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .path = full, .reply_out = &mapped);
+            EMBED_CALL(reply_path.let_go, ReplyPathCfg, .path = full, .reply_out = &mapped);
         }
     }
 }
@@ -500,7 +500,7 @@ typedef struct
     unsigned int capacity;
 } ReviewHunks;
 
-static void hunk_found(const CliEachHunkCfg *args)
+static void hunk_found(const EachHunkCfg *args)
 {
     ReviewHunks *const found = args->context;
     if (found->hunks >= found->capacity)
@@ -519,12 +519,12 @@ static void hunk_found(const CliEachHunkCfg *args)
 // `cell_out`. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int lines_positioned(const ReviewCtx *args)
 {
-    CliLines *const lines = args->lines;
-    *lines = (CliLines){0};
+    Lines *const lines = args->lines;
+    *lines = (Lines){0};
     const unsigned long long count =
         (unsigned long long)EMBED_CALL(lines_counted, ReviewCtx, .text = args->text, .size = args->size) + 1ULL;
     unsigned char *const cell =
-        g_platform_guard->temporary_buf_alloc((16ULL * count) + (2ULL * args->size) + 2ULL, g_cli_review_owner);
+        g_platform_guard->temporary_buf_alloc((16ULL * count) + (2ULL * args->size) + 2ULL, g_review_owner);
     *args->cell_out = cell;
     if (cell == NULL)
     {
@@ -536,7 +536,7 @@ EMBED_INLINE int lines_positioned(const ReviewCtx *args)
     lines->units_max = args->size + 1ULL;
     // a piece's lines are far fewer than an unsigned int counts
     lines->lines_max = (unsigned int)count;
-    EMBED_CALL(cli_document_text_size.lines_get, CliDocumentTextSizeCfg, .text = args->text, .size = args->size,
+    EMBED_CALL(document_text_size.lines_get, DocumentTextSizeCfg, .text = args->text, .size = args->size,
                .lines_out = lines);
     return !lines->full;
 }
@@ -609,7 +609,7 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
         }
         return 1;
     }
-    CliLines lines[2];
+    Lines lines[2];
     unsigned char *cells[2] = {NULL, NULL};
     ReviewHunks found = {NULL, 0u, 0u};
     const unsigned long long capacity = (unsigned long long)was_lines + now_lines + 1ULL;
@@ -619,12 +619,12 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
                            .cell_out = &cells[1]);
     if (ready)
     {
-        found.hunk = g_platform_guard->temporary_buf_alloc(16ULL * capacity, g_cli_review_owner);
+        found.hunk = g_platform_guard->temporary_buf_alloc(16ULL * capacity, g_review_owner);
         ready = found.hunk != NULL;
     }
     // a piece's lines are far fewer than an unsigned int counts
     found.capacity = (unsigned int)capacity;
-    const int changed = ready && EMBED_CALL(cli_document_out_then.line_changes, CliDocumentOutThenCfg,
+    const int changed = ready && EMBED_CALL(document_out_then.line_changes, DocumentOutThenCfg,
                                             .then = &lines[0], .now = &lines[1], .each = hunk_found, .context = &found);
     if (ready && !changed)
     {
@@ -664,9 +664,9 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
                        .side = &now, .line = piece->line + now.line, .path_at = piece->path);
         }
     }
-    g_platform_guard->buf_release(found.hunk, g_cli_review_owner);
-    g_platform_guard->buf_release(cells[0], g_cli_review_owner);
-    g_platform_guard->buf_release(cells[1], g_cli_review_owner);
+    g_platform_guard->buf_release(found.hunk, g_review_owner);
+    g_platform_guard->buf_release(cells[0], g_review_owner);
+    g_platform_guard->buf_release(cells[1], g_review_owner);
     return ready;
 }
 
@@ -709,7 +709,7 @@ EMBED_INLINE int rows_laid(const ReviewCtx *args)
     for (unsigned int at = 0u; at < review->others; at += 1u)
     {
         const char *const path = review->text + review->other[at];
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
         // the texts cell holds the paths after the heads, below what an unsigned int counts
         const unsigned int place = (unsigned int)*args->texts_used;
         if (args->kept != NULL)
@@ -731,20 +731,20 @@ EMBED_INLINE void sentences_written(const ReviewCtx *args)
     VerbaLinea empty = {s_open.empty, sizeof(s_open.empty), 0ULL};
     if (args->id == NULL)
     {
-        mmgr_line_put(&sides, cli_message("diff-view-open.last-commit-then-working"));
-        mmgr_line_put(&empty, cli_message("diff-view-open.no-changes-since-commit"));
+        mmgr_line_put(&sides, command_line_message("diff-view-open.last-commit-then-working"));
+        mmgr_line_put(&empty, command_line_message("diff-view-open.no-changes-since-commit"));
     }
     else
     {
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_NAME_MAX_LEN});
-        cli_message_put(&(CliMessageCfg){
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = NAME_MAX_LEN});
+        command_line_message_put(&(MessageCfg){
             .id = "diff-view-open.commit",
             .out = &sides,
             .names = (const char *const[]){"commit"},
             .values = (const char *const[]){args->id},
             .sizes = (const unsigned long long[]){(length < REVIEW_SHORT_ID) ? length : REVIEW_SHORT_ID},
             .count = 1u});
-        mmgr_line_put(&empty, cli_message("diff-view-open.texts-same"));
+        mmgr_line_put(&empty, command_line_message("diff-view-open.texts-same"));
     }
     s_open.sides[mmgr_line_ok(&sides) ? sides.at : 0ULL] = '\0';
     s_open.empty[mmgr_line_ok(&empty) ? empty.at : 0ULL] = '\0';
@@ -764,8 +764,8 @@ EMBED_INLINE int rows_kept(const ReviewCtx *args)
     }
     const unsigned long long rows_bytes = ((unsigned long long)count * sizeof(ReviewKept)) + 1ULL;
     const unsigned long long texts_bytes = texts_used + 1ULL;
-    ReviewKept *const kept = g_platform_guard->temporary_buf_alloc(rows_bytes, g_cli_review_owner);
-    char *const texts = g_platform_guard->temporary_buf_alloc(texts_bytes, g_cli_review_owner);
+    ReviewKept *const kept = g_platform_guard->temporary_buf_alloc(rows_bytes, g_review_owner);
+    char *const texts = g_platform_guard->temporary_buf_alloc(texts_bytes, g_review_owner);
     int laid = (kept != NULL) && (texts != NULL);
     if (laid)
     {
@@ -776,8 +776,8 @@ EMBED_INLINE int rows_kept(const ReviewCtx *args)
     }
     if (laid)
     {
-        s_open.rows_cell = g_platform_guard->movable_buf_alloc(rows_bytes, g_cli_review_owner);
-        s_open.texts_cell = g_platform_guard->movable_buf_alloc(texts_bytes, g_cli_review_owner);
+        s_open.rows_cell = g_platform_guard->movable_buf_alloc(rows_bytes, g_review_owner);
+        s_open.texts_cell = g_platform_guard->movable_buf_alloc(texts_bytes, g_review_owner);
         laid = (s_open.rows_cell != NULL) && (s_open.texts_cell != NULL);
     }
     if (laid)
@@ -791,18 +791,18 @@ EMBED_INLINE int rows_kept(const ReviewCtx *args)
         s_open.rows = count;
         s_open.texts_bytes = texts_bytes;
     }
-    g_platform_guard->buf_release(kept, g_cli_review_owner);
-    g_platform_guard->buf_release(texts, g_cli_review_owner);
+    g_platform_guard->buf_release(kept, g_review_owner);
+    g_platform_guard->buf_release(texts, g_review_owner);
     return laid;
 }
 
 // the reason that the cells cannot meet the review, written after `err_msg`
 EMBED_INLINE void memory_refused(const ReviewCtx *args)
 {
-    cli_message_put(&(CliMessageCfg){.id = "archive-path.not-enough-memory",
+    command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"what"},
-                                     .values = (const char *const[]){cli_message("menu.git.review-structure")},
+                                     .values = (const char *const[]){command_line_message("menu.git.review-structure")},
                                      .count = 1u});
 }
 
@@ -817,10 +817,10 @@ EMBED_INLINE int review_compared(const ReviewCtx *args)
         (texts_bytes <= CLI_REVIEW_TEXTS_MAX)
             ? g_platform_guard->temporary_buf_alloc(((unsigned long long)CLI_REVIEW_CALLS * sizeof(unsigned int)) +
                                                         texts_bytes,
-                                                    g_cli_review_owner)
+                                                    g_review_owner)
             : NULL;
     void *const compared =
-        (calls != NULL) ? g_platform_guard->temporary_buf_alloc(cli_review_compared_bytes(), g_cli_review_owner) : NULL;
+        (calls != NULL) ? g_platform_guard->temporary_buf_alloc(cli_review_compared_bytes(), g_review_owner) : NULL;
     int compared_whole = compared != NULL;
     if (compared_whole)
     {
@@ -838,15 +838,15 @@ EMBED_INLINE int review_compared(const ReviewCtx *args)
         review_released();
         EMBED_CALL(memory_refused, ReviewCtx, .err_msg = args->err_msg);
     }
-    g_platform_guard->buf_release(compared, g_cli_review_owner);
-    g_platform_guard->buf_release(calls, g_cli_review_owner);
+    g_platform_guard->buf_release(compared, g_review_owner);
+    g_platform_guard->buf_release(calls, g_review_owner);
     return compared_whole;
 }
 
 int cli_review_open(const CliReviewOpenCfg *args)
 {
     review_released();
-    ReviewWork *const work = g_platform_guard->temporary_buf_alloc(sizeof(ReviewWork), g_cli_review_owner);
+    ReviewWork *const work = g_platform_guard->temporary_buf_alloc(sizeof(ReviewWork), g_review_owner);
     if (work == NULL)
     {
         EMBED_CALL(memory_refused, ReviewCtx, .err_msg = args->err_msg);
@@ -855,7 +855,7 @@ int cli_review_open(const CliReviewOpenCfg *args)
     memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = sizeof(ReviewWork)});
     CliReview *const review = &work->review;
     PlatformText files;
-    platform_text_begun(&files, CLI_REVIEW_TEXT, platform_place_g_cli_review_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&files, CLI_REVIEW_TEXT, platform_place_g_review_owner, PLATFORM_TIER_MOVABLE);
     int opened = 1;
     if (args->commit != NULL)
     {
@@ -885,7 +885,7 @@ int cli_review_open(const CliReviewOpenCfg *args)
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &work->touched.text);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &work->changed.text);
     platform_text_ended(&files);
-    g_platform_guard->buf_release(work, g_cli_review_owner);
+    g_platform_guard->buf_release(work, g_review_owner);
     s_open.open = opened;
     return opened;
 }
@@ -928,11 +928,11 @@ int cli_review_row(const CliReviewRowCfg *args)
     if ((kept.type != CLI_REVIEW_ROW_GAP) && (kept.path < s_open.texts_bytes))
     {
         const unsigned long long left = s_open.texts_bytes - kept.path;
-        const unsigned long long bytes = (left < CLI_PATH_MAX_LEN) ? left : CLI_PATH_MAX_LEN;
+        const unsigned long long bytes = (left < PATH_MAX_LEN) ? left : PATH_MAX_LEN;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_open.texts_cell, .offset = kept.path, .dst = row->path, .bytes = bytes});
         // the texts cell ends in a zero, and a path cut at the max ends in one here
-        row->path[CLI_PATH_MAX_LEN - 1u] = '\0';
+        row->path[PATH_MAX_LEN - 1u] = '\0';
     }
     const unsigned long long length =
         (kept.length < (CLI_REVIEW_ROW_TEXT_MAX - 1u)) ? kept.length : (CLI_REVIEW_ROW_TEXT_MAX - 1u);

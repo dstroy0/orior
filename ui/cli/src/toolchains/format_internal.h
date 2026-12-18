@@ -9,7 +9,7 @@
 #include "embed_dispatch_layout.h"
 #include "format.h"
 #include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 typedef struct CliFormatErrMsgCtx CliFormatErrMsgCtx;
 typedef struct CliFormatTextCtx CliFormatTextCtx;
@@ -22,12 +22,12 @@ typedef struct CliFormatBytesCtx CliFormatBytesCtx;
 // contains. Also the toolchain found, and the formatter's words
 typedef struct
 {
-    CliJson json;
-    CliFound found;
+    Json json;
+    Found found;
     char *settings;
     unsigned long long settings_size;
-    char words[CLI_WORDS_TEXT];
-    char path[CLI_PATH_TEXT];
+    char words[WORDS_TEXT];
+    char path[PATH_TEXT];
 } CliFormatWorkState;
 
 // the work state of one call taken, a cell of the temporary tier with its tree empty. The result is the work state,
@@ -35,7 +35,7 @@ typedef struct
 CliFormatWorkState *cli_format_work_taken(void);
 void cli_format_work_given(CliFormatWorkState *work);
 
-// the manifest read into the work state, and the toolchain that formats `language` in it: the tool, or CLI_JSON_NONE
+// the manifest read into the work state, and the toolchain that formats `language` in it: the tool, or JSON_NONE
 // with why given where none does (format.c)
 unsigned int cli_format_tool(const CliFormatLanguageCtx *args);
 
@@ -52,7 +52,7 @@ void cli_format_fail(const CliFormatErrMsgCtx *args);
 // the caller names one, and before any table where it names none. 1 with it into `number`, or 0 (format_width.c)
 int cli_format_number_in(const CliFormatTextCtx *args);
 // the Rust edition of the crate that contains the file at `path`, as its Cargo.toml names it, or 2021 where the crate
-// names none of its own. It goes into `edition`, sized for CLI_NAME_MAX_LEN, in the work state of the call (format.c)
+// names none of its own. It goes into `edition`, sized for NAME_MAX_LEN, in the work state of the call (format.c)
 void cli_format_edition_get(const CliFormatCtx *args);
 
 struct CliFormatErrMsgCtx
@@ -60,7 +60,7 @@ struct CliFormatErrMsgCtx
     VerbaLinea *err_msg;
     const char *path;
     const char *program;
-    const CliRunResult *run_result;
+    const RunResult *run_result;
     CliFormatWorkState *work;
 };
 

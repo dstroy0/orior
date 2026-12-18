@@ -10,7 +10,7 @@
 #include "../../../../includes/executables/executables.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "runner_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -22,25 +22,25 @@ typedef struct
 {
     int looked;
     int found;
-    char file[CLI_PATH_MAX_LEN];
-    char why[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char why[PATH_MAX_LEN];
 } CliCreated;
 // the runs open and the next run's number, each read and written in a job of the runs. Then whether runs share this
 // process's console, an atomic word, and the wake over the runs
-CliRun g_cli_runs[CLI_RUNS_MAX];
+CliRun g_cli_runs[RUNNER_RUNS_MAX];
 unsigned long long g_cli_next_run;
 static embed_atomic_u32 s_attached;
-CliWake g_cli_runs_wake = CLI_WAKE_INIT;
+Wake g_cli_runs_wake = WAKE_INIT;
 
 // The jobs of the runs, one at a time, on a claim and job ring of their own
-static CliJobRing s_runs_jobs = CLI_JOB_RING_INIT(s_runs_jobs);
+static JobRing s_runs_jobs = JOB_RING_INIT(s_runs_jobs);
 
 void cli_runs_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_runs_jobs, run, context);
+    job_ring_run(&s_runs_jobs, run, context);
 }
 
-void cli_runs_attach(void)
+void runs_attach(void)
 {
     EMBED_ATOMIC_STORE(&s_attached, 1u);
 }
@@ -48,7 +48,7 @@ void cli_runs_attach(void)
 double cli_run_since(const CliRunnerCtx *args)
 {
     // the clock that only goes forward, read to the millisecond
-    return (double)(cli_clock_milliseconds() - args->run_read->began);
+    return (double)(clock_milliseconds() - args->run_read->began);
 }
 
 typedef struct
@@ -57,7 +57,7 @@ typedef struct
     CliRun *run;
     const char *text;
     CliCreated *made;
-    CliCommand *command;
+    Command *command;
     const char *displayed;
     const char *view_out;
     int *has_code;
@@ -68,7 +68,7 @@ typedef struct
     int has_code_value;
     long long code_value;
     int *built;
-    const char (*pages_found)[CLI_PATH_MAX_LEN];
+    const char (*pages_found)[PATH_MAX_LEN];
     unsigned int pages;
     const char *created_text;
     unsigned int (*ready)[2];
@@ -89,7 +89,7 @@ EMBED_INLINE int cli_stopping(const RunnerRunCtx *args)
 typedef struct
 {
     CliRun *run;
-    const CliCommand *command;
+    const Command *command;
     PlatformProgram *spawned;
     VerbaLinea *err_msg;
     int stopped;
@@ -102,14 +102,14 @@ static void run_spawn_job(void *context)
     // Explicit cast reads the context as the step's spawn
     CliRunSpawn *const spawn = (CliRunSpawn *)context;
     CliRun *const run = spawn->run;
-    const CliCommand *const command = spawn->command;
+    const Command *const command = spawn->command;
     spawn->stopped = (EMBED_ATOMIC_LOAD(&run->stopped) != 0u);
     if (spawn->stopped)
     {
         return;
     }
     spawn->started =
-        EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = spawn->spawned,
+        EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = spawn->spawned,
                    .words = command->words.word_text, .folder = command->has_folder ? command->folder : NULL,
                    .settings = command->setting, .count = command->settings,
                    .detached = (EMBED_ATOMIC_LOAD(&s_attached) == 0u), .err_msg = spawn->err_msg);
@@ -138,10 +138,10 @@ static void run_ended_job(void *context)
 }
 
 // A line the run prints of its own, on its errors
-static void cli_run_print(const CliEachLineSizeCfg *args)
+static void cli_run_print(const EachLineSizeCfg *args)
 {
     const char *text = args->line;
-    char line[CLI_PATH_MAX_LEN * 4u];
+    char line[PATH_MAX_LEN * 4u];
     VerbaLinea line_out = {line, sizeof(line), 0ULL};
     mmgr_line_put_n(&line_out, text, args->size);
     mmgr_line_finish(&line_out);
@@ -151,8 +151,8 @@ static void cli_run_print(const CliEachLineSizeCfg *args)
 
 EMBED_INLINE void cli_run_print_text(const RunnerRunCtx *args)
 {
-    EMBED_CALL(cli_run_print, CliEachLineSizeCfg, .context = args->run, .line = args->text,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(cli_run_print, EachLineSizeCfg, .context = args->run, .line = args->text,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
 }
 
 static int cli_find_init(const RunnerRunCtx *args)
@@ -169,22 +169,22 @@ static int cli_find_init(const RunnerRunCtx *args)
     {
         return 0;
     }
-    const char *const id = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &pinned.catalog,
+    const char *const id = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &pinned.catalog,
                                       .text_u32 = pinned.catalog.job[0].id);
     VerbaLinea why = {args->made->why, sizeof(args->made->why), 0ULL};
     args->made->found =
-        EMBED_CALL(cli_executables_path.init, CliExecutablesPathCfg, .root = args->run->root, .id = id,
+        EMBED_CALL(executables_path.init, ExecutablesPathCfg, .root = args->run->root, .id = id,
                    .values = pinned.values, .lines = args->run->lines, .path = args->made->file, .err_msg = &why);
     mmgr_line_finish(&why);
     if (args->made->found)
     {
         // the folders of the PATH every step runs with, in the cell the process holds them in
-        const CliToolchainsFolders folders = cli_toolchains_run_folders();
+        const ToolchainsFolders folders = toolchains_run_folders();
         EMBED_CALL(cli_binary_path_orior_path_count.print, CliBinaryPathOriorPathCountCfg, .path = args->made->file,
                    .orior_path = folders.cell, .count = folders.count, .sink = sink);
-        EMBED_CALL(cli_executables_root.built_advice, CliExecutablesRootCfg, .root = args->run->root, .id = id,
+        EMBED_CALL(executables_root.built_advice, ExecutablesRootCfg, .root = args->run->root, .id = id,
                    .lines = args->run->lines, .sink = sink);
-        EMBED_CALL(cli_executables_table.compare_build, CliExecutablesCfg, .root = args->run->root, .id = id,
+        EMBED_CALL(executables_table.compare_build, ExecutablesCfg, .root = args->run->root, .id = id,
                    .file = args->made->file, .sink = sink);
     }
     else
@@ -201,11 +201,11 @@ static int cli_find_init(const RunnerRunCtx *args)
 static int cli_step(const RunnerRunCtx *args)
 {
     CliRun *run = args->run;
-    CliCommand *command = args->command;
+    Command *command = args->command;
     int *has_code = args->has_code;
     long long *code = args->code;
     double *step_began = args->step_began;
-    const CliRunEvent line = {CLI_RUN_EVENT_LINE,
+    const RunEvent line = {RUN_EVENT_LINE,
                               run->run,
                               NULL,
                               "command",
@@ -217,12 +217,12 @@ static int cli_step(const RunnerRunCtx *args)
                               0u,
                               NULL,
                               EMBED_CALL(cli_runner_internal.run_since, CliRunnerCtx, .run_read = run)};
-    EMBED_CALL(run->sink.emit, CliEachEventCfg, .context = run->sink.context, .event = &line);
+    EMBED_CALL(run->sink.emit, EachEventCfg, .context = run->sink.context, .event = &line);
     // the job read out of the run's cell for what it opens
     CliRunPinned pinned;
     const int opens_views =
         EMBED_CALL(cli_runner_run_internal.run_pinned, CliRunnerRunCtx, .run = run, .pinned = &pinned) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = pinned.catalog.job[0].opens, .other = "views", .cap = CLI_POOL_BYTES});
+        cellul.eq(&(CatenaFinitaCfg){.src = pinned.catalog.job[0].opens, .other = "views", .cap = POOL_BYTES});
     if (pinned.cell != NULL)
     {
         EMBED_CALL(cli_runner_run_internal.run_unpinned, CliRunnerRunCtx, .pinned = &pinned);
@@ -230,25 +230,25 @@ static int cli_step(const RunnerRunCtx *args)
     if (opens_views)
     {
         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->view_out);
-        EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command, .name = "VIEW_OUT",
+        EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command, .name = "VIEW_OUT",
                    .value = args->view_out);
     }
-    EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command,
+    EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command,
                .name = "PYTHONUNBUFFERED", .value = "1");
-    EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command,
+    EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command,
                .name = "PYTHONIOENCODING", .value = "utf-8");
-    if (!EMBED_CALL(cli_runner_name_command.command_sets, CliRunnerNameCommandCfg, .command_read = command,
+    if (!EMBED_CALL(runner_name_command.command_sets, RunnerNameCommandCfg, .command_read = command,
                     .name = "PATH"))
     {
         // the PATH every step runs with, in a cell of the temporary tier for the call; the command keeps its own copy
-        char *const path = g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_runs_owner);
+        char *const path = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_runs_owner);
         if (path != NULL)
         {
-            EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = path,
-                       .size = CLI_PATH_TEXT);
-            EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command, .name = "PATH",
+            EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = path,
+                       .size = PATH_TEXT);
+            EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command, .name = "PATH",
                        .value = path);
-            g_platform_guard->buf_release(path, g_cli_runs_owner);
+            g_platform_guard->buf_release(path, g_runs_owner);
         }
     }
     char number[24];
@@ -257,13 +257,13 @@ static int cli_step(const RunnerRunCtx *args)
     mmgr_line_finish(&named);
     // the number of the run goes in the environment of the step. A command that can reach a window on the tree sees
     // that it belongs to a job, and runs in place
-    EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command,
-               .name = CLI_RUN_VARIABLE, .value = number);
+    EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command,
+               .name = RUN_VARIABLE, .value = number);
     *step_began = EMBED_CALL(cli_runner_internal.run_since, CliRunnerCtx, .run_read = run);
     // the call looks at the run last, and joins the process to it, in one job of the runs. Stop marks the run and then
     // reads it in a job. Thus it either finds the process there or prevents its start
     PlatformProgram spawned;
-    char why[CLI_PATH_MAX_LEN];
+    char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     CliRunSpawn spawn = {run, command, &spawned, &err_msg, 0, 0};
     cli_runs_run(run_spawn_job, &spawn);
@@ -279,9 +279,9 @@ static int cli_step(const RunnerRunCtx *args)
     if (!started)
     {
         mmgr_line_finish(&err_msg);
-        char line_text[CLI_PATH_MAX_LEN + 32u];
+        char line_text[PATH_MAX_LEN + 32u];
         VerbaLinea could = {line_text, sizeof(line_text), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = "runner-run.could-not-start",
+        command_line_message_put(&(MessageCfg){.id = "runner-run.could-not-start",
                                          .out = &could,
                                          .names = (const char *const[]){"why"},
                                          .values = (const char *const[]){why},
@@ -293,9 +293,9 @@ static int cli_step(const RunnerRunCtx *args)
     }
     EMBED_CALL(cli_runner_run_spawned_internal.run_output_relay, CliRunnerRunSpawnedCtx, .run = run,
                .spawned = &spawned);
-    const long long exit_code = EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
+    const long long exit_code = EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &spawned);
     cli_runs_run(run_unspawned_job, run);
-    EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
+    EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &spawned);
     *has_code = exit_code >= 0LL;
     *code = exit_code;
     return 1;
@@ -324,7 +324,7 @@ EMBED_INLINE int cli_after_step(const RunnerRunCtx *args)
         {
             return has_code && (code == 0LL);
         }
-        const char *const id = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &pinned.catalog,
+        const char *const id = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &pinned.catalog,
                                           .text_u32 = pinned.catalog.job[0].id);
         if (args->run->has_first)
         {
@@ -335,7 +335,7 @@ EMBED_INLINE int cli_after_step(const RunnerRunCtx *args)
             VerbaLinea milliseconds_line = {milliseconds, sizeof(milliseconds), 0ULL};
             mmgr_line_decimal_signed(&milliseconds_line, arith_round_whole(after));
             (void)mmgr_line_finish(&milliseconds_line);
-            cli_message_put(&(CliMessageCfg){.id = "runner-run.first-output",
+            command_line_message_put(&(MessageCfg){.id = "runner-run.first-output",
                                              .out = &line_out,
                                              .names = (const char *const[]){"milliseconds"},
                                              .values = (const char *const[]){milliseconds},
@@ -344,7 +344,7 @@ EMBED_INLINE int cli_after_step(const RunnerRunCtx *args)
             EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = args->run, .text = line);
         }
         const QuerySink sink = {cli_run_print, args->run};
-        EMBED_CALL(cli_executables_root.run_result_advice, CliExecutablesRootCfg, .root = args->run->root, .id = id,
+        EMBED_CALL(executables_root.run_result_advice, ExecutablesRootCfg, .root = args->run->root, .id = id,
                    .has_code = has_code, .code = code, .lines = args->run->lines, .sink = sink);
         EMBED_CALL(cli_runner_run_internal.run_unpinned, CliRunnerRunCtx, .pinned = &pinned);
     }
@@ -358,8 +358,8 @@ EMBED_INLINE int cli_after_step(const RunnerRunCtx *args)
 // The commands that sign the program and what each displays, a cell of the temporary tier of one signing
 typedef struct
 {
-    CliCommand commands[4];
-    char displayed[4][CLI_PATH_MAX_LEN * 4u];
+    Command commands[4];
+    char displayed[4][PATH_MAX_LEN * 4u];
 } CliSigning;
 
 // The program the build made signed: each signing command run as a step, then what signing it reported. 1 where the run
@@ -374,10 +374,10 @@ static int cli_sign_with(const RunnerRunCtx *args, CliSigning *signing)
         *built = 0;
         return 0;
     }
-    char why[CLI_PATH_MAX_LEN];
+    char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int steps =
-        EMBED_CALL(cli_executables_err_msg.sign_steps, CliExecutablesErrMsgCfg, .file = args->made->file,
+        EMBED_CALL(executables_err_msg.sign_steps, ExecutablesErrMsgCfg, .file = args->made->file,
                    .commands = signing->commands, .displayed = signing->displayed, .capacity = 4u, .err_msg = &err_msg);
     if (steps < 0)
     {
@@ -408,7 +408,7 @@ static int cli_sign_with(const RunnerRunCtx *args, CliSigning *signing)
     if (goes)
     {
         const QuerySink sink = {cli_run_print, args->run};
-        EMBED_CALL(cli_executables_table.signature_print, CliExecutablesCfg, .file = args->made->file, .sink = sink);
+        EMBED_CALL(executables_table.signature_print, ExecutablesCfg, .file = args->made->file, .sink = sink);
     }
     return goes;
 }
@@ -417,11 +417,11 @@ static int cli_sign_with(const RunnerRunCtx *args, CliSigning *signing)
 // goes on
 EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
 {
-    CliSigning *const signing = g_platform_guard->temporary_buf_alloc(sizeof(*signing), g_cli_runs_owner);
+    CliSigning *const signing = g_platform_guard->temporary_buf_alloc(sizeof(*signing), g_runs_owner);
     if (signing == NULL)
     {
         EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = args->run,
-                   .text = cli_message("runner-run.signing-could-not-given"));
+                   .text = command_line_message("runner-run.signing-could-not-given"));
         *args->has_code = 0;
         *args->built = 0;
         return 0;
@@ -429,7 +429,7 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = signing, .val = 0, .bytes = sizeof(*signing)});
     const int goes = cli_sign_with(args, signing);
-    g_platform_guard->buf_release(signing, g_cli_runs_owner);
+    g_platform_guard->buf_release(signing, g_runs_owner);
     return goes;
 }
 
@@ -438,7 +438,7 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
 EMBED_INLINE void cli_run_end(const RunnerRunCtx *args)
 {
     CliRun *run = args->run;
-    const CliRunEvent end = {CLI_RUN_EVENT_END,
+    const RunEvent end = {RUN_EVENT_END,
                              run->run,
                              NULL,
                              NULL,
@@ -450,15 +450,15 @@ EMBED_INLINE void cli_run_end(const RunnerRunCtx *args)
                              args->pages,
                              args->created_text,
                              EMBED_CALL(cli_runner_internal.run_since, CliRunnerCtx, .run_read = run)};
-    EMBED_CALL(run->sink.emit, CliEachEventCfg, .context = run->sink.context, .event = &end);
+    EMBED_CALL(run->sink.emit, EachEventCfg, .context = run->sink.context, .event = &end);
     if (run->job_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(run->job_cell, g_cli_runs_owner);
+        (void)g_platform_guard->movable_buf_release(run->job_cell, g_runs_owner);
     }
     run->job_cell = NULL;
     run->lines = NULL;
     cli_runs_run(run_ended_job, run);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &g_cli_runs_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &g_cli_runs_wake);
 }
 
 // The steps of the job of the run that run with its values, into `ready`, each with its type and the place of its step.
@@ -472,22 +472,22 @@ EMBED_INLINE unsigned int cli_steps_ready(const RunnerRunCtx *args)
     {
         return 0u;
     }
-    const CliCatalog *const catalog = &pinned.catalog;
-    const CliJob *const job = &catalog->job[0];
+    const Catalog *const catalog = &pinned.catalog;
+    const CatalogJob *const job = &catalog->job[0];
     unsigned int (*const ready)[2] = args->ready;
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < job->steps; at += 1u)
     {
-        const CliStep *const step = &catalog->step[job->step_first + at];
-        if (EMBED_CALL(cli_runner_command_table.runs, CliRunnerCommandCfg, .catalog = catalog, .step = step,
+        const CatalogStep *const step = &catalog->step[job->step_first + at];
+        if (EMBED_CALL(runner_command_table.runs, RunnerCommandCfg, .catalog = catalog, .step = step,
                        .values = pinned.values))
         {
-            ready[count][0] = (step->program == CLI_PROGRAM_CREATED) ? CLI_READY_CREATED : CLI_READY_NOW;
+            ready[count][0] = (step->program == PROGRAM_CREATED) ? CLI_READY_CREATED : CLI_READY_NOW;
             ready[count][1] = job->step_first + at;
             count += 1u;
         }
     }
-    if (args->program && cli_executables_signs())
+    if (args->program && executables_signs())
     {
         unsigned int place = 0u;
         while ((place < count) && (ready[place][0] != CLI_READY_CREATED))
@@ -512,7 +512,7 @@ EMBED_INLINE unsigned int cli_steps_ready(const RunnerRunCtx *args)
 EMBED_INLINE int cli_job_step(const RunnerRunCtx *args)
 {
     CliRun *const run = args->run;
-    VerbaLinea displayed = {args->displayed_out, CLI_COMMAND_TEXT, 0ULL};
+    VerbaLinea displayed = {args->displayed_out, COMMAND_TEXT, 0ULL};
     // the code reads the job out of the cell of the run while it makes the command of the step
     CliRunPinned pinned;
     if (!EMBED_CALL(cli_runner_run_internal.run_pinned, CliRunnerRunCtx, .run = run, .pinned = &pinned))
@@ -520,23 +520,23 @@ EMBED_INLINE int cli_job_step(const RunnerRunCtx *args)
         *args->has_code = 0;
         return 0;
     }
-    const CliStep *const step = &pinned.catalog.step[args->step];
+    const CatalogStep *const step = &pinned.catalog.step[args->step];
     int made = 1;
     if (args->created_step)
     {
         made = EMBED_CALL(cli_find_init, RunnerRunCtx, .run = run, .made = args->made);
         if (made)
         {
-            EMBED_CALL(cli_executables_values.run_command, CliExecutablesValuesCfg, .root = run->root,
+            EMBED_CALL(executables_values.run_command, ExecutablesValuesCfg, .root = run->root,
                        .file = args->made->file, .values = pinned.values, .system = step->system,
                        .command = args->command, .displayed_verba_linea_pointer = &displayed);
         }
     }
     else
     {
-        char why[CLI_PATH_MAX_LEN];
+        char why[PATH_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        made = EMBED_CALL(cli_runner_command_table.command, CliRunnerCommandCfg, .root = run->root,
+        made = EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = run->root,
                           .catalog = &pinned.catalog, .step = step, .values = pinned.values, .command = args->command,
                           .displayed = &displayed, .err_msg = &err_msg);
         if (!made)
@@ -568,11 +568,11 @@ EMBED_INLINE int cli_job_step(const RunnerRunCtx *args)
 // it, else whole
 EMBED_INLINE void cli_created_written(const RunnerRunCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->run->root, .cap = CLI_POOL_BYTES});
-    if (EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->made->file, .other_pointer = args->run->root,
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->run->root, .cap = POOL_BYTES});
+    if (EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->made->file, .other_pointer = args->run->root,
                    .size = length))
     {
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->run->root, .path = args->made->file,
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->run->root, .path = args->made->file,
                    .relative_out = args->created_out);
     }
     else
@@ -580,7 +580,7 @@ EMBED_INLINE void cli_created_written(const RunnerRunCtx *args)
         memor.cpy(&(MemoriaCfg){
             .dst = args->created_out,
             .src = args->made->file,
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->made->file, .cap = CLI_POOL_BYTES}) + 1u});
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->made->file, .cap = POOL_BYTES}) + 1u});
     }
 }
 
@@ -588,7 +588,7 @@ EMBED_INLINE void cli_created_written(const RunnerRunCtx *args)
 static void cli_run_steps_within(CliRun *run)
 {
     // the job read out of the run's cell for what it opens
-    char opens[CLI_NAME_MAX_LEN];
+    char opens[NAME_MAX_LEN];
     opens[0] = '\0';
     CliRunPinned pinned;
     if (EMBED_CALL(cli_runner_run_internal.run_pinned, CliRunnerRunCtx, .run = run, .pinned = &pinned))
@@ -600,24 +600,24 @@ static void cli_run_steps_within(CliRun *run)
     // wrote, in a cell that the code takes at the end of the step
     typedef struct
     {
-        CliCommand command;
-        char displayed[CLI_COMMAND_TEXT];
+        Command command;
+        char displayed[COMMAND_TEXT];
     } CliRunCommand;
-    CliRunCommand *const run_command = g_platform_guard->temporary_buf_alloc(sizeof(CliRunCommand), g_cli_runs_owner);
+    CliRunCommand *const run_command = g_platform_guard->temporary_buf_alloc(sizeof(CliRunCommand), g_runs_owner);
     if (run_command == NULL)
     {
         EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = run,
-                   .text = cli_message("runner-run.not-enough-memory-command"));
+                   .text = command_line_message("runner-run.not-enough-memory-command"));
         EMBED_CALL(cli_run_end, RunnerRunCtx, .run = run, .has_code_value = 0, .code_value = 0LL, .pages_found = NULL,
                    .pages = 0u, .created_text = NULL);
         return;
     }
-    CliCommand *const command = &run_command->command;
-    char view_out[CLI_PATH_MAX_LEN];
+    Command *const command = &run_command->command;
+    char view_out[PATH_MAX_LEN];
     VerbaLinea named = {view_out, sizeof(view_out), 0ULL};
     mmgr_line_put(&named, run->root);
     mmgr_line_put(&named, "/build/ui/views/");
-    mmgr_line_decimal(&named, cli_process_own(), 1u);
+    mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '-');
     mmgr_line_decimal(&named, run->run, 1u);
     mmgr_line_finish(&named);
@@ -658,10 +658,10 @@ static void cli_run_steps_within(CliRun *run)
         }
         at += 1u;
     }
-    g_platform_guard->buf_release(run_command, g_cli_runs_owner);
-    char (*const pages_found)[CLI_PATH_MAX_LEN] =
-        views ? g_platform_guard->temporary_buf_alloc((unsigned long long)CLI_VIEWS_MAX * CLI_PATH_MAX_LEN,
-                                                      g_cli_runs_owner)
+    g_platform_guard->buf_release(run_command, g_runs_owner);
+    char (*const pages_found)[PATH_MAX_LEN] =
+        views ? g_platform_guard->temporary_buf_alloc((unsigned long long)VIEWS_MAX * PATH_MAX_LEN,
+                                                      g_runs_owner)
               : NULL;
     const unsigned int pages = (pages_found != NULL)
                                    ? EMBED_CALL(cli_runner_root_internal.run_pages, CliRunnerRootCtx, .root = run->root,
@@ -673,13 +673,13 @@ static void cli_run_steps_within(CliRun *run)
     {
         // the job read out of the run's cell for the advice
         const QuerySink sink = {cli_run_print, run};
-        EMBED_CALL(cli_executables_root.advice, CliExecutablesRootCfg,
-                   .id = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &pinned.catalog,
+        EMBED_CALL(executables_root.advice, ExecutablesRootCfg,
+                   .id = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &pinned.catalog,
                                     .text_u32 = pinned.catalog.job[0].id),
                    .lines = run->lines, .sink = sink);
         EMBED_CALL(cli_runner_run_internal.run_unpinned, CliRunnerRunCtx, .pinned = &pinned);
     }
-    char created_text[CLI_PATH_MAX_LEN];
+    char created_text[PATH_MAX_LEN];
     const int has_created =
         program && built && !stopped && EMBED_CALL(cli_find_init, RunnerRunCtx, .run = run, .made = &made);
     if (has_created)
@@ -687,9 +687,9 @@ static void cli_run_steps_within(CliRun *run)
         EMBED_CALL(cli_created_written, RunnerRunCtx, .run = run, .made = &made, .created_out = created_text);
     }
     EMBED_CALL(cli_run_end, RunnerRunCtx, .run = run, .has_code_value = has_code, .code_value = code,
-               .pages_found = (const char (*)[CLI_PATH_MAX_LEN])pages_found, .pages = pages,
+               .pages_found = (const char (*)[PATH_MAX_LEN])pages_found, .pages = pages,
                .created_text = has_created ? created_text : NULL);
-    g_platform_guard->buf_release(pages_found, g_cli_runs_owner);
+    g_platform_guard->buf_release(pages_found, g_runs_owner);
 }
 
 void cli_run_steps(void *context)
@@ -704,7 +704,7 @@ void cli_run_steps(void *context)
     if (!platform_pool_pass_entered(&pass))
     {
         cli_runs_run(run_ended_job, run);
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &g_cli_runs_wake);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &g_cli_runs_wake);
         return;
     }
     cli_run_steps_within(run);

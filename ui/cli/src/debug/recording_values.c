@@ -10,7 +10,7 @@
 typedef struct
 {
     unsigned int step;
-    void (*each)(const CliEachNameValueCfg *args);
+    void (*each)(const EachNameValueCfg *args);
     void *context;
 } RecordingValuesCtx;
 
@@ -18,44 +18,44 @@ typedef struct
 // First the names whose values changed, then the names gone
 EMBED_INLINE void read_changes(const RecordingValuesCtx *args)
 {
-    unsigned int record = CLI_JSON_NONE;
+    unsigned int record = JSON_NONE;
     // the step's line record in a tree of this call, given back as the call passes the changes on
-    CliJson tree;
+    Json tree;
     EMBED_CALL(cli_recording_internal.record, CliRecordingCtx,
                .at_u64 =
                    EMBED_CALL(cli_recording_index_internal.step, CliRecordingIndexCtx, .index = args->step).record,
                .record = &record, .json = &tree);
-    const CliJson *const json = &tree;
-    const unsigned int changed = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+    const Json *const json = &tree;
+    const unsigned int changed = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = json, .array = record, .index = 3u);
-    for (unsigned int member = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+    for (unsigned int member = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                           .node = changed, .type = CFG_JSON_OBJECT)
                                    ? json->node[changed].first
-                                   : CLI_JSON_NONE;
-         member != CLI_JSON_NONE; member = json->node[member].next)
+                                   : JSON_NONE;
+         member != JSON_NONE; member = json->node[member].next)
     {
-        EMBED_CALL(args->each, CliEachNameValueCfg, .context = args->context,
+        EMBED_CALL(args->each, EachNameValueCfg, .context = args->context,
                    .name = json->text + json->node[member].key,
-                   .value = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+                   .value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                        .json_read = json, .node = member, .length_pointer = NULL));
     }
-    const unsigned int deleted = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+    const unsigned int deleted = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = json, .array = record, .index = 4u);
-    for (unsigned int index = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = deleted, .index = index) != CLI_JSON_NONE;
+    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                             .json_read = json, .array = deleted, .index = index) != JSON_NONE;
          index += 1u)
     {
         const char *const name =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                           .json_read = json, .array = deleted, .index = index),
                        .length_pointer = NULL);
         if (name != NULL)
         {
-            EMBED_CALL(args->each, CliEachNameValueCfg, .context = args->context, .name = name, .value = NULL);
+            EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = name, .value = NULL);
         }
     }
-    g_platform_guard->buf_release(tree.node, g_cli_debug_owner);
+    g_platform_guard->buf_release(tree.node, g_debug_owner);
 }
 
 // The values stored as the call reads the steps of a frame: a cell of `capacity` of them for `owner`, and how many
@@ -70,14 +70,14 @@ typedef struct
 
 // a change applied to the values stored: the name's value taken out, and its new one put after the rest where it has
 // one
-static void read_value_append(const CliEachNameValueCfg *args)
+static void read_value_append(const EachNameValueCfg *args)
 {
     CliRecordedValues *const recorded = (CliRecordedValues *)args->context;
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < recorded->count; at += 1u)
     {
         if (!cellul.eq(
-                &(CatenaFinitaCfg){.src = recorded->values[at].name, .other = args->name, .cap = CLI_POOL_BYTES}))
+                &(CatenaFinitaCfg){.src = recorded->values[at].name, .other = args->name, .cap = POOL_BYTES}))
         {
             recorded->values[count] = recorded->values[at];
             count += 1u;
@@ -129,7 +129,7 @@ unsigned int cli_recording_values(const CliRecordingAtCtx *args)
     {
         const CliRecordedValue moved = values[one];
         unsigned int place = one;
-        while ((place > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = values[place - 1u].name,
+        while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = values[place - 1u].name,
                                            .other_pointer = moved.name) > 0))
         {
             values[place] = values[place - 1u];
@@ -175,11 +175,11 @@ typedef struct
     int has;
 } CliRecordedNeedle;
 
-static void read_on_find(const CliEachNameValueCfg *args)
+static void read_on_find(const EachNameValueCfg *args)
 {
     CliRecordedNeedle *const needle = (CliRecordedNeedle *)args->context;
     if (!needle->found &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = needle->name, .cap = CLI_POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = needle->name, .cap = POOL_BYTES})))
     {
         needle->found = 1;
         needle->has = (args->value != NULL);
@@ -190,7 +190,7 @@ static void read_on_find(const CliEachNameValueCfg *args)
 
 void cli_recording_history(const CliRecordingSerialCtx *args)
 {
-    void (*each)(const CliEachStepLineValueCfg *) = args->each;
+    void (*each)(const EachStepLineValueCfg *) = args->each;
     void *context = args->context;
     const CliRecording *const recording = &g_cli_replay->recording;
     if (args->serial >= recording->frame_max)
@@ -214,7 +214,7 @@ void cli_recording_history(const CliRecordingSerialCtx *args)
         // gave it, for an argument
         const unsigned int by = EMBED_CALL(cli_recording_index_internal.by_frame, CliRecordingIndexCtx,
                                            .index = frame.first + ((index > 0u) ? index - 1u : index));
-        EMBED_CALL(each, CliEachStepLineValueCfg, .context = context, .step = by,
+        EMBED_CALL(each, EachStepLineValueCfg, .context = context, .step = by,
                    .line = EMBED_CALL(cli_recording_index_internal.step, CliRecordingIndexCtx, .index = by).line,
                    .value = needle.has ? needle.value : NULL);
     }

@@ -100,11 +100,11 @@ void cli_db_pane_form_positioned(const CliDbPaneCtx *args)
 EMBED_INLINE void field_set(const DbFormCtx *args)
 {
     CliDbPaneForm *const form = &g_cli_db_pane_state.form;
-    EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &form->field[args->at], .owner = g_cli_db_pane_owner);
+    EMBED_CALL(text_typed.release, TypedCfg, .typed = &form->field[args->at], .owner = g_db_pane_owner);
     if (args->size != 0ULL)
     {
-        EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &form->field[args->at], .text = args->text, .size = args->size,
-                   .max = FORM_FIELD_MAX, .owner = g_cli_db_pane_owner);
+        EMBED_CALL(text_typed.put, TypedCfg, .typed = &form->field[args->at], .text = args->text, .size = args->size,
+                   .max = FORM_FIELD_MAX, .owner = g_db_pane_owner);
     }
 }
 
@@ -114,7 +114,7 @@ static void cli_db_pane_form_close_run(const CliDbPaneCtx *args)
     CliDbPaneForm *const form = &g_cli_db_pane_state.form;
     for (unsigned int at = 0u; at < CLI_DB_FORM_FIELDS; at += 1u)
     {
-        EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &form->field[at], .owner = g_cli_db_pane_owner);
+        EMBED_CALL(text_typed.release, TypedCfg, .typed = &form->field[at], .owner = g_db_pane_owner);
     }
     memor.set(&(MemoriaCfg){.dst = form, .val = 0, .bytes = sizeof(*form)});
     form->focused = CLI_DB_PANE_NONE;
@@ -156,14 +156,14 @@ static void cli_db_pane_form_open_run(const CliDbPaneCtx *args)
                                                                      .dst = &connection_read,
                                                                      .bytes = sizeof(connection_read)});
         const CliDbConnection *const connection = &connection_read;
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = form->was, .src = connection->name, .cap = CLI_NAME_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = form->was, .src = connection->name, .cap = NAME_MAX_LEN});
         const char *const texts[CLI_DB_FORM_FIELDS] = {connection->name, connection->host,     "",
                                                        connection->user, connection->database, connection->file,
                                                        connection->ssh};
         for (unsigned int at = 0u; at < CLI_DB_FORM_FIELDS; at += 1u)
         {
             EMBED_CALL(field_set, DbFormCtx, .at = at, .text = texts[at],
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = texts[at], .cap = CLI_PATH_MAX_LEN}));
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = texts[at], .cap = PATH_MAX_LEN}));
         }
         if (connection->port != 0u)
         {
@@ -215,10 +215,10 @@ static int cli_db_pane_form_row_run(const CliDbPaneCtx *args)
     if (place < CLI_DB_FORM_FIELDS)
     {
         row->type = CLI_DB_PANE_ROW_FIELD;
-        row->text = cli_message(s_field_labels[place]);
-        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = CLI_ERR_MSG_MAX_LEN});
+        row->text = command_line_message(s_field_labels[place]);
+        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = ERR_MSG_MAX_LEN});
         // the field's text copied out of the typed text's cell into the row's own bytes
-        row->detail_length = EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed_read = &form->field[place],
+        row->detail_length = EMBED_CALL(text_typed.copy, TypedCfg, .typed_read = &form->field[place],
                                         .dst = row->detail_copied, .capacity = FORM_FIELD_MAX);
         row->detail = row->detail_copied;
         row->focused = form->focused == place;
@@ -228,19 +228,19 @@ static int cli_db_pane_form_row_run(const CliDbPaneCtx *args)
     {
     case CLI_DB_FORM_TYPE:
         row->type = CLI_DB_PANE_ROW_CHOICE;
-        row->text = cli_message("db-form.type");
-        row->detail = cli_message(s_type_words[form->type]);
+        row->text = command_line_message("db-form.type");
+        row->detail = command_line_message(s_type_words[form->type]);
         break;
     case CLI_DB_FORM_MATTERS:
         row->type = CLI_DB_PANE_ROW_BOX;
-        row->text = cli_message("db-form.protected");
+        row->text = command_line_message("db-form.protected");
         row->on = form->matters;
         row->detail = "";
         break;
     case CLI_DB_FORM_GUARD:
         row->type = CLI_DB_PANE_ROW_CHOICE;
-        row->text = cli_message("db-form.guard");
-        row->detail = cli_message(s_guard_words[form->guard]);
+        row->text = command_line_message("db-form.guard");
+        row->detail = command_line_message(s_guard_words[form->guard]);
         break;
     case CLI_DB_FORM_BUTTONS: {
         row->type = CLI_DB_PANE_ROW_BUTTONS;
@@ -251,9 +251,9 @@ static int cli_db_pane_form_row_run(const CliDbPaneCtx *args)
         row->prompt.choices = form->editing ? 2u : 1u;
         for (unsigned int at = 0u; at < row->prompt.choices; at += 1u)
         {
-            row->prompt.choice[at] = cli_message(choices[at]);
+            row->prompt.choice[at] = command_line_message(choices[at]);
             row->prompt.choice_length[at] =
-                cellul.len(&(CatenaFinitaCfg){.src = row->prompt.choice[at], .cap = CLI_ERR_MSG_MAX_LEN});
+                cellul.len(&(CatenaFinitaCfg){.src = row->prompt.choice[at], .cap = ERR_MSG_MAX_LEN});
         }
         return 1;
     }
@@ -309,7 +309,7 @@ EMBED_INLINE void refusal_set(const DbFormCtx *args)
 // the field `at`'s text, with its end, copied into `dst` sized for `size` bytes
 EMBED_INLINE void field_copied(const DbFormCtx *args)
 {
-    (void)EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &g_cli_db_pane_state.form.field[args->at], .dst = args->dst,
+    (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &g_cli_db_pane_state.form.field[args->at], .dst = args->dst,
                      .capacity = args->size);
 }
 
@@ -322,23 +322,23 @@ EMBED_INLINE void form_saved(const DbFormCtx *args)
     CliDbPaneForm *const form = &pane->form;
     CliDbConnection connection;
     memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = sizeof(connection)});
-    EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_NAME, .dst = connection.name, .size = CLI_NAME_MAX_LEN);
+    EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_NAME, .dst = connection.name, .size = NAME_MAX_LEN);
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.type, .src = s_types[form->type], .cap = 16ULL});
     const int lite = form->type == 2u;
     if (lite)
     {
-        EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_FILE, .dst = connection.file, .size = CLI_PATH_MAX_LEN);
+        EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_FILE, .dst = connection.file, .size = PATH_MAX_LEN);
     }
     else
     {
-        EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_HOST, .dst = connection.host, .size = CLI_NAME_MAX_LEN);
-        EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_USER, .dst = connection.user, .size = CLI_NAME_MAX_LEN);
+        EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_HOST, .dst = connection.host, .size = NAME_MAX_LEN);
+        EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_USER, .dst = connection.user, .size = NAME_MAX_LEN);
         EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_DATABASE, .dst = connection.database,
-                   .size = CLI_NAME_MAX_LEN);
-        EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_SSH, .dst = connection.ssh, .size = CLI_NAME_MAX_LEN);
+                   .size = NAME_MAX_LEN);
+        EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_SSH, .dst = connection.ssh, .size = NAME_MAX_LEN);
         char port[FORM_FIELD_MAX];
         const unsigned long long port_length =
-            EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &form->field[CLI_DB_FORM_PORT], .dst = port,
+            EMBED_CALL(text_typed.copy, TypedCfg, .typed = &form->field[CLI_DB_FORM_PORT], .dst = port,
                        .capacity = sizeof(port));
         unsigned int value = 0u;
         for (unsigned long long at = 0ULL; at < port_length; at += 1ULL)
@@ -355,7 +355,7 @@ EMBED_INLINE void form_saved(const DbFormCtx *args)
     connection.matters = form->matters;
     (void)cellul.copy(
         &(CatenaFinitaCfg){.dst = connection.guard, .src = form->matters ? s_guards[form->guard] : "", .cap = 16ULL});
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_db_connection.save, CliDbConnectionCfg, .connection = &connection, .root = args->root,
                     .was = form->editing ? form->was : NULL, .err_msg = &err_msg))
@@ -363,7 +363,7 @@ EMBED_INLINE void form_saved(const DbFormCtx *args)
         EMBED_CALL(refusal_set, DbFormCtx, .text = why, .size = mmgr_line_finish(&err_msg));
         return;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = pane->chosen_name, .src = connection.name, .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = pane->chosen_name, .src = connection.name, .cap = NAME_MAX_LEN});
     EMBED_CALL(cli_db_pane_internal.form_close, CliDbPaneCtx, .at = 0u);
     EMBED_CALL(cli_db_pane.read, CliDbPaneCfg, .root = args->root);
     const char *const words[1] = {connection.name};
@@ -377,7 +377,7 @@ EMBED_INLINE void form_removed(const DbFormCtx *args)
 {
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     const CliDbPaneForm *const form = &pane->form;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     CliDbConnection removed;
     if (!EMBED_CALL(cli_db_root_name.remove, CliDbRootNameCfg, .root = args->root, .name = form->was,
@@ -466,8 +466,8 @@ static void cli_db_pane_type_run(const CliDbPaneInputCfg *args)
     {
         return;
     }
-    EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &form->field[form->focused], .text = args->text, .size = args->size,
-               .max = FORM_FIELD_MAX, .owner = g_cli_db_pane_owner);
+    EMBED_CALL(text_typed.put, TypedCfg, .typed = &form->field[form->focused], .text = args->text, .size = args->size,
+               .max = FORM_FIELD_MAX, .owner = g_db_pane_owner);
 }
 
 // One cli_db_pane_type as a job: what the caller asks
@@ -532,7 +532,7 @@ static int cli_db_pane_key_run(const CliDbPaneInputCfg *args)
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}) &&
         (form->focused < CLI_DB_FORM_FIELDS))
     {
-        EMBED_CALL(cli_typed.erase, CliTypedCfg, .typed = &form->field[form->focused], .owner = g_cli_db_pane_owner);
+        EMBED_CALL(text_typed.erase, TypedCfg, .typed = &form->field[form->focused], .owner = g_db_pane_owner);
         return 1;
     }
     return 0;

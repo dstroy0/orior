@@ -63,17 +63,17 @@ static const CliScriptsNs s_test_scripts = {.ask = ask_given,
                                             .quiet = cli_scripts_quiet,
                                             .timed = cli_scripts_timed};
 
-static int thread_given(const CliThreadCtx *args)
+static int thread_given(const ThreadCtx *args)
 {
     (void)args;
     s_starts += 1u;
     return !s_thread_refused;
 }
 
-static const CliThreadNs s_test_thread = {
-    .thread_start = thread_given, .job_start = cli_thread_job_start, .job_waited = cli_thread_job_waited};
+static const ThreadNs s_test_thread = {
+    .thread_start = thread_given, .job_start = thread_job_start, .job_waited = thread_job_waited};
 
-static void notice_given(const CliNoticesCfg *args)
+static void notice_given(const NoticesCfg *args)
 {
     (void)args;
     s_notices += 1u;
@@ -93,18 +93,18 @@ static int pass_given(PlatformPoolPass *pass)
 // worker takes it at once
 static unsigned int s_waits;
 
-static void wait_given(const CliWakeCtx *args)
+static void wait_given(const WakeCtx *args)
 {
     (void)args;
     s_waits += 1u;
     (void)cli_scripts_panels_press(&(CliScriptsPanelsCfg){.source = CLI_SCRIPTS_PRESS_ROW, .at = 1u});
 }
 
-static const CliWakeNs s_test_wake = {.wake_all = cli_wake_all,
-                                      .wake_read = cli_wake_read,
+static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
+                                      .wake_read = system_calls_wake_read,
                                       .wake_wait_seen = wait_given,
-                                      .wake_wait_for = cli_wake_wait_for,
-                                      .wake_wait_seen_for = cli_wake_wait_seen_for};
+                                      .wake_wait_for = system_calls_wake_wait_for,
+                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // The test's guard: the pool's, which refuses its next movable or temporary cell where the case asks
 static MinimumSecurityGuard s_guard;
@@ -139,18 +139,18 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 
 // the source compiled here, with the test's asks, threads, notices, passes and guard
 #define cli_scripts s_test_scripts
-#define cli_thread_internal s_test_thread
-#define cli_notice_post notice_given
+#define thread_internal s_test_thread
+#define notice_post notice_given
 #define platform_pool_pass_entered pass_given
 #define g_platform_guard s_test_guard
-#define cli_wake_internal s_test_wake
+#define wake_internal s_test_wake
 #include "ui/cli/src/scripts/scripts_panels.c"
 #undef cli_scripts
-#undef cli_thread_internal
-#undef cli_notice_post
+#undef thread_internal
+#undef notice_post
 #undef platform_pool_pass_entered
 #undef g_platform_guard
-#undef cli_wake_internal
+#undef wake_internal
 
 void setUp(void)
 {
@@ -273,7 +273,7 @@ void test_a_panel_shows_in_the_place_of_its_last_show_and_new_ones_come_after_up
     TEST_ASSERT_TRUE(shown("plug", "empty", 0u));
     s_movable_refused = 1;
     TEST_ASSERT_FALSE(shown("plug", "refused", 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("scripts-calls.no-memory-call"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("scripts-calls.no-memory-call"), s_why);
     // the panels fill to their max, and the show refuses one more and gives its cell back
     char name[16];
     for (unsigned int at = cli_scripts_panels_count(); at < CLI_SCRIPTS_PANELS; at += 1u)
@@ -285,7 +285,7 @@ void test_a_panel_shows_in_the_place_of_its_last_show_and_new_ones_come_after_up
         TEST_ASSERT_TRUE(shown("plug", name, 1u));
     }
     TEST_ASSERT_FALSE(shown("plug", "one more", 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("scripts-calls.too-many-panels"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("scripts-calls.too-many-panels"), s_why);
 }
 
 void test_a_hidden_panel_gives_its_place_to_the_last_and_the_display_follows(void)

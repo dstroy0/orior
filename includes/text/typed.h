@@ -8,30 +8,30 @@
 #include "../pool/pool.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliTypedCfg CliTypedCfg;
+typedef struct TypedCfg TypedCfg;
 
 // The typed bytes: the cell that they are in with their end, NULL while the reader typed none, and how many
 typedef struct
 {
     const CarcerMovableEntry *cell;
     unsigned long long length;
-} CliTyped;
+} Typed;
 
 // `size` bytes of `text` put after the typed bytes, up to `max` bytes with their end. The call leaves out a control
 // character and what follows it. It takes the cell once at `max` as the first byte comes. The cells are `owner`'s
-void cli_typed_put(const CliTypedCfg *args);
+void typed_put(const TypedCfg *args);
 // the last character erased: its lead byte and the continuation bytes after it
-void cli_typed_erase(const CliTypedCfg *args);
+void typed_erase(const TypedCfg *args);
 // the cell given back, and the bytes none
-void cli_typed_release(const CliTypedCfg *args);
+void typed_release(const TypedCfg *args);
 // the bytes of `typed_read`, or of `typed` where that is NULL, copied with their end into `dst`, `capacity` at max. How
 // many the call copied
-unsigned long long cli_typed_copy(const CliTypedCfg *args);
+unsigned long long typed_copy(const TypedCfg *args);
 
-struct CliTypedCfg
+struct TypedCfg
 {
-    CliTyped *typed;
-    const CliTyped *typed_read;
+    Typed *typed;
+    const Typed *typed_read;
     const char *text;
     unsigned long long size;
     unsigned long long max;
@@ -42,17 +42,17 @@ struct CliTypedCfg
 
 typedef struct
 {
-    void (*put)(const CliTypedCfg *args);
-    void (*erase)(const CliTypedCfg *args);
-    void (*release)(const CliTypedCfg *args);
-    unsigned long long (*copy)(const CliTypedCfg *args);
-} CliTypedNs;
-EMBED_TABLE_LAYOUT(CliTypedNs, put, erase, release, copy);
-EMBED_TABLE_STORAGE CliTypedNs cli_typed EMBED_UNUSED = {
-    .put = cli_typed_put,
-    .erase = cli_typed_erase,
-    .release = cli_typed_release,
-    .copy = cli_typed_copy,
+    void (*put)(const TypedCfg *args);
+    void (*erase)(const TypedCfg *args);
+    void (*release)(const TypedCfg *args);
+    unsigned long long (*copy)(const TypedCfg *args);
+} TypedNs;
+EMBED_TABLE_LAYOUT(TypedNs, put, erase, release, copy);
+EMBED_TABLE_STORAGE TypedNs text_typed EMBED_UNUSED = {
+    .put = typed_put,
+    .erase = typed_erase,
+    .release = typed_release,
+    .copy = typed_copy,
 };
 
 #endif

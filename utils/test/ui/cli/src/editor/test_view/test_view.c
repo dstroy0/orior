@@ -42,60 +42,60 @@ static char s_error[256];
 
 static int s_folder_created;
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 
-static char s_numbered_path[CLI_PATH_MAX_LEN];
+static char s_numbered_path[PATH_MAX_LEN];
 
 static char s_numbered[300 * 16];
 
-static CliViewInput view_key(const char *name)
+static ViewInput view_key(const char *name)
 {
-    CliViewInput input;
+    ViewInput input;
     memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
-    input.type = CLI_VIEW_KEY;
+    input.type = EDITOR_VIEW_KEY;
     input.name = name;
     return input;
 }
 
-static CliViewInput view_text(const char *text)
+static ViewInput view_text(const char *text)
 {
-    CliViewInput input;
+    ViewInput input;
     memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
-    input.type = CLI_VIEW_TEXT;
+    input.type = VIEW_TEXT;
     input.text = text;
     input.length = CLI_UNITY_LENGTH(text);
     return input;
 }
 
-static CliViewInput view_size(unsigned int rows)
+static ViewInput view_size(unsigned int rows)
 {
-    CliViewInput input = view_key("");
-    input.type = CLI_VIEW_SIZE;
+    ViewInput input = view_key("");
+    input.type = VIEW_SIZE;
     input.rows = rows;
     input.columns = 80u;
     return input;
 }
 
 // the input sent to the view `key`, asserted accepted
-static void input_sent_to(const char *key, const CliViewInput *input)
+static void input_sent_to(const char *key, const ViewInput *input)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const int accepted =
-        EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(accepted, s_error);
 }
 
 // the input sent to the view, asserted accepted
-static void input_sent(const CliViewInput *input)
+static void input_sent(const ViewInput *input)
 {
     input_sent_to(s_key, input);
 }
 
 // a key sent to the view, asserted accepted
-static void key(const CliNameCfg *args)
+static void key(const NameCfg *args)
 {
-    const CliViewInput input = view_key(args->name);
+    const ViewInput input = view_key(args->name);
     input_sent(&input);
 }
 
@@ -104,14 +104,14 @@ static void key_times(const char *name, unsigned int count)
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        EMBED_CALL(key, CliNameCfg, .name = name);
+        EMBED_CALL(key, NameCfg, .name = name);
     }
 }
 
 // text typed into the view, asserted accepted
 static void typed(const char *text)
 {
-    const CliViewInput input = view_text(text);
+    const ViewInput input = view_text(text);
     input_sent(&input);
 }
 
@@ -119,10 +119,10 @@ static void typed(const char *text)
 static void assert_at(unsigned long long line, unsigned long long col, unsigned long long anchor_line,
                       unsigned long long anchor_col)
 {
-    CliPosition cursor;
-    CliPosition anchor;
+    Position cursor;
+    Position anchor;
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = s_key, .cursor = &cursor, .anchor = &anchor));
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_key, .cursor = &cursor, .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(line, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(col, cursor.col);
     TEST_ASSERT_EQUAL_UINT64(anchor_line, anchor.line);
@@ -130,7 +130,7 @@ static void assert_at(unsigned long long line, unsigned long long col, unsigned 
 }
 
 // the lines the document gives asserted to read as the text the context holds
-static void lines_match(const CliEachTextLengthCfg *args)
+static void lines_match(const EachTextLengthCfg *args)
 {
     CLI_TEST_ASSERT_TEXT((const char *)args->context, args->text, args->length);
 }
@@ -138,15 +138,15 @@ static void lines_match(const CliEachTextLengthCfg *args)
 // the text's lines from `first` to before `last` asserted to read as `required`, joined by "\n"
 static void assert_reads(unsigned long long first, unsigned long long last, const char *required)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key.lines_each, CliDocumentKeyCfg, .key = s_key, .first = first,
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = s_key, .first = first,
                                 .last = last - 1ULL, .each = lines_match, .context = (void *)required));
 }
 
 // how many lines the text has
 static unsigned long long lines_now(void)
 {
-    CliShape shape;
-    return EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = s_key, .shape = &shape) ? shape.lines : 0ULL;
+    EditorShape shape;
+    return EMBED_CALL(document_text.shape, DocumentTextCfg, .key = s_key, .shape = &shape) ? shape.lines : 0ULL;
 }
 
 // the whole text asserted to read as `required`, its lines joined by "\n"
@@ -158,13 +158,13 @@ static void assert_full_text(const char *required)
 // a view opened anew on `text` as the file `path`, its language the plugin's by the extension, sized twenty rows
 static void fresh_named(const char *text, const char *path)
 {
-    CliShape shape;
-    const CliViewInput size = view_size(20u);
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = text,
+    EditorShape shape;
+    const ViewInput size = view_size(20u);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = text,
                                 .size = CLI_UNITY_LENGTH(text), .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = path));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = path));
     input_sent(&size);
 }
 
@@ -177,15 +177,15 @@ static void fresh(const char *text)
 // a second text stored and viewed, its cursor pressed to after `alp` on the second line
 static void words_view(void)
 {
-    const CliViewInput sized = {CLI_VIEW_SIZE, NULL, NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
-    const CliViewInput pressed = {
-        CLI_VIEW_POINTER, NULL, NULL, 0ULL, CLI_VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
-    const CliViewInput released = {
-        CLI_VIEW_POINTER, NULL, NULL, 0ULL, CLI_VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key2, .text = s_words_text,
+    const ViewInput sized = {VIEW_SIZE, NULL, NULL, 0ULL, 0u, 0ULL, 0ULL, 0u, 0, 0ULL, 10u, 40u, 0};
+    const ViewInput pressed = {
+        VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_DOWN, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
+    const ViewInput released = {
+        VIEW_POINTER, NULL, NULL, 0ULL, VIEW_POINTER_UP, 1ULL, 3ULL, 1u, 0, 0ULL, 0u, 0u, 0};
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key2, .text = s_words_text,
                                 .size = sizeof(s_words_text) - 1u, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key2, .path = "check/words.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key2, .path = "check/words.txt"));
     input_sent_to(s_key2, &sized);
     input_sent_to(s_key2, &pressed);
     input_sent_to(s_key2, &released);
@@ -195,11 +195,11 @@ static void words_view(void)
 static int place_of(const char *key)
 {
     int place = -1;
-    for (unsigned int at = 0u; at < cli_view_count(); at += 1u)
+    for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
     {
-        char named[CLI_NAME_MAX_LEN];
-        if (cli_view_key(&(CliViewAtCfg){.at = at, .key_out = named}) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = named, .other = key, .cap = CLI_NAME_MAX_LEN}))
+        char named[NAME_MAX_LEN];
+        if (editor_view_key(&(ViewAtCfg){.at = at, .key_out = named}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = named, .other = key, .cap = NAME_MAX_LEN}))
         {
             // a place among the views is far inside what an int represents
             place = (int)at;
@@ -212,7 +212,7 @@ static int place_of(const char *key)
 // index it, and show it in a view ten rows high
 static void paged_view(void)
 {
-    const CliViewInput size = view_size(10u);
+    const ViewInput size = view_size(10u);
     char err_text[256];
     VerbaLinea err_msg = {err_text, sizeof(err_text), 0ULL};
     VerbaLinea opened = {s_out, sizeof(s_out), 0ULL};
@@ -223,7 +223,7 @@ static void paged_view(void)
         VerbaLinea numbered = {s_numbered, sizeof(s_numbered), 0ULL};
         s_folder_created = 1;
         cli_unity_folder("view", s_folder);
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "numbered.txt",
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "numbered.txt",
                    .joined = s_numbered_path);
         for (unsigned long long line = 0ULL; line < 300ULL; line += 1ULL)
         {
@@ -237,40 +237,40 @@ static void paged_view(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_paged, .path = s_numbered_path,
                                 .out = &opened, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = s_paged, .from = 0ULL, .to = 40ULL));
-    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
+        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_paged, .from = 0ULL, .to = 40ULL));
+    const unsigned long long until = clock_milliseconds() + 5000ULL;
     while ((!EMBED_CALL(cli_pages.count, CliPagesCfg, .key = s_paged, .lines = &lines, .whole = &whole) || !whole) &&
-           (cli_clock_milliseconds() < until))
+           (clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
     }
     TEST_ASSERT_TRUE(whole);
     TEST_ASSERT_EQUAL_UINT64(301ULL, lines);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_paged, .path = s_numbered_path));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_paged, .path = s_numbered_path));
     input_sent_to(s_paged, &size);
 }
 
 // the paged view closed and its text released
 static void paged_closed(void)
 {
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_paged);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_paged);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_paged);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_paged);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = s_paged);
 }
 
 // a key sent to the paged view, asserted accepted
 static void paged_key(const char *name)
 {
-    const CliViewInput input = view_key(name);
+    const ViewInput input = view_key(name);
     input_sent_to(s_paged, &input);
 }
 
 // the paged cursor asserted at line, col, the anchor there too
 static void assert_paged_at(unsigned long long line, unsigned long long col)
 {
-    CliPosition cursor;
-    CliPosition anchor;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = s_paged, .cursor = &cursor,
+    Position cursor;
+    Position anchor;
+    TEST_ASSERT_TRUE(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_paged, .cursor = &cursor,
                                 .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(line, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(col, cursor.col);
@@ -285,14 +285,14 @@ static void view_set_up(void)
 
 static void view_tear_down(void)
 {
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
 }
 
 // what the views last passed the watcher: the moment and its key and path, and the last frame's view
 static char s_watched[256];
 
-static CliViewDrawn s_drawn;
+static ViewDrawn s_drawn;
 
 static void watched_put(const char *moment, const char *key, const char *path)
 {
@@ -308,7 +308,7 @@ static void watched_put(const char *moment, const char *key, const char *path)
     (void)mmgr_line_finish(&line);
 }
 
-static void watched_drawn(const CliViewDrawn *drawn)
+static void watched_drawn(const ViewDrawn *drawn)
 {
     s_drawn = *drawn;
     watched_put("drawn", drawn->key, NULL);
@@ -329,16 +329,16 @@ void test_the_view_displayed_and_the_one_displayed_before_it_are_known_by_their_
     fresh_named(s_text, "check/view.c");
     const int first = place_of(s_key);
     TEST_ASSERT_TRUE(first >= 0);
-    cli_view_show(&(CliViewAtCfg){.at = (unsigned int)first});
-    TEST_ASSERT_EQUAL_INT(first, cli_view_displayed());
+    view_show(&(ViewAtCfg){.at = (unsigned int)first});
+    TEST_ASSERT_EQUAL_INT(first, editor_view_displayed());
     words_view();
     const int second = place_of(s_key2);
     TEST_ASSERT_TRUE((second >= 0) && (second != first));
-    cli_view_show(&(CliViewAtCfg){.at = (unsigned int)second});
-    TEST_ASSERT_EQUAL_INT(second, cli_view_displayed());
-    TEST_ASSERT_EQUAL_INT(first, cli_view_last());
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+    view_show(&(ViewAtCfg){.at = (unsigned int)second});
+    TEST_ASSERT_EQUAL_INT(second, editor_view_displayed());
+    TEST_ASSERT_EQUAL_INT(first, editor_view_last());
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
 }
 
 void test_the_split_holds_a_view_beside_the_one_displayed_and_the_two_trade_places(void)
@@ -347,34 +347,34 @@ void test_the_split_holds_a_view_beside_the_one_displayed_and_the_two_trade_plac
     const int first = place_of(s_key);
     words_view();
     const int second = place_of(s_key2);
-    cli_view_show(&(CliViewAtCfg){.at = (unsigned int)first});
-    TEST_ASSERT_EQUAL_INT(-1, cli_view_beside());
-    cli_view_beside_show(&(CliViewAtCfg){.at = (unsigned int)second});
-    TEST_ASSERT_EQUAL_INT(second, cli_view_beside());
-    TEST_ASSERT_EQUAL_INT(first, cli_view_displayed());
-    cli_view_beside_swap();
-    TEST_ASSERT_EQUAL_INT(second, cli_view_displayed());
-    TEST_ASSERT_EQUAL_INT(first, cli_view_beside());
+    view_show(&(ViewAtCfg){.at = (unsigned int)first});
+    TEST_ASSERT_EQUAL_INT(-1, view_beside());
+    view_beside_show(&(ViewAtCfg){.at = (unsigned int)second});
+    TEST_ASSERT_EQUAL_INT(second, view_beside());
+    TEST_ASSERT_EQUAL_INT(first, editor_view_displayed());
+    view_beside_swap();
+    TEST_ASSERT_EQUAL_INT(second, editor_view_displayed());
+    TEST_ASSERT_EQUAL_INT(first, view_beside());
     // the view of the second split, shown, trades places with the one on display
-    cli_view_show(&(CliViewAtCfg){.at = (unsigned int)first});
-    TEST_ASSERT_EQUAL_INT(first, cli_view_displayed());
-    TEST_ASSERT_EQUAL_INT(second, cli_view_beside());
-    cli_view_beside_close();
-    TEST_ASSERT_EQUAL_INT(-1, cli_view_beside());
+    view_show(&(ViewAtCfg){.at = (unsigned int)first});
+    TEST_ASSERT_EQUAL_INT(first, editor_view_displayed());
+    TEST_ASSERT_EQUAL_INT(second, view_beside());
+    view_beside_close();
+    TEST_ASSERT_EQUAL_INT(-1, view_beside());
     // the close of the view on display gives the keys to the view of the second split, and the split shuts
-    cli_view_beside_show(&(CliViewAtCfg){.at = (unsigned int)second});
-    cli_view_show(&(CliViewAtCfg){.at = (unsigned int)first});
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    TEST_ASSERT_EQUAL_INT(place_of(s_key2), cli_view_displayed());
-    TEST_ASSERT_EQUAL_INT(-1, cli_view_beside());
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+    view_beside_show(&(ViewAtCfg){.at = (unsigned int)second});
+    view_show(&(ViewAtCfg){.at = (unsigned int)first});
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    TEST_ASSERT_EQUAL_INT(place_of(s_key2), editor_view_displayed());
+    TEST_ASSERT_EQUAL_INT(-1, view_beside());
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
 }
 
 void test_a_table_frame_positions_each_field_at_its_column_offset(void)
 {
     fresh_named("a\tbb\tc\nxxxx\ty\tz", "check/table.tsv");
-    const CliViewFrame *const frame = cli_unity_frame(s_key);
+    const ViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_UINT32('\t', frame->table);
     TEST_ASSERT_EQUAL_UINT32(0u, frame->table_quote);
@@ -390,12 +390,12 @@ void test_a_cell_in_a_table_column_maps_to_the_field_at_that_cell(void)
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
     fresh_named("a\tbb\tc\nxxxx\ty\tz", "check/table.tsv");
-    const CliViewFrame *const frame = cli_unity_frame(s_key);
+    const ViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key, .row = 0ULL, .column = 6ULL,
+    TEST_ASSERT_TRUE(EMBED_CALL(view_row.position_at, ViewRowCfg, .key = s_key, .row = 0ULL, .column = 6ULL,
                                 .line = &line, .col = &col));
     TEST_ASSERT_EQUAL_UINT64(3ULL, col);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key, .row = 0ULL, .column = 8ULL,
+    TEST_ASSERT_TRUE(EMBED_CALL(view_row.position_at, ViewRowCfg, .key = s_key, .row = 0ULL, .column = 8ULL,
                                 .line = &line, .col = &col));
     TEST_ASSERT_EQUAL_UINT64(5ULL, col);
 }
@@ -403,7 +403,7 @@ void test_a_cell_in_a_table_column_maps_to_the_field_at_that_cell(void)
 void test_a_quoted_field_contains_the_delimiter_as_a_character(void)
 {
     fresh_named("a,\"x,y\",c\nlonger,b,c", "check/table.csv");
-    const CliViewFrame *const frame = cli_unity_frame(s_key);
+    const ViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_UINT32(',', frame->table);
     TEST_ASSERT_EQUAL_UINT32('"', frame->table_quote);
@@ -414,13 +414,13 @@ void test_a_quoted_field_contains_the_delimiter_as_a_character(void)
 
 void test_a_table_s_column_widths_are_measured_over_every_line_as_it_opens(void)
 {
-    const CliViewInput size = view_size(1u);
+    const ViewInput size = view_size(1u);
     // the frame of a one-row view holds the rows past it too, three lines of five, and the widest field is on the last
     fresh_named("a\tb\nx\ty\nx\ty\nx\ty\nlonger\tc", "check/table.tsv");
     input_sent(&size);
-    const CliViewFrame *const frame = cli_unity_frame(s_key);
+    const ViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
-    TEST_ASSERT_EQUAL_UINT32(1u + CLI_VIEW_ROWS_PAST, frame->count);
+    TEST_ASSERT_EQUAL_UINT32(1u + VIEW_ROWS_PAST, frame->count);
     TEST_ASSERT_EQUAL_UINT32(2u, frame->column_count);
     TEST_ASSERT_EQUAL_UINT64(7ULL, frame->column_offset[1]);
 }
@@ -428,7 +428,7 @@ void test_a_table_s_column_widths_are_measured_over_every_line_as_it_opens(void)
 void test_a_table_frame_carries_the_offset_past_its_last_column(void)
 {
     fresh_named("a\tbb\tc\nxxxx\ty\tz", "check/table.tsv");
-    const CliViewFrame *const frame = cli_unity_frame(s_key);
+    const ViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_UINT32(3u, frame->column_count);
     TEST_ASSERT_EQUAL_UINT64(10ULL, frame->column_offset[3]);
@@ -436,83 +436,83 @@ void test_a_table_frame_carries_the_offset_past_its_last_column(void)
 
 void test_a_column_input_sets_that_column_s_width(void)
 {
-    CliViewInput input = view_key("");
-    input.type = CLI_VIEW_COLUMN;
+    ViewInput input = view_key("");
+    input.type = VIEW_COLUMN;
     input.column = 0ULL;
     input.columns = 10u;
     fresh_named("a\tbb\tc\nxxxx\ty\tz", "check/table.tsv");
     input_sent(&input);
-    const CliViewFrame *const frame = cli_unity_frame(s_key);
+    const ViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_UINT64(11ULL, frame->column_offset[1]);
     TEST_ASSERT_EQUAL_UINT64(14ULL, frame->column_offset[2]);
     input.columns = 2u;
     input_sent(&input);
-    const CliViewFrame *const narrowed = cli_unity_frame(s_key);
+    const ViewFrame *const narrowed = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(narrowed);
     TEST_ASSERT_EQUAL_UINT64(3ULL, narrowed->column_offset[1]);
 }
 
 void test_the_watcher_is_passed_each_view_opened_each_frame_made_and_each_view_closing(void)
 {
-    static const CliViewWatcher s_watcher = {watched_drawn, watched_opened, watched_closing};
-    cli_view_watch(&(CliViewAtCfg){.watcher = &s_watcher});
+    static const ViewWatcher s_watcher = {watched_drawn, watched_opened, watched_closing};
+    view_watch(&(ViewAtCfg){.watcher = &s_watcher});
     fresh_named("one\ntwo\nthree", "check/watched.c");
     TEST_ASSERT_EQUAL_STRING("opened check:view check/watched.c", s_watched);
     key_times("Down", 1u);
-    const CliViewFrame *const frame = cli_unity_frame(s_key);
+    const ViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_STRING("drawn check:view", s_watched);
     TEST_ASSERT_EQUAL_UINT64(1ULL, s_drawn.cursor.line);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_drawn.top);
     TEST_ASSERT_EQUAL_UINT64(3ULL, s_drawn.lines);
     TEST_ASSERT_EQUAL_UINT(20u, s_drawn.rows);
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
     TEST_ASSERT_EQUAL_STRING("closing check:view", s_watched);
-    cli_view_watch(&(CliViewAtCfg){.watcher = NULL});
+    view_watch(&(ViewAtCfg){.watcher = NULL});
 }
 
 void test_a_views_name_is_the_last_part_of_its_files_path(void)
 {
     fresh_named("a", "check/sub\\named.txt");
     unsigned int at = 0u;
-    char key[CLI_NAME_MAX_LEN];
-    while ((at < cli_view_count()) && cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = s_key, .cap = CLI_NAME_MAX_LEN}))
+    char key[NAME_MAX_LEN];
+    while ((at < editor_view_count()) && editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = s_key, .cap = NAME_MAX_LEN}))
     {
         at += 1u;
     }
-    char path[CLI_PATH_MAX_LEN];
-    TEST_ASSERT_EQUAL_STRING("named.txt", cli_view_name_at(&(CliViewAtCfg){.at = at, .path_out = path}));
-    TEST_ASSERT_NULL(cli_view_name_at(&(CliViewAtCfg){.at = cli_view_count(), .path_out = path}));
+    char path[PATH_MAX_LEN];
+    TEST_ASSERT_EQUAL_STRING("named.txt", view_name_at(&(ViewAtCfg){.at = at, .path_out = path}));
+    TEST_ASSERT_NULL(view_name_at(&(ViewAtCfg){.at = editor_view_count(), .path_out = path}));
 }
 
 void test_a_view_opened_with_no_path_is_a_panes_and_is_among_no_tabs(void)
 {
     fresh_named("a", "check/named.txt");
-    const unsigned int before = cli_view_count();
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key2, .text = "pane", .size = 4u,
+    const unsigned int before = editor_view_count();
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key2, .text = "pane", .size = 4u,
                                 .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key2, .path = ""));
-    TEST_ASSERT_EQUAL_UINT(before, cli_view_count());
-    char key[CLI_NAME_MAX_LEN];
-    for (unsigned int at = 0u; at < cli_view_count(); at += 1u)
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key2, .path = ""));
+    TEST_ASSERT_EQUAL_UINT(before, editor_view_count());
+    char key[NAME_MAX_LEN];
+    for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
     {
-        TEST_ASSERT_TRUE(cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}));
-        TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = key, .other = s_key2, .cap = CLI_NAME_MAX_LEN}));
+        TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}));
+        TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = key, .other = s_key2, .cap = NAME_MAX_LEN}));
     }
-    cli_view_show(&(CliViewAtCfg){.at = before - 1u});
-    TEST_ASSERT_EQUAL_INT((int)before - 1, cli_view_displayed());
-    TEST_ASSERT_TRUE(cli_view_key(&(CliViewAtCfg){.at = (unsigned int)cli_view_displayed(), .key_out = key}));
-    TEST_ASSERT_TRUE(cellul.eq(&(CatenaFinitaCfg){.src = key, .other = s_key, .cap = CLI_NAME_MAX_LEN}));
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+    view_show(&(ViewAtCfg){.at = before - 1u});
+    TEST_ASSERT_EQUAL_INT((int)before - 1, editor_view_displayed());
+    TEST_ASSERT_TRUE(editor_view_key(&(ViewAtCfg){.at = (unsigned int)editor_view_displayed(), .key_out = key}));
+    TEST_ASSERT_TRUE(cellul.eq(&(CatenaFinitaCfg){.src = key, .other = s_key, .cap = NAME_MAX_LEN}));
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
 }
 
 void test_a_view_does_not_open_on_a_text_not_stored(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = "check:none", .path = ""));
+    TEST_ASSERT_FALSE(EMBED_CALL(view_table.open, ViewCfg, .key = "check:none", .path = ""));
 }
 
 void test_the_word_at_a_position_is_the_word_the_position_touches(void)
@@ -522,10 +522,10 @@ void test_the_word_at_a_position_is_the_word_the_position_touches(void)
     char word[64];
     words_view();
     const int found =
-        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 7ULL,
+        EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 7ULL,
                    .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(found);
     TEST_ASSERT_EQUAL_UINT64(6ULL, from);
     TEST_ASSERT_EQUAL_UINT64(10ULL, to);
@@ -539,13 +539,13 @@ void test_a_position_at_a_words_end_touches_it(void)
     char word[64];
     words_view();
     const int found =
-        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 10ULL,
+        EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 10ULL,
                    .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
     const int found_first =
-        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 5ULL,
+        EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = s_key2, .line_value = 0ULL, .col_value = 5ULL,
                    .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(found);
     TEST_ASSERT_TRUE(found_first);
     TEST_ASSERT_EQUAL_UINT64(0ULL, from);
@@ -559,10 +559,10 @@ void test_an_empty_line_has_no_word(void)
     char word[64];
     words_view();
     const int found =
-        EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = s_key2, .line_value = 2ULL, .col_value = 0ULL,
+        EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = s_key2, .line_value = 2ULL, .col_value = 0ULL,
                    .from = &from, .to = &to, .word_text = word, .capacity = sizeof(word));
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_FALSE(found);
 }
 
@@ -571,10 +571,10 @@ void test_a_row_and_a_cell_from_the_views_top_position_a_line_and_a_column(void)
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
     words_view();
-    const int positioned = EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key2, .row = 1ULL,
+    const int positioned = EMBED_CALL(view_row.position_at, ViewRowCfg, .key = s_key2, .row = 1ULL,
                                       .column = 7ULL, .line = &line, .col = &col);
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(positioned);
     TEST_ASSERT_EQUAL_UINT64(1ULL, line);
     TEST_ASSERT_EQUAL_UINT64(7ULL, col);
@@ -585,10 +585,10 @@ void test_a_cell_end_the_lines_end_positions_its_end(void)
     unsigned long long line = 0ULL;
     unsigned long long col = 0ULL;
     words_view();
-    const int positioned = EMBED_CALL(cli_view_row.position_at, CliViewRowCfg, .key = s_key2, .row = 0ULL,
+    const int positioned = EMBED_CALL(view_row.position_at, ViewRowCfg, .key = s_key2, .row = 0ULL,
                                       .column = 40ULL, .line = &line, .col = &col);
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(positioned);
     TEST_ASSERT_EQUAL_UINT64(0ULL, line);
     TEST_ASSERT_EQUAL_UINT64(10ULL, col);
@@ -599,10 +599,10 @@ void test_the_prefix_is_the_word_before_the_cursor(void)
     unsigned long long from = 0ULL;
     char word[64];
     words_view();
-    const int found = EMBED_CALL(cli_view_from.prefix, CliViewFromCfg, .key = s_key2, .from = &from, .prefix = word,
+    const int found = EMBED_CALL(editor_view_from.prefix, ViewFromCfg, .key = s_key2, .from = &from, .prefix = word,
                                  .capacity = sizeof(word));
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key2);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key2);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key2);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key2);
     TEST_ASSERT_TRUE(found);
     TEST_ASSERT_EQUAL_UINT64(0ULL, from);
     TEST_ASSERT_EQUAL_STRING("alp", word);
@@ -629,9 +629,9 @@ void test_end_finds_the_lines_end_through_the_pages(void)
 void test_the_keys_of_a_command_sent_to_the_view_run_nothing_as_the_catalog_gives_it_the_id(void)
 {
     fresh_named("x y", "check/view.html");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+A");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+/");
-    EMBED_CALL(key, CliNameCfg, .name = "Mod+Shift+K");
+    EMBED_CALL(key, NameCfg, .name = "Mod+A");
+    EMBED_CALL(key, NameCfg, .name = "Mod+/");
+    EMBED_CALL(key, NameCfg, .name = "Mod+Shift+K");
     assert_full_text("x y");
     assert_at(0ULL, 0ULL, 0ULL, 0ULL);
 }
@@ -639,44 +639,44 @@ void test_the_keys_of_a_command_sent_to_the_view_run_nothing_as_the_catalog_give
 void test_replace_all_puts_the_replace_text_over_every_match_and_undo_takes_it_back_in_one_step(void)
 {
     fresh("foo bar foo\nfoo");
-    EMBED_CALL(key, CliNameCfg, .name = "replace");
+    EMBED_CALL(key, NameCfg, .name = "replace");
     typed("foo");
     // Tab moves the keys from the query to the replace field
-    EMBED_CALL(key, CliNameCfg, .name = "Tab");
+    EMBED_CALL(key, NameCfg, .name = "Tab");
     typed("x");
-    EMBED_CALL(key, CliNameCfg, .name = "replace-all");
+    EMBED_CALL(key, NameCfg, .name = "replace-all");
     assert_full_text("x bar x\nx");
-    EMBED_CALL(key, CliNameCfg, .name = "undo");
+    EMBED_CALL(key, NameCfg, .name = "undo");
     assert_full_text("foo bar foo\nfoo");
 }
 
 void test_replace_one_selects_a_match_then_replaces_it_and_selects_the_next(void)
 {
     fresh("foo bar foo\nfoo");
-    EMBED_CALL(key, CliNameCfg, .name = "replace");
+    EMBED_CALL(key, NameCfg, .name = "replace");
     typed("foo");
-    EMBED_CALL(key, CliNameCfg, .name = "Tab");
+    EMBED_CALL(key, NameCfg, .name = "Tab");
     typed("ab");
     // Enter in the replace field is Replace One. The selection is no match. It thus only selects the next
-    EMBED_CALL(key, CliNameCfg, .name = "Enter");
+    EMBED_CALL(key, NameCfg, .name = "Enter");
     assert_full_text("foo bar foo\nfoo");
     assert_at(0ULL, 11ULL, 0ULL, 8ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "replace-one");
+    EMBED_CALL(key, NameCfg, .name = "replace-one");
     assert_full_text("foo bar ab\nfoo");
     assert_at(1ULL, 3ULL, 1ULL, 0ULL);
     // where the query holds text, Replace gives the keys to the replace field, and Find to the query
-    EMBED_CALL(key, CliNameCfg, .name = "find");
+    EMBED_CALL(key, NameCfg, .name = "find");
     typed("d");
-    EMBED_CALL(key, CliNameCfg, .name = "replace");
-    EMBED_CALL(key, CliNameCfg, .name = "replace-all");
+    EMBED_CALL(key, NameCfg, .name = "replace");
+    EMBED_CALL(key, NameCfg, .name = "replace-all");
     assert_full_text("foo bar ab\nfoo");
 }
 
 void test_comment_wraps_the_selection_in_a_languages_block_marks(void)
 {
     fresh_named("x y", "check/view.html");
-    EMBED_CALL(key, CliNameCfg, .name = "select-all");
-    EMBED_CALL(key, CliNameCfg, .name = "comment");
+    EMBED_CALL(key, NameCfg, .name = "select-all");
+    EMBED_CALL(key, NameCfg, .name = "comment");
     assert_full_text("<!-- x y -->");
     assert_at(0ULL, 8ULL, 0ULL, 5ULL);
 }
@@ -684,51 +684,51 @@ void test_comment_wraps_the_selection_in_a_languages_block_marks(void)
 void test_comment_over_a_wrapped_selection_removes_the_marks_and_the_space_inside_each(void)
 {
     fresh_named("x y", "check/view.html");
-    EMBED_CALL(key, CliNameCfg, .name = "select-all");
-    EMBED_CALL(key, CliNameCfg, .name = "comment");
-    EMBED_CALL(key, CliNameCfg, .name = "select-all");
-    EMBED_CALL(key, CliNameCfg, .name = "comment");
+    EMBED_CALL(key, NameCfg, .name = "select-all");
+    EMBED_CALL(key, NameCfg, .name = "comment");
+    EMBED_CALL(key, NameCfg, .name = "select-all");
+    EMBED_CALL(key, NameCfg, .name = "comment");
     assert_full_text("x y");
     assert_at(0ULL, 3ULL, 0ULL, 0ULL);
-    EMBED_CALL(key, CliNameCfg, .name = "undo");
+    EMBED_CALL(key, NameCfg, .name = "undo");
     assert_full_text("<!-- x y -->");
 }
 
 void test_left_and_backspace_past_a_line_end_come_back_a_cell_each(void)
 {
-    cli_view_past_ends_set(&(CliViewAtCfg){.on = 1});
+    view_past_ends_set(&(ViewAtCfg){.on = 1});
     fresh("ab");
-    EMBED_CALL(key, CliNameCfg, .name = "End");
+    EMBED_CALL(key, NameCfg, .name = "End");
     key_times("Right", 4u);
-    EMBED_CALL(key, CliNameCfg, .name = "Left");
-    EMBED_CALL(key, CliNameCfg, .name = "Backspace");
+    EMBED_CALL(key, NameCfg, .name = "Left");
+    EMBED_CALL(key, NameCfg, .name = "Backspace");
     typed("x");
-    cli_view_past_ends_set(&(CliViewAtCfg){.on = 0});
+    view_past_ends_set(&(ViewAtCfg){.on = 0});
     assert_full_text("ab  x");
 }
 
 void test_sticky_rows_and_the_fill_width_are_switched_for_every_view(void)
 {
-    TEST_ASSERT_TRUE(cli_view_sticky());
-    cli_view_sticky_set(&(CliViewAtCfg){.on = 0});
-    TEST_ASSERT_FALSE(cli_view_sticky());
-    cli_view_sticky_set(&(CliViewAtCfg){.on = 1});
-    TEST_ASSERT_EQUAL_UINT64(0ULL, cli_view_fill());
-    cli_view_fill_set(&(CliViewAtCfg){.columns = 72ULL});
-    TEST_ASSERT_EQUAL_UINT64(72ULL, cli_view_fill());
-    cli_view_fill_set(&(CliViewAtCfg){.columns = 0ULL});
+    TEST_ASSERT_TRUE(view_sticky());
+    view_sticky_set(&(ViewAtCfg){.on = 0});
+    TEST_ASSERT_FALSE(view_sticky());
+    view_sticky_set(&(ViewAtCfg){.on = 1});
+    TEST_ASSERT_EQUAL_UINT64(0ULL, view_fill());
+    view_fill_set(&(ViewAtCfg){.columns = 72ULL});
+    TEST_ASSERT_EQUAL_UINT64(72ULL, view_fill());
+    view_fill_set(&(ViewAtCfg){.columns = 0ULL});
 }
 
 void test_a_pages_edits_are_written_to_the_paged_text(void)
 {
-    static const CliEdit s_edit[1] = {{{0u, 0u}, {0u, 0u}, "x", 1u}};
-    const CliEdit *const changes[1] = {s_edit};
+    static const Edit s_edit[1] = {{{0u, 0u}, {0u, 0u}, "x", 1u}};
+    const Edit *const changes[1] = {s_edit};
     const unsigned int edits[1] = {1u};
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     paged_view();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_out.paged_edit, CliDocumentOutCfg, .key = s_paged, .changes = changes,
+    TEST_ASSERT_TRUE(EMBED_CALL(document_out.paged_edit, DocumentOutCfg, .key = s_paged, .changes = changes,
                                 .edits = edits, .count_u32 = 1u, .err_msg = &err_msg));
-    const CliViewFrame *const frame = cli_unity_frame(s_paged);
+    const ViewFrame *const frame = cli_unity_frame(s_paged);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(7ULL, frame->row[0].length);
     TEST_ASSERT_EQUAL_MEMORY("xline 0", frame->bytes + frame->row[0].text, 7u);
@@ -737,32 +737,32 @@ void test_a_pages_edits_are_written_to_the_paged_text(void)
 
 void test_the_session_saves_the_open_views_paths_and_restores_them_from_the_folders_entries(void)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char restored_key[CLI_NAME_MAX_LEN] = "";
+    char home[PATH_MAX_LEN];
+    char restored_key[NAME_MAX_LEN] = "";
     paged_view();
     cli_unity_folder("view_session_home", home);
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home));
-    cli_view_session_save(&(CliViewAtCfg){.root = s_folder});
+    view_session_save(&(ViewAtCfg){.root = s_folder});
     paged_closed();
-    const unsigned int before = cli_view_count();
-    CliStateEntries entries = cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = home, .owner = g_cli_text_owner});
+    const unsigned int before = editor_view_count();
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = home, .owner = g_text_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
-    cli_view_session_restore(s_folder, &entries, 20u, 80u);
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries, .owner = g_cli_text_owner});
-    TEST_ASSERT_EQUAL_UINT(before + 1u, cli_view_count());
-    for (unsigned int at = 0u; at < cli_view_count(); at += 1u)
+    view_session_restore(s_folder, &entries, 20u, 80u);
+    state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_text_owner});
+    TEST_ASSERT_EQUAL_UINT(before + 1u, editor_view_count());
+    for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
     {
-        char path[CLI_PATH_MAX_LEN];
-        if (cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path}) &&
-            EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = path, .size = CLI_UNITY_LENGTH(path),
+        char path[PATH_MAX_LEN];
+        if (view_path_at(&(ViewAtCfg){.at = at, .path_out = path}) &&
+            EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = path, .size = CLI_UNITY_LENGTH(path),
                        .suffix = "numbered.txt"))
         {
-            (void)cli_view_key(&(CliViewAtCfg){.at = at, .key_out = restored_key});
+            (void)editor_view_key(&(ViewAtCfg){.at = at, .key_out = restored_key});
         }
     }
     TEST_ASSERT_NOT_EQUAL_MESSAGE(0, restored_key[0], "the numbered file's view is open again");
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = restored_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = restored_key);
 }
 
 // ---- the cases of the first suite test_view_edits ----
@@ -771,25 +771,25 @@ static const char view_edits_s_key[] = "view_edits_check";
 
 static const char view_edits_s_text[] = "alpha\nbeta\ngamma\n";
 
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 
 static void view_edits_set_up(void)
 {
     cli_unity_begun();
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = view_edits_s_key,
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = view_edits_s_key,
                                 .text = view_edits_s_text, .size = sizeof(view_edits_s_text) - 1u, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = view_edits_s_key, .path = "check/edits.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = view_edits_s_key, .path = "check/edits.txt"));
 }
 
 static void view_edits_tear_down(void)
 {
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = view_edits_s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = view_edits_s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = view_edits_s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = view_edits_s_key);
 }
 
 // the text the document gives asserted to read as the text the context holds
-static void text_matches(const CliEachTextLengthCfg *args)
+static void text_matches(const EachTextLengthCfg *args)
 {
     CLI_TEST_ASSERT_TEXT((const char *)args->context, args->text, args->length);
 }
@@ -797,19 +797,19 @@ static void text_matches(const CliEachTextLengthCfg *args)
 // the whole text asserted to read as `required`
 static void text_is(const char *required)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = view_edits_s_key,
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = view_edits_s_key,
                                 .each = text_matches, .context = (void *)required));
 }
 
 // the key `name` sent to the view
 static void keyed(const char *name)
 {
-    CliViewInput input;
+    ViewInput input;
     memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
-    input.type = CLI_VIEW_KEY;
+    input.type = EDITOR_VIEW_KEY;
     input.name = name;
     VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = view_edits_s_key, .input = &input,
+    TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = view_edits_s_key, .input = &input,
                                 .err_msg = &err_msg));
 }
 
@@ -817,10 +817,10 @@ static void keyed(const char *name)
 static void reopened(const char *text, unsigned long long size)
 {
     view_edits_tear_down();
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = view_edits_s_key, .text = text,
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = view_edits_s_key, .text = text,
                                 .size = size, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = view_edits_s_key, .path = "check/edits.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = view_edits_s_key, .path = "check/edits.txt"));
 }
 
 // the view tidied as the two switches ask
@@ -888,7 +888,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

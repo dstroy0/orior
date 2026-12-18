@@ -57,9 +57,9 @@ typedef struct
     unsigned int references;
     unsigned long long bytes_at;
     unsigned int rows;
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     unsigned long long name_length;
-    char report[CLI_ERR_MSG_MAX_LEN];
+    char report[ERR_MSG_MAX_LEN];
     unsigned long long report_length;
     int callers;
 } References;
@@ -67,7 +67,7 @@ typedef struct
 static References s_references;
 
 // The jobs of the references table, on a claim and job ring of their own. Only a job reads and writes them
-static CliJobRing s_references_jobs = CLI_JOB_RING_INIT(s_references_jobs);
+static JobRing s_references_jobs = JOB_RING_INIT(s_references_jobs);
 
 // The references as the tree passes them: the files' records, the references' records and the bytes, each a line that
 // grows. Also the path of the file that the last reference was in, and whether every write fit
@@ -76,7 +76,7 @@ typedef struct
     PlatformText files;
     PlatformText ones;
     PlatformText bytes;
-    char last_path[CLI_PATH_MAX_LEN];
+    char last_path[PATH_MAX_LEN];
     unsigned int count;
     int whole;
     const char *root;
@@ -115,20 +115,20 @@ typedef struct
 // The servers write the editor's text of the tree's file at `path` a window at a time into a cell of the code's own.
 // A NUL follows the text, and the tree gives the cell back. Returns the cell, or NULL where the editor holds no text or
 // the pool cannot meet the cell
-static char *references_open_text(const CliOpenTextCfg *args)
+static char *references_open_text(const OpenTextCfg *args)
 {
     unsigned long long size = 0ULL;
-    if (!EMBED_CALL(cli_servers_path_size_type.text_measure, CliServersPathSizeTypeCfg, .path = args->path,
+    if (!EMBED_CALL(servers_path_size_type.text_measure, ServersPathSizeTypeCfg, .path = args->path,
                     .size_pointer = &size))
     {
         return NULL;
     }
-    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_code_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_code_owner);
     VerbaLinea line = {text, size + 1ULL, 0ULL};
-    if ((text == NULL) || !EMBED_CALL(cli_servers_path_out_err_msg_from_to.text_get, CliServersPathOutErrMsgFromToCfg,
+    if ((text == NULL) || !EMBED_CALL(servers_path_out_err_msg_from_to.text_get, ServersPathOutErrMsgFromToCfg,
                                       .path = args->path, .out = &line))
     {
-        g_platform_guard->buf_release(text, g_cli_code_owner);
+        g_platform_guard->buf_release(text, g_code_owner);
         return NULL;
     }
     *args->size = mmgr_line_finish(&line);
@@ -136,24 +136,24 @@ static char *references_open_text(const CliOpenTextCfg *args)
 }
 
 // one reference the tree passes: a file record where its path is not the last file's, its line's text and its record
-static void references_each(const CliUsageCfg *args)
+static void references_each(const UsageCfg *args)
 {
     ReferencesRead *const read = (ReferencesRead *)args->context;
     if (!read->whole)
     {
         return;
     }
-    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
     const int same =
         (read->count != 0u) &&
         cellul.eq(&(CatenaFinitaCfg){
-            .src = read->last_path, .cap = CLI_PATH_MAX_LEN, .other = args->path, .other_cap = CLI_PATH_MAX_LEN});
+            .src = read->last_path, .cap = PATH_MAX_LEN, .other = args->path, .other_cap = PATH_MAX_LEN});
     unsigned int files = (unsigned int)(platform_text_size(&read->files) / sizeof(ReferencesFile));
     if (!same)
     {
         const ReferencesFile file = {platform_text_size(&read->bytes),
                                      path_length,
-                                     EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+                                     EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                 .text = args->path, .at = path_length, .set = "/"),
                                      read->count,
                                      0u,
@@ -186,14 +186,14 @@ static void references_each(const CliUsageCfg *args)
 static const char *references_text_take(const char *root, const char *path, unsigned long long *size_out,
                                         char **held_out, unsigned char **disk_out)
 {
-    *held_out = references_open_text(&(CliOpenTextCfg){.path = path, .size = size_out});
+    *held_out = references_open_text(&(OpenTextCfg){.path = path, .size = size_out});
     *disk_out = NULL;
     if ((*held_out == NULL) && (root != NULL))
     {
-        char full[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = path, .joined = full);
-        *disk_out = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = size_out,
-                               .owner = g_cli_code_owner);
+        char full[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = path, .joined = full);
+        *disk_out = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full, .size_pointer = size_out,
+                               .owner = g_code_owner);
     }
     return (*held_out != NULL) ? *held_out : (const char *)*disk_out;
 }
@@ -240,18 +240,18 @@ static unsigned long long references_line_read(const char *root, const char *pat
     {
         length = references_line_copy(text, size, references_line_start(text, size, line), out);
     }
-    g_platform_guard->buf_release(held, g_cli_code_owner);
-    g_platform_guard->buf_release(disk, g_cli_code_owner);
+    g_platform_guard->buf_release(held, g_code_owner);
+    g_platform_guard->buf_release(disk, g_code_owner);
     return length;
 }
 
 // one function that calls the function asked about: a row at its name's line, with the line's text
-static void references_caller(const CliCallReachedCfg *args)
+static void references_caller(const CallReachedCfg *args)
 {
     char text[CLI_REFERENCES_ROW_TEXT];
     const ReferencesRead *const read = args->context;
     const unsigned long long length = references_line_read(read->root, args->path, args->line, text);
-    references_each(&(CliUsageCfg){.context = args->context,
+    references_each(&(UsageCfg){.context = args->context,
                                    .path = args->path,
                                    .line = args->line,
                                    .from = args->from,
@@ -282,8 +282,8 @@ EMBED_INLINE void references_report(const ReferencesCtx *args)
     VerbaLinea line = {s_references.report, sizeof(s_references.report), 0ULL};
     if (s_references.references == 0u)
     {
-        mmgr_line_put(&line, (s_references.callers) ? cli_message("references.no-callers")
-                                                    : cli_message("references.no-references"));
+        mmgr_line_put(&line, (s_references.callers) ? command_line_message("references.no-callers")
+                                                    : command_line_message("references.no-references"));
     }
     else
     {
@@ -294,25 +294,26 @@ EMBED_INLINE void references_report(const ReferencesCtx *args)
         char files[REFERENCES_COUNT_TEXT];
         VerbaLinea found_line = {found, sizeof(found), 0ULL};
         VerbaLinea files_line = {files, sizeof(files), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = s_references.callers ? (one ? "references.caller" : "references.callers")
-                                                                    : references,
-                                         .out = &found_line,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){s_references.references},
-                                         .number_count = 1u});
-        cli_message_put(&(CliMessageCfg){.id = (s_references.files == 1u) ? "references.file" : "references.files",
-                                         .out = &files_line,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){s_references.files},
-                                         .number_count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = s_references.callers ? (one ? "references.caller" : "references.callers") : references,
+                          .out = &found_line,
+                          .number_names = (const char *const[]){"count"},
+                          .numbers = (const unsigned long long[]){s_references.references},
+                          .number_count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = (s_references.files == 1u) ? "references.file" : "references.files",
+                          .out = &files_line,
+                          .number_names = (const char *const[]){"count"},
+                          .numbers = (const unsigned long long[]){s_references.files},
+                          .number_count = 1u});
         (void)mmgr_line_finish(&found_line);
         (void)mmgr_line_finish(&files_line);
-        cli_message_put(&(CliMessageCfg){
+        command_line_message_put(&(MessageCfg){
             .id = s_references.callers ? "references.callers-in-files" : "references.references-in-files",
             .out = &line,
             .names = (const char *const[]){"found", "name", "files"},
             .values = (const char *const[]){found, s_references.name, files},
-            .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, s_references.name_length, CLI_MESSAGE_WHOLE},
+            .sizes = (const unsigned long long[]){MESSAGE_WHOLE, s_references.name_length, MESSAGE_WHOLE},
             .count = 3u});
     }
     s_references.report_length = mmgr_line_finish(&line);
@@ -332,9 +333,9 @@ EMBED_INLINE void references_name_read(const ReferencesCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = &one, .src = read->ones.cell, .bytes = sizeof(one)});
     const char *const text = read->bytes.cell + one.text;
     const unsigned long long from =
-        EMBED_CALL(cli_text_at_size.unit_byte, CliTextAtSizeCfg, .text = text, .size = one.length, .at = one.from);
+        EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = one.length, .at = one.from);
     const unsigned long long to =
-        EMBED_CALL(cli_text_at_size.unit_byte, CliTextAtSizeCfg, .text = text, .size = one.length, .at = one.to);
+        EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = text, .size = one.length, .at = one.to);
     const unsigned long long length = ((to > from) && (to - from < sizeof(s_references.name))) ? to - from : 0ULL;
     memor.cpy(&(MemoriaCfg){.dst = s_references.name, .src = text + from, .bytes = (embed_word)length});
     s_references.name[length] = '\0';
@@ -348,36 +349,36 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     cli_references_end();
     ReferencesRead read;
     memor.set(&(MemoriaCfg){.dst = &read, .val = 0, .bytes = sizeof(read)});
-    platform_text_begun(&read.files, CLI_REFERENCES_CAPACITY, platform_place_g_cli_servers_owner,
+    platform_text_begun(&read.files, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner,
                         PLATFORM_TIER_TEMPORARY);
-    platform_text_begun(&read.ones, CLI_REFERENCES_CAPACITY, platform_place_g_cli_servers_owner,
+    platform_text_begun(&read.ones, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner,
                         PLATFORM_TIER_TEMPORARY);
-    platform_text_begun(&read.bytes, CLI_REFERENCES_CAPACITY, platform_place_g_cli_servers_owner,
+    platform_text_begun(&read.bytes, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner,
                         PLATFORM_TIER_TEMPORARY);
     read.whole = (read.files.cell != NULL) && (read.ones.cell != NULL) && (read.bytes.cell != NULL);
     read.root = args->root;
     int found = 0;
     if (!read.whole)
     {
-        mmgr_line_put(args->err_msg, cli_message("references.not-enough-memory-references"));
+        mmgr_line_put(args->err_msg, command_line_message("references.not-enough-memory-references"));
         found = -1;
     }
     else if (args->callers)
     {
-        found = EMBED_CALL(cli_symbols_path_context_line.callers, CliSymbolsPathContextLineCfg, .path = args->path,
+        found = EMBED_CALL(symbols_path_context_line.callers, SymbolsPathContextLineCfg, .path = args->path,
                            .line = args->line, .open_text = references_open_text, .each = references_caller,
                            .context = &read, .err_msg = args->err_msg);
     }
     else
     {
-        found = EMBED_CALL(cli_symbols_path_context.usages, CliSymbolsPathContextCfg, .path = args->path,
+        found = EMBED_CALL(symbols_path_context.usages, SymbolsPathContextCfg, .path = args->path,
                            .line = args->line, .col = args->col, .across = 1, .open_text = references_open_text,
                            .each_usage = references_each, .context = &read, .err_msg = args->err_msg);
     }
     s_references.callers = args->callers;
     if ((found == 1) && !read.whole)
     {
-        mmgr_line_put(args->err_msg, cli_message("references.not-enough-memory-references"));
+        mmgr_line_put(args->err_msg, command_line_message("references.not-enough-memory-references"));
         found = -1;
     }
     if (found == 1)
@@ -385,10 +386,10 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
         const unsigned long long files_bytes = platform_text_size(&read.files);
         const unsigned long long ones_bytes = platform_text_size(&read.ones);
         const unsigned long long bytes = platform_text_size(&read.bytes);
-        s_references.cell = g_platform_guard->movable_buf_alloc(files_bytes + ones_bytes + bytes, g_cli_servers_owner);
+        s_references.cell = g_platform_guard->movable_buf_alloc(files_bytes + ones_bytes + bytes, g_servers_owner);
         if (s_references.cell == NULL)
         {
-            mmgr_line_put(args->err_msg, cli_message("references.not-enough-memory-references"));
+            mmgr_line_put(args->err_msg, command_line_message("references.not-enough-memory-references"));
             found = -1;
         }
         else
@@ -439,12 +440,12 @@ static void cli_references_find_job(void *context)
 int cli_references_find(const CliReferencesPlaceCfg *args)
 {
     CliReferencesFindJob job = {args, 0};
-    cli_job_ring_run(&s_references_jobs, cli_references_find_job, &job);
+    job_ring_run(&s_references_jobs, cli_references_find_job, &job);
     return job.out;
 }
 
 // the function that the callers call, its name kept as the name searched
-static void references_called_named(const CliCallReachedCfg *args)
+static void references_called_named(const CallReachedCfg *args)
 {
     const unsigned long long length = (args->length < sizeof(s_references.name)) ? args->length : 0ULL;
     memor.cpy(&(MemoriaCfg){.dst = s_references.name, .src = args->name, .bytes = (embed_word)length});
@@ -458,7 +459,7 @@ static int cli_references_callers_run(const CliReferencesPlaceCfg *args)
                                  .col = args->col, .err_msg = args->err_msg, .root = args->root, .callers = 1);
     if (found == 1)
     {
-        (void)EMBED_CALL(cli_symbols_path_context_line.function_at, CliSymbolsPathContextLineCfg, .path = args->path,
+        (void)EMBED_CALL(symbols_path_context_line.function_at, SymbolsPathContextLineCfg, .path = args->path,
                          .line = args->line, .open_text = references_open_text, .each = references_called_named,
                          .err_msg = args->err_msg);
     }
@@ -481,7 +482,7 @@ static void cli_references_callers_job(void *context)
 int cli_references_callers(const CliReferencesPlaceCfg *args)
 {
     CliReferencesCallersJob job = {args, 0};
-    cli_job_ring_run(&s_references_jobs, cli_references_callers_job, &job);
+    job_ring_run(&s_references_jobs, cli_references_callers_job, &job);
     return job.out;
 }
 
@@ -507,8 +508,8 @@ static int cli_references_preview_run(const CliReferencesPlaceCfg *args)
         preview->count += 1u;
         at = references_line_start(text + at, size - at, 1ULL) + at;
     }
-    g_platform_guard->buf_release(held, g_cli_code_owner);
-    g_platform_guard->buf_release(disk, g_cli_code_owner);
+    g_platform_guard->buf_release(held, g_code_owner);
+    g_platform_guard->buf_release(disk, g_code_owner);
     return 1;
 }
 
@@ -528,7 +529,7 @@ static void cli_references_preview_job(void *context)
 int cli_references_preview(const CliReferencesPlaceCfg *args)
 {
     CliReferencesPreviewJob job = {args, 0};
-    cli_job_ring_run(&s_references_jobs, cli_references_preview_job, &job);
+    job_ring_run(&s_references_jobs, cli_references_preview_job, &job);
     return job.out;
 }
 
@@ -557,13 +558,13 @@ EMBED_INLINE int references_is_name(const ReferencesCtx *args)
 // the view open on the tree's file at `path`: its place, or the views' count where none is
 EMBED_INLINE unsigned int references_view_of(const ReferencesCtx *args)
 {
-    const unsigned int count = cli_view_count();
-    char path[CLI_PATH_MAX_LEN];
+    const unsigned int count = editor_view_count();
+    char path[PATH_MAX_LEN];
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path}) &&
+        if (view_path_at(&(ViewAtCfg){.at = at, .path_out = path}) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = path, .cap = CLI_PATH_MAX_LEN, .other = args->path, .other_cap = CLI_PATH_MAX_LEN}))
+                .src = path, .cap = PATH_MAX_LEN, .other = args->path, .other_cap = PATH_MAX_LEN}))
         {
             return at;
         }
@@ -578,7 +579,7 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
     ReferencesFile file;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = s_references.cell, .offset = REFERENCES_FILE_AT(args->file_at), .dst = &file, .bytes = sizeof(file)});
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     // the bytes at `file.path`, cut to the room, and a zero after them
     const unsigned long long path_copied =
         (file.path_length < sizeof(path) - 1ULL) ? file.path_length : sizeof(path) - 1ULL;
@@ -588,20 +589,20 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
                                                                  .bytes = (embed_word)path_copied});
     path[path_copied] = '\0';
     unsigned int at = EMBED_CALL(references_view_of, ReferencesCtx, .path = path);
-    const int opened_here = at == cli_view_count();
+    const int opened_here = at == editor_view_count();
     if (opened_here)
     {
-        const int opened = cli_view_file_open(args->root, path, args->rows, args->columns, NULL, args->err_msg);
+        const int opened = view_file_open(args->root, path, args->rows, args->columns, NULL, args->err_msg);
         if (opened < 0)
         {
             return -1;
         }
         at = (unsigned int)opened;
     }
-    char key[CLI_NAME_MAX_LEN];
-    if (!cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}))
+    char key[NAME_MAX_LEN];
+    if (!editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}))
     {
-        cli_message_put(&(CliMessageCfg){.id = "references.view-gone",
+        command_line_message_put(&(MessageCfg){.id = "references.view-gone",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){path},
@@ -617,12 +618,12 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
                                 .offset = REFERENCES_ONE_AT((file.first + back - 1u)),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
-        const CliViewInput replace = {.type = CLI_VIEW_REPLACE,
+        const ViewInput replace = {.type = VIEW_REPLACE,
                                       .text = args->name,
                                       .length = args->name_length,
                                       .from = {one.line, one.from},
                                       .to = {one.line, one.to}};
-        written = EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = &replace,
+        written = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replace,
                              .err_msg = args->err_msg)
                       ? written + 1
                       : -1;
@@ -631,24 +632,24 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
     // changes
     if (opened_here)
     {
-        char full[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = path, .joined = full);
+        char full[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = path, .joined = full);
         if ((written >= 0) &&
-            !EMBED_CALL(cli_view_save_table.save, CliViewSaveCfg, .key = key, .full = full, .err_msg = args->err_msg))
+            !EMBED_CALL(view_save_table.save, ViewSaveCfg, .key = key, .full = full, .err_msg = args->err_msg))
         {
             written = -1;
         }
-        cli_view_file_close(&(CliViewAtCfg){.at = at});
+        view_file_close(&(ViewAtCfg){.at = at});
     }
     return written;
 }
 
 static int cli_references_rename_run(const CliReferencesPlaceCfg *args)
 {
-    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = NAME_MAX_LEN});
     if (!EMBED_CALL(references_is_name, ReferencesCtx, .name = args->name, .name_length = name_length))
     {
-        mmgr_line_put(args->err_msg, cli_message("references.new-name-not-valid"));
+        mmgr_line_put(args->err_msg, command_line_message("references.new-name-not-valid"));
         return 0;
     }
     const int found = EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line,
@@ -657,7 +658,7 @@ static int cli_references_rename_run(const CliReferencesPlaceCfg *args)
     {
         return found;
     }
-    const int displayed = cli_view_displayed();
+    const int displayed = editor_view_displayed();
     int written = 0;
     for (unsigned int at = 0u; (written >= 0) && (at < s_references.files); at += 1u)
     {
@@ -668,9 +669,9 @@ static int cli_references_rename_run(const CliReferencesPlaceCfg *args)
     }
     *args->files_out = s_references.files;
     // the view on display before shows again, the files opened for the rename behind it
-    if ((displayed >= 0) && (cli_view_displayed() != displayed))
+    if ((displayed >= 0) && (editor_view_displayed() != displayed))
     {
-        cli_view_show(&(CliViewAtCfg){.at = (unsigned int)displayed});
+        view_show(&(ViewAtCfg){.at = (unsigned int)displayed});
     }
     cli_references_end();
     return written;
@@ -692,7 +693,7 @@ static void cli_references_rename_job(void *context)
 int cli_references_rename(const CliReferencesPlaceCfg *args)
 {
     CliReferencesRenameJob job = {args, 0};
-    cli_job_ring_run(&s_references_jobs, cli_references_rename_job, &job);
+    job_ring_run(&s_references_jobs, cli_references_rename_job, &job);
     return job.out;
 }
 
@@ -706,7 +707,7 @@ static void cli_references_rows_job(void *context)
 unsigned int cli_references_rows(void)
 {
     unsigned int rows = 0u;
-    cli_job_ring_run(&s_references_jobs, cli_references_rows_job, &rows);
+    job_ring_run(&s_references_jobs, cli_references_rows_job, &rows);
     return rows;
 }
 
@@ -784,10 +785,10 @@ static int cli_references_row_run(const CliReferencesAtRowCfg *args)
     args->row->text_copied[text_copied] = '\0';
     args->row->text_length = text_copied;
     args->row->text = args->row->text_copied;
-    args->row->match_at = EMBED_CALL(cli_text_at_size.unit_byte, CliTextAtSizeCfg, .text = args->row->text,
+    args->row->match_at = EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = args->row->text,
                                      .size = args->row->text_length, .at = one.from);
     const unsigned long long match_end =
-        EMBED_CALL(cli_text_at_size.unit_byte, CliTextAtSizeCfg, .text = args->row->text,
+        EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = args->row->text,
                    .size = args->row->text_length, .at = one.to);
     args->row->match_length = (match_end > args->row->match_at) ? match_end - args->row->match_at : 0ULL;
     return 1;
@@ -809,7 +810,7 @@ static void cli_references_row_job(void *context)
 int cli_references_row(const CliReferencesAtRowCfg *args)
 {
     CliReferencesRowJob job = {args, 0};
-    cli_job_ring_run(&s_references_jobs, cli_references_row_job, &job);
+    job_ring_run(&s_references_jobs, cli_references_row_job, &job);
     return job.out;
 }
 
@@ -852,7 +853,7 @@ static void cli_references_press_job(void *context)
 int cli_references_press(const CliReferencesAtRowCfg *args)
 {
     CliReferencesPressJob job = {args, 0};
-    cli_job_ring_run(&s_references_jobs, cli_references_press_job, &job);
+    job_ring_run(&s_references_jobs, cli_references_press_job, &job);
     return job.out;
 }
 
@@ -887,7 +888,7 @@ static void cli_references_report_job(void *context)
 const char *cli_references_report(const CliReferencesLengthCfg *args)
 {
     CliReferencesReportJob job = {args, NULL};
-    cli_job_ring_run(&s_references_jobs, cli_references_report_job, &job);
+    job_ring_run(&s_references_jobs, cli_references_report_job, &job);
     return job.out;
 }
 
@@ -897,12 +898,12 @@ static void cli_references_end_job(void *context)
     (void)context;
     if (s_references.cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_references.cell, g_cli_servers_owner);
+        (void)g_platform_guard->movable_buf_release(s_references.cell, g_servers_owner);
     }
     memor.set(&(MemoriaCfg){.dst = &s_references, .val = 0, .bytes = sizeof(s_references)});
 }
 
 void cli_references_end(void)
 {
-    cli_job_ring_run(&s_references_jobs, cli_references_end_job, NULL);
+    job_ring_run(&s_references_jobs, cli_references_end_job, NULL);
 }

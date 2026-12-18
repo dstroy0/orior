@@ -32,7 +32,7 @@ static int sheet_path(const char *out, const char *name, const char *end, char *
 }
 
 // The page `page` of the bake written as a PNG of the name that the atlas gives it
-static void sheet_page_written(void *context, unsigned int page, const GuiRaster *raster)
+static void sheet_page_written(void *context, unsigned int page, const Raster *raster)
 {
     SheetWrite *const write = (SheetWrite *)context;
     const Reddo2dSheetCfg *const args = write->args;

@@ -59,7 +59,7 @@ static void movable_refused(unsigned int count)
     s_movable_refused = count;
 }
 
-static char s_repo[CLI_PATH_MAX_LEN];
+static char s_repo[PATH_MAX_LEN];
 static unsigned int s_woken_count;
 
 static void woken_counted(void)
@@ -85,8 +85,8 @@ static void repo_made(void)
 {
     cli_unity_folder("changes_repo", s_repo);
     git_run("init", "-q", "-b", "main");
-    char git[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = ".git", .joined = git);
+    char git[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repo, .relative = ".git", .joined = git);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git),
                              "the case's folder holds its own repository");
     git_run("config", "user.name", "check", NULL);
@@ -95,15 +95,15 @@ static void repo_made(void)
     cli_unity_file(s_repo, "a.txt", "one\ntwo\nthree\n");
     cli_unity_file(s_repo, "b.txt", "b\n");
     cli_unity_file(s_repo, "gone.txt", "x\n");
-    char sub[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = "sub", .joined = sub);
+    char sub[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repo, .relative = "sub", .joined = sub);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = sub));
     cli_unity_file(sub, "c.txt", "c\n");
     git_run("add", "-A", NULL, NULL);
     git_run("commit", "-q", "-m", "first");
     cli_unity_file(s_repo, "a.txt", "one\nTWO\nthree\nfour\n");
-    char gone[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = "gone.txt", .joined = gone);
+    char gone[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repo, .relative = "gone.txt", .joined = gone);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = gone));
     cli_unity_file(s_repo, "new.txt", "n\n");
 }
@@ -144,7 +144,7 @@ static unsigned int file_row(const char *name)
     {
         const CliChangedRow *const row = row_at(at);
         if ((row != NULL) && (row->type == CLI_CHANGES_ROW_FILE) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = row->name, .other = name, .cap = CLI_PATH_MAX_LEN}))
+            cellul.eq(&(CatenaFinitaCfg){.src = row->name, .other = name, .cap = PATH_MAX_LEN}))
         {
             return at;
         }
@@ -437,18 +437,18 @@ void test_every_line_of_a_part_out_leaves_its_file_out_and_one_in_takes_it_again
 void test_a_file_open_in_a_view_shows_the_views_text(void)
 {
     static const char s_key[] = "check:changes-a";
-    CliShape shape;
+    EditorShape shape;
     static const char s_text[] = "one\nTWO\nthree\nfour\nfive\n";
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
                                 .size = sizeof(s_text) - 1u, .shape = &shape));
     // the window opens a view by its path in the tree
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = "a.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "a.txt"));
     const unsigned int a = file_row("a.txt");
     const int opened = EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = a);
     const unsigned int under = rows_under("a.txt");
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = NULL);
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
     TEST_ASSERT_TRUE(opened);
     // the view's text puts in two lines past the file's one
     TEST_ASSERT_GREATER_THAN_UINT(4u, under);
@@ -459,8 +459,8 @@ void test_a_file_open_in_a_view_shows_the_views_text(void)
 void test_a_roll_back_that_git_refuses_says_why_for_each_file(void)
 {
     // git refuses to write while another process takes its index
-    char lock[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = ".git/index.lock", .joined = lock);
+    char lock[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repo, .relative = ".git/index.lock", .joined = lock);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = lock,
                                 .bytes = "", .size = 0ULL));
     EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = file_row("new.txt"));
@@ -491,8 +491,8 @@ void test_a_commit_or_a_pull_with_no_cell_does_nothing(void)
 void test_a_file_with_no_text_or_a_head_past_its_room_opens_nothing(void)
 {
     // a file of bytes that are not text
-    char bin[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = "bin.dat", .joined = bin);
+    char bin[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repo, .relative = "bin.dat", .joined = bin);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = bin,
                                 .bytes = "a\0b\0", .size = 4ULL));
     // a file whose last commit is past the room of a head
@@ -553,7 +553,7 @@ void test_parts_past_their_max_open_no_more(void)
 
 void test_a_branch_that_follows_a_remote_counts_its_commits_and_pushes_and_pulls(void)
 {
-    char remote[CLI_PATH_MAX_LEN];
+    char remote[PATH_MAX_LEN];
     cli_unity_folder("changes_remote", remote);
     const char *const bare[4] = {"init", "-q", "--bare", remote};
     cli_unity_git(remote, bare, 4u);
@@ -597,13 +597,13 @@ static int git_succeeds(const char *const *words, unsigned int count)
         line[at + 1u] = words[at];
     }
     line[count + 1u] = NULL;
-    CliRunResult *const run_result = cli_run_result_alloc();
+    RunResult *const run_result = run_result_alloc();
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int succeeded = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = line, .folder = s_repo,
+    const int succeeded = EMBED_CALL(words_internal.run, WordsCtx, .words = line, .folder = s_repo,
                                      .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
                           (run_result->code == 0);
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return succeeded;
 }
 
@@ -615,8 +615,8 @@ void test_a_part_whose_file_goes_from_the_tree_closes_and_the_commit_takes_the_f
     TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = a));
     EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = a + 2u);
     TEST_ASSERT_TRUE(row_at(a)->part);
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = "a.txt", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_repo, .relative = "a.txt", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path));
     read_again();
     const CliChangedRow *const gone = row_at(file_row("a.txt"));

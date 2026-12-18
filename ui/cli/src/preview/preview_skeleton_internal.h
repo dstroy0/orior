@@ -21,7 +21,7 @@
 // in the text cell
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     CliSheetHead head;
     unsigned long long count;
     int width_px;

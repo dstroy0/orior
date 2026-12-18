@@ -62,7 +62,7 @@ static int query_unlinked(const wchar_t *wide, DWORD attributes)
 
 // An entry of the folder: a file or a link goes, and the walk keeps the first folder to go into. Once it keeps a
 // folder, the listing passes over the others that it reads as folders, and a later listing reaches them
-static void query_entry_remove(const CliEachNameIsFolderCfg *args)
+static void query_entry_remove(const EachNameIsFolderCfg *args)
 {
     QueryRemoval *const removal = (QueryRemoval *)args->context;
     if (args->is_folder && removal->has_folder)
@@ -360,8 +360,8 @@ void query_nvcc_host(const QueryNvccCtx *args)
     }
     // the folder cl is in, nvcc's host compiler. The byte found is in `cl`, which this call owns and writes
     char *const slash = (char *)EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = cl,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = cl, .cap = CLI_POOL_BYTES}), .byte = '\\');
+        text_byte.last, TextByteCfg, .text = cl,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = cl, .cap = POOL_BYTES}), .byte = '\\');
     if (slash == NULL)
     {
         return;
@@ -402,7 +402,7 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
         char *line = text;
         while ((*line != '\0') && (objects < QUERY_WORDS_MAX))
         {
-            char *const end_of = line + EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = line, .set = "\r\n");
+            char *const end_of = line + EMBED_CALL(text_set_table.upto, TextSetCfg, .text = line, .set = "\r\n");
             const char saved_char = *end_of;
             *end_of = '\0';
             if (*line != '\0')
@@ -411,7 +411,7 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
                 objects += 1u;
             }
             line = end_of + ((saved_char != '\0') ? 1 : 0);
-            line += EMBED_CALL(cli_text_set_table.over, CliTextSetCfg, .text = line, .set = "\r\n");
+            line += EMBED_CALL(text_set_table.over, TextSetCfg, .text = line, .set = "\r\n");
         }
     }
     if (list != NULL)

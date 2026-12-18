@@ -10,18 +10,18 @@
 #include "../raster/raster.h"
 
 // each part's ring, its record settled by the linker over a pool of its own
-#define GUI_BLOCK_RING(name_, segments_)                                                                               \
-    ParsMemoriaeHospes(gui_block_##name_##_pool);                                                                      \
-    MemoriaAnularis(s_ring_##name_, gui_block_##name_##_pool);
-GUI_BLOCK_PARTS(GUI_BLOCK_RING)
-#define GUI_BLOCK_RING_AT(name_, segments_) &s_ring_##name_,
-static mmgr_ring *const s_rings[GUI_BLOCK_COUNT] = {GUI_BLOCK_PARTS(GUI_BLOCK_RING_AT)};
-#define GUI_BLOCK_SEGMENTS_AT(name_, segments_) segments_,
-static const unsigned int s_segments[GUI_BLOCK_COUNT] = {GUI_BLOCK_PARTS(GUI_BLOCK_SEGMENTS_AT)};
+#define BLOCK_RING(name_, segments_)                                                                                   \
+    ParsMemoriaeHospes(window_block_##name_##_pool);                                                                   \
+    MemoriaAnularis(s_ring_##name_, window_block_##name_##_pool);
+BLOCK_PARTS(BLOCK_RING)
+#define BLOCK_RING_AT(name_, segments_) &s_ring_##name_,
+static mmgr_ring *const s_rings[BLOCK_COUNT] = {BLOCK_PARTS(BLOCK_RING_AT)};
+#define BLOCK_SEGMENTS_AT(name_, segments_) segments_,
+static const unsigned int s_segments[BLOCK_COUNT] = {BLOCK_PARTS(BLOCK_SEGMENTS_AT)};
 // each part's segments fit the row of the commits of its segments
-#define GUI_BLOCK_SEGMENTS_BOUNDED(name_, segments_)                                                                   \
-    _Static_assert((segments_) <= GUI_BLOCK_SEGMENTS_MAX, "the part " #name_ " passes GUI_BLOCK_SEGMENTS_MAX");
-GUI_BLOCK_PARTS(GUI_BLOCK_SEGMENTS_BOUNDED)
+#define BLOCK_SEGMENTS_BOUNDED(name_, segments_)                                                                   \
+    _Static_assert((segments_) <= BLOCK_SEGMENTS_MAX, "the part " #name_ " passes BLOCK_SEGMENTS_MAX");
+BLOCK_PARTS(BLOCK_SEGMENTS_BOUNDED)
 
 // The block: its pages and their bytes, and the bytes of a segment. Then the place of each part from the start of the
 // pages. Last, how far the commit of the pages of each segment goes from its start
@@ -30,32 +30,32 @@ typedef struct
     unsigned char *pages;
     unsigned long long bytes;
     unsigned long long segment;
-    unsigned long long at[GUI_BLOCK_COUNT];
-    unsigned long long committed[GUI_BLOCK_COUNT][GUI_BLOCK_SEGMENTS_MAX];
-    const GuiBlockPages *system;
-} GuiBlock;
-static GuiBlock s_block;
+    unsigned long long at[BLOCK_COUNT];
+    unsigned long long committed[BLOCK_COUNT][BLOCK_SEGMENTS_MAX];
+    const BlockPages *system;
+} Block;
+static Block s_block;
 
 // `bytes` rounded up to the next boundary
 EMBED_INLINE unsigned long long block_positioned(unsigned long long bytes)
 {
-    return (bytes + GUI_BLOCK_POSITION - 1ULL) & ~(GUI_BLOCK_POSITION - 1ULL);
+    return (bytes + BLOCK_POSITION - 1ULL) & ~(BLOCK_POSITION - 1ULL);
 }
 
-int gui_block_init(const GuiBlockSizeCfg *args)
+int block_init(const BlockSizeCfg *args)
 {
     if (s_block.pages != NULL)
     {
         return 1;
     }
-    const unsigned long long pitch = EMBED_CALL(gui_raster_width.pitch, GuiRasterWidthCfg, .width = args->width);
-    const unsigned long long segment = block_positioned(pitch * args->height * sizeof(GuiColor));
+    const unsigned long long pitch = EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = args->width);
+    const unsigned long long segment = block_positioned(pitch * args->height * sizeof(Color));
     if ((args->height == 0u) || (segment == 0ULL))
     {
         return 0;
     }
     unsigned long long bytes = 0ULL;
-    for (unsigned int part = 0u; part < GUI_BLOCK_COUNT; part += 1u)
+    for (unsigned int part = 0u; part < BLOCK_COUNT; part += 1u)
     {
         s_block.at[part] = bytes;
         bytes += segment * s_segments[part];
@@ -72,7 +72,7 @@ int gui_block_init(const GuiBlockSizeCfg *args)
     return 1;
 }
 
-void gui_block_free(const GuiBlockSizeCfg *args)
+void block_free(const BlockSizeCfg *args)
 {
     (void)args;
     if (s_block.pages != NULL)
@@ -82,7 +82,7 @@ void gui_block_free(const GuiBlockSizeCfg *args)
     memor.set(&(MemoriaCfg){.dst = &s_block, .val = 0, .bytes = sizeof(s_block)});
 }
 
-unsigned long long gui_block_raster_bytes(const GuiBlockSizeCfg *args)
+unsigned long long block_raster_bytes(const BlockSizeCfg *args)
 {
     (void)args;
     return s_block.segment;
@@ -100,7 +100,7 @@ typedef struct
 // The result is 1, or 0 where the block has no pages, the part is none, or the range passes the part
 EMBED_INLINE int block_range_committed(const BlockRange *args)
 {
-    if ((s_block.pages == NULL) || (args->part >= GUI_BLOCK_COUNT))
+    if ((s_block.pages == NULL) || (args->part >= BLOCK_COUNT))
     {
         return 0;
     }
@@ -132,9 +132,9 @@ EMBED_INLINE int block_range_committed(const BlockRange *args)
 
 // the pages of segment `segment` of part `part`, committed from the start of the segment as far as `bytes` reach. The
 // result is 1, or 0 where the block has no pages, the part or segment is none, or `bytes` pass the segment
-EMBED_INLINE int block_committed(const GuiBlockPartCfg *args)
+EMBED_INLINE int block_committed(const BlockPartCfg *args)
 {
-    if ((args->part >= GUI_BLOCK_COUNT) || (args->segment >= s_segments[args->part]) || (args->bytes > s_block.segment))
+    if ((args->part >= BLOCK_COUNT) || (args->segment >= s_segments[args->part]) || (args->bytes > s_block.segment))
     {
         return 0;
     }
@@ -142,7 +142,7 @@ EMBED_INLINE int block_committed(const GuiBlockPartCfg *args)
                       .offset = (unsigned long long)args->segment * s_block.segment, .bytes = args->bytes);
 }
 
-unsigned char *gui_block_take(const GuiBlockPartCfg *args)
+unsigned char *block_take(const BlockPartCfg *args)
 {
     if (!EMBED_CALL(block_range_committed, BlockRange, .part = args->part, .offset = *args->cursor, .bytes = args->bytes))
     {
@@ -153,15 +153,15 @@ unsigned char *gui_block_take(const GuiBlockPartCfg *args)
     return span;
 }
 
-mmgr_ring *gui_block_ring(const GuiBlockPartCfg *args)
+mmgr_ring *block_ring(const BlockPartCfg *args)
 {
-    if ((args->part >= GUI_BLOCK_COUNT) || (s_block.pages == NULL))
+    if ((args->part >= BLOCK_COUNT) || (s_block.pages == NULL))
     {
         return NULL;
     }
     for (unsigned int segment = 0u; segment < s_segments[args->part]; segment += 1u)
     {
-        if (!EMBED_CALL(block_committed, GuiBlockPartCfg, .part = args->part, .segment = segment, .bytes = args->bytes))
+        if (!EMBED_CALL(block_committed, BlockPartCfg, .part = args->part, .segment = segment, .bytes = args->bytes))
         {
             return NULL;
         }
@@ -177,12 +177,12 @@ mmgr_ring *gui_block_ring(const GuiBlockPartCfg *args)
                : NULL;
 }
 
-mmgr_ring *gui_block_ring_read(const GuiBlockPartCfg *args)
+mmgr_ring *block_ring_read(const BlockPartCfg *args)
 {
-    return ((args->part < GUI_BLOCK_COUNT) && (s_block.pages != NULL)) ? s_rings[args->part] : NULL;
+    return ((args->part < BLOCK_COUNT) && (s_block.pages != NULL)) ? s_rings[args->part] : NULL;
 }
 
-unsigned char *gui_block_span(const GuiBlockPartCfg *args)
+unsigned char *window_block_span(const BlockPartCfg *args)
 {
     if (!block_committed(args))
     {
@@ -191,18 +191,18 @@ unsigned char *gui_block_span(const GuiBlockPartCfg *args)
     return s_block.pages + s_block.at[args->part] + ((unsigned long long)args->segment * s_block.segment);
 }
 
-int gui_block_raster_init(const GuiBlockRasterCfg *args)
+int block_raster_init(const BlockRasterCfg *args)
 {
-    const unsigned long long bytes = (unsigned long long)args->width * args->height * sizeof(GuiColor);
+    const unsigned long long bytes = (unsigned long long)args->width * args->height * sizeof(Color);
     unsigned char *const span =
-        EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = args->part, .segment = args->segment, .bytes = bytes);
-    return EMBED_CALL(gui_raster_width_x.init, GuiRasterWidthXCfg, .raster = args->raster, .width = args->width,
-                      .height = args->height, .pixels = (GuiColor *)(void *)span);
+        EMBED_CALL(block_part.span, BlockPartCfg, .part = args->part, .segment = args->segment, .bytes = bytes);
+    return EMBED_CALL(raster_width_x.init, RasterWidthXCfg, .raster = args->raster, .width = args->width,
+                      .height = args->height, .pixels = (Color *)(void *)span);
 }
 
-void gui_block_part_given(const GuiBlockPartCfg *args)
+void block_part_given(const BlockPartCfg *args)
 {
-    if ((s_block.pages == NULL) || (args->part >= GUI_BLOCK_COUNT) || (args->segment >= s_segments[args->part]))
+    if ((s_block.pages == NULL) || (args->part >= BLOCK_COUNT) || (args->segment >= s_segments[args->part]))
     {
         return;
     }
@@ -217,46 +217,46 @@ void gui_block_part_given(const GuiBlockPartCfg *args)
 
 // the four segments of the framebuffers and the ground, committed as far as a window `width` by `height` draws. The
 // result is 1, or 0 where the block has no pages or the window passes a segment
-EMBED_INLINE int block_framebuffer_committed(const GuiBlockFramebufferCfg *args)
+EMBED_INLINE int block_framebuffer_committed(const BlockFramebufferCfg *args)
 {
     const unsigned long long window =
-        EMBED_CALL(gui_framebuffer.bytes, GuiFramebufferCfg, .width = args->width, .height = args->height);
-    return (EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_FRAMES, .segment = 0u,
+        EMBED_CALL(frame_buffer_framebuffer.bytes, FramebufferCfg, .width = args->width, .height = args->height);
+    return (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 0u,
                        .bytes = window) != NULL) &&
-           (EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_FRAMES, .segment = 1u,
+           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_FRAMES, .segment = 1u,
                        .bytes = window) != NULL) &&
-           (EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_BACKGROUND, .segment = 0u,
+           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BACKGROUND, .segment = 0u,
                        .bytes = window) != NULL) &&
-           (EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_BACKGROUND, .segment = 1u,
+           (EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_BACKGROUND, .segment = 1u,
                        .bytes = window) != NULL);
 }
 
-int gui_block_framebuffer_init(const GuiBlockFramebufferCfg *args)
+int block_framebuffer_init(const BlockFramebufferCfg *args)
 {
     const unsigned long long window =
-        EMBED_CALL(gui_framebuffer.bytes, GuiFramebufferCfg, .width = args->width, .height = args->height);
-    const unsigned long long capacity = EMBED_CALL(gui_block_size.raster_bytes, GuiBlockSizeCfg);
+        EMBED_CALL(frame_buffer_framebuffer.bytes, FramebufferCfg, .width = args->width, .height = args->height);
+    const unsigned long long capacity = EMBED_CALL(window_block_size.raster_bytes, BlockSizeCfg);
     if ((window == 0ULL) || (window > capacity))
     {
         memor.set(&(MemoriaCfg){.dst = args->framebuffer, .val = 0, .bytes = sizeof(*args->framebuffer)});
         return 0;
     }
-    return EMBED_CALL(gui_framebuffer_rings.init, GuiFramebufferRingsCfg, .framebuffer = args->framebuffer,
-                      .frames = EMBED_CALL(gui_block_part.ring, GuiBlockPartCfg, .part = GUI_BLOCK_FRAMES,
+    return EMBED_CALL(framebuffer_rings.init, FramebufferRingsCfg, .framebuffer = args->framebuffer,
+                      .frames = EMBED_CALL(block_part.ring, BlockPartCfg, .part = BLOCK_FRAMES,
                                            .bytes = window),
-                      .background = EMBED_CALL(gui_block_part.ring, GuiBlockPartCfg, .part = GUI_BLOCK_BACKGROUND,
+                      .background = EMBED_CALL(block_part.ring, BlockPartCfg, .part = BLOCK_BACKGROUND,
                                                .bytes = window),
                       .capacity = capacity, .width = args->width, .height = args->height);
 }
 
-int gui_block_framebuffer_fit(const GuiBlockFramebufferCfg *args)
+int block_framebuffer_fit(const BlockFramebufferCfg *args)
 {
-    if (!EMBED_CALL(gui_framebuffer.fits, GuiFramebufferCfg, .framebuffer_read = args->framebuffer,
+    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .framebuffer_read = args->framebuffer,
                     .width = args->width, .height = args->height) ||
         !block_framebuffer_committed(args))
     {
         return 0;
     }
-    return EMBED_CALL(gui_framebuffer_rings.fit, GuiFramebufferRingsCfg, .framebuffer = args->framebuffer,
+    return EMBED_CALL(framebuffer_rings.fit, FramebufferRingsCfg, .framebuffer = args->framebuffer,
                       .width = args->width, .height = args->height);
 }

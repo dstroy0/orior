@@ -9,7 +9,7 @@
 // test_messages.c: the catalog of messages. An ID gives its English text, and an ID that no catalog holds gives the ID.
 // A name in braces takes its value in the order that the text gives, and a brace that names nothing stays. A locale
 // that no catalog has falls back to its language, then to English
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/command_line/command_line.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
@@ -28,7 +28,7 @@ void tearDown(void)
 static int same(const char *one, const char *other)
 {
     return cellul.eq(
-        &(CatenaFinitaCfg){.src = one, .cap = CLI_POOL_BYTES, .other = other, .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES, .other = other, .other_cap = POOL_BYTES});
 }
 
 // The first case, since the code lists the files beside the program at the first read of the catalog. The file
@@ -36,14 +36,14 @@ static int same(const char *one, const char *other)
 // hold reads in English
 void test_a_catalog_beside_the_program_adds_a_locale(void)
 {
-    char program[CLI_PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+    char program[PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
                                 .capacity_bytes = sizeof(program)));
     const unsigned long long separator =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = program,
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = program,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)}), .set = "/\\");
     TEST_ASSERT_TRUE(separator != 0ULL);
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     VerbaLinea line = {folder, sizeof(folder), 0ULL};
     (void)mmgr_line_put_n(&line, program, (size_t)(separator - 1ULL));
     mmgr_line_put(&line, "/messages");
@@ -53,12 +53,12 @@ void test_a_catalog_beside_the_program_adds_a_locale(void)
                    "{\"locale\": \"qaa\", \"messages\": {\"editor.no-file\": \"Qaa: no file.\", \"no.such\": \"x\"}}");
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(cli_messages_locale(&(CliMessageCfg){.tag = "qaa", .err_msg = &err_msg}));
-    TEST_ASSERT_EQUAL_STRING("qaa", cli_messages_tag());
-    TEST_ASSERT_TRUE(same(cli_message("editor.no-file"), "Qaa: no file."));
-    TEST_ASSERT_TRUE(same(cli_message("macro.recorded"), "Macro recorded."));
-    TEST_ASSERT_TRUE(cli_messages_locale(&(CliMessageCfg){.tag = "en", .err_msg = &err_msg}));
-    TEST_ASSERT_TRUE(same(cli_message("editor.no-file"), "No file is open in the editor."));
+    TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "qaa", .err_msg = &err_msg}));
+    TEST_ASSERT_EQUAL_STRING("qaa", messages_tag());
+    TEST_ASSERT_TRUE(same(command_line_message("editor.no-file"), "Qaa: no file."));
+    TEST_ASSERT_TRUE(same(command_line_message("macro.recorded"), "Macro recorded."));
+    TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "en", .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(same(command_line_message("editor.no-file"), "No file is open in the editor."));
     line = (VerbaLinea){folder, sizeof(folder), 0ULL};
     (void)mmgr_line_put_n(&line, program, (size_t)(separator - 1ULL));
     mmgr_line_put(&line, "/messages/qaa.json");
@@ -68,13 +68,13 @@ void test_a_catalog_beside_the_program_adds_a_locale(void)
 
 void test_an_id_gives_its_english_text(void)
 {
-    TEST_ASSERT_TRUE(same(cli_message("editor.no-file"), "No file is open in the editor."));
-    TEST_ASSERT_TRUE(same(cli_message("macro.recorded"), "Macro recorded."));
+    TEST_ASSERT_TRUE(same(command_line_message("editor.no-file"), "No file is open in the editor."));
+    TEST_ASSERT_TRUE(same(command_line_message("macro.recorded"), "Macro recorded."));
 }
 
 void test_an_id_that_no_catalog_holds_gives_the_id(void)
 {
-    TEST_ASSERT_TRUE(same(cli_message("no.such-message"), "no.such-message"));
+    TEST_ASSERT_TRUE(same(command_line_message("no.such-message"), "no.such-message"));
 }
 
 void test_each_name_in_braces_takes_its_value_in_the_order_of_the_text(void)
@@ -84,7 +84,7 @@ void test_each_name_in_braces_takes_its_value_in_the_order_of_the_text(void)
     static const char *const names[2] = {"count", "file"};
     static const char *const values[2] = {"3", "main.c"};
     // an ID that no catalog holds reads as its own text. Thus the ID carries the braces
-    cli_message_put(&(CliMessageCfg){.id = "{file} has {count} problems, {file} first.",
+    command_line_message_put(&(MessageCfg){.id = "{file} has {count} problems, {file} first.",
                                      .out = &out,
                                      .names = names,
                                      .values = values,
@@ -99,7 +99,7 @@ void test_a_brace_that_names_nothing_stays_as_it_is(void)
     VerbaLinea out = {said, sizeof(said), 0ULL};
     static const char *const names[1] = {"file"};
     static const char *const values[1] = {"main.c"};
-    cli_message_put(&(CliMessageCfg){
+    command_line_message_put(&(MessageCfg){
         .id = "{other} and {file} and { and {", .out = &out, .names = names, .values = values, .count = 1u});
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_TRUE(same(said, "{other} and main.c and { and {"));
@@ -115,7 +115,7 @@ void test_a_name_with_no_text_value_takes_its_number(void)
     static const char *const values[1] = {"main.c"};
     static const char *const number_names[2] = {"count", "file"};
     static const unsigned long long numbers[2] = {12ULL, 7ULL};
-    cli_message_put(&(CliMessageCfg){.id = "{file} has {count} problems",
+    command_line_message_put(&(MessageCfg){.id = "{file} has {count} problems",
                                      .out = &out,
                                      .names = names,
                                      .values = values,
@@ -133,8 +133,8 @@ void test_a_value_with_a_size_takes_that_many_bytes(void)
     VerbaLinea out = {said, sizeof(said), 0ULL};
     static const char *const names[2] = {"key", "file"};
     static const char *const values[2] = {"version = 1", "main.c"};
-    static const unsigned long long sizes[2] = {7ULL, CLI_MESSAGE_WHOLE};
-    cli_message_put(&(CliMessageCfg){
+    static const unsigned long long sizes[2] = {7ULL, MESSAGE_WHOLE};
+    command_line_message_put(&(MessageCfg){
         .id = "{file} has no {key}", .out = &out, .names = names, .values = values, .sizes = sizes, .count = 2u});
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_TRUE(same(said, "main.c has no version"));
@@ -144,17 +144,17 @@ void test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english(vo
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(cli_messages_locale(&(CliMessageCfg){.tag = "en-GB", .err_msg = &err_msg}));
-    TEST_ASSERT_TRUE(same(cli_messages_tag(), "en"));
-    TEST_ASSERT_TRUE(cli_messages_locale(&(CliMessageCfg){.tag = "xx-YY", .err_msg = &err_msg}));
-    TEST_ASSERT_TRUE(same(cli_messages_tag(), "en"));
-    TEST_ASSERT_TRUE(same(cli_message("editor.no-file"), "No file is open in the editor."));
+    TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "en-GB", .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(same(messages_tag(), "en"));
+    TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "xx-YY", .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(same(messages_tag(), "en"));
+    TEST_ASSERT_TRUE(same(command_line_message("editor.no-file"), "No file is open in the editor."));
 }
 
 void test_the_system_locale_reads_a_catalog(void)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(cli_messages_locale(&(CliMessageCfg){.tag = "system", .err_msg = &err_msg}));
-    TEST_ASSERT_TRUE(same(cli_message("macro.recorded"), "Macro recorded."));
+    TEST_ASSERT_TRUE(messages_locale(&(MessageCfg){.tag = "system", .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(same(command_line_message("macro.recorded"), "Macro recorded."));
 }

@@ -8,7 +8,7 @@
 #ifndef PROMPT_H
 #define PROMPT_H
 #include "../../../../includes/text/typed.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 #include "../../../../includes/pool/pool.h"
 

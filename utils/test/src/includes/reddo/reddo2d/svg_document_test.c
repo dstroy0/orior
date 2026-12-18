@@ -72,14 +72,14 @@ static unsigned int document_of(const char *text, unsigned int shapes, unsigned 
                                      .xml = &s_xml, .line_out = line);
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_svg_style.sheet_read, Reddo2dSvgStyleCfg, .xml_read = &s_xml, .rules = s_rules,
-                              .rules_room = CHECK_RULES, .count_out = &s_rules_count, .owner = g_cli_view_owner,
+                              .rules_room = CHECK_RULES, .count_out = &s_rules_count, .owner = g_view_owner,
                               .line_out = line)
                  : answer;
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_svg_document.counted, Reddo2dSvgDocumentCfg, .xml_read = &s_xml,
                               .rules_read = s_rules, .rules_count = s_rules_count, .shapes_out = &s_counts[0],
                               .layers_out = &s_counts[3], .resources_out = &s_counts[4], .groups_out = &s_counts[1],
-                              .ids_out = &s_counts[2], .owner = g_cli_view_owner, .line_out = line)
+                              .ids_out = &s_counts[2], .owner = g_view_owner, .line_out = line)
                  : answer;
     s_document = (Reddo2dSvgDocument){.shapes = s_shapes,
                                       .shapes_room = shapes,
@@ -94,7 +94,7 @@ static unsigned int document_of(const char *text, unsigned int shapes, unsigned 
                                       .ids_room = CHECK_IDS};
     return (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_svg_document.read, Reddo2dSvgDocumentCfg, .xml_read = &s_xml,
                                                  .rules_read = s_rules, .rules_count = s_rules_count,
-                                                 .document = &s_document, .owner = g_cli_view_owner, .line_out = line)
+                                                 .document = &s_document, .owner = g_view_owner, .line_out = line)
                                     : answer;
 }
 
@@ -242,7 +242,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     walk_checked();
     groups_checked();
     viewports_checked();

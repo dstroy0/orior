@@ -9,19 +9,19 @@
 //
 // A text names its values in braces, as {file} or {count}. Thus a translation can put them in its own order. The
 // program reads the catalog of its locale once, and keeps it for as long as it runs (messages.c)
-#ifndef CLI_MESSAGES_H
-#define CLI_MESSAGES_H
+#ifndef MESSAGES_H
+#define MESSAGES_H
 
 #include "../mmgr/src/verba_scribo/verba_linea.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliMessageCfg CliMessageCfg;
+typedef struct MessageCfg MessageCfg;
 
 // the bytes of a locale's tag at max, such as en or pt-BR, with its end
-#define CLI_MESSAGES_TAG 16u
+#define MESSAGES_TAG 16u
 
 // the size in `sizes` of a value that the message takes to its end
-#define CLI_MESSAGE_WHOLE (~0ULL)
+#define MESSAGE_WHOLE (~0ULL)
 
 // A catalog that comes with the program: its locale's tag, and its text, `size` bytes. The table holds the catalogs in
 // the order of their tags (plugins_bundled.c, which the build writes)
@@ -30,26 +30,26 @@ typedef struct
     const char *tag;
     const unsigned char *text;
     unsigned long long size;
-} CliMessagesBundled;
-extern const CliMessagesBundled g_cli_messages[];
-extern const unsigned int g_cli_messages_count;
+} MessagesBundled;
+extern const MessagesBundled g_messages[];
+extern const unsigned int g_messages_count;
 
 // The text of the message `id` in the locale of the program. The catalog lasts as long as the program runs, and so does
 // the text. Where no catalog holds the ID, the answer is the ID itself. Thus a text that no catalog has shows its ID
-const char *cli_message(const char *id);
+const char *command_line_message(const char *id);
 // The text of the message `id` put on `out`. Each name in braces that `names` holds, `count` of them, takes the value
 // of the same place in `values`. Where `sizes` is not NULL, a value takes the bytes of its size in `sizes`, and a size
-// of CLI_MESSAGE_WHOLE takes the value to its end. Each name that `number_names` holds, `number_count` of them, takes
+// of MESSAGE_WHOLE takes the value to its end. Each name that `number_names` holds, `number_count` of them, takes
 // the number of the same place in `numbers` in decimal. A brace that names nothing in either stays as it is
-void cli_message_put(const CliMessageCfg *args);
+void command_line_message_put(const MessageCfg *args);
 // The locale `tag` made the program's, such as de or pt-BR. NULL or "system" takes the locale of the system. A tag that
 // no catalog has takes its language alone, as pt for pt-BR, and English where no catalog has that either. The answer
 // is 1, or 0 with why put on `err_msg` where the catalog does not read
-int cli_messages_locale(const CliMessageCfg *args);
+int messages_locale(const MessageCfg *args);
 // the tag of the catalog that the program reads its messages from, en until a call gives a locale
-const char *cli_messages_tag(void);
+const char *messages_tag(void);
 
-struct CliMessageCfg
+struct MessageCfg
 {
     const char *id;
     VerbaLinea *out;

@@ -8,7 +8,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "maven_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -39,20 +39,20 @@ void cli_maven_update(const CliMavenSizeCheckCtx *args)
 {
     unsigned int finding = args->finding;
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    cli_message_put(&(CliMessageCfg){.id = "maven-check.update-snapshot",
+    command_line_message_put(&(MessageCfg){.id = "maven-check.update-snapshot",
                                      .out = &title,
                                      .names = (const char *const[]){"coordinates"},
                                      .values = (const char *const[]){args->coordinates},
                                      .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
                                      .count = 1u});
-    char line[CLI_PATH_MAX_LEN * 2u];
+    char line[PATH_MAX_LEN * 2u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
     mmgr_line_put(&command, " -U dependency:get -Dartifact=");
     mmgr_line_put_n(&command, args->coordinates, args->size);
     EMBED_CALL(cli_builds_found.build_run_fix, CliBuildsFoundCfg, .found = args->check->found, .finding = finding,
                .title = &title, .folder = args->check->displayed,
-               .folder_size = cellul.len(&(CatenaFinitaCfg){.src = args->check->displayed, .cap = CLI_POOL_BYTES}),
+               .folder_size = cellul.len(&(CatenaFinitaCfg){.src = args->check->displayed, .cap = POOL_BYTES}),
                .line_text = line, .line_size = command.at);
 }
 
@@ -82,7 +82,7 @@ EMBED_INLINE void check_elements(const MavenCheckCtx *args)
         int known = 0;
         for (unsigned int at = 0u; at < count; at += 1u)
         {
-            known |= (cellul.len(&(CatenaFinitaCfg){.src = allowed[at], .cap = CLI_POOL_BYTES}) == size) &&
+            known |= (cellul.len(&(CatenaFinitaCfg){.src = allowed[at], .cap = POOL_BYTES}) == size) &&
                      (memor.cmp(&(MemoriaCfg){.src = allowed[at], .other = name, .bytes = (embed_word)size}) == 0);
         }
         if (known)
@@ -90,8 +90,8 @@ EMBED_INLINE void check_elements(const MavenCheckCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        cli_message_put(
-            &(CliMessageCfg){.id = "maven-check.no-element",
+        command_line_message_put(
+            &(MessageCfg){.id = "maven-check.no-element",
                              .out = &msg,
                              .names = (const char *const[]){"name", "from"},
                              .values = (const char *const[]){name, xml->text + parent->from},
@@ -108,13 +108,13 @@ EMBED_INLINE void check_elements(const MavenCheckCtx *args)
         {
             EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
                        .one = allowed[at],
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = allowed[at], .cap = CLI_POOL_BYTES}));
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = allowed[at], .cap = POOL_BYTES}));
         }
         for (unsigned int at = 0u; at < adjacent.count; at += 1u)
         {
             VerbaLinea title =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-            cli_message_put(&(CliMessageCfg){.id = "maven-check.change-to-element",
+            command_line_message_put(&(MessageCfg){.id = "maven-check.change-to-element",
                                              .out = &title,
                                              .names = (const char *const[]){"name"},
                                              .values = (const char *const[]){adjacent.adjacent[at]},
@@ -159,7 +159,7 @@ EMBED_INLINE void check_properties(const MavenCheckCtx *args)
     for (unsigned long long at = 0ULL; at + 1u < xml->size;)
     {
         unsigned long long off = 0ULL;
-        if (!EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text + at, .length_value = xml->size - at,
+        if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + at, .length_value = xml->size - at,
                         .required = "${", .size = 2u, .at_pointer = &off))
         {
             return;
@@ -171,7 +171,7 @@ EMBED_INLINE void check_properties(const MavenCheckCtx *args)
             continue;
         }
         unsigned long long end = at;
-        end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = end,
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end,
                          .size = xml->size, .set = "}\n<");
         if ((end >= xml->size) || (text[end] != '}'))
         {
@@ -186,9 +186,9 @@ EMBED_INLINE void check_properties(const MavenCheckCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, cli_message("maven-check.no-property"));
+        mmgr_line_put(&msg, command_line_message("maven-check.no-property"));
         mmgr_line_put_n(&msg, text + at, end - at);
-        mmgr_line_put(&msg, cli_message("maven-check.set-pom-parents-maven"));
+        mmgr_line_put(&msg, command_line_message("maven-check.set-pom-parents-maven"));
         const unsigned int finding =
             EMBED_CALL(check_finding_append, MavenCheckCtx, .check = args->check, .msg = &msg, .from = at, .to = end,
                        .severity = CLI_BUILD_WARNING, .code = "pom-property");
@@ -204,7 +204,7 @@ EMBED_INLINE void check_properties(const MavenCheckCtx *args)
         {
             VerbaLinea title =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-            cli_message_put(&(CliMessageCfg){.id = "maven-check.change-to-property",
+            command_line_message_put(&(MessageCfg){.id = "maven-check.change-to-property",
                                              .out = &title,
                                              .names = (const char *const[]){"name"},
                                              .values = (const char *const[]){adjacent.adjacent[one]},
@@ -257,7 +257,7 @@ EMBED_INLINE void check_parent_with(const MavenCheckCtx *args, CliCheckParentCel
         mmgr_line_put_n(&coordinates, cell->texts[one], sizes[one]);
     }
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    cli_message_put(&(CliMessageCfg){.id = "maven-check.parent-snapshot",
+    command_line_message_put(&(MessageCfg){.id = "maven-check.parent-snapshot",
                                      .out = &msg,
                                      .names = (const char *const[]){"coordinates"},
                                      .values = (const char *const[]){coordinates_text},
@@ -274,7 +274,7 @@ EMBED_INLINE void check_parent_with(const MavenCheckCtx *args, CliCheckParentCel
 // a parent that is a snapshot noted, with the fix that fetches its newest build
 EMBED_INLINE void check_parent(const MavenCheckCtx *args)
 {
-    CliCheckParentCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_xml_owner);
+    CliCheckParentCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_xml_owner);
     if (cell == NULL)
     {
         return;
@@ -282,7 +282,7 @@ EMBED_INLINE void check_parent(const MavenCheckCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     check_parent_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_xml_owner);
+    g_platform_guard->buf_release(cell, g_xml_owner);
 }
 
 // an execution's phase no lifecycle of Maven's has, with the phases near it
@@ -295,14 +295,14 @@ EMBED_INLINE void check_phase(const MavenCheckCtx *args)
     if (!EMBED_CALL(cli_maven_xml_out_internal.xml_text, CliMavenXmlOutCtx, .xml = xml, .of = args->index,
                     .out = &phase) ||
         !mmgr_line_ok(&phase) ||
-        EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = phase_text, .length_value = phase.at,
+        EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = phase_text, .length_value = phase.at,
                    .required = "${", .size = 2u, .at_pointer = &found))
     {
         return;
     }
     for (unsigned int at = 0u; at < 29u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_phases[at], .cap = CLI_POOL_BYTES}) == phase.at) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_phases[at], .cap = POOL_BYTES}) == phase.at) &&
             (memor.cmp(&(MemoriaCfg){.src = g_cli_maven_phases[at], .other = phase_text, .bytes = phase.at}) == 0))
         {
             return;
@@ -312,7 +312,7 @@ EMBED_INLINE void check_phase(const MavenCheckCtx *args)
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     mmgr_line_ch(&msg, '`');
     mmgr_line_put_n(&msg, phase_text, phase.at);
-    mmgr_line_put(&msg, cli_message("maven-check.no-phase-maven-s"));
+    mmgr_line_put(&msg, command_line_message("maven-check.no-phase-maven-s"));
     const unsigned int finding =
         EMBED_CALL(check_finding_append, MavenCheckCtx, .check = args->check, .msg = &msg, .from = element->inner_from,
                    .to = element->inner_to, .severity = CLI_BUILD_WARNING, .code = "pom-phase");
@@ -323,13 +323,13 @@ EMBED_INLINE void check_phase(const MavenCheckCtx *args)
     {
         EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
                    .one = g_cli_maven_phases[at],
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_phases[at], .cap = CLI_POOL_BYTES}));
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_maven_phases[at], .cap = POOL_BYTES}));
     }
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        cli_message_put(
-            &(CliMessageCfg){.id = "gradle-check.change-2",
+        command_line_message_put(
+            &(MessageCfg){.id = "gradle-check.change-2",
                              .out = &title,
                              .names = (const char *const[]){"adjacent"},
                              .values = (const char *const[]){adjacent.adjacent[at]},
@@ -385,7 +385,7 @@ static void cli_maven_check_with(const CliMavenTextCtx *args, CliMavenCheckCell 
     if ((project == CLI_XML_NONE) || !EMBED_CALL(cli_maven_xml_name_internal.xml_by_name, CliMavenXmlNameCtx,
                                                  .xml = &cell->xml, .element = project, .name = "project"))
     {
-        g_platform_guard->buf_release(cell->xml.element, g_cli_xml_owner);
+        g_platform_guard->buf_release(cell->xml.element, g_xml_owner);
         cell->xml = (CliXml){cell->xml.text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
         return;
     }
@@ -412,8 +412,8 @@ static void cli_maven_check_with(const CliMavenTextCtx *args, CliMavenCheckCell 
     {
         EMBED_CALL(check_properties, MavenCheckCtx, .check = &cell->check);
     }
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->path, .out = folder))
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = folder))
     {
         VerbaLinea copy = {folder, sizeof(folder), 0ULL};
         mmgr_line_put(&copy, root);
@@ -447,15 +447,15 @@ static void cli_maven_check_with(const CliMavenTextCtx *args, CliMavenCheckCell 
             EMBED_CALL(check_phase, MavenCheckCtx, .check = &cell->check, .index = index);
         }
     }
-    g_platform_guard->buf_release(cell->xml.element, g_cli_xml_owner);
+    g_platform_guard->buf_release(cell->xml.element, g_xml_owner);
     cell->xml = (CliXml){cell->xml.text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
-    g_platform_guard->buf_release(cell->model.name_at, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(cell->model.name_at, g_maven_model_owner);
     cell->model = (CliMavenModel){NULL, NULL, NULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, 0, 0, NULL, 0u, 0u};
 }
 
 void cli_maven_check(const CliMavenTextCtx *args)
 {
-    CliMavenCheckCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_xml_owner);
+    CliMavenCheckCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_xml_owner);
     if (cell == NULL)
     {
         return;
@@ -463,5 +463,5 @@ void cli_maven_check(const CliMavenTextCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_maven_check_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_xml_owner);
+    g_platform_guard->buf_release(cell, g_xml_owner);
 }

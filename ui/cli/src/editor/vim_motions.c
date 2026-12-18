@@ -52,12 +52,12 @@ int cli_vim_forward(const CliVimCtx *args)
 {
     if (args->place.col < EMBED_CALL(motions_length, CliVimCtx, .key = args->key, .line = args->place.line))
     {
-        *args->place_out = (CliPosition){args->place.line, args->place.col + 1ULL};
+        *args->place_out = (Position){args->place.line, args->place.col + 1ULL};
         return 1;
     }
     if (args->place.line + 1ULL < EMBED_CALL(cli_vim_motions_internal.lines, CliVimCtx, .key = args->key))
     {
-        *args->place_out = (CliPosition){args->place.line + 1ULL, 0ULL};
+        *args->place_out = (Position){args->place.line + 1ULL, 0ULL};
         return 1;
     }
     return 0;
@@ -67,13 +67,13 @@ int cli_vim_backward(const CliVimCtx *args)
 {
     if (args->place.col > 0ULL)
     {
-        *args->place_out = (CliPosition){args->place.line, args->place.col - 1ULL};
+        *args->place_out = (Position){args->place.line, args->place.col - 1ULL};
         return 1;
     }
     if (args->place.line > 0ULL)
     {
         const unsigned long long line = args->place.line - 1ULL;
-        *args->place_out = (CliPosition){line, EMBED_CALL(motions_length, CliVimCtx, .key = args->key, .line = line)};
+        *args->place_out = (Position){line, EMBED_CALL(motions_length, CliVimCtx, .key = args->key, .line = line)};
         return 1;
     }
     return 0;
@@ -82,12 +82,12 @@ int cli_vim_backward(const CliVimCtx *args)
 unsigned int cli_vim_type(const CliVimCtx *args)
 {
     if ((args->character == CLI_VIM_LINE_END) ||
-        EMBED_CALL(cli_text_table.white, CliTextCfg, .character = args->character))
+        EMBED_CALL(text_table.white, TextCfg, .character = args->character))
     {
         return 0u;
     }
     return (args->big || (args->character == '_') ||
-            EMBED_CALL(cli_text_table.alphanumeric, CliTextCfg, .character = args->character))
+            EMBED_CALL(text_table.alphanumeric, TextCfg, .character = args->character))
                ? 1u
                : 2u;
 }
@@ -101,7 +101,7 @@ unsigned long long cli_vim_first_character(const CliVimCtx *args)
     int found = 0;
     for (unsigned long long col = 0ULL; !found && (units != NULL) && (col < length); col += 1ULL)
     {
-        found = !EMBED_CALL(cli_text_table.white, CliTextCfg, .character = units[col]);
+        found = !EMBED_CALL(text_table.white, TextCfg, .character = units[col]);
         first = found ? col : first;
     }
     EMBED_CALL(cli_vim_motions_internal.line_end, CliVimCtx, .units = units);
@@ -114,7 +114,7 @@ unsigned long long cli_vim_last_col(const CliVimCtx *args)
     return (length > 0ULL) ? length - 1ULL : 0ULL;
 }
 
-CliPosition cli_vim_head(const CliVimCtx *args)
+Position cli_vim_head(const CliVimCtx *args)
 {
     CliVimView view;
     (void)g_platform_guard->movable_buf_read(
@@ -126,9 +126,9 @@ CliPosition cli_vim_head(const CliVimCtx *args)
     {
         return view.visual_head;
     }
-    CliPosition cursor = {0ULL, 0ULL};
-    CliPosition anchor = {0ULL, 0ULL};
-    (void)EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = args->key, .cursor = &cursor,
+    Position cursor = {0ULL, 0ULL};
+    Position anchor = {0ULL, 0ULL};
+    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor,
                      .anchor = &anchor);
     return cursor;
 }
@@ -146,7 +146,7 @@ void cli_vim_put(const CliVimCtx *args)
     const unsigned long long line = (args->place.line < last) ? args->place.line : last;
     const unsigned long long length = EMBED_CALL(motions_length, CliVimCtx, .key = args->key, .line = line);
     const unsigned long long max = (view.mode == CLI_VIM_INSERT) ? length : ((length > 0ULL) ? length - 1ULL : 0ULL);
-    const CliPosition place = {line, (args->place.col < max) ? args->place.col : max};
+    const Position place = {line, (args->place.col < max) ? args->place.col : max};
     if (!args->goal_stays)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -159,9 +159,9 @@ void cli_vim_put(const CliVimCtx *args)
 }
 
 // the place a word starts after `place`, a `big` word with every character but a blank; an empty line stops it
-EMBED_INLINE CliPosition motions_word_start(const CliVimCtx *args)
+EMBED_INLINE Position motions_word_start(const CliVimCtx *args)
 {
-    CliPosition at = args->place;
+    Position at = args->place;
     const unsigned int start = EMBED_CALL(
         cli_vim_motions_internal.type, CliVimCtx, .big = args->big,
         .character = EMBED_CALL(cli_vim_motions_internal.character_at, CliVimCtx, .key = args->key, .place = at));
@@ -178,7 +178,7 @@ EMBED_INLINE CliPosition motions_word_start(const CliVimCtx *args)
                       .character = EMBED_CALL(cli_vim_motions_internal.character_at, CliVimCtx, .key = args->key,
                                               .place = at)) == 0u)
     {
-        CliPosition next = at;
+        Position next = at;
         if (!EMBED_CALL(cli_vim_motions_internal.forward, CliVimCtx, .key = args->key, .place = at, .place_out = &next))
         {
             return at;
@@ -193,9 +193,9 @@ EMBED_INLINE CliPosition motions_word_start(const CliVimCtx *args)
 }
 
 // the last character of the word that ends after `place`
-EMBED_INLINE CliPosition motions_word_end(const CliVimCtx *args)
+EMBED_INLINE Position motions_word_end(const CliVimCtx *args)
 {
-    CliPosition at = args->place;
+    Position at = args->place;
     int more = EMBED_CALL(cli_vim_motions_internal.forward, CliVimCtx, .key = args->key, .place = args->place,
                           .place_out = &at);
     while (more && (EMBED_CALL(cli_vim_motions_internal.type, CliVimCtx, .big = args->big,
@@ -211,7 +211,7 @@ EMBED_INLINE CliPosition motions_word_end(const CliVimCtx *args)
     const unsigned int type = EMBED_CALL(
         cli_vim_motions_internal.type, CliVimCtx, .big = args->big,
         .character = EMBED_CALL(cli_vim_motions_internal.character_at, CliVimCtx, .key = args->key, .place = at));
-    CliPosition next = at;
+    Position next = at;
     while (EMBED_CALL(cli_vim_motions_internal.forward, CliVimCtx, .key = args->key, .place = at, .place_out = &next) &&
            (EMBED_CALL(cli_vim_motions_internal.type, CliVimCtx, .big = args->big,
                        .character = EMBED_CALL(cli_vim_motions_internal.character_at, CliVimCtx, .key = args->key,
@@ -223,9 +223,9 @@ EMBED_INLINE CliPosition motions_word_end(const CliVimCtx *args)
 }
 
 // the first character of the word that starts before `place`. An empty line stops it
-EMBED_INLINE CliPosition motions_word_back(const CliVimCtx *args)
+EMBED_INLINE Position motions_word_back(const CliVimCtx *args)
 {
-    CliPosition at = args->place;
+    Position at = args->place;
     int more = EMBED_CALL(cli_vim_motions_internal.backward, CliVimCtx, .key = args->key, .place = args->place,
                           .place_out = &at);
     while (more &&
@@ -239,12 +239,12 @@ EMBED_INLINE CliPosition motions_word_back(const CliVimCtx *args)
     }
     if (!more)
     {
-        return (CliPosition){0ULL, 0ULL};
+        return (Position){0ULL, 0ULL};
     }
     const unsigned int type = EMBED_CALL(
         cli_vim_motions_internal.type, CliVimCtx, .big = args->big,
         .character = EMBED_CALL(cli_vim_motions_internal.character_at, CliVimCtx, .key = args->key, .place = at));
-    CliPosition back = at;
+    Position back = at;
     while (
         (type != 0u) &&
         EMBED_CALL(cli_vim_motions_internal.backward, CliVimCtx, .key = args->key, .place = at, .place_out = &back) &&
@@ -305,7 +305,7 @@ EMBED_INLINE void motions_to_character(const CliVimCtx *args)
     }
     EMBED_CALL(cli_vim_motions_internal.line_end, CliVimCtx, .units = units);
     args->found->found = 1;
-    args->found->to = (CliPosition){args->from.line, col};
+    args->found->to = (Position){args->from.line, col};
     args->found->inclusive = ahead;
 }
 
@@ -336,7 +336,7 @@ EMBED_INLINE void motions_pair_of(const CliVimCtx *args)
     const unsigned int pair = (unsigned int)(unsigned char)s_brackets[at_bracket ^ 1u];
     const int opens = (at_bracket & 1u) == 0u;
     unsigned long long depth = 0ULL;
-    CliPosition at = {args->from.line, col};
+    Position at = {args->from.line, col};
     for (int more = 1; more;)
     {
         const unsigned int here =
@@ -364,7 +364,7 @@ EMBED_INLINE void motions_pair_of(const CliVimCtx *args)
 }
 
 // the empty line before `from`, or after it where `back` is 0, `count` times over, the text's ends past the last
-EMBED_INLINE CliPosition motions_paragraph(const CliVimCtx *args)
+EMBED_INLINE Position motions_paragraph(const CliVimCtx *args)
 {
     const long long lines = (long long)EMBED_CALL(cli_vim_motions_internal.lines, CliVimCtx, .key = args->key);
     const long long step = args->back ? -1LL : 1LL;
@@ -388,16 +388,16 @@ EMBED_INLINE CliPosition motions_paragraph(const CliVimCtx *args)
     }
     if (line < 0LL)
     {
-        return (CliPosition){0ULL, 0ULL};
+        return (Position){0ULL, 0ULL};
     }
     if (line >= lines)
     {
         // a text has a line at the least. Thus its last is not negative
         const unsigned long long last = (lines > 0LL) ? (unsigned long long)(lines - 1LL) : 0ULL;
-        return (CliPosition){last, EMBED_CALL(motions_length, CliVimCtx, .key = args->key, .line = last)};
+        return (Position){last, EMBED_CALL(motions_length, CliVimCtx, .key = args->key, .line = last)};
     }
     // the line is among the text's lines here
-    return (CliPosition){(unsigned long long)line, 0ULL};
+    return (Position){(unsigned long long)line, 0ULL};
 }
 
 // the next place the last search finds from `from`, back where `back`: 1 with it into `place_out`, or 0
@@ -418,7 +418,7 @@ EMBED_INLINE int motions_searched(const CliVimCtx *args)
         (text != NULL) && (length != 0ULL) &&
         EMBED_CALL(cli_view_vim.find, CliViewVimCfg, .key = args->key, .text = text, .length = length,
                    .from = args->from, .back = args->back, .word_text = view.searched_word, .place = args->place_out);
-    g_platform_guard->buf_release(text, g_cli_vim_owner);
+    g_platform_guard->buf_release(text, g_vim_owner);
     return found;
 }
 
@@ -434,7 +434,7 @@ void cli_vim_motion(const CliVimCtx *args)
     CliVimFound *const found = args->found;
     *found = (CliVimFound){0, args->from, 0, 0, 0, 0, args->from};
     const unsigned long long times = args->counted ? args->count : 1ULL;
-    const CliPosition from = args->from;
+    const Position from = args->from;
     const unsigned long long lines = EMBED_CALL(cli_vim_motions_internal.lines, CliVimCtx, .key = args->key);
     const unsigned long long last_line = (lines > 0ULL) ? lines - 1ULL : 0ULL;
     const unsigned long long length = EMBED_CALL(motions_length, CliVimCtx, .key = args->key, .line = from.line);
@@ -442,11 +442,11 @@ void cli_vim_motion(const CliVimCtx *args)
     found->found = 1;
     if (name == 'h')
     {
-        found->to = (CliPosition){from.line, (from.col > times) ? from.col - times : 0ULL};
+        found->to = (Position){from.line, (from.col > times) ? from.col - times : 0ULL};
     }
     else if (name == 'l')
     {
-        found->to = (CliPosition){from.line, (from.col + times < length) ? from.col + times : length};
+        found->to = (Position){from.line, (from.col + times < length) ? from.col + times : length};
     }
     else if ((name == 'j') || (name == 'k') || (name == CLI_VIM_DOWN) || (name == CLI_VIM_UP))
     {
@@ -478,13 +478,13 @@ void cli_vim_motion(const CliVimCtx *args)
                 .src = &(int){1},
                 .bytes = sizeof(int)});
         }
-        found->to = (CliPosition){line, view->goal};
+        found->to = (Position){line, view->goal};
         found->linewise = 1;
         found->goal_stays = 1;
     }
     else if ((name == 'w') || (name == 'W'))
     {
-        CliPosition at = from;
+        Position at = from;
         for (unsigned long long time = 0ULL; time < times; time += 1ULL)
         {
             at = EMBED_CALL(motions_word_start, CliVimCtx, .key = args->key, .place = at, .big = name == 'W');
@@ -493,7 +493,7 @@ void cli_vim_motion(const CliVimCtx *args)
     }
     else if ((name == 'b') || (name == 'B'))
     {
-        CliPosition at = from;
+        Position at = from;
         for (unsigned long long time = 0ULL; time < times; time += 1ULL)
         {
             at = EMBED_CALL(motions_word_back, CliVimCtx, .key = args->key, .place = at, .big = name == 'B');
@@ -502,7 +502,7 @@ void cli_vim_motion(const CliVimCtx *args)
     }
     else if ((name == 'e') || (name == 'E'))
     {
-        CliPosition at = from;
+        Position at = from;
         for (unsigned long long time = 0ULL; time < times; time += 1ULL)
         {
             at = EMBED_CALL(motions_word_end, CliVimCtx, .key = args->key, .place = at, .big = name == 'E');
@@ -512,11 +512,11 @@ void cli_vim_motion(const CliVimCtx *args)
     }
     else if (name == '0')
     {
-        found->to = (CliPosition){from.line, 0ULL};
+        found->to = (Position){from.line, 0ULL};
     }
     else if (name == '^')
     {
-        found->to = (CliPosition){from.line, EMBED_CALL(cli_vim_motions_internal.first_character, CliVimCtx,
+        found->to = (Position){from.line, EMBED_CALL(cli_vim_motions_internal.first_character, CliVimCtx,
                                                         .key = args->key, .line = from.line)};
     }
     else if (name == '$')
@@ -524,10 +524,10 @@ void cli_vim_motion(const CliVimCtx *args)
         const unsigned long long line =
             ((last_line - from.line) > (times - 1ULL)) ? from.line + times - 1ULL : last_line;
         const unsigned long long end = EMBED_CALL(motions_length, CliVimCtx, .key = args->key, .line = line);
-        found->to = (CliPosition){line, (end > 0ULL) ? end - 1ULL : 0ULL};
+        found->to = (Position){line, (end > 0ULL) ? end - 1ULL : 0ULL};
         found->inclusive = end > 0ULL;
         found->has_end = 1;
-        found->end = (CliPosition){line, end};
+        found->end = (Position){line, end};
     }
     else if ((name == CLI_VIM_TOP) || (name == 'G'))
     {
@@ -536,7 +536,7 @@ void cli_vim_motion(const CliVimCtx *args)
         {
             line = (args->count - 1ULL < last_line) ? args->count - 1ULL : last_line;
         }
-        found->to = (CliPosition){
+        found->to = (Position){
             line, EMBED_CALL(cli_vim_motions_internal.first_character, CliVimCtx, .key = args->key, .line = line)};
         found->linewise = 1;
     }
@@ -581,7 +581,7 @@ void cli_vim_motion(const CliVimCtx *args)
     }
     else if ((name == 'n') || (name == 'N'))
     {
-        CliPosition at = from;
+        Position at = from;
         int seen = view->searched;
         for (unsigned long long time = 0ULL; seen && (time < times); time += 1ULL)
         {
@@ -621,9 +621,9 @@ void cli_vim_move_by(const CliVimCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = g_cli_vim_state.view,
             .offset = ((unsigned long long)(args->at) * sizeof(CliVimView)) + offsetof(CliVimView, visual_head),
-            .src = &(CliPosition){((CliPosition){found.to.line, (found.to.col < last) ? found.to.col : last}).line,
-                                  ((CliPosition){found.to.line, (found.to.col < last) ? found.to.col : last}).col},
-            .bytes = sizeof(CliPosition)});
+            .src = &(Position){((Position){found.to.line, (found.to.col < last) ? found.to.col : last}).line,
+                                  ((Position){found.to.line, (found.to.col < last) ? found.to.col : last}).col},
+            .bytes = sizeof(Position)});
         EMBED_CALL(cli_vim_commands_internal.chosen_drawn, CliVimCtx, .at = args->at, .key = args->key);
         if (!found.goal_stays)
         {

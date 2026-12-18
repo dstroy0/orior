@@ -29,13 +29,13 @@ typedef struct
 } CliDbRunning;
 
 // a notice the server gave written into the running's array
-static void run_notice(const CliEachNoticeCfg *args)
+static void run_notice(const EachNoticeCfg *args)
 {
     CliDbRunning *const running = (CliDbRunning *)args->context;
     mmgr_line_put(&running->notices_line, (running->notices_line.at > 1ULL) ? "," : "");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &running->notices_line,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &running->notices_line,
                .text_bytes = (const unsigned char *)args->notice,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->notice, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->notice, .cap = POOL_BYTES}));
 }
 
 // the statement started on the query link, and its first page of rows buffered and written, or what it did
@@ -57,7 +57,7 @@ static int run_work(const CliEachLinkFailureCfg *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = running->tag,
                                 .src = head->tag,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = head->tag, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = head->tag, .cap = POOL_BYTES}) + 1u});
         mmgr_line_put(running->out, "\"rows\":[]");
     }
     else
@@ -80,7 +80,7 @@ static int run_work(const CliEachLinkFailureCfg *args)
                             .src = EMBED_CALL(cli_db_internal.link_transaction, CliDbCtx, .link_read = link),
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_db_internal.link_transaction,
                                                                                      CliDbCtx, .link_read = link),
-                                                                   .cap = CLI_POOL_BYTES}) +
+                                                                   .cap = POOL_BYTES}) +
                                      1u});
     return 1;
 }
@@ -100,7 +100,7 @@ static int run_on_count(const CliDbRowCfg *args)
     if (!counting->has_count && (args->count > 0u) && !args->values[0].null)
     {
         VerbaLinea line = {counting->count, sizeof(counting->count), 0ULL};
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &line,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line,
                    .text_bytes = (const unsigned char *)args->values[0].text, .length = args->values[0].size);
         mmgr_line_finish(&line);
         counting->has_count = 1;
@@ -149,9 +149,9 @@ EMBED_INLINE int run_queries(const DbRunCtx *args)
         mmgr_line_put(out, "{\"confirm\":{\"why\":\"every row\",\"count\":");
         if (counting.has_count)
         {
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                        .text_bytes = (const unsigned char *)counting.count,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = counting.count, .cap = CLI_POOL_BYTES}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = counting.count, .cap = POOL_BYTES}));
         }
         else
         {
@@ -162,7 +162,7 @@ EMBED_INLINE int run_queries(const DbRunCtx *args)
     }
     if (args->open->config.matters &&
         (!cellul.eq(
-            &(CatenaFinitaCfg){.src = args->open->config.guard, .other = "read-only", .cap = CLI_POOL_BYTES})) &&
+            &(CatenaFinitaCfg){.src = args->open->config.guard, .other = "read-only", .cap = POOL_BYTES})) &&
         EMBED_CALL(cli_sql_length.changes, CliSqlLengthCfg, .statement = statement, .length = args->size,
                    .dialect = dialect))
     {
@@ -178,28 +178,28 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     unsigned long long start = 0ULL;
     unsigned long long end = args->size;
     while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = CLI_POOL_BYTES, .byte = args->statement[start]}) != NULL))
+                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[start]}) != NULL))
     {
         start += 1ULL;
     }
     while ((end > start) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = CLI_POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
+                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
     {
         end -= 1ULL;
     }
-    end = (start + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+    end = (start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                               .text = args->statement + start, .at = end - start, .set = ";"));
     while ((end > start) &&
            (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = CLI_POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
+                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
     {
         end -= 1ULL;
     }
     if (start == end)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = cli_message("db-run.no-statement-run"));
+                   .message = command_line_message("db-run.no-statement-run"));
         return 0;
     }
     const char *const text = args->statement + start;
@@ -213,14 +213,14 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     CliDbRunning *const running = &running_capacity;
     const unsigned long long from = args->out->at;
     *running = (CliDbRunning){args->open, text, length, args->page, args->out, "", 0, 0, "", {NULL, 0ULL, 0ULL}, ""};
-    const unsigned long long started = cli_clock_milliseconds();
+    const unsigned long long started = clock_milliseconds();
     mmgr_line_ch(args->out, '{');
     // the call takes the buffered rows before the query link, as every reader of them takes the two, and keeps them
     // through the run
     const int run_result =
         EMBED_CALL(cli_db_failure_context_internal.with_query, CliDbFailureContextCtx, .open = args->open,
                    .work = run_work, .context = running, .failure = args->failure);
-    const unsigned long long consumed = cli_clock_milliseconds() - started;
+    const unsigned long long consumed = clock_milliseconds() - started;
     char tag_buf[CLI_DB_TAG];
     VerbaLinea tag_line = {tag_buf, sizeof(tag_buf), 0ULL};
     if (run_result && running->has_tag)
@@ -263,13 +263,13 @@ int cli_db_run(const CliDbOutFailureCfg *args)
         {
             const CliDbColumn *const column = &args->open->results.columns[at];
             mmgr_line_put(args->out, (at > 0u) ? ",{\"name\":" : "{\"name\":");
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                        .text_bytes = (const unsigned char *)column->name,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = column->name, .cap = CLI_POOL_BYTES}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = column->name, .cap = POOL_BYTES}));
             mmgr_line_put(args->out, ",\"type\":");
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                        .text_bytes = (const unsigned char *)column->type,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = column->type, .cap = CLI_POOL_BYTES}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = column->type, .cap = POOL_BYTES}));
             mmgr_line_put(args->out, column->numeric ? ",\"numeric\":true}" : ",\"numeric\":false}");
         }
         mmgr_line_ch(args->out, ']');
@@ -281,9 +281,9 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     mmgr_line_put(args->out, ",\"done\":");
     if (running->has_tag)
     {
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)running->tag,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = running->tag, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = running->tag, .cap = POOL_BYTES}));
     }
     else
     {
@@ -292,36 +292,36 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     mmgr_line_put(args->out, ",\"notices\":");
     mmgr_line_put_n(args->out, running->notices_line.out, running->notices_line.at);
     mmgr_line_put(args->out, ",\"transaction\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                .text = running->transaction,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = running->transaction, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = running->transaction, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"zone\":");
-    char zone[CLI_NAME_MAX_LEN];
+    char zone[NAME_MAX_LEN];
     VerbaLinea zone_line = {zone, sizeof(zone), 0ULL};
     EMBED_CALL(cli_db_out_count.zone, CliDbOutCountCfg, .open = args->open, .out = &zone_line);
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)zone_line.out, .length = zone_line.at);
     mmgr_line_put(args->out, ",\"shaped\":");
     if (has_shaped)
     {
         mmgr_line_put(args->out, "{\"verb\":");
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)shaped.verb,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = shaped.verb, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = shaped.verb, .cap = POOL_BYTES}));
         mmgr_line_put(args->out, ",\"type\":");
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)shaped.type,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = shaped.type, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = shaped.type, .cap = POOL_BYTES}));
         mmgr_line_put(args->out, ",\"name\":");
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)shaped.name,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = shaped.name, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = shaped.name, .cap = POOL_BYTES}));
         mmgr_line_put(args->out, ",\"on\":");
         if (shaped.has_on)
         {
-            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+            EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                        .text_bytes = (const unsigned char *)shaped.on,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = shaped.on, .cap = CLI_POOL_BYTES}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = shaped.on, .cap = POOL_BYTES}));
         }
         else
         {

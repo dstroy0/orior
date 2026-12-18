@@ -76,7 +76,7 @@ typedef struct
     unsigned int first_shape;
     unsigned int shapes;
     VectorTransform local;
-    GuiRaster image;
+    Raster image;
     unsigned int image_place;
     unsigned int first_triangle;
     unsigned int first_capsule;
@@ -164,21 +164,21 @@ typedef struct
     float scale;
     Reddo2dSvgFile shapes;
     char *shapes_text;
-    const GuiRaster **images;
+    const Raster **images;
     BakeRegion *regions;
     Reddo2dPose setup;
     Reddo2dPose pose;
     Reddo2dPhysics physics;
     Reddo2dTrackEntry track;
-    GuiRaster frame;
-    GuiRaster layer;
+    Raster frame;
+    Raster layer;
     float *cover;
     BakeClip clip;
     BakeFrame *frames;
     unsigned int frames_count;
     PlatformText pixels;
     PlatformText mesh_text;
-    GuiColor *mesh_pixels;
+    Color *mesh_pixels;
     float *positions;
     embed_u32 *triangles;
 } Bake;
@@ -188,9 +188,9 @@ typedef struct
 VectorTransform bake_placed(float x, float y, float rotation, float scale_x, float scale_y);
 // The box of the covered pixels of `raster` into `box`: left, top, width and height. The rows go through memor.run
 // and memor.run_last. 1, or 0 where no pixel has a covered byte
-unsigned int bake_covered(const GuiRaster *raster, unsigned int *box);
+unsigned int bake_covered(const Raster *raster, unsigned int *box);
 // the box `box` of `raster` made clear again, one row at a time
-void bake_cleared(const GuiRaster *raster, const unsigned int *box);
+void bake_cleared(const Raster *raster, const unsigned int *box);
 // the bytes of the text of the document of the inline shapes and the PNG parts of `skeleton`, at most
 unsigned long long bake_art_bytes(const Reddo2dSkeleton *skeleton);
 // The kind of the region of each attachment, found once. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN for a
@@ -212,7 +212,7 @@ unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args);
 unsigned int bake_mesh_kinds_found(Bake *bake);
 // The box `box` of the group of the art in `raster` put on the text of the images of the meshes. Its place in pixels
 // goes into `place_out`. The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the text cannot grow
-unsigned int bake_mesh_kept(Bake *bake, const GuiRaster *raster, const unsigned int *box, unsigned int *place_out);
+unsigned int bake_mesh_kept(Bake *bake, const Raster *raster, const unsigned int *box, unsigned int *place_out);
 // The triangles of the meshes as places of vertices, and the image of each mesh of a group from the text of the images.
 // The answer is REDDO2D_READ, or REDDO2D_NO_CELL
 unsigned int bake_meshes_made(Bake *bake);

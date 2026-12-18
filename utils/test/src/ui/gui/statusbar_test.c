@@ -16,7 +16,7 @@
 #include "../cli/cli_check.h"
 
 // whether any pixel of `rect` is not `background_fill`
-static int painted(const GuiRaster *raster, GuiRect rect, GuiColor background_fill)
+static int painted(const Raster *raster, Rect rect, Color background_fill)
 {
     for (int y = rect.y; y < rect.y + rect.height; y += 1)
     {
@@ -32,7 +32,7 @@ static int painted(const GuiRaster *raster, GuiRect rect, GuiColor background_fi
 }
 
 // whether every pixel of `rect` is the pane alone, as `base`, the frame's base drawn by itself, positioned it
-static int bare(const GuiRaster *raster, GuiRect rect, const GuiRaster *base)
+static int bare(const Raster *raster, Rect rect, const Raster *base)
 {
     for (int y = rect.y; y < rect.y + rect.height; y += 1)
     {
@@ -49,7 +49,7 @@ static int bare(const GuiRaster *raster, GuiRect rect, const GuiRaster *base)
 }
 
 // whether any pixel of `rect` is `color`
-static int colored(const GuiRaster *raster, GuiRect rect, GuiColor color)
+static int colored(const Raster *raster, Rect rect, Color color)
 {
     for (int y = rect.y; y < rect.y + rect.height; y += 1)
     {
@@ -73,22 +73,22 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    GuiIcons icons;
-    EMBED_CALL(gui_icons.init, GuiIconsCfg, .icons = &icons);
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
+    Icons icons;
+    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     char text[64];
     EMBED_CALL(gui_statusbar_bytes.status_memory_text, GuiStatusbarBytesCfg, .bytes = 12897484ULL, .text = text,
                .size = sizeof(text));
@@ -134,81 +134,81 @@ int program_main(int word_count, char **words)
                .size = sizeof(text));
     cli_check(same(text, "2 spaces"), "an indentation of spaces is written as its step");
 
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 900u, .height = 300u, .scale = 100);
-    GuiRaster raster;
-    GuiRaster bare_base;
-    GuiBase base;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 900u, .height = 300u) &&
-                  EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &bare_base, .part = GUI_BLOCK_FRAMES,
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 900u, .height = 300u, .scale = 100);
+    Raster raster;
+    Raster bare_base;
+    Base base;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 900u, .height = 300u) &&
+                  EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &bare_base, .part = BLOCK_FRAMES,
                              .segment = 1u, .width = 900u, .height = 300u) &&
-                  EMBED_CALL(gui_base_width.init, GuiBaseWidthCfg, .base = &base, .width = 900u, .height = 300u),
+                  EMBED_CALL(base_width.init, BaseWidthCfg, .base = &base, .width = 900u, .height = 300u),
               "a raster for the bar, one for the base alone and the base are made");
-    (void)EMBED_CALL(gui_base_frame.layout, GuiBaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
+    (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &bare_base,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base,
                .background_fill = NULL, .color = palette->background_fill);
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     status.memory = 157286400ULL;
     status.anchor_line = 11ULL;
     status.anchor_col = 2ULL;
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
                .palette = palette, .frame = &frame, .status = &status);
-    const GuiColor tint = raster.pixels[((unsigned int)(frame.status.y + 2) * 900u) + 30u];
+    const Color tint = raster.pixels[((unsigned int)(frame.status.y + 2) * 900u) + 30u];
     cli_check(tint != palette->background_fill, "the bar is tinted over the ground");
-    cli_check(painted(&raster, (GuiRect){frame.side_menu.width + 16, frame.status.y + 6, 120, 16}, tint),
+    cli_check(painted(&raster, (Rect){frame.side_menu.width + 16, frame.status.y + 6, 120, 16}, tint),
               "the file's crumbs are drawn at the bar's left");
-    cli_check(painted(&raster, (GuiRect){900 - 16 - 16 - 14, frame.status.y + 6, 14, 16}, tint),
+    cli_check(painted(&raster, (Rect){900 - 16 - 16 - 14, frame.status.y + 6, 14, 16}, tint),
               "the lock is drawn at the bar's right end");
-    cli_check(painted(&raster, (GuiRect){900 - 16 - 16 - 14 - 18 - 60, frame.status.y + 6, 60, 16}, tint),
+    cli_check(painted(&raster, (Rect){900 - 16 - 16 - 14 - 18 - 60, frame.status.y + 6, 60, 16}, tint),
               "the indentation is drawn before the lock");
-    cli_check(bare(&raster, (GuiRect){400, frame.status.y + 3, 100, GUI_STATUS_HEIGHT - 6}, &bare_base),
+    cli_check(bare(&raster, (Rect){400, frame.status.y + 3, 100, STATUS_HEIGHT - 6}, &bare_base),
               "the bar's middle is bare");
 
     // while the claim holds and the bar comes back, the crumbs are at the bar's left with no side_menu's capacity
     // before them
-    GuiAutohideNumbers numbers = frame.claim;
-    numbers.claim = GUI_FIXED_ONE;
-    numbers.reveal_bottom = GUI_FIXED_ONE;
-    numbers.lag_bottom = GUI_FIXED_ONE;
-    numbers.inset_bottom = GUI_FIXED_ONE;
-    GuiFrame autohidden = frame;
-    EMBED_CALL(gui_frame.claim, GuiFrameCfg, .frame = &autohidden, .numbers = &numbers);
-    (void)EMBED_CALL(gui_base_frame.layout, GuiBaseFrameCfg, .base = &base, .frame = &autohidden, .palette = palette,
+    AutohideNumbers numbers = frame.claim;
+    numbers.claim = FIXED_ONE;
+    numbers.reveal_bottom = FIXED_ONE;
+    numbers.lag_bottom = FIXED_ONE;
+    numbers.inset_bottom = FIXED_ONE;
+    WindowFrame autohidden = frame;
+    EMBED_CALL(window_frame.claim, FrameCfg, .frame = &autohidden, .numbers = &numbers);
+    (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &autohidden, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &bare_base,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base,
                .background_fill = NULL, .color = palette->background_fill);
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
                .palette = palette, .frame = &autohidden, .status = &status);
-    cli_check(!bare(&raster, (GuiRect){autohidden.status.x + 8, autohidden.status.y + 6, 160, 16}, &bare_base),
+    cli_check(!bare(&raster, (Rect){autohidden.status.x + 8, autohidden.status.y + 6, 160, 16}, &bare_base),
               "the crumbs are at the bar's left while the claim holds");
-    (void)EMBED_CALL(gui_base_frame.layout, GuiBaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
+    (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &bare_base,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base,
                .background_fill = NULL, .color = palette->background_fill);
 
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     status.path = "";
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
     status.has_cursor = 0;
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
                .palette = palette, .frame = &frame, .status = &status);
-    cli_check(bare(&raster, (GuiRect){frame.side_menu.width + 16, frame.status.y + 6, 120, 16}, &bare_base),
+    cli_check(bare(&raster, (Rect){frame.side_menu.width + 16, frame.status.y + 6, 120, 16}, &bare_base),
               "with no file open the left is bare");
-    cli_check(painted(&raster, (GuiRect){900 - 16 - 30, frame.status.y + 6, 30, 16}, tint),
+    cli_check(painted(&raster, (Rect){900 - 16 - 30, frame.status.y + 6, 30, 16}, tint),
               "the memory reading ends at the bar's right padding");
-    cli_check(bare(&raster, (GuiRect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
+    cli_check(bare(&raster, (Rect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
               "and the editor's line is away");
     status.badge = "SonarQube: Analyzing 3 files";
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
                .palette = palette, .frame = &frame, .status = &status);
-    cli_check(!bare(&raster, (GuiRect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
+    cli_check(!bare(&raster, (Rect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
               "a plugin's badge is drawn before the memory reading");
     status.badge = NULL;
 
@@ -217,7 +217,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
     status.notice = "Formatted 3 places.";
     GuiStatusPlaces places;
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
                .palette = palette, .frame = &frame, .status = &status, .places = &places);
@@ -241,7 +241,7 @@ int program_main(int word_count, char **words)
               "a press on the crumbs is none of these");
     // a failure's notice in the fail color
     status.notice_failed = 1;
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
                .palette = palette, .frame = &frame, .status = &status, .places = &places);
@@ -261,7 +261,7 @@ int program_main(int word_count, char **words)
     // Do Not Disturb with how many wait, in the signal, on the right
     status.focus = 1;
     status.focus_waiting = 2u;
-    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
                .palette = palette, .frame = &frame, .status = &status, .places = &places);
@@ -283,7 +283,7 @@ int program_main(int word_count, char **words)
     base.width = 0u;
     base.height = 0u;
     base.positioned = 0;
-    for (unsigned int at = 0u; at < GUI_ICON_CACHE_ENTRIES; at += 1u)
+    for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
     {
         if (icons.entry[at].used)
         {
@@ -292,7 +292,7 @@ int program_main(int word_count, char **words)
         }
     }
     icons.count = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

@@ -15,29 +15,29 @@ int cli_compile_stamp(const CliCompileDbPathStampedCtx *args)
 {
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->path) ||
-        !EMBED_CALL(cli_path_size_internal.file_stamp, CliPathSizeCtx, .path = args->path, .size_pointer = &size,
+        !EMBED_CALL(path_size_internal.file_stamp, PathSizeCtx, .path = args->path, .size_pointer = &size,
                     .changed = &args->stamped->time))
     {
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->stamped->path,
                             .src = args->path,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
     return 1;
 }
 
 void cli_compile_found_alloc(const CliCompileDbFoundTopCtx *args)
 {
     CliFoundFolders *found = args->found;
-    char (*const paths)[CLI_PATH_MAX_LEN] = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)CLI_COMPILE_FOUND * CLI_PATH_MAX_LEN, g_cli_compile_owner);
+    char (*const paths)[PATH_MAX_LEN] = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)CLI_COMPILE_FOUND * PATH_MAX_LEN, g_compile_owner);
     *found = (CliFoundFolders){paths, 0u, (paths != NULL) ? CLI_COMPILE_FOUND : 0u};
 }
 
 // A folder still to look in below a build, and its depth
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int depth;
 } CliBelowFolder;
 
@@ -51,12 +51,12 @@ typedef struct
     unsigned int folder_depth;
 } CliBelow;
 
-static void cli_below_each(const CliEachNameIsFolderCfg *args)
+static void cli_below_each(const EachNameIsFolderCfg *args)
 {
     CliBelow *const below = args->context;
     if (args->is_folder && (args->name[0] != '.') && (below->count < below->capacity))
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = below->folder, .relative = args->name,
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = below->folder, .relative = args->name,
                    .joined = below->pending[below->count].path);
         below->pending[below->count].depth = below->folder_depth + 1u;
         below->count += 1u;
@@ -66,7 +66,7 @@ static void cli_below_each(const CliEachNameIsFolderCfg *args)
 typedef struct
 {
     const char *top;
-    int (*each)(const CliEachFolderDepthCfg *args);
+    int (*each)(const EachFolderDepthCfg *args);
     void *context;
     CliFoundFolders *found;
     const char *path;
@@ -76,23 +76,23 @@ EMBED_INLINE void cli_walked_below(const CompileDbCtx *args)
 {
     CliBelow below = {NULL, 0u, CLI_COMPILE_PENDING, NULL, 0u};
     below.pending = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)CLI_COMPILE_PENDING * sizeof(CliBelowFolder), g_cli_compile_owner);
+        (unsigned long long)CLI_COMPILE_PENDING * sizeof(CliBelowFolder), g_compile_owner);
     if (below.pending == NULL)
     {
         return;
     }
     memor.cpy(&(MemoriaCfg){.dst = below.pending[0].path,
                             .src = args->top,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->top, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->top, .cap = POOL_BYTES}) + 1u});
     below.pending[0].depth = 0u;
     below.count = 1u;
     while (below.count > 0u)
     {
         below.count -= 1u;
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         memor.cpy(&(MemoriaCfg){.dst = folder, .src = below.pending[below.count].path, .bytes = sizeof(folder)});
         const unsigned int depth = below.pending[below.count].depth;
-        if (!EMBED_CALL(args->each, CliEachFolderDepthCfg, .context = args->context, .folder = folder,
+        if (!EMBED_CALL(args->each, EachFolderDepthCfg, .context = args->context, .folder = folder,
                         .depth = depth) ||
             (depth >= CLI_COMPILE_DEPTH))
         {
@@ -103,7 +103,7 @@ EMBED_INLINE void cli_walked_below(const CompileDbCtx *args)
         EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = cli_below_each,
                    .context_bytess = &below);
     }
-    g_platform_guard->buf_release(below.pending, g_cli_compile_owner);
+    g_platform_guard->buf_release(below.pending, g_compile_owner);
 }
 
 // A search for folders ending in a tail, or for files of a name
@@ -115,36 +115,36 @@ typedef struct
     CliFoundFolders *found;
 } CliNamedSearch;
 
-EMBED_INLINE void cli_found_append(const CompileDbCtx *args)
+EMBED_INLINE void read_found_append(const CompileDbCtx *args)
 {
     if (args->found->count < args->found->capacity)
     {
         memor.cpy(
             &(MemoriaCfg){.dst = args->found->path[args->found->count],
                           .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
         args->found->count += 1u;
     }
 }
 
-static int cli_tail_each(const CliEachFolderDepthCfg *args)
+static int cli_tail_each(const EachFolderDepthCfg *args)
 {
     const CliNamedSearch *const search = (const CliNamedSearch *)args->context;
-    char below[CLI_PATH_MAX_LEN];
-    char next[CLI_PATH_MAX_LEN];
+    char below[PATH_MAX_LEN];
+    char next[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = below,
                             .src = args->folder,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = POOL_BYTES}) + 1u});
     for (unsigned int at = 0u; at < search->count; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = below, .relative = search->tail[at], .joined = next);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = below, .relative = search->tail[at], .joined = next);
         memor.cpy(&(MemoriaCfg){.dst = below,
                                 .src = next,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = next, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = next, .cap = POOL_BYTES}) + 1u});
     }
     if (EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = below))
     {
-        EMBED_CALL(cli_found_append, CompileDbCtx, .found = search->found, .path = below);
+        EMBED_CALL(read_found_append, CompileDbCtx, .found = search->found, .path = below);
         return 0;
     }
     return 1;
@@ -158,14 +158,14 @@ void cli_compile_folders_by_name(const CliCompileDbFoundCtx *args)
     EMBED_CALL(cli_walked_below, CompileDbCtx, .top = args->top, .each = cli_tail_each, .context = &search);
 }
 
-static int cli_name_each(const CliEachFolderDepthCfg *args)
+static int cli_name_each(const EachFolderDepthCfg *args)
 {
     const CliNamedSearch *const search = (const CliNamedSearch *)args->context;
-    char file[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->folder, .relative = search->name, .joined = file);
+    char file[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->folder, .relative = search->name, .joined = file);
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = file))
     {
-        EMBED_CALL(cli_found_append, CompileDbCtx, .found = search->found, .path = file);
+        EMBED_CALL(read_found_append, CompileDbCtx, .found = search->found, .path = file);
     }
     return 1;
 }
@@ -185,23 +185,23 @@ typedef struct
     int found;
 } CliNewest;
 
-static void cli_index_each(const CliEachNameIsFolderCfg *args)
+static void index_each(const EachNameIsFolderCfg *args)
 {
     CliNewest *const newest = (CliNewest *)args->context;
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = newest->reply, .relative = args->name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = newest->reply, .relative = args->name, .joined = path);
     if (args->is_folder ||
-        (!cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "index-", .cap = CLI_POOL_BYTES})) ||
+        (!cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "index-", .cap = POOL_BYTES})) ||
         !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path))
     {
         return;
     }
     if (!newest->found ||
-        (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = path, .other_pointer = newest->index) > 0))
+        (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = path, .other_pointer = newest->index) > 0))
     {
         memor.cpy(&(MemoriaCfg){.dst = newest->index,
                                 .src = path,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
         newest->found = 1;
     }
 }
@@ -210,7 +210,7 @@ int cli_compile_newest_index(const CliCompileDbReplyCtx *args)
 {
     CliNewest newest = {args->reply, args->index, 0};
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->reply,
-               .each = cli_index_each, .context_bytess = &newest);
+               .each = index_each, .context_bytess = &newest);
     return newest.found;
 }
 
@@ -237,7 +237,7 @@ void cli_compile_words_each(const CliCompileDbTextCtx *args)
         {
             if (any)
             {
-                EMBED_CALL(args->each, CliEachWordSizeCfg, .context = args->context, .word_text = word_text,
+                EMBED_CALL(args->each, EachWordSizeCfg, .context = args->context, .word_text = word_text,
                            .size = size);
                 size = 0ULL;
                 any = 0;
@@ -255,7 +255,7 @@ void cli_compile_words_each(const CliCompileDbTextCtx *args)
     }
     if (any)
     {
-        EMBED_CALL(args->each, CliEachWordSizeCfg, .context = args->context, .word_text = word_text, .size = size);
+        EMBED_CALL(args->each, EachWordSizeCfg, .context = args->context, .word_text = word_text, .size = size);
     }
 }
 
@@ -267,11 +267,11 @@ typedef struct
     int seen;
 } CliFirst;
 
-static void cli_first_each(const CliEachWordSizeCfg *args)
+static void cli_first_each(const EachWordSizeCfg *args)
 {
     CliFirst *const first = (CliFirst *)args->context;
     // the first word alone is the compiler, and one past its room names none. The word after it is a flag
-    const int whole = !first->seen && (args->size < CLI_PATH_MAX_LEN);
+    const int whole = !first->seen && (args->size < PATH_MAX_LEN);
     first->seen = 1;
     if (whole)
     {
@@ -292,28 +292,28 @@ int cli_compile_first_word(const CliCompileDbTextLengthCtx *args)
 unsigned int cli_compile_json_read(const CliCompileDbPathCtx *args)
 {
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->path,
-                                                  .size_pointer = &size, .owner = g_cli_compile_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
+                                                  .size_pointer = &size, .owner = g_compile_owner);
     if (bytes == NULL)
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    const unsigned int tokens_max = EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg,
+    const unsigned int tokens_max = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,
                                                .text = (const char *)bytes, .size = size) +
                                     1u;
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_cli_compile_owner);
-    unsigned int root = CLI_JSON_NONE;
-    if ((tokens != NULL) && EMBED_CALL(cli_json_tree_nodes.json_capacity, CliJsonTreeNodesCfg, .json = args->json,
+        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_compile_owner);
+    unsigned int root = JSON_NONE;
+    if ((tokens != NULL) && EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = args->json,
                                        .nodes = tokens_max, .text_u64 = size))
     {
-        char why[CLI_NAME_MAX_LEN];
+        char why[NAME_MAX_LEN];
         VerbaLinea unread = {why, sizeof(why), 0ULL};
-        root = EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = args->json,
+        root = EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json,
                           .text = (const char *)bytes, .size = size, .tokens = tokens, .tokens_max = tokens_max,
                           .err_msg = &unread);
     }
-    g_platform_guard->buf_release(tokens, g_cli_compile_owner);
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_compile_owner);
+    g_platform_guard->buf_release(tokens, g_compile_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_compile_owner);
     return root;
 }

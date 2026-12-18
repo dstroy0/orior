@@ -130,8 +130,8 @@ static void listing_drawn(void)
     memor.set(&(MemoriaCfg){.dst = &s_layout, .val = 0, .bytes = sizeof(s_layout)});
     memor.cpy(&(MemoriaCfg){.dst = s_layout.paper, .src = "a4", .bytes = 3u});
     s_layout.copies = 1u;
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_text, sizeof(s_text) - 1u, &read);
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_text, sizeof(s_text) - 1u, &read);
     CliPrintListing *listing = NULL;
     err_msg.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,

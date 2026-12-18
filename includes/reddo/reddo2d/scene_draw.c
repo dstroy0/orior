@@ -24,7 +24,7 @@ typedef struct
 {
     Reddo2dScene *scene;
     const Reddo2dWorld *world;
-    GuiCompositor *compositor;
+    Compositor *compositor;
     embed_u32 surface;
     embed_i32 view_x;
     embed_i32 view_y;
@@ -95,10 +95,10 @@ static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i32 x, embed_i32
                         const Reddo2dSceneFrame *frame, embed_u32 light, embed_u32 flip)
 {
     const int recorded = EMBED_CALL(
-        gui_compositor_record.region, GuiCompositorRegionCfg, .compositor = draw->compositor, .surface = draw->surface,
-        .layer = layer, .x = draw_scaled(draw, x, left), .y = draw_scaled(draw, y, top), .image = frame->image,
-        .source_x = frame->source_x, .source_y = frame->source_y, .width = frame->width, .height = frame->height,
-        .light = light, .dark = 0u, .mode = GUI_COMPOSITOR_NORMAL, .flip = flip);
+        compositor_compositor_record.region, CompositorRegionCfg, .compositor = draw->compositor,
+        .surface = draw->surface, .layer = layer, .x = draw_scaled(draw, x, left), .y = draw_scaled(draw, y, top),
+        .image = frame->image, .source_x = frame->source_x, .source_y = frame->source_y, .width = frame->width,
+        .height = frame->height, .light = light, .dark = 0u, .mode = COMPOSITOR_NORMAL, .flip = flip);
     draw->refused += recorded ? 0u : 1u;
 }
 
@@ -135,8 +135,8 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
         0,
         0,
     };
-    const embed_u32 flip = (((raw & REDDO2D_MAP_FLIP_ACROSS) != 0u) ? GUI_COMPOSITOR_FLIP_ACROSS : 0u) |
-                           (((raw & REDDO2D_MAP_FLIP_DOWN) != 0u) ? GUI_COMPOSITOR_FLIP_DOWN : 0u);
+    const embed_u32 flip = (((raw & REDDO2D_MAP_FLIP_ACROSS) != 0u) ? COMPOSITOR_FLIP_ACROSS : 0u) |
+                           (((raw & REDDO2D_MAP_FLIP_DOWN) != 0u) ? COMPOSITOR_FLIP_DOWN : 0u);
     // the tiles of a tileset are inside 32767 pixels
     draw_region(draw, layer, x, y + REDDO2D_FIXED(map->tile_size) - REDDO2D_FIXED((embed_i32)tileset->tile_height), 0,
                 0, &frame, light, flip);
@@ -182,7 +182,7 @@ static void draw_picture(SceneDraw *draw, const Reddo2dMap *map, unsigned int fi
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
     const unsigned int image = draw->scene->layer_image[file][at];
-    const GuiCompositorImage *const held = &draw->compositor->image[image];
+    const CompositorImage *const held = &draw->compositor->image[image];
     const Reddo2dSceneFrame frame = {image, 0u, 0u, held->width, held->height, 0, 0};
     embed_i32 origin_x = 0;
     embed_i32 origin_y = 0;
@@ -389,7 +389,7 @@ static void draw_joint(SceneDraw *draw, const DrawLive *instance, unsigned int s
         // a radius of a limb times its pen and the scale of the window stays inside 32767 pixels
         const embed_i32 radius = (embed_i32)(((embed_i64)capsule->radius * value[6]) / DRAW_WHOLE) * draw->scale;
         const int recorded = EMBED_CALL(
-            gui_compositor_record.capsule, GuiCompositorCapsuleCfg, .compositor = draw->compositor,
+            compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = draw->compositor,
             .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES, .x0 = draw_scaled(draw, end[0], 0),
             .y0 = draw_scaled(draw, end[1], 0), .x1 = draw_scaled(draw, end[2], 0), .y1 = draw_scaled(draw, end[3], 0),
             .radius = radius, .color = draw_product(capsule->color, light));
@@ -473,7 +473,7 @@ static void draw_instances(SceneDraw *draw)
         // the size of a frame lies inside its page
         const embed_i32 left = across ? -(frame->left + (embed_i32)frame->width) : frame->left;
         const embed_i32 top = down ? -(frame->top + (embed_i32)frame->height) : frame->top;
-        const embed_u32 flip = (across ? GUI_COMPOSITOR_FLIP_ACROSS : 0u) | (down ? GUI_COMPOSITOR_FLIP_DOWN : 0u);
+        const embed_u32 flip = (across ? COMPOSITOR_FLIP_ACROSS : 0u) | (down ? COMPOSITOR_FLIP_DOWN : 0u);
         draw_region(draw, REDDO2D_LAYER_INSTANCES, x, y, left, top, frame, draw_tinted(world->image_alpha[row], blend),
                     flip);
     }
@@ -490,7 +490,7 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
                       (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u};
     for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
     {
-        EMBED_CALL(gui_compositor_record.begin, GuiCompositorLayerCfg, .compositor = args->compositor,
+        EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = args->compositor,
                    .surface = args->surface, .layer = layer);
     }
     const unsigned int room = world->room;
@@ -510,7 +510,7 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
     draw_instances(&draw);
     for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
     {
-        (void)EMBED_CALL(gui_compositor_record.end, GuiCompositorLayerCfg, .compositor = args->compositor,
+        (void)EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = args->compositor,
                          .surface = args->surface, .layer = layer);
     }
     return draw.refused;

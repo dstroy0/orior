@@ -38,8 +38,8 @@ static Reddo2dSvgGroup s_groups[CHECK_TABLE];
 static Reddo2dNameKey s_names[CHECK_TABLE];
 static Reddo2dSvgId s_ids[CHECK_TABLE];
 static Reddo2dSvgDocument s_document;
-static GuiColor s_pixels[CHECK_SIDE * CHECK_SIDE];
-static GuiRaster s_raster;
+static Color s_pixels[CHECK_SIDE * CHECK_SIDE];
+static Raster s_raster;
 static unsigned int s_shape;
 static FontProgram s_program;
 static const FontProgram *s_programs[1];
@@ -66,13 +66,13 @@ static unsigned int document_of(const char *text)
                                      .xml = &s_xml, .line_out = &line);
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_svg_style.sheet_read, Reddo2dSvgStyleCfg, .xml_read = &s_xml, .rules = s_rules,
-                              .rules_room = CHECK_RULES, .count_out = &s_rules_count, .owner = g_cli_view_owner)
+                              .rules_room = CHECK_RULES, .count_out = &s_rules_count, .owner = g_view_owner)
                  : answer;
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_svg_document.counted, Reddo2dSvgDocumentCfg, .xml_read = &s_xml,
                               .rules_read = s_rules, .rules_count = s_rules_count, .shapes_out = &counts[0],
                               .layers_out = &counts[1], .groups_out = &counts[2], .ids_out = &counts[3],
-                              .resources_out = &counts[4], .owner = g_cli_view_owner)
+                              .resources_out = &counts[4], .owner = g_view_owner)
                  : answer;
     s_document = (Reddo2dSvgDocument){.shapes = s_shapes,
                                       .shapes_room = CHECK_TABLE,
@@ -87,7 +87,7 @@ static unsigned int document_of(const char *text)
                                       .ids_room = CHECK_TABLE};
     return (answer == REDDO2D_READ)
                ? EMBED_CALL(reddo2d_svg_document.read, Reddo2dSvgDocumentCfg, .xml_read = &s_xml, .rules_read = s_rules,
-                            .rules_count = s_rules_count, .document = &s_document, .owner = g_cli_view_owner)
+                            .rules_count = s_rules_count, .document = &s_document, .owner = g_view_owner)
                : answer;
 }
 
@@ -99,19 +99,19 @@ static unsigned int painted(const char *text, unsigned int face)
     {
         s_pixels[at] = 0u;
     }
-    s_raster = (GuiRaster){.width = CHECK_SIDE, .height = CHECK_SIDE, .pixels = s_pixels};
+    s_raster = (Raster){.width = CHECK_SIDE, .height = CHECK_SIDE, .pixels = s_pixels};
     const unsigned int answer = document_of(text);
     return (answer == REDDO2D_READ)
                ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &s_document, .raster = &s_raster,
                             .transform = {.scale_x = 1.0f, .scale_y = 1.0f}, .first_shape = 0u,
                             .shapes = s_document.shapes_drawn, .programs = s_programs, .programs_count = 1u,
-                            .face = (face == 1u) ? s_face_given : NULL, .owner = g_cli_view_owner,
+                            .face = (face == 1u) ? s_face_given : NULL, .owner = g_view_owner,
                             .shape_out = &s_shape)
                : answer;
 }
 
 // the pixel x, y of the raster
-static GuiColor pixel(unsigned int x, unsigned int y)
+static Color pixel(unsigned int x, unsigned int y)
 {
     return s_pixels[(y * CHECK_SIDE) + x];
 }
@@ -171,11 +171,11 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     unsigned int line = 0u;
     const unsigned int read =
         EMBED_CALL(font_program.read, FontProgramCfg, .text = s_program_text, .size = sizeof(s_program_text) - 1u,
-                   .owner = g_cli_view_owner, .program_out = &s_program, .line_out = &line);
+                   .owner = g_view_owner, .program_out = &s_program, .line_out = &line);
     s_programs[0] = &s_program;
     const int face = EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_face, .data = s_face_bytes,
                                 .size = SVG_TEXT_FACE_BYTES, .ranges = s_face_ranges);

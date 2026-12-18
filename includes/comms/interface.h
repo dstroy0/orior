@@ -20,124 +20,124 @@
 // windows_interface.c, posix_interface.c)
 #ifndef INTERFACE_H
 #define INTERFACE_H
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliIpcErrMsgCfg CliIpcErrMsgCfg;
-typedef struct CliIpcClientCfg CliIpcClientCfg;
-typedef struct CliIpcErrMsgAddressCfg CliIpcErrMsgAddressCfg;
-typedef struct CliIpcAddressCfg CliIpcAddressCfg;
-typedef struct CliIpcCfg CliIpcCfg;
+typedef struct IpcErrMsgCfg IpcErrMsgCfg;
+typedef struct IpcClientCfg IpcClientCfg;
+typedef struct IpcErrMsgAddressCfg IpcErrMsgAddressCfg;
+typedef struct IpcAddressCfg IpcAddressCfg;
+typedef struct IpcCfg IpcCfg;
 
 // One process's end of the interface: what it joined as, the answers to what it requests, and the messages on the
 // channels it listens on
-typedef struct CliIpcClient CliIpcClient;
+typedef struct IpcClient IpcClient;
 
-// the interface opened to the comms layer, once, its address into `address`, sized for CLI_PATH_MAX_LEN: 1, or 0 with
+// the interface opened to the comms layer, once, its address into `address`, sized for PATH_MAX_LEN: 1, or 0 with
 // why given (interface_serve.c)
-int cli_ipc_open(const CliIpcAddressCfg *args);
+int ipc_open(const IpcAddressCfg *args);
 
 // the interface at `address` joined with `key`: the client, or NULL with why given (interface_client.c)
-CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args);
+IpcClient *ipc_join(const IpcErrMsgAddressCfg *args);
 // the name that the client joined as (interface_client.c)
-const char *cli_ipc_name(const CliIpcCfg *args);
+const char *ipc_name(const IpcCfg *args);
 // the client let go (interface_client.c)
-void cli_ipc_leave(const CliIpcClientCfg *args);
+void ipc_leave(const IpcClientCfg *args);
 
 // the channel `channel` listened on: 1, or 0 with why given (interface_client.c)
-int cli_ipc_listen(const CliIpcErrMsgCfg *args);
+int ipc_listen(const IpcErrMsgCfg *args);
 // the `size` bytes of `body`, JSON, sent on `channel`, through the transfer layer where it is long. The count of the
 // listeners that received it goes into `delivered`: 1, or 0 with why given (interface_client.c)
-int cli_ipc_send(const CliIpcErrMsgCfg *args);
+int ipc_send(const IpcErrMsgCfg *args);
 // the next message on a channel that the client listens on, waited for up to `wait` milliseconds: 1, or 0 where none
-// came. Its channel and its speaker's name each go into a field sized for CLI_NAME_MAX_LEN, and its body into `body`
+// came. Its channel and its speaker's name each go into a field sized for NAME_MAX_LEN, and its body into `body`
 // (interface_client.c)
-int cli_ipc_next(const CliIpcClientCfg *args);
+int ipc_next(const IpcClientCfg *args);
 
-struct CliIpcErrMsgCfg
+struct IpcErrMsgCfg
 {
     VerbaLinea *err_msg;
-    CliIpcClient *client;
+    IpcClient *client;
     const char *channel;
     const char *body;
     unsigned long long size;
     unsigned long long *delivered;
 };
 
-struct CliIpcClientCfg
+struct IpcClientCfg
 {
-    CliIpcClient *client;
+    IpcClient *client;
     unsigned long long wait;
     char *channel_out;
     char *from;
     VerbaLinea *body_verba_linea_pointer;
 };
 
-struct CliIpcErrMsgAddressCfg
+struct IpcErrMsgAddressCfg
 {
     VerbaLinea *err_msg;
     const char *address_read;
     const char *key;
 };
 
-struct CliIpcAddressCfg
+struct IpcAddressCfg
 {
     char *address;
     VerbaLinea *err_msg;
 };
 
-struct CliIpcCfg
+struct IpcCfg
 {
-    const CliIpcClient *client_read;
+    const IpcClient *client_read;
 };
 
 typedef struct
 {
-    int (*open)(const CliIpcAddressCfg *args);
-} CliIpcAddressNs;
-EMBED_TABLE_LAYOUT(CliIpcAddressNs, open);
-EMBED_TABLE_STORAGE CliIpcAddressNs cli_ipc_address EMBED_UNUSED = {
-    .open = cli_ipc_open,
+    int (*open)(const IpcAddressCfg *args);
+} IpcAddressNs;
+EMBED_TABLE_LAYOUT(IpcAddressNs, open);
+EMBED_TABLE_STORAGE IpcAddressNs comms_ipc_address EMBED_UNUSED = {
+    .open = ipc_open,
 };
 
 typedef struct
 {
-    CliIpcClient *(*join)(const CliIpcErrMsgAddressCfg *args);
-} CliIpcErrMsgAddressNs;
-EMBED_TABLE_LAYOUT(CliIpcErrMsgAddressNs, join);
-EMBED_TABLE_STORAGE CliIpcErrMsgAddressNs cli_ipc_err_msg_address EMBED_UNUSED = {
-    .join = cli_ipc_join,
+    IpcClient *(*join)(const IpcErrMsgAddressCfg *args);
+} IpcErrMsgAddressNs;
+EMBED_TABLE_LAYOUT(IpcErrMsgAddressNs, join);
+EMBED_TABLE_STORAGE IpcErrMsgAddressNs ipc_err_msg_address EMBED_UNUSED = {
+    .join = ipc_join,
 };
 
 typedef struct
 {
-    const char *(*name)(const CliIpcCfg *args);
-} CliIpcNs;
-EMBED_TABLE_LAYOUT(CliIpcNs, name);
-EMBED_TABLE_STORAGE CliIpcNs cli_ipc_table EMBED_UNUSED = {
-    .name = cli_ipc_name,
+    const char *(*name)(const IpcCfg *args);
+} IpcNs;
+EMBED_TABLE_LAYOUT(IpcNs, name);
+EMBED_TABLE_STORAGE IpcNs ipc_table EMBED_UNUSED = {
+    .name = ipc_name,
 };
 
 typedef struct
 {
-    void (*leave)(const CliIpcClientCfg *args);
-    int (*next)(const CliIpcClientCfg *args);
-} CliIpcClientNs;
-EMBED_TABLE_LAYOUT(CliIpcClientNs, leave, next);
-EMBED_TABLE_STORAGE CliIpcClientNs cli_ipc_client EMBED_UNUSED = {
-    .leave = cli_ipc_leave,
-    .next = cli_ipc_next,
+    void (*leave)(const IpcClientCfg *args);
+    int (*next)(const IpcClientCfg *args);
+} IpcClientNs;
+EMBED_TABLE_LAYOUT(IpcClientNs, leave, next);
+EMBED_TABLE_STORAGE IpcClientNs ipc_client EMBED_UNUSED = {
+    .leave = ipc_leave,
+    .next = ipc_next,
 };
 
 typedef struct
 {
-    int (*listen)(const CliIpcErrMsgCfg *args);
-    int (*send)(const CliIpcErrMsgCfg *args);
-} CliIpcErrMsgNs;
-EMBED_TABLE_LAYOUT(CliIpcErrMsgNs, listen, send);
-EMBED_TABLE_STORAGE CliIpcErrMsgNs cli_ipc_err_msg EMBED_UNUSED = {
-    .listen = cli_ipc_listen,
-    .send = cli_ipc_send,
+    int (*listen)(const IpcErrMsgCfg *args);
+    int (*send)(const IpcErrMsgCfg *args);
+} IpcErrMsgNs;
+EMBED_TABLE_LAYOUT(IpcErrMsgNs, listen, send);
+EMBED_TABLE_STORAGE IpcErrMsgNs ipc_err_msg EMBED_UNUSED = {
+    .listen = ipc_listen,
+    .send = ipc_send,
 };
 
 #endif

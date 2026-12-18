@@ -113,7 +113,7 @@ static void ssh_put_string(SshWriter *writer, const void *bytes, unsigned long l
 
 static void ssh_put_text(SshWriter *writer, const char *text)
 {
-    ssh_put_string(writer, text, cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}));
+    ssh_put_string(writer, text, cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}));
 }
 
 // The 32 bytes of `big` put as an mpint: its bytes past its leading zeros, and a zero first where its high bit is 1
@@ -174,7 +174,7 @@ static void ssh_get_string(SshReader *reader, const unsigned char **bytes, unsig
 // 1 where the `size` bytes of `bytes` are the text `text`
 static int ssh_same(const unsigned char *bytes, unsigned long long size, const char *text)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
     // Each caller reads `bytes` from a whole reader, a list or a file, and no caller gives NULL. The coverage report
     // drops the test of NULL, which never fails
     return (bytes != NULL) && (size == length) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
@@ -250,7 +250,7 @@ static void ssh_packet_sent(CliRemoteSsh *ssh, const unsigned char *payload, uns
     ssh_put_number(&writer, length);
     ssh_put_byte(&writer, (unsigned int)padding);
     ssh_put(&writer, payload, size);
-    (void)EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .size = padding,
+    (void)EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .size = padding,
                      .bytes_out = &packet[5ULL + size]);
     if (ssh->sealed_out)
     {
@@ -363,7 +363,7 @@ static void ssh_offer_sent(CliRemoteSsh *ssh)
     SshWriter writer = {ssh->client_offer, sizeof(ssh->client_offer), 0ULL, 0};
     ssh_put_byte(&writer, SSH_KEXINIT);
     unsigned char cookie[16];
-    (void)EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .size = sizeof(cookie),
+    (void)EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .size = sizeof(cookie),
                      .bytes_out = cookie);
     ssh_put(&writer, cookie, sizeof(cookie));
     ssh_put_text(&writer, SSH_KEX "," SSH_KEX_OLD);
@@ -416,7 +416,7 @@ static void ssh_offer_taken(CliRemoteSsh *ssh, const unsigned char *payload, uns
         ssh_failed(ssh, "the far host offers no " SSH_KEX ", " SSH_HOST_KEY " or " SSH_CIPHER);
         return;
     }
-    (void)EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .size = 32ULL,
+    (void)EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .size = 32ULL,
                      .bytes_out = ssh->exchange_secret);
     x25519_public_of(ssh->exchange_public, ssh->exchange_secret);
     unsigned char message[64];
@@ -619,7 +619,7 @@ static void ssh_message_taken(CliRemoteSsh *ssh, const unsigned char *payload, u
         ssh_get_string(&reader, &reason, &reason_size);
         char why[256];
         VerbaLinea line = {why, sizeof(why), 0ULL};
-        mmgr_line_put(&line, cli_message("remote-ssh.far-host-ended-connection"));
+        mmgr_line_put(&line, command_line_message("remote-ssh.far-host-ended-connection"));
         mmgr_line_put_n(&line, (const char *)reason, (reason_size < 200ULL) ? reason_size : 200ULL);
         (void)mmgr_line_finish(&line);
         ssh_failed(ssh, why);
@@ -860,7 +860,7 @@ static void ssh_packets_taken_with(CliRemoteSsh *ssh, CliSshPacketsTakenCell *ce
 // Each whole packet taken by the client's state: the offers, the reply and NEWKEYS of the exchange, then the rest
 static void ssh_packets_taken(CliRemoteSsh *ssh)
 {
-    CliSshPacketsTakenCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_remote_owner);
+    CliSshPacketsTakenCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_remote_owner);
     if (cell == NULL)
     {
         return;
@@ -868,7 +868,7 @@ static void ssh_packets_taken(CliRemoteSsh *ssh)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     ssh_packets_taken_with(ssh, cell);
-    g_platform_guard->buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_remote_owner);
 }
 
 // The reader's ssh-ed25519 key read from the file at `path`, of OpenSSH's format with no passphrase: its seed and its
@@ -880,7 +880,7 @@ static int ssh_key_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_msg
     unsigned long long size = 0ULL;
     if (!platform_file_read(path, text_text, sizeof(text_text) - 1u, &size))
     {
-        cli_message_put(&(CliMessageCfg){.id = "remote-ssh.cannot-read-key-remote",
+        command_line_message_put(&(MessageCfg){.id = "remote-ssh.cannot-read-key-remote",
                                          .out = err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){path},
@@ -889,11 +889,11 @@ static int ssh_key_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_msg
     }
     text_text[size] = '\0';
     const char *const begin = cellul.find(
-        &(CatenaFinitaCfg){.src = text_text, .cap = size, .other = "KEY-----", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = text_text, .cap = size, .other = "KEY-----", .other_cap = POOL_BYTES});
     const char *const end =
         (begin != NULL)
             ? cellul.find(&(CatenaFinitaCfg){
-                  .src = begin + 8, .cap = CLI_POOL_BYTES, .other = "-----END", .other_cap = CLI_POOL_BYTES})
+                  .src = begin + 8, .cap = POOL_BYTES, .other = "-----END", .other_cap = POOL_BYTES})
             : NULL;
     unsigned long long blob_size = 0ULL;
     // the base64 lies between the two lines of the key's frame
@@ -933,8 +933,8 @@ static int ssh_key_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_msg
                       ssh_same(type, type_size, SSH_HOST_KEY) && (public_size == 32ULL) && (private_size == 64ULL);
     if (!whole || !ssh_same(cipher, cipher_size, "none"))
     {
-        cli_message_put(
-            &(CliMessageCfg){.id = whole ? "remote-ssh.key-remote-mode-locked" : "remote-ssh.key-remote-mode-no",
+        command_line_message_put(
+            &(MessageCfg){.id = whole ? "remote-ssh.key-remote-mode-locked" : "remote-ssh.key-remote-mode-no",
                              .out = err_msg,
                              .names = (const char *const[]){"path"},
                              .values = (const char *const[]){path},
@@ -1007,7 +1007,7 @@ static int ssh_known_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_m
     unsigned long long size = 0ULL;
     // the file is temporary here, and the call takes the one key that it needs
     char *const text = (platform_file_size(path, &size) && (size < (16ULL << 20u)))
-                           ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_remote_owner)
+                           ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_remote_owner)
                            : NULL;
     int found = (text != NULL) && platform_file_read(path, text, size, &size);
     // the name of a host on a port past 22 is the host in brackets, then the port
@@ -1068,10 +1068,10 @@ static int ssh_known_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_m
         }
         at = line_end + 1ULL;
     }
-    g_platform_guard->buf_release(text, g_cli_remote_owner);
+    g_platform_guard->buf_release(text, g_remote_owner);
     if (!matched)
     {
-        cli_message_put(&(CliMessageCfg){.id = "remote-ssh.known-hosts-no-ssh",
+        command_line_message_put(&(MessageCfg){.id = "remote-ssh.known-hosts-no-ssh",
                                          .out = err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
@@ -1082,13 +1082,13 @@ static int ssh_known_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_m
 
 int cli_remote_ssh_paths(const CliRemoteSshCfg *args)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     const int named = (platform_environment("HOME", home, sizeof(home)) != 0ULL) ||
                       (platform_environment("USERPROFILE", home, sizeof(home)) != 0ULL);
-    VerbaLinea key = {args->key_path_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea key = {args->key_path_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&key, home);
     mmgr_line_put(&key, "/.ssh/id_ed25519");
-    VerbaLinea known = {args->known_hosts_path_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea known = {args->known_hosts_path_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&known, home);
     mmgr_line_put(&known, "/.ssh/known_hosts");
     return named && (mmgr_line_finish(&key) != 0ULL) && (mmgr_line_finish(&known) != 0ULL);
@@ -1110,7 +1110,7 @@ int cli_remote_ssh_begun(const CliRemoteSshCfg *args)
     }
     if (!platform_tcp_begun(ssh->host, ssh->port, &ssh->stream))
     {
-        cli_message_put(&(CliMessageCfg){.id = "remote-ssh.no-connection-could-begin",
+        command_line_message_put(&(MessageCfg){.id = "remote-ssh.no-connection-could-begin",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"host"},
                                          .values = (const char *const[]){ssh->host},
@@ -1255,7 +1255,7 @@ static long long ssh_transport_write_with(void *context, const unsigned char *by
 // the bytes of the link written to the channel, as far as the far window and the buffer have room
 static long long ssh_transport_write(void *context, const unsigned char *bytes, unsigned long long size)
 {
-    CliSshTransportWriteCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_remote_owner);
+    CliSshTransportWriteCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_remote_owner);
     if (cell == NULL)
     {
         return 0;
@@ -1263,7 +1263,7 @@ static long long ssh_transport_write(void *context, const unsigned char *bytes, 
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const long long done = ssh_transport_write_with(context, bytes, size, cell);
-    g_platform_guard->buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_remote_owner);
     return done;
 }
 

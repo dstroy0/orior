@@ -19,7 +19,7 @@
 
 // An item's places and sizes are in tenths of a TeX point, the unit of the page. The layout's places are in thousandths
 // of that unit. LATEX_BODY is ten points in that unit, the length that the layout reads a point, an inch or a
-// millimetre against
+// millimeter against
 #define LATEX_MILLI 1000
 #define LATEX_BODY 100u
 
@@ -35,8 +35,8 @@
 // the files that \input, \include and \InputIfFileExists read in one layout, and how deep one file reads another
 #define LATEX_INCLUDES 256u
 #define LATEX_INCLUDE_DEPTH 8u
-// the bytes of a needle of \begin{name} or \end{name}. A search reads its needle a word at a time, so the array holds
-// eight bytes past the bytes it gives the search
+// the bytes of a needle of \begin{name} or \end{name}. A search reads its needle a word at a time. The array thus
+// holds eight bytes past the bytes it gives the search
 #define LATEX_NEEDLE (LATEX_NAME + 24u)
 // no place, and no character
 #define LATEX_NONE 0xffffffffu
@@ -67,9 +67,9 @@
 
 // One glyph or rule placed in a box: its character, 0 for a rule, and the glyph's em in pixels. Then its left, and
 // the baseline of a glyph or the foot of a rule, from the box's left and baseline, up positive. Then a glyph's advance
-// or a rule's width, and a rule's height. Then its color role, and the address of the link it is in. Last, the face of
-// the window that draws a glyph of the text, LATEX_FACE_SANS, LATEX_FACE_SERIF or LATEX_FACE_CODE. Then its
-// CLI_PREVIEW_BOLD and CLI_PREVIEW_ITALIC flags. A glyph with face 0 is in the math face. All places are in
+// or a rule's width, a rule's height, its color role and the address of the link it is in. Last, the face of the
+// window that draws a glyph of the text, LATEX_FACE_SANS, LATEX_FACE_SERIF or LATEX_FACE_CODE, and its
+// CLI_PREVIEW_BOLD and CLI_PREVIEW_ITALIC flags. A glyph with face 0 is in the math face, and all places are in
 // thousandths of a pixel
 typedef struct
 {
@@ -121,10 +121,7 @@ typedef struct
 // The run of one layout. It holds the expanded text and its bytes, and the folder of the text's file, NULL where it
 // has none. Then the id of the language plugin that gives the rules of LaTeX, NULL for none. Then the text size whose
 // script sizes the math face gives, as unicode-math declares them, 0 where none. Then the spans of the files that the
-// source reads, in the order of their lines. Then the lines that the plugin's kernel adds before the source's first.
-// Then the pass: whether it writes, and whether it reads the labels. Then
-// the glyphs and rules placed on the line now and how many. Then the labels and how many, sorted once the first pass
-// ends. Last, the number that a \label takes now
+// source reads, in the order of their lines. Then the lines that the plugin's kernel adds before the source's first
 typedef struct
 {
     const char *text;
@@ -135,12 +132,16 @@ typedef struct
     LatexSpan span[LATEX_INCLUDES];
     unsigned int spans;
     unsigned int kernel_lines;
+    // the pass: whether it writes, and whether it reads the labels
     int writing;
     int recording;
+    // the glyphs and rules placed on the line now, and how many
     LatexPlaced placed[LATEX_PLACED];
     unsigned int placed_count;
+    // the labels and how many, sorted once the first pass ends
     LatexLabel label[LATEX_LABELS];
     unsigned int labels;
+    // the number that a \label takes now
     char number[LATEX_NUMBER];
 } LatexRun;
 
@@ -182,7 +183,7 @@ typedef struct
 unsigned int latex_rows_read(const LatexRowsCfg *args);
 // the text of a member read: 1, or 0 where the section has no such text
 int latex_lines_read(const LatexLinesCfg *args);
-// the folder of the plugin of the text into `folder_out` of CLI_PATH_MAX_LEN: 1, or 0 and empty where the plugin comes
+// the folder of the plugin of the text into `folder_out` of PATH_MAX_LEN: 1, or 0 and empty where the plugin comes
 // with orior
 int latex_plugin_folder(char *folder_out);
 
@@ -206,8 +207,8 @@ int latex_command_kept(const char *name, unsigned int length);
 //     half an em.
 //   - the character of the ASCII letter or digit, or the Greek letter, `code` in the alphabet `alphabet`.
 //   - the place past a command's name that starts at `at`: past its letters, or past its one other byte. An @ starts a
-//     name where a letter or an @ follows it, and an @ after a letter is a letter. \makeatletter makes @ a letter so
-//     in a preamble, a class and a package.
+//     name where a letter or an @ follows it. An @ after a letter is a letter. \makeatletter makes @ a letter in a
+//     preamble, a class and a package.
 //   - the place of the brace that closes the group whose brace opens at `at`, `to` where none closes it.
 //   - the place of the bracket that closes the option whose bracket opens at `at`, `to` where none closes it.
 //   - the place past the spaces, tabs, joins and one newline from `at`.
@@ -230,21 +231,21 @@ unsigned int latex_symbol(const char *name, unsigned int length, unsigned int *k
 int latex_length_read(unsigned int from, unsigned int to);
 
 // The text of `length` bytes with each text that its commands read, as latex_command_reads names them. A file comes
-// from `folder` in the place of its command. The plugin's text of a package or a class comes after its command, and the
-// plugin's kernel before the text. Each read leaves the span of its lines. The return is a temporary cell that the
-// caller releases, with its bytes in `length_out`. It is NULL where nothing reads or no cell fits. Then `length_out` is
-// `length`. A NULL folder reads no file. Then the source's line of the line `line` of the joined text
-// (latex_include.c)
+// from `folder` in the place of its command, and a NULL folder reads no file. The plugin's text of a package or a
+// class comes after its command, and the plugin's kernel before the text. Each read leaves the span of its lines. The
+// return is a temporary cell that the caller releases, with its bytes in `length_out`. It is NULL where nothing reads
+// or no cell fits, and then `length_out` is `length` (latex_include.c)
 char *latex_joined(const char *text, unsigned int length, const char *folder, unsigned int *length_out);
+// the source's line of the line `line` of the joined text (latex_include.c)
 unsigned int latex_line_source(unsigned int line);
 
 // The macros of `length` bytes of `text`, each \newcommand, \renewcommand, \providecommand, \def, \let,
 // \DeclareMathOperator and \newenvironment read once and sorted by name. Each \DeclareOption keeps the code of an
-// option of the file that the join marks. \ExecuteOptions and \ProcessOptions run that code, and the definitions in
-// it count where it runs. Then the text with each of those macros expanded into `out`, NULL to count alone, and its
-// definitions taken out. A use of a command that latex_command_kept names stays. \ifcase takes the branch of its
-// number. Each newline of the text stays where it was, and a comment ends in LATEX_JOIN and its newline. Returns the
-// bytes of the expanded text (latex_expand.c)
+// option of the marked file, and that code runs, with its definitions, at \ExecuteOptions and \ProcessOptions. Then
+// the text with each of those macros expanded into `out`, NULL to count alone, and its definitions taken out. A use
+// of a command that latex_command_kept names stays. \ifcase takes the branch of its number. Each newline of the text
+// stays where it was, and a comment ends in LATEX_JOIN and its newline. Returns the bytes of the expanded text
+// (latex_expand.c)
 void latex_definitions_read(const char *text, unsigned int length);
 unsigned long long latex_expanded(const char *text, unsigned int length, char *out);
 // The body of the macro named by `length` bytes of `name`, as the source text writes it, with its bytes into
@@ -268,8 +269,8 @@ typedef struct
 } LatexBreak;
 
 // The formula of the expanded text from `from` to before `to`, set in the style `style` at an em of `size` pixels. It
-// reads as `rows_kind` names. Its glyphs and rules go after the placed ones, from `x` on, in the role `role`. Its box
-// goes into `box_out`. For rows, the baseline of each row from the first's goes into `baselines_out`, at max
+// reads as `rows_kind` names. Its glyphs and rules go after the placed ones, from `x` on, in the role `role`, and its
+// box into `box_out`. For rows, the baseline of each row from the first's goes into `baselines_out`, at max
 // `baselines_capacity` of them, and how many into `rows_out`. For one formula, the places where a line may break go
 // into `breaks_out`, at max `breaks_capacity` of them, and how many into `breaks_count_out`. 1, or 0 where the placed
 // table fills (latex_math.c)

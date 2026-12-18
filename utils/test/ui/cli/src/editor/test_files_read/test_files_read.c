@@ -40,7 +40,7 @@ static unsigned char s_zip[1u << 16u];
 
 static unsigned char s_directory[1u << 14u];
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 // `value` written little-endian in `width` bytes at `out` from `at`, `at` moved past them
 static void le_written(unsigned char *out, unsigned long long *at, unsigned long long value, unsigned int width)
@@ -125,8 +125,8 @@ static unsigned long long zip_written(const ArchiveEntry *entries, unsigned int 
 // a file of s_dir written, asserted
 static void bytes_written(const char *name, const void *bytes, unsigned long long size)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                         .bytes = bytes, .size = size),
                              name);
@@ -159,7 +159,7 @@ void tearDown(void)
 }
 
 // the stored text compared with the context's text, the result into the context's match
-static void stored_text_held(const CliEachTextLengthCfg *args)
+static void stored_text_held(const EachTextLengthCfg *args)
 {
     ArchiveRead *const read = args->context;
     read->calls += 1u;
@@ -176,9 +176,9 @@ void test_a_file_in_a_zip_opens_whole_as_its_text(void)
                            EMBED_CALL(cli_files_opening.open, CliFilesOpenCfg, .root = s_dir,
                                       .file = "a.jar/docs/read.me", .key = "zipped", .err_msg = &err_msg));
     ArchiveRead read = {"hello from a zip\n", 0u, 0, 0};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = "zipped",
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = "zipped",
                                 .each = stored_text_held, .context = &read));
     TEST_ASSERT_EQUAL_UINT(1u, read.calls);
     TEST_ASSERT_TRUE(read.matched);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "zipped");
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = "zipped");
 }

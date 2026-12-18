@@ -8,30 +8,30 @@
 // name, stays whole and fades. From then on the eye is alone in the bar. It sits free at the top left of the window
 // while the claim holds. With the bar and the side_menu both away, it shrinks out toward its own top left. A press on
 // either opens the repository of orior (wordmark.c)
-#ifndef GUI_WINDOW_WORDMARK_H
-#define GUI_WINDOW_WORDMARK_H
+#ifndef WINDOW_WORDMARK_H
+#define WINDOW_WORDMARK_H
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"
 #include "icons.h"
 #include "palette.h"
 
-typedef struct GuiWordmarkFrameCfg GuiWordmarkFrameCfg;
-typedef struct GuiWordmarkReadCfg GuiWordmarkReadCfg;
-typedef struct GuiWordmarkGlyphsCfg GuiWordmarkGlyphsCfg;
-typedef struct GuiWordmarkStillCfg GuiWordmarkStillCfg;
+typedef struct WordmarkFrameCfg WordmarkFrameCfg;
+typedef struct WordmarkReadCfg WordmarkReadCfg;
+typedef struct WordmarkGlyphsCfg WordmarkGlyphsCfg;
+typedef struct WordmarkStillCfg WordmarkStillCfg;
 
 // the durations in milliseconds: the pane's minimum visible time; the flight; TABVLA's slide up, the delay before it
 // fades out and the fade out. The delay before it fades in as the name appears and that fade in; and the frame time
 // while any of it moves
-#define GUI_WORDMARK_MIN_VISIBLE_MS 6000ULL
-#define GUI_WORDMARK_FLIGHT_MS 900ULL
-#define GUI_WORDMARK_SLIDE_MS 540ULL
-#define GUI_WORDMARK_FADE_OUT_DELAY_MS 500ULL
-#define GUI_WORDMARK_FADE_OUT_MS 360ULL
-#define GUI_WORDMARK_FADE_IN_DELAY_MS 300ULL
-#define GUI_WORDMARK_FADE_IN_MS 500ULL
-#define GUI_WORDMARK_FRAME_MS 16ULL
+#define WORDMARK_MIN_VISIBLE_MS 6000ULL
+#define WORDMARK_FLIGHT_MS 900ULL
+#define WORDMARK_SLIDE_MS 540ULL
+#define WORDMARK_FADE_OUT_DELAY_MS 500ULL
+#define WORDMARK_FADE_OUT_MS 360ULL
+#define WORDMARK_FADE_IN_DELAY_MS 300ULL
+#define WORDMARK_FADE_IN_MS 500ULL
+#define WORDMARK_FRAME_MS 16ULL
 // the repository a press on the name opens, and the entry orior's folder saves the session last started in under
 
 // Where the large name is in a frame: the pixels of its em; the box round orior and the eye; TABVLA's box. And how
@@ -39,10 +39,10 @@ typedef struct GuiWordmarkStillCfg GuiWordmarkStillCfg;
 typedef struct
 {
     unsigned int em;
-    GuiRect name;
-    GuiRect under;
+    Rect name;
+    Rect under;
     int rise;
-} GuiWordmarkPosition;
+} WordmarkPosition;
 
 // A span of a stage of the flight: the row and the column it starts at, its pixels, and where its coverage starts
 typedef struct
@@ -51,7 +51,7 @@ typedef struct
     int x;
     unsigned int count;
     unsigned int cover;
-} GuiWordmarkSpan;
+} WordmarkSpan;
 
 // The wordmark:
 //   - whether the eye is in the bar.
@@ -84,140 +84,140 @@ typedef struct
     int tip_y;
     int tip_left;
     int tip_right;
-    GuiRect from;
-    GuiRect under_box;
+    Rect from;
+    Rect under_box;
     int under_x;
     int under_y;
     int rise;
     unsigned int created_em;
     float word_width;
     unsigned int positioned_width;
-    GuiRect positioned_inside;
-    GuiMask name;
+    Rect positioned_inside;
+    RasterMask name;
     unsigned char *row;
     unsigned int *row_sum;
     unsigned short (*text_color)[2];
     unsigned int *flight_first;
-    GuiWordmarkSpan *flight_span;
+    WordmarkSpan *flight_span;
     unsigned char *flight_cover;
-    short under_down[GUI_WORDMARK_SLIDE_MS / GUI_WORDMARK_FRAME_MS + 1ULL];
-    GuiRaster under;
-} GuiWordmark;
+    short under_down[WORDMARK_SLIDE_MS / WORDMARK_FRAME_MS + 1ULL];
+    Raster under;
+} Wordmark;
 
 // the wordmark made with no eye in the bar and nothing located; and every cell of its given back
-void gui_wordmark_init(const GuiWordmarkStillCfg *args);
+void wordmark_init(const WordmarkStillCfg *args);
 // a request for less motion, or its end. With the request, TABVLA is whole with the name, and the pane leaves with no
 // flight. A flight under way then ends with the eye home, and the code keeps nothing of the name
-void gui_wordmark_still(const GuiWordmarkStillCfg *args);
+void wordmark_still(const WordmarkStillCfg *args);
 // the pane displayed, with the name on it from `now`. The eye goes home at once, at each start after the first. Then
 // the tree read: the pane leaves once its least time is past
-void gui_wordmark_are(const GuiWordmarkFrameCfg *args);
-void gui_wordmark_land(const GuiWordmarkStillCfg *args);
-void gui_wordmark_tree_read(const GuiWordmarkStillCfg *args);
+void wordmark_are(const WordmarkFrameCfg *args);
+void wordmark_land(const WordmarkStillCfg *args);
+void wordmark_tree_read(const WordmarkStillCfg *args);
 // the name's place in `frame`, on the frame's inside, as style.css sets it
-void gui_wordmark_position(const GuiWordmarkGlyphsCfg *args);
+void wordmark_position(const WordmarkGlyphsCfg *args);
 // the way down of TABVLA from its box, in pixels, and its opacity, 0 to 255, as its transition and its animation run.
 // Then whether the window owes a frame for what moved by `now`. The pane leaves and the funnel ends as the clock passes
 // them. The tip of the funnel comes from that frame. Then the next deadline of the wordmark, 0 for none
-void gui_wordmark_under_at(const GuiWordmarkReadCfg *args);
-int gui_wordmark_tick(const GuiWordmarkFrameCfg *args);
-unsigned long long gui_wordmark_next_deadline_ms(const GuiWordmarkReadCfg *args);
+void wordmark_under_at(const WordmarkReadCfg *args);
+int wordmark_tick(const WordmarkFrameCfg *args);
+unsigned long long wordmark_next_deadline_ms(const WordmarkReadCfg *args);
 // the large name, drawn as it is or as it goes: orior and the eye on the pane or up the funnel, and TABVLA. Then the
 // square of the eye in the bar, its size from the numbers of the claim, empty where it shrank out. Then the eye, drawn
 // on it once it is home
-void gui_wordmark_draw(const GuiWordmarkFrameCfg *args);
-GuiRect gui_wordmark_logo_square(const GuiWordmarkFrameCfg *args);
-void gui_wordmark_logo_draw(const GuiWordmarkFrameCfg *args);
+void wordmark_draw(const WordmarkFrameCfg *args);
+Rect wordmark_logo_square(const WordmarkFrameCfg *args);
+void wordmark_logo_draw(const WordmarkFrameCfg *args);
 // whether a press at x, y lands on the name. That is the eye once it is home. While the large name shows, it is the
 // large name where the code last drew it
-int gui_wordmark_holds(const GuiWordmarkFrameCfg *args);
-struct GuiWordmarkFrameCfg
+int wordmark_holds(const WordmarkFrameCfg *args);
+struct WordmarkFrameCfg
 {
     unsigned long long now_ms;
-    GuiWordmark *wordmark;
-    GuiGlyphs *glyphs;
-    const GuiFrame *frame;
-    const GuiWordmark *wordmark_read;
-    GuiIcons *icons;
-    const GuiPalette *palette;
-    GuiRaster *raster;
+    Wordmark *wordmark;
+    Glyphs *glyphs;
+    const WindowFrame *frame;
+    const Wordmark *wordmark_read;
+    Icons *icons;
+    const Palette *palette;
+    Raster *raster;
     int x;
     int y;
 };
 
-struct GuiWordmarkReadCfg
+struct WordmarkReadCfg
 {
     unsigned long long now_ms;
-    const GuiWordmark *wordmark_read;
+    const Wordmark *wordmark_read;
     int *down;
     unsigned int *opacity;
 };
 
-struct GuiWordmarkGlyphsCfg
+struct WordmarkGlyphsCfg
 {
-    GuiGlyphs *glyphs;
-    const GuiFrame *frame;
-    GuiWordmarkPosition *place;
+    Glyphs *glyphs;
+    const WindowFrame *frame;
+    WordmarkPosition *place;
 };
 
-struct GuiWordmarkStillCfg
+struct WordmarkStillCfg
 {
-    GuiWordmark *wordmark;
+    Wordmark *wordmark;
     int still;
 };
 
 typedef struct
 {
-    void (*init)(const GuiWordmarkStillCfg *args);
-    void (*still)(const GuiWordmarkStillCfg *args);
-    void (*land)(const GuiWordmarkStillCfg *args);
-    void (*tree_read)(const GuiWordmarkStillCfg *args);
-} GuiWordmarkStillNs;
-EMBED_TABLE_LAYOUT(GuiWordmarkStillNs, init, still, land, tree_read);
-EMBED_TABLE_STORAGE GuiWordmarkStillNs gui_wordmark_still_table EMBED_UNUSED = {
-    .init = gui_wordmark_init,
-    .still = gui_wordmark_still,
-    .land = gui_wordmark_land,
-    .tree_read = gui_wordmark_tree_read,
+    void (*init)(const WordmarkStillCfg *args);
+    void (*still)(const WordmarkStillCfg *args);
+    void (*land)(const WordmarkStillCfg *args);
+    void (*tree_read)(const WordmarkStillCfg *args);
+} WordmarkStillNs;
+EMBED_TABLE_LAYOUT(WordmarkStillNs, init, still, land, tree_read);
+EMBED_TABLE_STORAGE WordmarkStillNs wordmark_still_table EMBED_UNUSED = {
+    .init = wordmark_init,
+    .still = wordmark_still,
+    .land = wordmark_land,
+    .tree_read = wordmark_tree_read,
 };
 
 typedef struct
 {
-    void (*are)(const GuiWordmarkFrameCfg *args);
-    int (*tick)(const GuiWordmarkFrameCfg *args);
-    void (*draw)(const GuiWordmarkFrameCfg *args);
-    GuiRect (*logo_square)(const GuiWordmarkFrameCfg *args);
-    void (*logo_draw)(const GuiWordmarkFrameCfg *args);
-    int (*holds)(const GuiWordmarkFrameCfg *args);
-} GuiWordmarkFrameNs;
-EMBED_TABLE_LAYOUT(GuiWordmarkFrameNs, are, tick, draw, logo_square, logo_draw, holds);
-EMBED_TABLE_STORAGE GuiWordmarkFrameNs gui_wordmark_frame EMBED_UNUSED = {
-    .are = gui_wordmark_are,
-    .tick = gui_wordmark_tick,
-    .draw = gui_wordmark_draw,
-    .logo_square = gui_wordmark_logo_square,
-    .logo_draw = gui_wordmark_logo_draw,
-    .holds = gui_wordmark_holds,
+    void (*are)(const WordmarkFrameCfg *args);
+    int (*tick)(const WordmarkFrameCfg *args);
+    void (*draw)(const WordmarkFrameCfg *args);
+    Rect (*logo_square)(const WordmarkFrameCfg *args);
+    void (*logo_draw)(const WordmarkFrameCfg *args);
+    int (*holds)(const WordmarkFrameCfg *args);
+} WordmarkFrameNs;
+EMBED_TABLE_LAYOUT(WordmarkFrameNs, are, tick, draw, logo_square, logo_draw, holds);
+EMBED_TABLE_STORAGE WordmarkFrameNs wordmark_frame EMBED_UNUSED = {
+    .are = wordmark_are,
+    .tick = wordmark_tick,
+    .draw = wordmark_draw,
+    .logo_square = wordmark_logo_square,
+    .logo_draw = wordmark_logo_draw,
+    .holds = wordmark_holds,
 };
 
 typedef struct
 {
-    void (*place)(const GuiWordmarkGlyphsCfg *args);
-} GuiWordmarkGlyphsNs;
-EMBED_TABLE_LAYOUT(GuiWordmarkGlyphsNs, place);
-EMBED_TABLE_STORAGE GuiWordmarkGlyphsNs gui_wordmark_glyphs EMBED_UNUSED = {
-    .place = gui_wordmark_position,
+    void (*place)(const WordmarkGlyphsCfg *args);
+} WordmarkGlyphsNs;
+EMBED_TABLE_LAYOUT(WordmarkGlyphsNs, place);
+EMBED_TABLE_STORAGE WordmarkGlyphsNs wordmark_glyphs EMBED_UNUSED = {
+    .place = wordmark_position,
 };
 
 typedef struct
 {
-    void (*under_at)(const GuiWordmarkReadCfg *args);
-    unsigned long long (*next_deadline_ms)(const GuiWordmarkReadCfg *args);
-} GuiWordmarkReadNs;
-EMBED_TABLE_LAYOUT(GuiWordmarkReadNs, under_at, next_deadline_ms);
-EMBED_TABLE_STORAGE GuiWordmarkReadNs gui_wordmark_read EMBED_UNUSED = {
-    .under_at = gui_wordmark_under_at,
-    .next_deadline_ms = gui_wordmark_next_deadline_ms,
+    void (*under_at)(const WordmarkReadCfg *args);
+    unsigned long long (*next_deadline_ms)(const WordmarkReadCfg *args);
+} WordmarkReadNs;
+EMBED_TABLE_LAYOUT(WordmarkReadNs, under_at, next_deadline_ms);
+EMBED_TABLE_STORAGE WordmarkReadNs wordmark_reads EMBED_UNUSED = {
+    .under_at = wordmark_under_at,
+    .next_deadline_ms = wordmark_next_deadline_ms,
 };
 
 #endif

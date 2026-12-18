@@ -28,14 +28,14 @@ EMBED_INLINE void skeletonview_boxed(const SkeletonviewCtx *args)
 {
     SkeletonviewLaid *const laid = args->laid_out;
     const CliSheetHead *const head = args->shown->head;
-    laid->box = (GuiRect){0, 0, 0, 0};
+    laid->box = (Rect){0, 0, 0, 0};
     laid->units = 1.0f;
     if ((head->puts == 0ULL) || (head->refusal_length != 0u) || (args->shown->frame->width == 0u) ||
         (head->width == 0u) || (head->height == 0u))
     {
         return;
     }
-    const GuiRect room = laid->viewport;
+    const Rect room = laid->viewport;
     const int most =
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = GUI_SKELETONVIEW_ZOOM);
     // a frame is inside a page, a few thousand pixels a side, and a zoom of it is far inside a float
@@ -47,18 +47,18 @@ EMBED_INLINE void skeletonview_boxed(const SkeletonviewCtx *args)
     // the box of the frame is inside the viewport
     const int width = (int)((float)head->width * laid->units);
     const int height = (int)((float)head->height * laid->units);
-    laid->box = (GuiRect){room.x + ((room.width - width) / 2), room.y + ((room.height - height) / 2), width, height};
+    laid->box = (Rect){room.x + ((room.width - width) / 2), room.y + ((room.height - height) / 2), width, height};
 }
 
 // the width of the word `text` with its padding at each side
 EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
     const float wide =
         (work->glyphs != NULL)
-            ? EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = work->glyphs,
-                         .face = GUI_FACE_HEAD, .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work),
+            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs,
+                         .face = FACE_HEAD, .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work),
                          .text = args->text,
                          .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text))
             : 0.0f;
@@ -71,7 +71,7 @@ EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
 // Dopesheet. Each of those is empty in setup mode
 EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     SkeletonviewLaid *const laid = args->laid_out;
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_BAR);
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
@@ -84,12 +84,12 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
     {
         const int width =
             EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_words[at]);
-        laid->words[at] = (GuiRect){x, laid->bar.y + gap, width, high};
+        laid->words[at] = (Rect){x, laid->bar.y + gap, width, high};
         x += width;
         const int tool = at < GUI_SKELETONVIEW_TOOLS;
         if (tool)
         {
-            laid->keying[at] = (GuiRect){x, laid->bar.y + gap, button, button};
+            laid->keying[at] = (Rect){x, laid->bar.y + gap, button, button};
             x += button;
         }
         // the axes stand apart from the tools by a word's padding more
@@ -97,20 +97,20 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
     }
     const int automatic =
         animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_auto) : 0;
-    laid->automatic = (GuiRect){x + (2 * pad), laid->bar.y + gap, automatic, animate ? high : 0};
+    laid->automatic = (Rect){x + (2 * pad), laid->bar.y + gap, automatic, animate ? high : 0};
     x = laid->viewport.x + pad;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_MODES; at += 1u)
     {
         const int width =
             EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_modes[at]);
-        laid->modes[at] = (GuiRect){x, laid->viewport.y + gap, width, high};
+        laid->modes[at] = (Rect){x, laid->viewport.y + gap, width, high};
         x += width;
     }
     const int side = (laid->sheet.height != 0) ? high : 0;
     x = laid->sheet.x + pad;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_CONTROLS; at += 1u)
     {
-        laid->controls[at] = (GuiRect){x, laid->sheet.y + gap, side, side};
+        laid->controls[at] = (Rect){x, laid->sheet.y + gap, side, side};
         x += side + gap;
     }
     // the tabs stand at the right of the strip of the controls, and Frame and Auto of the Graph before them
@@ -122,7 +122,7 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
                                                    .text = gui_skeletonview_tabs[at - 1u])
                                       : 0;
         x -= width;
-        laid->tabs[at - 1u] = (GuiRect){x, laid->sheet.y + gap, width, side};
+        laid->tabs[at - 1u] = (Rect){x, laid->sheet.y + gap, width, side};
     }
     x -= 2 * pad;
     for (unsigned int at = GUI_SKELETONVIEW_PLOT_WORDS; at > 0u; at -= 1u)
@@ -131,7 +131,7 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
                                              .text = gui_skeletonview_plot_words[at - 1u])
                                 : 0;
         x -= width;
-        laid->plotting[at - 1u] = (GuiRect){x, laid->sheet.y + gap, width, graph ? side : 0};
+        laid->plotting[at - 1u] = (Rect){x, laid->sheet.y + gap, width, graph ? side : 0};
     }
 }
 
@@ -139,15 +139,15 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
 // Dopesheet takes the foot in animate mode, and the toolbar stands over it
 EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     SkeletonviewLaid *const laid = args->laid_out;
-    const GuiRect rect = work->rect;
+    const Rect rect = work->rect;
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_BAR);
     const int tree = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_TREE);
     // the tree takes half of a narrow view at most
     const int side = (rect.width > (2 * tree)) ? tree : (rect.width / 2);
     const int left = rect.width - side;
-    laid->tree = (GuiRect){rect.x + left, rect.y, side, rect.height};
+    laid->tree = (Rect){rect.x + left, rect.y, side, rect.height};
     laid->row = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_ROW);
     laid->first = (work->work != NULL) ? work->work->scroll : work->work_read->scroll;
     const int tall =
@@ -156,9 +156,9 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     const int sheet = (args->shown->mode == CLI_SKELETON_EDITOR_ANIMATE)
                           ? ((rect.height > (2 * tall)) ? tall : (rect.height / 2))
                           : 0;
-    laid->sheet = (GuiRect){rect.x, rect.y + rect.height - sheet, left, sheet};
-    laid->bar = (GuiRect){rect.x, laid->sheet.y - bar, left, bar};
-    laid->viewport = (GuiRect){rect.x, rect.y, left, rect.height - sheet - bar};
+    laid->sheet = (Rect){rect.x, rect.y + rect.height - sheet, left, sheet};
+    laid->bar = (Rect){rect.x, laid->sheet.y - bar, left, bar};
+    laid->viewport = (Rect){rect.x, rect.y, left, rect.height - sheet - bar};
     EMBED_CALL(skeletonview_sheet_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -171,13 +171,13 @@ void skeletonview_read(const SkeletonviewCtx *args)
                .laid_out = args->laid_out);
 }
 
-static int skeletonview_hit(const GuiWorkCfg *args)
+static int skeletonview_hit(const WorkCfg *args)
 {
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
     // a press on the tree is on the row under it, or past the last row where none is
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
     {
         // the place is inside the tree, and the row under it is not negative
         const unsigned int row = laid.first + (unsigned int)((args->y - laid.tree.y) / ((laid.row > 0) ? laid.row : 1));
@@ -187,7 +187,7 @@ static int skeletonview_hit(const GuiWorkCfg *args)
     // the parts that a press finds, with the number of the first of each
     const struct
     {
-        const GuiRect *rects;
+        const Rect *rects;
         unsigned int count;
         unsigned int first;
     } parts[7] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
@@ -201,7 +201,7 @@ static int skeletonview_hit(const GuiWorkCfg *args)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
-            if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = parts[part].rects[at], .x = args->x,
+            if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = parts[part].rects[at], .x = args->x,
                            .y = args->y))
             {
                 *args->index_out = parts[part].first + at;
@@ -215,7 +215,7 @@ static int skeletonview_hit(const GuiWorkCfg *args)
     {
         return 1;
     }
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid.viewport, .x = args->x, .y = args->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.viewport, .x = args->x, .y = args->y))
     {
         *args->index_out = GUI_SKELETONVIEW_VIEWPORT;
         return 1;
@@ -233,7 +233,7 @@ typedef struct
 
 EMBED_INLINE SkeletonviewPlace skeletonview_place(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
     const float units = (laid->units > 0.0f) ? laid->units : 1.0f;
     // a place in the view and a reach are a few thousand pixels, far inside a float
@@ -245,10 +245,10 @@ EMBED_INLINE SkeletonviewPlace skeletonview_place(const SkeletonviewCtx *args)
 // the cursor of the text of the view `key` put on the line `line`, from 1
 EMBED_INLINE void skeletonview_cursor_put(const SkeletonviewCtx *args)
 {
-    const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = args->line - 1ULL, .column = 0ULL};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    const ViewInput placed = {.type = VIEW_POSITION, .row = args->line - 1ULL, .column = 0ULL};
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = args->key, .input = &placed,
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed,
                      .err_msg = &err_msg);
 }
 
@@ -256,7 +256,7 @@ EMBED_INLINE void skeletonview_cursor_put(const SkeletonviewCtx *args)
 // control of the playback uses it. A press on a row of the tree puts the cursor of the text on its statement. The row
 // of an animation also makes it the active animation. A press on a bone puts the cursor on its statement too, and in
 // setup mode begins its drag. The Dopesheet takes each press on its rows and its ruler
-static unsigned int skeletonview_press(const GuiWorkCfg *args)
+static unsigned int skeletonview_press(const WorkCfg *args)
 {
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
@@ -267,51 +267,51 @@ static unsigned int skeletonview_press(const GuiWorkCfg *args)
         const int tool = word < GUI_SKELETONVIEW_TOOLS;
         EMBED_CALL(cli_skeleton_editor.picked, CliSkeletonEditorCfg, .tool = tool ? word : shown.tool,
                    .axes = tool ? shown.axes : word - GUI_SKELETONVIEW_TOOLS);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     if ((args->index >= GUI_SKELETONVIEW_MODE) && (args->index < GUI_SKELETONVIEW_MODE + GUI_SKELETONVIEW_MODES))
     {
         EMBED_CALL(cli_skeleton_editor.moded, CliSkeletonEditorCfg, .mode = args->index - GUI_SKELETONVIEW_MODE);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     if ((args->index >= GUI_SKELETONVIEW_KEYING) && (args->index < GUI_SKELETONVIEW_KEYING + GUI_SKELETONVIEW_TOOLS))
     {
         return EMBED_CALL(cli_skeleton_key.set, CliSkeletonEditorCfg, .tool = args->index - GUI_SKELETONVIEW_KEYING)
-                   ? GUI_WORK_EDITED
-                   : GUI_WORK_TAKEN;
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
     }
     if (args->index == GUI_SKELETONVIEW_AUTO)
     {
         EMBED_CALL(cli_skeleton_key.automatic, CliSkeletonEditorCfg, .key = NULL);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     if ((args->index >= GUI_SKELETONVIEW_CONTROL) &&
         (args->index < GUI_SKELETONVIEW_CONTROL + GUI_SKELETONVIEW_CONTROLS))
     {
         (void)EMBED_CALL(cli_skeleton_editor.played, CliSkeletonEditorCfg,
-                         .control = args->index - GUI_SKELETONVIEW_CONTROL, .now_ms = cli_clock_milliseconds());
-        return GUI_WORK_TAKEN;
+                         .control = args->index - GUI_SKELETONVIEW_CONTROL, .now_ms = clock_milliseconds());
+        return WORK_TAKEN;
     }
     if ((args->index >= GUI_SKELETONVIEW_TAB) && (args->index < GUI_SKELETONVIEW_TAB + GUI_SKELETONVIEW_TABS))
     {
         EMBED_CALL(cli_skeleton_graph.tabbed, CliSkeletonEditorCfg, .at = args->index - GUI_SKELETONVIEW_TAB);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     if (args->index == GUI_SKELETONVIEW_PLOTTING)
     {
         EMBED_CALL(cli_skeleton_graph.framed, CliSkeletonEditorCfg, .key = NULL);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     if (args->index == GUI_SKELETONVIEW_PLOTTING + 1u)
     {
         EMBED_CALL(cli_skeleton_graph.automatic, CliSkeletonEditorCfg, .key = NULL);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     const unsigned int sheet =
         (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
             ? EMBED_CALL(skeletonview_graph_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
             : EMBED_CALL(skeletonview_sheet_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
-    if (sheet != GUI_WORK_PASSED)
+    if (sheet != WORK_PASSED)
     {
         return sheet;
     }
@@ -320,33 +320,33 @@ static unsigned int skeletonview_press(const GuiWorkCfg *args)
         const unsigned int row = args->index - GUI_SKELETONVIEW_ROWS;
         if ((row >= shown.rows) || (shown.tree[row].line == 0u))
         {
-            return GUI_WORK_TAKEN;
+            return WORK_TAKEN;
         }
         (void)EMBED_CALL(cli_skeleton_editor.animated, CliSkeletonEditorCfg, .at = row);
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = shown.tree[row].line);
-        return GUI_WORK_CURSOR;
+        return WORK_CURSOR;
     }
     if ((args->index != GUI_SKELETONVIEW_VIEWPORT) ||
-        EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = laid.box))
+        EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box))
     {
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
     const unsigned long long line =
         EMBED_CALL(cli_skeleton_editor.press, CliSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
     if (line == 0ULL)
     {
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = line);
     (void)EMBED_CALL(cli_skeleton_editor.grabbed, CliSkeletonEditorCfg, .key = shown.key, .line = line - 1ULL,
                      .x = place.x, .y = place.y);
-    return GUI_WORK_CURSOR;
+    return WORK_CURSOR;
 }
 
 // The wheel over the tree scrolls its rows, no further than its last row at its foot. The wheel over the rows of the
 // Dopesheet scrolls them. The view takes the wheel elsewhere and does nothing
-static unsigned int skeletonview_wheel(const GuiWorkCfg *args)
+static unsigned int skeletonview_wheel(const WorkCfg *args)
 {
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
@@ -354,9 +354,9 @@ static unsigned int skeletonview_wheel(const GuiWorkCfg *args)
     const int graph = shown.tab == CLI_SKELETON_EDITOR_GRAPH;
     if ((graph ? EMBED_CALL(skeletonview_graph_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
                : EMBED_CALL(skeletonview_sheet_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)) ||
-        !EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
+        !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
     {
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     // the rows on show are the tree's height over the height of a row, not negative
     const unsigned int seen = (unsigned int)(laid.tree.height / ((laid.row > 0) ? laid.row : 1));
@@ -365,48 +365,48 @@ static unsigned int skeletonview_wheel(const GuiWorkCfg *args)
     const long long asked = (long long)laid.first + (long long)args->rows;
     // the scroll lies between 0 and `most`, inside an unsigned int
     args->work->scroll = (asked < 0LL) ? 0u : ((asked > (long long)most) ? most : (unsigned int)asked);
-    return GUI_WORK_TAKEN;
+    return WORK_TAKEN;
 }
 
 // A move of the pointer while a press holds keys or a box goes to the Dopesheet. Where the tab Graph is on show, it
 // goes to the Graph. A move while a press holds a bone drags the bone, and its statement takes its new values
-static unsigned int skeletonview_moved(const GuiWorkCfg *args)
+static unsigned int skeletonview_moved(const WorkCfg *args)
 {
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
     if (EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
     {
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     const unsigned int sheet =
         (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
             ? EMBED_CALL(skeletonview_plot_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
             : EMBED_CALL(skeletonview_sheet_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
-    if (sheet != GUI_WORK_PASSED)
+    if (sheet != WORK_PASSED)
     {
         return sheet;
     }
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
     return EMBED_CALL(cli_skeleton_editor.dragged, CliSkeletonEditorCfg, .key = shown.key, .x = place.x, .y = place.y,
                       .grip = place.grip)
-               ? GUI_WORK_EDITED
-               : GUI_WORK_TAKEN;
+               ? WORK_EDITED
+               : WORK_TAKEN;
 }
 
 // A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. Elsewhere
 // the view passes it
-static unsigned int skeletonview_right_press(const GuiWorkCfg *args)
+static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
     return (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
                ? EMBED_CALL(skeletonview_graph_right_press, SkeletonviewCtx, .work = args, .laid = &laid)
-               : GUI_WORK_PASSED;
+               : WORK_PASSED;
 }
 
-static void skeletonview_released(const GuiWorkCfg *args)
+static void skeletonview_released(const WorkCfg *args)
 {
     (void)args;
     EMBED_CALL(cli_skeleton_editor.released, CliSkeletonEditorCfg, .key = NULL);
@@ -415,42 +415,42 @@ static void skeletonview_released(const GuiWorkCfg *args)
 // Delete and Backspace delete the selected keys of the Dopesheet, and Ctrl+A selects its keys. The other keys that edit
 // a text do nothing, with the text under the view kept as it is. Escape stays over the view, and each other key
 // passes on
-static unsigned int skeletonview_key(const GuiWorkCfg *args)
+static unsigned int skeletonview_key(const WorkCfg *args)
 {
     const int removes = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Delete", .cap = 16ULL}) ||
                         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL});
     if (removes)
     {
         return EMBED_CALL(cli_skeleton_sheet.deleted, CliSkeletonEditorCfg, .at = CLI_SKELETON_EDITOR_SHEET_KEYS)
-                   ? GUI_WORK_EDITED
-                   : GUI_WORK_TAKEN;
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+A", .cap = 16ULL}))
     {
         EMBED_CALL(cli_skeleton_sheet.all, CliSkeletonEditorCfg, .key = NULL);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     static const char *const s_edits[6] = {"Backspace", "Delete", "Enter", "Tab", "Shift+Tab", "Escape"};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_edits[at], .cap = 16ULL}))
         {
-            return GUI_WORK_TAKEN;
+            return WORK_TAKEN;
         }
     }
-    return GUI_WORK_PASSED;
+    return WORK_PASSED;
 }
 
 // K keys each change that no key holds, as the hotkey of Spine does. The view takes other typed text and does nothing,
 // with the text under the view kept as it is
-static unsigned int skeletonview_text_typed(const GuiWorkCfg *args)
+static unsigned int skeletonview_text_typed(const WorkCfg *args)
 {
     const int keys = (args->length == 1ULL) && ((args->text[0] == 'k') || (args->text[0] == 'K'));
-    return (keys && EMBED_CALL(cli_skeleton_key.changes, CliSkeletonEditorCfg, .key = NULL)) ? GUI_WORK_EDITED
-                                                                                             : GUI_WORK_TAKEN;
+    return (keys && EMBED_CALL(cli_skeleton_key.changes, CliSkeletonEditorCfg, .key = NULL)) ? WORK_EDITED
+                                                                                             : WORK_TAKEN;
 }
 
-const GuiWorkTable gui_skeletonview_table = {
+const WorkTable gui_skeletonview_table = {
     .name = "skeleton",
     .draw = skeletonview_drawn,
     .hit = skeletonview_hit,

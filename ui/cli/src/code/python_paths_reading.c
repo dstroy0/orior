@@ -52,7 +52,7 @@ int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
                     .at = at + ((unsigned long long)items * sizeof(unsigned int)));
     const unsigned long long range_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
-                    .at = at + ((unsigned long long)items * sizeof(CliValues)));
+                    .at = at + ((unsigned long long)items * sizeof(Values)));
     const unsigned long long character_at = at;
     at = EMBED_CALL(cli_py_align, PythonPathsReadingCtx, .py = args->py,
                     .at = at + ((unsigned long long)characters * sizeof(unsigned int)));
@@ -73,7 +73,7 @@ int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
     const unsigned long long line_text_at = at;
     at += line_text;
     // the reading lives for the one script: a cell of the temporary tier
-    args->py->read_state = g_platform_guard->temporary_buf_alloc(at, g_cli_python_owner);
+    args->py->read_state = g_platform_guard->temporary_buf_alloc(at, g_python_owner);
     if (args->py->read_state == NULL)
     {
         return 0;
@@ -82,7 +82,7 @@ int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
     args->py->exprs_max = exprs;
     args->py->item = (unsigned int *)(void *)(args->py->read_state + item_at);
     args->py->stack = (unsigned int *)(void *)(args->py->read_state + stack_at);
-    args->py->range = (CliValues *)(void *)(args->py->read_state + range_at);
+    args->py->range = (Values *)(void *)(args->py->read_state + range_at);
     args->py->items_max = items;
     args->py->character = (unsigned int *)(void *)(args->py->read_state + character_at);
     args->py->characters_max = characters;
@@ -99,7 +99,7 @@ int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
 
 void cli_py_read_state_free(CliPy *py)
 {
-    g_platform_guard->buf_release(py->read_state, g_cli_python_owner);
+    g_platform_guard->buf_release(py->read_state, g_python_owner);
     py->read_state = NULL;
     memor.set(&(MemoriaCfg){.dst = py, .val = 0, .bytes = sizeof(*py)});
     EMBED_CALL(cli_python_paths_text_text_max_internal.py_lines_position, CliPythonPathsTextTextMaxCtx, .py = py,

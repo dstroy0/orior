@@ -14,7 +14,7 @@
 #include "ui/cli/src/databases/pg_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_host[CLI_NAME_MAX_LEN];
+static char s_host[NAME_MAX_LEN];
 
 static unsigned int s_port;
 

@@ -19,8 +19,8 @@
 // `text` written to the file `name` of the folder `folder`, the folders it is in made
 static void file_written(const char *folder, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(folder) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -50,18 +50,18 @@ void test_a_plugins_code_is_read_from_its_folder_with_its_manifest_in_hand(void)
         "{\"id\": \"inline\", \"name\": \"Inline\", \"version\": \"1.0.0\", \"type\": \"script\", \"main\": \"a.js\"}";
     static const char s_outside[] = "{\"id\": \"inline\", \"name\": \"Inline\", \"version\": \"1.0.0\", \"type\": "
                                     "\"script\", \"main\": \"../a.js\"}";
-    char dir[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
     char code[256];
-    char why[CLI_PATH_MAX_LEN * 2u];
+    char why[PATH_MAX_LEN * 2u];
     VerbaLinea out = {code, sizeof(code), 0ULL};
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("plugins_code_in", dir);
     file_written(dir, "a.js", "const a = 1;");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id.code_in, CliPluginsIdCfg, .id = "inline", .folder_read = dir,
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id.code_in, PluginsIdCfg, .id = "inline", .folder_read = dir,
                                 .text = s_manifest, .size = sizeof(s_manifest) - 1u, .out = &out, .err_msg = &err_msg));
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_EQUAL_STRING("const a = 1;", code);
     out.at = 0ULL;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_id.code_in, CliPluginsIdCfg, .id = "inline", .folder_read = dir,
+    TEST_ASSERT_FALSE(EMBED_CALL(plugins_id.code_in, PluginsIdCfg, .id = "inline", .folder_read = dir,
                                  .text = s_outside, .size = sizeof(s_outside) - 1u, .out = &out, .err_msg = &err_msg));
 }

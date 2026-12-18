@@ -39,8 +39,8 @@ struct GuiExplorerFileCfg
     unsigned long long length;
     const char *folder;
     unsigned long long folder_length;
-    GuiColor color;
-    GuiRect clip;
+    Color color;
+    Rect clip;
 };
 
 typedef struct
@@ -59,15 +59,15 @@ extern const GuiPaneTable gui_explorer_table;
 // GUI_EXPLORER_MARK_MAX, and which of the palette's mark colors it takes, counted from 1, 0 for the quieter one. It can
 // also be GUI_EXPLORER_MARK_OWN, with the mark's own color into `color_out`, where the theme's icon names one. That is
 // a color of `palette` by name, or a hex value
-#define GUI_EXPLORER_MARK_OWN (GUI_MARKS + 1u)
+#define GUI_EXPLORER_MARK_OWN (WINDOW_MARKS + 1u)
 unsigned int gui_explorer_mark(const GuiExplorerMarkCfg *args);
 struct GuiExplorerMarkCfg
 {
     const char *name;
     unsigned long long length;
     char *text;
-    const GuiPalette *palette;
-    GuiColor *color_out;
+    const Palette *palette;
+    Color *color_out;
 };
 
 // the theme whose icons the marks consult first, NULL for none; it stays until the next call

@@ -16,21 +16,21 @@
 
 // the check, its plain fields read and written in jobs of the queue ring, and the wake its threads wait on for a
 // file
-static CliServersQueue s_queue;
-static CliJobRing s_queue_jobs = CLI_JOB_RING_INIT(s_queue_jobs);
-static CliWake s_queue_ready = CLI_WAKE_INIT;
-static CliThread s_checker[CLI_SERVERS_CHECKING];
-static unsigned int s_checker_index[CLI_SERVERS_CHECKING];
+static ServersQueue s_queue;
+static JobRing s_queue_jobs = JOB_RING_INIT(s_queue_jobs);
+static Wake s_queue_ready = WAKE_INIT;
+static Thread s_checker[SERVERS_CHECKING];
+static unsigned int s_checker_index[SERVERS_CHECKING];
 // `run` with `context` run as one job of the queue ring
 static void check_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_queue_jobs, run, context);
+    job_ring_run(&s_queue_jobs, run, context);
 }
 
 // A copy of where the check reports, and whether it has somewhere to report
 typedef struct
 {
-    CliServersSink sink;
+    ServersSink sink;
     int has_sink;
 } CheckSinkCopy;
 
@@ -49,16 +49,16 @@ static void check_marked_job(void *context)
     // Explicit cast reads the context as the place of the file
     const unsigned int file = *(const unsigned int *)context;
     // a file's place comes from the walk of the tree's files, under their count, which never passes their room
-    if ((file != CLI_SERVERS_NO_FILE) && (file < s_queue.file_at_max)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    if ((file != SERVERS_NO_FILE) && (file < s_queue.file_at_max)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         static const unsigned char s_idle = 0u;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = s_queue.files_cell, .offset = CLI_SERVERS_QUEUED_AT(&s_queue, file), .src = &s_idle, .bytes = 1u});
+            .cell = s_queue.files_cell, .offset = SERVERS_QUEUED_AT(&s_queue, file), .src = &s_idle, .bytes = 1u});
     }
 }
 
 // the first checker serves the ring of the files a change puts first, the others the tree's files
-EMBED_STATIC_ASSERT(CLI_SERVERS_CHECKING >= 2u, "the check needs a checker for each of its two rings");
+EMBED_STATIC_ASSERT(SERVERS_CHECKING >= 2u, "the check needs a checker for each of its two rings");
 
 // every file that waits let go. The generation moves on. Thus a checker drops each as it pops it, and gives its
 // server's reference back. The call wakes the checkers for that, and runs in a job of the queue ring
@@ -67,46 +67,46 @@ static void check_queue_clear(void)
     EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_queue.generation,
                .value =
                    EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.generation) + 1ULL);
-    EMBED_CALL(cli_servers_queue_files_internal.check_queued_cleared, CliServersQueueFilesCtx, .queue = &s_queue);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_queue_ready);
+    EMBED_CALL(servers_queue_files_internal.check_queued_cleared, ServersQueueFilesCtx, .queue = &s_queue);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_queue_ready);
 }
 
 typedef struct
 {
-    const CliServersSink *sink;
+    const ServersSink *sink;
     unsigned long long done;
     unsigned long long total;
     const char *path;
 } ServersCheckCtx;
 
-// the place of `path` among the tree's files, CLI_SERVERS_NO_FILE where it is not one. The call runs in a job of the
+// the place of `path` among the tree's files, SERVERS_NO_FILE where it is not one. The call runs in a job of the
 // queue ring
 static unsigned int check_file_find(const ServersCheckCtx *args)
 {
     // the path with its 0 against each file's text in the cell, the start of each read from the cell's starts
-    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u;
+    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u;
     for (unsigned int at = 0u; (s_queue.files_cell != NULL) && (at < s_queue.file_count); at += 1u)
     {
         unsigned long long start = 0ULL;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_queue.files_cell, .offset = CLI_SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
+            .cell = s_queue.files_cell, .offset = SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
         if (g_platform_guard->movable_buf_compare(
                 &(CarcerMovableCfg){.cell = s_queue.files_cell,
-                                    .offset = CLI_SERVERS_FILES_TEXT_AT(&s_queue, start),
+                                    .offset = SERVERS_FILES_TEXT_AT(&s_queue, start),
                                     .src = args->path,
                                     .bytes = size}) == 0)
         {
             return at;
         }
     }
-    return CLI_SERVERS_NO_FILE;
+    return SERVERS_NO_FILE;
 }
 // how far the check went, reported where it goes
 EMBED_INLINE void check_progress_emit(const ServersCheckCtx *args)
 {
     if (args->sink->check_moved != NULL)
     {
-        EMBED_CALL(args->sink->check_moved, CliServerCheckCfg, .context = args->sink->context, .done = args->done,
+        EMBED_CALL(args->sink->check_moved, ServerCheckCfg, .context = args->sink->context, .done = args->done,
                    .total = args->total);
     }
 }
@@ -118,8 +118,8 @@ EMBED_INLINE void check_progress_emit(const ServersCheckCtx *args)
 static void check_checker(void *context)
 {
     const unsigned int checker = *(const unsigned int *)context;
-    char path[CLI_PATH_MAX_LEN];
-    CliServersCheckRing *const ring = (checker == 0u) ? &s_queue.first : &s_queue.waiting;
+    char path[PATH_MAX_LEN];
+    ServersCheckRing *const ring = (checker == 0u) ? &s_queue.first : &s_queue.waiting;
     // Explicit cast carries the checker's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&s_checker_index[checker];
     for (;;)
@@ -128,14 +128,14 @@ static void check_checker(void *context)
         embed_word stamp = 0u;
         for (;;)
         {
-            const unsigned int ready = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_queue_ready);
+            const unsigned int ready = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_queue_ready);
             CheckSinkCopy reporting = {{0}, 0};
             check_run(check_sink_job, &reporting);
             if (ticket_order_pushed(&ring->ring, ticket, &stamp) && reporting.has_sink)
             {
                 break;
             }
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_queue_ready, .seen = ready);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_queue_ready, .seen = ready);
         }
         void *popped = NULL;
         embed_u64 seen = 0u;
@@ -153,7 +153,7 @@ static void check_checker(void *context)
                              &ring->ring, stamp, &seen);
             return;
         }
-        CliServersQueued one = {NULL, 0ULL, CLI_SERVERS_NO_FILE, 0u};
+        ServersQueued one = {NULL, 0ULL, SERVERS_NO_FILE, 0u};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
         // a stale file's marks went with its check's cells. Thus the checker clears only a fresh file's mark
@@ -165,19 +165,19 @@ static void check_checker(void *context)
             // the path and the name read out of the cell where they lie, the name's length its bytes before its 0
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = cell, .offset = sizeof(one), .dst = path, .bytes = one.size + 1u});
-            CliServersWaiting waiting = {one.server, ""};
+            ServersWaiting waiting = {one.server, ""};
             const embed_word name_at = sizeof(one) + one.size + 1u;
             const embed_word name_size = g_platform_guard->movable_buf_measure(
-                &(CarcerMovableCfg){.cell = cell, .offset = name_at, .bytes = CLI_NAME_MAX_LEN - 1u});
+                &(CarcerMovableCfg){.cell = cell, .offset = name_at, .bytes = NAME_MAX_LEN - 1u});
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = cell, .offset = name_at, .dst = waiting.id, .bytes = name_size + 1u});
             CheckSinkCopy emit = {{0}, 0};
             check_run(check_sink_job, &emit);
-            EMBED_CALL(cli_servers_path_sink_internal.check_one, CliServersPathSinkCtx, .checker = checker,
+            EMBED_CALL(servers_path_sink_internal.check_one, ServersPathSinkCtx, .checker = checker,
                        .path = path, .one_servers_waiting_pointer = &waiting, .sink = &emit.sink);
         }
-        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = one.server);
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_servers_check_work_state_owner);
+        EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = one.server);
+        (void)g_platform_guard->movable_buf_release(cell, g_servers_check_work_state_owner);
         (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &ring->turnstiles,
                          &ring->ring, stamp, &seen);
         if (stale)
@@ -203,18 +203,18 @@ static void check_checkers_start(void)
 {
     const int started = s_queue.started;
     s_queue.started = 1;
-    for (unsigned int at = 0u; !started && (at < CLI_SERVERS_CHECKING); at += 1u)
+    for (unsigned int at = 0u; !started && (at < SERVERS_CHECKING); at += 1u)
     {
         s_checker_index[at] = at;
-        s_checker[at] = (CliThread){check_checker, &s_checker_index[at], PLATFORM_PRIORITY_GUEST};
-        (void)EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_checker[at]);
+        s_checker[at] = (Thread){check_checker, &s_checker_index[at], PLATFORM_PRIORITY_GUEST};
+        (void)EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_checker[at]);
     }
 }
 
 // One check of a tree begun: its record, and whether its cells met it
 typedef struct
 {
-    const CliServersRootSinkCountCfg *check;
+    const ServersRootSinkCountCfg *check;
     int begun;
 } CheckTreeBegun;
 
@@ -223,41 +223,41 @@ static void check_tree_begun_job(void *context)
 {
     // Explicit cast reads the context as the check begun
     CheckTreeBegun *const begun = (CheckTreeBegun *)context;
-    const CliServersRootSinkCountCfg *const args = begun->check;
-    if (!EMBED_CALL(cli_servers_queue_files_internal.check_work_state_init, CliServersQueueFilesCtx, .queue = &s_queue,
+    const ServersRootSinkCountCfg *const args = begun->check;
+    if (!EMBED_CALL(servers_queue_files_internal.check_work_state_init, ServersQueueFilesCtx, .queue = &s_queue,
                     .files = args->files, .count = args->count))
     {
         return;
     }
     s_queue.on = 1;
-    VerbaLinea line = {s_queue.root, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {s_queue.root, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->root);
     (void)mmgr_line_finish(&line);
     s_queue.sink = *args->sink;
     s_queue.has_sink = 1;
     s_queue.file_count = 0u;
     s_queue.files_used = 0ULL;
-    EMBED_CALL(cli_servers_queue_files_internal.check_files_append, CliServersQueueFilesCtx, .queue = &s_queue,
+    EMBED_CALL(servers_queue_files_internal.check_files_append, ServersQueueFilesCtx, .queue = &s_queue,
                .files = args->files, .count = args->count);
     check_checkers_start();
     begun->begun = 1;
 }
 
-unsigned int cli_servers_check_tree(const CliServersRootSinkCountCfg *args)
+unsigned int servers_check_tree(const ServersRootSinkCountCfg *args)
 {
-    const CliServersSink *sink = args->sink;
+    const ServersSink *sink = args->sink;
     CheckTreeBegun begun = {args, 0};
     check_run(check_tree_begun_job, &begun);
     if (!begun.begun)
     {
         return 0u;
     }
-    cli_servers_checkers_named();
-    EMBED_CALL(cli_servers_files_internal.check_tree_with_checkers, CliServersFilesCtx, .root = args->root,
+    servers_checkers_named();
+    EMBED_CALL(servers_files_internal.check_tree_with_checkers, ServersServersFilesCtx, .root = args->root,
                .sink = sink);
-    EMBED_CALL(cli_servers_files_internal.check_tree_own, CliServersFilesCtx, .root = args->root, .files = args->files,
+    EMBED_CALL(servers_files_internal.check_tree_own, ServersServersFilesCtx, .root = args->root, .files = args->files,
                .count = args->count, .sink = sink);
-    return EMBED_CALL(cli_servers_files_internal.check_files, CliServersFilesCtx, .root = args->root,
+    return EMBED_CALL(servers_files_internal.check_files, ServersServersFilesCtx, .root = args->root,
                       .files = args->files, .count = args->count, .sink = sink);
 }
 
@@ -273,7 +273,7 @@ static void check_stopped_job(void *context)
     copy->has_sink = s_queue.has_sink;
 }
 
-void cli_servers_stop_check(void)
+void servers_stop_check(void)
 {
     CheckSinkCopy emit = {{0}, 0};
     check_run(check_stopped_job, &emit);
@@ -291,13 +291,13 @@ static int cli_servers_check_on_run(void)
     return on;
 }
 
-// One call of cli_servers_check_on as a job of the queue: its arguments, and its result as the job ends
+// One call of servers_check_on as a job of the queue: its arguments, and its result as the job ends
 typedef struct
 {
     int result;
 } CliQueueJobServersCheckOn;
 
-// the job of cli_servers_check_on, run by the thread that holds the claim of the queue
+// the job of servers_check_on, run by the thread that holds the claim of the queue
 static void cli_servers_check_on_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -305,7 +305,7 @@ static void cli_servers_check_on_job(void *context)
     call->result = cli_servers_check_on_run();
 }
 
-int cli_servers_check_on(void)
+int servers_check_on(void)
 {
     CliQueueJobServersCheckOn call = {0};
     check_run(cli_servers_check_on_job, &call);
@@ -320,13 +320,13 @@ static int cli_servers_checking_run(void)
     return checking;
 }
 
-// One call of cli_servers_checking as a job of the queue: its arguments, and its result as the job ends
+// One call of servers_checking as a job of the queue: its arguments, and its result as the job ends
 typedef struct
 {
     int result;
 } CliQueueJobServersChecking;
 
-// the job of cli_servers_checking, run by the thread that holds the claim of the queue
+// the job of servers_checking, run by the thread that holds the claim of the queue
 static void cli_servers_checking_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -334,17 +334,17 @@ static void cli_servers_checking_job(void *context)
     call->result = cli_servers_checking_run();
 }
 
-int cli_servers_checking(void)
+int servers_checking(void)
 {
     CliQueueJobServersChecking call = {0};
     check_run(cli_servers_checking_job, &call);
     return call.result;
 }
 
-static void cli_servers_check_set_run(const CliServersSinkCtx *args)
+static void cli_servers_check_set_run(const ServersSinkCtx *args)
 {
     int on = args->on;
-    const CliServersSink *sink = args->sink;
+    const ServersSink *sink = args->sink;
     unsigned long long done = args->done;
     unsigned long long total = args->total;
     s_queue.on = on;
@@ -357,13 +357,13 @@ static void cli_servers_check_set_run(const CliServersSinkCtx *args)
     EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_queue.total, .value = total);
 }
 
-// One call of cli_servers_check_set as a job of the queue: its arguments, and its result as the job ends
+// One call of servers_check_set as a job of the queue: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliServersSinkCtx *args;
+    const ServersSinkCtx *args;
 } CliQueueJobServersCheckSet;
 
-// the job of cli_servers_check_set, run by the thread that holds the claim of the queue
+// the job of servers_check_set, run by the thread that holds the claim of the queue
 static void cli_servers_check_set_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -371,31 +371,31 @@ static void cli_servers_check_set_job(void *context)
     cli_servers_check_set_run(call->args);
 }
 
-void cli_servers_check_set(const CliServersSinkCtx *args)
+void servers_check_set(const ServersSinkCtx *args)
 {
     CliQueueJobServersCheckSet call = {args};
     check_run(cli_servers_check_set_job, &call);
 }
 
-static void cli_servers_check_count_run(const CliServersOnCtx *args)
+static void cli_servers_check_count_run(const ServersOnCtx *args)
 {
     int *on = args->on_pointer;
     unsigned int *waiting = args->waiting_u32s;
     unsigned long long *done = args->done_pointer;
     unsigned long long *total = args->total_pointer;
     *on = s_queue.on;
-    *waiting = cli_servers_check_waiting(&(CliServersQueueCfg){.queue = &s_queue});
+    *waiting = servers_check_waiting(&(ServersQueueCfg){.queue = &s_queue});
     *done = EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.done);
     *total = EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.total);
 }
 
-// One call of cli_servers_check_count as a job of the queue: its arguments, and its result as the job ends
+// One call of servers_check_count as a job of the queue: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliServersOnCtx *args;
+    const ServersOnCtx *args;
 } CliQueueJobServersCheckCount;
 
-// the job of cli_servers_check_count, run by the thread that holds the claim of the queue
+// the job of servers_check_count, run by the thread that holds the claim of the queue
 static void cli_servers_check_count_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -403,47 +403,47 @@ static void cli_servers_check_count_job(void *context)
     cli_servers_check_count_run(call->args);
 }
 
-void cli_servers_check_count(const CliServersOnCtx *args)
+void servers_check_count(const ServersOnCtx *args)
 {
     CliQueueJobServersCheckCount call = {args};
     check_run(cli_servers_check_count_job, &call);
 }
 
-static int cli_servers_check_allocs_run(const CliServersPathLspCtx *args)
+static int cli_servers_check_allocs_run(const ServersPathLspCtx *args)
 {
-    CliLsp *lsp = args->lsp;
+    Lsp *lsp = args->lsp;
     int consumed = s_queue.on;
     if (consumed)
     {
-        CliServersWaiting waiting = {lsp, ""};
-        EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = lsp);
-        consumed = EMBED_CALL(cli_servers_queue_internal.check_queue_append, CliServersQueueCtx, .queue = &s_queue,
+        ServersWaiting waiting = {lsp, ""};
+        EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = lsp);
+        consumed = EMBED_CALL(servers_queue_internal.check_queue_append, ServersQueueCtx, .queue = &s_queue,
                               .path = args->path, .waiting = &waiting,
                               .file = EMBED_CALL(check_file_find, ServersCheckCtx, .path = args->path), .front = 1);
         if (consumed)
         {
-            char uri[CLI_PATH_MAX_LEN];
-            EMBED_CALL(cli_servers_path_uri_internal.uri_get, CliServersPathUriCtx, .path = args->path, .uri_out = uri);
-            EMBED_CALL(cli_servers_uri_internal.check_open_set, CliServersUriCtx, .uri = uri, .open = 1);
+            char uri[PATH_MAX_LEN];
+            EMBED_CALL(servers_path_uri_internal.uri_get, ServersPathUriCtx, .path = args->path, .uri_out = uri);
+            EMBED_CALL(servers_uri_internal.check_open_set, ServersUriCtx, .uri = uri, .open = 1);
             (void)EMBED_ATOMIC_ADD_64(&s_queue.total, 1ULL);
-            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_queue_ready);
+            EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_queue_ready);
         }
         else
         {
-            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = lsp);
+            EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = lsp);
         }
     }
     return consumed;
 }
 
-// One call of cli_servers_check_allocs as a job of the queue: its arguments, and its result as the job ends
+// One call of servers_check_allocs as a job of the queue: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliServersPathLspCtx *args;
+    const ServersPathLspCtx *args;
     int result;
 } CliQueueJobServersCheckAllocs;
 
-// the job of cli_servers_check_allocs, run by the thread that holds the claim of the queue
+// the job of servers_check_allocs, run by the thread that holds the claim of the queue
 static void cli_servers_check_allocs_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -451,7 +451,7 @@ static void cli_servers_check_allocs_job(void *context)
     call->result = cli_servers_check_allocs_run(call->args);
 }
 
-int cli_servers_check_allocs(const CliServersPathLspCtx *args)
+int servers_check_allocs(const ServersPathLspCtx *args)
 {
     CliQueueJobServersCheckAllocs call = {args, 0};
     check_run(cli_servers_check_allocs_job, &call);
@@ -470,21 +470,21 @@ static void cli_servers_check_let_go_run(void)
     EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_queue.done, .value = 0ULL);
     if (s_queue.files_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_queue.files_cell, g_cli_servers_check_work_state_owner);
+        (void)g_platform_guard->movable_buf_release(s_queue.files_cell, g_servers_check_work_state_owner);
     }
     s_queue.files_cell = NULL;
     s_queue.files_max = 0ULL;
     s_queue.file_at_max = 0u;
-    cli_servers_check_open_clear();
+    servers_check_open_clear();
 }
 
-// One call of cli_servers_check_let_go as a job of the queue: its arguments, and its result as the job ends
+// One call of servers_check_let_go as a job of the queue: its arguments, and its result as the job ends
 typedef struct
 {
     int ran;
 } CliQueueJobServersCheckLetGo;
 
-// the job of cli_servers_check_let_go, run by the thread that holds the claim of the queue
+// the job of servers_check_let_go, run by the thread that holds the claim of the queue
 static void cli_servers_check_let_go_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -493,27 +493,27 @@ static void cli_servers_check_let_go_job(void *context)
     cli_servers_check_let_go_run();
 }
 
-void cli_servers_check_let_go(void)
+void servers_check_let_go(void)
 {
     CliQueueJobServersCheckLetGo call = {0};
     check_run(cli_servers_check_let_go_job, &call);
 }
 
-static char *cli_servers_check_tree_files_run(const CliServersRootSizeCtx *args)
+static char *cli_servers_check_tree_files_run(const ServersRootSizeCtx *args)
 {
     unsigned long long *size = args->size_pointer;
     const int on = s_queue.on && (s_queue.files_cell != NULL) &&
-                   (cellul.eq(&(CatenaFinitaCfg){.src = s_queue.root, .other = args->root, .cap = CLI_POOL_BYTES}));
+                   (cellul.eq(&(CatenaFinitaCfg){.src = s_queue.root, .other = args->root, .cap = POOL_BYTES}));
     // the cell's texts hold every path it lists, each ended by a 0, read whole into the caller's cell
     char *const files =
-        on ? g_platform_guard->temporary_buf_alloc(s_queue.files_used + 1ULL, g_cli_servers_owner) : NULL;
+        on ? g_platform_guard->temporary_buf_alloc(s_queue.files_used + 1ULL, g_servers_owner) : NULL;
     unsigned long long used = 0ULL;
     for (unsigned int at = 0u; (files != NULL) && (at < s_queue.file_count); at += 1u)
     {
         unsigned long long start = 0ULL;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_queue.files_cell, .offset = CLI_SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
-        const unsigned long long text = CLI_SERVERS_FILES_TEXT_AT(&s_queue, start);
+            .cell = s_queue.files_cell, .offset = SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
+        const unsigned long long text = SERVERS_FILES_TEXT_AT(&s_queue, start);
         const unsigned long long length =
             g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = s_queue.files_cell, .offset = text}) +
             1ULL;
@@ -525,14 +525,14 @@ static char *cli_servers_check_tree_files_run(const CliServersRootSizeCtx *args)
     return files;
 }
 
-// One call of cli_servers_check_tree_files as a job of the queue: its arguments, and its result as the job ends
+// One call of servers_check_tree_files as a job of the queue: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliServersRootSizeCtx *args;
+    const ServersRootSizeCtx *args;
     char *result;
 } CliQueueJobServersCheckTreeFiles;
 
-// the job of cli_servers_check_tree_files, run by the thread that holds the claim of the queue
+// the job of servers_check_tree_files, run by the thread that holds the claim of the queue
 static void cli_servers_check_tree_files_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -540,25 +540,25 @@ static void cli_servers_check_tree_files_job(void *context)
     call->result = cli_servers_check_tree_files_run(call->args);
 }
 
-char *cli_servers_check_tree_files(const CliServersRootSizeCtx *args)
+char *servers_check_tree_files(const ServersRootSizeCtx *args)
 {
     CliQueueJobServersCheckTreeFiles call = {args, NULL};
     check_run(cli_servers_check_tree_files_job, &call);
     return call.result;
 }
 
-static int cli_servers_check_files_change_run(const CliServersFilesCountCtx *args)
+static int cli_servers_check_files_change_run(const ServersFilesCountCtx *args)
 {
-    CliServersSink *sink = args->sink_out;
+    ServersSink *sink = args->sink_out;
     const int on = s_queue.on && s_queue.has_sink && (s_queue.files_cell != NULL) &&
-                   (cellul.eq(&(CatenaFinitaCfg){.src = s_queue.root, .other = args->root, .cap = CLI_POOL_BYTES}));
+                   (cellul.eq(&(CatenaFinitaCfg){.src = s_queue.root, .other = args->root, .cap = POOL_BYTES}));
     if (on)
     {
         for (unsigned int at = 0u; at < args->count; at += 1u)
         {
-            if (EMBED_CALL(check_file_find, ServersCheckCtx, .path = args->files[at]) == CLI_SERVERS_NO_FILE)
+            if (EMBED_CALL(check_file_find, ServersCheckCtx, .path = args->files[at]) == SERVERS_NO_FILE)
             {
-                EMBED_CALL(cli_servers_queue_files_internal.check_files_append, CliServersQueueFilesCtx,
+                EMBED_CALL(servers_queue_files_internal.check_files_append, ServersQueueFilesCtx,
                            .queue = &s_queue, .files = &args->files[at], .count = 1u);
             }
         }
@@ -567,12 +567,12 @@ static int cli_servers_check_files_change_run(const CliServersFilesCountCtx *arg
         unsigned long long used = 0ULL;
         for (unsigned int at = 0u; at < s_queue.file_count; at += 1u)
         {
-            char relative[CLI_PATH_MAX_LEN];
-            char path[CLI_PATH_MAX_LEN];
+            char relative[PATH_MAX_LEN];
+            char path[PATH_MAX_LEN];
             unsigned long long start = 0ULL;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                .cell = s_queue.files_cell, .offset = CLI_SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
-            const unsigned long long text = CLI_SERVERS_FILES_TEXT_AT(&s_queue, start);
+                .cell = s_queue.files_cell, .offset = SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
+            const unsigned long long text = SERVERS_FILES_TEXT_AT(&s_queue, start);
             const embed_word size =
                 g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = s_queue.files_cell, .offset = text}) +
                 1u;
@@ -582,16 +582,16 @@ static int cli_servers_check_files_change_run(const CliServersFilesCountCtx *arg
             }
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_queue.files_cell, .offset = text, .dst = relative, .bytes = size});
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = relative, .joined = path);
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = relative, .joined = path);
             if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path))
             {
                 (void)g_platform_guard->movable_buf_write(
                     &(CarcerMovableCfg){.cell = s_queue.files_cell,
-                                        .offset = CLI_SERVERS_FILES_TEXT_AT(&s_queue, used),
+                                        .offset = SERVERS_FILES_TEXT_AT(&s_queue, used),
                                         .src = relative,
                                         .bytes = size});
                 (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_queue.files_cell,
-                                                                              .offset = CLI_SERVERS_FILE_AT(remaining),
+                                                                              .offset = SERVERS_FILE_AT(remaining),
                                                                               .src = &used,
                                                                               .bytes = sizeof(used)});
                 used += size;
@@ -605,14 +605,14 @@ static int cli_servers_check_files_change_run(const CliServersFilesCountCtx *arg
     return on;
 }
 
-// One call of cli_servers_check_files_change as a job of the queue: its arguments, and its result as the job ends
+// One call of servers_check_files_change as a job of the queue: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliServersFilesCountCtx *args;
+    const ServersFilesCountCtx *args;
     int result;
 } CliQueueJobServersCheckFilesChange;
 
-// the job of cli_servers_check_files_change, run by the thread that holds the claim of the queue
+// the job of servers_check_files_change, run by the thread that holds the claim of the queue
 static void cli_servers_check_files_change_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -620,7 +620,7 @@ static void cli_servers_check_files_change_job(void *context)
     call->result = cli_servers_check_files_change_run(call->args);
 }
 
-int cli_servers_check_files_change(const CliServersFilesCountCtx *args)
+int servers_check_files_change(const ServersFilesCountCtx *args)
 {
     CliQueueJobServersCheckFilesChange call = {args, 0};
     check_run(cli_servers_check_files_change_job, &call);
@@ -630,7 +630,7 @@ int cli_servers_check_files_change(const CliServersFilesCountCtx *args)
 // One push of files to check: the push's record, whether the check is idle after it, and how far it went
 typedef struct
 {
-    const CliServersCountCtx *push;
+    const ServersCountCtx *push;
     int idle;
     unsigned long long done;
     unsigned long long total;
@@ -641,43 +641,43 @@ static void check_pushed_job(void *context)
 {
     // Explicit cast reads the context as the push
     CheckPushed *const pushed = (CheckPushed *)context;
-    const CliServersCountCtx *const args = pushed->push;
+    const ServersCountCtx *const args = pushed->push;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         // the call does not put again in the queue a tree's file that waits already
         const unsigned int file = EMBED_CALL(check_file_find, ServersCheckCtx, .path = args->paths[at]);
         unsigned char waiting = 0u;
-        if (file != CLI_SERVERS_NO_FILE)
+        if (file != SERVERS_NO_FILE)
         {
             (void)g_platform_guard->movable_buf_read(
                 &(CarcerMovableCfg){.cell = s_queue.files_cell,
-                                    .offset = CLI_SERVERS_QUEUED_AT(&s_queue, file),
+                                    .offset = SERVERS_QUEUED_AT(&s_queue, file),
                                     .dst = &waiting,
                                     .bytes = 1u});
         }
         const int queued = waiting != 0u;
-        if (!queued && EMBED_CALL(cli_servers_queue_internal.check_queue_append, CliServersQueueCtx, .queue = &s_queue,
+        if (!queued && EMBED_CALL(servers_queue_internal.check_queue_append, ServersQueueCtx, .queue = &s_queue,
                                   .path = args->paths[at], .waiting = &args->waiting[at], .file = file, .front = 0))
         {
             (void)EMBED_ATOMIC_ADD_64(&s_queue.total, 1ULL);
             continue;
         }
-        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = args->waiting[at].server);
+        EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = args->waiting[at].server);
     }
-    pushed->idle = (cli_servers_check_waiting(&(CliServersQueueCfg){.queue = &s_queue}) == 0u) &&
+    pushed->idle = (servers_check_waiting(&(ServersQueueCfg){.queue = &s_queue}) == 0u) &&
                    (EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.done) >=
                     EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.total));
     pushed->done = EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.done);
     pushed->total = EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_queue.total);
 }
 
-unsigned int cli_servers_check_queue(const CliServersCountCtx *args)
+unsigned int servers_check_queue(const ServersCountCtx *args)
 {
     CheckPushed pushed = {args, 0, 0ULL, 0ULL};
     check_run(check_pushed_job, &pushed);
     if (!pushed.idle)
     {
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_queue_ready);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_queue_ready);
     }
     if (pushed.idle)
     {

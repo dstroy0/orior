@@ -13,7 +13,7 @@
 #include "embed_atomic.h"
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_mode.h"
@@ -36,12 +36,12 @@ static void problems_set_up(void)
 {
     cli_unity_begun();
     EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_woken, 0u);
-    cli_servers_problems_begin(woken_counted);
+    servers_problems_begin(woken_counted);
 }
 
 static void problems_tear_down(void)
 {
-    cli_servers_problems_end();
+    servers_problems_end();
 }
 
 // a report of `count` diagnostics for `path`, each with `message`, its severity 2 then 1 by turns and its line its
@@ -50,17 +50,17 @@ static void problems_tear_down(void)
 // test itself
 static const CarcerMovableEntry *report_positioned(const char *path, unsigned int count, const char *message)
 {
-    const size_t path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u;
-    const size_t message_bytes = cellul.len(&(CatenaFinitaCfg){.src = message, .cap = CLI_POOL_BYTES}) + 1u;
-    const unsigned long long path_at = CLI_SERVER_REPORT_ITEM_AT(count);
+    const size_t path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u;
+    const size_t message_bytes = cellul.len(&(CatenaFinitaCfg){.src = message, .cap = POOL_BYTES}) + 1u;
+    const unsigned long long path_at = SERVER_REPORT_ITEM_AT(count);
     const unsigned long long message_at = path_at + path_bytes;
     const CarcerMovableEntry *const report =
-        g_platform_guard->movable_buf_alloc(message_at + message_bytes, g_cli_servers_owner);
+        g_platform_guard->movable_buf_alloc(message_at + message_bytes, g_servers_owner);
     if (report == NULL)
     {
         return NULL;
     }
-    const CliServerReportHead head = {count, path_at};
+    const ServerReportHead head = {count, path_at};
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
     (void)g_platform_guard->movable_buf_write(
@@ -69,10 +69,10 @@ static const CarcerMovableEntry *report_positioned(const char *path, unsigned in
         &(CarcerMovableCfg){.cell = report, .offset = message_at, .src = message, .bytes = message_bytes});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const CliServerStoredDiagnostic item = {
+        const ServerStoredDiagnostic item = {
             at, 0ULL, at, 4ULL, ((at % 2u) == 0u) ? 2u : 1u, message_at, message_bytes - 1u};
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = report, .offset = CLI_SERVER_REPORT_ITEM_AT(at), .src = &item, .bytes = sizeof(item)});
+            .cell = report, .offset = SERVER_REPORT_ITEM_AT(at), .src = &item, .bytes = sizeof(item)});
     }
     return report;
 }
@@ -80,7 +80,7 @@ static const CarcerMovableEntry *report_positioned(const char *path, unsigned in
 // the report of `count` diagnostics for `path` passed to the problems' sink as the servers hand one
 static void reported(const char *path, unsigned int count, const char *message)
 {
-    const CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = ""});
+    const ServersSink sink = servers_problems_sink(&(ServersProblemsCfg){.root = ""});
     const CarcerMovableEntry *const report = report_positioned(path, count, message);
     if (report == NULL)
     {
@@ -88,10 +88,10 @@ static void reported(const char *path, unsigned int count, const char *message)
     }
     int taken = 0;
     sink.diagnostics(
-        &(CliServerDiagnosticsCfg){.path = path, .item = NULL, .count = count, .report = report, .taken = &taken});
+        &(ServerDiagnosticsCfg){.path = path, .item = NULL, .count = count, .report = report, .taken = &taken});
     if (!taken)
     {
-        cli_servers_report_release(&(CliServersReportCfg){.report = report});
+        servers_report_release(&(ServersReportCfg){.report = report});
     }
 }
 
@@ -118,88 +118,88 @@ void test_a_report_shows_at_the_next_step_worst_first_with_each_message_cut_to_i
 {
     reported("src/one.c", 3u, "first line\nsecond line");
     TEST_ASSERT_TRUE(EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_woken) != 0u);
-    TEST_ASSERT_EQUAL_UINT(0u, cli_servers_problems_counts().files);
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_step());
-    const CliProblemsCounts counts = cli_servers_problems_counts();
+    TEST_ASSERT_EQUAL_UINT(0u, servers_problems_counts().files);
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_step());
+    const ProblemsCounts counts = servers_problems_counts();
     TEST_ASSERT_EQUAL_UINT(1u, counts.files);
     TEST_ASSERT_EQUAL_UINT(3u, counts.items);
     TEST_ASSERT_EQUAL_UINT(1u, counts.errors);
     TEST_ASSERT_EQUAL_UINT(4u, counts.rows);
-    CliProblemRow row;
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_row(&(CliServersProblemsCfg){.at = 0u, .row = &row}));
+    ProblemRow row;
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_row(&(ServersProblemsCfg){.at = 0u, .row = &row}));
     TEST_ASSERT_EQUAL_INT(1, row.is_file);
     TEST_ASSERT_EQUAL_STRING("src/one.c", row.path);
     TEST_ASSERT_EQUAL_STRING("one.c", row.name);
     TEST_ASSERT_EQUAL_UINT64(3ULL, row.folder_length);
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_row(&(CliServersProblemsCfg){.at = 1u, .row = &row}));
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_row(&(ServersProblemsCfg){.at = 1u, .row = &row}));
     TEST_ASSERT_EQUAL_INT(0, row.is_file);
     TEST_ASSERT_EQUAL_UINT(1u, row.severity);
     TEST_ASSERT_EQUAL_UINT64(1ULL, row.line);
     TEST_ASSERT_EQUAL_UINT64(10ULL, row.message_length);
     TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = row.message, .other = "first line", .bytes = 10u}));
-    TEST_ASSERT_EQUAL_INT(0, cli_servers_problems_row(&(CliServersProblemsCfg){.at = 4u, .row = &row}));
-    TEST_ASSERT_EQUAL_INT(0, cli_servers_problems_step());
+    TEST_ASSERT_EQUAL_INT(0, servers_problems_row(&(ServersProblemsCfg){.at = 4u, .row = &row}));
+    TEST_ASSERT_EQUAL_INT(0, servers_problems_step());
 }
 
 void test_a_files_next_report_replaces_it_at_the_end_and_one_with_none_takes_it_out(void)
 {
     reported("src/one.c", 1u, "one");
     reported("src/two.c", 2u, "two");
-    (void)cli_servers_problems_step();
-    CliProblemRow row;
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_row(&(CliServersProblemsCfg){.at = 0u, .row = &row}));
+    (void)servers_problems_step();
+    ProblemRow row;
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_row(&(ServersProblemsCfg){.at = 0u, .row = &row}));
     TEST_ASSERT_EQUAL_STRING("src/one.c", row.path);
     reported("src/one.c", 3u, "again");
     // the rows read before the next step are as they were
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_row(&(CliServersProblemsCfg){.at = 0u, .row = &row}));
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_row(&(ServersProblemsCfg){.at = 0u, .row = &row}));
     TEST_ASSERT_EQUAL_STRING("src/one.c", row.path);
     TEST_ASSERT_EQUAL_UINT(1u, row.count);
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_step());
-    TEST_ASSERT_EQUAL_UINT(2u, cli_servers_problems_counts().files);
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_row(&(CliServersProblemsCfg){.at = 0u, .row = &row}));
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_step());
+    TEST_ASSERT_EQUAL_UINT(2u, servers_problems_counts().files);
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_row(&(ServersProblemsCfg){.at = 0u, .row = &row}));
     TEST_ASSERT_EQUAL_STRING("src/two.c", row.path);
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_row(&(CliServersProblemsCfg){.at = 3u, .row = &row}));
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_row(&(ServersProblemsCfg){.at = 3u, .row = &row}));
     TEST_ASSERT_EQUAL_STRING("src/one.c", row.path);
     TEST_ASSERT_EQUAL_UINT(3u, row.count);
     reported("src/two.c", 0u, "");
-    (void)cli_servers_problems_step();
-    TEST_ASSERT_EQUAL_UINT(1u, cli_servers_problems_counts().files);
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_row(&(CliServersProblemsCfg){.at = 0u, .row = &row}));
+    (void)servers_problems_step();
+    TEST_ASSERT_EQUAL_UINT(1u, servers_problems_counts().files);
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_row(&(ServersProblemsCfg){.at = 0u, .row = &row}));
     TEST_ASSERT_EQUAL_STRING("src/one.c", row.path);
 }
 
 void test_a_press_on_a_files_row_closes_its_rows_and_one_on_a_diagnostic_names_its_place(void)
 {
     reported("src/one.c", 2u, "one");
-    (void)cli_servers_problems_step();
-    CliProblemRow row;
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_press(&(CliServersProblemsCfg){.at = 2u, .row = &row}));
+    (void)servers_problems_step();
+    ProblemRow row;
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_press(&(ServersProblemsCfg){.at = 2u, .row = &row}));
     TEST_ASSERT_EQUAL_STRING("src/one.c", row.path);
     TEST_ASSERT_EQUAL_UINT64(0ULL, row.line);
-    TEST_ASSERT_EQUAL_INT(0, cli_servers_problems_press(&(CliServersProblemsCfg){.at = 0u, .row = &row}));
-    TEST_ASSERT_EQUAL_UINT(1u, cli_servers_problems_counts().rows);
-    TEST_ASSERT_EQUAL_INT(1, cli_servers_problems_row(&(CliServersProblemsCfg){.at = 0u, .row = &row}));
+    TEST_ASSERT_EQUAL_INT(0, servers_problems_press(&(ServersProblemsCfg){.at = 0u, .row = &row}));
+    TEST_ASSERT_EQUAL_UINT(1u, servers_problems_counts().rows);
+    TEST_ASSERT_EQUAL_INT(1, servers_problems_row(&(ServersProblemsCfg){.at = 0u, .row = &row}));
     TEST_ASSERT_EQUAL_INT(1, row.closed);
 }
 
 void test_threads_publishing_while_a_reader_steps_and_reads_every_row_leave_each_files_last_report(void)
 {
     static const char *const s_paths[TEST_WRITERS] = {"src/a.c", "src/b.c", "src/c.c", "src/d.c"};
-    static CliThread s_threads[TEST_WRITERS];
+    static Thread s_threads[TEST_WRITERS];
     EMBED_CALL(embed_atomic_u32_store, EmbedAtomicU32StoreCfg, &s_writers_done, 0u);
     for (unsigned int writer = 0u; writer < TEST_WRITERS; writer += 1u)
     {
-        s_threads[writer] = (CliThread){writer_run, (void *)s_paths[writer], PLATFORM_PRIORITY_WORK};
-        TEST_ASSERT_EQUAL_INT(1, cli_thread_start(&(CliThreadCtx){.thread = &s_threads[writer]}));
+        s_threads[writer] = (Thread){writer_run, (void *)s_paths[writer], PLATFORM_PRIORITY_WORK};
+        TEST_ASSERT_EQUAL_INT(1, system_calls_thread_start(&(ThreadCtx){.thread = &s_threads[writer]}));
     }
     unsigned long long rows_read = 0ULL;
-    const unsigned long long until = cli_clock_milliseconds() + 60000ULL;
+    const unsigned long long until = clock_milliseconds() + 60000ULL;
     while ((EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_writers_done) < TEST_WRITERS) &&
-           (cli_clock_milliseconds() < until))
+           (clock_milliseconds() < until))
     {
-        (void)cli_servers_problems_step();
-        CliProblemRow row;
-        for (unsigned int at = 0u; cli_servers_problems_row(&(CliServersProblemsCfg){.at = at, .row = &row}); at += 1u)
+        (void)servers_problems_step();
+        ProblemRow row;
+        for (unsigned int at = 0u; servers_problems_row(&(ServersProblemsCfg){.at = at, .row = &row}); at += 1u)
         {
             TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = row.path, .other = "src/", .bytes = 4u}));
             TEST_ASSERT_TRUE(row.is_file ||
@@ -210,8 +210,8 @@ void test_threads_publishing_while_a_reader_steps_and_reads_every_row_leave_each
     }
     TEST_ASSERT_EQUAL_UINT(TEST_WRITERS, EMBED_CALL(embed_atomic_u32_load, EmbedAtomicU32LoadCfg, &s_writers_done));
     TEST_ASSERT_TRUE(rows_read != 0ULL);
-    (void)cli_servers_problems_step();
-    const CliProblemsCounts counts = cli_servers_problems_counts();
+    (void)servers_problems_step();
+    const ProblemsCounts counts = servers_problems_counts();
     TEST_ASSERT_EQUAL_UINT(TEST_WRITERS, counts.files);
     TEST_ASSERT_EQUAL_UINT(TEST_WRITERS * (((TEST_REPORTS - 1u) % 8u) + 1u), counts.items);
 }
@@ -253,7 +253,7 @@ static unsigned long long output_read(PlatformProgram *spawned, char *out, unsig
     for (;;)
     {
         const unsigned long long got =
-            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                        .pipe_handle = spawned->out, .piece = &out[size], .capacity = capacity - 1u - size);
         if (got == 0ULL)
         {
@@ -294,16 +294,16 @@ void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_
 {
     char user[256];
     char host[256];
-    char imp[CLI_PATH_MAX_LEN];
-    char tree[CLI_PATH_MAX_LEN];
+    char imp[PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
         (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE(
             "ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
-    cli_servers_problems_begin(NULL);
-    char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
+    servers_problems_begin(NULL);
+    char command[(PATH_MAX_LEN * 2u) + 32u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
@@ -315,7 +315,7 @@ void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_
                                         .command = command, .err_msg = &err_msg),
                              why);
     // a C file of the far tree with a name that nothing declares, which clangd on the far host reports
-    char shell_line[CLI_PATH_MAX_LEN + 128u];
+    char shell_line[PATH_MAX_LEN + 128u];
     VerbaLinea made = {shell_line, sizeof(shell_line), 0ULL};
     mmgr_line_put(&made, "printf 'int main(void) { return undeclared_name; }\\n' > ");
     mmgr_line_put(&made, tree);
@@ -340,8 +340,8 @@ void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_
     unsigned int errors = 0u;
     for (unsigned int wait = 0u; (errors == 0u) && (wait < 300u); wait += 1u)
     {
-        (void)cli_servers_problems_step();
-        errors = cli_servers_problems_counts().errors;
+        (void)servers_problems_step();
+        errors = servers_problems_counts().errors;
         if (errors == 0u)
         {
             EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 100u);
@@ -354,7 +354,7 @@ void test_in_the_remote_mode_the_far_server_of_a_far_file_reports_its_errors_to_
     (void)mmgr_line_finish(&gone);
     (void)far_line_run(shell_line, s_out, sizeof(s_out));
     cli_remote_mode_ended();
-    cli_servers_problems_end();
+    servers_problems_end();
     TEST_ASSERT_GREATER_THAN_UINT_MESSAGE(0u, errors, "no error of the far server came to the near problems");
 }
 
@@ -373,7 +373,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

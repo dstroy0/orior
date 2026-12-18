@@ -37,45 +37,45 @@ const char *cli_schema_type(const CliSchemaCtx *args)
 
 unsigned int cli_schema_get(const CliSchemaJsonCtx *args)
 {
-    return ((args->map != CLI_JSON_NONE) &&
-            EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+    return ((args->map != JSON_NONE) &&
+            EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                        .node = args->map, .type = CFG_JSON_OBJECT))
-               ? EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+               ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                             .object = args->map, .name = args->name)
-               : CLI_JSON_NONE;
+               : JSON_NONE;
 }
 
 const char *cli_schema_string(const CliSchemaJsonCtx *args)
 {
-    return EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
+    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                       .node = cli_schema_json_internal.get(args), .length_pointer = args->size_pointer);
 }
 
 int cli_schema_true(const CliSchemaJsonNodeCtx *args)
 {
-    return (args->node != CLI_JSON_NONE) &&
-           EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+    return (args->node != JSON_NONE) &&
+           EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                       .node = args->node, .type = CFG_JSON_TRUE);
 }
 
 int cli_schema_false(const CliSchemaJsonNodeCtx *args)
 {
-    return (args->node != CLI_JSON_NONE) &&
-           EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+    return (args->node != JSON_NONE) &&
+           EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                       .node = args->node, .type = CFG_JSON_FALSE);
 }
 
 int cli_schema_number(const CliSchemaJsonNodeCtx *args)
 {
     double *value = args->value_f64s;
-    if ((args->node == CLI_JSON_NONE) ||
-        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+    if ((args->node == JSON_NONE) ||
+        !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                     .node = args->node, .type = CFG_JSON_NUMBER))
     {
         return 0;
     }
     char raw[512];
-    const CliJsonNode *const one = &args->json->node[args->node];
+    const JsonTreeJsonNode *const one = &args->json->node[args->node];
     const unsigned long long size = (one->length < sizeof(raw)) ? one->length : sizeof(raw) - 1u;
     memor.cpy(&(MemoriaCfg){.dst = raw, .src = args->json->text + one->text, .bytes = (embed_word)size});
     raw[size] = '\0';
@@ -86,13 +86,13 @@ int cli_schema_number(const CliSchemaJsonNodeCtx *args)
 int cli_schema_u64(const CliSchemaJsonNodeValueU64sCtx *args)
 {
     unsigned long long *value = args->value_u64s;
-    if ((args->node == CLI_JSON_NONE) ||
-        !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+    if ((args->node == JSON_NONE) ||
+        !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
                     .node = args->node, .type = CFG_JSON_NUMBER))
     {
         return 0;
     }
-    const CliJsonNode *const one = &args->json->node[args->node];
+    const JsonTreeJsonNode *const one = &args->json->node[args->node];
     const char *const text = args->json->text + one->text;
     unsigned long long read = 0ULL;
     for (unsigned long long at = 0ULL; at < one->length; at += 1u)
@@ -181,7 +181,7 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
     if (own == CLI_SCHEMA_TEXT)
     {
         unsigned long long size = 0ULL;
-        const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                             .json_read = args->json, .node = args->value, .length_pointer = &size);
         return (text != NULL) && (size == one->text_size) &&
                (memor.cmp(&(MemoriaCfg){.src = text,
@@ -207,7 +207,7 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
         for (unsigned int at = one->first; at != CLI_SCHEMA_NONE; at = args->read->node[at].next)
         {
             // Each list's count is the items it links, and the counts are equal. Thus the lists end together
-            if ((theirs == CLI_JSON_NONE) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+            if ((theirs == JSON_NONE) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
                 !EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .work = args->work,
                             .read = args->read, .node = at, .json = args->json, .value = theirs))
             {
@@ -222,10 +222,10 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
     {
         return 0;
     }
-    for (unsigned int at = args->json->node[args->value].first; at != CLI_JSON_NONE; at = args->json->node[at].next)
+    for (unsigned int at = args->json->node[args->value].first; at != JSON_NONE; at = args->json->node[at].next)
     {
         const char *const name = args->json->text + args->json->node[at].key;
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
         const unsigned int member = EMBED_CALL(values_member, SchemaValuesCtx, .work = args->work, .read = args->read,
                                                .object = args->node, .key = name, .size = size);
         if ((member == CLI_SCHEMA_NONE) ||
@@ -329,7 +329,8 @@ EMBED_INLINE void values_cut(const SchemaValuesCtx *args)
     while ((at < size) && (characters < 40u))
     {
         unsigned long long length = 0ULL;
-        (void)EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = size, .at = at, .length = &length);
+        (void)EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text, .size = size, .at = at,
+                         .length = &length);
         at += length;
         characters += 1u;
     }
@@ -340,9 +341,9 @@ EMBED_INLINE void values_cut(const SchemaValuesCtx *args)
 void cli_schema_show(const CliSchemaJsonValueCtx *args)
 {
     PlatformText written;
-    platform_text_begun(&written, CLI_SCHEMA_DISPLAYED_CAPACITY, platform_place_g_cli_schema_owner,
+    platform_text_begun(&written, CLI_SCHEMA_DISPLAYED_CAPACITY, platform_place_g_schema_owner,
                         PLATFORM_TIER_TEMPORARY);
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = args->json, .node = args->value,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = args->json, .node = args->value,
                .out = &written.line, .indent = 0u, .sorted = 1);
     EMBED_CALL(values_cut, SchemaValuesCtx, .work = args->work, .text = written.cell,
                .size = mmgr_line_ok(&written.line) ? platform_text_size(&written) : 0u, .out = args->out);
@@ -366,10 +367,10 @@ EMBED_INLINE unsigned int values_key_next(const SchemaValuesCtx *args)
         {
             continue;
         }
-        const int after = (args->text == NULL) || (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = key,
+        const int after = (args->text == NULL) || (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = key,
                                                               .other_pointer = args->text) > 0);
         const int before = (next == CLI_SCHEMA_NONE) ||
-                           (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = key,
+                           (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = key,
                                        .other_pointer = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
                                                                    .work = args->work, .read = read,
                                                                    .at = read->member[next].key_at)) < 0);
@@ -388,11 +389,11 @@ static void values_write(const SchemaValuesCtx *args)
     switch (type)
     {
     case CLI_SCHEMA_NUMBER: {
-        EMBED_CALL(cli_json_tree_out_value.json_double, CliJsonTreeOutValueCfg, .out = out, .value_f64 = one->number);
+        EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = out, .value_f64 = one->number);
         break;
     }
     case CLI_SCHEMA_TEXT: {
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                    .text = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
                                       .read = read, .at = one->text_at),
                    .length = one->text_size);
@@ -433,7 +434,7 @@ static void values_write(const SchemaValuesCtx *args)
                                   .read = read, .at = member->key_at);
             previous_size = member->key_size;
             mmgr_line_put(out, first ? "" : ",");
-            EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = previous,
+            EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = previous,
                        .length = previous_size);
             mmgr_line_ch(out, ':');
             EMBED_CALL(values_write, SchemaValuesCtx, .work = args->work, .read = read, .node_u32 = member->value,
@@ -448,7 +449,7 @@ static void values_write(const SchemaValuesCtx *args)
 void cli_schema_displayed_value(const CliSchemaReadNodeCtx *args)
 {
     PlatformText written;
-    platform_text_begun(&written, CLI_SCHEMA_DISPLAYED_CAPACITY, platform_place_g_cli_schema_owner,
+    platform_text_begun(&written, CLI_SCHEMA_DISPLAYED_CAPACITY, platform_place_g_schema_owner,
                         PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(values_write, SchemaValuesCtx, .work = args->work, .read = args->read, .node_u32 = args->node,
                .out = &written.line);
@@ -461,7 +462,7 @@ void cli_schema_number_show(const CliSchemaOutCtx *args)
 {
     char raw[64];
     VerbaLinea line = {raw, sizeof(raw), 0ULL};
-    EMBED_CALL(cli_json_tree_out_value.json_double, CliJsonTreeOutValueCfg, .out = &line, .value_f64 = args->value_f64);
+    EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = &line, .value_f64 = args->value_f64);
     unsigned long long size = line.at;
     while ((size >= 2u) && (memor.cmp(&(MemoriaCfg){.src = raw + size - 2u, .other = ".0", .bytes = 2u}) == 0))
     {
@@ -494,8 +495,8 @@ int cli_schema_matches(const CliSchemaTextCtx *args)
     // the string's characters, each at least one of its bytes, and the pattern with a terminator after it
     const unsigned long long capacity = (args->size < CLI_SCHEMA_MATCHED) ? args->size : CLI_SCHEMA_MATCHED;
     unsigned int *const characters =
-        g_platform_guard->temporary_buf_alloc((capacity + 1ULL) * sizeof(*characters), g_cli_schema_owner);
-    char *const source = g_platform_guard->temporary_buf_alloc(args->pattern_size + 1ULL, g_cli_schema_owner);
+        g_platform_guard->temporary_buf_alloc((capacity + 1ULL) * sizeof(*characters), g_schema_owner);
+    char *const source = g_platform_guard->temporary_buf_alloc(args->pattern_size + 1ULL, g_schema_owner);
     int found = -1;
     if ((characters != NULL) && (source != NULL))
     {
@@ -523,7 +524,7 @@ int cli_schema_matches(const CliSchemaTextCtx *args)
             }
         }
     }
-    g_platform_guard->buf_release(source, g_cli_schema_owner);
-    g_platform_guard->buf_release(characters, g_cli_schema_owner);
+    g_platform_guard->buf_release(source, g_schema_owner);
+    g_platform_guard->buf_release(characters, g_schema_owner);
     return found;
 }

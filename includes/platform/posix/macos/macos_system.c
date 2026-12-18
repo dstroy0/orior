@@ -15,7 +15,7 @@
 #include <sys/time.h>
 
 // the machine's start as sysctl saves it
-unsigned long long cli_booted_seconds(void)
+unsigned long long booted_seconds(void)
 {
     struct timeval booted;
     embed_word size = sizeof(booted);
@@ -24,14 +24,14 @@ unsigned long long cli_booted_seconds(void)
 }
 
 // macOS names no log in of the reader; the machine's start alone marks a session there
-void cli_logon_by_name(const CliCapacityLogonCtx *args)
+void command_line_logon_by_name(const CapacityLogonCtx *args)
 {
     VerbaLinea named = {args->logon, args->capacity_bytes, 0ULL};
     (void)mmgr_line_finish(&named);
 }
 
 // the folders the system saves its fonts in, for every reader and for the reader alone
-static const CliSystemFolder s_font_folders[3] = {
+static const SystemFolder s_font_folders[3] = {
     {NULL, "/System/Library/Fonts"}, {NULL, "/Library/Fonts"}, {"HOME", "/Library/Fonts"}};
 
 // macOS's facts, its .NET name by the processor that the build targets
@@ -40,6 +40,6 @@ static const CliSystemFolder s_font_folders[3] = {
 #else
 #define SYSTEM_DOTNET_RUNTIME "osx-x64"
 #endif
-const CliSystemFacts g_cli_system_facts =
-    CLI_POSIX_SYSTEM_FACTS("macos", "open", 1, s_font_folders, "darwin", SYSTEM_DOTNET_RUNTIME, 0);
+const SystemFacts g_system_facts =
+    POSIX_SYSTEM_FACTS("macos", "open", 1, s_font_folders, "darwin", SYSTEM_DOTNET_RUNTIME, 0);
 #endif

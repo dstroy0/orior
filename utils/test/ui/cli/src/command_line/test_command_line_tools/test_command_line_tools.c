@@ -48,50 +48,50 @@ static void line_kept(VerbaLinea *into, const char *text, unsigned long long siz
     (void)mmgr_line_finish(into);
 }
 
-static void out_given(const CliCommandLineCtx *args)
+static void out_given(const CommandLineCommandLineCtx *args)
 {
     line_kept(&s_out, args->text, CLI_UNITY_LENGTH(args->text));
 }
 
-static void err_given(const CliCommandLineCtx *args)
+static void err_given(const CommandLineCommandLineCtx *args)
 {
     line_kept(&s_err, args->text, CLI_UNITY_LENGTH(args->text));
 }
 
-static void out_line_given(const CliCommandLineTextSizeCtx *args)
+static void out_line_given(const CommandLineTextSizeCtx *args)
 {
     line_kept(&s_out, args->text, args->size);
 }
 
-static void err_line_given(const CliCommandLineTextSizeCtx *args)
+static void err_line_given(const CommandLineTextSizeCtx *args)
 {
     line_kept(&s_err, args->text, args->size);
 }
 
 // one plugin of the walk passed to `each`, its plugin.json read into a tree where it reads
-static void plugin_given(const CliPluginsEachCfg *args, const TestPlugin *plugin)
+static void plugin_given(const PluginsEachCfg *args, const TestPlugin *plugin)
 {
-    CliJson json;
+    Json json;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = plugin->text, .size = CLI_UNITY_LENGTH(plugin->text), .nodes_more = 0u, .text_more = 0ULL,
-                   .err_msg = &err_msg, .owner = g_cli_command_line_owner);
-    const CliPlugin made = {.id = plugin->id,
+                   .err_msg = &err_msg, .owner = g_command_line_owner);
+    const Plugin made = {.id = plugin->id,
                             .source = plugin->source,
                             .folder = "/p",
                             .text = plugin->text,
                             .size = CLI_UNITY_LENGTH(plugin->text),
-                            .json = (root != CLI_JSON_NONE) ? &json : NULL,
+                            .json = (root != JSON_NONE) ? &json : NULL,
                             .root = root};
-    args->each(&(CliEachPluginCfg){.context = args->context, .plugin = &made});
-    g_platform_guard->buf_release(json.node, g_cli_command_line_owner);
+    args->each(&(EachPluginCfg){.context = args->context, .plugin = &made});
+    g_platform_guard->buf_release(json.node, g_command_line_owner);
 }
 
-static void each_given(const CliPluginsEachCfg *args)
+static void each_given(const PluginsEachCfg *args)
 {
     for (unsigned int at = 0u; at < s_plugin_count; at += 1u)
     {
@@ -103,22 +103,22 @@ static void each_given(const CliPluginsEachCfg *args)
     }
 }
 
-static int home_plugins_given(const CliFolderCtx *args)
+static int home_plugins_given(const FolderCtx *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->folder_out, .src = "/home/u/.orior/plugins", .bytes = 23u});
     return s_home_found;
 }
 
 // the tree at `node` written as JSON into s_made
-static void made_written(const CliJson *json, unsigned int node)
+static void made_written(const Json *json, unsigned int node)
 {
     VerbaLinea made = {s_made, sizeof(s_made), 0ULL};
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = node, .out = &made,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = node, .out = &made,
                .indent = 0u, .sorted = 1);
     (void)mmgr_line_finish(&made);
 }
 
-static int create_given(const CliPluginsErrMsgCfg *args)
+static int create_given(const PluginsErrMsgCfg *args)
 {
     made_written(args->json, args->spec);
     if (!s_created)
@@ -134,7 +134,7 @@ static int create_given(const CliPluginsErrMsgCfg *args)
     return args->replace + 1;
 }
 
-static int add_given(const CliToolchainsErrMsgCfg *args)
+static int add_given(const ToolchainsErrMsgCfg *args)
 {
     made_written(args->supplied, args->tool);
     if (!s_added)
@@ -147,13 +147,13 @@ static int add_given(const CliToolchainsErrMsgCfg *args)
 }
 
 // a tree begun as the tree begins it, with the pool filled after where the case asks
-static void begin_given(const CliJsonTreeNodeNodeCfg *args)
+static void begin_given(const JsonTreeNodeNodeCfg *args)
 {
-    cli_json_begin(args);
+    json_tree_json_begin(args);
     if (s_fill_at_begin)
     {
         s_fill_at_begin = 0;
-        cli_unity_pool_filled(g_cli_command_line_owner);
+        cli_unity_pool_filled(g_command_line_owner);
     }
 }
 
@@ -169,9 +169,9 @@ static size_t line_put_given(VerbaLinea *line, const char *text)
 }
 
 // a message put after its line as the tree puts it, with a line of 64 KiB filled where the case asks
-static void message_put_given(const CliMessageCfg *args)
+static void message_put_given(const MessageCfg *args)
 {
-    cli_message_put(args);
+    command_line_message_put(args);
     if (s_lines_fill && (args->out->capacity == (1u << 16u)))
     {
         args->out->at = args->out->capacity;
@@ -179,9 +179,9 @@ static void message_put_given(const CliMessageCfg *args)
 }
 
 // a text read as JSON as the tree reads it, with 600 bytes more of why where the case asks
-static unsigned int json_alloc_given(const CliJsonTreeTextSizeErrMsgCfg *args)
+static unsigned int json_alloc_given(const JsonTreeTextSizeErrMsgCfg *args)
 {
-    const unsigned int root = cli_json_alloc(args);
+    const unsigned int root = json_tree_json_alloc(args);
     for (unsigned int at = 0u; s_why_long && (at < 600u); at += 1u)
     {
         mmgr_line_ch(args->err_msg, 'w');
@@ -189,50 +189,50 @@ static unsigned int json_alloc_given(const CliJsonTreeTextSizeErrMsgCfg *args)
     return root;
 }
 
-static const CliJsonTreeTextSizeErrMsgNs s_test_json_alloc = {.json_alloc = json_alloc_given};
-static const CliCommandLineNsTable s_test_command_line = {
-    .out = out_given, .err = err_given, .contains_word = cli_contains_word};
-static const CliCommandLineTextSizeNs s_test_text_size = {
-    .out_line = out_line_given, .err_line = err_line_given, .cut = cli_cut};
-static const CliPluginsEachNs s_test_each = {.each = each_given};
-static const CliFolderNs s_test_folder = {.temp_folder = cli_temp_folder,
-                                          .home_folder = cli_home_folder,
+static const JsonTreeTextSizeErrMsgNs s_test_json_alloc = {.json_alloc = json_alloc_given};
+static const CommandLineNsTable s_test_command_line = {
+    .out = out_given, .err = err_given, .contains_word = command_line_contains_word};
+static const CommandLineTextSizeNs s_test_text_size = {
+    .out_line = out_line_given, .err_line = err_line_given, .cut = command_line_cut};
+static const PluginsEachNs s_test_each = {.each = each_given};
+static const FolderNs s_test_folder = {.temp_folder = platform_temp_folder,
+                                          .home_folder = machine_home_folder,
                                           .home_plugins = home_plugins_given,
-                                          .home_languages = cli_home_languages};
-static const CliPluginsErrMsgNs s_test_create = {.create_in = cli_plugins_create_in, .create = create_given};
-static const CliToolchainsErrMsgNs s_test_add = {.add = add_given};
-static const CliJsonTreeNodeNodeNs s_test_begin = {.json_begin = begin_given};
+                                          .home_languages = machine_home_languages};
+static const PluginsErrMsgNs s_test_create = {.create_in = plugins_create_in, .create = create_given};
+static const ToolchainsErrMsgNs s_test_add = {.add = add_given};
+static const JsonTreeNodeNodeNs s_test_begin = {.json_begin = begin_given};
 
 // the source compiled here, with the test's output, plugins, folder, plugin creation, toolchain addition and trees
-#define cli_command_line_internal s_test_command_line
-#define cli_command_line_text_size_internal s_test_text_size
-#define cli_plugins_each_table s_test_each
-#define cli_folder_internal s_test_folder
-#define cli_plugins_err_msg s_test_create
-#define cli_toolchains_err_msg s_test_add
-#define cli_json_tree_node_node s_test_begin
-#define cli_json_tree_text_size_err_msg s_test_json_alloc
+#define command_line_internal s_test_command_line
+#define command_line_text_size_internal s_test_text_size
+#define plugins_each_table s_test_each
+#define folder_internal s_test_folder
+#define plugins_err_msg s_test_create
+#define toolchains_err_msg s_test_add
+#define json_tree_node_node s_test_begin
+#define json_tree_text_size_err_msg s_test_json_alloc
 #define mmgr_line_put line_put_given
-#define cli_message_put message_put_given
+#define command_line_message_put message_put_given
 #include "ui/cli/src/command_line/command_line_tools.c"
-#undef cli_json_tree_text_size_err_msg
+#undef json_tree_text_size_err_msg
 #undef mmgr_line_put
-#undef cli_message_put
-#undef cli_command_line_internal
-#undef cli_command_line_text_size_internal
-#undef cli_plugins_each_table
-#undef cli_folder_internal
-#undef cli_plugins_err_msg
-#undef cli_toolchains_err_msg
-#undef cli_json_tree_node_node
+#undef command_line_message_put
+#undef command_line_internal
+#undef command_line_text_size_internal
+#undef plugins_each_table
+#undef folder_internal
+#undef plugins_err_msg
+#undef toolchains_err_msg
+#undef json_tree_node_node
 
 // the toolchain that `words` describe added: whether it is, with what the call printed and why it failed
 static int toolchain_added(const char *const *words, unsigned int count, char *out_text, char *why)
 {
     VerbaLinea out = {out_text, 1024u, 0ULL};
     VerbaLinea err_msg = {why, 1024u, 0ULL};
-    const int added = cli_toolchain_add(
-        &(CliCommandLineOutErrMsgCtx){.out = &out, .err_msg = &err_msg, .words = words, .count = count});
+    const int added = command_line_toolchain_add(
+        &(CommandLineOutErrMsgCtx){.out = &out, .err_msg = &err_msg, .words = words, .count = count});
     (void)mmgr_line_finish(&out);
     (void)mmgr_line_finish(&err_msg);
     return added;
@@ -271,19 +271,19 @@ void test_the_plugins_list_each_with_its_columns_padded_and_the_readers_folder(v
         {"broken", "user", "{\"name\": "}};
     s_plugins = s_list;
     s_plugin_count = 4u;
-    TEST_ASSERT_EQUAL_INT(0, cli_plugins_list());
+    TEST_ASSERT_EQUAL_INT(0, plugins_list());
     CLI_TEST_ASSERT_CONTAINS("python  bundled, replaced  Python ", s_out_text);
     CLI_TEST_ASSERT_CONTAINS(" .py .pyi\n", s_out_text);
     CLI_TEST_ASSERT_CONTAINS("python  user     My Python ", s_out_text);
     CLI_TEST_ASSERT_CONTAINS("go      bundled  go ", s_out_text);
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-tools.does-not-read"), s_out_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-tools.does-not-read"), s_out_text);
     CLI_TEST_ASSERT_CONTAINS("/home/u/.orior/plugins", s_out_text);
 }
 
 void test_the_plugins_list_without_a_readers_folder_names_none(void)
 {
     s_home_found = 0;
-    TEST_ASSERT_EQUAL_INT(0, cli_plugins_list());
+    TEST_ASSERT_EQUAL_INT(0, plugins_list());
     TEST_ASSERT_EQUAL_STRING("", s_out_text);
 }
 
@@ -302,34 +302,34 @@ void test_the_plugins_list_holds_its_max_and_cuts_a_long_list_of_extensions(void
     s_plugins = s_list;
     s_plugin_count = 1u;
     s_copies = CLI_PLUGINS_LISTING;
-    TEST_ASSERT_EQUAL_INT(0, cli_plugins_list());
+    TEST_ASSERT_EQUAL_INT(0, plugins_list());
     CLI_TEST_ASSERT_CONTAINS("many  bundled  many  \n", s_out_text);
 }
 
 void test_a_plugin_whose_id_runs_past_its_row_or_whose_lines_fill_is_cut(void)
 {
-    static char s_id[CLI_NAME_MAX_LEN + 32u];
+    static char s_id[NAME_MAX_LEN + 32u];
     memor.set(&(MemoriaCfg){.dst = s_id, .val = 'i', .bytes = sizeof(s_id) - 1u});
     s_id[sizeof(s_id) - 1u] = '\0';
     const TestPlugin s_list[2] = {{s_id, "user", "{\"name\": \"long\"}"}, {"bad", "user", "{"}};
     s_plugins = s_list;
     s_plugin_count = 2u;
     s_why_long = 1;
-    TEST_ASSERT_EQUAL_INT(0, cli_plugins_list());
+    TEST_ASSERT_EQUAL_INT(0, plugins_list());
     CLI_TEST_ASSERT_CONTAINS("long", s_out_text);
     CLI_TEST_ASSERT_NOT_CONTAINS("wwww", s_out_text);
     s_out.at = 0ULL;
     s_lines_fill = 1;
-    TEST_ASSERT_EQUAL_INT(0, cli_plugins_list());
+    TEST_ASSERT_EQUAL_INT(0, plugins_list());
     TEST_ASSERT_EQUAL_STRING("\n\n\n", s_out_text);
 }
 
 void test_the_plugins_list_whose_cell_the_pool_refuses_says_so(void)
 {
-    cli_unity_pool_filled(g_cli_command_line_owner);
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_plugins_list());
+    cli_unity_pool_filled(g_command_line_owner);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, plugins_list());
     cli_unity_pool_emptied();
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-tools.not-enough-memory-list"), s_err_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-tools.not-enough-memory-list"), s_err_text);
 }
 
 void test_a_new_plugin_takes_its_name_and_each_flag(void)
@@ -358,7 +358,7 @@ void test_a_new_plugin_takes_its_name_and_each_flag(void)
                                    "--replace",
                                    "x",
                                    "y"};
-    TEST_ASSERT_EQUAL_INT(0, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = words, .count = 24u}));
+    TEST_ASSERT_EQUAL_INT(0, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = words, .count = 24u}));
     TEST_ASSERT_EQUAL_STRING("/home/u/.orior/plugins/mine\n", s_out_text);
     CLI_TEST_ASSERT_CONTAINS("\"blockComment\":[\"/*\",\"*/\"]", s_made);
     CLI_TEST_ASSERT_CONTAINS("\"extensions\":[\"a\",\"b\",\"c\"]", s_made);
@@ -372,17 +372,17 @@ void test_a_new_plugin_takes_its_name_and_each_flag(void)
 void test_a_new_plugin_whose_block_comment_has_no_closing_is_refused(void)
 {
     const char *const words[3] = {"Lang", "--block-comment", "/*"};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = words, .count = 3u}));
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-tools.block-comment-needs-two"), s_err_text);
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = words, .count = 3u}));
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-tools.block-comment-needs-two"), s_err_text);
 }
 
 void test_a_new_plugin_refuses_a_flag_it_does_not_take_or_one_with_no_value(void)
 {
     const char *const unknown[3] = {"Lang", "--colour", "red"};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = unknown, .count = 3u}));
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = unknown, .count = 3u}));
     CLI_TEST_ASSERT_CONTAINS("--colour", s_err_text);
     const char *const last[2] = {"Lang", "--ext"};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = last, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = last, .count = 2u}));
     CLI_TEST_ASSERT_CONTAINS("--ext needs a value\n", s_err_text);
 }
 
@@ -390,10 +390,10 @@ void test_a_new_plugin_that_cannot_be_made_says_why(void)
 {
     const char *const words[1] = {"Lang"};
     s_created = 0;
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("the plugin exists\n", s_err_text);
     s_why_long = 1;
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("the plugin exists\n\n", s_err_text);
 }
 
@@ -405,9 +405,9 @@ void test_a_flag_named_past_a_line_is_refused_with_an_empty_line(void)
     s_flag[1] = '-';
     s_flag[sizeof(s_flag) - 1u] = '\0';
     const char *const valued[3] = {"Lang", s_flag, "x"};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = valued, .count = 3u}));
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = valued, .count = 3u}));
     const char *const last[2] = {"Lang", s_flag};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = last, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = last, .count = 2u}));
     TEST_ASSERT_EQUAL_STRING("\n\n", s_err_text);
 }
 
@@ -415,11 +415,11 @@ void test_a_new_plugin_whose_cells_the_pool_refuses_says_so(void)
 {
     const char *const words[1] = {"Lang"};
     s_fill_at_begin = 1;
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     cli_unity_pool_emptied();
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-tools.not-enough-memory-words-2"), s_err_text);
-    cli_unity_pool_filled(g_cli_command_line_owner);
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_new_plugin(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-tools.not-enough-memory-words-2"), s_err_text);
+    cli_unity_pool_filled(g_command_line_owner);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, command_line_new_plugin(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
 }
 
 void test_a_toolchain_added_takes_its_name_and_each_flag(void)
@@ -448,9 +448,9 @@ void test_a_toolchain_needs_its_name_first(void)
     char why[1024];
     const char *const flag[2] = {"--group", "x"};
     TEST_ASSERT_FALSE(toolchain_added(flag, 0u, out, why));
-    TEST_ASSERT_EQUAL_STRING(cli_message("command-line-tools.add-needs-toolchain-name"), why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("command-line-tools.add-needs-toolchain-name"), why);
     TEST_ASSERT_FALSE(toolchain_added(flag, 2u, out, why));
-    TEST_ASSERT_EQUAL_STRING(cli_message("command-line-tools.add-needs-toolchain-name"), why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("command-line-tools.add-needs-toolchain-name"), why);
 }
 
 void test_a_toolchain_flag_with_no_value_or_that_add_does_not_know_is_refused(void)
@@ -483,9 +483,9 @@ void test_a_toolchain_whose_cells_the_pool_refuses_says_so(void)
     s_fill_at_begin = 1;
     TEST_ASSERT_FALSE(toolchain_added(words, 1u, out, why));
     cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_STRING(cli_message("command-line-tools.not-enough-memory-words"), why);
-    cli_unity_pool_filled(g_cli_command_line_owner);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("command-line-tools.not-enough-memory-words"), why);
+    cli_unity_pool_filled(g_command_line_owner);
     TEST_ASSERT_FALSE(toolchain_added(words, 1u, out, why));
     cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_STRING(cli_message("command-line-tools.cells-cannot-meet-addition"), why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("command-line-tools.cells-cannot-meet-addition"), why);
 }

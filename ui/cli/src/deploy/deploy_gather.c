@@ -26,14 +26,14 @@ EMBED_INLINE unsigned long long gather_character(const DeployGatherCtx *args)
     const char *text = args->text;
     unsigned long long at = args->at;
     unsigned int character = 0u;
-    return EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+    return EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                       .text_bytes = (const unsigned char *)text, .length = args->size, .at = at,
                       .character = &character);
 }
 
 int cli_deploy_fits(const CliDeploySizePatternCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->pattern, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->pattern, .cap = POOL_BYTES});
     unsigned long long p = 0ULL;
     unsigned long long n = 0ULL;
     unsigned long long star = 0ULL;
@@ -76,7 +76,7 @@ int cli_deploy_fits(const CliDeploySizePatternCtx *args)
             return 0;
         }
     }
-    p = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = args->pattern, .at = p,
+    p = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->pattern, .at = p,
                    .size = length, .set = "*");
     return p == length;
 }
@@ -85,19 +85,19 @@ int cli_deploy_fits(const CliDeploySizePatternCtx *args)
 // the folder's name. Where the folder has a `/` in it, a run of the path's parts must match it
 EMBED_INLINE int gather_folder_out(const DeployGatherCtx *args)
 {
-    char named[CLI_PATH_MAX_LEN];
+    char named[PATH_MAX_LEN];
     if (args->folder_size >= sizeof(named))
     {
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = named, .src = args->folder, .bytes = (embed_word)args->folder_size});
     named[args->folder_size] = '\0';
-    unsigned long long starts[CLI_PATH_MAX_LEN / 2u];
+    unsigned long long starts[PATH_MAX_LEN / 2u];
     unsigned int parts = 0u;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
     {
         unsigned long long at = 0ULL;
-        while ((at <= length) && (parts < CLI_PATH_MAX_LEN / 2u))
+        while ((at <= length) && (parts < PATH_MAX_LEN / 2u))
         {
             if ((at == 0u) || (args->path[at - 1u] == '/'))
             {
@@ -146,11 +146,11 @@ EMBED_INLINE int gather_folder_out(const DeployGatherCtx *args)
 
 const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
     for (unsigned int index = 0u; index < args->count; index += 1u)
     {
         const char *const pattern = args->patterns[index];
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = POOL_BYTES});
         if ((size > 0u) && (pattern[size - 1u] == '/'))
         {
             if (EMBED_CALL(gather_folder_out, DeployGatherCtx, .work = args->work, .run = args->run, .folder = pattern,
@@ -164,8 +164,8 @@ const char *cli_deploy_left_out_by(const CliDeployPatternsCtx *args)
         {
             const char *trimmed = pattern;
             trimmed +=
-                EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = trimmed, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = trimmed, .cap = CLI_POOL_BYTES}), .set = "/");
+                EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = trimmed, .at = 0ULL,
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = trimmed, .cap = POOL_BYTES}), .set = "/");
             if (EMBED_CALL(cli_deploy_size_pattern_internal.fits, CliDeploySizePatternCtx, .work = args->work,
                            .run = args->run, .pattern = trimmed, .name = args->path, .size = length))
             {
@@ -229,11 +229,11 @@ void cli_deploy_modes_read(const CliDeployPoolCtx *args)
     args->run->gather_modes = NULL;
     args->run->gather_mode_count = 0u;
     const char *const words[4] = {"git", "ls-files", "-s", NULL};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea none = {why, sizeof(why), 0ULL};
-    CliRunResult *const run_result = cli_run_result_alloc();
+    RunResult *const run_result = run_result_alloc();
     unsigned int lines = 0u;
-    if (EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = args->run->root, .settings = NULL,
+    if (EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->run->root, .settings = NULL,
                    .count = 0u, .run_result = run_result, .err_msg = &none) &&
         (run_result->out_size > 0u))
     {
@@ -280,7 +280,7 @@ void cli_deploy_modes_read(const CliDeployPoolCtx *args)
             }
         }
     }
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     EMBED_CALL(cli_sort, CliSortCfg, .base = args->run->gather_modes, .count = args->run->gather_mode_count,
                .size = sizeof(args->run->gather_modes[0]), .order = gather_order);
 }
@@ -303,5 +303,5 @@ unsigned int cli_deploy_mode(const CliDeployInTreeCtx *args)
         low = (order < 0) ? (middle + 1u) : low;
         high = (order < 0) ? high : middle;
     }
-    return EMBED_CALL(cli_path_file_internal.file_runs, CliPathFileCtx, .path = args->full) ? 0755u : 0644u;
+    return EMBED_CALL(path_file_internal.file_runs, PathFileCtx, .path = args->full) ? 0755u : 0644u;
 }

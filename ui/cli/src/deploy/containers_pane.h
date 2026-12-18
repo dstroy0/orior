@@ -13,7 +13,7 @@
 // (containers_pane.c)
 #ifndef CONTAINERS_PANE_H
 #define CONTAINERS_PANE_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 // the kinds of the list: Docker's containers and the cluster's pods
@@ -59,7 +59,7 @@ typedef struct
 {
     const char *word[CLI_CONTAINERS_WORDS + 1u];
     unsigned int count;
-    char text[CLI_PATH_MAX_LEN * 2u];
+    char text[PATH_MAX_LEN * 2u];
 } CliContainersLine;
 
 typedef struct CliContainersPaneCfg CliContainersPaneCfg;

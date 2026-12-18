@@ -132,7 +132,7 @@ static unsigned int posed(const char *text)
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     const unsigned int answer =
         EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length_of(text),
-                   .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line);
+                   .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line);
     if (answer == REDDO2D_READ)
     {
         const unsigned int skin =
@@ -263,7 +263,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     setup_checked();
     animation_checked();
     ik_checked();

@@ -80,7 +80,7 @@ void test_a_share_whose_cell_the_pool_refuses_fails(void)
 {
     unsigned long long same = 9ULL;
     unsigned long long longest = 9ULL;
-    cli_unity_pool_filled(g_cli_review_owner);
+    cli_unity_pool_filled(g_review_owner);
     const int shared = EMBED_CALL(cli_review_one_internal.share, CliReviewOneCtx, .review = &s_review, .one = "a\nb",
                                   .other = "a", .same = &same, .longest = &longest);
     cli_unity_pool_emptied();

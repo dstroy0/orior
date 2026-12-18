@@ -31,13 +31,13 @@ EMBED_INLINE unsigned long long cli_bytes_get(const SymbolsScoreCtx *args)
     return 4ULL;
 }
 
-int cli_symbols_score(const CliSymbolsQueryCfg *args)
+int symbols_score(const SymbolsQueryCfg *args)
 {
     long long *points = args->points;
     unsigned int query_characters[CLI_SCORED_CHARACTERS];
     unsigned int characters[CLI_SCORED_CHARACTERS];
     unsigned int lower[CLI_SCORED_CHARACTERS];
-    const unsigned long long query_length = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES});
+    const unsigned long long query_length = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = POOL_BYTES});
     if (query_length == 0ULL)
     {
         *points = 0LL;

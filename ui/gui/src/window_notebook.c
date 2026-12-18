@@ -21,7 +21,7 @@ typedef struct
 } WindowNotebookOpen;
 
 // the text of the view, opened as the model under the view's key
-static void window_notebook_text_opened(const CliEachTextLengthCfg *args)
+static void window_notebook_text_opened(const EachTextLengthCfg *args)
 {
     WindowNotebookOpen *const open = args->context;
     open->opened = EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = open->key,
@@ -30,26 +30,26 @@ static void window_notebook_text_opened(const CliEachTextLengthCfg *args)
 
 // The model's text written over the whole text of the view under the key `context`, as one step that undo takes back.
 // The replacement runs from the first line to the last line's end
-static void window_notebook_text_put(const CliEachTextLengthCfg *args)
+static void window_notebook_text_put(const EachTextLengthCfg *args)
 {
     const char *const key = args->context;
-    CliDocumentMarks marks;
-    if (!cli_document_marks(key, &marks))
+    DocumentMarks marks;
+    if (!document_marks(key, &marks))
     {
         return;
     }
     const unsigned long long last = (marks.lines > 0ULL) ? marks.lines - 1ULL : 0ULL;
     unsigned long long units = 0ULL;
-    (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = key, .line = last, .count = &units,
+    (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key, .line = last, .count = &units,
                      .dst = NULL, .capacity = 0ULL, .from = 0ULL);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key,
-                     .input = &(CliViewInput){.type = CLI_VIEW_REPLACE,
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
+                     .input = &(ViewInput){.type = VIEW_REPLACE,
                                               .text = args->text,
                                               .length = args->length,
-                                              .from = (CliPosition){0ULL, 0ULL},
-                                              .to = (CliPosition){last, units}},
+                                              .from = (Position){0ULL, 0ULL},
+                                              .to = (Position){last, units}},
                      .err_msg = &err_msg);
 }
 
@@ -61,13 +61,13 @@ int window_notebook_put(const GuiWindowCtx *args)
     {
         return 1;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     // the view's key outlives the call, as the callback reads it as its context
     if (!EMBED_CALL(cli_notebook_cells_save.save, CliNotebookCellsSaveCfg, .key = args->key, .err_msg = &err_msg,
                     .each = window_notebook_text_put, .context = (void *)(embed_word)args->key))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->key, .failed = 1});
+        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->key, .failed = 1});
         return 0;
     }
     return 1;
@@ -76,7 +76,7 @@ int window_notebook_put(const GuiWindowCtx *args)
 // whether the tab under `key` has changes not saved: in its text, or in the notebook open under its key
 int window_tab_changed(const GuiWindowCtx *args)
 {
-    return EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = args->key) ||
+    return EMBED_CALL(view_table.modified, ViewCfg, .key = args->key) ||
            EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = args->key);
 }
 
@@ -88,10 +88,10 @@ void window_notebook_closed(const GuiWindowCtx *args)
     {
         return;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = args->key, .cap = CLI_NAME_MAX_LEN}) &&
+    if (cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = args->key, .cap = NAME_MAX_LEN}) &&
         (g_window_work.open == &gui_notebook_table))
     {
-        EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &g_window_work, .frame = &args->window->frame);
+        EMBED_CALL(window_work.close, WorkCfg, .work = &g_window_work, .frame = &args->window->frame);
     }
     EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = args->key);
 }
@@ -100,7 +100,7 @@ void window_notebook_closed(const GuiWindowCtx *args)
 // key has a model, where no other view is over the editor. It closes where the tab on display has no model
 void window_notebook_follow(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     if (EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL))
     {
         window->pending = 1;
@@ -110,17 +110,17 @@ void window_notebook_follow(const GuiWindowCtx *args)
         (key != NULL) && EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key);
     const int shown = g_window_work.open == &gui_notebook_table;
     const int same = shown && modeled &&
-                     cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = key, .cap = CLI_NAME_MAX_LEN});
+                     cellul.eq(&(CatenaFinitaCfg){.src = gui_notebook_shown(), .other = key, .cap = NAME_MAX_LEN});
     if (modeled && !same && ((g_window_work.open == NULL) || shown))
     {
         gui_notebook_show(key);
-        EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &g_window_work, .table = &gui_notebook_table,
+        EMBED_CALL(window_work.open, WorkCfg, .work = &g_window_work, .table = &gui_notebook_table,
                    .frame = &window->frame);
         window->pending = 1;
     }
     else if (!modeled && shown)
     {
-        EMBED_CALL(gui_work.close, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame);
+        EMBED_CALL(window_work.close, WorkCfg, .work = &g_window_work, .frame = &window->frame);
         window->pending = 1;
     }
 }
@@ -129,15 +129,15 @@ void window_notebook_follow(const GuiWindowCtx *args)
 // that reads as no notebook stays as text, with why in a notice: 0
 EMBED_INLINE int window_notebook_opened(const GuiWindowCtx *args)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     WindowNotebookOpen open = {args->key, args->value, &err_msg, 0};
-    const int read = EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key,
+    const int read = EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
                                 .each = window_notebook_text_opened, .context = &open);
     if (!read || !open.opened)
     {
-        cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-open-file"),
+        notice_post(&(NoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.cannot-open-file"),
             .failed = 1});
         return 0;
     }
@@ -150,26 +150,26 @@ EMBED_INLINE int window_notebook_opened(const GuiWindowCtx *args)
 // refused with a notice
 EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    char key[CLI_NAME_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    WindowWindow *const window = args->window;
+    char key[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {key, sizeof(key), 0ULL};
     const unsigned int named = EMBED_CALL(window_tab_at, GuiWindowCtx, .name = args->words[0]);
-    if (named >= cli_view_count())
+    if (named >= editor_view_count())
     {
-        mmgr_line_put(&line, CLI_VIEW_KEY_HEAD);
+        mmgr_line_put(&line, VIEW_KEY_HEAD);
     }
     mmgr_line_put(&line, args->words[0]);
     (void)mmgr_line_finish(&line);
     // a file that no tab has opens in a tab of its own first
-    if ((named >= cli_view_count()) && (EMBED_CALL(window_tab_at, GuiWindowCtx, .name = key) >= cli_view_count()))
+    if ((named >= editor_view_count()) && (EMBED_CALL(window_tab_at, GuiWindowCtx, .name = key) >= editor_view_count()))
     {
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = args->words[0], .place = NULL);
     }
     const unsigned int at = EMBED_CALL(window_tab_at, GuiWindowCtx, .name = key);
-    if ((at >= cli_view_count()) || !cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path}))
+    if ((at >= editor_view_count()) || !view_path_at(&(ViewAtCfg){.at = at, .path_out = path}))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = cli_message("window-notice.cannot-open-file"), .failed = 1});
+        notice_post(&(NoticesCfg){.text = command_line_message("window-notice.cannot-open-file"), .failed = 1});
         return 2;
     }
     const int modeled = EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key);
@@ -202,7 +202,7 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
     done = done && EMBED_CALL(window_skeleton_set, GuiWindowCtx, .window = window, .key = key,
                               .on = skeleton &&
                                     !EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key));
-    if ((int)at != cli_view_displayed())
+    if ((int)at != editor_view_displayed())
     {
         EMBED_CALL(window_tab_show, GuiWindowCtx, .window = window, .at = at);
     }
@@ -224,7 +224,7 @@ int window_notebook_is(const GuiWindowCtx *args)
 // 2 where it refused with a notice
 int window_notebook_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const char *const name = args->name;
     window->pending = 1;
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-open-as"))
@@ -234,7 +234,7 @@ int window_notebook_run(const GuiWindowCtx *args)
                    : EMBED_CALL(window_notebook_open_as, GuiWindowCtx, .window = window, .name = name,
                                 .words = args->words, .count = args->count);
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "notebook-kernel"))
     {
@@ -243,7 +243,7 @@ int window_notebook_run(const GuiWindowCtx *args)
         {
             return 1;
         }
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : name, .failed = 1});
+        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : name, .failed = 1});
         return 2;
     }
     const char *const key = (args->count != 0u) ? args->words[0] : gui_notebook_shown();

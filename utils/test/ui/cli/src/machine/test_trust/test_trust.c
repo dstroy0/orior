@@ -11,13 +11,13 @@
 #include "ui/cli/src/machine/trust.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_home[CLI_PATH_MAX_LEN];
+static char s_home[PATH_MAX_LEN];
 
-static char s_trees[CLI_PATH_MAX_LEN];
+static char s_trees[PATH_MAX_LEN];
 
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 
-static char s_answers[CLI_PATH_MAX_LEN];
+static char s_answers[PATH_MAX_LEN];
 
 // the answer saved for the tree: 1 trusted, 0 not, -1 none
 static int tree_answer(void)
@@ -31,13 +31,13 @@ static int tree_answer(void)
 void setUp(void)
 {
     cli_unity_begun();
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("trust", s_home);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_home, .relative = "trees", .joined = s_trees);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_trees, .relative = "crate", .joined = s_tree);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "src", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "trees", .joined = s_trees);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_trees, .relative = "crate", .joined = s_tree);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "src", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_home, .relative = "trust.json", .joined = s_answers);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home, .relative = "trust.json", .joined = s_answers);
 }
 
 void tearDown(void)
@@ -65,7 +65,7 @@ void test_a_tree_with_no_answer_has_none(void)
 
 void test_an_answer_set_is_read_back_and_the_last_answer_is(void)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_trust_folder.answer_set, CliTrustFolderCfg, .folder = s_tree, .trusted_value = 1,
                                 .path = s_answers, .err_msg = &err_msg));

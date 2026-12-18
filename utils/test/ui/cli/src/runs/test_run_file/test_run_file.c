@@ -33,79 +33,79 @@ static const char *s_found_program;
 static const char *s_folder_program;
 static int s_folder_refused;
 
-static unsigned int manifest_given(const CliToolchainsJsonNodesMoreCfg *args)
+static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
     if (!s_stand || (s_manifest == NULL))
     {
-        return cli_toolchains_manifest(args);
+        return toolchains_manifest(args);
     }
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json_out,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json_out,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned long long size = CLI_UNITY_LENGTH(s_manifest);
     const unsigned int tokens_max =
-        EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = s_manifest, .size = size) + 1u;
+        EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = s_manifest, .size = size) + 1u;
     CfgJsonToken *const tokens = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_cli_toolchains_owner);
+        (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_toolchains_owner);
     TEST_ASSERT_NOT_NULL(tokens);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = args->json_out,
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json_out,
                                 .nodes_max = tokens_max + 1u, .text_max = size + 1ULL,
-                                .owner = g_cli_toolchains_owner));
+                                .owner = g_toolchains_owner));
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = args->json_out,
+        EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = args->json_out,
                    .text = s_manifest, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
-    g_platform_guard->buf_release(tokens, g_cli_toolchains_owner);
-    TEST_ASSERT_NOT_EQUAL_UINT(CLI_JSON_NONE, root);
-    return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json_out,
+    g_platform_guard->buf_release(tokens, g_toolchains_owner);
+    TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, root);
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
                       .object = root, .name = "tools");
 }
 
-static const CliToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
+static const ToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
 
-static void find_given(const CliToolchainsJsonCfg *args)
+static void find_given(const ToolchainsJsonCfg *args)
 {
     if (!s_stand)
     {
-        cli_toolchains_find(args);
+        toolchains_find(args);
         return;
     }
     memor.set(&(MemoriaCfg){.dst = args->found, .val = 0, .bytes = sizeof(*args->found)});
     const char *const id =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->tool, .name = "id"),
                    .length_pointer = NULL);
     if ((s_found_program != NULL) && (id != NULL) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = id, .other = s_found_id, .cap = CLI_POOL_BYTES}))
+        cellul.eq(&(CatenaFinitaCfg){.src = id, .other = s_found_id, .cap = POOL_BYTES}))
     {
         args->found->has_program = 1;
         (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = args->found->program, .src = s_found_program, .cap = CLI_PATH_MAX_LEN});
+            &(CatenaFinitaCfg){.dst = args->found->program, .src = s_found_program, .cap = PATH_MAX_LEN});
     }
 }
 
-static const CliToolchainsJsonNs s_test_find = {.find = find_given};
+static const ToolchainsJsonNs s_test_find = {.find = find_given};
 
-static int program_in_given(const CliToolchainsDirCfg *args)
+static int program_in_given(const ToolchainsDirCfg *args)
 {
     if (!s_stand)
     {
-        return cli_toolchains_program_in(args);
+        return toolchains_program_in(args);
     }
     if ((s_folder_program == NULL) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = args->names[0], .other = s_folder_program, .cap = CLI_POOL_BYTES}))
+        !cellul.eq(&(CatenaFinitaCfg){.src = args->names[0], .other = s_folder_program, .cap = POOL_BYTES}))
     {
         return 0;
     }
-    VerbaLinea path = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea path = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&path, "/bin/");
     mmgr_line_put(&path, s_folder_program);
     (void)mmgr_line_finish(&path);
     return 1;
 }
 
-static const CliToolchainsDirNs s_test_dir = {.program_in = program_in_given};
+static const ToolchainsDirNs s_test_dir = {.program_in = program_in_given};
 
 static int folder_given(const QueryFolderContextCtx *args)
 {
@@ -119,14 +119,14 @@ static int folder_given(const QueryFolderContextCtx *args)
 static const QueryFolderContextNs s_test_folder = {.folder_init = folder_given, .run_start = query_run_start};
 
 // the source compiled here, with the test's manifest, searches and folders
-#define cli_toolchains_json_nodes_more s_test_manifest
-#define cli_toolchains_json s_test_find
-#define cli_toolchains_dir s_test_dir
+#define toolchains_json_nodes_more s_test_manifest
+#define toolchains_json s_test_find
+#define toolchains_dir s_test_dir
 #define query_folder_context_internal s_test_folder
 #include "ui/cli/src/runs/run_file.c"
-#undef cli_toolchains_json_nodes_more
-#undef cli_toolchains_json
-#undef cli_toolchains_dir
+#undef toolchains_json_nodes_more
+#undef toolchains_json
+#undef toolchains_dir
 #undef query_folder_context_internal
 
 void setUp(void)
@@ -166,7 +166,7 @@ void test_a_language_with_no_run_line_is_refused(void)
 
 // ---- a manifest of the case's own: the ways to run a file, its names filled in, and the failures ----
 
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 static char s_why[2048];
 static char s_ran[8192];
 
@@ -218,10 +218,10 @@ void test_a_name_no_folder_holds_an_open_brace_and_a_folder_not_made_fail_the_li
     TEST_ASSERT_FALSE(ran("a.zz", "zz"));
     CLI_TEST_ASSERT_CONTAINS("missing", s_why);
     // the call cuts a key past a name's room to it, and no folder holds it
-    static char s_long[CLI_NAME_MAX_LEN + 64u];
+    static char s_long[NAME_MAX_LEN + 64u];
     VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
     mmgr_line_put(&line, "{\"tools\":[{\"id\":\"t\",\"runs\":{\"zz\":\"{");
-    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'k');
     }
@@ -237,13 +237,13 @@ void test_a_name_no_folder_holds_an_open_brace_and_a_folder_not_made_fail_the_li
     manifest_given_as("{\"tools\":[{\"id\":\"t\",\"name\":\"Tee\",\"runs\":{\"zz\":\"{out}\"}}]}");
     s_folder_refused = 1;
     TEST_ASSERT_FALSE(ran("a.zz", "zz"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("run-file.build-run-cannot-make"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("run-file.build-run-cannot-make"), s_why);
     // a tree whose build folder passes a path's room
     s_folder_refused = 0;
     memor.set(&(MemoriaCfg){.dst = s_tree, .val = 'r', .bytes = sizeof(s_tree) - 1u});
     s_tree[sizeof(s_tree) - 1u] = '\0';
     TEST_ASSERT_FALSE(ran("a.zz", "zz"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("run-file.build-run-cannot-make"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("run-file.build-run-cannot-make"), s_why);
 }
 
 void test_a_line_needs_a_toolchain_whose_program_the_search_finds(void)

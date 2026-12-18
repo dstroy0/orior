@@ -17,7 +17,7 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // a declaration written after the others, `name type line` joined by `|`
-static void declaration_recorded(const CliDeclaredCfg *args)
+static void declaration_recorded(const DeclaredCfg *args)
 {
     VerbaLinea *const out = args->context;
     mmgr_line_put(out, (out->at > 0ULL) ? "|" : "");
@@ -33,7 +33,7 @@ static void assert_declarations(const char *path, const char *text, const char *
 {
     char out[1024];
     VerbaLinea line = {out, sizeof(out), 0ULL};
-    EMBED_CALL(cli_symbols_path_text_size.declare, CliSymbolsPathTextSizeCfg, .path = path, .text = text,
+    EMBED_CALL(symbols_path_text_size.declare, SymbolsPathTextSizeCfg, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .each_declared = declaration_recorded, .context = &line);
     CLI_TEST_ASSERT_TEXT(required, out, line.at);
 }

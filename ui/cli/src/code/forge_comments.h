@@ -11,7 +11,7 @@
 // (forge_comments.c)
 #ifndef CLI_FORGE_COMMENTS_H
 #define CLI_FORGE_COMMENTS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 // The bytes of a comment's text, of its id and of its thread's id, each with its end. An id is `P` and the number of
@@ -28,7 +28,7 @@ typedef struct
     unsigned long long line;
     char id[CLI_FORGE_COMMENT_ID];
     char thread[CLI_FORGE_COMMENT_THREAD];
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long path_length;
     char text[CLI_FORGE_COMMENT_TEXT];
     unsigned long long text_length;
@@ -40,7 +40,7 @@ typedef struct CliForgeCommentsCfg CliForgeCommentsCfg;
 // once where none is out
 void cli_forge_comments_begin(const CliForgeCommentsCfg *args);
 void cli_forge_comments_waited(const CliForgeCommentsCfg *args);
-// A list that a job pushed, taken in place of the last. A failure goes into `why_out`, CLI_ERR_MSG_MAX_LEN bytes, with
+// A list that a job pushed, taken in place of the last. A failure goes into `why_out`, ERR_MSG_MAX_LEN bytes, with
 // its bytes into `length_out`. The call gives 1 where a job ended, else 0
 int cli_forge_comments_step(const CliForgeCommentsCfg *args);
 // The list read again in a job, in the tree at `root`. The call gives 1, or 0 where a job is out

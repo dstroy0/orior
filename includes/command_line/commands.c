@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// cli_commands.c: the commands, as commands.json lists them: the window's menus, and the command line's words. A menu
+// commands.c: the commands, as commands.json lists them: the window's menus, and the command line's words. A menu
 // is a title and its items. A menu of jobs names the catalog's groups that it lists, split by what each job works on
 // where `split` asks for that. An item is a label, the command it runs, the keys that run it in the window, and the
 // words it takes after its name. Also whether the command line runs it itself, in the terminal, or opens the window to
@@ -30,34 +30,34 @@ unsigned int g_commands_menus;
 static unsigned int s_line;
 
 // The jobs of the commands and the menus, on a claim and job ring of their own. Only a job reads and writes them
-CliJobRing g_commands_menus_jobs = CLI_JOB_RING_INIT(g_commands_menus_jobs);
+JobRing g_commands_menus_jobs = JOB_RING_INIT(g_commands_menus_jobs);
 
-static int cli_commands_read_run(const CliCommandsCfg *args)
+static int commands_read_run(const CommandsCfg *args)
 {
     if (g_commands_count != 0u)
     {
         return 1;
     }
     // the list's bytes read as the text they are
-    g_commands_text = (const char *)g_cli_commands_json;
-    g_commands_size = g_cli_commands_json_size;
-    const unsigned int tokens = EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg,
+    g_commands_text = (const char *)g_commands_json;
+    g_commands_size = g_commands_json_size;
+    const unsigned int tokens = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,
                                            .text = g_commands_text, .size = g_commands_size) +
                                 1u;
     g_commands_tokens = (g_commands_tokens != NULL)
                             ? g_commands_tokens
                             : g_platform_guard->persistent_buf_alloc(
-                                  (unsigned long long)tokens * sizeof(*g_commands_tokens), g_cli_command_line_owner);
+                                  (unsigned long long)tokens * sizeof(*g_commands_tokens), g_command_line_owner);
     if (g_commands_tokens == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("commands.commands-json-not-enough"));
+        mmgr_line_put(args->err_msg, command_line_message("commands.commands-json-not-enough"));
         return 0;
     }
     CfgJsonParse parse;
     // a list far below what a embed_word counts
     if (!cfg_json_parse_metadata(g_commands_text, (embed_word)g_commands_size, g_commands_tokens, tokens, &parse))
     {
-        cli_message_put(&(CliMessageCfg){.id = "commands.commands-json-line",
+        command_line_message_put(&(MessageCfg){.id = "commands.commands-json-line",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"reason"},
                                          .values = (const char *const[]){parse.reason},
@@ -70,10 +70,10 @@ static int cli_commands_read_run(const CliCommandsCfg *args)
     g_commands_count = parse.tokens;
     g_commands_string = g_platform_guard->persistent_buf_alloc(
         ((unsigned long long)g_commands_count * sizeof(*g_commands_string)) + g_commands_size + g_commands_count,
-        g_cli_command_line_owner);
+        g_command_line_owner);
     if (g_commands_string == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("commands.commands-json-not-enough-2"));
+        mmgr_line_put(args->err_msg, command_line_message("commands.commands-json-not-enough-2"));
         g_commands_count = 0u;
         return 0;
     }
@@ -102,14 +102,14 @@ static int cli_commands_read_run(const CliCommandsCfg *args)
             const unsigned int value = cfg_json_member(g_commands_text, g_commands_tokens, at, s_texts[name]);
             if ((value != 0u) && (g_commands_tokens[value].type == CFG_JSON_STRING))
             {
-                g_commands_string[value] = cli_message(g_commands_string[value]);
+                g_commands_string[value] = command_line_message(g_commands_string[value]);
             }
         }
     }
     const unsigned int menus = cfg_json_member(g_commands_text, g_commands_tokens, 0u, "menus");
     if ((menus == 0u) || (g_commands_tokens[menus].type != CFG_JSON_ARRAY))
     {
-        mmgr_line_put(args->err_msg, cli_message("commands.commands-json-contains-no"));
+        mmgr_line_put(args->err_msg, command_line_message("commands.commands-json-contains-no"));
         g_commands_count = 0u;
         return 0;
     }
@@ -118,11 +118,11 @@ static int cli_commands_read_run(const CliCommandsCfg *args)
     g_commands_menu =
         ((g_commands_menu == NULL) && (g_commands_tokens[menus].count != 0u))
             ? g_platform_guard->movable_buf_alloc(
-                  (unsigned long long)g_commands_tokens[menus].count * sizeof(unsigned int), g_cli_command_line_owner)
+                  (unsigned long long)g_commands_tokens[menus].count * sizeof(unsigned int), g_command_line_owner)
             : g_commands_menu;
     if ((g_commands_menu == NULL) && (g_commands_tokens[menus].count != 0u))
     {
-        mmgr_line_put(args->err_msg, cli_message("commands.commands-json-not-enough-3"));
+        mmgr_line_put(args->err_msg, command_line_message("commands.commands-json-not-enough-3"));
         g_commands_count = 0u;
         return 0;
     }
@@ -140,76 +140,76 @@ static int cli_commands_read_run(const CliCommandsCfg *args)
     return 1;
 }
 
-// One cli_commands_read as a job: what the caller asks, and what the job gives back
+// One command_line_commands_read as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsCfg *args;
+    const CommandsCfg *args;
     int out;
-} CliCommandsReadJob;
+} CommandsReadJob;
 
-static void cli_commands_read_job(void *context)
+static void commands_read_job(void *context)
 {
-    CliCommandsReadJob *const job = context;
-    job->out = cli_commands_read_run(job->args);
+    CommandsReadJob *const job = context;
+    job->out = commands_read_run(job->args);
 }
 
-int cli_commands_read(const CliCommandsCfg *args)
+int command_line_commands_read(const CommandsCfg *args)
 {
-    CliCommandsReadJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_commands_read_job, &job);
+    CommandsReadJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, commands_read_job, &job);
     return job.out;
 }
 
-static unsigned int cli_menus_run(void)
+static unsigned int menus_run(void)
 {
     return g_commands_menus;
 }
 
-// One cli_menus as a job: what the job gives back
+// One command_line_menus as a job: what the job gives back
 typedef struct
 {
     unsigned int out;
-} CliMenusJob;
+} MenusJob;
 
-static void cli_menus_job(void *context)
+static void menus_job(void *context)
 {
-    CliMenusJob *const job = context;
-    job->out = cli_menus_run();
+    MenusJob *const job = context;
+    job->out = menus_run();
 }
 
-unsigned int cli_menus(void)
+unsigned int command_line_menus(void)
 {
-    CliMenusJob job = {0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menus_job, &job);
+    MenusJob job = {0};
+    job_ring_run(&g_commands_menus_jobs, menus_job, &job);
     return job.out;
 }
 
-static unsigned int cli_line_list_run(void)
+static unsigned int line_list_run(void)
 {
     return s_line;
 }
 
-// One cli_line_list as a job: what the job gives back
+// One line_list as a job: what the job gives back
 typedef struct
 {
     unsigned int out;
-} CliLineListJob;
+} LineListJob;
 
-static void cli_line_list_job(void *context)
+static void line_list_job(void *context)
 {
-    CliLineListJob *const job = context;
-    job->out = cli_line_list_run();
+    LineListJob *const job = context;
+    job->out = line_list_run();
 }
 
-unsigned int cli_line_list(void)
+unsigned int line_list(void)
 {
-    CliLineListJob job = {0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_line_list_job, &job);
+    LineListJob job = {0};
+    job_ring_run(&g_commands_menus_jobs, line_list_job, &job);
     return job.out;
 }
 
 // the string member `name` of the object at token `object` into `out`, sized for `capacity`; empty where it has none
-EMBED_INLINE void cli_member_text(const CommandsCtx *args)
+EMBED_INLINE void command_line_member_text(const CommandsCtx *args)
 {
     const unsigned int value = cfg_json_member(g_commands_text, g_commands_tokens, args->object, args->name);
     args->out[0] = '\0';
@@ -220,7 +220,7 @@ EMBED_INLINE void cli_member_text(const CommandsCtx *args)
     }
 }
 
-static void cli_menu_title_run(const CliCommandsMenuTitleCfg *args)
+static void menu_title_run(const CommandsMenuTitleCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -228,31 +228,31 @@ static void cli_menu_title_run(const CliCommandsMenuTitleCfg *args)
                             .offset = (embed_word)args->menu * sizeof(unsigned int),
                             .dst = &menu_token,
                             .bytes = sizeof(menu_token)});
-    EMBED_CALL(cli_member_text, CommandsCtx, .object = menu_token, .name = "title", .out = args->title,
-               .capacity = CLI_LABEL_MAX_LEN);
+    EMBED_CALL(command_line_member_text, CommandsCtx, .object = menu_token, .name = "title", .out = args->title,
+               .capacity = LABEL_MAX_LEN);
 }
 
-// One cli_menu_title as a job: what the caller asks
+// One command_line_menu_title as a job: what the caller asks
 typedef struct
 {
-    const CliCommandsMenuTitleCfg *args;
-} CliMenuTitleJob;
+    const CommandsMenuTitleCfg *args;
+} MenuTitleJob;
 
-static void cli_menu_title_job(void *context)
+static void menu_title_job(void *context)
 {
-    const CliMenuTitleJob *const job = context;
-    cli_menu_title_run(job->args);
+    const MenuTitleJob *const job = context;
+    menu_title_run(job->args);
 }
 
-void cli_menu_title(const CliCommandsMenuTitleCfg *args)
+void command_line_menu_title(const CommandsMenuTitleCfg *args)
 {
-    CliMenuTitleJob job = {args};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_title_job, &job);
+    MenuTitleJob job = {args};
+    job_ring_run(&g_commands_menus_jobs, menu_title_job, &job);
 }
 
 // The word of a menu is the catalog ID of its title past its "menu." part. The word is thus the same in each language
 // of the catalog
-static void cli_menu_word_run(const CliCommandsMenuWordCfg *args)
+static void menu_word_run(const CommandsMenuWordCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -261,7 +261,7 @@ static void cli_menu_word_run(const CliCommandsMenuWordCfg *args)
                             .dst = &menu_token,
                             .bytes = sizeof(menu_token)});
     static const char s_part[] = "menu.";
-    char ident[CLI_LABEL_MAX_LEN] = "";
+    char ident[LABEL_MAX_LEN] = "";
     const unsigned int value = cfg_json_member(g_commands_text, g_commands_tokens, menu_token, "title");
     if ((value != 0u) && (g_commands_tokens[value].type == CFG_JSON_STRING))
     {
@@ -269,28 +269,28 @@ static void cli_menu_word_run(const CliCommandsMenuWordCfg *args)
     }
     const int part = cellul.starts(&(CatenaFinitaCfg){.src = ident, .other = s_part, .cap = sizeof(ident)});
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = args->word_out, .src = ident + (part ? (sizeof(s_part) - 1u) : 0u), .cap = CLI_LABEL_MAX_LEN});
+        .dst = args->word_out, .src = ident + (part ? (sizeof(s_part) - 1u) : 0u), .cap = LABEL_MAX_LEN});
 }
 
-// One cli_menu_word as a job: what the caller asks
+// One command_line_menu_word as a job: what the caller asks
 typedef struct
 {
-    const CliCommandsMenuWordCfg *args;
-} CliMenuWordJob;
+    const CommandsMenuWordCfg *args;
+} MenuWordJob;
 
-static void cli_menu_word_job(void *context)
+static void menu_word_job(void *context)
 {
-    const CliMenuWordJob *const job = context;
-    cli_menu_word_run(job->args);
+    const MenuWordJob *const job = context;
+    menu_word_run(job->args);
 }
 
-void cli_menu_word(const CliCommandsMenuWordCfg *args)
+void command_line_menu_word(const CommandsMenuWordCfg *args)
 {
-    CliMenuWordJob job = {args};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_word_job, &job);
+    MenuWordJob job = {args};
+    job_ring_run(&g_commands_menus_jobs, menu_word_job, &job);
 }
 
-static void cli_menu_split_run(const CliCommandsMenuSplitCfg *args)
+static void menu_split_run(const CommandsMenuSplitCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -298,29 +298,29 @@ static void cli_menu_split_run(const CliCommandsMenuSplitCfg *args)
                             .offset = (embed_word)args->menu * sizeof(unsigned int),
                             .dst = &menu_token,
                             .bytes = sizeof(menu_token)});
-    EMBED_CALL(cli_member_text, CommandsCtx, .object = menu_token, .name = "split", .out = args->split,
-               .capacity = CLI_LABEL_MAX_LEN);
+    EMBED_CALL(command_line_member_text, CommandsCtx, .object = menu_token, .name = "split", .out = args->split,
+               .capacity = LABEL_MAX_LEN);
 }
 
-// One cli_menu_split as a job: what the caller asks
+// One command_line_menu_split as a job: what the caller asks
 typedef struct
 {
-    const CliCommandsMenuSplitCfg *args;
-} CliMenuSplitJob;
+    const CommandsMenuSplitCfg *args;
+} MenuSplitJob;
 
-static void cli_menu_split_job(void *context)
+static void menu_split_job(void *context)
 {
-    const CliMenuSplitJob *const job = context;
-    cli_menu_split_run(job->args);
+    const MenuSplitJob *const job = context;
+    menu_split_run(job->args);
 }
 
-void cli_menu_split(const CliCommandsMenuSplitCfg *args)
+void command_line_menu_split(const CommandsMenuSplitCfg *args)
 {
-    CliMenuSplitJob job = {args};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_split_job, &job);
+    MenuSplitJob job = {args};
+    job_ring_run(&g_commands_menus_jobs, menu_split_job, &job);
 }
 
-static unsigned int cli_menu_groups_run(const CliCommandsMenuGroupsCfg *args)
+static unsigned int menu_groups_run(const CommandsMenuGroupsCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -339,7 +339,7 @@ static unsigned int cli_menu_groups_run(const CliCommandsMenuGroupsCfg *args)
     {
         if (g_commands_tokens[at].type == CFG_JSON_STRING)
         {
-            cfg_json_string(g_commands_text, &g_commands_tokens[at], args->groups[count], CLI_LABEL_MAX_LEN);
+            cfg_json_string(g_commands_text, &g_commands_tokens[at], args->groups[count], LABEL_MAX_LEN);
             count += 1u;
         }
         at = g_commands_tokens[at].next;
@@ -347,35 +347,35 @@ static unsigned int cli_menu_groups_run(const CliCommandsMenuGroupsCfg *args)
     return count;
 }
 
-// One cli_menu_groups as a job: what the caller asks, and what the job gives back
+// One command_line_menu_groups as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsMenuGroupsCfg *args;
+    const CommandsMenuGroupsCfg *args;
     unsigned int out;
-} CliMenuGroupsJob;
+} MenuGroupsJob;
 
-static void cli_menu_groups_job(void *context)
+static void menu_groups_job(void *context)
 {
-    CliMenuGroupsJob *const job = context;
-    job->out = cli_menu_groups_run(job->args);
+    MenuGroupsJob *const job = context;
+    job->out = menu_groups_run(job->args);
 }
 
-unsigned int cli_menu_groups(const CliCommandsMenuGroupsCfg *args)
+unsigned int command_line_menu_groups(const CommandsMenuGroupsCfg *args)
 {
-    CliMenuGroupsJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_groups_job, &job);
+    MenuGroupsJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, menu_groups_job, &job);
     return job.out;
 }
 
 // the string member `name` of the object at token `object`, located as long as the program runs; empty where it has
 // none
-const char *cli_member_string(const CommandsCtx *args)
+const char *member_string(const CommandsCtx *args)
 {
     const unsigned int value = cfg_json_member(g_commands_text, g_commands_tokens, args->object, args->name);
     return ((value != 0u) && (g_commands_tokens[value].type == CFG_JSON_STRING)) ? g_commands_string[value] : "";
 }
 
-// the `bytes` more of `held` claimed. Returns where they start, or CLI_TEXT_NONE where the cells refuse the growth.
+// the `bytes` more of `held` claimed. Returns where they start, or TEXT_NONE where the cells refuse the growth.
 // Where they outgrow a cell, the code puts one of twice the capacity in its place until they fit. It copies the bytes
 // through and gives the old back
 unsigned long long commands_cell_claim(const CommandsCtx *args)
@@ -387,14 +387,14 @@ unsigned long long commands_cell_claim(const CommandsCtx *args)
         {
             capacity *= 2ULL;
         }
-        const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(capacity, g_cli_command_line_owner);
+        const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(capacity, g_command_line_owner);
         if (grown == NULL)
         {
-            return CLI_TEXT_NONE;
+            return TEXT_NONE;
         }
-        for (unsigned long long at = 0ULL; at < args->held->used; at += CLI_LABEL_MAX_LEN)
+        for (unsigned long long at = 0ULL; at < args->held->used; at += LABEL_MAX_LEN)
         {
-            char piece[CLI_LABEL_MAX_LEN];
+            char piece[LABEL_MAX_LEN];
             const unsigned long long left = args->held->used - at;
             const unsigned long long size = (left < sizeof(piece)) ? left : sizeof(piece);
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -404,7 +404,7 @@ unsigned long long commands_cell_claim(const CommandsCtx *args)
         }
         if (args->held->cell != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(args->held->cell, g_cli_command_line_owner);
+            (void)g_platform_guard->movable_buf_release(args->held->cell, g_command_line_owner);
         }
         args->held->cell = grown;
         args->held->capacity = capacity;
@@ -414,13 +414,13 @@ unsigned long long commands_cell_claim(const CommandsCtx *args)
     return at;
 }
 
-// `length` bytes of `text` and a zero after them written at the end of `held`: where they start, or CLI_TEXT_NONE
+// `length` bytes of `text` and a zero after them written at the end of `held`: where they start, or TEXT_NONE
 // where the cells refuse the growth
 unsigned long long commands_text_put(const CommandsCtx *args)
 {
     const unsigned long long at =
         EMBED_CALL(commands_cell_claim, CommandsCtx, .held = args->held, .bytes = args->length + 1ULL);
-    if (at == CLI_TEXT_NONE)
+    if (at == TEXT_NONE)
     {
         return at;
     }
@@ -449,7 +449,7 @@ typedef struct
 } CommandsOwnKeys;
 static CommandsOwnKeys s_keys_own;
 
-// where the keys the reader gives the command `command` start in the own keys' text, or CLI_TEXT_NONE where the
+// where the keys the reader gives the command `command` start in the own keys' text, or TEXT_NONE where the
 // reader gives it none
 static unsigned long long commands_own_keys_at(const CommandsCtx *args)
 {
@@ -460,7 +460,7 @@ static unsigned long long commands_own_keys_at(const CommandsCtx *args)
                                                                      .offset = (embed_word)at * sizeof(pair),
                                                                      .dst = &pair,
                                                                      .bytes = sizeof(pair)});
-        char named[CLI_LABEL_MAX_LEN];
+        char named[LABEL_MAX_LEN];
         const unsigned long long named_measured = g_platform_guard->movable_buf_measure(
             &(CarcerMovableCfg){.cell = s_keys_own.text.cell,
                                 .offset = (embed_word)pair.command_at,
@@ -472,19 +472,19 @@ static unsigned long long commands_own_keys_at(const CommandsCtx *args)
                                                                      .dst = named,
                                                                      .bytes = (embed_word)named_length});
         named[named_length] = '\0';
-        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->command, .cap = CLI_LABEL_MAX_LEN}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->command, .cap = LABEL_MAX_LEN}))
         {
             return pair.keys_at;
         }
     }
-    return CLI_TEXT_NONE;
+    return TEXT_NONE;
 }
 
-static void cli_commands_keys_own_run(const CliMenusCfg *args)
+static void commands_keys_own_run(const MenusCfg *args)
 {
     const unsigned long long command_length =
-        cellul.len(&(CatenaFinitaCfg){.src = args->command, .cap = CLI_LABEL_MAX_LEN});
-    const unsigned long long keys_length = cellul.len(&(CatenaFinitaCfg){.src = args->keys, .cap = CLI_LABEL_MAX_LEN});
+        cellul.len(&(CatenaFinitaCfg){.src = args->command, .cap = LABEL_MAX_LEN});
+    const unsigned long long keys_length = cellul.len(&(CatenaFinitaCfg){.src = args->keys, .cap = LABEL_MAX_LEN});
     if ((command_length == 0ULL) || (keys_length == 0ULL))
     {
         return;
@@ -499,7 +499,7 @@ static void cli_commands_keys_own_run(const CliMenusCfg *args)
                                                                      .offset = (embed_word)at * sizeof(pair),
                                                                      .dst = &pair,
                                                                      .bytes = sizeof(pair)});
-        char named[CLI_LABEL_MAX_LEN];
+        char named[LABEL_MAX_LEN];
         const unsigned long long named_measured = g_platform_guard->movable_buf_measure(
             &(CarcerMovableCfg){.cell = s_keys_own.text.cell,
                                 .offset = (embed_word)pair.command_at,
@@ -511,7 +511,7 @@ static void cli_commands_keys_own_run(const CliMenusCfg *args)
                                                                      .dst = named,
                                                                      .bytes = (embed_word)named_length});
         named[named_length] = '\0';
-        named_already = cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->command, .cap = CLI_LABEL_MAX_LEN});
+        named_already = cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->command, .cap = LABEL_MAX_LEN});
         at += named_already ? 0u : 1u;
     }
     const unsigned long long pair_at =
@@ -524,7 +524,7 @@ static void cli_commands_keys_own_run(const CliMenusCfg *args)
                                               : pair.command_at;
     const unsigned long long keys_at =
         EMBED_CALL(commands_text_put, CommandsCtx, .held = &s_keys_own.text, .text = args->keys, .length = keys_length);
-    if ((pair_at == CLI_TEXT_NONE) || (command_at == CLI_TEXT_NONE) || (keys_at == CLI_TEXT_NONE))
+    if ((pair_at == TEXT_NONE) || (command_at == TEXT_NONE) || (keys_at == TEXT_NONE))
     {
         return;
     }
@@ -534,53 +534,53 @@ static void cli_commands_keys_own_run(const CliMenusCfg *args)
     s_keys_own.count += (at == s_keys_own.count) ? 1u : 0u;
 }
 
-// One cli_commands_keys_own as a job: what the caller asks
+// One commands_keys_own as a job: what the caller asks
 typedef struct
 {
-    const CliMenusCfg *args;
-} CliCommandsKeysOwnJob;
+    const MenusCfg *args;
+} CommandsKeysOwnJob;
 
-static void cli_commands_keys_own_job(void *context)
+static void commands_keys_own_job(void *context)
 {
-    const CliCommandsKeysOwnJob *const job = context;
-    cli_commands_keys_own_run(job->args);
+    const CommandsKeysOwnJob *const job = context;
+    commands_keys_own_run(job->args);
 }
 
-void cli_commands_keys_own(const CliMenusCfg *args)
+void commands_keys_own(const MenusCfg *args)
 {
-    CliCommandsKeysOwnJob job = {args};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_commands_keys_own_job, &job);
+    CommandsKeysOwnJob job = {args};
+    job_ring_run(&g_commands_menus_jobs, commands_keys_own_job, &job);
 }
 
-// The texts of the one row last read through cli_menus_row or cli_menus_own_read: its label, its args and its keys. The
+// The texts of the one row last read through menus_row or menus_own_read: its label, its args and its keys. The
 // code copies them out of the cells that they stand in, which a move may move. The row's texts stand until the next
 // read of a row
-char g_commands_row_label[CLI_LABEL_MAX_LEN];
-char g_commands_row_args[CLI_PATH_MAX_LEN];
-static char s_row_keys[CLI_LABEL_MAX_LEN];
+char g_commands_row_label[LABEL_MAX_LEN];
+char g_commands_row_args[PATH_MAX_LEN];
+static char s_row_keys[LABEL_MAX_LEN];
 
 // the item of the object at token `at` read into `item`
-void cli_item_read(const CommandsCtx *args)
+void command_line_item_read(const CommandsCtx *args)
 {
-    args->item->label = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "label");
-    args->item->command = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "command");
-    args->item->keys = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "keys");
+    args->item->label = EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "label");
+    args->item->command = EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "command");
+    args->item->keys = EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "keys");
     // The reader's own keys over the list's, its second keys among them. Where the item is one of a cell of items, they
     // are a copy of the own keys' text in the items' cell's tail. Else they are in the one row's keys
     const unsigned long long keys_at =
         (s_keys_own.count != 0u) ? EMBED_CALL(commands_own_keys_at, CommandsCtx, .command = args->item->command)
-                                 : CLI_TEXT_NONE;
-    args->item->also = (keys_at != CLI_TEXT_NONE)
+                                 : TEXT_NONE;
+    args->item->also = (keys_at != TEXT_NONE)
                            ? ""
-                           : EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "also");
-    args->item->also_needs = (keys_at != CLI_TEXT_NONE)
+                           : EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "also");
+    args->item->also_needs = (keys_at != TEXT_NONE)
                                  ? ""
-                                 : EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "also_needs");
-    if ((keys_at != CLI_TEXT_NONE) && (args->keys_tail != NULL))
+                                 : EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "also_needs");
+    if ((keys_at != TEXT_NONE) && (args->keys_tail != NULL))
     {
         args->item->keys = args->keys_tail + keys_at;
     }
-    else if (keys_at != CLI_TEXT_NONE)
+    else if (keys_at != TEXT_NONE)
     {
         const unsigned long long keys_measured = g_platform_guard->movable_buf_measure(
             &(CarcerMovableCfg){.cell = s_keys_own.text.cell,
@@ -595,12 +595,12 @@ void cli_item_read(const CommandsCtx *args)
         s_row_keys[keys_length] = '\0';
         args->item->keys = s_row_keys;
     }
-    args->item->args = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "args");
-    args->item->input = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "input");
-    args->item->hint = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "hint");
-    args->item->action = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "action");
-    args->item->needs = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "needs");
-    args->item->checks = EMBED_CALL(cli_member_string, CommandsCtx, .object = args->at, .name = "checks");
+    args->item->args = EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "args");
+    args->item->input = EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "input");
+    args->item->hint = EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "hint");
+    args->item->action = EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "action");
+    args->item->needs = EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "needs");
+    args->item->checks = EMBED_CALL(member_string, CommandsCtx, .object = args->at, .name = "checks");
     const unsigned int console = cfg_json_member(g_commands_text, g_commands_tokens, args->at, "console");
     args->item->console = (console != 0u) && (g_commands_tokens[console].type == CFG_JSON_TRUE);
     const unsigned int setting = cfg_json_member(g_commands_text, g_commands_tokens, args->at, "setting");
@@ -623,7 +623,7 @@ void cli_item_read(const CommandsCtx *args)
 
 // the item among the entries of the array at token `list`, those of its groups among them, whose command is `word`,
 // read into `item`: 1, or 0 where none is
-static int cli_flat_find(const CommandsCtx *args)
+static int flat_find(const CommandsCtx *args)
 {
     unsigned int at = args->list + 1u;
     for (unsigned int each = 0u; each < g_commands_tokens[args->list].count; each += 1u)
@@ -632,16 +632,16 @@ static int cli_flat_find(const CommandsCtx *args)
         {
             const unsigned int command = cfg_json_member(g_commands_text, g_commands_tokens, at, "command");
             const unsigned int nested = cfg_json_member(g_commands_text, g_commands_tokens, at, "items");
-            if ((command != 0u) && cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_member_string, CommandsCtx,
+            if ((command != 0u) && cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(member_string, CommandsCtx,
                                                                                   .object = at, .name = "command"),
                                                                 .other = args->word_text,
-                                                                .cap = CLI_POOL_BYTES}))
+                                                                .cap = POOL_BYTES}))
             {
-                EMBED_CALL(cli_item_read, CommandsCtx, .at = at, .item = args->item);
+                EMBED_CALL(command_line_item_read, CommandsCtx, .at = at, .item = args->item);
                 return 1;
             }
             if ((command == 0u) && (nested != 0u) && (g_commands_tokens[nested].type == CFG_JSON_ARRAY) &&
-                EMBED_CALL(cli_flat_find, CommandsCtx, .list = nested, .word_text = args->word_text,
+                EMBED_CALL(flat_find, CommandsCtx, .list = nested, .word_text = args->word_text,
                            .item = args->item))
             {
                 return 1;
@@ -654,7 +654,7 @@ static int cli_flat_find(const CommandsCtx *args)
 
 // every item of the entries of the array at token `list`, those of its groups among them, in order, added to `items`
 // from `count`: the count after
-static unsigned int cli_flat(const CommandsCtx *args)
+static unsigned int command_line_flat(const CommandsCtx *args)
 {
     unsigned int count = args->count;
     unsigned int at = args->list + 1u;
@@ -666,13 +666,13 @@ static unsigned int cli_flat(const CommandsCtx *args)
             const unsigned int nested = cfg_json_member(g_commands_text, g_commands_tokens, at, "items");
             if ((command != 0u) && (count < args->capacity_u32))
             {
-                EMBED_CALL(cli_item_read, CommandsCtx, .at = at, .item = &args->items[count],
+                EMBED_CALL(command_line_item_read, CommandsCtx, .at = at, .item = &args->items[count],
                            .keys_tail = args->keys_tail);
                 count += 1u;
             }
             else if ((command == 0u) && (nested != 0u) && (g_commands_tokens[nested].type == CFG_JSON_ARRAY))
             {
-                count = EMBED_CALL(cli_flat, CommandsCtx, .list = nested, .items = args->items, .count = count,
+                count = EMBED_CALL(command_line_flat, CommandsCtx, .list = nested, .items = args->items, .count = count,
                                    .capacity_u32 = args->capacity_u32, .keys_tail = args->keys_tail);
             }
         }
@@ -682,7 +682,7 @@ static unsigned int cli_flat(const CommandsCtx *args)
 }
 
 // the count of the entries of the array at token `list`, those of its groups among them, that name a command
-static unsigned int cli_flat_count(const CommandsCtx *args)
+static unsigned int flat_count(const CommandsCtx *args)
 {
     unsigned int count = 0u;
     unsigned int at = args->list + 1u;
@@ -694,7 +694,7 @@ static unsigned int cli_flat_count(const CommandsCtx *args)
             const unsigned int nested = cfg_json_member(g_commands_text, g_commands_tokens, at, "items");
             count += (command != 0u) ? 1u : 0u;
             count += ((command == 0u) && (nested != 0u) && (g_commands_tokens[nested].type == CFG_JSON_ARRAY))
-                         ? EMBED_CALL(cli_flat_count, CommandsCtx, .list = nested)
+                         ? EMBED_CALL(flat_count, CommandsCtx, .list = nested)
                          : 0u;
         }
         at = g_commands_tokens[at].next;
@@ -702,7 +702,7 @@ static unsigned int cli_flat_count(const CommandsCtx *args)
     return count;
 }
 
-static unsigned int cli_menu_items_count_run(const CliMenusCfg *args)
+static unsigned int menu_items_count_run(const MenusCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -712,68 +712,68 @@ static unsigned int cli_menu_items_count_run(const CliMenusCfg *args)
                             .bytes = sizeof(menu_token)});
     const unsigned int list = cfg_json_member(g_commands_text, g_commands_tokens, menu_token, "items");
     return ((list != 0u) && (g_commands_tokens[list].type == CFG_JSON_ARRAY))
-               ? EMBED_CALL(cli_flat_count, CommandsCtx, .list = list)
+               ? EMBED_CALL(flat_count, CommandsCtx, .list = list)
                : 0u;
 }
 
-// One cli_menu_items_count as a job: what the caller asks, and what the job gives back
+// One menu_items_count as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliMenusCfg *args;
+    const MenusCfg *args;
     unsigned int out;
-} CliMenuItemsCountJob;
+} MenuItemsCountJob;
 
-static void cli_menu_items_count_job(void *context)
+static void menu_items_count_job(void *context)
 {
-    CliMenuItemsCountJob *const job = context;
-    job->out = cli_menu_items_count_run(job->args);
+    MenuItemsCountJob *const job = context;
+    job->out = menu_items_count_run(job->args);
 }
 
-unsigned int cli_menu_items_count(const CliMenusCfg *args)
+unsigned int menu_items_count(const MenusCfg *args)
 {
-    CliMenuItemsCountJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_items_count_job, &job);
+    MenuItemsCountJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, menu_items_count_job, &job);
     return job.out;
 }
 
-static unsigned int cli_rows_count_run(const CliMenusCfg *args)
+static unsigned int rows_count_run(const MenusCfg *args)
 {
-    if ((args->list & CLI_MENUS_READER) != 0u)
+    if ((args->list & MENUS_READER) != 0u)
     {
-        return cli_reader_list_rows(&(CliReaderMenusCfg){.list = args->list});
+        return reader_list_rows(&(ReaderMenusCfg){.list = args->list});
     }
     return (args->list != 0u) ? g_commands_tokens[args->list].count : 0u;
 }
 
-// One cli_rows_count as a job: what the caller asks, and what the job gives back
+// One command_line_rows_count as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliMenusCfg *args;
+    const MenusCfg *args;
     unsigned int out;
-} CliRowsCountJob;
+} RowsCountJob;
 
-static void cli_rows_count_job(void *context)
+static void rows_count_job(void *context)
 {
-    CliRowsCountJob *const job = context;
-    job->out = cli_rows_count_run(job->args);
+    RowsCountJob *const job = context;
+    job->out = rows_count_run(job->args);
 }
 
-unsigned int cli_rows_count(const CliMenusCfg *args)
+unsigned int command_line_rows_count(const MenusCfg *args)
 {
-    CliRowsCountJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_rows_count_job, &job);
+    RowsCountJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, rows_count_job, &job);
     return job.out;
 }
 
-static CliItem *cli_items_alloc_run(const CliMenusCfg *args)
+static CommandLineItem *items_alloc_run(const MenusCfg *args)
 {
     if (args->count == 0u)
     {
         return NULL;
     }
     // the items, and after them a copy of the own keys' text, which the items' keys point into
-    CliItem *const items = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)args->count * sizeof(CliItem)) + s_keys_own.text.used, g_cli_command_line_owner);
+    CommandLineItem *const items = g_platform_guard->temporary_buf_alloc(
+        ((unsigned long long)args->count * sizeof(CommandLineItem)) + s_keys_own.text.used, g_command_line_owner);
     if ((items != NULL) && (s_keys_own.text.used != 0ULL))
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_keys_own.text.cell,
@@ -783,72 +783,72 @@ static CliItem *cli_items_alloc_run(const CliMenusCfg *args)
     return items;
 }
 
-// One cli_items_alloc as a job: what the caller asks, and what the job gives back
+// One command_line_items_alloc as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliMenusCfg *args;
-    CliItem *out;
-} CliItemsAllocJob;
+    const MenusCfg *args;
+    CommandLineItem *out;
+} ItemsAllocJob;
 
-static void cli_items_alloc_job(void *context)
+static void items_alloc_job(void *context)
 {
-    CliItemsAllocJob *const job = context;
-    job->out = cli_items_alloc_run(job->args);
+    ItemsAllocJob *const job = context;
+    job->out = items_alloc_run(job->args);
 }
 
-CliItem *cli_items_alloc(const CliMenusCfg *args)
+CommandLineItem *command_line_items_alloc(const MenusCfg *args)
 {
-    CliItemsAllocJob job = {args, NULL};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_items_alloc_job, &job);
+    ItemsAllocJob job = {args, NULL};
+    job_ring_run(&g_commands_menus_jobs, items_alloc_job, &job);
     return job.out;
 }
 
-static void cli_items_release_run(const CliMenusCfg *args)
+static void items_release_run(const MenusCfg *args)
 {
-    g_platform_guard->buf_release(args->items, g_cli_command_line_owner);
+    g_platform_guard->buf_release(args->items, g_command_line_owner);
 }
 
-// One cli_items_release as a job: what the caller asks
+// One items_release as a job: what the caller asks
 typedef struct
 {
-    const CliMenusCfg *args;
-} CliItemsReleaseJob;
+    const MenusCfg *args;
+} ItemsReleaseJob;
 
-static void cli_items_release_job(void *context)
+static void items_release_job(void *context)
 {
-    const CliItemsReleaseJob *const job = context;
-    cli_items_release_run(job->args);
+    const ItemsReleaseJob *const job = context;
+    items_release_run(job->args);
 }
 
-void cli_items_release(const CliMenusCfg *args)
+void items_release(const MenusCfg *args)
 {
-    CliItemsReleaseJob job = {args};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_items_release_job, &job);
+    ItemsReleaseJob job = {args};
+    job_ring_run(&g_commands_menus_jobs, items_release_job, &job);
 }
 
-static unsigned int cli_menu_rows_run(const CliMenusCfg *args)
+static unsigned int menu_rows_run(const MenusCfg *args)
 {
     unsigned int count = 0u;
     // the rows of a list of the reader's, each as the reader's table holds it
-    if ((args->list & CLI_MENUS_READER) != 0u)
+    if ((args->list & MENUS_READER) != 0u)
     {
         while ((count < args->capacity) &&
-               cli_reader_list_row(&(CliReaderMenusCfg){.list = args->list, .at = count, .item = &args->items[count]}))
+               reader_list_row(&(ReaderMenusCfg){.list = args->list, .at = count, .item = &args->items[count]}))
         {
             count += 1u;
         }
         return count;
     }
     unsigned int at = args->list + 1u;
-    // the own keys' text lies after the args->items of a cell of cli_items_alloc
+    // the own keys' text lies after the args->items of a cell of command_line_items_alloc
     const char *const keys_tail = (const char *)(const void *)(args->items + args->capacity);
     for (unsigned int each = 0u;
          (args->list != 0u) && (each < g_commands_tokens[args->list].count) && (count < args->capacity); each += 1u)
     {
-        CliItem *const item = &args->items[count];
+        CommandLineItem *const item = &args->items[count];
         if (g_commands_tokens[at].type == CFG_JSON_OBJECT)
         {
-            EMBED_CALL(cli_item_read, CommandsCtx, .at = at, .item = item, .keys_tail = keys_tail);
+            EMBED_CALL(command_line_item_read, CommandsCtx, .at = at, .item = item, .keys_tail = keys_tail);
             count += 1u;
         }
         else if (g_commands_tokens[at].type == CFG_JSON_STRING)
@@ -868,31 +868,31 @@ static unsigned int cli_menu_rows_run(const CliMenusCfg *args)
     return count;
 }
 
-// One cli_menu_rows as a job: what the caller asks, and what the job gives back
+// One command_line_menu_rows as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliMenusCfg *args;
+    const MenusCfg *args;
     unsigned int out;
-} CliMenuRowsJob;
+} MenuRowsJob;
 
-static void cli_menu_rows_job(void *context)
+static void menu_rows_job(void *context)
 {
-    CliMenuRowsJob *const job = context;
-    job->out = cli_menu_rows_run(job->args);
+    MenuRowsJob *const job = context;
+    job->out = menu_rows_run(job->args);
 }
 
-unsigned int cli_menu_rows(const CliMenusCfg *args)
+unsigned int command_line_menu_rows(const MenusCfg *args)
 {
-    CliMenuRowsJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_rows_job, &job);
+    MenuRowsJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, menu_rows_job, &job);
     return job.out;
 }
 
-static unsigned int cli_menu_list_run(const CliMenusCfg *args)
+static unsigned int menu_list_run(const MenusCfg *args)
 {
-    if ((args->menu & CLI_MENUS_READER) != 0u)
+    if ((args->menu & MENUS_READER) != 0u)
     {
-        return cli_reader_list(&(CliReaderMenusCfg){.menu = args->menu});
+        return command_line_reader_list(&(ReaderMenusCfg){.menu = args->menu});
     }
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -904,34 +904,34 @@ static unsigned int cli_menu_list_run(const CliMenusCfg *args)
     return ((list != 0u) && (g_commands_tokens[list].type == CFG_JSON_ARRAY)) ? list : 0u;
 }
 
-// One cli_menu_list as a job: what the caller asks, and what the job gives back
+// One command_line_menu_list as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliMenusCfg *args;
+    const MenusCfg *args;
     unsigned int out;
-} CliMenuListJob;
+} MenuListJob;
 
-static void cli_menu_list_job(void *context)
+static void menu_list_job(void *context)
 {
-    CliMenuListJob *const job = context;
-    job->out = cli_menu_list_run(job->args);
+    MenuListJob *const job = context;
+    job->out = menu_list_run(job->args);
 }
 
-unsigned int cli_menu_list(const CliMenusCfg *args)
+unsigned int command_line_menu_list(const MenusCfg *args)
 {
-    CliMenuListJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_list_job, &job);
+    MenuListJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, menu_list_job, &job);
     return job.out;
 }
 
-static int cli_menu_displayed_run(const CliMenusCfg *args)
+static int menu_displayed_run(const MenusCfg *args)
 {
     // a menu of the reader's is on the bar where its order puts it
-    if ((args->menu & CLI_MENUS_READER) != 0u)
+    if ((args->menu & MENUS_READER) != 0u)
     {
         return 1;
     }
-    const unsigned int list = cli_menu_list(&(CliMenusCfg){.menu = args->menu});
+    const unsigned int list = command_line_menu_list(&(MenusCfg){.menu = args->menu});
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = g_commands_menu,
@@ -944,27 +944,27 @@ static int cli_menu_displayed_run(const CliMenusCfg *args)
            !((popup != 0u) && (g_commands_tokens[popup].type == CFG_JSON_TRUE));
 }
 
-// One cli_menu_displayed as a job: what the caller asks, and what the job gives back
+// One menu_displayed as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliMenusCfg *args;
+    const MenusCfg *args;
     int out;
-} CliMenuDisplayedJob;
+} MenuDisplayedJob;
 
-static void cli_menu_displayed_job(void *context)
+static void menu_displayed_job(void *context)
 {
-    CliMenuDisplayedJob *const job = context;
-    job->out = cli_menu_displayed_run(job->args);
+    MenuDisplayedJob *const job = context;
+    job->out = menu_displayed_run(job->args);
 }
 
-int cli_menu_displayed(const CliMenusCfg *args)
+int menu_displayed(const MenusCfg *args)
 {
-    CliMenuDisplayedJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_displayed_job, &job);
+    MenuDisplayedJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, menu_displayed_job, &job);
     return job.out;
 }
 
-static unsigned int cli_menu_items_run(const CliCommandsMenuCapacityCfg *args)
+static unsigned int menu_items_run(const CommandsMenuCapacityCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -973,35 +973,35 @@ static unsigned int cli_menu_items_run(const CliCommandsMenuCapacityCfg *args)
                             .dst = &menu_token,
                             .bytes = sizeof(menu_token)});
     const unsigned int list = cfg_json_member(g_commands_text, g_commands_tokens, menu_token, "items");
-    // the own keys' text lies after the items of a cell of cli_items_alloc
+    // the own keys' text lies after the items of a cell of command_line_items_alloc
     return ((list != 0u) && (g_commands_tokens[list].type == CFG_JSON_ARRAY))
-               ? EMBED_CALL(cli_flat, CommandsCtx, .list = list, .items = args->items, .count = 0u,
+               ? EMBED_CALL(command_line_flat, CommandsCtx, .list = list, .items = args->items, .count = 0u,
                             .capacity_u32 = args->capacity,
                             .keys_tail = (const char *)(const void *)(args->items + args->capacity))
                : 0u;
 }
 
-// One cli_menu_items as a job: what the caller asks, and what the job gives back
+// One command_line_menu_items as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsMenuCapacityCfg *args;
+    const CommandsMenuCapacityCfg *args;
     unsigned int out;
-} CliMenuItemsJob;
+} MenuItemsJob;
 
-static void cli_menu_items_job(void *context)
+static void menu_items_job(void *context)
 {
-    CliMenuItemsJob *const job = context;
-    job->out = cli_menu_items_run(job->args);
+    MenuItemsJob *const job = context;
+    job->out = menu_items_run(job->args);
 }
 
-unsigned int cli_menu_items(const CliCommandsMenuCapacityCfg *args)
+unsigned int command_line_menu_items(const CommandsMenuCapacityCfg *args)
 {
-    CliMenuItemsJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_items_job, &job);
+    MenuItemsJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, menu_items_job, &job);
     return job.out;
 }
 
-static int cli_menu_command_run(const CliCommandsMenuCfg *args)
+static int menu_command_run(const CommandsMenuCfg *args)
 {
     unsigned int menu_token = 0u;
     (void)g_platform_guard->movable_buf_read(
@@ -1011,71 +1011,71 @@ static int cli_menu_command_run(const CliCommandsMenuCfg *args)
                             .bytes = sizeof(menu_token)});
     const unsigned int list = cfg_json_member(g_commands_text, g_commands_tokens, menu_token, "items");
     return (list != 0u) && (g_commands_tokens[list].type == CFG_JSON_ARRAY) &&
-           EMBED_CALL(cli_flat_find, CommandsCtx, .list = list, .word_text = args->word_text, .item = args->item);
+           EMBED_CALL(flat_find, CommandsCtx, .list = list, .word_text = args->word_text, .item = args->item);
 }
 
-// One cli_menu_command as a job: what the caller asks, and what the job gives back
+// One command_line_menu_command as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsMenuCfg *args;
+    const CommandsMenuCfg *args;
     int out;
-} CliMenuCommandJob;
+} MenuCommandJob;
 
-static void cli_menu_command_job(void *context)
+static void menu_command_job(void *context)
 {
-    CliMenuCommandJob *const job = context;
-    job->out = cli_menu_command_run(job->args);
+    MenuCommandJob *const job = context;
+    job->out = menu_command_run(job->args);
 }
 
-int cli_menu_command(const CliCommandsMenuCfg *args)
+int command_line_menu_command(const CommandsMenuCfg *args)
 {
-    CliMenuCommandJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_command_job, &job);
+    MenuCommandJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, menu_command_job, &job);
     return job.out;
 }
 
-static int cli_item_command_run(const CliCommandsMenuCfg *args)
+static int item_command_run(const CommandsMenuCfg *args)
 {
     return (args->list != 0u) && (g_commands_tokens[args->list].type == CFG_JSON_ARRAY) &&
-           EMBED_CALL(cli_flat_find, CommandsCtx, .list = args->list, .word_text = args->word_text, .item = args->item);
+           EMBED_CALL(flat_find, CommandsCtx, .list = args->list, .word_text = args->word_text, .item = args->item);
 }
 
-// One cli_item_command as a job: what the caller asks, and what the job gives back
+// One command_line_item_command as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsMenuCfg *args;
+    const CommandsMenuCfg *args;
     int out;
-} CliItemCommandJob;
+} ItemCommandJob;
 
-static void cli_item_command_job(void *context)
+static void item_command_job(void *context)
 {
-    CliItemCommandJob *const job = context;
-    job->out = cli_item_command_run(job->args);
+    ItemCommandJob *const job = context;
+    job->out = item_command_run(job->args);
 }
 
-int cli_item_command(const CliCommandsMenuCfg *args)
+int command_line_item_command(const CommandsMenuCfg *args)
 {
-    CliItemCommandJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_item_command_job, &job);
+    ItemCommandJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, item_command_job, &job);
     return job.out;
 }
 
 // the node among the rows of `list` and the rows under them whose chain is `word_text`, with its parts joined by dots,
 // read into `item`. A node marked `each` is the node of every key that its chain starts. Returns 1, or 0 where none is
-static int cli_chain_walk(const CommandsCtx *args)
+static int command_line_chain_walk(const CommandsCtx *args)
 {
     unsigned int list = args->list;
     const char *part = args->word_text;
     while (list != 0u)
     {
         // the key's next part, up to its next dot or its end
-        char named[CLI_LABEL_MAX_LEN];
+        char named[LABEL_MAX_LEN];
         const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = part, .cap = sizeof(named) - 1ULL});
         const char *const dot = memor.chr(&(MemoriaCfg){.src = part, .val = '.', .bytes = whole});
         const unsigned long long length = (dot != NULL) ? (unsigned long long)(dot - part) : whole;
         memor.cpy(&(MemoriaCfg){.dst = named, .src = part, .bytes = length});
         named[length] = '\0';
-        if (!EMBED_CALL(cli_flat_find, CommandsCtx, .list = list, .word_text = named, .item = args->item))
+        if (!EMBED_CALL(flat_find, CommandsCtx, .list = list, .word_text = named, .item = args->item))
         {
             return 0;
         }
@@ -1089,48 +1089,48 @@ static int cli_chain_walk(const CommandsCtx *args)
     return 0;
 }
 
-static int cli_setting_node_run(const CliCommandsMenuCfg *args)
+static int setting_node_run(const CommandsMenuCfg *args)
 {
-    char why[CLI_LABEL_MAX_LEN];
+    char why[LABEL_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned int menu = 0u;
-    return cli_commands_read(&(CliCommandsCfg){.err_msg = &err_msg}) &&
-           cli_menu_by_name(&(CliCommandsWordCfg){.word_text = CLI_SETTINGS_MENU, .menu_pointer = &menu}) &&
-           EMBED_CALL(cli_chain_walk, CommandsCtx, .list = cli_menu_list(&(CliMenusCfg){.menu = menu}),
+    return command_line_commands_read(&(CommandsCfg){.err_msg = &err_msg}) &&
+           command_line_menu_by_name(&(CommandsWordCfg){.word_text = SETTINGS_MENU, .menu_pointer = &menu}) &&
+           EMBED_CALL(command_line_chain_walk, CommandsCtx, .list = command_line_menu_list(&(MenusCfg){.menu = menu}),
                       .word_text = args->word_text, .item = args->item);
 }
 
-// One cli_setting_node as a job: what the caller asks, and what the job gives back
+// One setting_node as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsMenuCfg *args;
+    const CommandsMenuCfg *args;
     int out;
-} CliSettingNodeJob;
+} SettingNodeJob;
 
-static void cli_setting_node_job(void *context)
+static void setting_node_job(void *context)
 {
-    CliSettingNodeJob *const job = context;
-    job->out = cli_setting_node_run(job->args);
+    SettingNodeJob *const job = context;
+    job->out = setting_node_run(job->args);
 }
 
-int cli_setting_node(const CliCommandsMenuCfg *args)
+int setting_node(const CommandsMenuCfg *args)
 {
-    CliSettingNodeJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_setting_node_job, &job);
+    SettingNodeJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, setting_node_job, &job);
     return job.out;
 }
 
-static int cli_chain_item_run(const CliCommandsMenuCfg *args)
+static int chain_item_run(const CommandsMenuCfg *args)
 {
-    char why[CLI_LABEL_MAX_LEN];
+    char why[LABEL_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!cli_commands_read(&(CliCommandsCfg){.err_msg = &err_msg}))
+    if (!command_line_commands_read(&(CommandsCfg){.err_msg = &err_msg}))
     {
         return 0;
     }
     for (unsigned int menu = 0u; menu < g_commands_menus; menu += 1u)
     {
-        if (EMBED_CALL(cli_chain_walk, CommandsCtx, .list = cli_menu_list(&(CliMenusCfg){.menu = menu}),
+        if (EMBED_CALL(command_line_chain_walk, CommandsCtx, .list = command_line_menu_list(&(MenusCfg){.menu = menu}),
                        .word_text = args->word_text, .item = args->item))
         {
             return 1;
@@ -1139,34 +1139,34 @@ static int cli_chain_item_run(const CliCommandsMenuCfg *args)
     return 0;
 }
 
-// One cli_chain_item as a job: what the caller asks, and what the job gives back
+// One chain_item as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsMenuCfg *args;
+    const CommandsMenuCfg *args;
     int out;
-} CliChainItemJob;
+} ChainItemJob;
 
-static void cli_chain_item_job(void *context)
+static void chain_item_job(void *context)
 {
-    CliChainItemJob *const job = context;
-    job->out = cli_chain_item_run(job->args);
+    ChainItemJob *const job = context;
+    job->out = chain_item_run(job->args);
 }
 
-int cli_chain_item(const CliCommandsMenuCfg *args)
+int chain_item(const CommandsMenuCfg *args)
 {
-    CliChainItemJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_chain_item_job, &job);
+    ChainItemJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, chain_item_job, &job);
     return job.out;
 }
 
-static unsigned int cli_item_words_need_run(const CliCommandsItemCfg *args)
+static unsigned int item_words_need_run(const CommandsItemCfg *args)
 {
     unsigned int needed = 0u;
     unsigned int depth = 0u;
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->item_read->args, .cap = CLI_POOL_BYTES});
-    for (unsigned long long at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->item_read->args, .cap = POOL_BYTES});
+    for (unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                             .text = args->item_read->args, .at = 0ULL, .size = size, .set = "[]<");
-         at < size; at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+         at < size; at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                     .text = args->item_read->args, .at = at + 1ULL, .size = size, .set = "[]<"))
     {
         const char mark = args->item_read->args[at];
@@ -1177,34 +1177,34 @@ static unsigned int cli_item_words_need_run(const CliCommandsItemCfg *args)
     return needed;
 }
 
-// One cli_item_words_need as a job: what the caller asks, and what the job gives back
+// One command_line_item_words_need as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsItemCfg *args;
+    const CommandsItemCfg *args;
     unsigned int out;
-} CliItemWordsNeedJob;
+} ItemWordsNeedJob;
 
-static void cli_item_words_need_job(void *context)
+static void item_words_need_job(void *context)
 {
-    CliItemWordsNeedJob *const job = context;
-    job->out = cli_item_words_need_run(job->args);
+    ItemWordsNeedJob *const job = context;
+    job->out = item_words_need_run(job->args);
 }
 
-unsigned int cli_item_words_need(const CliCommandsItemCfg *args)
+unsigned int command_line_item_words_need(const CommandsItemCfg *args)
 {
-    CliItemWordsNeedJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_item_words_need_job, &job);
+    ItemWordsNeedJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, item_words_need_job, &job);
     return job.out;
 }
 
-static int cli_menu_by_name_run(const CliCommandsWordCfg *args)
+static int menu_by_name_run(const CommandsWordCfg *args)
 {
     unsigned int *menu = args->menu_pointer;
     for (unsigned int at = 0u; at < g_commands_menus; at += 1u)
     {
-        char named[CLI_LABEL_MAX_LEN];
-        EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = at, .word_out = named);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->word_text, .cap = CLI_POOL_BYTES}))
+        char named[LABEL_MAX_LEN];
+        EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = at, .word_out = named);
+        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->word_text, .cap = POOL_BYTES}))
         {
             *menu = at;
             return 1;
@@ -1213,49 +1213,49 @@ static int cli_menu_by_name_run(const CliCommandsWordCfg *args)
     return 0;
 }
 
-// One cli_menu_by_name as a job: what the caller asks, and what the job gives back
+// One command_line_menu_by_name as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsWordCfg *args;
+    const CommandsWordCfg *args;
     int out;
-} CliMenuByNameJob;
+} MenuByNameJob;
 
-static void cli_menu_by_name_job(void *context)
+static void menu_by_name_job(void *context)
 {
-    CliMenuByNameJob *const job = context;
-    job->out = cli_menu_by_name_run(job->args);
+    MenuByNameJob *const job = context;
+    job->out = menu_by_name_run(job->args);
 }
 
-int cli_menu_by_name(const CliCommandsWordCfg *args)
+int command_line_menu_by_name(const CommandsWordCfg *args)
 {
-    CliMenuByNameJob job = {args, 0};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_menu_by_name_job, &job);
+    MenuByNameJob job = {args, 0};
+    job_ring_run(&g_commands_menus_jobs, menu_by_name_job, &job);
     return job.out;
 }
 
-static const char *cli_commands_text_run(const CliCommandsSizeCfg *args)
+static const char *commands_text_run(const CommandsSizeCfg *args)
 {
     unsigned long long *size = args->size;
     *size = g_commands_size;
     return g_commands_text;
 }
 
-// One cli_commands_text as a job: what the caller asks, and what the job gives back
+// One command_line_commands_text as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliCommandsSizeCfg *args;
+    const CommandsSizeCfg *args;
     const char *out;
-} CliCommandsTextJob;
+} CommandsTextJob;
 
-static void cli_commands_text_job(void *context)
+static void commands_text_job(void *context)
 {
-    CliCommandsTextJob *const job = context;
-    job->out = cli_commands_text_run(job->args);
+    CommandsTextJob *const job = context;
+    job->out = commands_text_run(job->args);
 }
 
-const char *cli_commands_text(const CliCommandsSizeCfg *args)
+const char *command_line_commands_text(const CommandsSizeCfg *args)
 {
-    CliCommandsTextJob job = {args, NULL};
-    cli_job_ring_run(&g_commands_menus_jobs, cli_commands_text_job, &job);
+    CommandsTextJob job = {args, NULL};
+    job_ring_run(&g_commands_menus_jobs, commands_text_job, &job);
     return job.out;
 }

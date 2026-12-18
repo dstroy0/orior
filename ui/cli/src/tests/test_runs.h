@@ -13,7 +13,7 @@
 #ifndef TEST_RUNS_H
 #define TEST_RUNS_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliTestRunsRootCfg CliTestRunsRootCfg;
@@ -25,12 +25,12 @@ typedef struct CliTestRunsCfg CliTestRunsCfg;
 // end, with its counts. The call passes each to `emit` with its context, on a thread of the run's own
 typedef struct
 {
-    void (*emit)(const CliEachJsonSizeCfg *args);
+    void (*emit)(const EachJsonSizeCfg *args);
     void *context;
 } CliJsonSink;
 
 // the Python a tree's tests run with, its environment's or the toolchains' own, into `python`, sized for
-// CLI_PATH_MAX_LEN: 1, or 0 where there is none
+// PATH_MAX_LEN: 1, or 0 where there is none
 int cli_test_python(const CliTestRunsCfg *args);
 
 // `count` tests by their names or files by their paths, `supplied`, run in the tree at `root`. The call first stops any

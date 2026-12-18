@@ -12,7 +12,7 @@ typedef struct
     char character;
 } DevcontainerCtx;
 
-void cli_plain_json(const CliDevcontainerTextCfg *args)
+void deploy_plain_json(const DevcontainerTextCfg *args)
 {
     unsigned long long at = 0ULL;
     int in_string = 0;
@@ -39,14 +39,14 @@ void cli_plain_json(const CliDevcontainerTextCfg *args)
         }
         else if ((character == '/') && ((at + 1ULL) < args->size) && (args->text[at + 1u] == '/'))
         {
-            at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text, .at = at,
+            at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = at,
                             .size = args->size, .set = "\n");
         }
         else if ((character == '/') && ((at + 1ULL) < args->size) && (args->text[at + 1u] == '*'))
         {
             at += 2ULL;
             const unsigned long long closed =
-                EMBED_CALL(cli_text_at_size_first.to_pair, CliTextAtSizeFirstCfg, .text = args->text, .at = at,
+                EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg, .text = args->text, .at = at,
                            .size = args->size, .first = '*', .second = '/');
             if (closed < args->size)
             {
@@ -64,7 +64,7 @@ void cli_plain_json(const CliDevcontainerTextCfg *args)
                 (at + 1ULL) +
                 cellul.span(&(CatenaFinitaCfg){.src = args->text + at + 1ULL,
                                                .cap = (args->size > at + 1ULL) ? (args->size - at - 1ULL) : 0ULL,
-                                               .other = CLI_TEXT_WHITE});
+                                               .other = TEXT_WHITE});
             if ((next >= args->size) || ((args->text[next] != ']') && (args->text[next] != '}')))
             {
                 mmgr_line_ch(args->plain, character);
@@ -83,14 +83,14 @@ void cli_plain_json(const CliDevcontainerTextCfg *args)
 typedef struct
 {
     const char *folder;
-    char min[CLI_PATH_MAX_LEN];
+    char min[PATH_MAX_LEN];
     int found;
-} CliDescriptionFound;
+} DescriptionFound;
 
-static void cli_description_each(const CliEachNameIsFolderCfg *args)
+static void description_each(const EachNameIsFolderCfg *args)
 {
-    CliDescriptionFound *const found = (CliDescriptionFound *)args->context;
-    char path[CLI_PATH_MAX_LEN];
+    DescriptionFound *const found = (DescriptionFound *)args->context;
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, found->folder);
     mmgr_line_ch(&line, '/');
@@ -102,21 +102,21 @@ static void cli_description_each(const CliEachNameIsFolderCfg *args)
         return;
     }
     if (!found->found ||
-        (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = path, .other_pointer = found->min) < 0))
+        (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = path, .other_pointer = found->min) < 0))
     {
         memor.cpy(&(MemoriaCfg){.dst = found->min,
                                 .src = path,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
         found->found = 1;
     }
 }
 
-int cli_devcontainer_find(const CliDevcontainerCfg *args)
+int devcontainer_find(const DevcontainerCfg *args)
 {
     static const char *const s_named[2] = {"/.devcontainer/devcontainer.json", "/.devcontainer.json"};
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
-        VerbaLinea line = {args->file, CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea line = {args->file, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, args->root);
         mmgr_line_put(&line, s_named[at]);
         if ((mmgr_line_finish(&line) != 0ULL) &&
@@ -125,8 +125,8 @@ int cli_devcontainer_find(const CliDevcontainerCfg *args)
             return 1;
         }
     }
-    CliDescriptionFound found_read;
-    VerbaLinea line = {args->file, CLI_PATH_MAX_LEN, 0ULL};
+    DescriptionFound found_read;
+    VerbaLinea line = {args->file, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_put(&line, "/.devcontainer");
     if (mmgr_line_finish(&line) == 0ULL)
@@ -136,33 +136,34 @@ int cli_devcontainer_find(const CliDevcontainerCfg *args)
     found_read.folder = args->file;
     found_read.found = 0;
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->file,
-               .each = cli_description_each, .context_bytess = &found_read);
+               .each = description_each, .context_bytess = &found_read);
     if (found_read.found)
     {
         memor.cpy(
             &(MemoriaCfg){.dst = args->file,
                           .src = found_read.min,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = found_read.min, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = found_read.min, .cap = POOL_BYTES}) + 1u});
     }
     return found_read.found;
 }
 
-void cli_devcontainer_name(const CliDevcontainerRootNameCfg *args)
+void devcontainer_name(const DevcontainerRootNameCfg *args)
 {
     // the tree's folder: its path's last part, the separators after it left off
-    const char *end = args->root + cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES});
-    end = args->root + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->root,
+    const char *end = args->root + cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
+    end = args->root + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->root,
                                   .at = (unsigned long long)(end - args->root), .set = "/\\");
     const char *base = end;
-    base = args->root + EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->root,
+    base = args->root + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->root,
                                    .at = (unsigned long long)(base - args->root), .set = "/\\");
     // a last part that is the top of a drive names no folder
-    base += ((base < end) && (end - base == 2) && (EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = base) >= 2ULL))
-                ? 2
-                : 0;
+    base +=
+        ((base < end) && (end - base == 2) && (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = base) >= 2ULL))
+            ? 2
+            : 0;
     // Each character goes in lower case where docker takes it in a name. Each other character becomes a '-', one for
     // each character past ASCII. The name keeps no '-' at either end
-    char docker_name[CLI_PATH_MAX_LEN];
+    char docker_name[PATH_MAX_LEN];
     unsigned long long length = 0ULL;
     {
         const char *at = base;
@@ -186,9 +187,9 @@ void cli_devcontainer_name(const CliDevcontainerRootNameCfg *args)
         }
     }
     unsigned long long from = 0ULL;
-    from = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = docker_name, .at = from,
+    from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = docker_name, .at = from,
                       .size = length, .set = "-");
-    length = (from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = docker_name + from,
+    length = (from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = docker_name + from,
                                 .at = length - from, .set = "-"));
     // FNV-1a over the path's bytes: the same tree gets the same name again from one run to the next
     unsigned long long hash = 0xcbf29ce484222325ULL;
@@ -196,7 +197,7 @@ void cli_devcontainer_name(const CliDevcontainerRootNameCfg *args)
     {
         hash = (hash ^ (unsigned char)at[0]) * 0x100000001b3ULL;
     }
-    VerbaLinea line = {args->name, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->name, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, "orior-");
     mmgr_line_put_n(&line, docker_name + from, length - from);
     mmgr_line_ch(&line, '-');
@@ -204,7 +205,7 @@ void cli_devcontainer_name(const CliDevcontainerRootNameCfg *args)
     mmgr_line_finish(&line);
 }
 
-const char *cli_plan_text(const CliDevcontainerPlanAtCfg *args)
+const char *deploy_plan_text(const DevcontainerPlanAtCfg *args)
 {
     return args->plan->text + args->at;
 }

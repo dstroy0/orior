@@ -50,7 +50,7 @@ EMBED_INLINE int parse_blank(const RequestsParseCtx *args)
 // whether `size` bytes from `start` begin with `prefix`
 EMBED_INLINE int parse_begins(const RequestsParseCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->prefix, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->prefix, .cap = POOL_BYTES});
     return (args->end - args->start >= size) &&
            (memor.cmp(
                 &(MemoriaCfg){.src = args->text + args->start, .other = args->prefix, .bytes = (embed_word)size}) == 0);
@@ -130,7 +130,7 @@ EMBED_INLINE int parse_head_line(const RequestsParseCtx *args)
             start += 5u;
             EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = text, .start = &start,
                        .end = &end);
-            start = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = start,
+            start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = start,
                                .size = end, .set = "=");
             EMBED_CALL(cli_requests_text_start_internal.trim, CliRequestsTextStartCtx, .text = text, .start = &start,
                        .end = &end);
@@ -429,7 +429,7 @@ EMBED_INLINE unsigned long long parse_lines_count(const RequestsParseCtx *args)
     unsigned long long at = 0ULL;
     while ((at < size) && (lines < CLI_REQUESTS_LINES))
     {
-        at = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = at, .size = size).next;
+        at = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size).next;
         lines += 1ULL;
     }
     return lines;
@@ -450,7 +450,7 @@ EMBED_INLINE int parse_read_with(const RequestsParseCtx *args, CliParseReadCell 
     unsigned long long at = 0ULL;
     while ((at < size) && (lines < CLI_REQUESTS_LINES))
     {
-        const CliTextLine bounds = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = at, .size = size);
+        const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size);
         unsigned long long end = bounds.stop;
         s_line_start[lines] = at;
         at = bounds.next;
@@ -476,7 +476,7 @@ EMBED_INLINE int parse_read_with(const RequestsParseCtx *args, CliParseReadCell 
     }
     parts = (parts < CLI_REQUESTS_MAX) ? parts : CLI_REQUESTS_MAX;
     args->parsed->requests =
-        g_platform_guard->temporary_buf_alloc((parts + 1ULL) * sizeof(*args->parsed->requests), g_cli_requests_owner);
+        g_platform_guard->temporary_buf_alloc((parts + 1ULL) * sizeof(*args->parsed->requests), g_requests_owner);
     if (args->parsed->requests == NULL)
     {
         args->parsed->full = 1;
@@ -513,7 +513,7 @@ EMBED_INLINE int parse_read_with(const RequestsParseCtx *args, CliParseReadCell 
 // the file's lines read into the lines' cells, and its requests read: 1, or 0 where it is larger than `parsed` fits
 EMBED_INLINE int parse_read(const RequestsParseCtx *args)
 {
-    CliParseReadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_requests_owner);
+    CliParseReadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_requests_owner);
     if (cell == NULL)
     {
         return 0;
@@ -521,15 +521,15 @@ EMBED_INLINE int parse_read(const RequestsParseCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = parse_read_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_requests_owner);
+    g_platform_guard->buf_release(cell, g_requests_owner);
     return done;
 }
 
 int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args)
 {
     const char *text = args->text;
-    g_platform_guard->buf_release(args->parsed->requests, g_cli_requests_owner);
-    g_platform_guard->buf_release(args->parsed->text, g_cli_requests_owner);
+    g_platform_guard->buf_release(args->parsed->requests, g_requests_owner);
+    g_platform_guard->buf_release(args->parsed->text, g_requests_owner);
     args->parsed->requests = NULL;
     args->parsed->requests_capacity = 0u;
     args->parsed->text = NULL;
@@ -541,19 +541,19 @@ int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args)
     const unsigned long long lines = EMBED_CALL(parse_lines_count, RequestsParseCtx, .text = text, .size = args->size);
     const unsigned long long pool = (2ULL * args->size) + CLI_REQUESTS_POOL_MORE;
     args->parsed->text_capacity = (pool < CLI_REQUESTS_TEXT) ? pool : CLI_REQUESTS_TEXT;
-    args->parsed->text = g_platform_guard->temporary_buf_alloc(args->parsed->text_capacity, g_cli_requests_owner);
+    args->parsed->text = g_platform_guard->temporary_buf_alloc(args->parsed->text_capacity, g_requests_owner);
     s_line_start =
         (args->parsed->text != NULL)
-            ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*s_line_start), g_cli_requests_owner)
+            ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*s_line_start), g_requests_owner)
             : NULL;
     s_line_end = (s_line_start != NULL)
-                     ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*s_line_end), g_cli_requests_owner)
+                     ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*s_line_end), g_requests_owner)
                      : NULL;
     const int read = (s_line_end != NULL) &&
                      EMBED_CALL(parse_read, RequestsParseCtx, .text = text, .size = args->size, .parsed = args->parsed);
     args->parsed->full = args->parsed->full || (s_line_end == NULL);
-    g_platform_guard->buf_release(s_line_end, g_cli_requests_owner);
-    g_platform_guard->buf_release(s_line_start, g_cli_requests_owner);
+    g_platform_guard->buf_release(s_line_end, g_requests_owner);
+    g_platform_guard->buf_release(s_line_start, g_requests_owner);
     s_line_end = NULL;
     s_line_start = NULL;
     return read;

@@ -9,15 +9,15 @@
 // whether the tab `at` is in the group `name`
 EMBED_INLINE int window_group_holds(const GuiWindowCtx *args)
 {
-    char group[CLI_VIEW_GROUP];
-    return cli_view_group_at(&(CliViewAtCfg){.at = args->at, .group_out = group}) && (group[0] != '\0') &&
-           cellul.eq(&(CatenaFinitaCfg){.src = group, .other = args->name, .cap = CLI_VIEW_GROUP});
+    char group[VIEW_GROUP];
+    return view_group_at(&(ViewAtCfg){.at = args->at, .group_out = group}) && (group[0] != '\0') &&
+           cellul.eq(&(CatenaFinitaCfg){.src = group, .other = args->name, .cap = VIEW_GROUP});
 }
 
 // the first tab of the group `name`, or the count of the tabs where no tab is in it
 EMBED_INLINE unsigned int window_group_first(const GuiWindowCtx *args)
 {
-    const unsigned int count = cli_view_count();
+    const unsigned int count = editor_view_count();
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at, .name = args->name))
@@ -31,7 +31,7 @@ EMBED_INLINE unsigned int window_group_first(const GuiWindowCtx *args)
 // the last tab of the group `name`, or the count of the tabs where no tab is in it
 EMBED_INLINE unsigned int window_group_last(const GuiWindowCtx *args)
 {
-    const unsigned int count = cli_view_count();
+    const unsigned int count = editor_view_count();
     for (unsigned int at = count; at > 0u; at -= 1u)
     {
         if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at - 1u, .name = args->name))
@@ -46,15 +46,15 @@ EMBED_INLINE unsigned int window_group_last(const GuiWindowCtx *args)
 // each other when the tab leaves. Gives the tab's place after the move
 EMBED_INLINE unsigned int window_group_leave(const GuiWindowCtx *args)
 {
-    char group[CLI_VIEW_GROUP];
-    if (!cli_view_group_at(&(CliViewAtCfg){.at = args->at, .group_out = group}) || (group[0] == '\0'))
+    char group[VIEW_GROUP];
+    if (!view_group_at(&(ViewAtCfg){.at = args->at, .group_out = group}) || (group[0] == '\0'))
     {
         return args->at;
     }
     const unsigned int last = EMBED_CALL(window_group_last, GuiWindowCtx, .name = group);
-    if ((last > args->at) && (last < cli_view_count()))
+    if ((last > args->at) && (last < editor_view_count()))
     {
-        cli_view_move(&(CliViewAtCfg){.at = args->at, .to = last});
+        editor_view_move(&(ViewAtCfg){.at = args->at, .to = last});
         return last;
     }
     return args->at;
@@ -63,12 +63,12 @@ EMBED_INLINE unsigned int window_group_leave(const GuiWindowCtx *args)
 // each tab of the group `name` folded where `on`, else unfolded
 EMBED_INLINE void window_group_fold(const GuiWindowCtx *args)
 {
-    const unsigned int count = cli_view_count();
+    const unsigned int count = editor_view_count();
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at, .name = args->name))
         {
-            cli_view_group_set(&(CliViewAtCfg){.at = at, .group = args->name, .on = args->on});
+            view_group_set(&(ViewAtCfg){.at = at, .group = args->name, .on = args->on});
         }
     }
 }
@@ -83,31 +83,31 @@ EMBED_INLINE void window_group_join(const GuiWindowCtx *args)
     }
     unsigned int at = EMBED_CALL(window_group_leave, GuiWindowCtx, .at = args->at);
     const unsigned int last = EMBED_CALL(window_group_last, GuiWindowCtx, .name = args->name);
-    if (last < cli_view_count())
+    if (last < editor_view_count())
     {
         const unsigned int to = (at < last) ? last : (last + 1u);
-        cli_view_move(&(CliViewAtCfg){.at = at, .to = to});
+        editor_view_move(&(ViewAtCfg){.at = at, .to = to});
         at = to;
     }
-    cli_view_group_set(&(CliViewAtCfg){.at = at, .group = args->name, .on = 0});
+    view_group_set(&(ViewAtCfg){.at = at, .group = args->name, .on = 0});
     EMBED_CALL(window_group_fold, GuiWindowCtx, .name = args->name, .on = 0);
 }
 
 // 1 where the name `name` fits a group's bound, else 0 with a notice that tells why
 EMBED_INLINE int window_group_fits(const GuiWindowCtx *args)
 {
-    if (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_VIEW_GROUP}) < CLI_VIEW_GROUP)
+    if (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = VIEW_GROUP}) < VIEW_GROUP)
     {
         return 1;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "files.path-too-long",
+    command_line_message_put(&(MessageCfg){.id = "files.path-too-long",
                                      .out = &err_msg,
                                      .names = (const char *const[]){"path"},
                                      .values = (const char *const[]){args->name},
                                      .count = 1u});
-    cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->name, .failed = 1});
+    notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->name, .failed = 1});
     return 0;
 }
 
@@ -115,8 +115,8 @@ EMBED_INLINE int window_group_fits(const GuiWindowCtx *args)
 // own. Else each tab keeps its fold
 EMBED_INLINE void window_group_rename(const GuiWindowCtx *args)
 {
-    const unsigned int count = cli_view_count();
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->value, .cap = CLI_VIEW_GROUP}))
+    const unsigned int count = editor_view_count();
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->value, .cap = VIEW_GROUP}))
     {
         return;
     }
@@ -135,15 +135,15 @@ EMBED_INLINE void window_group_rename(const GuiWindowCtx *args)
     {
         if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at, .name = args->name))
         {
-            cli_view_group_set(
-                &(CliViewAtCfg){.at = at, .group = args->value, .on = cli_view_folded(&(CliViewAtCfg){.at = at})});
+            view_group_set(
+                &(ViewAtCfg){.at = at, .group = args->value, .on = view_folded(&(ViewAtCfg){.at = at})});
         }
     }
 }
 
 int window_group_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const char *const name = args->name;
     const int joins = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-group");
     const int leaves = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-ungroup");
@@ -171,7 +171,7 @@ int window_group_run(const GuiWindowCtx *args)
         return 1;
     }
     const char *const first = args->words[0];
-    const unsigned int count = cli_view_count();
+    const unsigned int count = editor_view_count();
     if (joins || leaves)
     {
         const unsigned int at = EMBED_CALL(window_tab_at, GuiWindowCtx, .name = first);
@@ -181,8 +181,8 @@ int window_group_run(const GuiWindowCtx *args)
         }
         else if (at < count)
         {
-            cli_view_group_set(
-                &(CliViewAtCfg){.at = EMBED_CALL(window_group_leave, GuiWindowCtx, .at = at), .group = "", .on = 0});
+            view_group_set(
+                &(ViewAtCfg){.at = EMBED_CALL(window_group_leave, GuiWindowCtx, .at = at), .group = "", .on = 0});
         }
     }
     else if (folds)
@@ -193,7 +193,7 @@ int window_group_run(const GuiWindowCtx *args)
         const int on = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "on");
         const int off = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "off");
         EMBED_CALL(window_group_fold, GuiWindowCtx, .name = first,
-                   .on = on || (!off && (at < count) && !cli_view_folded(&(CliViewAtCfg){.at = at})));
+                   .on = on || (!off && (at < count) && !view_folded(&(ViewAtCfg){.at = at})));
     }
     else if (renames)
     {
@@ -205,7 +205,7 @@ int window_group_run(const GuiWindowCtx *args)
         {
             if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at, .name = first))
             {
-                cli_view_group_set(&(CliViewAtCfg){.at = at, .group = "", .on = 0});
+                view_group_set(&(ViewAtCfg){.at = at, .group = "", .on = 0});
             }
         }
     }
@@ -220,15 +220,15 @@ int window_group_run(const GuiWindowCtx *args)
             }
         }
     }
-    cli_view_session_save(&(CliViewAtCfg){.root = cli_command_line_root()});
+    view_session_save(&(ViewAtCfg){.root = command_line_root()});
     window->pending = 1;
     return 1;
 }
 
 void window_group_press(const GuiWindowCtx *args)
 {
-    char group[CLI_VIEW_GROUP];
-    if (cli_view_group_at(&(CliViewAtCfg){.at = args->at, .group_out = group}) && (group[0] != '\0'))
+    char group[VIEW_GROUP];
+    if (view_group_at(&(ViewAtCfg){.at = args->at, .group_out = group}) && (group[0] != '\0'))
     {
         const char *const words[1] = {group};
         (void)EMBED_CALL(window_group_run, GuiWindowCtx, .window = args->window, .name = "group-fold", .words = words,
@@ -240,15 +240,15 @@ int window_group_menu(const GuiWindowCtx *args)
 {
     static const char *const s_items[] = {"group-fold", "group-rename", "group-ungroup", "group-close"};
     // the rows run with the group's name, copied into the window thread's own buffer, which is while the menu is
-    static char s_menu_group[CLI_VIEW_GROUP];
-    if (!cli_view_group_at(&(CliViewAtCfg){.at = args->at, .group_out = s_menu_group}) || (s_menu_group[0] == '\0'))
+    static char s_menu_group[VIEW_GROUP];
+    if (!view_group_at(&(ViewAtCfg){.at = args->at, .group_out = s_menu_group}) || (s_menu_group[0] == '\0'))
     {
         return 0;
     }
-    cli_menus_own_begin();
+    menus_own_begin();
     for (unsigned int each = 0u; each < sizeof(s_items) / sizeof(s_items[0]); each += 1u)
     {
-        (void)cli_menus_own_named(&(CliMenusCfg){.command = s_items[each], .item_args = s_menu_group});
+        (void)menus_own_named(&(MenusCfg){.command = s_items[each], .item_args = s_menu_group});
     }
     return 1;
 }

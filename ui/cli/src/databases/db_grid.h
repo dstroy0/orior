@@ -53,8 +53,8 @@ typedef struct
     int numeric;
     unsigned int width;
     long long start;
-    char label_copied[CLI_NAME_MAX_LEN];
-    char type_copied[CLI_NAME_MAX_LEN];
+    char label_copied[NAME_MAX_LEN];
+    char type_copied[NAME_MAX_LEN];
 } CliDbGridColumn;
 
 // A row: its type, and its text with its bytes. A line of a failure or of a notice goes into the row's own bytes, cut

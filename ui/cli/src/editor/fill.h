@@ -25,7 +25,7 @@ struct CliFillCfg
     unsigned int line;
     unsigned int width;
     VerbaLinea *written;
-    CliTextEdit *edit;
+    TextEdit *edit;
     VerbaLinea *err_msg;
 };
 

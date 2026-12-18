@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// cli_programs.c: the processes that a run starts, through the platform's programs. Each call here gives its arguments
+// programs.c: the processes that a run starts, through the platform's programs. Each call here gives its arguments
 // to one platform call (platform.h), and so no call of this file holds a system's code. The folders of the PATH split
 // and join at the system's list separator
 #include "../container/container.h"
 #include "../messages/messages.h"
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "../job_ring/job_ring.h"
 
 // the start that the arguments of a call ask for, with its input piped where `input_piped`, at `priority`
-static PlatformStart cli_start_of(const CliWordsErrMsgCtx *args, unsigned int priority, int input_piped)
+static PlatformStart start_of(const WordsErrMsgCtx *args, unsigned int priority, int input_piped)
 {
     const PlatformStart start = {.words = args->words,
                                  .folder = args->folder,
@@ -26,42 +26,42 @@ static PlatformStart cli_start_of(const CliWordsErrMsgCtx *args, unsigned int pr
 }
 
 // The path `path` cut to its folder, up to its last separator. A bare name has no folder, and it becomes empty
-static void cli_folder_cut(char *path)
+static void folder_cut(char *path)
 {
-    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN, .byte = '/'});
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .byte = '/'});
     const char *const backslash =
-        cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN, .byte = '\\'});
+        cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .byte = '\\'});
     const size_t after_slash = (slash != NULL) ? (size_t)(slash - path) : 0u;
     const size_t after_backslash = (backslash != NULL) ? (size_t)(backslash - path) : 0u;
     path[(after_slash > after_backslash) ? after_slash : after_backslash] = '\0';
 }
 
-int cli_box_made(const char *root, const char *program, const char *name, const PlatformBox *more, CliBox *box_out,
+int box_made(const char *root, const char *program, const char *name, const PlatformBox *more, SystemCallsBox *box_out,
                  VerbaLinea *err_msg)
 {
     const PlatformBox none = {0};
     const PlatformBox *const added = (more != NULL) ? more : &none;
-    if ((added->read_count > CLI_BOX_MORE) || (added->write_count > CLI_BOX_MORE) || (added->run_count > CLI_BOX_MORE))
+    if ((added->read_count > BOX_MORE) || (added->write_count > BOX_MORE) || (added->run_count > BOX_MORE))
     {
-        mmgr_line_put(err_msg, cli_message("programs.plugin-process-sandbox-more"));
+        mmgr_line_put(err_msg, command_line_message("programs.plugin-process-sandbox-more"));
         return 0;
     }
-    char home[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
-        mmgr_line_put(err_msg, cli_message("programs.cannot-find-orior-folder"));
+        mmgr_line_put(err_msg, command_line_message("programs.cannot-find-orior-folder"));
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = box_out->tree, .src = root, .cap = CLI_PATH_MAX_LEN});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = box_out->program, .src = program, .cap = CLI_PATH_MAX_LEN});
-    cli_folder_cut(box_out->program);
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = box_out->tree, .src = root, .cap = PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = box_out->program, .src = program, .cap = PATH_MAX_LEN});
+    folder_cut(box_out->program);
     // The real file of a program with a folder, where its path is a link, as npm's links to a package are. The box
     // reads and runs its folder too
     const int linked = (box_out->program[0] != '\0') &&
                        EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = program,
-                                  .full = box_out->real, .capacity = CLI_PATH_MAX_LEN);
+                                  .full = box_out->real, .capacity = PATH_MAX_LEN);
     box_out->real[0] = linked ? box_out->real[0] : '\0';
-    cli_folder_cut(box_out->real);
+    folder_cut(box_out->real);
     VerbaLinea built = {box_out->built, sizeof(box_out->built), 0ULL};
     mmgr_line_put(&built, root);
     mmgr_line_put(&built, "/build");
@@ -78,7 +78,7 @@ int cli_box_made(const char *root, const char *program, const char *name, const 
     mmgr_line_put(&cache, name);
     if ((mmgr_line_finish(&built) == 0ULL) || !cached || (mmgr_line_finish(&cache) == 0ULL))
     {
-        mmgr_line_put(err_msg, cli_message("programs.path-plugin-process-sandbox"));
+        mmgr_line_put(err_msg, command_line_message("programs.path-plugin-process-sandbox"));
         return 0;
     }
     // The kernel grants a folder only where it is there, and so the call makes both folders that the box writes
@@ -114,36 +114,36 @@ int cli_box_made(const char *root, const char *program, const char *name, const 
     return 1;
 }
 
-int cli_spawn(const CliWordsErrMsgCtx *args)
+int command_line_spawn(const WordsErrMsgCtx *args)
 {
-    const PlatformStart start = cli_start_of(args, PLATFORM_PRIORITY_WORK, 0);
+    const PlatformStart start = start_of(args, PLATFORM_PRIORITY_WORK, 0);
     return platform_program_started(&start, args->spawned);
 }
 
-int cli_spawn_as(const CliWordsErrMsgCtx *args)
+int command_line_spawn_as(const WordsErrMsgCtx *args)
 {
-    const PlatformStart start = cli_start_of(args, args->priority, 0);
+    const PlatformStart start = start_of(args, args->priority, 0);
     return platform_program_started(&start, args->spawned);
 }
 
-int cli_spawn_feed(const CliWordsErrMsgCtx *args)
+int command_line_spawn_feed(const WordsErrMsgCtx *args)
 {
-    const PlatformStart start = cli_start_of(args, PLATFORM_PRIORITY_WORK, 1);
+    const PlatformStart start = start_of(args, PLATFORM_PRIORITY_WORK, 1);
     return platform_program_started(&start, args->spawned);
 }
 
-int cli_spawn_piped_as(const CliWordsErrMsgCtx *args)
+int command_line_spawn_piped_as(const WordsErrMsgCtx *args)
 {
-    const PlatformStart start = cli_start_of(args, args->priority, 1);
+    const PlatformStart start = start_of(args, args->priority, 1);
     return platform_program_started(&start, args->spawned);
 }
 
-int cli_spawn_write(const CliPipeHandleCtx *args)
+int command_line_spawn_write(const PipeHandleCtx *args)
 {
     return platform_program_written(args->pipe_handle, args->bytes, args->size);
 }
 
-int cli_spawn_terminal(const CliWordsErrMsgSpawnedCtx *args)
+int command_line_spawn_terminal(const WordsErrMsgSpawnedCtx *args)
 {
     const PlatformStart start = {.words = args->words,
                                  .folder = args->folder,
@@ -153,108 +153,108 @@ int cli_spawn_terminal(const CliWordsErrMsgSpawnedCtx *args)
     return platform_program_terminal(&start, args->cols, args->rows, args->spawned);
 }
 
-int cli_spawn_terminal_resize(const CliColsCtx *args)
+int system_calls_spawn_terminal_resize(const ColsCtx *args)
 {
     return platform_program_terminal_sized(args->spawned_read, args->cols, args->rows);
 }
 
-void cli_spawn_terminal_hung_up(const CliColsCtx *args)
+void system_calls_spawn_terminal_hung_up(const ColsCtx *args)
 {
     platform_program_terminal_hung_up(args->spawned_read);
 }
 
-void cli_spawn_terminal_close(const CliSpawnedCtx *args)
+void command_line_spawn_terminal_close(const SpawnedCtx *args)
 {
     platform_program_terminal_closed(args->spawned);
 }
 
-int cli_spawn_share(const CliWordsErrMsgSettingsCtx *args)
+int command_line_spawn_share(const WordsErrMsgSettingsCtx *args)
 {
     const PlatformStart start = {
         .words = args->words, .settings = args->settings, .setting_count = args->count, .err_msg = args->err_msg};
     return platform_program_shared(&start, args->code);
 }
 
-void cli_spawn_input_close(const CliSpawnedCtx *args)
+void command_line_spawn_input_close(const SpawnedCtx *args)
 {
     platform_program_input_closed(args->spawned);
 }
 
-unsigned long long cli_spawn_read(const CliCapacityPipeHandleCtx *args)
+unsigned long long command_line_spawn_read(const CapacityPipeHandleCtx *args)
 {
     return platform_program_read(args->pipe_handle, args->piece, args->capacity);
 }
 
-unsigned long long cli_spawn_waiting(const CliCapacityPipeHandleCtx *args)
+unsigned long long command_line_spawn_waiting(const CapacityPipeHandleCtx *args)
 {
     return platform_program_waiting(args->pipe_handle);
 }
 
-long long cli_spawn_wait(const CliSpawnedCtx *args)
+long long command_line_spawn_wait(const SpawnedCtx *args)
 {
     return platform_program_waited(args->spawned);
 }
 
-int cli_spawn_poll(const CliSpawnedCtx *args)
+int command_line_spawn_poll(const SpawnedCtx *args)
 {
     return platform_program_polled(args->spawned, args->code);
 }
 
-void cli_spawn_group_end(const CliGroupCtx *args)
+void command_line_spawn_group_end(const GroupCtx *args)
 {
     platform_program_group_ended(args->group);
 }
 
-void cli_spawn_close(const CliSpawnedCtx *args)
+void command_line_spawn_close(const SpawnedCtx *args)
 {
     platform_program_closed(args->spawned);
 }
 
-void cli_spawn_tree_end(const CliIdCtx *args)
+void system_calls_spawn_tree_end(const IdCtx *args)
 {
     platform_program_tree_ended(args->id_u64);
 }
 
-void cli_spawn_kill(const CliColsCtx *args)
+void system_calls_spawn_kill(const ColsCtx *args)
 {
     platform_program_killed(args->spawned_read);
 }
 
-int cli_spawn_interrupt(const CliColsCtx *args)
+int system_calls_spawn_interrupt(const ColsCtx *args)
 {
     return platform_program_interrupted(args->spawned_read);
 }
 
-void cli_spawn_group_kill(const CliColsCtx *args)
+void system_calls_spawn_group_kill(const ColsCtx *args)
 {
     platform_program_group_killed(args->spawned_read);
 }
 
 // the processes started outside the container, at max a static count of them
-#define CLI_OUTSIDE_MAX 1024u
-static unsigned int s_outside[CLI_OUTSIDE_MAX];
+#define OUTSIDE_MAX 1024u
+static unsigned int s_outside[OUTSIDE_MAX];
 static unsigned int s_outsides;
 
 // The jobs of the processes started outside the container, on a claim and job ring of their own. Only a job reads and
 // writes them
-static CliJobRing s_outside_jobs = CLI_JOB_RING_INIT(s_outside_jobs);
+static JobRing s_outside_jobs = JOB_RING_INIT(s_outside_jobs);
 
 // the process `id` put last among those started outside, where the list has room
 static void programs_outside_put_job(void *context)
 {
     const unsigned int *const id = context;
-    if (s_outsides < CLI_OUTSIDE_MAX)
+    if (s_outsides < OUTSIDE_MAX)
     {
         s_outside[s_outsides] = *id;
         s_outsides += 1u;
     }
 }
 
-int cli_started_outside(const CliWordsIdCtx *args)
+int system_calls_started_outside(const WordsIdCtx *args)
 {
     // None of the starter's standard handles goes to the process, and so no reader of the starter's output waits on a
     // process that outlives it
-    char why[CLI_PATH_MAX_LEN];
+    char why[PATH_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     const PlatformStart start = {
         .words = args->words, .output = PLATFORM_OUTPUT_NONE, .windowless = 1, .outlives = 1, .err_msg = &err_msg};
@@ -265,46 +265,46 @@ int cli_started_outside(const CliWordsIdCtx *args)
     }
     // a process id that the system gives fits the 32 bits of an unsigned int
     *args->id = (unsigned int)started.id;
-    cli_job_ring_run(&s_outside_jobs, programs_outside_put_job, args->id);
+    job_ring_run(&s_outside_jobs, programs_outside_put_job, args->id);
     platform_program_closed(&started);
     return 1;
 }
 
-static int cli_started_outside_under_run(const CliContainerRootIdCfg *args)
+static int started_outside_under_run(const ContainerRootIdCfg *args)
 {
     int outside = 0;
     for (unsigned int each = 0u; !outside && (each < s_outsides); each += 1u)
     {
-        outside = EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = s_outside[each],
+        outside = EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = s_outside[each],
                              .id = args->id, .parents = args->parents, .count = args->count);
     }
     return outside;
 }
 
-// One cli_started_outside_under as a job: what the caller asks, and what the job gives back
+// One started_outside_under as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliContainerRootIdCfg *args;
+    const ContainerRootIdCfg *args;
     int out;
-} CliStartedOutsideUnderJob;
+} StartedOutsideUnderJob;
 
-static void cli_started_outside_under_job(void *context)
+static void started_outside_under_job(void *context)
 {
-    CliStartedOutsideUnderJob *const job = context;
-    job->out = cli_started_outside_under_run(job->args);
+    StartedOutsideUnderJob *const job = context;
+    job->out = started_outside_under_run(job->args);
 }
 
-int cli_started_outside_under(const CliContainerRootIdCfg *args)
+int started_outside_under(const ContainerRootIdCfg *args)
 {
-    CliStartedOutsideUnderJob job = {args, 0};
-    cli_job_ring_run(&s_outside_jobs, cli_started_outside_under_job, &job);
+    StartedOutsideUnderJob job = {args, 0};
+    job_ring_run(&s_outside_jobs, started_outside_under_job, &job);
     return job.out;
 }
 
-unsigned int cli_path_folders(const CliCapacityFoldersCtx *args)
+unsigned int command_line_path_folders(const CapacityFoldersCtx *args)
 {
     // the PATH read into a cell of this call's own, and so two threads that read it share nothing
-    char *const path = g_platform_guard->temporary_buf_alloc(QUERY_ENVIRONMENT_MAX_LEN, g_cli_platform_owner);
+    char *const path = g_platform_guard->temporary_buf_alloc(QUERY_ENVIRONMENT_MAX_LEN, g_platform_owner);
     if (path == NULL)
     {
         return 0u;
@@ -312,7 +312,7 @@ unsigned int cli_path_folders(const CliCapacityFoldersCtx *args)
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH", .value_out = path,
                     .capacity = QUERY_ENVIRONMENT_MAX_LEN))
     {
-        g_platform_guard->buf_release(path, g_cli_platform_owner);
+        g_platform_guard->buf_release(path, g_platform_owner);
         return 0u;
     }
     const char separators[2] = {g_platform_list_separator, '\0'};
@@ -326,7 +326,7 @@ unsigned int cli_path_folders(const CliCapacityFoldersCtx *args)
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = from, .cap = left, .other = separators);
         if ((length != 0u) && (count < args->capacity_u32))
         {
-            VerbaLinea line = mmgr_line_over(args->folders[count], CLI_PATH_MAX_LEN);
+            VerbaLinea line = mmgr_line_over(args->folders[count], PATH_MAX_LEN);
             mmgr_line_put_n(&line, from, length);
             count += (mmgr_line_finish(&line) != 0u) ? 1u : 0u;
         }
@@ -336,11 +336,11 @@ unsigned int cli_path_folders(const CliCapacityFoldersCtx *args)
         }
         from += length + 1u;
     }
-    g_platform_guard->buf_release(path, g_cli_platform_owner);
+    g_platform_guard->buf_release(path, g_platform_owner);
     return count;
 }
 
-void cli_path_join(const CliPathCountSizeCtx *args)
+void command_line_path_join(const PathCountSizeCtx *args)
 {
     const char separators[2] = {g_platform_list_separator, '\0'};
     VerbaLinea line = mmgr_line_over(args->path_out, args->size);

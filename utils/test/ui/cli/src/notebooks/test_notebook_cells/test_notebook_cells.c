@@ -91,7 +91,7 @@ static void received(CliNotebookModel *model, const char *msg_type, const char *
     mmgr_line_put(&line, content);
     mmgr_line_ch(&line, '}');
     TEST_ASSERT_TRUE(mmgr_line_ok(&line));
-    cli_notebook_model_received(&(CliKernelRecvCfg){.context = model, .message = message, .size = line.at});
+    cli_notebook_model_received(&(KernelRecvCfg){.context = model, .message = message, .size = line.at});
 }
 
 // whether `size` bytes of `text`, which may carry ends of texts among them, contain the string `part`
@@ -277,7 +277,7 @@ void test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_edit_focus.focus, CliNotebookEditFocusCfg, .key = "nb:a",
                                         .cell = 0u, .line = 0ULL, .column = 0ULL, .err_msg = &err_msg));
-    const CliViewInput typed = {.type = CLI_VIEW_TEXT, .text = "z", .length = 1ULL};
+    const ViewInput typed = {.type = VIEW_TEXT, .text = "z", .length = 1ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_edit_focus.input, CliNotebookEditFocusCfg, .key = "nb:a",
                                         .input = &typed, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_INT(1, notebook_cell_at(model, 2u).stale);
@@ -334,7 +334,7 @@ void test_the_sentences_the_rows_show(void)
                            EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = "nb:a"));
     // the kernel's state as its status messages set it, the display text the notebook records before it
     static char s_kernel_are_in;
-    model->kernel = (CliKernel *)(void *)&s_kernel_are_in;
+    model->kernel = (JupyterKernel *)(void *)&s_kernel_are_in;
     const char *const states[3][2] = {
         {"starting", "Python 3: starting"}, {"idle", "Python 3: idle"}, {"busy", "Python 3: busy"}};
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -354,9 +354,9 @@ void test_the_sentences_the_rows_show(void)
 
 void test_the_save_writes_the_notebook_and_clears_the_changed_mark(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_cells_save", folder);
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     VerbaLinea full_line = {full, sizeof(full), 0ULL};
     mmgr_line_put(&full_line, folder);
     mmgr_line_put(&full_line, "/saved.ipynb");
@@ -372,12 +372,12 @@ void test_the_save_writes_the_notebook_and_clears_the_changed_mark(void)
                                         .full = full, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = "nb:a"));
     unsigned long long size = 0ULL;
-    unsigned char *const written = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
-                                              .size_pointer = &size, .owner = g_cli_notebook_open_owner);
+    unsigned char *const written = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
+                                              .size_pointer = &size, .owner = g_notebook_open_owner);
     TEST_ASSERT_NOT_NULL(written);
     TEST_ASSERT_TRUE(bytes_contain((const char *)written, size, "\"name\": \"python3\""));
     const CliNotebookModel *const saved = opened("nb:b", full, (const char *)written);
-    g_platform_guard->buf_release(written, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(written, g_notebook_open_owner);
     TEST_ASSERT_EQUAL_UINT(4u, saved->cells);
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_MARKDOWN, notebook_cell_at(saved, 3u).type);
     TEST_ASSERT_EQUAL_UINT(1u, notebook_cell_at(saved, 0u).outputs);
@@ -389,7 +389,7 @@ static char s_given[8192];
 static unsigned long long s_given_length;
 static unsigned int s_given_times;
 
-static void text_given(const CliEachTextLengthCfg *args)
+static void text_given(const EachTextLengthCfg *args)
 {
     TEST_ASSERT_TRUE(args->length < sizeof(s_given));
     memor.cpy(&(MemoriaCfg){.dst = s_given, .src = args->text, .bytes = args->length});
@@ -400,9 +400,9 @@ static void text_given(const CliEachTextLengthCfg *args)
 
 void test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_an_id(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_cells_each", folder);
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     VerbaLinea full_line = {full, sizeof(full), 0ULL};
     mmgr_line_put(&full_line, folder);
     mmgr_line_put(&full_line, "/given.ipynb");
@@ -419,8 +419,8 @@ void test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_a
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_save.dirty, CliNotebookCellsSaveCfg, .key = "nb:a"));
     // no file came of the save
     unsigned long long size = 0ULL;
-    TEST_ASSERT_NULL(EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = &size,
-                                .owner = g_cli_notebook_open_owner));
+    TEST_ASSERT_NULL(EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full, .size_pointer = &size,
+                                .owner = g_notebook_open_owner));
     // the cells read from the file keep their ids, and the new cell has eight hex digits of its own
     TEST_ASSERT_TRUE(bytes_contain(s_given, s_given_length, "\"id\": \"a\""));
     TEST_ASSERT_TRUE(bytes_contain(s_given, s_given_length, "\"id\": \"c\""));
@@ -452,12 +452,12 @@ void test_a_model_is_open_and_its_cells_and_outputs_have_the_keys_of_their_texts
     char key[CLI_NOTEBOOK_TEXT_KEY];
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = "nb:a",
                                         .at = 0u, .output = CLI_NOTEBOOK_NONE, .key_out = key));
-    CliDocumentMarks marks;
-    TEST_ASSERT_EQUAL_INT(1, cli_document_marks(key, &marks));
+    DocumentMarks marks;
+    TEST_ASSERT_EQUAL_INT(1, document_marks(key, &marks));
     TEST_ASSERT_EQUAL_UINT64(2ULL, marks.lines);
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = "nb:a",
                                         .at = 0u, .output = 0u, .key_out = key));
-    TEST_ASSERT_EQUAL_INT(1, cli_document_marks(key, &marks));
+    TEST_ASSERT_EQUAL_INT(1, document_marks(key, &marks));
     TEST_ASSERT_EQUAL_UINT64(1ULL, marks.lines);
     // past the cells, past the outputs, and under a key with no model, there is no key
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = "nb:a",
@@ -473,7 +473,7 @@ void test_a_model_is_open_and_its_cells_and_outputs_have_the_keys_of_their_texts
 void test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells(void)
 {
     (void)opened("nb:a", "one.ipynb", s_notebook);
-    const unsigned long long before = mmgr_owner_in_use(g_cli_notebook_open_owner);
+    const unsigned long long before = mmgr_owner_in_use(g_notebook_open_owner);
     CliNotebookFrame *frame = NULL;
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_frame.alloc, CliNotebookCellsFrameCfg, .key = "nb:a",
                                         .count = 5u, .frame_out = &frame));
@@ -490,5 +490,5 @@ void test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells(v
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_NONE, frame->row[3].part);
     EMBED_CALL(cli_notebook_cells_frame.release, CliNotebookCellsFrameCfg, .frame_out = &frame);
     TEST_ASSERT_NULL(frame);
-    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_cli_notebook_open_owner));
+    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_notebook_open_owner));
 }

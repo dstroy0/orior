@@ -21,7 +21,7 @@ static const char *s_db_compiler;
 static char s_asked[64];
 static int s_adapter_found;
 static const char *s_spec_text;
-static CliJson s_spec;
+static Json s_spec;
 static unsigned int s_spec_root;
 // whether each build succeeds, and whether the language's build builds a program or runs the file
 static int s_build_ok;
@@ -31,10 +31,10 @@ static const char *s_python;
 // whether the pool is full as the plan begins
 static int s_pool_full;
 
-// `text` copied into `out`, which has room for CLI_PATH_MAX_LEN
+// `text` copied into `out`, which has room for PATH_MAX_LEN
 static void put(char *out, const char *text)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = out, .src = text, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = out, .src = text, .cap = PATH_MAX_LEN});
 }
 
 static int is_rust_given(const CliCargoTestsIdCfg *args)
@@ -64,7 +64,7 @@ static int program_get_given(const CliCompileDbRootFileCfg *args)
     }
     put(args->program->program, s_db_program);
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = args->program->compiler, .src = s_db_compiler, .cap = CLI_NAME_MAX_LEN});
+        &(CatenaFinitaCfg){.dst = args->program->compiler, .src = s_db_compiler, .cap = NAME_MAX_LEN});
     return 1;
 }
 
@@ -80,10 +80,10 @@ static int adapter_given(const CliDebugErrMsgCtx *args)
         mmgr_line_put(args->err_msg, "no debugger");
         return 0;
     }
-    *args->spec = EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .to = args->json_out,
+    *args->spec = EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = args->json_out,
                              .from = &s_spec, .node = s_spec_root);
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool, .src = "LLVM", .cap = CLI_NAME_MAX_LEN});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool_id, .src = "llvm", .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool, .src = "LLVM", .cap = NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool_id, .src = "llvm", .cap = NAME_MAX_LEN});
     put(args->program, "/usr/bin/lldb-dap");
     return 1;
 }
@@ -121,9 +121,9 @@ static int python_given(const CliTestRunsCfg *args)
     return 1;
 }
 
-static void full_given(const CliRootCtx *args)
+static void full_given(const JupyterRootCtx *args)
 {
-    VerbaLinea line = {args->joined, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->joined, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->relative);
@@ -136,7 +136,7 @@ static const CliDebugErrMsgNs s_test_adapter = {.adapter = adapter_given};
 static const CliDebugErrMsgProgramNs s_test_build_program = {.build_program = build_program_given};
 static const CliDebugErrMsgLanguageNs s_test_build = {.build = build_given};
 static const CliTestRunsNs s_test_python = {.test_python = python_given};
-static const CliRootNs s_test_root = {.full = full_given};
+static const RootNs s_test_root = {.full = full_given};
 
 // the source compiled here, with the test's Rust tests, compile database, adapter, builds, Python and root
 #define cli_cargo_tests_id s_test_cargo
@@ -145,7 +145,7 @@ static const CliRootNs s_test_root = {.full = full_given};
 #define cli_debug_err_msg_program_internal s_test_build_program
 #define cli_debug_err_msg_language_internal s_test_build
 #define cli_test_runs s_test_python
-#define cli_root_internal s_test_root
+#define root_internal s_test_root
 #include "ui/cli/src/debug/debug_start.c"
 #undef cli_cargo_tests_id
 #undef cli_compile_db_root_file
@@ -153,13 +153,13 @@ static const CliRootNs s_test_root = {.full = full_given};
 #undef cli_debug_err_msg_program_internal
 #undef cli_debug_err_msg_language_internal
 #undef cli_test_runs
-#undef cli_root_internal
+#undef root_internal
 
 // The place that the plan stores the session's start in, and the plan. Also what a plan says of why it failed, and the
 // arguments that it made, written
 static CliDebugSession *s_place;
 static CliDebugPlan s_plan;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 static char s_arguments[2048];
 
@@ -172,12 +172,12 @@ static int planned(const char *start, const char *options)
 {
     // the spec of the adapter that the search gives, read anew for the case
     g_platform_guard->buf_release(s_spec.node, mmgr_owner_of_buf(platform_pool_series(), s_spec.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_spec,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_spec,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    s_spec_root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &s_spec,
+    s_spec_root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_spec,
                              .text = s_spec_text, .size = CLI_UNITY_LENGTH(s_spec_text), .nodes_more = 0u,
                              .text_more = 0ULL, .err_msg = &s_err, .owner = g_checks_owner);
-    TEST_ASSERT_NOT_EQUAL_UINT(CLI_JSON_NONE, s_spec_root);
+    TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, s_spec_root);
     static char text[1u << 17u];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "{\"start\":");
@@ -187,28 +187,28 @@ static int planned(const char *start, const char *options)
     mmgr_line_ch(&line, '}');
     TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
     unsigned int root = 0u;
-    const CliJson *const json = cli_unity_parsed(text, line.at, &root);
-    TEST_ASSERT_NOT_EQUAL_UINT(CLI_JSON_NONE, root);
+    const Json *const json = cli_unity_parsed(text, line.at, &root);
+    TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, root);
     if (s_pool_full)
     {
-        cli_unity_pool_filled(g_cli_debug_owner);
+        cli_unity_pool_filled(g_debug_owner);
     }
     const int made = EMBED_CALL(cli_debug_plan, CliDebugStartCfg, .place = s_place, .root = "/r", .json = json,
-                                .start = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                .start = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                     .json_read = json, .object = root, .name = "start"),
-                                .options = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                .options = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                       .json_read = json, .object = root, .name = "options"),
                                 .plan = &s_plan, .err_msg = &s_err);
     s_arguments[0] = '\0';
-    CliJson stored;
-    if (made && EMBED_CALL(cli_json_tree_stored.json_pinned, CliJsonTreeStoredCfg, .stored_read = &s_place->start,
+    Json stored;
+    if (made && EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg, .stored_read = &s_place->start,
                            .json = &stored))
     {
         VerbaLinea written = {s_arguments, sizeof(s_arguments), 0ULL};
-        EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &stored,
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &stored,
                    .node = s_plan.arguments, .out = &written, .indent = 0u, .sorted = 1);
         (void)mmgr_line_finish(&written);
-        g_platform_guard->buf_release(stored.node, g_cli_debug_owner);
+        g_platform_guard->buf_release(stored.node, g_debug_owner);
     }
     return made;
 }
@@ -224,7 +224,7 @@ static const char *why_read(void)
 static int arguments_hold(const char *part)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = s_arguments, .cap = sizeof(s_arguments), .other = part, .other_cap = CLI_POOL_BYTES}) != NULL;
+               .src = s_arguments, .cap = sizeof(s_arguments), .other = part, .other_cap = POOL_BYTES}) != NULL;
 }
 
 void setUp(void)
@@ -249,7 +249,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    cli_json_stored_release(&(CliJsonStoredCfg){.stored = &g_cli_debug.sessions[0].start});
+    json_stored_release(&(JsonStoredCfg){.stored = &g_cli_debug.sessions[0].start});
     g_platform_guard->buf_release(s_spec.node, mmgr_owner_of_buf(platform_pool_series(), s_spec.node));
     s_spec.node = NULL;
     cli_unity_parsed_released();
@@ -260,7 +260,7 @@ void test_a_start_with_no_room_for_its_tree_says_so(void)
 {
     // the messages read before the pool fills, as the program reads them before it runs out of memory. A first read
     // with a full pool gives each message's id
-    const char *const expected = cli_message("debug-start.not-enough-memory-start");
+    const char *const expected = command_line_message("debug-start.not-enough-memory-start");
     s_pool_full = 1;
     TEST_ASSERT_FALSE(planned("{\"type\":\"file\"}", "{}"));
     cli_unity_pool_emptied();
@@ -497,7 +497,7 @@ void test_a_child_with_no_parent_names_the_field(void)
 void test_a_child_of_a_session_that_ended_says_so(void)
 {
     TEST_ASSERT_FALSE(planned("{\"type\":\"child\",\"parent\":5}", "{}"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-session.session-ended"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-session.session-ended"), why_read());
 }
 
 // session 5 listed in the second place, in `language`
@@ -507,7 +507,7 @@ static void parent_listed(const char *language)
     parent->reserved = 1;
     parent->list_entries = 1;
     parent->info.id = 5ULL;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = parent->info.language, .src = language, .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = parent->info.language, .src = language, .cap = NAME_MAX_LEN});
     // a place of another session that the list does not hold, and a listed session of another number
     g_cli_debug.sessions[2].reserved = 1;
     g_cli_debug.sessions[2].info.id = 5ULL;
@@ -534,7 +534,7 @@ void test_a_child_named_in_its_config_attaches_in_its_parents_language(void)
 }
 
 // a start of the JSON `head`, then a text of `size` 'h's, then `tail`, into s_long
-static char s_long[CLI_PATH_MAX_LEN * 4u];
+static char s_long[PATH_MAX_LEN * 4u];
 static const char *long_start(const char *head, unsigned int size, const char *tail)
 {
     VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
@@ -550,32 +550,32 @@ static const char *long_start(const char *head, unsigned int size, const char *t
 
 void test_a_field_or_a_childs_host_past_its_room_names_the_field_and_one_that_fits_plans(void)
 {
-    // an address's host of CLI_NAME_MAX_LEN bytes has no room for its end, and one byte less fits
+    // an address's host of NAME_MAX_LEN bytes has no room for its end, and one byte less fits
     TEST_ASSERT_FALSE(
-        planned(long_start("{\"type\":\"address\",\"port\":1,\"host\":\"", CLI_NAME_MAX_LEN, "\"}"), "{}"));
+        planned(long_start("{\"type\":\"address\",\"port\":1,\"host\":\"", NAME_MAX_LEN, "\"}"), "{}"));
     TEST_ASSERT_EQUAL_STRING("field `host` is longer than impero holds", why_read());
     s_err.at = 0ULL;
     TEST_ASSERT_TRUE(
-        planned(long_start("{\"type\":\"address\",\"port\":1,\"host\":\"", CLI_NAME_MAX_LEN - 1u, "\"}"), "{}"));
-    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_plan.host));
+        planned(long_start("{\"type\":\"address\",\"port\":1,\"host\":\"", NAME_MAX_LEN - 1u, "\"}"), "{}"));
+    TEST_ASSERT_EQUAL_UINT64(NAME_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_plan.host));
     // a type past its room
     s_err.at = 0ULL;
-    TEST_ASSERT_FALSE(planned(long_start("{\"type\":\"", CLI_NAME_MAX_LEN, "\"}"), "{}"));
+    TEST_ASSERT_FALSE(planned(long_start("{\"type\":\"", NAME_MAX_LEN, "\"}"), "{}"));
     TEST_ASSERT_EQUAL_STRING("field `type` is longer than impero holds", why_read());
     // a child's host past its room, and one that fits
     parent_listed("python");
     s_err.at = 0ULL;
     TEST_ASSERT_FALSE(
         planned(long_start("{\"type\":\"child\",\"parent\":5,\"config\":{\"connect\":{\"port\":1,\"host\":\"",
-                           CLI_NAME_MAX_LEN, "\"}}}"),
+                           NAME_MAX_LEN, "\"}}}"),
                 "{}"));
     TEST_ASSERT_EQUAL_STRING("field `host` is longer than impero holds", why_read());
     s_err.at = 0ULL;
     TEST_ASSERT_TRUE(
         planned(long_start("{\"type\":\"child\",\"parent\":5,\"config\":{\"connect\":{\"port\":1,\"host\":\"",
-                           CLI_NAME_MAX_LEN - 1u, "\"}}}"),
+                           NAME_MAX_LEN - 1u, "\"}}}"),
                 "{}"));
-    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_plan.host));
+    TEST_ASSERT_EQUAL_UINT64(NAME_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_plan.host));
 }
 
 void test_a_child_with_a_process_number_is_named_by_it_and_connects_locally(void)
@@ -600,7 +600,7 @@ void test_a_recording_replays_in_impero_with_the_tests_python(void)
     s_python = "/usr/bin/python3";
     TEST_ASSERT_TRUE(planned("{\"type\":\"record\",\"path\":\"run.rec\"}", "{}"));
     TEST_ASSERT_TRUE(s_plan.recording);
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-start.orior-recorder"), s_plan.tool);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-start.orior-recorder"), s_plan.tool);
     TEST_ASSERT_EQUAL_STRING("", s_plan.program);
     TEST_ASSERT_EQUAL_STRING("run.rec", s_plan.name);
     TEST_ASSERT_EQUAL_STRING("launch", s_plan.request);
@@ -630,5 +630,5 @@ void test_a_start_past_its_tree_says_it_does_not_fit(void)
     mmgr_line_put(&line, "]}}");
     TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
     TEST_ASSERT_FALSE(planned(start, "{}"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-start.session-s-start-does"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-start.session-s-start-does"), why_read());
 }

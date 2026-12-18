@@ -31,9 +31,9 @@ typedef struct
     const char *tree;
     const char *path;
     VerbaLinea *out;
-    const CliTextPosition *sites;
+    const TextPosition *sites;
     unsigned int count;
-    const CliJson *json;
+    const Json *json;
     unsigned int item;
     const char *site;
     const CliServersCalls *calls;

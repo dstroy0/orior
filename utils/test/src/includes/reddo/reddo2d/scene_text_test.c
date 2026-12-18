@@ -21,12 +21,12 @@
 
 static double s_cell[1u << 16u];
 static unsigned char s_block[1u << 20u];
-static GuiCompositor s_compositor;
+static Compositor s_compositor;
 static Reddo2dGame s_game;
 static Reddo2dWorld s_world;
 static Reddo2dScene s_scene;
 static FontProgram s_program;
-static GuiColor s_pixels[CHECK_WIDTH * CHECK_HEIGHT * 4u];
+static Color s_pixels[CHECK_WIDTH * CHECK_HEIGHT * 4u];
 
 // a font of 8 pixels: the letter I and the figures of a value, each one stroke down its cell
 static const char s_font_text[] = "font check\n"
@@ -75,7 +75,7 @@ static unsigned int game_of(const char *text, unsigned int *line)
     }
     EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = s_cell, .game = &s_game);
     return EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length_of(text), .game = &s_game,
-                      .owner = g_cli_view_owner, .line_out = line);
+                      .owner = g_view_owner, .line_out = line);
 }
 
 // the read of the game text `text`: its answer, which must be `answer`, at the line `line`
@@ -90,29 +90,29 @@ static int refused(const char *text, unsigned int answer, unsigned int line)
 // into `line`
 static unsigned int baked(embed_u32 glyphs, unsigned int *line)
 {
-    const GuiCompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, glyphs, 64u};
-    unsigned int answer = EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &s_compositor,
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, glyphs, 64u};
+    unsigned int answer = EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor,
                                      .limits = limits, .block = s_block, .bytes = sizeof(s_block))
                               ? REDDO2D_READ
                               : REDDO2D_NO_CELL;
-    answer = ((answer == REDDO2D_READ) && EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg,
+    answer = ((answer == REDDO2D_READ) && EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg,
                                                      .compositor = &s_compositor, .surface = 0u, .width = CHECK_WIDTH,
                                                      .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u))
                  ? REDDO2D_READ
                  : REDDO2D_NO_CELL;
     answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &s_scene,
-                                                   .game_read = &s_game, .owner = g_cli_view_owner, .line_out = line)
+                                                   .game_read = &s_game, .owner = g_view_owner, .line_out = line)
                                       : answer;
     return (answer == REDDO2D_READ)
                ? EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
                             .program = &s_program, .size = s_game.font_size, .compositor = &s_compositor,
-                            .owner = g_cli_view_owner, .line_out = line)
+                            .owner = g_view_owner, .line_out = line)
                : answer;
 }
 
 // The world drawn and composed, then its texts laid at the scale `scale` and shown over a raster at that scale. The box
 // of the texts that changed goes into `box`. The answer is the count of the texts and the commands that do not go
-static unsigned int drawn(unsigned int scale, GuiCompositorRect *box)
+static unsigned int drawn(unsigned int scale, CompositorRect *box)
 {
     unsigned int refused_count =
         EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .world_read = &s_world,
@@ -122,8 +122,8 @@ static unsigned int drawn(unsigned int scale, GuiCompositorRect *box)
         s_pixels[at] = CHECK_BLACK;
     }
     // a scale of the check is 2 at most, far inside an int
-    const GuiCompositorRect clip = {0, 0, (embed_i32)(CHECK_WIDTH * scale), (embed_i32)(CHECK_HEIGHT * scale)};
-    GuiRaster raster = {CHECK_WIDTH * scale, CHECK_HEIGHT * scale, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const CompositorRect clip = {0, 0, (embed_i32)(CHECK_WIDTH * scale), (embed_i32)(CHECK_HEIGHT * scale)};
+    Raster raster = {CHECK_WIDTH * scale, CHECK_HEIGHT * scale, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     refused_count +=
         EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &s_scene, .world_read = &s_world,
                    .compositor = &s_compositor, .scale = scale, .left = 0, .top = 0, .clip = clip, .box_out = box);
@@ -185,17 +185,17 @@ static void drawn_checked(void)
     unsigned int line = 0u;
     cli_check((game_of(s_text, &line) == REDDO2D_READ) && (baked(64u, &line) == REDDO2D_READ),
               "the glyphs of the texts bake into the atlas");
-    cli_check((s_scene.gui_end - s_scene.gui_first == 1u) && (s_scene.text_count[s_scene.gui_first] == 1u) &&
+    cli_check((s_scene.reddo_end - s_scene.reddo_first == 1u) && (s_scene.text_count[s_scene.reddo_first] == 1u) &&
                   (s_scene.text_baseline == REDDO2D_FIXED(6)),
               "the word of the game is a run of one glyph, with the baseline of the font at its size");
-    cli_check((s_scene.figure_entry[0] != GUI_COMPOSITOR_NO_GLYPH) &&
-                  (s_scene.figure_entry[11] != GUI_COMPOSITOR_NO_GLYPH) && (s_scene.figure_advance[0] > 0),
+    cli_check((s_scene.figure_entry[0] != COMPOSITOR_NO_GLYPH) &&
+                  (s_scene.figure_entry[11] != COMPOSITOR_NO_GLYPH) && (s_scene.figure_advance[0] > 0),
               "the figures of a value bake where a text draws a variable");
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game, .line_out = &line) ==
                   REDDO2D_READ,
               "the world of the check begins");
-    GuiCompositorRect box = {0, 0, 0, 0};
-    const GuiCompositorGlyph *const laid = s_scene.laid_glyphs;
+    CompositorRect box = {0, 0, 0, 0};
+    const CompositorGlyph *const laid = s_scene.laid_glyphs;
     const embed_i32 baseline = s_scene.text_baseline;
     cli_check((drawn(1u, &box) == 0u) && (s_scene.laid_runs == 2u) && (s_scene.laid_glyphs_count == 2u) &&
                   (laid[0].x == REDDO2D_FIXED(2)) && (laid[0].y == (REDDO2D_FIXED(2) + baseline)) &&
@@ -213,7 +213,7 @@ static void drawn_checked(void)
               "a value with a fraction has two figures after its point, and its change gives a box");
     s_world.variable[0][0] = REDDO2D_FIXED(-12);
     (void)drawn(1u, &box);
-    const GuiCompositorGlyph *const figures = &laid[1];
+    const CompositorGlyph *const figures = &laid[1];
     cli_check((s_scene.laid_runs == 3u) && (figures[0].entry == s_scene.figure_entry[10]) &&
                   (figures[1].entry == s_scene.figure_entry[1]) && (figures[2].entry == s_scene.figure_entry[2]) &&
                   (figures[1].x == (figures[0].x + s_scene.figure_advance[10])),
@@ -223,7 +223,7 @@ static void drawn_checked(void)
     cli_check(s_scene.laid_runs == 1u, "an instance that is not visible lays no text");
     cli_check((EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
                           .program = &s_program, .size = s_game.font_size, .scale = 2u, .compositor = &s_compositor,
-                          .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ) &&
+                          .owner = g_view_owner, .line_out = &line) == REDDO2D_READ) &&
                   (s_scene.text_scale == 2u) && (s_scene.text_baseline == REDDO2D_FIXED(13)),
               "the texts bake again at the scale of the window, at their size times the scale");
     cli_check((drawn(2u, &box) == 0u) && (laid[0].x == REDDO2D_FIXED(4)) &&
@@ -243,7 +243,7 @@ static const char s_bars_text[] = "game bars\n"
                                   "draw_gui draw_healthbar(25 px 30 10 11 13)\n";
 
 // the count of the pixels of the last show of the color `color`, in the box of `width` by `height` at `x`, `y`
-static unsigned int colored_in(GuiColor color, unsigned int x, unsigned int y, unsigned int width, unsigned int height)
+static unsigned int colored_in(Color color, unsigned int x, unsigned int y, unsigned int width, unsigned int height)
 {
     unsigned int count = 0u;
     for (unsigned int row = y; row < (y + height); row += 1u)
@@ -263,15 +263,15 @@ static void bars_checked(void)
                   (EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game,
                               .line_out = &line) == REDDO2D_READ),
               "the game of the bars reads, and its world begins");
-    GuiCompositorRect box = {0, 0, 0, 0};
+    CompositorRect box = {0, 0, 0, 0};
     // the color of a bar at half, from red to green
-    const GuiColor half = 0xff7f8000u;
+    const Color half = 0xff7f8000u;
     cli_check((drawn(1u, &box) == 0u) && (s_scene.laid_bars_count == 2u) &&
                   (colored_in(half, 2u, 2u, 10u, 4u) == 40u) && (colored_in(half, 12u, 2u, 10u, 4u) == 0u) &&
                   (box.x <= 2) && (box.width >= 29),
               "a bar at half fills half of its box from its first corner, and the bars give the box that they cover");
     // the color of a bar at a quarter
-    const GuiColor quarter = 0xffbf4000u;
+    const Color quarter = 0xffbf4000u;
     cli_check((colored_in(quarter, 26u, 10u, 5u, 4u) == 20u) && (colored_in(quarter, 11u, 10u, 15u, 4u) == 0u),
               "a bar whose first corner is on the right fills from the right");
     (void)drawn(1u, &box);
@@ -296,11 +296,11 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     unsigned int line = 0u;
     const unsigned int read =
         EMBED_CALL(font_program.read, FontProgramCfg, .text = s_font_text, .size = sizeof(s_font_text) - 1u,
-                   .owner = g_cli_view_owner, .program_out = &s_program, .line_out = &line);
+                   .owner = g_view_owner, .program_out = &s_program, .line_out = &line);
     cli_check(read == FONT_READ, "the font of the check reads");
     read_checked();
     drawn_checked();

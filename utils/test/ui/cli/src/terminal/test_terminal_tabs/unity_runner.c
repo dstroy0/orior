@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/pool/pool.h"
 #include "includes/command_line/rings.h"
 #include "includes/editor/document.h"

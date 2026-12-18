@@ -7,7 +7,7 @@
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A way to run the file: the toolchain and its line
 typedef struct
@@ -34,14 +34,14 @@ typedef struct
 void cli_run_file_quote(const CliRunFileCfg *args)
 {
     mmgr_line_ch(args->out, '\'');
-    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES});
+    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
     for (unsigned long long at = 0ULL; at < whole;)
     {
-        const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = args->path, .at = at, .size = whole, .set = "'");
         const embed_word from = args->out->at;
         const embed_word reserved = mmgr_line_put_n(args->out, args->path + at, (embed_word)(stop - at));
-        EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = args->out->out + from, .size = reserved,
+        EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->out->out + from, .size = reserved,
                    .from = '\\', .to = '/');
         if (stop < whole)
         {
@@ -57,7 +57,7 @@ typedef struct
     const char *path;
     const char **name;
     unsigned long long *stem;
-    const CliJson *json;
+    const Json *json;
     unsigned int manifest;
     const char *language;
     const char *extension;
@@ -71,7 +71,7 @@ typedef struct
     const char *root;
     const CliNamed *ways;
     unsigned int named_u32;
-    const char (*folders)[CLI_PATH_MAX_LEN];
+    const char (*folders)[PATH_MAX_LEN];
     unsigned int count;
     VerbaLinea *out;
 } RunFileCtx;
@@ -83,18 +83,18 @@ EMBED_INLINE const char *cli_name_split(const RunFileCtx *args)
     unsigned long long *stem = args->stem;
     const char *start = args->path;
     const unsigned long long start_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     start = (start_end != 0ULL) ? (args->path + start_end) : start;
     *name = start;
     const char *const dot =
-        EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = start,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = start, .cap = CLI_POOL_BYTES}), .byte = '.');
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = start,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}), .byte = '.');
     const int split = (dot != NULL) && (dot != start) &&
-                      (!cellul.eq(&(CatenaFinitaCfg){.src = start, .other = "..", .cap = CLI_POOL_BYTES}));
+                      (!cellul.eq(&(CatenaFinitaCfg){.src = start, .other = "..", .cap = POOL_BYTES}));
     // the dot lies in the name, at or past its start
     *stem =
-        split ? (unsigned long long)(dot - start) : cellul.len(&(CatenaFinitaCfg){.src = start, .cap = CLI_POOL_BYTES});
+        split ? (unsigned long long)(dot - start) : cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES});
     return split ? (dot + 1) : NULL;
 }
 
@@ -102,35 +102,35 @@ EMBED_INLINE const char *cli_name_split(const RunFileCtx *args)
 // into `named`: their count
 EMBED_INLINE unsigned int cli_ways(const RunFileCtx *args)
 {
-    const CliJson *json = args->json;
-    char keys[2][CLI_NAME_MAX_LEN];
+    const Json *json = args->json;
+    char keys[2][NAME_MAX_LEN];
     VerbaLinea with = {keys[0], sizeof(keys[0]), 0ULL};
     mmgr_line_put(&with, args->language);
     mmgr_line_ch(&with, '.');
-    EMBED_CALL(cli_text_out_name.append_lower, CliTextOutNameCfg, .out = &with,
+    EMBED_CALL(text_out_name.append_lower, TextOutNameCfg, .out = &with,
                .text = (args->extension != NULL) ? args->extension : "");
     mmgr_line_finish(&with);
     memor.cpy(
         &(MemoriaCfg){.dst = keys[1],
                       .src = args->language,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->language, .cap = CLI_POOL_BYTES}) + 1u});
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->language, .cap = POOL_BYTES}) + 1u});
     unsigned int count = 0u;
     for (unsigned int key = 0u; key < 2u; key += 1u)
     {
         unsigned int index = 0u;
         while (count < CLI_RUN_NAMED)
         {
-            const unsigned int tool = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int tool = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                  .json_read = json, .array = args->manifest, .index = index);
-            if (tool == CLI_JSON_NONE)
+            if (tool == JSON_NONE)
             {
                 break;
             }
-            const unsigned int runs = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            const unsigned int runs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                  .json_read = json, .object = tool, .name = "runs");
             const char *const line =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = runs, .name = keys[key]),
                            .length_pointer = NULL);
             if (line != NULL)
@@ -147,66 +147,66 @@ EMBED_INLINE unsigned int cli_ways(const RunFileCtx *args)
 // the name `{name}`, `length` bytes, filled into the line: 1, or 0 with why given
 EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     const unsigned long long copied_len = (args->length < sizeof(key)) ? args->length : (sizeof(key) - 1ULL);
     memor.cpy(&(MemoriaCfg){.dst = key, .src = args->name_value, .bytes = copied_len});
     key[copied_len] = '\0';
-    if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "file", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "file", .cap = POOL_BYTES}))
     {
         EMBED_CALL(cli_run_file.quote, CliRunFileCfg, .out = args->line, .path = args->filling->path);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "path", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "path", .cap = POOL_BYTES}))
     {
-        (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = args->line, .text = args->filling->path,
-                         .from = '\\', .to = '/');
+        (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = args->line,
+                         .text = args->filling->path, .from = '\\', .to = '/');
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "dir", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "dir", .cap = POOL_BYTES}))
     {
-        char parent[CLI_PATH_MAX_LEN];
+        char parent[PATH_MAX_LEN];
         EMBED_CALL(cli_run_file.quote, CliRunFileCfg, .out = args->line,
-                   .path = EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx,
+                   .path = EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx,
                                       .path = args->filling->path, .out = parent)
                                ? parent
                                : args->filling->root);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "stem", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "stem", .cap = POOL_BYTES}))
     {
         mmgr_line_put_n(args->line, args->filling->name, args->filling->stem);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "out", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "out", .cap = POOL_BYTES}))
     {
-        char made[CLI_PATH_MAX_LEN];
+        char made[PATH_MAX_LEN];
         VerbaLinea folder = {made, sizeof(made), 0ULL};
         mmgr_line_put(&folder, args->filling->root);
         mmgr_line_put(&folder, "/build/run");
         if ((mmgr_line_finish(&folder) == 0ULL) ||
             !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = made))
         {
-            mmgr_line_put(args->err_msg, cli_message("run-file.build-run-cannot-make"));
+            mmgr_line_put(args->err_msg, command_line_message("run-file.build-run-cannot-make"));
             return 0;
         }
-        char out[CLI_PATH_MAX_LEN];
+        char out[PATH_MAX_LEN];
         VerbaLinea file = {out, sizeof(out), 0ULL};
         mmgr_line_put(&file, made);
         mmgr_line_ch(&file, '/');
         mmgr_line_put_n(&file, args->filling->name, args->filling->stem);
-        mmgr_line_put(&file, g_cli_system_facts.program_end);
+        mmgr_line_put(&file, g_system_facts.program_end);
         mmgr_line_finish(&file);
         EMBED_CALL(cli_run_file.quote, CliRunFileCfg, .out = args->line, .path = out);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "program", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "program", .cap = POOL_BYTES}))
     {
         EMBED_CALL(cli_run_file.quote, CliRunFileCfg, .out = args->line, .path = args->filling->program);
     }
     else
     {
         const char *const names[1] = {key};
-        char other[CLI_PATH_MAX_LEN];
-        if (!EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = args->filling->folder,
+        char other[PATH_MAX_LEN];
+        if (!EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = args->filling->folder,
                         .names = names, .count = 1u, .path = other))
         {
-            cli_message_put(
-                &(CliMessageCfg){.id = "run-file.no",
+            command_line_message_put(
+                &(MessageCfg){.id = "run-file.no",
                                  .out = args->err_msg,
                                  .names = (const char *const[]){"tool_name", "key", "folder"},
                                  .values = (const char *const[]){args->filling->tool_name, key, args->filling->folder},
@@ -222,16 +222,16 @@ EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
 EMBED_INLINE int cli_template_fill(const RunFileCtx *args)
 {
     const char *rest = args->template;
-    for (const char *open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '{'});
-         open != NULL; open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '{'}))
+    for (const char *open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '{'});
+         open != NULL; open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '{'}))
     {
         // the open brace lies in the rest, at or past its start
         mmgr_line_put_n(args->line, rest, (unsigned long long)(open - rest));
-        const char *const close = cellul.chr(&(CatenaFinitaCfg){.src = open, .cap = CLI_POOL_BYTES, .byte = '}'});
+        const char *const close = cellul.chr(&(CatenaFinitaCfg){.src = open, .cap = POOL_BYTES, .byte = '}'});
         if (close == NULL)
         {
-            cli_message_put(
-                &(CliMessageCfg){.id = "run-file.s-line-open",
+            command_line_message_put(
+                &(MessageCfg){.id = "run-file.s-line-open",
                                  .out = args->err_msg,
                                  .names = (const char *const[]){"tool_name", "language"},
                                  .values = (const char *const[]){args->filling->tool_name, args->filling->language},
@@ -256,36 +256,36 @@ EMBED_INLINE int cli_template_fill(const RunFileCtx *args)
 EMBED_INLINE int run_file_find(const RunFileCtx *args)
 {
     const char *path = args->path;
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     VerbaLinea *out = args->out;
     const char *name = path;
     unsigned long long stem = 0ULL;
     (void)EMBED_CALL(cli_name_split, RunFileCtx, .path = path, .name = &name, .stem = &stem);
-    CliFound found_tool;
+    Found found_tool;
     unsigned int way = 0u;
     int found = 0;
     for (; !found && (way < args->named_u32); way += found ? 0u : 1u)
     {
-        EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = json, .tool = args->ways[way].tool,
+        EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = json, .tool = args->ways[way].tool,
                    .path_callback = args->folders, .count = args->count, .found = &found_tool);
         found = found_tool.has_program;
     }
     if (!found)
     {
-        char tools[CLI_PATH_MAX_LEN];
+        char tools[PATH_MAX_LEN];
         VerbaLinea tools_line = {tools, sizeof(tools), 0ULL};
         for (unsigned int at = 0u; at < args->named_u32; at += 1u)
         {
             const char *const displayed =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = args->ways[at].tool, .name = "name"),
                            .length_pointer = NULL);
-            mmgr_line_put(&tools_line, (at != 0u) ? cli_message("list.or") : "");
+            mmgr_line_put(&tools_line, (at != 0u) ? command_line_message("list.or") : "");
             mmgr_line_put(&tools_line, (displayed != NULL) ? displayed : "");
         }
         (void)mmgr_line_finish(&tools_line);
-        cli_message_put(&(CliMessageCfg){.id = "toolchains.runtime-not-found",
+        command_line_message_put(&(MessageCfg){.id = "toolchains.runtime-not-found",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"tools"},
                                          .values = (const char *const[]){tools},
@@ -293,12 +293,12 @@ EMBED_INLINE int run_file_find(const RunFileCtx *args)
         return 0;
     }
     const char *const tool_name =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = args->ways[way].tool, .name = "name"),
                    .length_pointer = NULL);
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = found_tool.program,
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = found_tool.program,
                     .out = folder))
     {
         folder[0] = '\0';
@@ -308,9 +308,9 @@ EMBED_INLINE int run_file_find(const RunFileCtx *args)
     // the call writes the line straight into the answer's string as it fills it
     mmgr_line_put(out, "{\"line\":");
     char piece[1024];
-    CliJsonQuoting quoting;
+    JsonQuoting quoting;
     VerbaLinea run;
-    EMBED_CALL(cli_json_tree_out.json_quoting_begin, CliJsonTreeOutCfg, .quoting = &quoting, .out = out, .line = &run,
+    EMBED_CALL(json_tree_out.json_quoting_begin, JsonTreeOutCfg, .quoting = &quoting, .out = out, .line = &run,
                .piece = piece, .piece_size = sizeof(piece));
     mmgr_line_put(&run, "( cd ");
     EMBED_CALL(cli_run_file.quote, CliRunFileCfg, .out = &run, .path = args->root);
@@ -321,10 +321,10 @@ EMBED_INLINE int run_file_find(const RunFileCtx *args)
         return 0;
     }
     mmgr_line_put(&run, " )");
-    EMBED_CALL(cli_json_tree_out.json_quoting_end, CliJsonTreeOutCfg, .quoting = &quoting, .line = &run);
+    EMBED_CALL(json_tree_out.json_quoting_end, JsonTreeOutCfg, .quoting = &quoting, .line = &run);
     mmgr_line_put(out, ",\"tool\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = filling.tool_name,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = filling.tool_name, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = filling.tool_name,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = filling.tool_name, .cap = POOL_BYTES}));
     mmgr_line_ch(out, '}');
     return 1;
 }
@@ -332,8 +332,8 @@ EMBED_INLINE int run_file_find(const RunFileCtx *args)
 int cli_run_file_line(const CliRunFileCfg *args)
 {
     CliNamed ways[CLI_RUN_NAMED];
-    CliJson json;
-    const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
+    Json json;
+    const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
     const char *name = args->path;
     unsigned long long stem = 0ULL;
@@ -344,7 +344,7 @@ int cli_run_file_line(const CliRunFileCfg *args)
     int done = 0;
     if (named == 0u)
     {
-        cli_message_put(&(CliMessageCfg){.id = "run-file.impero-no-way-run",
+        command_line_message_put(&(MessageCfg){.id = "run-file.impero-no-way-run",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"language"},
                                          .values = (const char *const[]){args->language},
@@ -353,15 +353,15 @@ int cli_run_file_line(const CliRunFileCfg *args)
     else
     {
         unsigned int count = 0u;
-        char (*const folders)[CLI_PATH_MAX_LEN] = cli_toolchains_path_allocated(&count, g_cli_runs_owner);
+        char (*const folders)[PATH_MAX_LEN] = toolchains_path_allocated(&count, g_runs_owner);
         done = EMBED_CALL(run_file_find, RunFileCtx, .root = args->root, .path = args->path, .language = args->language,
                           .json = &json, .ways = ways, .named_u32 = named,
-                          .folders = (const char (*)[CLI_PATH_MAX_LEN])folders, .count = count, .out = args->out,
+                          .folders = (const char (*)[PATH_MAX_LEN])folders, .count = count, .out = args->out,
                           .err_msg = args->err_msg);
-        g_platform_guard->buf_release(folders, g_cli_runs_owner);
+        g_platform_guard->buf_release(folders, g_runs_owner);
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return done;
 }

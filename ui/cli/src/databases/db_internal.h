@@ -86,7 +86,7 @@ typedef struct
     char text[CLI_DB_LITE_LINE];
     CliDbHead head;
     CliDbValue row[CLI_DB_COLUMNS];
-    char path_text[CLI_PATH_TEXT];
+    char path_text[PATH_TEXT];
 } CliDbLite;
 
 // One link to a database: its type and the connection of that type
@@ -116,7 +116,7 @@ typedef struct
     int has_columns;
     CliDbColumn columns[CLI_DB_COLUMNS];
     unsigned int column_count;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long rows;
     unsigned long long size;
     unsigned long long marks[CLI_DB_RESULTS_MARKS];
@@ -130,8 +130,8 @@ typedef struct
 struct CliDbOpen
 {
     CliDbConnection config;
-    char root[CLI_PATH_MAX_LEN];
-    char password[CLI_NAME_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char password[NAME_MAX_LEN];
     CliDbLink query;
     CliDbLink meta;
     CliDbStop stop;
@@ -142,8 +142,8 @@ struct CliDbOpen
     int busy;
     CliDbTunnel tunnel;
     CliDbResults results;
-    char version[CLI_NAME_MAX_LEN];
-    char zone[CLI_NAME_MAX_LEN];
+    char version[NAME_MAX_LEN];
+    char zone[NAME_MAX_LEN];
 };
 
 // a link opened to `config`'s database at `host`:`port`, read-only where `read_only`: 1, or 0 with the failure given
@@ -287,7 +287,7 @@ struct CliDbContextCtx
     CliDbResults *results;
     unsigned long long start;
     unsigned long long end;
-    void (*each_callback)(const CliEachLineSizeCfg *args);
+    void (*each_callback)(const EachLineSizeCfg *args);
 };
 
 struct CliDbHostCtx
@@ -319,7 +319,7 @@ struct CliDbLinkContextCtx
 {
     CliDbLink *link;
     void *context;
-    void (*each)(const CliEachNoticeCfg *args);
+    void (*each)(const EachNoticeCfg *args);
 };
 
 struct CliDbFailureFileCtx

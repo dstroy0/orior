@@ -32,12 +32,12 @@
 // The ambient light on each channel. The signs of the normal across and down, which the flip of the region sets
 typedef struct
 {
-    float x[GUI_COMPOSITOR_LIGHTS];
-    float y[GUI_COMPOSITOR_LIGHTS];
-    float z[GUI_COMPOSITOR_LIGHTS];
-    float red[GUI_COMPOSITOR_LIGHTS];
-    float green[GUI_COMPOSITOR_LIGHTS];
-    float blue[GUI_COMPOSITOR_LIGHTS];
+    float x[COMPOSITOR_LIGHTS];
+    float y[COMPOSITOR_LIGHTS];
+    float z[COMPOSITOR_LIGHTS];
+    float red[COMPOSITOR_LIGHTS];
+    float green[COMPOSITOR_LIGHTS];
+    float blue[COMPOSITOR_LIGHTS];
     embed_u32 count;
     float ambient_red;
     float ambient_green;
@@ -74,12 +74,12 @@ EMBED_INLINE float light_least(float one, float other)
 }
 
 // the lights of a row read into their set
-static void light_set_read(LightSet *set, const GuiCompositorLightRowCfg *args)
+static void light_set_read(LightSet *set, const CompositorLightRowCfg *args)
 {
-    set->count = (args->light_count > GUI_COMPOSITOR_LIGHTS) ? GUI_COMPOSITOR_LIGHTS : args->light_count;
+    set->count = (args->light_count > COMPOSITOR_LIGHTS) ? COMPOSITOR_LIGHTS : args->light_count;
     for (embed_u32 at = 0u; at < set->count; at += 1u)
     {
-        const GuiCompositorLight *const light = &args->lights[at];
+        const CompositorLight *const light = &args->lights[at];
         set->x[at] = light->x;
         set->y[at] = light->y;
         set->z[at] = light->z;
@@ -92,8 +92,8 @@ static void light_set_read(LightSet *set, const GuiCompositorLightRowCfg *args)
     set->ambient_green = (float)((args->ambient >> 8u) & 0xffu) * LIGHT_BYTE;
     set->ambient_blue = (float)(args->ambient & 0xffu) * LIGHT_BYTE;
     // green is the way up the image, and down the surface is the other way
-    set->sign_x = ((args->flip & GUI_COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0f : 1.0f;
-    set->sign_y = ((args->flip & GUI_COMPOSITOR_FLIP_DOWN) != 0u) ? 1.0f : -1.0f;
+    set->sign_x = ((args->flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0f : 1.0f;
+    set->sign_y = ((args->flip & COMPOSITOR_FLIP_DOWN) != 0u) ? 1.0f : -1.0f;
 }
 
 // one pixel lit, at `place_x`, `place_y` of the surface
@@ -227,7 +227,7 @@ static void light_four(const LightSet *set, embed_u32 *pixels, const embed_u32 *
 }
 #endif
 
-void gui_compositor_light_row_scalar(const GuiCompositorLightRowCfg *args)
+void compositor_light_row_scalar(const CompositorLightRowCfg *args)
 {
     LightSet set;
     light_set_read(&set, args);
@@ -238,7 +238,7 @@ void gui_compositor_light_row_scalar(const GuiCompositorLightRowCfg *args)
     }
 }
 
-void gui_compositor_light_row(const GuiCompositorLightRowCfg *args)
+void compositor_light_row(const CompositorLightRowCfg *args)
 {
     LightSet set;
     light_set_read(&set, args);
@@ -258,7 +258,7 @@ void gui_compositor_light_row(const GuiCompositorLightRowCfg *args)
 }
 
 // the height of the field at `x`, `y` as a share of 1: the alpha of its pixel, 0 past the field
-static float light_height(const GuiCompositorNormalsCfg *args, embed_i32 x, embed_i32 y)
+static float light_height(const CompositorNormalsCfg *args, embed_i32 x, embed_i32 y)
 {
     // the sides of a field are far inside an int
     if ((x < 0) || (y < 0) || (x >= (embed_i32)args->width) || (y >= (embed_i32)args->height))
@@ -269,7 +269,7 @@ static float light_height(const GuiCompositorNormalsCfg *args, embed_i32 x, embe
     return (float)(args->heights[((embed_u64)(embed_u32)y * args->stride) + (embed_u32)x] >> 24u) * LIGHT_BYTE;
 }
 
-void gui_compositor_normals(const GuiCompositorNormalsCfg *args)
+void compositor_normals(const CompositorNormalsCfg *args)
 {
     for (embed_u32 y = 0u; y < args->height; y += 1u)
     {

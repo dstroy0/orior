@@ -62,7 +62,7 @@ static CliTestRun s_run;
 static char s_emitted[8192];
 static unsigned int s_emits;
 
-static void emit_recorded(const CliEachJsonSizeCfg *args)
+static void emit_recorded(const EachJsonSizeCfg *args)
 {
     TEST_ASSERT_TRUE(args->size < sizeof(s_emitted));
     memor.cpy(&(MemoriaCfg){.dst = s_emitted, .src = args->json, .bytes = args->size});
@@ -211,10 +211,10 @@ void test_spaces_anywhere_between_the_parts_are_passed_over(void)
 
 void test_a_name_too_long_to_read_is_recorded_as_none(void)
 {
-    static char s_long[CLI_PATH_MAX_LEN + 128u];
+    static char s_long[PATH_MAX_LEN + 128u];
     VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
     mmgr_line_put(&line, "{\"");
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN + 8u; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN + 8u; at += 1u)
     {
         mmgr_line_ch(&line, 'n');
     }

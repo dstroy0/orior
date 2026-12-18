@@ -38,12 +38,12 @@ static void table_written(const char *root, const char *const *files, unsigned i
 {
     char table[QUERY_PATH_MAX_LEN];
     char path[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = QUERY_TABLE, .joined = table);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = QUERY_TABLE, .joined = table);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = root);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = table);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = table, .relative = files[at], .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = table, .relative = files[at], .joined = path);
         (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "",
                          .size = 0ULL);
     }
@@ -54,7 +54,7 @@ static void query_table_written(void)
 {
     static const char *const s_coordinates[9] = {"Lstar.klq", "cu.klm",    "cu.krs",    "sass.klm", "sass.krs",
                                                  "sm_86.khw", "sm_86.kqr", "sm_86.ksc", "c.krs"};
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/query_values",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/query_values",
                .joined = s_query_root);
     table_written(s_query_root, s_coordinates, 9u);
 }
@@ -89,14 +89,14 @@ static int query_words_read(const char *const *words, unsigned int count)
 
 void setUp(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
     write_set_up();
     if (s_ready)
     {
         return;
     }
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -257,7 +257,7 @@ void test_words_past_a_querys_room_are_dropped(void)
 void test_a_query_table_with_no_bridge_reports_it(void)
 {
     static const char *const s_files[4] = {"cu.klm", "cu.krs", "sass.klm", "sass.krs"};
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/query_values",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/query_values",
                .joined = s_query_root);
     table_written(s_query_root, s_files, 4u);
     static const char *const s_two[2] = {"--cu", "--sass"};
@@ -384,7 +384,7 @@ static const QueryLoopsContextErrMsgPartNs s_test_pairs = {.pairs_pair = pairs_g
 // the tree of the case, its context and why a call failed
 static char s_tree[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)

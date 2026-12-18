@@ -12,7 +12,7 @@
 // whether the square of `reach` pixels each side of the frame and the value `at` of the plot holds the place of `work`
 static int plot_square_holds(const SkeletonviewCtx *args, const float *at, int reach)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const int x =
         EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid, .place = at[0]);
     const int y =
@@ -26,7 +26,7 @@ static int plot_square_holds(const SkeletonviewCtx *args, const float *at, int r
 // bezier whose square holds it. Where squares overlap, the last one drawn wins. 1, or 0 where no square holds the place
 int skeletonview_plot_hit(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const CliSkeletonEditorShown *const shown = args->shown;
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_KEY);
     const int reach = (side / 2) + 1;
@@ -60,10 +60,10 @@ int skeletonview_plot_hit(const SkeletonviewCtx *args)
 
 unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const CliSkeletonEditorShown *const shown = args->shown;
     const unsigned int index = work->index;
-    const int control = (work->mods & GUI_MOD_CONTROL) != 0u;
+    const int control = (work->mods & MOD_CONTROL) != 0u;
     const SkeletonviewPlotPlace place = EMBED_CALL(skeletonview_plot_place, SkeletonviewCtx, .shown = shown,
                                                    .laid = args->laid, .x = work->x, .y = work->y);
     if ((index >= GUI_SKELETONVIEW_PLOT_KEYS) && (index < GUI_SKELETONVIEW_PLOT_KEYS + shown->graph_key_count))
@@ -74,7 +74,7 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
         {
             (void)EMBED_CALL(cli_skeleton_graph.grabbed, CliSkeletonEditorCfg, .x = place.frame, .y = place.value);
         }
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     if ((index >= GUI_SKELETONVIEW_PLOT_HANDLES) &&
         (index < GUI_SKELETONVIEW_PLOT_HANDLES + (2u * shown->graph_key_count)))
@@ -82,31 +82,31 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
         (void)EMBED_CALL(cli_skeleton_graph.handled, CliSkeletonEditorCfg,
                          .at = (index - GUI_SKELETONVIEW_PLOT_HANDLES) / 2u,
                          .handle = (index - GUI_SKELETONVIEW_PLOT_HANDLES) % 2u, .x = place.frame, .y = place.value);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     if (index != GUI_SKELETONVIEW_PLOT)
     {
-        return GUI_WORK_PASSED;
+        return WORK_PASSED;
     }
     EMBED_CALL(cli_skeleton_graph.boxed, CliSkeletonEditorCfg, .x = place.frame, .y = place.value, .adds = control);
-    return GUI_WORK_TAKEN;
+    return WORK_TAKEN;
 }
 
 unsigned int skeletonview_plot_moved(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const CliSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewPlotPlace place = EMBED_CALL(skeletonview_plot_place, SkeletonviewCtx, .shown = shown,
                                                    .laid = args->laid, .x = work->x, .y = work->y);
     const int written = EMBED_CALL(cli_skeleton_graph.moved, CliSkeletonEditorCfg, .x = place.frame, .y = place.value,
-                                   .free = (work->mods & GUI_MOD_SHIFT) != 0u);
+                                   .free = (work->mods & MOD_SHIFT) != 0u);
     // the window takes the view anew after a move of a box. Thus it draws the box again
-    return written ? GUI_WORK_EDITED : (shown->plot_boxing ? GUI_WORK_CURSOR : GUI_WORK_PASSED);
+    return written ? WORK_EDITED : (shown->plot_boxing ? WORK_CURSOR : WORK_PASSED);
 }
 
 void skeletonview_plot_box_draw(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
     const CliSkeletonEditorShown *const shown = args->shown;
     const float *const box = shown->plot_box;
@@ -118,15 +118,15 @@ void skeletonview_plot_box_draw(const SkeletonviewCtx *args)
     const int top = (one_y < other_y) ? one_y : other_y;
     const int width = ((one_x < other_x) ? (other_x - one_x) : (one_x - other_x)) + 1;
     const int height = ((one_y < other_y) ? (other_y - one_y) : (one_y - other_y)) + 1;
-    const GuiRect sides[4] = {{left, top, width, 1},
+    const Rect sides[4] = {{left, top, width, 1},
                               {left, top + height - 1, width, 1},
                               {left, top, 1, height},
                               {left + width - 1, top, 1, height}};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         EMBED_CALL(
-            gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = work->raster,
-            .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = sides[at], .other = laid->keys),
+            raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
+            .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = sides[at], .other = laid->keys),
             .color = work->palette->link);
     }
 }

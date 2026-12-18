@@ -9,16 +9,16 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 int cli_templates_folder(const CliTemplatesCfg *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = home, .relative = "templates", .joined = args->folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = "templates", .joined = args->folder);
     return 1;
 }
 
@@ -51,11 +51,11 @@ EMBED_INLINE int cli_plain(const TemplatesCtx *args)
 {
     int blank = 1;
     unsigned long long at = 0ULL;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     while (at < length)
     {
         unsigned int character = 0u;
-        at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                          .text_bytes = (const unsigned char *)args->name, .length = length, .at = at,
                          .character = &character);
         blank = blank &&
@@ -65,10 +65,10 @@ EMBED_INLINE int cli_plain(const TemplatesCtx *args)
                  (character == 0x3000u));
     }
     return !blank &&
-           (args->name[EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = args->name, .set = "/\\:*?\"<>|")] ==
+           (args->name[EMBED_CALL(text_set_table.upto, TextSetCfg, .text = args->name, .set = "/\\:*?\"<>|")] ==
             '\0') &&
-           (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = ".", .cap = CLI_POOL_BYTES})) &&
-           (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "..", .cap = CLI_POOL_BYTES}));
+           (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = ".", .cap = POOL_BYTES})) &&
+           (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "..", .cap = POOL_BYTES}));
 }
 
 // `text` with every `{{name}}` in it written as `name`, into `out`, sized for `capacity`: 1, or 0 where it does not fit
@@ -78,7 +78,7 @@ EMBED_INLINE int cli_by_name(const TemplatesCtx *args)
     const char *name = args->name;
     char *out = args->out;
     VerbaLinea line = {out, args->capacity, 0ULL};
-    EMBED_CALL(cli_text_out_name.append_fill, CliTextOutNameCfg, .out = &line, .text = text, .name = "{{name}}",
+    EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = text, .name = "{{name}}",
                .value = name);
     mmgr_line_finish(&line);
     return mmgr_line_ok(&line);
@@ -99,7 +99,7 @@ EMBED_INLINE int cli_copy(const TemplatesCtx *args);
 // the report that the copy of a path failed
 EMBED_INLINE int cli_uncopied(const TemplatesCtx *args)
 {
-    cli_message_put(&(CliMessageCfg){.id = "templates.cannot-copy",
+    command_line_message_put(&(MessageCfg){.id = "templates.cannot-copy",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"path"},
                                      .values = (const char *const[]){args->path},
@@ -111,8 +111,8 @@ EMBED_INLINE int cli_uncopied(const TemplatesCtx *args)
 EMBED_INLINE int cli_file_copy(const TemplatesCtx *args)
 {
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->from,
-                                                  .size_pointer = &size, .owner = g_cli_templates_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->from,
+                                                  .size_pointer = &size, .owner = g_templates_owner);
     if (bytes == NULL)
     {
         return EMBED_CALL(cli_uncopied, TemplatesCtx, .path = args->from, .err_msg = args->err_msg);
@@ -122,7 +122,7 @@ EMBED_INLINE int cli_file_copy(const TemplatesCtx *args)
     {
         unsigned int character = 0u;
         const unsigned long long step =
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = bytes, .length = size,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = bytes, .length = size,
                        .at = at, .character = &character);
         text = !((step == 1ULL) && (bytes[at] >= 0x80u));
         at += step;
@@ -135,11 +135,11 @@ EMBED_INLINE int cli_file_copy(const TemplatesCtx *args)
         named += names ? 1ULL : 0ULL;
         at += names ? 8ULL : 1ULL;
     }
-    CliFilePiece *const piece =
-        g_platform_guard->temporary_buf_alloc(((2ULL * named) + 1ULL) * sizeof(*piece), g_cli_templates_owner);
+    FilePiece *const piece =
+        g_platform_guard->temporary_buf_alloc(((2ULL * named) + 1ULL) * sizeof(*piece), g_templates_owner);
     if (piece == NULL)
     {
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_templates_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_templates_owner);
         return EMBED_CALL(cli_uncopied, TemplatesCtx, .path = args->from, .err_msg = args->err_msg);
     }
     unsigned int pieces = 0u;
@@ -151,41 +151,41 @@ EMBED_INLINE int cli_file_copy(const TemplatesCtx *args)
             at += 1ULL;
             continue;
         }
-        piece[pieces] = (CliFilePiece){bytes + start, at - start};
+        piece[pieces] = (FilePiece){bytes + start, at - start};
         piece[pieces + 1u] =
-            (CliFilePiece){args->name, cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES})};
+            (FilePiece){args->name, cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES})};
         pieces += 2u;
         at += 8ULL;
         start = at;
     }
-    piece[pieces] = (CliFilePiece){bytes + start, size - start};
+    piece[pieces] = (FilePiece){bytes + start, size - start};
     pieces += 1u;
     // a piece of no bytes contains no zeros either
-    const int written = EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = args->to,
+    const int written = EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = args->to,
                                    .pieces = piece, .count = pieces);
-    g_platform_guard->buf_release(piece, g_cli_templates_owner);
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_templates_owner);
+    g_platform_guard->buf_release(piece, g_templates_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_templates_owner);
     return written || EMBED_CALL(cli_uncopied, TemplatesCtx, .path = args->to, .err_msg = args->err_msg);
 }
 
-static void cli_copy_each(const CliEachNameIsFolderCfg *args)
+static void cli_copy_each(const EachNameIsFolderCfg *args)
 {
     CliCopy *const copy = (CliCopy *)args->context;
     if (copy->failed)
     {
         return;
     }
-    char named[CLI_PATH_MAX_LEN];
-    char from[CLI_PATH_MAX_LEN];
-    char to[CLI_PATH_MAX_LEN];
+    char named[PATH_MAX_LEN];
+    char from[PATH_MAX_LEN];
+    char to[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_by_name, TemplatesCtx, .text = args->name, .name = copy->name, .out = named,
                     .capacity = sizeof(named)))
     {
         copy->failed = !EMBED_CALL(cli_uncopied, TemplatesCtx, .path = args->name, .err_msg = copy->err_msg);
         return;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = copy->from, .relative = args->name, .joined = from);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = copy->to, .relative = named, .joined = to);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = copy->from, .relative = args->name, .joined = from);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = copy->to, .relative = named, .joined = to);
     copy->failed = args->is_folder ? !EMBED_CALL(cli_copy, TemplatesCtx, .from = from, .to = to, .name = copy->name,
                                                  .err_msg = copy->err_msg)
                                    : !EMBED_CALL(cli_file_copy, TemplatesCtx, .from = from, .to = to,
@@ -211,38 +211,38 @@ EMBED_INLINE int cli_copy(const TemplatesCtx *args)
 
 int cli_templates_create(const CliTemplatesTemplateNameCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_templates_table.folder, CliTemplatesCfg, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, cli_message("templates.impero-cannot-find-settings"));
+        mmgr_line_put(args->err_msg, command_line_message("templates.impero-cannot-find-settings"));
         return 0;
     }
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->name))
     {
-        cli_message_put(&(CliMessageCfg){.id = "templates.not-valid-folder-name",
+        command_line_message_put(&(MessageCfg){.id = "templates.not-valid-folder-name",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
                                          .count = 1u});
         return 0;
     }
-    char source[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = args->template_name, .joined = source);
+    char source[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = args->template_name, .joined = source);
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->template_name) ||
         !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = source))
     {
-        cli_message_put(&(CliMessageCfg){.id = "templates.not-one-your-templates",
+        command_line_message_put(&(MessageCfg){.id = "templates.not-one-your-templates",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"template_name", "folder"},
                                          .values = (const char *const[]){args->template_name, folder},
                                          .count = 2u});
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->parent, .relative = args->name, .joined = args->made);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->parent, .relative = args->name, .joined = args->made);
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->made) ||
         EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->made))
     {
-        cli_message_put(&(CliMessageCfg){.id = "templates.already",
+        command_line_message_put(&(MessageCfg){.id = "templates.already",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"made"},
                                          .values = (const char *const[]){args->made},
@@ -263,27 +263,27 @@ typedef struct
 
 // Each file of the tree but git's copied into the template's folder, its folders made first. The walk stops at the
 // first file or folder that does not copy, and the result is 0 with why given
-static void templates_files_copied(const CliFilesEachCfg *view)
+static void templates_files_copied(const FilesEachCfg *view)
 {
     TemplatesCopied *const copy = view->context;
     const CliTemplatesNameCfg *const args = copy->args;
-    const CliPicked *const files = view->files;
+    const Picked *const files = view->files;
     for (unsigned int index = 0u; index < files->count; index += 1u)
     {
-        char file_read[CLI_PATH_MAX_LEN];
+        char file_read[PATH_MAX_LEN];
         const char *const file =
-            EMBED_CALL(cli_files_view_read.at, CliFilesViewCfg, .view = files, .index = index, .path_out = file_read);
-        if ((cellul.eq(&(CatenaFinitaCfg){.src = file, .other = ".git", .cap = CLI_POOL_BYTES})) ||
-            (cellul.starts(&(CatenaFinitaCfg){.src = file, .other = ".git/", .cap = CLI_POOL_BYTES})))
+            EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = files, .index = index, .path_out = file_read);
+        if ((cellul.eq(&(CatenaFinitaCfg){.src = file, .other = ".git", .cap = POOL_BYTES})) ||
+            (cellul.starts(&(CatenaFinitaCfg){.src = file, .other = ".git/", .cap = POOL_BYTES})))
         {
             continue;
         }
-        char from[CLI_PATH_MAX_LEN];
-        char to[CLI_PATH_MAX_LEN];
-        char parent[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = file, .joined = from);
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->made, .relative = file, .joined = to);
-        if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = to, .out = parent) &&
+        char from[PATH_MAX_LEN];
+        char to[PATH_MAX_LEN];
+        char parent[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = file, .joined = from);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->made, .relative = file, .joined = to);
+        if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = to, .out = parent) &&
             !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = parent))
         {
             copy->copied = EMBED_CALL(cli_uncopied, TemplatesCtx, .path = parent, .err_msg = args->err_msg);
@@ -301,24 +301,24 @@ int cli_templates_save(const CliTemplatesNameCfg *args)
 {
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->name))
     {
-        cli_message_put(&(CliMessageCfg){.id = "templates.not-valid-template-name",
+        command_line_message_put(&(MessageCfg){.id = "templates.not-valid-template-name",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
                                          .count = 1u});
         return 0;
     }
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_templates_table.folder, CliTemplatesCfg, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, cli_message("templates.impero-cannot-find-settings"));
+        mmgr_line_put(args->err_msg, command_line_message("templates.impero-cannot-find-settings"));
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = args->name, .joined = args->made);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = args->name, .joined = args->made);
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->made) ||
         EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->made))
     {
-        cli_message_put(&(CliMessageCfg){.id = "templates.template-already",
+        command_line_message_put(&(MessageCfg){.id = "templates.template-already",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
@@ -326,7 +326,7 @@ int cli_templates_save(const CliTemplatesNameCfg *args)
         return 0;
     }
     TemplatesCopied copy = {args, 1};
-    (void)EMBED_CALL(cli_files_root_paths.each, CliFilesRootPathsCfg, .root = args->root,
+    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root,
                      .each = templates_files_copied, .context = &copy);
     return copy.copied;
 }

@@ -70,7 +70,7 @@ EMBED_INLINE unsigned long long cli_text_get(const HighlightLineCtx *args)
         }
         else
         {
-            EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line,
+            EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
                        .character = character);
         }
     }
@@ -179,12 +179,12 @@ EMBED_INLINE void cli_step(const HighlightLineCtx *args)
     {
         return;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->next, .other = "@pop", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->next, .other = "@pop", .cap = POOL_BYTES}))
     {
         args->coloring->depth -= (args->coloring->depth > 1u) ? 1u : 0u;
         return;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->next, .other = "@popall", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->next, .other = "@popall", .cap = POOL_BYTES}))
     {
         args->coloring->depth = (args->coloring->depth > 1u) ? 1u : args->coloring->depth;
         return;
@@ -192,15 +192,15 @@ EMBED_INLINE void cli_step(const HighlightLineCtx *args)
     // `@pop@<state>` leaves the state entered last and enters `<state>` in its place
     static const char s_switch[] = "@pop@";
     const int switching =
-        (cellul.len(&(CatenaFinitaCfg){.src = args->next, .cap = CLI_POOL_BYTES}) >= (sizeof(s_switch) - 1u)) &&
+        (cellul.len(&(CatenaFinitaCfg){.src = args->next, .cap = POOL_BYTES}) >= (sizeof(s_switch) - 1u)) &&
         (memor.cmp(&(MemoriaCfg){.src = args->next, .other = s_switch, .bytes = sizeof(s_switch) - 1u}) == 0);
     args->coloring->depth -= (switching && (args->coloring->depth > 1u)) ? 1u : 0u;
     const char *name = switching ? (args->next + sizeof(s_switch) - 1u) : args->next;
-    name += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = name, .at = 0ULL,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .set = "@");
+    name += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = name, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .set = "@");
     // a reader's plugin gives its grammar, and a state past a name's room goes on no row, as a full stack takes none
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN});
-    if ((args->coloring->depth < CLI_HIGHLIGHT_STACK) && (length < CLI_NAME_MAX_LEN))
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = NAME_MAX_LEN});
+    if ((args->coloring->depth < CLI_HIGHLIGHT_STACK) && (length < NAME_MAX_LEN))
     {
         memor.cpy(
             &(MemoriaCfg){.dst = args->work_state->stack[args->coloring->depth], .src = name, .bytes = length + 1u});
@@ -452,7 +452,7 @@ static void cli_line(const HighlightLineCtx *args)
 {
     args->coloring->characters =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->line,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->line, .cap = CLI_POOL_BYTES}),
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->line, .cap = POOL_BYTES}),
                    .characters = args->work_state->characters, .capacity_u64 = args->work_state->max);
     args->coloring->runs = 0u;
     args->coloring->marked = 0u;
@@ -540,8 +540,8 @@ EMBED_INLINE unsigned long long cli_digits_read(const HighlightLineCtx *args)
     const char **from = args->from_characters;
     unsigned long long value = 0ULL;
     unsigned long long end = 0ULL;
-    value = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = *from, .at = 0ULL,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = *from, .cap = CLI_POOL_BYTES}), .end = &end);
+    value = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = *from, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = *from, .cap = POOL_BYTES}), .end = &end);
     *from += end;
     return value;
 }
@@ -559,7 +559,7 @@ static void cli_stack(const HighlightLineCtx *args)
     args->coloring->root = EMBED_CALL(cli_highlight_name_internal.state, CliHighlightNameCtx, .grammar = grammar,
                                       .name = "root", .length = 4u);
     const char *from = args->state;
-    const char *const bar = cellul.chr(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES, .byte = '|'});
+    const char *const bar = cellul.chr(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES, .byte = '|'});
     if (bar != NULL)
     {
         args->coloring->statement =
@@ -568,17 +568,17 @@ static void cli_stack(const HighlightLineCtx *args)
     }
     for (;;)
     {
-        const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES, .byte = '/'});
+        const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES, .byte = '/'});
         const unsigned long long whole = (slash != NULL)
                                              ? (unsigned long long)(slash - from)
-                                             : cellul.len(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES});
+                                             : cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES});
         // the name to its `:`, where one is within it
         unsigned long long length = 0ULL;
-        length = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = from, .at = length,
+        length = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = from, .at = length,
                             .size = whole, .set = ":");
         if (args->coloring->depth < CLI_HIGHLIGHT_STACK)
         {
-            VerbaLinea name = {args->work_state->stack[args->coloring->depth], CLI_NAME_MAX_LEN, 0ULL};
+            VerbaLinea name = {args->work_state->stack[args->coloring->depth], NAME_MAX_LEN, 0ULL};
             mmgr_line_put_n(&name, from, length);
             mmgr_line_finish(&name);
             args->coloring->state_at[args->coloring->depth] =
@@ -604,7 +604,7 @@ EMBED_INLINE void cli_root(const HighlightLineCtx *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->work_state->stack[0],
                             .src = "root",
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = "root", .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = "root", .cap = POOL_BYTES}) + 1u});
     args->coloring->state_at[0] = args->coloring->root;
     args->coloring->depth = 1u;
 }
@@ -661,8 +661,8 @@ void cli_highlight_lines(const CliHighlightWorkStateCtx *args)
     {
         const char *const name = args->grammar->text + args->grammar->name[at];
         mmgr_line_put(args->out, (at != 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out, .text = name,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = name,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
     }
     mmgr_line_put(args->out, "],\"runs\":[");
     // the state each line ends in, as JSON, among the work state's endings
@@ -692,7 +692,7 @@ void cli_highlight_lines(const CliHighlightWorkStateCtx *args)
                    .coloring_read = &coloring, .line_verba_linea_pointer = &state_line);
         const unsigned long long length = mmgr_line_ok(&state_line) ? state_line.at : 0ULL;
         mmgr_line_put(&endings, (each != 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &endings, .text = ended,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &endings, .text = ended,
                    .length = length);
     }
     mmgr_line_put(args->out, "],\"states\":[");

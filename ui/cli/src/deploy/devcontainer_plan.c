@@ -18,12 +18,12 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
 {
     args->description->full = 0;
     unsigned long long size = 0ULL;
-    const unsigned char *const raw = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->file,
-                                                .size_pointer = &size, .owner = g_cli_devcontainer_owner);
+    const unsigned char *const raw = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->file,
+                                                .size_pointer = &size, .owner = g_devcontainer_owner);
     if ((raw == NULL) || (size > CLI_DESCRIPTION_BYTES))
     {
-        g_platform_guard->buf_release((void *)(embed_word)raw, g_cli_devcontainer_owner);
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+        g_platform_guard->buf_release((void *)(embed_word)raw, g_devcontainer_owner);
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->file},
@@ -31,14 +31,14 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
         return 0;
     }
     // plain JSON is the description with its comments and its commas at the end left out, never longer
-    args->description->plain = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_devcontainer_owner);
+    args->description->plain = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_devcontainer_owner);
     VerbaLinea plain = mmgr_line_over(args->description->plain, size + 1ULL);
     // the description's bytes read as the text they are
-    EMBED_CALL(cli_devcontainer_text.plain_json, CliDevcontainerTextCfg, .text = (const char *)raw, .size = size,
+    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = (const char *)raw, .size = size,
                .plain = &plain);
-    g_platform_guard->buf_release((void *)(embed_word)raw, g_cli_devcontainer_owner);
+    g_platform_guard->buf_release((void *)(embed_word)raw, g_devcontainer_owner);
     const unsigned int counted = mmgr_line_ok(&plain)
-                                     ? EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg,
+                                     ? EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,
                                                   .text = args->description->plain, .size = plain.at)
                                      : 0u;
     unsigned int tokens;
@@ -59,7 +59,7 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     }
     args->description->tokens = mmgr_line_ok(&plain)
                                     ? g_platform_guard->temporary_buf_alloc(tokens * sizeof(*args->description->tokens),
-                                                                            g_cli_devcontainer_owner)
+                                                                            g_devcontainer_owner)
                                     : NULL;
     CfgJsonParse parse = {0u, 0u, 0u, NULL};
     if ((args->description->tokens != NULL) &&
@@ -70,7 +70,7 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     if ((args->description->plain == NULL) || (mmgr_line_ok(&plain) && (args->description->tokens == NULL)))
     {
         cli_plan_description_free(args->description);
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.not-enough-memory",
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.not-enough-memory",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->file},
@@ -82,15 +82,15 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     mmgr_line_put(args->err_msg, ": ");
     if (!mmgr_line_ok(&plain))
     {
-        mmgr_line_put(args->err_msg, cli_message("devcontainer-plan.longer-than-description-read"));
+        mmgr_line_put(args->err_msg, command_line_message("devcontainer-plan.longer-than-description-read"));
         return 0;
     }
-    cli_message_put(&(CliMessageCfg){
+    command_line_message_put(&(MessageCfg){
         .id = "devcontainer-plan.line-column",
         .out = args->err_msg,
         .names = (const char *const[]){"reason"},
-        .values =
-            (const char *const[]){(parse.reason != NULL) ? parse.reason : cli_message("devcontainer-plan.not-json")},
+        .values = (const char *const[]){(parse.reason != NULL) ? parse.reason
+                                                               : command_line_message("devcontainer-plan.not-json")},
         .count = 1u,
         .number_names = (const char *const[]){"line", "column"},
         .numbers = (const unsigned long long[]){(unsigned long long)(parse.line), (unsigned long long)(parse.column)},
@@ -100,8 +100,8 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
 
 void cli_plan_description_free(CliDevcontainerDescription *description)
 {
-    g_platform_guard->buf_release(description->tokens, g_cli_devcontainer_owner);
-    g_platform_guard->buf_release(description->plain, g_cli_devcontainer_owner);
+    g_platform_guard->buf_release(description->tokens, g_devcontainer_owner);
+    g_platform_guard->buf_release(description->plain, g_devcontainer_owner);
     description->tokens = NULL;
     description->plain = NULL;
 }
@@ -173,9 +173,9 @@ typedef struct
     unsigned int *values;
     unsigned int capacity;
     const char *path;
-    CliPlan *plan;
+    Plan *plan;
     unsigned int value;
-    CliPlanCommand *commands;
+    PlanCommand *commands;
     unsigned int *count;
     const CliPlanPositions *positions;
     CliDevcontainerDescription *description;
@@ -230,22 +230,22 @@ EMBED_INLINE unsigned int cli_members(const DevcontainerPlanCtx *args)
 // The empty text at 0 where `text` does not fit
 unsigned int cli_plan_append(const CliDevcontainerPlanTextCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}) + 1ULL;
-    if ((args->plan->used + size) > CLI_PLAN_TEXT)
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1ULL;
+    if ((args->plan->used + size) > PLAN_TEXT)
     {
         args->description->full = 1;
         return 0u;
     }
     const unsigned int at = args->plan->used;
     memor.cpy(&(MemoriaCfg){.dst = args->plan->text + at, .src = args->text, .bytes = size});
-    // the size is below CLI_PLAN_TEXT, checked above
+    // the size is below PLAN_TEXT, checked above
     args->plan->used += (unsigned int)size;
     return at;
 }
 
 void cli_plan_list(const CliDevcontainerPlanTextCtx *args)
 {
-    if (args->list->count >= CLI_PLAN_LIST_MAX)
+    if (args->list->count >= PLAN_LIST_MAX)
     {
         args->description->full = 1;
         return;
@@ -257,8 +257,8 @@ void cli_plan_list(const CliDevcontainerPlanTextCtx *args)
 // the last part of `path`, after its last separator
 EMBED_INLINE const char *cli_last_part(const DevcontainerPlanCtx *args)
 {
-    const char *last = args->path + cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES});
-    last = args->path + EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
+    const char *last = args->path + cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
+    last = args->path + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
                                    .at = (unsigned long long)(last - args->path), .set = "/\\");
     return last;
 }
@@ -269,11 +269,11 @@ void cli_plan_expand(const CliDevcontainerOutCtx *args)
     VerbaLinea line = {args->out, CLI_STRING_MAX_LEN, 0ULL};
     const char *rest = args->text;
     const char *open =
-        cellul.find(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .other = "${", .other_cap = CLI_POOL_BYTES});
+        cellul.find(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES});
     while (open != NULL)
     {
         mmgr_line_put_n(&line, rest, (unsigned long long)(open - rest));
-        const char *const close = cellul.chr(&(CatenaFinitaCfg){.src = open, .cap = CLI_POOL_BYTES, .byte = '}'});
+        const char *const close = cellul.chr(&(CatenaFinitaCfg){.src = open, .cap = POOL_BYTES, .byte = '}'});
         if (close == NULL)
         {
             rest = open;
@@ -283,34 +283,34 @@ void cli_plan_expand(const CliDevcontainerOutCtx *args)
         VerbaLinea name_line = {named, sizeof(named), 0ULL};
         mmgr_line_put_n(&name_line, open + 2, (unsigned long long)(close - open - 2));
         mmgr_line_finish(&name_line);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = "localWorkspaceFolder", .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = "localWorkspaceFolder", .cap = POOL_BYTES}))
         {
             mmgr_line_put(&line, args->positions->root);
         }
         else if (cellul.eq(
-                     &(CatenaFinitaCfg){.src = named, .other = "localWorkspaceFolderBasename", .cap = CLI_POOL_BYTES}))
+                     &(CatenaFinitaCfg){.src = named, .other = "localWorkspaceFolderBasename", .cap = POOL_BYTES}))
         {
             mmgr_line_put(&line, EMBED_CALL(cli_last_part, DevcontainerPlanCtx, .description = args->description,
                                             .path = args->positions->root));
         }
         else if (cellul.eq(
-                     &(CatenaFinitaCfg){.src = named, .other = "containerWorkspaceFolder", .cap = CLI_POOL_BYTES}))
+                     &(CatenaFinitaCfg){.src = named, .other = "containerWorkspaceFolder", .cap = POOL_BYTES}))
         {
             mmgr_line_put(&line, args->positions->folder);
         }
         else if (cellul.eq(&(CatenaFinitaCfg){
-                     .src = named, .other = "containerWorkspaceFolderBasename", .cap = CLI_POOL_BYTES}))
+                     .src = named, .other = "containerWorkspaceFolderBasename", .cap = POOL_BYTES}))
         {
             const char *const slash = EMBED_CALL(
-                cli_text_byte.last, CliTextByteCfg, .text = args->positions->folder,
-                .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->positions->folder, .cap = CLI_POOL_BYTES}),
+                text_byte.last, TextByteCfg, .text = args->positions->folder,
+                .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->positions->folder, .cap = POOL_BYTES}),
                 .byte = '/');
             mmgr_line_put(&line, (slash != NULL) ? (slash + 1) : args->positions->folder);
         }
-        else if (cellul.starts(&(CatenaFinitaCfg){.src = named, .other = "localEnv:", .cap = CLI_POOL_BYTES}))
+        else if (cellul.starts(&(CatenaFinitaCfg){.src = named, .other = "localEnv:", .cap = POOL_BYTES}))
         {
             const char *const name = named + 9;
-            char *const colon = cellul.chr(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES, .byte = ':'});
+            char *const colon = cellul.chr(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES, .byte = ':'});
             const char *const fallback = (colon != NULL) ? (colon + 1) : "";
             if (colon != NULL)
             {
@@ -327,7 +327,7 @@ void cli_plan_expand(const CliDevcontainerOutCtx *args)
         }
         rest = close + 1;
         open = cellul.find(
-            &(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .other = "${", .other_cap = CLI_POOL_BYTES});
+            &(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES});
     }
     mmgr_line_put(&line, rest);
     args->description->full = args->description->full || !mmgr_line_ok(&line);
@@ -337,16 +337,16 @@ void cli_plan_expand(const CliDevcontainerOutCtx *args)
 // `path` alone where it is whole, else after `base` and the separator `base` writes
 void cli_plan_join(const CliDevcontainerOutBaseCtx *args)
 {
-    const int whole = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = args->path) != 0ULL;
-    VerbaLinea line = {args->out, CLI_PATH_MAX_LEN, 0ULL};
+    const int whole = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = args->path) != 0ULL;
+    VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
     if (!whole)
     {
         const char *const forward = EMBED_CALL(
-            cli_text_byte.last, CliTextByteCfg, .text = args->base,
-            .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = CLI_POOL_BYTES}), .byte = '/');
+            text_byte.last, TextByteCfg, .text = args->base,
+            .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .byte = '/');
         const char *const backward = EMBED_CALL(
-            cli_text_byte.last, CliTextByteCfg, .text = args->base,
-            .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = CLI_POOL_BYTES}), .byte = '\\');
+            text_byte.last, TextByteCfg, .text = args->base,
+            .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .byte = '\\');
         mmgr_line_put(&line, args->base);
         mmgr_line_ch(&line, ((backward != NULL) && ((forward == NULL) || (backward > forward))) ? '\\' : '/');
     }
@@ -359,23 +359,23 @@ void cli_plan_join(const CliDevcontainerOutBaseCtx *args)
 // program's words, and an object each of its values in turn
 static void cli_commands_get(const DevcontainerPlanCtx *args)
 {
-    CliPlan *plan = args->plan;
+    Plan *plan = args->plan;
     unsigned int value = args->value;
     unsigned int *count = args->count;
     char word[CLI_STRING_MAX_LEN];
     const CfgJsonType type = args->description->tokens[value].type;
     if ((type == CFG_JSON_STRING) || (type == CFG_JSON_ARRAY))
     {
-        if (*count >= CLI_PLAN_COMMANDS_MAX)
+        if (*count >= PLAN_COMMANDS_MAX)
         {
             args->description->full = 1;
             return;
         }
-        unsigned int tokens[CLI_PLAN_LIST_MAX];
+        unsigned int tokens[PLAN_LIST_MAX];
         const unsigned int words = EMBED_CALL(cli_devcontainer_value_internal.plan_strings, CliDevcontainerValueCtx,
                                               .description = args->description, .value = value, .tokens = tokens,
-                                              .capacity = CLI_PLAN_LIST_MAX);
-        const CliPlanCommand command = {type == CFG_JSON_STRING, plan->words.count, words};
+                                              .capacity = PLAN_LIST_MAX);
+        const PlanCommand command = {type == CFG_JSON_STRING, plan->words.count, words};
         for (unsigned int at = 0u; at < words; at += 1u)
         {
             if (EMBED_CALL(cli_devcontainer_value_out_internal.plan_string, CliDevcontainerValueOutCtx,
@@ -390,11 +390,11 @@ static void cli_commands_get(const DevcontainerPlanCtx *args)
     }
     else if (type == CFG_JSON_OBJECT)
     {
-        unsigned int keys[CLI_PLAN_LIST_MAX];
-        unsigned int values[CLI_PLAN_LIST_MAX];
+        unsigned int keys[PLAN_LIST_MAX];
+        unsigned int values[PLAN_LIST_MAX];
         const unsigned int members =
             EMBED_CALL(cli_members, DevcontainerPlanCtx, .description = args->description, .object = value,
-                       .keys = keys, .values = values, .capacity = CLI_PLAN_LIST_MAX);
+                       .keys = keys, .values = values, .capacity = PLAN_LIST_MAX);
         for (unsigned int at = 0u; at < members; at += 1u)
         {
             EMBED_CALL(cli_commands_get, DevcontainerPlanCtx, .description = args->description, .plan = plan,
@@ -419,11 +419,11 @@ void cli_plan_pairs(const CliDevcontainerObjectCtx *args)
     char key_read[CLI_STRING_MAX_LEN];
     char value_read[CLI_STRING_MAX_LEN];
     char read_read[CLI_STRING_MAX_LEN];
-    unsigned int keys[CLI_PLAN_LIST_MAX];
-    unsigned int values[CLI_PLAN_LIST_MAX];
+    unsigned int keys[PLAN_LIST_MAX];
+    unsigned int values[PLAN_LIST_MAX];
     const unsigned int members =
         EMBED_CALL(cli_members, DevcontainerPlanCtx, .description = args->description, .object = args->object,
-                   .keys = keys, .values = values, .capacity = CLI_PLAN_LIST_MAX);
+                   .keys = keys, .values = values, .capacity = PLAN_LIST_MAX);
     for (unsigned int at = 0u; at < members; at += 1u)
     {
         if (cfg_json_string(args->description->plain, &args->description->tokens[keys[at]], key_read,
@@ -445,7 +445,7 @@ void cli_plan_pairs(const CliDevcontainerObjectCtx *args)
 // a mount as `mounts` names it, read: a string as docker takes it, or an object of its parts joined `key=value,...`
 EMBED_INLINE void cli_mount_get(const DevcontainerPlanCtx *args)
 {
-    CliPlan *plan = args->plan;
+    Plan *plan = args->plan;
     unsigned int value = args->value;
     const CliPlanPositions *positions = args->positions;
     char mount[CLI_STRING_MAX_LEN];
@@ -466,11 +466,11 @@ EMBED_INLINE void cli_mount_get(const DevcontainerPlanCtx *args)
         return;
     }
     VerbaLinea line = {mount, sizeof(mount), 0ULL};
-    unsigned int keys[CLI_PLAN_LIST_MAX];
-    unsigned int values[CLI_PLAN_LIST_MAX];
+    unsigned int keys[PLAN_LIST_MAX];
+    unsigned int values[PLAN_LIST_MAX];
     const unsigned int members =
         EMBED_CALL(cli_members, DevcontainerPlanCtx, .description = args->description, .object = value, .keys = keys,
-                   .values = values, .capacity = CLI_PLAN_LIST_MAX);
+                   .values = values, .capacity = PLAN_LIST_MAX);
     unsigned int written = 0u;
     for (unsigned int at = 0u; at < members; at += 1u)
     {

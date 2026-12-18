@@ -6,7 +6,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A process listed: its number, and where its name and its line start in the text
 typedef struct
@@ -46,7 +46,7 @@ typedef struct
 // a text stored in the listing's text: where it starts, or where an empty one does where it does not fit
 EMBED_INLINE unsigned long long processes_text_store(const DebugProcessesCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}) + 1ULL;
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1ULL;
     if (args->listing->used + size > args->listing->text_capacity)
     {
         return 0ULL;
@@ -57,7 +57,7 @@ EMBED_INLINE unsigned long long processes_text_store(const DebugProcessesCtx *ar
     return at;
 }
 
-static void processes_list(const CliEachPidNameCommandCfg *args)
+static void processes_list(const EachPidNameCommandCfg *args)
 {
     CliDebugListing *const listing = args->context;
     if ((args->pid == 0u) || (args->pid == listing->own) || (listing->count >= CLI_DEBUG_PROCESSES))
@@ -116,20 +116,20 @@ static void processes_sort(const DebugProcessesCtx *args)
                             .bytes = (embed_word)(args->to - args->from) * sizeof(process[0])});
 }
 
-void cli_debug_processes(const CliDebugOutErrMsgIdStepCfg *args)
+void debug_processes(const DebugOutErrMsgIdStepCfg *args)
 {
-    CliDebugListing listing = {NULL, 0u, CLI_DEBUG_PROCESSES, NULL, 1ULL, CLI_DEBUG_PROCESS_TEXT, cli_process_own(),
+    CliDebugListing listing = {NULL, 0u, CLI_DEBUG_PROCESSES, NULL, 1ULL, CLI_DEBUG_PROCESS_TEXT, process_own(),
                                NULL};
     listing.process = g_platform_guard->temporary_buf_alloc(CLI_DEBUG_PROCESSES * sizeof(CliDebugProcess),
-                                                            g_cli_debug_processes_owner);
-    listing.text = g_platform_guard->temporary_buf_alloc(CLI_DEBUG_PROCESS_TEXT, g_cli_debug_processes_owner);
+                                                            g_debug_processes_owner);
+    listing.text = g_platform_guard->temporary_buf_alloc(CLI_DEBUG_PROCESS_TEXT, g_debug_processes_owner);
     if ((listing.process != NULL) && (listing.text != NULL))
     {
         listing.text[0] = '\0';
-        EMBED_CALL(cli_context_internal.processes_each, CliContextCtx, .each_callback = processes_list,
+        EMBED_CALL(context_internal.processes_each, ContextCtx, .each_callback = processes_list,
                    .context = &listing);
         listing.sorted = g_platform_guard->temporary_buf_alloc(
-            ((unsigned long long)listing.count + 1ULL) * sizeof(CliDebugProcess), g_cli_debug_processes_owner);
+            ((unsigned long long)listing.count + 1ULL) * sizeof(CliDebugProcess), g_debug_processes_owner);
     }
     const unsigned int count = (listing.sorted != NULL) ? listing.count : 0u;
     EMBED_CALL(processes_sort, DebugProcessesCtx, .listing = &listing, .from = 0u, .to = count);
@@ -141,17 +141,17 @@ void cli_debug_processes(const CliDebugOutErrMsgIdStepCfg *args)
         mmgr_line_put(args->out, (at > 0u) ? ",{\"pid\":" : "{\"pid\":");
         mmgr_line_decimal(args->out, listing.process[at].pid, 1u);
         mmgr_line_put(args->out, ",\"name\":");
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)name,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
         mmgr_line_put(args->out, ",\"command\":");
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)command,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = command, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = command, .cap = POOL_BYTES}));
         mmgr_line_ch(args->out, '}');
     }
     mmgr_line_ch(args->out, ']');
-    g_platform_guard->buf_release(listing.sorted, g_cli_debug_processes_owner);
-    g_platform_guard->buf_release(listing.text, g_cli_debug_processes_owner);
-    g_platform_guard->buf_release(listing.process, g_cli_debug_processes_owner);
+    g_platform_guard->buf_release(listing.sorted, g_debug_processes_owner);
+    g_platform_guard->buf_release(listing.text, g_debug_processes_owner);
+    g_platform_guard->buf_release(listing.process, g_debug_processes_owner);
 }

@@ -4,7 +4,7 @@
 // gives the shim on its input. It reports each line that the program writes as output or as the counts so far, and it
 // reports the program's end
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/servers/lsp.h"
 #include "../../../../includes/json_tree/json_tree.h"
@@ -24,8 +24,8 @@ typedef struct
     int running;
     int has_code;
     long long code;
-    CliThread output_thread;
-    CliThread error_thread;
+    Thread output_thread;
+    Thread error_thread;
 } CliProfile;
 typedef struct
 {
@@ -47,7 +47,7 @@ typedef struct
 static CliProfile s_profiles[CLI_PROFILES];
 static embed_word s_stamps[CLI_PROFILES];
 static CliProfile *s_running;
-static CliWake s_wake = CLI_WAKE_INIT;
+static Wake s_wake = WAKE_INIT;
 
 // The places as a ticket ring of embedded_types, one place for each profile, behind its turnstiles. Then the next
 // ticket
@@ -61,7 +61,7 @@ static embed_atomic_u32 s_place_ticket;
 static void profile_place_given(CliProfile *profile)
 {
     // the profile lies in the table of the places, at or past its start
-    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[profile - s_profiles]);
+    ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[profile - s_profiles]);
 }
 
 typedef struct
@@ -82,8 +82,8 @@ void cli_profile_stop(void)
     CliProfile *const profile = s_running;
     if ((profile != NULL) && profile->running)
     {
-        EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &profile->spawned);
-        (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &profile->spawned);
+        EMBED_CALL(cols_internal.spawn_kill, ColsCtx, .spawned_read = &profile->spawned);
+        (void)EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &profile->spawned);
         profile->running = 0;
     }
     s_running = NULL;
@@ -94,22 +94,22 @@ void cli_profile_stop(void)
 EMBED_INLINE void profile_output_emit(const ProfileCtx *args)
 {
     const unsigned long long capacity = (args->size * 6ULL) + 64ULL;
-    char *const json_buf = g_platform_guard->temporary_buf_alloc(capacity, g_cli_profile_owner);
+    char *const json_buf = g_platform_guard->temporary_buf_alloc(capacity, g_profile_owner);
     if (json_buf == NULL)
     {
         return;
     }
     VerbaLinea out = {json_buf, capacity, 0ULL};
     mmgr_line_put(&out, "{\"type\":\"output\",\"text\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)args->line, .length = args->size);
     mmgr_line_put(&out, args->error ? ",\"error\":true}" : ",\"error\":false}");
     if (mmgr_line_ok(&out))
     {
-        EMBED_CALL(args->profile->sink.emit, CliEachJsonSizeCfg, .context = args->profile->sink.context,
+        EMBED_CALL(args->profile->sink.emit, EachJsonSizeCfg, .context = args->profile->sink.context,
                    .json = out.out, .size = out.at);
     }
-    g_platform_guard->buf_release(json_buf, g_cli_profile_owner);
+    g_platform_guard->buf_release(json_buf, g_profile_owner);
 }
 
 // a line of the program's output received. Where it starts with the mark, it is the counts so far. Where the counts
@@ -129,25 +129,25 @@ static void profile_line(const CliProfileLineSizeCfg *args)
     const unsigned long long length = size - mark;
     // the compacted counts are no longer than their written form
     const unsigned long long capacity = length + 64ULL;
-    char *const json_buf = g_platform_guard->temporary_buf_alloc(capacity, g_cli_profile_owner);
+    char *const json_buf = g_platform_guard->temporary_buf_alloc(capacity, g_profile_owner);
     if (json_buf == NULL)
     {
         return;
     }
     VerbaLinea out = {json_buf, capacity, 0ULL};
     mmgr_line_put(&out, "{\"type\":\"counts\",\"counts\":");
-    if (!EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = json, .size = length) ||
-        !EMBED_CALL(cli_json_tree_text.json_compact, CliJsonTreeTextCfg, .text = json, .size = length, .out = &out))
+    if (!EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = json, .size = length) ||
+        !EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = json, .size = length, .out = &out))
     {
         mmgr_line_put(&out, "null");
     }
     mmgr_line_ch(&out, '}');
     unsigned long long at = 0ULL;
     unsigned long long done_size = 0ULL;
-    if (EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = json, .size_value = length, .name = "done", .start = &at,
+    if (EMBED_CALL(lsp_body.member, LspBodyCfg, .body = json, .size_value = length, .name = "done", .start = &at,
                    .length_pointer = &done_size) &&
         (done_size == 4ULL) && (memor.cmp(&(MemoriaCfg){.src = json + at, .other = "true", .bytes = 4u}) == 0) &&
-        EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = json, .size_value = length, .name = "code", .start = &at,
+        EMBED_CALL(lsp_body.member, LspBodyCfg, .body = json, .size_value = length, .name = "code", .start = &at,
                    .length_pointer = &done_size))
     {
         long long code = 0LL;
@@ -167,10 +167,10 @@ static void profile_line(const CliProfileLineSizeCfg *args)
     }
     if (mmgr_line_ok(&out))
     {
-        EMBED_CALL(profile->sink.emit, CliEachJsonSizeCfg, .context = profile->sink.context, .json = out.out,
+        EMBED_CALL(profile->sink.emit, EachJsonSizeCfg, .context = profile->sink.context, .json = out.out,
                    .size = out.at);
     }
-    g_platform_guard->buf_release(json_buf, g_cli_profile_owner);
+    g_platform_guard->buf_release(json_buf, g_profile_owner);
 }
 
 // The lines of a pipe, read until it ends, each in one cell of CLI_PROFILE_LINE. The code passes each on with its "\r"
@@ -187,7 +187,7 @@ static int profile_lines(const ProfileCtx *args)
     {
         return 0;
     }
-    char *const line = g_platform_guard->temporary_buf_alloc(CLI_PROFILE_LINE, g_cli_profile_owner);
+    char *const line = g_platform_guard->temporary_buf_alloc(CLI_PROFILE_LINE, g_profile_owner);
     platform_pool_pass_left(&pass);
     const unsigned long long capacity = (line != NULL) ? CLI_PROFILE_LINE : 0ULL;
     unsigned long long used = 0ULL;
@@ -195,7 +195,7 @@ static int profile_lines(const ProfileCtx *args)
     for (;;)
     {
         const unsigned long long count =
-            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                        .pipe_handle = args->pipe, .piece = piece, .capacity = sizeof(piece));
         if (count == 0ULL)
         {
@@ -209,7 +209,7 @@ static int profile_lines(const ProfileCtx *args)
         while ((capacity != 0ULL) && (at < count))
         {
             const unsigned long long stop =
-                EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = piece, .at = at, .size = count).stop;
+                EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = piece, .at = at, .size = count).stop;
             const unsigned long long left = capacity - used;
             const unsigned long long fits = ((stop - at) < left) ? (stop - at) : left;
             memor.cpy(&(MemoriaCfg){.dst = line + used, .src = piece + at, .bytes = (embed_word)fits});
@@ -240,7 +240,7 @@ static int profile_lines(const ProfileCtx *args)
     {
         EMBED_CALL(args->each_line, CliProfileLineSizeCfg, .profile = args->profile, .line = line, .size = used);
     }
-    g_platform_guard->buf_release(line, g_cli_profile_owner);
+    g_platform_guard->buf_release(line, g_profile_owner);
     platform_pool_pass_left(&pass);
     return 1;
 }
@@ -258,9 +258,9 @@ static void profile_error_line(const CliProfileLineSizeCfg *args)
 // process, gives its place back, and wakes the waiters on a place
 EMBED_INLINE void profile_reader_end(const ProfileCtx *args)
 {
-    EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &args->profile->spawned);
+    EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &args->profile->spawned);
     profile_place_given(args->profile);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }
 
 // what the program writes to its errors read until it ends. Where the pool closed first, the process ends
@@ -282,12 +282,12 @@ static void profile_output_read(void *context)
     {
         return;
     }
-    EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &profile->error_thread);
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &profile->error_thread);
     long long status = 0LL;
     int has_status = 0;
     if (profile->running)
     {
-        status = EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &profile->spawned);
+        status = EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &profile->spawned);
         has_status = (status >= 0LL);
         profile->running = 0;
     }
@@ -307,11 +307,11 @@ static void profile_output_read(void *context)
     mmgr_line_put(&out, ",\"message\":\"");
     if (!has_code)
     {
-        mmgr_line_put(&out, cli_message("profile.run-stopped"));
+        mmgr_line_put(&out, command_line_message("profile.run-stopped"));
     }
     else if (code == 0LL)
     {
-        mmgr_line_put(&out, cli_message("profile.run-ended"));
+        mmgr_line_put(&out, command_line_message("profile.run-ended"));
     }
     else
     {
@@ -319,7 +319,7 @@ static void profile_output_read(void *context)
         VerbaLinea number_line = {number, sizeof(number), 0ULL};
         mmgr_line_decimal_signed(&number_line, code);
         (void)mmgr_line_finish(&number_line);
-        cli_message_put(&(CliMessageCfg){.id = "profile.exit-code",
+        command_line_message_put(&(MessageCfg){.id = "profile.exit-code",
                                          .out = &out,
                                          .names = (const char *const[]){"code"},
                                          .values = (const char *const[]){number},
@@ -332,7 +332,7 @@ static void profile_output_read(void *context)
     {
         return;
     }
-    EMBED_CALL(profile->sink.emit, CliEachJsonSizeCfg, .context = profile->sink.context, .json = out.out,
+    EMBED_CALL(profile->sink.emit, EachJsonSizeCfg, .context = profile->sink.context, .json = out.out,
                .size = out.at);
     platform_pool_pass_left(&pass);
     EMBED_CALL(profile_reader_end, ProfileCtx, .profile = profile);
@@ -345,9 +345,9 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
     CliProfile *profile = NULL;
     while (profile == NULL)
     {
-        const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+        const unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wake);
         embed_word stamp = 0u;
-        const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+        const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
                                                           (unsigned char *)s_profiles, sizeof(s_profiles[0]), &stamp);
         profile = (place < CLI_PROFILES) ? &s_profiles[place] : NULL;
         if (profile != NULL)
@@ -356,7 +356,7 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
         }
         if (profile == NULL)
         {
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_wake, .seen = wake_seen);
         }
     }
     profile->sink = sink;
@@ -371,7 +371,7 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
 EMBED_INLINE void profile_let_go(const ProfileCtx *args)
 {
     profile_place_given(args->profile);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }
 
 // a text written as one word of a shell, in single quotes, each quote of it closed, escaped and opened again
@@ -380,7 +380,7 @@ EMBED_INLINE void profile_quote(const ProfileCtx *args)
     VerbaLinea *out = args->out;
     const char *text = args->text;
     mmgr_line_ch(out, '\'');
-    EMBED_CALL(cli_text_set_table.append_replace, CliTextSetCfg, .out = out, .text = text, .set = "'", .with = "'\\''");
+    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = out, .text = text, .set = "'", .with = "'\\''");
     mmgr_line_ch(out, '\'');
 }
 
@@ -388,46 +388,46 @@ int cli_profile_start(const CliProfileCfg *args)
 {
     cli_profile_stop();
     const char *trimmed = (args->remote != NULL) ? args->remote : "";
-    trimmed += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = trimmed, .at = 0ULL,
-                          .size = cellul.len(&(CatenaFinitaCfg){.src = trimmed, .cap = CLI_POOL_BYTES}), .set = " \t");
+    trimmed += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = trimmed, .at = 0ULL,
+                          .size = cellul.len(&(CatenaFinitaCfg){.src = trimmed, .cap = POOL_BYTES}), .set = " \t");
     const int far = (*trimmed != '\0');
     const char *const colon =
-        far ? cellul.chr(&(CatenaFinitaCfg){.src = args->remote, .cap = CLI_POOL_BYTES, .byte = ':'}) : NULL;
+        far ? cellul.chr(&(CatenaFinitaCfg){.src = args->remote, .cap = POOL_BYTES, .byte = ':'}) : NULL;
     if (far && (colon == NULL))
     {
-        cli_message_put(&(CliMessageCfg){.id = "profile.no-folder-use-user",
+        command_line_message_put(&(MessageCfg){.id = "profile.no-folder-use-user",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"remote"},
                                          .values = (const char *const[]){args->remote},
                                          .count = 1u});
         return 0;
     }
-    char python[CLI_PATH_MAX_LEN];
+    char python[PATH_MAX_LEN];
     if (!far && !EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
-        mmgr_line_put(args->err_msg, cli_message("profile.cannot-find-python-set"));
+        mmgr_line_put(args->err_msg, command_line_message("profile.cannot-find-python-set"));
         return 0;
     }
     CliProfile *const profile = EMBED_CALL(profile_alloc, ProfileCtx, .sink = args->sink);
     // the words that start the program, and the PATH that a program here runs with, as long as the system lets an
     // environment's value be. They are cells of this call, given back once the program starts
-    CliWords *const words = g_platform_guard->temporary_buf_alloc(sizeof(*words), g_cli_profile_owner);
+    Words *const words = g_platform_guard->temporary_buf_alloc(sizeof(*words), g_profile_owner);
     char *const path =
-        ((words != NULL) && !far) ? g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_profile_owner) : NULL;
+        ((words != NULL) && !far) ? g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_profile_owner) : NULL;
     if ((words == NULL) || (!far && (path == NULL)))
     {
-        g_platform_guard->buf_release(path, g_cli_profile_owner);
-        g_platform_guard->buf_release(words, g_cli_profile_owner);
+        g_platform_guard->buf_release(path, g_profile_owner);
+        g_platform_guard->buf_release(words, g_profile_owner);
         EMBED_CALL(profile_let_go, ProfileCtx, .profile = profile);
-        mmgr_line_put(args->err_msg, cli_message("profile.not-enough-memory-run"));
+        mmgr_line_put(args->err_msg, command_line_message("profile.not-enough-memory-run"));
         return 0;
     }
     words->count = 0u;
     words->used = 0u;
     words->full = 0;
-    char host[CLI_PATH_MAX_LEN];
-    char shell[CLI_PATH_MAX_LEN * 3u];
-    char full[CLI_PATH_MAX_LEN];
+    char host[PATH_MAX_LEN];
+    char shell[PATH_MAX_LEN * 3u];
+    char full[PATH_MAX_LEN];
     unsigned int settings_count = 1u;
     PlatformSetting settings[2] = {{"PYTHONUNBUFFERED", "1"}, {"PATH", path}};
     if (far)
@@ -444,52 +444,52 @@ int cli_profile_start(const CliProfileCfg *args)
         const char *const texts[5] = {"ssh", "-o", "BatchMode=yes", host, shell};
         for (unsigned int at = 0u; at < 5u; at += 1u)
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = texts[at]);
         }
     }
     else
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->file, .joined = full);
-        EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = path, .size = CLI_PATH_TEXT);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = args->file, .joined = full);
+        EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = path, .size = PATH_TEXT);
         settings_count = 2u;
         const char *const texts[4] = {python, "-", args->root, full};
         for (unsigned int at = 0u; at < 4u; at += 1u)
         {
-            EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                        .word_text = texts[at]);
         }
     }
     const int started =
-        EMBED_CALL(cli_words_err_msg_internal.spawn_feed, CliWordsErrMsgCtx, .spawned = &profile->spawned,
+        EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx, .spawned = &profile->spawned,
                    .words = words->word_text, .folder = far ? NULL : args->root, .settings = settings,
                    .count = settings_count, .detached = 1, .err_msg = args->err_msg);
-    g_platform_guard->buf_release(path, g_cli_profile_owner);
-    g_platform_guard->buf_release(words, g_cli_profile_owner);
+    g_platform_guard->buf_release(path, g_profile_owner);
+    g_platform_guard->buf_release(words, g_profile_owner);
     if (!started)
     {
         EMBED_CALL(profile_let_go, ProfileCtx, .profile = profile);
         return 0;
     }
     const int supplied =
-        EMBED_CALL(cli_pipe_handle_internal.spawn_write, CliPipeHandleCtx, .pipe_handle = profile->spawned.in,
+        EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = profile->spawned.in,
                    .bytes = g_cli_profile_shim,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_profile_shim, .cap = CLI_POOL_BYTES}));
-    EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &profile->spawned);
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_profile_shim, .cap = POOL_BYTES}));
+    EMBED_CALL(spawned_internal.spawn_input_close, SpawnedCtx, .spawned = &profile->spawned);
     profile->running = 1;
     s_running = profile;
     if (!supplied)
     {
-        mmgr_line_put(args->err_msg, cli_message("profile.cannot-give-shim-python"));
+        mmgr_line_put(args->err_msg, command_line_message("profile.cannot-give-shim-python"));
         cli_profile_stop();
     }
-    profile->error_thread = (CliThread){profile_errors_read, profile, PLATFORM_PRIORITY_WORK, {0}, 0u};
-    profile->output_thread = (CliThread){profile_output_read, profile};
-    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &profile->error_thread))
+    profile->error_thread = (Thread){profile_errors_read, profile, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    profile->output_thread = (Thread){profile_output_read, profile};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &profile->error_thread))
     {
         profile_errors_read(profile);
     }
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &profile->output_thread))
+    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &profile->output_thread))
     {
         profile_output_read(profile);
     }

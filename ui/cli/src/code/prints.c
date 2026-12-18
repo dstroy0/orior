@@ -76,7 +76,7 @@ EMBED_INLINE const char *const *cli_starts(const PrintsCtx *args)
                 {"swift", s_swift}, {"dart", s_swift}, {"cs", s_cs}};
     for (unsigned int at = 0u; at < (sizeof(s_by) / sizeof(s_by[0])); at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = s_by[at].extension, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = s_by[at].extension, .cap = POOL_BYTES}))
         {
             return s_by[at].starts;
         }
@@ -87,18 +87,18 @@ EMBED_INLINE const char *const *cli_starts(const PrintsCtx *args)
 int cli_prints_line(const CliPrintsPathCfg *args)
 {
     // the extension after the path's last dot, in lower case
-    char extension[CLI_NAME_MAX_LEN];
+    char extension[NAME_MAX_LEN];
     const char *const dot = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .byte = '.');
-    (void)EMBED_CALL(cli_text_out_capacity.lowered_into, CliTextOutCapacityCfg, .out_capacity = extension,
+        text_byte.last, TextByteCfg, .text = args->path,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
+    (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = extension,
                      .capacity = sizeof(extension), .text = (dot != NULL) ? (dot + 1) : "");
     // the line with the whitespace at its start left off
     unsigned long long from = 0ULL;
     while (from < args->length)
     {
         unsigned int character = 0u;
-        const unsigned long long step = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        const unsigned long long step = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                    .text_bytes = (const unsigned char *)args->text,
                                                    .length = args->length, .at = from, .character = &character);
         if (!EMBED_CALL(cli_files_character_internal.fuzzy_white, CliFilesLetterCtx, .character = character))
@@ -110,7 +110,7 @@ int cli_prints_line(const CliPrintsPathCfg *args)
     for (const char *const *start = EMBED_CALL(cli_starts, PrintsCtx, .extension = extension); start[0] != NULL;
          start += 1)
     {
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = start[0], .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = start[0], .cap = POOL_BYTES});
         // a start of no bytes has no last byte to read
         if ((size == 0ULL) || ((args->length - from) < size) ||
             (memor.cmp(&(MemoriaCfg){.src = args->text + from, .other = start[0], .bytes = size}) != 0))

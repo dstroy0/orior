@@ -31,23 +31,23 @@ typedef struct
 
 static WrappedLines s_lines;
 
-static CliJob s_jobs[8];
+static CatalogJob s_jobs[8];
 
-static CliParam s_params[8];
+static Param s_params[8];
 
-static CliStep s_steps[8];
+static CatalogStep s_steps[8];
 
-static CliArg s_args[8];
+static Arg s_args[8];
 
 static unsigned int s_lists[32];
 
 static char s_text[8192];
 
-static CliCatalog s_catalog;
+static Catalog s_catalog;
 
-static CliValues s_values;
+static Values s_values;
 
-static CliWords s_words;
+static Words s_words;
 
 static char s_error[1024];
 
@@ -56,15 +56,15 @@ static unsigned int s_values_job;
 // a catalog of three jobs, two of one title
 static void jobs_named(void)
 {
-    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 8u,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 8u,
                .params = s_params, .params_max = 8u, .steps = s_steps, .steps_max = 8u, .request = s_args,
                .args_max = 8u, .lists = s_lists, .lists_max = 32u, .text_out = s_text, .text_max = 8192u);
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog,
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog,
                      .id = "build/src/build_engine.sh", .group = "test", .title = "src/build_engine.sh", .file = "",
                      .about = "", .opens = "");
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/wave",
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/wave",
                      .group = "test", .title = "wave", .file = "", .about = "", .opens = "");
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog,
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog,
                      .id = "view/a/build_wave_view.py", .group = "test", .title = "wave", .file = "", .about = "",
                      .opens = "");
 }
@@ -72,17 +72,17 @@ static void jobs_named(void)
 // a job of three parameters: a choice, a many and free words
 static void job_with_values(void)
 {
-    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 8u,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 8u,
                .params = s_params, .params_max = 8u, .steps = s_steps, .steps_max = 8u, .request = s_args,
                .args_max = 8u, .lists = s_lists, .lists_max = 32u, .text_out = s_text, .text_max = 8192u);
-    s_values_job = EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = "run/x",
+    s_values_job = EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "run/x",
                               .group = "test", .title = "x", .file = "", .about = "", .opens = "");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "cfg", .type = "choice",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "cfg", .type = "choice",
                .required = 0);
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "a.cfg");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "run", .type = "many",
+    EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "a.cfg");
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "run", .type = "many",
                .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "arguments",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "arguments",
                .type = "words", .required = 0);
 }
 
@@ -90,7 +90,7 @@ static void job_with_values(void)
 static int values_read(const char *const *words, unsigned int count)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    return EMBED_CALL(cli_command_line_catalog_internal.job_values, CliCommandLineCatalogCtx, .catalog = &s_catalog,
+    return EMBED_CALL(command_line_catalog_internal.job_values, CommandLineCatalogCtx, .catalog = &s_catalog,
                       .job = s_values_job, .words = words, .count = count, .values = &s_values, .err_msg = &err_msg);
 }
 
@@ -101,11 +101,11 @@ static const char *values_joined(const char *key)
     VerbaLinea line = {s_joined, sizeof(s_joined), 0ULL};
     unsigned int count = 0u;
     const unsigned int *const items =
-        EMBED_CALL(cli_catalog_key.values_get, CliCatalogKeyCfg, .values = &s_values, .key = key, .count = &count);
+        EMBED_CALL(catalog_key.values_get, CatalogKeyCfg, .values = &s_values, .key = key, .count = &count);
     for (unsigned int at = 0u; (items != NULL) && (at < count); at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
-        mmgr_line_put(&line, EMBED_CALL(cli_catalog_text_values.values_at, CliCatalogTextValuesCfg, .values = &s_values,
+        mmgr_line_put(&line, EMBED_CALL(catalog_text_values.values_at, CatalogTextValuesCfg, .values = &s_values,
                                         .text_u32 = items[at]));
     }
     (void)mmgr_line_finish(&line);
@@ -146,12 +146,12 @@ void test_a_name_ending_a_jobs_id_names_it(void)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     jobs_named();
-    const unsigned int job = EMBED_CALL(cli_command_line_catalog_among_internal.job_by_name,
-                                        CliCommandLineCatalogAmongCtx, .catalog = &s_catalog, .among = NULL,
+    const unsigned int job = EMBED_CALL(command_line_catalog_among_internal.job_by_name,
+                                        CommandLineCatalogAmongCtx, .catalog = &s_catalog, .among = NULL,
                                         .among_count = 0u, .name = "build_engine.sh", .err_msg = &err_msg);
-    TEST_ASSERT_NOT_EQUAL(CLI_CATALOG_NONE, job);
+    TEST_ASSERT_NOT_EQUAL(CATALOG_NONE, job);
     TEST_ASSERT_EQUAL_STRING("build/src/build_engine.sh",
-                             EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = &s_catalog,
+                             EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &s_catalog,
                                         .text_u32 = s_catalog.job[job].id));
 }
 
@@ -160,10 +160,10 @@ void test_a_jobs_id_names_it(void)
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     jobs_named();
     const unsigned int job =
-        EMBED_CALL(cli_command_line_catalog_among_internal.job_by_name, CliCommandLineCatalogAmongCtx,
+        EMBED_CALL(command_line_catalog_among_internal.job_by_name, CommandLineCatalogAmongCtx,
                    .catalog = &s_catalog, .among = NULL, .among_count = 0u, .name = "sim/wave", .err_msg = &err_msg);
-    TEST_ASSERT_NOT_EQUAL(CLI_CATALOG_NONE, job);
-    TEST_ASSERT_EQUAL_STRING("sim/wave", EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg,
+    TEST_ASSERT_NOT_EQUAL(CATALOG_NONE, job);
+    TEST_ASSERT_EQUAL_STRING("sim/wave", EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
                                                     .catalog_read = &s_catalog, .text_u32 = s_catalog.job[job].id));
 }
 
@@ -172,10 +172,10 @@ void test_a_title_of_two_jobs_is_refused(void)
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     jobs_named();
     const unsigned int job =
-        EMBED_CALL(cli_command_line_catalog_among_internal.job_by_name, CliCommandLineCatalogAmongCtx,
+        EMBED_CALL(command_line_catalog_among_internal.job_by_name, CommandLineCatalogAmongCtx,
                    .catalog = &s_catalog, .among = NULL, .among_count = 0u, .name = "wave", .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
-    TEST_ASSERT_EQUAL_UINT(CLI_CATALOG_NONE, job);
+    TEST_ASSERT_EQUAL_UINT(CATALOG_NONE, job);
     CLI_TEST_ASSERT_CONTAINS("2 jobs", s_error);
 }
 
@@ -183,9 +183,9 @@ void test_an_unknown_name_names_no_job(void)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     jobs_named();
-    TEST_ASSERT_EQUAL_UINT(CLI_CATALOG_NONE,
-                           EMBED_CALL(cli_command_line_catalog_among_internal.job_by_name,
-                                      CliCommandLineCatalogAmongCtx, .catalog = &s_catalog, .among = NULL,
+    TEST_ASSERT_EQUAL_UINT(CATALOG_NONE,
+                           EMBED_CALL(command_line_catalog_among_internal.job_by_name,
+                                      CommandLineCatalogAmongCtx, .catalog = &s_catalog, .among = NULL,
                                       .among_count = 0u, .name = "none", .err_msg = &err_msg));
 }
 
@@ -212,9 +212,9 @@ void test_the_words_after_a_double_dash_come_back_complete(void)
     job_with_values();
     TEST_ASSERT_TRUE(values_read(s_sent, 6u));
     const char *const after =
-        EMBED_CALL(cli_catalog_key.values_first, CliCatalogKeyCfg, .values = &s_values, .key = "arguments");
+        EMBED_CALL(catalog_key.values_first, CatalogKeyCfg, .values = &s_values, .key = "arguments");
     TEST_ASSERT_NOT_NULL(after);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_runner_text.shell_words, CliRunnerTextCfg, .text = after, .words = &s_words,
+    TEST_ASSERT_TRUE(EMBED_CALL(runner_text.shell_words, RunnerTextCfg, .text = after, .words = &s_words,
                                 .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_UINT(3u, s_words.count);
     TEST_ASSERT_EQUAL_STRING("--steps", s_words.word_text[0]);
@@ -239,16 +239,16 @@ void test_a_word_that_is_no_key_and_value_is_refused(void)
 // the catalog's cell taken once: a second take leaves the first, which the command line's catalog reads into
 void test_the_catalogs_cell_is_taken_once_and_the_catalog_reads_into_it(void)
 {
-    cli_command_line_catalog_alloc();
-    char root[CLI_PATH_MAX_LEN];
+    command_line_catalog_alloc();
+    char root[PATH_MAX_LEN];
     cli_unity_folder("catalog_tree", root);
-    CliCatalog *const catalog = EMBED_CALL(cli_command_line_word_internal.catalog, CliCommandLineWordCtx, .root = root);
+    Catalog *const catalog = EMBED_CALL(command_line_word_internal.catalog, CommandLineWordCtx, .root = root);
     TEST_ASSERT_NOT_NULL(catalog);
     TEST_ASSERT_NOT_NULL(catalog->job);
     const void *const job = catalog->job;
-    cli_command_line_catalog_alloc();
+    command_line_catalog_alloc();
     TEST_ASSERT_EQUAL_PTR(job,
-                          EMBED_CALL(cli_command_line_word_internal.catalog, CliCommandLineWordCtx, .root = root)->job);
+                          EMBED_CALL(command_line_word_internal.catalog, CommandLineWordCtx, .root = root)->job);
 }
 
 // A place taken through many laps of the ring leaves the other places to turn. Each take lands on a free place, and
@@ -257,19 +257,19 @@ void test_a_place_held_through_laps_leaves_the_others_to_turn(void)
 {
     EmbedTicketRing ring = test_places_begun();
     embed_word held_stamp = 0u;
-    const unsigned int held = cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket,
+    const unsigned int held = ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket,
                                                      &s_place_records[0][0], sizeof(s_place_records[0]), &held_stamp);
     TEST_ASSERT_LESS_THAN_UINT(TEST_PLACES, held);
     for (unsigned int round = 0u; round < (TEST_PLACES * 5u); round += 1u)
     {
         embed_word stamp = 0u;
-        const unsigned int place = cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket,
+        const unsigned int place = ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket,
                                                           &s_place_records[0][0], sizeof(s_place_records[0]), &stamp);
         TEST_ASSERT_LESS_THAN_UINT(TEST_PLACES, place);
         TEST_ASSERT_NOT_EQUAL_UINT(held, place);
-        cli_ticket_place_given(&ring, &s_place_turnstiles, stamp);
+        ticket_place_given(&ring, &s_place_turnstiles, stamp);
     }
-    cli_ticket_place_given(&ring, &s_place_turnstiles, held_stamp);
+    ticket_place_given(&ring, &s_place_turnstiles, held_stamp);
 }
 
 // Every place taken: the take refuses with the count of the places. A place given back is the next one taken
@@ -280,17 +280,17 @@ void test_a_take_with_every_place_held_is_refused_until_one_is_given(void)
     unsigned int places[TEST_PLACES] = {0u};
     for (unsigned int at = 0u; at < TEST_PLACES; at += 1u)
     {
-        places[at] = cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket, &s_place_records[0][0],
+        places[at] = ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket, &s_place_records[0][0],
                                             sizeof(s_place_records[0]), &stamps[at]);
         TEST_ASSERT_LESS_THAN_UINT(TEST_PLACES, places[at]);
     }
     embed_word refused = 0u;
     TEST_ASSERT_EQUAL_UINT(TEST_PLACES,
-                           cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket, &s_place_records[0][0],
+                           ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket, &s_place_records[0][0],
                                                   sizeof(s_place_records[0]), &refused));
-    cli_ticket_place_given(&ring, &s_place_turnstiles, stamps[2]);
+    ticket_place_given(&ring, &s_place_turnstiles, stamps[2]);
     embed_word again = 0u;
     TEST_ASSERT_EQUAL_UINT(places[2],
-                           cli_ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket, &s_place_records[0][0],
+                           ticket_place_taken(&ring, &s_place_turnstiles, &s_place_ticket, &s_place_records[0][0],
                                                   sizeof(s_place_records[0]), &again));
 }

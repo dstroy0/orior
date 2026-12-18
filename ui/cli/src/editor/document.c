@@ -34,22 +34,22 @@ typedef struct
 } CliFindWorkState;
 typedef struct
 {
-    CliLines *lines_out;
+    Lines *lines_out;
     unsigned int character;
-    const CliLines *lines;
+    const Lines *lines;
     CliJoined *joined;
     unsigned short unit;
     const unsigned short *line;
     unsigned long long length;
     unsigned long long from;
     unsigned long long to;
-    const CliDocNeedle *needle;
+    const DocNeedle *needle;
     VerbaLinea *out;
     unsigned int line_u32;
     unsigned int *characters;
     unsigned int *cols;
     unsigned long long max;
-    CliFound3 each;
+    Found3 each;
     void *context;
     VerbaLinea *err_msg;
     CliFindWorkState *work_state;
@@ -104,9 +104,9 @@ EMBED_INLINE void cli_unit_append(const DocumentCtx *args)
     args->lines_out->used += need;
 }
 
-void cli_document_lines_get(const CliDocumentTextSizeCfg *args)
+void document_lines_get(const DocumentTextSizeCfg *args)
 {
-    CliLines *lines = args->lines_out;
+    Lines *lines = args->lines_out;
     lines->used = 0ULL;
     lines->lines = 0u;
     lines->full = 0;
@@ -131,15 +131,15 @@ void cli_document_lines_get(const CliDocumentTextSizeCfg *args)
         lines->start[lines->lines] = lines->used;
         if (lines->begun != NULL)
         {
-            lines->begun[lines->lines] = CLI_DOC_UNCOLORED;
-            lines->ended[lines->lines] = CLI_DOC_UNCOLORED;
+            lines->begun[lines->lines] = DOC_UNCOLORED;
+            lines->ended[lines->lines] = DOC_UNCOLORED;
             lines->regions[lines->lines] = 0u;
-            lines->runs[lines->lines] = CLI_DOC_NO_RUNS;
+            lines->runs[lines->lines] = DOC_NO_RUNS;
         }
         for (unsigned long long place = at; place < (at + length);)
         {
             unsigned int character = 0u;
-            place += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            place += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                 .text_bytes = (const unsigned char *)args->text, .length = at + length, .at = place,
                                 .character = &character);
             EMBED_CALL(cli_unit_append, DocumentCtx, .lines_out = lines, .character = character);
@@ -154,9 +154,9 @@ void cli_document_lines_get(const CliDocumentTextSizeCfg *args)
     }
 }
 
-CliShape cli_document_shape_get(const CliDocumentLinesOutCfg *args)
+EditorShape document_shape_get(const DocumentLinesOutCfg *args)
 {
-    CliShape shape = {args->lines->lines, 0ULL};
+    EditorShape shape = {args->lines->lines, 0ULL};
     for (unsigned int at = 0u; at < args->lines->lines; at += 1u)
     {
         shape.units += args->lines->length[at];
@@ -164,7 +164,7 @@ CliShape cli_document_shape_get(const CliDocumentLinesOutCfg *args)
     return shape;
 }
 
-unsigned int cli_document_unit_character(const CliDocumentUnitsCfg *args)
+unsigned int document_unit_character(const DocumentUnitsCfg *args)
 {
     unsigned long long *consumed = args->consumed;
     unsigned int character = args->units[args->at];
@@ -182,7 +182,7 @@ unsigned int cli_document_unit_character(const CliDocumentUnitsCfg *args)
     return character;
 }
 
-void cli_document_units_write(const CliDocumentUnitsCountCfg *args)
+void document_units_write(const DocumentUnitsCountCfg *args)
 {
     char bytes[8];
     mmgr_line_ch(args->out, '"');
@@ -191,28 +191,28 @@ void cli_document_units_write(const CliDocumentUnitsCountCfg *args)
     {
         unsigned long long consumed = 0ULL;
         const unsigned int character =
-            EMBED_CALL(cli_document_units.unit_character, CliDocumentUnitsCfg, .units = args->units,
+            EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = args->units,
                        .count = args->count, .at = at, .consumed = &consumed);
         at += consumed;
         VerbaLinea one = {bytes, sizeof(bytes), 0ULL};
-        EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &one, .character = character);
-        EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &one, .character = character);
+        EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)bytes, .length = one.at);
     }
     mmgr_line_ch(args->out, '"');
 }
 
-void cli_document_units_utf8(const CliDocumentUnitsCountCfg *args)
+void document_units_utf8(const DocumentUnitsCountCfg *args)
 {
     unsigned long long at = 0ULL;
     while (at < args->count)
     {
         unsigned long long consumed = 0ULL;
         const unsigned int character =
-            EMBED_CALL(cli_document_units.unit_character, CliDocumentUnitsCfg, .units = args->units,
+            EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = args->units,
                        .count = args->count, .at = at, .consumed = &consumed);
         at += consumed;
-        EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = args->out,
+        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = args->out,
                    .character = character);
     }
 }
@@ -221,7 +221,7 @@ void cli_document_units_utf8(const CliDocumentUnitsCountCfg *args)
 // cannot meet them
 EMBED_INLINE int cli_joined_get(const DocumentCtx *args)
 {
-    const CliLines *lines = args->lines;
+    const Lines *lines = args->lines;
     CliJoined *joined = args->joined;
     unsigned long long units = lines->lines;
     for (unsigned int at = 0u; at < lines->lines; at += 1u)
@@ -231,7 +231,7 @@ EMBED_INLINE int cli_joined_get(const DocumentCtx *args)
     // the units' bytes rounded up to a boundary of the starts after them
     const unsigned long long unit_bytes = ((units * sizeof(unsigned short)) + 7ULL) & ~7ULL;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        unit_bytes + (((unsigned long long)lines->lines + 1ULL) * sizeof(unsigned long long)), g_cli_editor_owner);
+        unit_bytes + (((unsigned long long)lines->lines + 1ULL) * sizeof(unsigned long long)), g_editor_owner);
     *joined = (CliJoined){(unsigned short *)(void *)cell, 0ULL, (unsigned long long *)(void *)(cell + unit_bytes), 0u};
     if (cell == NULL)
     {
@@ -256,7 +256,7 @@ EMBED_INLINE int cli_joined_get(const DocumentCtx *args)
 EMBED_INLINE void cli_joined_let_go(const DocumentCtx *args)
 {
     CliJoined *joined = args->joined;
-    g_platform_guard->buf_release(joined->unit, g_cli_editor_owner);
+    g_platform_guard->buf_release(joined->unit, g_editor_owner);
     *joined = (CliJoined){NULL, 0ULL, NULL, 0u};
 }
 
@@ -311,7 +311,7 @@ EMBED_INLINE void cli_pattern_source(const DocumentCtx *args)
         return;
     }
     static const char s_signs[] = ".*+?^${}()|[]\\";
-    EMBED_CALL(cli_text_size_set.append_mark, CliTextSizeSetCfg, .out = out, .text = args->needle->query,
+    EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .out = out, .text = args->needle->query,
                .set = s_signs, .mark = '\\');
 }
 
@@ -355,7 +355,7 @@ static int cli_found_pattern(const DocumentCtx *args)
     EMBED_CALL(cli_pattern_source, DocumentCtx, .needle = args->needle, .out = &written);
     if (mmgr_line_finish(&written) == 0ULL)
     {
-        mmgr_line_put(err_msg, cli_message("document.query-too-long-read"));
+        mmgr_line_put(err_msg, command_line_message("document.query-too-long-read"));
         return 0;
     }
     unsigned long long longest = 0ULL;
@@ -364,10 +364,10 @@ static int cli_found_pattern(const DocumentCtx *args)
         longest = (args->lines->length[line] > longest) ? args->lines->length[line] : longest;
     }
     const unsigned long long bytes = sizeof(RegexpWorkState) + (2ULL * (longest + 1ULL) * sizeof(unsigned int));
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_editor_owner);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_editor_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(err_msg, cli_message("document.not-enough-memory-search"));
+        mmgr_line_put(err_msg, command_line_message("document.not-enough-memory-search"));
         return 0;
     }
     unsigned int *const characters = (unsigned int *)(void *)(cell + sizeof(RegexpWorkState));
@@ -408,7 +408,7 @@ static int cli_found_pattern(const DocumentCtx *args)
                  ((to == count) || !EMBED_CALL(cli_word_character, DocumentCtx, .character = characters[to])));
             if (matched && whole)
             {
-                EMBED_CALL(args->each, CliFound3Cfg, .context = args->context, .line = line, .from = cols[at],
+                EMBED_CALL(args->each, Found3Cfg, .context = args->context, .line = line, .from = cols[at],
                            .to = cols[to]);
                 found += 1ULL;
                 at = to;
@@ -417,7 +417,7 @@ static int cli_found_pattern(const DocumentCtx *args)
             at += 1ULL;
         }
     }
-    g_platform_guard->buf_release(cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(cell, g_editor_owner);
     return read;
 }
 
@@ -426,36 +426,36 @@ static int cli_found_pattern(const DocumentCtx *args)
 // pattern. 1, or 0 with why given
 EMBED_INLINE int cli_found_each(const DocumentCtx *args);
 
-int cli_document_find_each(const CliDocumentLinesCfg *args)
+int document_find_each(const DocumentLinesCfg *args)
 {
     int ascii_only = 1;
     ascii_only = ascii_only &&
-                 EMBED_CALL(cli_text_size_byte.all_ascii, CliTextSizeByteCfg, .text = args->needle->query,
-                            .size = cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = CLI_POOL_BYTES}));
+                 EMBED_CALL(text_size_byte.all_ascii, TextSizeByteCfg, .text = args->needle->query,
+                            .size = cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = POOL_BYTES}));
     if (args->needle->regex || (!args->needle->match_case && !ascii_only))
     {
         return EMBED_CALL(cli_found_pattern, DocumentCtx, .lines = args->lines, .needle = args->needle,
                           .max = args->max, .each = args->each, .context = args->context, .err_msg = args->err_msg);
     }
     const unsigned long long query_size =
-        cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = CLI_POOL_BYTES});
+        cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = POOL_BYTES});
     // a unit of the query takes a byte of it at the least. The code writes the unit after the last as a pair's
     // second
     CliFindWorkState work_state = {
         {NULL, 0ULL, NULL, 0u},
-        g_platform_guard->temporary_buf_alloc((query_size + 1ULL) * sizeof(unsigned short), g_cli_editor_owner),
+        g_platform_guard->temporary_buf_alloc((query_size + 1ULL) * sizeof(unsigned short), g_editor_owner),
         NULL,
         0ULL};
     if (work_state.required == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("document.not-enough-memory-search"));
+        mmgr_line_put(args->err_msg, command_line_message("document.not-enough-memory-search"));
         return 0;
     }
     unsigned long long size = 0ULL;
     for (unsigned long long at = 0ULL; at < query_size;)
     {
         unsigned int character = 0u;
-        at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                          .text_bytes = (const unsigned char *)args->needle->query, .length = query_size, .at = at,
                          .character = &character);
         const unsigned long long need = (character > 0xffffu) ? 2ULL : 1ULL;
@@ -478,21 +478,21 @@ int cli_document_find_each(const CliDocumentLinesCfg *args)
         const unsigned long long fit = (work_state.joined.used / size) + 1ULL;
         work_state.match_capacity = (fit < CLI_FIND_MATCHES) ? fit : CLI_FIND_MATCHES;
         work_state.match = g_platform_guard->temporary_buf_alloc(work_state.match_capacity * sizeof(*work_state.match),
-                                                                 g_cli_editor_owner);
+                                                                 g_editor_owner);
     }
     const int with_capacity = !needle_any || (joined && (work_state.match != NULL));
     if (!with_capacity)
     {
-        mmgr_line_put(args->err_msg, cli_message("document.not-enough-memory-search"));
+        mmgr_line_put(args->err_msg, command_line_message("document.not-enough-memory-search"));
     }
     const int done =
         with_capacity &&
         (!needle_any || EMBED_CALL(cli_found_each, DocumentCtx, .work_state = &work_state, .lines = args->lines,
                                    .size = size, .needle = args->needle, .max = args->max, .each = args->each,
                                    .context = args->context, .err_msg = args->err_msg));
-    g_platform_guard->buf_release(work_state.match, g_cli_editor_owner);
+    g_platform_guard->buf_release(work_state.match, g_editor_owner);
     EMBED_CALL(cli_joined_let_go, DocumentCtx, .joined = &work_state.joined);
-    g_platform_guard->buf_release(work_state.required, g_cli_editor_owner);
+    g_platform_guard->buf_release(work_state.required, g_editor_owner);
     return done;
 }
 
@@ -502,7 +502,7 @@ int cli_document_find_each(const CliDocumentLinesCfg *args)
 typedef struct
 {
     CliFindWorkState *work_state;
-    const CliDocNeedle *needle;
+    const DocNeedle *needle;
     unsigned long long size;
     unsigned long long max;
     unsigned long long found;
@@ -513,7 +513,7 @@ typedef struct
     int patterned;
 } CliFindWalk;
 
-static void cli_found_at(const CliEachAtCfg *args)
+static void cli_found_at(const EachAtCfg *args)
 {
     CliFindWalk *const walk = (CliFindWalk *)args->context;
     const unsigned long long hit = args->at / 2ULL;
@@ -595,7 +595,7 @@ EMBED_INLINE int cli_found_each(const DocumentCtx *args)
     }
     for (unsigned long long one = 0ULL; (one < walk.found) && (one < args->work_state->match_capacity); one += 1ULL)
     {
-        EMBED_CALL(args->each, CliFound3Cfg, .context = args->context, .line = args->work_state->match[one][0],
+        EMBED_CALL(args->each, Found3Cfg, .context = args->context, .line = args->work_state->match[one][0],
                    .from = args->work_state->match[one][1], .to = args->work_state->match[one][2]);
     }
     return 1;
@@ -608,7 +608,7 @@ typedef struct
     unsigned long long written;
 } CliMatchesOut;
 
-static void cli_match_write(const CliFound3Cfg *args)
+static void cli_match_write(const Found3Cfg *args)
 {
     CliMatchesOut *const matches = (CliMatchesOut *)args->context;
     mmgr_line_put(matches->out, (matches->written != 0ULL) ? ",[" : "[");
@@ -621,14 +621,14 @@ static void cli_match_write(const CliFound3Cfg *args)
     matches->written += 1ULL;
 }
 
-int cli_document_find_in(const CliDocumentLinesOutCfg *args)
+int document_find_in(const DocumentLinesOutCfg *args)
 {
     // the matches written into `out` as they come, taken back out where the cells refuse the search
     const unsigned long long start = args->out->at;
     mmgr_line_ch(args->out, '[');
     CliMatchesOut matches = {args->out, 0ULL};
     const int found =
-        EMBED_CALL(cli_document_lines.find_each, CliDocumentLinesCfg, .lines = args->lines, .needle = args->needle,
+        EMBED_CALL(document_lines.find_each, DocumentLinesCfg, .lines = args->lines, .needle = args->needle,
                    .max = args->max, .each = cli_match_write, .context = &matches, .err_msg = args->err_msg);
     mmgr_line_ch(args->out, ']');
     args->out->at = found ? args->out->at : start;

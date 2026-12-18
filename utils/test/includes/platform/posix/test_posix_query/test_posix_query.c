@@ -8,14 +8,14 @@
 // the process's folder. Other cases remove a path. A tree goes whole at any depth, past the 45 levels where a call for
 // each level overran a Windows thread's stack. A link in a tree goes while what it leads to stays. A tree with an entry
 // that cannot go stays
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #if !defined(_WIN32)
 #include "includes/platform/posix/posix_kernel.h"
 #endif
 
-static char s_full[CLI_PATH_MAX_LEN];
+static char s_full[PATH_MAX_LEN];
 
 void setUp(void)
 {
@@ -36,7 +36,7 @@ static int full_of(const char *path, unsigned long long capacity)
 
 void test_a_path_that_is_there_is_made_full_where_it_fits_its_room_with_its_end(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("posix_query", folder);
     const unsigned long long length = CLI_UNITY_LENGTH(folder);
     // the room holds the path but not its end
@@ -76,10 +76,10 @@ static int removed(const char *path)
     return EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
 }
 
-// `path` with `/` and `name` after it, into `out` of CLI_PATH_MAX_LEN bytes
+// `path` with `/` and `name` after it, into `out` of PATH_MAX_LEN bytes
 static void joined(const char *path, const char *name, char *out)
 {
-    VerbaLinea line = {out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, path);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -93,9 +93,9 @@ static int folder_made(const char *path)
 
 void test_a_path_not_there_is_removed_and_a_file_goes(void)
 {
-    char top[CLI_PATH_MAX_LEN];
+    char top[PATH_MAX_LEN];
     cli_unity_folder("posix_query_file", top);
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     joined(top, "f.txt", file);
     cli_unity_file(top, "f.txt", "f");
     TEST_ASSERT_TRUE(removed(file));
@@ -108,11 +108,11 @@ void test_a_path_not_there_is_removed_and_a_file_goes(void)
 void test_a_path_of_characters_past_ascii_is_written_read_copied_renamed_and_removed(void)
 {
     // a folder and files of names in Latin, Greek and CJK: UTF-8, which Windows reads only through its UTF-16 calls
-    char top[CLI_PATH_MAX_LEN];
+    char top[PATH_MAX_LEN];
     cli_unity_folder("posix_query_\xc3\xa9t\xc3\xa9", top);
-    char written[CLI_PATH_MAX_LEN];
-    char copied[CLI_PATH_MAX_LEN];
-    char renamed[CLI_PATH_MAX_LEN];
+    char written[PATH_MAX_LEN];
+    char copied[PATH_MAX_LEN];
+    char renamed[PATH_MAX_LEN];
     joined(top, "\xce\xb1\xce\xb2.txt", written);
     joined(top, "\xe6\x96\x87.txt", copied);
     joined(top, "na\xc3\xafve.txt", renamed);
@@ -141,9 +141,9 @@ void test_a_tree_deeper_than_a_threads_stack_held_with_a_call_for_each_level_goe
 {
     // some 450 levels of one letter. A Windows thread has 1 MiB of stack, which a call of 23 KiB for each level of the
     // removal overran at 45
-    char top[CLI_PATH_MAX_LEN];
+    char top[PATH_MAX_LEN];
     cli_unity_folder("posix_query_deep", top);
-    static char s_deep[CLI_PATH_MAX_LEN];
+    static char s_deep[PATH_MAX_LEN];
     VerbaLinea line = {s_deep, sizeof(s_deep), 0ULL};
     mmgr_line_put(&line, top);
     unsigned int levels = 0u;
@@ -158,7 +158,7 @@ void test_a_tree_deeper_than_a_threads_stack_held_with_a_call_for_each_level_goe
             TEST_ASSERT_TRUE(folder_made(s_deep));
             cli_unity_file(s_deep, "a.txt", "a");
             cli_unity_file(s_deep, "z.txt", "z");
-            char beside[CLI_PATH_MAX_LEN];
+            char beside[PATH_MAX_LEN];
             joined(s_deep, "e", beside);
             TEST_ASSERT_TRUE(folder_made(beside));
         }
@@ -175,22 +175,22 @@ void test_a_link_in_a_tree_goes_and_what_it_leads_to_stays(void)
 #if defined(_WIN32)
     TEST_IGNORE_MESSAGE("a link on Windows needs the right to make one");
 #else
-    char top[CLI_PATH_MAX_LEN];
-    char outside[CLI_PATH_MAX_LEN];
+    char top[PATH_MAX_LEN];
+    char outside[PATH_MAX_LEN];
     cli_unity_folder("posix_query_linked", top);
     cli_unity_folder("posix_query_outside", outside);
     cli_unity_file(outside, "kept.txt", "kept");
-    char sub[CLI_PATH_MAX_LEN];
+    char sub[PATH_MAX_LEN];
     joined(top, "sub", sub);
     TEST_ASSERT_TRUE(folder_made(sub));
-    char link[CLI_PATH_MAX_LEN];
+    char link[PATH_MAX_LEN];
     joined(sub, "out", link);
     TEST_ASSERT_EQUAL_INT(0, kernel_symlink(outside, link));
     joined(top, "gone", link);
     TEST_ASSERT_EQUAL_INT(0, kernel_symlink("orior-no-such-file", link));
     TEST_ASSERT_TRUE(removed(top));
     TEST_ASSERT_FALSE(platform_folder_is(top));
-    char kept[CLI_PATH_MAX_LEN];
+    char kept[PATH_MAX_LEN];
     joined(outside, "kept.txt", kept);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = kept));
     // a link given as the path goes, and its folder stays
@@ -205,7 +205,7 @@ void test_a_link_in_a_tree_goes_and_what_it_leads_to_stays(void)
 static void locked(const char *top, const char *name, unsigned int mode)
 {
 #if !defined(_WIN32)
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     joined(top, name, folder);
     TEST_ASSERT_EQUAL_INT(0, kernel_chmod(folder, (kernel_mode)mode));
 #else
@@ -226,12 +226,12 @@ void test_a_tree_with_an_entry_that_cannot_go_stays(void)
     static const unsigned int s_modes[4] = {0555u, 0u, 0555u, 0444u};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        char top[CLI_PATH_MAX_LEN];
+        char top[PATH_MAX_LEN];
         cli_unity_folder("posix_query_locked", top);
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         joined(top, s_folders[at], folder);
         TEST_ASSERT_TRUE(folder_made(folder));
-        char inner[CLI_PATH_MAX_LEN];
+        char inner[PATH_MAX_LEN];
         joined(folder, "inner", inner);
         if (at == 2u)
         {
@@ -257,7 +257,7 @@ void test_a_tree_with_an_entry_that_cannot_go_stays(void)
 
 void test_a_tree_whose_path_passes_the_room_of_a_path_stays(void)
 {
-    char top[CLI_PATH_MAX_LEN];
+    char top[PATH_MAX_LEN];
     cli_unity_folder("posix_query_long", top);
     static char s_long[2u * QUERY_PATH_MAX_LEN];
     VerbaLinea line = {s_long, sizeof(s_long), 0ULL};

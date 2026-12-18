@@ -74,7 +74,7 @@ void cli_build_input_names(const CliBuildsPathTextCfg *args);
 // The folder and the program that update every snapshot dependency of the build that `path` belongs to, NULL for none.
 // That is Maven's where it is a POM or a POM is beside it. Else Gradle's where it is a Gradle file or one is beside it.
 // Else it is either one at the tree's top where `path` is neither. The folder and the program each go into a place
-// sized for CLI_PATH_MAX_LEN, and the two words after the program into `flags_out`. 1, or 0 with why given (builds.c)
+// sized for PATH_MAX_LEN, and the two words after the program into `flags_out`. 1, or 0 with why given (builds.c)
 int cli_build_snapshots_words(const CliBuildsPathRootCfg *args);
 // The update of every snapshot dependency of the tree at `root` begun on a bounded job. The job runs Maven or Gradle
 // to its end and then posts a notice of how it ended. 1, or 0 with why given where an update runs already or no tree
@@ -95,20 +95,20 @@ typedef struct
 
 // the lines of `size` bytes of `text`, with their starts stored in `starts`, sized for `max` (builds_help.c)
 void cli_build_lines_get(const CliBuildsTextSizeCfg *args);
-// the lines of `size` bytes of `text`, indexed whole, with their starts in a cell counted to g_cli_build_owner and
+// the lines of `size` bytes of `text`, indexed whole, with their starts in a cell counted to g_build_owner and
 // sized to them. Returns the cell, which g_platform_guard->buf_release gives back once the code has no more
 // use for the lines. Else NULL, with no line indexed, where the cells refuse it (builds_help.c)
 unsigned int *cli_build_lines_alloc(const CliBuildsTextSizeCfg *args);
 // the line and the column, in UTF-16 units, of byte `at` (builds_help.c)
-CliTextPosition cli_build_position(const CliBuildsLinesAtCfg *args);
+TextPosition cli_build_position(const CliBuildsLinesAtCfg *args);
 // the byte that line `line` starts at, the text's end past its last (builds_help.c)
 unsigned long long cli_build_line_start(const CliBuildsLineCfg *args);
 
 // A finding in a file: its span, how bad it is, its code, and its message in Markdown, a text of its findings'
 typedef struct
 {
-    CliTextPosition from;
-    CliTextPosition to;
+    TextPosition from;
+    TextPosition to;
     unsigned int severity;
     const char *code;
     unsigned int message_at;
@@ -124,11 +124,11 @@ typedef struct
     int run;
     unsigned int title_at;
     unsigned int title_size;
-    CliTextPosition from;
-    CliTextPosition to;
+    TextPosition from;
+    TextPosition to;
     int also;
-    CliTextPosition also_from;
-    CliTextPosition also_to;
+    TextPosition also_from;
+    TextPosition also_to;
     unsigned int text_at;
     unsigned int text_size;
     unsigned int folder_at;
@@ -173,7 +173,7 @@ void cli_build_findings_write(const CliBuildsCfg *args);
 // the byte of `size` bytes of `text` at `line`, `col`, the column in UTF-16 units (builds_help.c)
 unsigned long long cli_build_byte_at(const CliBuildsPathCfg *args);
 // whether a character is of a word, as the editor reads one (builds_help.c)
-int cli_build_word_character(const CliEachLetterCfg *args);
+int cli_build_word_character(const EachLetterCfg *args);
 // the start of the run of characters that `of` takes that ends at byte `at`, on its line (builds_help.c)
 unsigned long long cli_build_run_before(const CliBuildsTextAtCfg *args);
 
@@ -205,7 +205,7 @@ void cli_build_adjacent_begin(const CliBuildsSizeCfg *args);
 void cli_build_adjacent_offer(const CliBuildsSizeAdjacentCfg *args);
 
 // the `folder` as a path in the tree at `root`, with forward slashes, empty for the top, into `out`, sized for
-// CLI_PATH_MAX_LEN (builds_help.c)
+// PATH_MAX_LEN (builds_help.c)
 void cli_build_inside(const CliBuildsRootCfg *args);
 // whether a version is a snapshot's (builds_help.c)
 int cli_build_snapshot(const CliBuildsSizeVersionCfg *args);
@@ -233,12 +233,12 @@ struct CliBuildsPathCfg
     VerbaLinea *out;
     unsigned int line;
     unsigned int col;
-    CliCompletions *items;
+    Completions *items;
 };
 
 struct CliBuildsItemsCfg
 {
-    CliCompletions *items;
+    Completions *items;
     const char *token;
     unsigned long long token_size;
     const char *value;
@@ -275,13 +275,13 @@ struct CliBuildsPathTextCfg
     const char *path;
     const char *text;
     unsigned long long size;
-    void (*each)(const CliEachNameSizeCfg *args);
+    void (*each)(const EachNameSizeCfg *args);
     void *context;
 };
 
 struct CliBuildsItemsTypeCfg
 {
-    CliCompletions *items;
+    Completions *items;
     const char *type;
     const char *detail;
     const char *const *words;
@@ -340,7 +340,7 @@ struct CliBuildsTextAtCfg
 {
     const char *text;
     unsigned long long at;
-    int (*of)(const CliEachLetterCfg *args);
+    int (*of)(const EachLetterCfg *args);
 };
 
 struct CliBuildsCfg
@@ -415,7 +415,7 @@ EMBED_TABLE_STORAGE CliBuildsTextSizeNs cli_builds_text_size EMBED_UNUSED = {
 
 typedef struct
 {
-    CliTextPosition (*build_position)(const CliBuildsLinesAtCfg *args);
+    TextPosition (*build_position)(const CliBuildsLinesAtCfg *args);
 } CliBuildsLinesAtNs;
 EMBED_TABLE_LAYOUT(CliBuildsLinesAtNs, build_position);
 EMBED_TABLE_STORAGE CliBuildsLinesAtNs cli_builds_lines_at EMBED_UNUSED = {
@@ -475,7 +475,7 @@ EMBED_TABLE_STORAGE CliBuildsNsTable cli_builds_table EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*build_word_character)(const CliEachLetterCfg *args);
+    int (*build_word_character)(const EachLetterCfg *args);
 } CliEachLetterNs;
 EMBED_TABLE_LAYOUT(CliEachLetterNs, build_word_character);
 EMBED_TABLE_STORAGE CliEachLetterNs cli_each_character EMBED_UNUSED = {

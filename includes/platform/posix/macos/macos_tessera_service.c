@@ -35,9 +35,9 @@
 #define MACOS_TESSERA_LOOK_MS 1000u
 
 // the words run: 1 where they ended 0, else 0 with why
-static int macos_tessera_ran(const CliTesseraServiceCfg *args, const char *const *words)
+static int macos_tessera_ran(const TesseraServiceCfg *args, const char *const *words)
 {
-    const long long code = EMBED_CALL(cli_tessera_service_ran, CliTesseraServiceRunCfg, .job = args, .words = words);
+    const long long code = EMBED_CALL(tessera_service_ran, TesseraServiceRunCfg, .job = args, .words = words);
     if (code != 0LL)
     {
         mmgr_line_put(args->err_msg, words[0]);
@@ -49,15 +49,15 @@ static int macos_tessera_ran(const CliTesseraServiceCfg *args, const char *const
 }
 
 // the words run quietly, their output kept in `out`: 1 where they ended 0
-static int macos_tessera_asked(const CliTesseraServiceCfg *args, const char *const *words, char *out,
+static int macos_tessera_asked(const TesseraServiceCfg *args, const char *const *words, char *out,
                                unsigned long long capacity)
 {
-    return EMBED_CALL(cli_tessera_service_ran, CliTesseraServiceRunCfg, .job = args, .words = words, .out = out,
+    return EMBED_CALL(tessera_service_ran, TesseraServiceRunCfg, .job = args, .words = words, .out = out,
                       .capacity = capacity) == 0LL;
 }
 
 // whether launchd holds the daemon's job
-static int macos_tessera_loaded(const CliTesseraServiceCfg *args)
+static int macos_tessera_loaded(const TesseraServiceCfg *args)
 {
     static char s_printed[MACOS_TESSERA_LISTING];
     const char *const words[4] = {"launchctl", "print", MACOS_TESSERA_TARGET, NULL};
@@ -72,15 +72,15 @@ static int macos_tessera_installed(void)
 
 // The job taken out of launchd, and waited for. launchd sends the daemon SIGTERM, and the daemon ends once the jobs
 // that it holds end. The socket goes with it, and no connection then starts the daemon again. 1, or 0 with why
-static int macos_tessera_stopped(const CliTesseraServiceCfg *args)
+static int macos_tessera_stopped(const TesseraServiceCfg *args)
 {
     if (!macos_tessera_loaded(args))
     {
         return 1;
     }
-    cli_tessera_service_said(args, cli_message("tessera-service.stopping"));
+    tessera_service_said(args, command_line_message("tessera-service.stopping"));
     const char *const words[4] = {"launchctl", "bootout", MACOS_TESSERA_TARGET, NULL};
-    (void)EMBED_CALL(cli_tessera_service_ran, CliTesseraServiceRunCfg, .job = args, .words = words);
+    (void)EMBED_CALL(tessera_service_ran, TesseraServiceRunCfg, .job = args, .words = words);
     while (macos_tessera_loaded(args))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = MACOS_TESSERA_LOOK_MS);
@@ -114,7 +114,7 @@ static int macos_tessera_id_listed(const char *listed, unsigned int id)
 
 // The daemon's user and its group made, where the system has no such user. Its id is the first of the range that no
 // user and no group holds. The user has no login, and no password or home. 1, or 0 with why
-static int macos_tessera_user_made(const CliTesseraServiceCfg *args)
+static int macos_tessera_user_made(const TesseraServiceCfg *args)
 {
     static char s_users[MACOS_TESSERA_LISTING];
     static char s_groups[MACOS_TESSERA_LISTING];
@@ -128,7 +128,7 @@ static int macos_tessera_user_made(const CliTesseraServiceCfg *args)
     if (!macos_tessera_asked(args, users_words, s_users, sizeof(s_users)) ||
         !macos_tessera_asked(args, groups_words, s_groups, sizeof(s_groups)))
     {
-        mmgr_line_put(args->err_msg, cli_message("tessera-service.users-not-listed"));
+        mmgr_line_put(args->err_msg, command_line_message("tessera-service.users-not-listed"));
         return 0;
     }
     unsigned int id = MACOS_TESSERA_ID_FIRST;
@@ -139,22 +139,22 @@ static int macos_tessera_user_made(const CliTesseraServiceCfg *args)
     }
     if (id > MACOS_TESSERA_ID_LAST)
     {
-        mmgr_line_put(args->err_msg, cli_message("tessera-service.no-free-id"));
+        mmgr_line_put(args->err_msg, command_line_message("tessera-service.no-free-id"));
         return 0;
     }
     char number[24];
     VerbaLinea line = {number, sizeof(number), 0ULL};
     mmgr_line_decimal(&line, id, 0u);
     (void)mmgr_line_finish(&line);
-    char made[CLI_PATH_MAX_LEN];
+    char made[PATH_MAX_LEN];
     VerbaLinea made_line = {made, sizeof(made), 0ULL};
     const char *const account = MACOS_TESSERA_USER;
-    cli_message_put(&(CliMessageCfg){.id = "tessera-service.user-created",
+    command_line_message_put(&(MessageCfg){.id = "tessera-service.user-created",
                                      .out = &made_line,
                                      .names = (const char *const[]){"user"},
                                      .values = &account,
                                      .count = 1u});
-    cli_tessera_service_said(args, (mmgr_line_finish(&made_line) != 0ULL) ? made : account);
+    tessera_service_said(args, (mmgr_line_finish(&made_line) != 0ULL) ? made : account);
     const char *const group[5] = {"dscl", ".", "-create", "/Groups/" MACOS_TESSERA_USER, NULL};
     const char *const group_id[7] = {"dscl",           ".",    "-create", "/Groups/" MACOS_TESSERA_USER,
                                      "PrimaryGroupID", number, NULL};
@@ -181,21 +181,21 @@ static int macos_tessera_user_made(const CliTesseraServiceCfg *args)
 }
 
 // the daemon of the tree's build and its plist put in place, with its user and its folders, and launchd given the job
-static int macos_tessera_placed(const CliTesseraServiceCfg *args)
+static int macos_tessera_placed(const TesseraServiceCfg *args)
 {
-    char daemon[CLI_PATH_MAX_LEN];
-    char plist[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args,
-                    .part = CLI_TESSERA_SERVICE_BUILT "/tessera_daemon", .path = daemon) ||
-        !EMBED_CALL(cli_tessera_service_path, CliTesseraServicePathCfg, .job = args,
-                    .part = CLI_TESSERA_SERVICE_FILES "/" MACOS_TESSERA_LABEL ".plist", .path = plist))
+    char daemon[PATH_MAX_LEN];
+    char plist[PATH_MAX_LEN];
+    if (!EMBED_CALL(tessera_service_path, TesseraServicePathCfg, .job = args,
+                    .part = TESSERA_SERVICE_BUILT "/tessera_daemon", .path = daemon) ||
+        !EMBED_CALL(tessera_service_path, TesseraServicePathCfg, .job = args,
+                    .part = TESSERA_SERVICE_FILES "/" MACOS_TESSERA_LABEL ".plist", .path = plist))
     {
         return 0;
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = daemon))
     {
         const char *const named_path = daemon;
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.no-daemon-root",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.no-daemon-root",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &named_path,
@@ -219,7 +219,7 @@ static int macos_tessera_placed(const CliTesseraServiceCfg *args)
 }
 
 // `path` removed where it is there, and said
-static void macos_tessera_removed(const CliTesseraServiceCfg *args, const char *path)
+static void macos_tessera_removed(const TesseraServiceCfg *args, const char *path)
 {
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path) &&
         !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = path))
@@ -227,19 +227,19 @@ static void macos_tessera_removed(const CliTesseraServiceCfg *args, const char *
         return;
     }
     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
-    char said[CLI_PATH_MAX_LEN];
+    char said[PATH_MAX_LEN];
     VerbaLinea line = {said, sizeof(said), 0ULL};
     mmgr_line_put(&line, "  removed ");
     mmgr_line_put(&line, path);
     if (mmgr_line_finish(&line) != 0ULL)
     {
-        cli_tessera_service_said(args, said);
+        tessera_service_said(args, said);
     }
 }
 
 // The service and everything of it removed, once it stops: the plist, the daemon, its folders, then its user
 // and its group. 1, or 0 with why
-static int macos_tessera_cleaned(const CliTesseraServiceCfg *args)
+static int macos_tessera_cleaned(const TesseraServiceCfg *args)
 {
     static char s_printed[MACOS_TESSERA_LISTING];
     if (!macos_tessera_stopped(args))
@@ -258,47 +258,47 @@ static int macos_tessera_cleaned(const CliTesseraServiceCfg *args)
            (!macos_tessera_asked(args, group, s_printed, sizeof(s_printed)) || macos_tessera_ran(args, group_gone));
 }
 
-int cli_tessera_service_raised(const CliTesseraServiceCfg *args)
+int tessera_service_raised(const TesseraServiceCfg *args)
 {
     const int installed = macos_tessera_installed();
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "install", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "install", .cap = POOL_BYTES}))
     {
         if (installed)
         {
-            mmgr_line_put(args->err_msg, cli_message("tessera-service.already-installed"));
+            mmgr_line_put(args->err_msg, command_line_message("tessera-service.already-installed"));
             return 0;
         }
         return macos_tessera_placed(args);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "reinstall", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "reinstall", .cap = POOL_BYTES}))
     {
         return macos_tessera_stopped(args) && macos_tessera_placed(args);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "clean", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "clean", .cap = POOL_BYTES}))
     {
         return macos_tessera_cleaned(args);
     }
     if (!installed)
     {
-        mmgr_line_put(args->err_msg, cli_message("tessera-service.not-installed"));
+        mmgr_line_put(args->err_msg, command_line_message("tessera-service.not-installed"));
         return 0;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "start", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "start", .cap = POOL_BYTES}))
     {
         if (macos_tessera_loaded(args))
         {
-            cli_tessera_service_said(args, cli_message("tessera-service.already-running"));
+            tessera_service_said(args, command_line_message("tessera-service.already-running"));
             return 1;
         }
         const char *const started[5] = {"launchctl", "bootstrap", "system", MACOS_TESSERA_PLIST, NULL};
         return macos_tessera_ran(args, started);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "stop", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "stop", .cap = POOL_BYTES}))
     {
         return macos_tessera_stopped(args);
     }
-    const char *const jobs = CLI_TESSERA_SERVICE_JOBS;
-    cli_message_put(&(CliMessageCfg){.id = "tessera-service.jobs",
+    const char *const jobs = TESSERA_SERVICE_JOBS;
+    command_line_message_put(&(MessageCfg){.id = "tessera-service.jobs",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"jobs"},
                                      .values = &jobs,

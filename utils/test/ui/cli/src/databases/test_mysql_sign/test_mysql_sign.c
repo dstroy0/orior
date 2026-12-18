@@ -7,7 +7,7 @@
 // The server is the case's: a script of the packets that it sends, and a record of the packets that it gets. The
 // answers to a scramble are the tree's own. The address's reach, the socket, its wait and the seal by the server's RSA
 // key are the case's too
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/pool/pool.h"
 #include "ui/cli/src/databases/mysql_internal.h"
 #include "includes/machine/net.h"
@@ -87,7 +87,7 @@ static int s_reaches;
 static int s_connects;
 static unsigned int s_closed;
 
-static int reach_given(const CliNetAddressCfg *args)
+static int reach_given(const NetAddressCfg *args)
 {
     if (!s_reaches)
     {
@@ -96,7 +96,7 @@ static int reach_given(const CliNetAddressCfg *args)
     return s_reaches;
 }
 
-static int connected_within_given(const CliErrMsgCtx *args)
+static int connected_within_given(const ErrMsgCtx *args)
 {
     if (!s_connects)
     {
@@ -105,13 +105,13 @@ static int connected_within_given(const CliErrMsgCtx *args)
     return s_connects;
 }
 
-static void socket_close_given(const CliErrMsgCtx *args)
+static void socket_close_given(const ErrMsgCtx *args)
 {
     (void)args;
     s_closed += 1u;
 }
 
-static void socket_wait_given(const CliSockCtx *args)
+static void socket_wait_given(const SockCtx *args)
 {
     (void)args;
 }
@@ -119,23 +119,23 @@ static void socket_wait_given(const CliSockCtx *args)
 static const CliMysqlFailureNsTable s_test_wire = {
     .packet = packet_given, .send = send_given, .failure_get = failure_get_given};
 static const CliMysqlSizeNs s_test_seal = {.rsa_seal = rsa_seal_given};
-static const CliNetAddressNs s_test_reach = {.reach = reach_given};
-static const CliErrMsgNs s_test_socket = {.socket_close = socket_close_given,
+static const NetAddressNs s_test_reach = {.reach = reach_given};
+static const ErrMsgNs s_test_socket = {.socket_close = socket_close_given,
                                           .socket_connected_within = connected_within_given};
-static const CliSockNs s_test_wait = {.socket_wait = socket_wait_given};
+static const SockNs s_test_wait = {.socket_wait = socket_wait_given};
 
 // the source compiled here, with the case's server, seal, reach and socket
 #define cli_mysql_failure_internal s_test_wire
 #define cli_mysql_size_internal s_test_seal
-#define cli_net_address s_test_reach
-#define cli_err_msg_internal s_test_socket
-#define cli_sock_internal s_test_wait
+#define net_address s_test_reach
+#define err_msg_internal s_test_socket
+#define sock_internal s_test_wait
 #include "ui/cli/src/databases/mysql_sign.c"
 #undef cli_mysql_failure_internal
 #undef cli_mysql_size_internal
-#undef cli_net_address
-#undef cli_err_msg_internal
-#undef cli_sock_internal
+#undef net_address
+#undef err_msg_internal
+#undef sock_internal
 
 // ---- the fixture ----
 
@@ -306,7 +306,7 @@ void test_a_greeting_that_is_an_error_no_protocol_10_or_cut_short_signs_nothing_
     SENDS("\x0a"
           "8.0.36\0short");
     TEST_ASSERT_FALSE(signed_in("me", "secret", ""));
-    TEST_ASSERT_EQUAL_STRING(cli_message("mysql-sign.server-s-greeting-cut"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("mysql-sign.server-s-greeting-cut"), s_failure.message);
     setUp();
     SENDS("\x0a"
           "8.0.36");
@@ -320,11 +320,11 @@ void test_a_greeting_that_is_an_error_no_protocol_10_or_cut_short_signs_nothing_
 
 void test_an_answer_past_its_room_or_one_that_does_not_send_signs_nothing_in(void)
 {
-    static char s_user[CLI_NAME_MAX_LEN * 4u];
+    static char s_user[NAME_MAX_LEN * 4u];
     memor.set(&(MemoriaCfg){.dst = s_user, .val = 'u', .bytes = sizeof(s_user) - 1u});
     greets_caching();
     TEST_ASSERT_FALSE(signed_in(s_user, "secret", ""));
-    TEST_ASSERT_EQUAL_STRING(cli_message("mysql-sign.user-s-database-s"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("mysql-sign.user-s-database-s"), s_failure.message);
     setUp();
     greets_caching();
     s_sends_left = 0u;
@@ -350,7 +350,7 @@ void test_a_fast_sign_in_goes_on_to_its_ok_and_an_error_or_a_reply_of_no_kind_en
     greets_caching();
     SENDS("\x07");
     TEST_ASSERT_FALSE(signed_in("me", "secret", ""));
-    TEST_ASSERT_EQUAL_STRING(cli_message("mysql-sign.server-answered-sign-what"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("mysql-sign.server-answered-sign-what"), s_failure.message);
     setUp();
     greets_caching();
     sends((const unsigned char *)"", 0ULL);
@@ -509,7 +509,7 @@ void test_a_connection_past_the_links_open_at_once_finds_no_place(void)
         TEST_ASSERT_NOT_NULL_MESSAGE(links[at], s_failure.message);
     }
     TEST_ASSERT_NULL(connected());
-    TEST_ASSERT_EQUAL_STRING(cli_message("mysql-sign.impero-many-mysql-connections"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("mysql-sign.impero-many-mysql-connections"), s_failure.message);
     for (unsigned int at = 0u; at < CLI_MYSQL_LINKS; at += 1u)
     {
         cli_mysql_close(&(CliMysqlFailureSqlCfg){.mysql_out = links[at]});

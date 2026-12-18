@@ -33,7 +33,7 @@ struct CliEnvsRootCfg
     const char *root;
     const char *type;
     const char *place;
-    CliTreeEnvironment *environment;
+    TreeEnvironment *environment;
     VerbaLinea *err_msg;
 };
 

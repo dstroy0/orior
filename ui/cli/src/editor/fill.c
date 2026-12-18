@@ -44,7 +44,7 @@ int cli_fill_before(const CliFillTextSizeCtx *args)
     }
     args->line->end = args->line->start - 1u;
     args->line->start = args->line->end;
-    args->line->start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->text,
+    args->line->start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->text,
                                    .at = args->line->start, .set = "\n");
     args->line->index -= 1u;
     return 1;
@@ -101,7 +101,7 @@ void cli_filled_drop(const CliFillTextCtx *args)
     unsigned long long start = args->filled->out->at;
     if (args->filled->lines > 0u)
     {
-        start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->filled->out->out,
+        start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->filled->out->out,
                            .at = start, .set = "\n");
     }
     args->filled->line_start = start;
@@ -121,7 +121,7 @@ typedef struct
     unsigned int mark;
     const CliFillLine *here;
     unsigned int width;
-    CliTextEdit *edit;
+    TextEdit *edit;
     VerbaLinea *err_msg;
 } FillCtx;
 // the last line written with its whitespace at its end taken off
@@ -129,7 +129,7 @@ EMBED_INLINE void fill_end(const FillCtx *args)
 {
     const unsigned long long size = args->filled->out->at - args->filled->line_start;
     args->filled->out->at =
-        args->filled->line_start + EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg,
+        args->filled->line_start + EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg,
                                               .text = args->filled->out->out + args->filled->line_start, .size = size);
 }
 
@@ -138,7 +138,7 @@ void cli_fill_words(const CliFillFilledCtx *args)
     EMBED_CALL(cli_fill_size_internal.filled_line, CliFillSizeCtx, .filled = args->filled, .bytes = args->first,
                .size = args->first_size);
     unsigned long long characters =
-        EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = args->first, .size = args->first_size);
+        EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = args->first, .size = args->first_size);
     int empty = 1;
     for (unsigned int at = args->slice; at < args->slice + args->count; at += 1u)
     {
@@ -147,18 +147,18 @@ void cli_fill_words(const CliFillFilledCtx *args)
         unsigned long long walk = 0ULL;
         unsigned long long word_text = 0ULL;
         unsigned long long length = 0ULL;
-        while (EMBED_CALL(cli_text_size_length.word_text, CliTextSizeLengthCfg, .text = text, .size = size,
+        while (EMBED_CALL(text_size_length.word_text, TextSizeLengthCfg, .text = text, .size = size,
                           .at_pointer = &walk, .word_text = &word_text, .length = &length))
         {
             const unsigned long long word_characters =
-                EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = text + word_text, .size = length);
+                EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = text + word_text, .size = length);
             const unsigned long long lead = empty ? characters : characters + 1u;
             if (!empty && (lead + word_characters > args->width))
             {
                 EMBED_CALL(fill_end, FillCtx, .filled = args->filled);
                 EMBED_CALL(cli_fill_size_internal.filled_line, CliFillSizeCtx, .filled = args->filled,
                            .bytes = args->rest, .size = args->remainder_size);
-                characters = EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = args->rest,
+                characters = EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = args->rest,
                                         .size = args->remainder_size);
                 empty = 1;
             }
@@ -182,7 +182,7 @@ void cli_fill_edit_get(const CliFillTextFilledCtx *args)
     args->edit->from.col = 0u;
     args->edit->to.line = args->last->index;
     args->edit->to.col =
-        (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg, .text = text + args->last->start,
+        (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text + args->last->start,
                                  .size = args->last->end - args->last->start);
     args->edit->text = args->filled_read->out->out;
     args->edit->size = args->filled_read->out->at;

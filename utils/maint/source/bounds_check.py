@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # The copies of a text whose bytes are the text's own length, each one kept to the room of the place it goes to.
 #
-# A copy here is memor.cpy, and its bytes count the text with cellul.len under the pool's whole size, CLI_POOL_BYTES.
+# A copy here is memor.cpy, and its bytes count the text with cellul.len under the pool's whole size, POOL_BYTES.
 # That count has no bound but the text's own end. Thus such a copy is sound only where the place holds the text. The
 # length counts either in the copy's bytes or in a name that the function sets to it before.
 #
@@ -42,7 +42,7 @@ READ = os.path.join(ROOT, "utils", "maint", "source", "bounds_read.tsv")
 DATABASE = os.path.join(ROOT, "build", "bounds", "compile_commands.json")
 START = re.compile(r"memor\.cpy\(\s*&\(MemoriaCfg\)\s*\{")
 FIELD = re.compile(r"\.(dst|src|bytes)\s*=\s*")
-UNBOUNDED = re.compile(r"cellul\.len\(\s*&\(CatenaFinitaCfg\)\s*\{[^{}]*\.cap\s*=\s*CLI_POOL_BYTES")
+UNBOUNDED = re.compile(r"cellul\.len\(\s*&\(CatenaFinitaCfg\)\s*\{[^{}]*\.cap\s*=\s*POOL_BYTES")
 HEAD = re.compile(r"^(?:static |EMBED_INLINE )?(?:const )?[A-Za-z_][\w ]*?\**\s*\**(\w+)"
                   r"\((?:const )?[\w ]+\*?\s*\w*\)\s*$", re.M)
 CEILING = re.compile(r"^# unread ceiling: (\d+)$")

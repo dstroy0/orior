@@ -5,7 +5,7 @@
 // goes to the CLI's pane
 #include "database.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/databases/db_pane.h"
 
 typedef struct
@@ -13,28 +13,28 @@ typedef struct
     const GuiPaneCfg *pane;
     unsigned int which;
     const CliDbPaneRow *row;
-    GuiRect rect;
+    Rect rect;
     int x;
 } DatabaseCtx;
 
 // the head's row `which`, counted from 0, as tall as a choice
-EMBED_INLINE GuiRect database_head_row(const DatabaseCtx *args)
+EMBED_INLINE Rect database_head_row(const DatabaseCtx *args)
 {
-    const GuiRect rect = args->pane->rect;
+    const Rect rect = args->pane->rect;
     const int choice = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_PANE_CHOICE);
     // the head's rows are two, far inside an int
-    return (GuiRect){rect.x, rect.y + ((int)args->which * choice), rect.width, choice};
+    return (Rect){rect.x, rect.y + ((int)args->which * choice), rect.width, choice};
 }
 
 // the tool `which`'s rectangle in the head's second row, the row parted evenly among the tools
-EMBED_INLINE GuiRect database_tool_rect(const DatabaseCtx *args)
+EMBED_INLINE Rect database_tool_rect(const DatabaseCtx *args)
 {
-    const GuiRect bar = EMBED_CALL(database_head_row, DatabaseCtx, .pane = args->pane, .which = 1u);
+    const Rect bar = EMBED_CALL(database_head_row, DatabaseCtx, .pane = args->pane, .which = 1u);
     const unsigned int tools = CLI_DB_PANE_LAST_TOOL - CLI_DB_PANE_FIRST_TOOL + 1u;
     // the tools are eight, far inside an int
     const int width = bar.width / (int)tools;
     const int place = (int)(args->which - CLI_DB_PANE_FIRST_TOOL);
-    return (GuiRect){bar.x + (place * width), bar.y,
+    return (Rect){bar.x + (place * width), bar.y,
                      (args->which == CLI_DB_PANE_LAST_TOOL) ? bar.width - (place * width) : width, bar.height};
 }
 
@@ -72,7 +72,7 @@ static void database_head_draw(const GuiPaneCfg *args)
         int enabled = 0;
         const char *const label = EMBED_CALL(cli_db_pane_head.head_tool, CliDbPaneHeadCfg, .which = which,
                                              .length_out = &length, .enabled_out = &enabled);
-        const GuiRect rect = EMBED_CALL(database_tool_rect, DatabaseCtx, .pane = args, .which = which);
+        const Rect rect = EMBED_CALL(database_tool_rect, DatabaseCtx, .pane = args, .which = which);
         if (enabled)
         {
             EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args, .rect = rect, .text = label,
@@ -80,7 +80,7 @@ static void database_head_draw(const GuiPaneCfg *args)
         }
         else
         {
-            (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+            (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                              .size = GUI_PANE_CHOICE_SIZE,
                              .x_f32 = (float)(rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
                                                                   .x = GUI_PANE_FIELD_PAD)),
@@ -92,7 +92,7 @@ static void database_head_draw(const GuiPaneCfg *args)
 // the action at x, y: the connection, a tool that can act, 0 for none
 static unsigned int database_head_hit(const GuiPaneCfg *args)
 {
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(database_head_row, DatabaseCtx, .pane = args, .which = 0u), .x = args->x,
                    .y = args->y))
     {
@@ -104,7 +104,7 @@ static unsigned int database_head_hit(const GuiPaneCfg *args)
         int enabled = 0;
         (void)EMBED_CALL(cli_db_pane_head.head_tool, CliDbPaneHeadCfg, .which = which, .length_out = &length,
                          .enabled_out = &enabled);
-        if (enabled && EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+        if (enabled && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                                   .rect = EMBED_CALL(database_tool_rect, DatabaseCtx, .pane = args, .which = which),
                                   .x = args->x, .y = args->y))
         {
@@ -126,7 +126,7 @@ static void database_action(const GuiPaneCfg *args)
 
 // The buttons of `row` from the left of `rect`, each its label's width with its padding. Where `which` is a button's
 // place, its rectangle. Where `x` is not negative, the place of the button it is on, CLI_PROMPT_NONE for none
-EMBED_INLINE GuiRect database_button(const DatabaseCtx *args)
+EMBED_INLINE Rect database_button(const DatabaseCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_DATABASE_BUTTON_PAD);
@@ -134,17 +134,17 @@ EMBED_INLINE GuiRect database_button(const DatabaseCtx *args)
     int left = args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
     for (unsigned int at = 0u; at < args->row->prompt.choices; at += 1u)
     {
-        const float text = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = GUI_FACE_HEAD,
+        const float text = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = FACE_HEAD,
                                       .size = GUI_PANE_CHOICE_SIZE, .text = args->row->prompt.choice[at],
                                       .length = args->row->prompt.choice_length[at]);
-        const GuiRect button = {left, args->rect.y + 1, (int)(text + 0.5f) + (2 * pad), args->rect.height - 2};
+        const Rect button = {left, args->rect.y + 1, (int)(text + 0.5f) + (2 * pad), args->rect.height - 2};
         if (at == args->which)
         {
             return button;
         }
         left += button.width + gap;
     }
-    return (GuiRect){0, 0, 0, 0};
+    return (Rect){0, 0, 0, 0};
 }
 
 // the label of a form's row in its column, quiet: the x where the row's value starts
@@ -154,10 +154,10 @@ EMBED_INLINE int database_label_draw(const DatabaseCtx *args)
     const int left =
         args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
     const int column = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_DATABASE_LABEL);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_HEAD,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)left, .text = args->row->text,
                      .length = args->row->text_length, .color = pane->palette->text_2,
-                     .clip = (GuiRect){left, args->rect.y, column, args->rect.height});
+                     .clip = (Rect){left, args->rect.y, column, args->rect.height});
     return left + column;
 }
 
@@ -172,8 +172,8 @@ static void database_row_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const GuiPalette *const palette = args->palette;
-    const GuiRect rect = args->rect;
+    const Palette *const palette = args->palette;
+    const Rect rect = args->rect;
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_DATABASE_GAP);
     const CliPromptRow *const prompt = &row.prompt;
@@ -183,11 +183,11 @@ static void database_row_draw(const GuiPaneCfg *args)
     {
         for (unsigned int at = 0u; at < prompt->choices; at += 1u)
         {
-            const GuiRect button =
+            const Rect button =
                 EMBED_CALL(database_button, DatabaseCtx, .pane = args, .row = &row, .rect = rect, .which = at);
             EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = args, .rect = button,
                        .radius = GUI_PANE_RADIUS, .color = palette->line);
-            (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+            (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                              .size = GUI_PANE_CHOICE_SIZE,
                              .x_f32 = (float)(button.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
                                                                     .x = GUI_DATABASE_BUTTON_PAD)),
@@ -210,21 +210,21 @@ static void database_row_draw(const GuiPaneCfg *args)
         if (field)
         {
             EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args,
-                       .rect = (GuiRect){rect.x + pad, rect.y + 1, rect.width - (2 * pad), rect.height - 2},
+                       .rect = (Rect){rect.x + pad, rect.y + 1, rect.width - (2 * pad), rect.height - 2},
                        .text = prompt->secret ? dots : prompt->text,
                        .length = prompt->secret ? hidden.at : prompt->length, .placeholder = "", .keys = 1,
                        .right = rect.x + rect.width - pad);
             return;
         }
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args,
-                         .face = (prompt->type == CLI_PROMPT_ROW_STATEMENT) ? GUI_FACE_CODE : GUI_FACE_HEAD,
+                         .face = (prompt->type == CLI_PROMPT_ROW_STATEMENT) ? FACE_CODE : FACE_HEAD,
                          .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad), .text = prompt->text,
                          .length = prompt->length, .color = palette->text);
         return;
     }
     if (row.type == CLI_DB_PANE_ROW_NOTE)
     {
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad), .text = row.text,
                          .length = row.text_length, .color = row.failed ? palette->error : palette->text_2);
         return;
@@ -243,10 +243,10 @@ static void database_row_draw(const GuiPaneCfg *args)
                        .color = palette->text_2, .clip = args->clip);
         }
         x += twisty;
-        const float after = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+        const float after = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                                        .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)x, .text = row.text,
                                        .length = row.text_length, .color = row.failed ? palette->error : palette->text);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_PANE_ROW_SIZE, .x_f32 = after + (float)gap, .text = row.detail,
                          .length = row.detail_length, .color = palette->text_3);
         return;
@@ -256,15 +256,15 @@ static void database_row_draw(const GuiPaneCfg *args)
     {
         const int side = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_DATABASE_BOX);
         EMBED_CALL(gui_pane_field.box_draw, GuiPaneFieldCfg, .pane = args,
-                   .rect = (GuiRect){rect.x + pad, rect.y + ((rect.height - side) / 2), side, side}, .radius = 2,
+                   .rect = (Rect){rect.x + pad, rect.y + ((rect.height - side) / 2), side, side}, .radius = 2,
                    .color = palette->line, .inside = row.on ? palette->signal : palette->editor_background);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad + side + gap), .text = row.text,
                          .length = row.text_length, .color = palette->text_2);
         return;
     }
     const int value = EMBED_CALL(database_label_draw, DatabaseCtx, .pane = args, .row = &row, .rect = rect);
-    const GuiRect box = {value, rect.y + 1, rect.x + rect.width - pad - value, rect.height - 2};
+    const Rect box = {value, rect.y + 1, rect.x + rect.width - pad - value, rect.height - 2};
     if (row.type == CLI_DB_PANE_ROW_FIELD)
     {
         // a password's field shows a dot a character
@@ -294,14 +294,14 @@ static int database_press(const GuiPaneCfg *args)
     unsigned int choice = CLI_PROMPT_NONE;
     if (EMBED_CALL(cli_db_pane.row, CliDbPaneCfg, .at = args->row, .row = &row))
     {
-        const GuiRect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .pane_read = args->pane_read,
+        const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .pane_read = args->pane_read,
                                         .table = args->table, .frame = args->frame, .row = args->row);
         for (unsigned int at = 0u; at < row.prompt.choices; at += 1u)
         {
-            const GuiRect button =
+            const Rect button =
                 EMBED_CALL(database_button, DatabaseCtx, .pane = args, .row = &row, .rect = rect, .which = at);
             choice =
-                EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = button, .x = args->x, .y = args->y)
+                EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = button, .x = args->x, .y = args->y)
                     ? at
                     : choice;
         }

@@ -34,8 +34,8 @@ typedef struct
 static struct
 {
     int open;
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char *text;
     unsigned long long size;
     unsigned int *line_at;
@@ -169,7 +169,7 @@ static int merge_lines_read(void)
     // a last line with no end is a line too
     count += s_merge.ended ? 0u : 1u;
     s_merge.line_at = g_platform_guard->persistent_buf_alloc(2ULL * (count + 1ULL) * sizeof(unsigned int),
-                                                             g_cli_git_owner);
+                                                             g_git_owner);
     if (s_merge.line_at == NULL)
     {
         return 0;
@@ -284,7 +284,7 @@ static int merge_first_conflicted(const char *root, char *path)
         (result->out_size != 0ULL))
     {
         unsigned long long end = 0ULL;
-        while ((end < result->out_size) && (result->out[end] != '\n') && (end + 1ULL < CLI_PATH_MAX_LEN))
+        while ((end < result->out_size) && (result->out[end] != '\n') && (end + 1ULL < PATH_MAX_LEN))
         {
             end += 1ULL;
         }
@@ -299,8 +299,8 @@ static int merge_first_conflicted(const char *root, char *path)
 void cli_merge_close(const CliMergeCfg *args)
 {
     (void)args;
-    g_platform_guard->buf_release(s_merge.text, g_cli_git_owner);
-    g_platform_guard->buf_release(s_merge.line_at, g_cli_git_owner);
+    g_platform_guard->buf_release(s_merge.text, g_git_owner);
+    g_platform_guard->buf_release(s_merge.line_at, g_git_owner);
     s_merge.text = NULL;
     s_merge.line_at = NULL;
     s_merge.line_length = NULL;
@@ -318,12 +318,12 @@ void cli_merge_close(const CliMergeCfg *args)
 int cli_merge_open(const CliMergeCfg *args)
 {
     cli_merge_close(args);
-    char named[CLI_PATH_MAX_LEN];
+    char named[PATH_MAX_LEN];
     if ((args->path == NULL) || (args->path[0] == '\0'))
     {
         if (!merge_first_conflicted(args->root, named))
         {
-            mmgr_line_put(args->err_msg, cli_message("merge-view.no-file-in-conflict"));
+            mmgr_line_put(args->err_msg, command_line_message("merge-view.no-file-in-conflict"));
             return 0;
         }
     }
@@ -331,19 +331,19 @@ int cli_merge_open(const CliMergeCfg *args)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = named, .src = args->path, .cap = sizeof(named)});
     }
-    char full[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = args->root, .relative = named, .joined = full,
+    char full[PATH_MAX_LEN];
+    if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->root, .relative = named, .joined = full,
                     .err_msg = args->err_msg))
     {
         return 0;
     }
     unsigned long long size = 0ULL;
-    unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
-                                            .size_pointer = &size, .owner = g_cli_git_owner);
+    unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
+                                            .size_pointer = &size, .owner = g_git_owner);
     if ((bytes == NULL) || (size > CLI_MERGE_FILE))
     {
-        g_platform_guard->buf_release(bytes, g_cli_git_owner);
-        cli_message_put(&(CliMessageCfg){.id = "home.cannot-open",
+        g_platform_guard->buf_release(bytes, g_git_owner);
+        command_line_message_put(&(MessageCfg){.id = "home.cannot-open",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){named},
@@ -356,13 +356,13 @@ int cli_merge_open(const CliMergeCfg *args)
     if (!merge_lines_read() || !merge_parts_read())
     {
         cli_merge_close(args);
-        mmgr_line_put(args->err_msg, cli_message("merge-view.larger-than-view"));
+        mmgr_line_put(args->err_msg, command_line_message("merge-view.larger-than-view"));
         return 0;
     }
     if (s_merge.conflicts == 0u)
     {
         cli_merge_close(args);
-        cli_message_put(&(CliMessageCfg){.id = "merge-view.no-conflict",
+        command_line_message_put(&(MessageCfg){.id = "merge-view.no-conflict",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){named},
@@ -381,7 +381,7 @@ int cli_merge_path(const CliMergeCfg *args)
     {
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_merge.path, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_merge.path, .cap = PATH_MAX_LEN});
     return 1;
 }
 
@@ -683,7 +683,7 @@ int cli_merge_resolve(const CliMergeCfg *args)
     const unsigned int open = cli_merge_open_count(args);
     if (open != 0u)
     {
-        cli_message_put(&(CliMessageCfg){.id = "merge-view.conflicts-open",
+        command_line_message_put(&(MessageCfg){.id = "merge-view.conflicts-open",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"count"},
                                          .numbers = (const unsigned long long[]){open},
@@ -693,8 +693,8 @@ int cli_merge_resolve(const CliMergeCfg *args)
     // the result is no longer than the file's lines, the written texts, and a line end of two bytes for each line
     const unsigned long long capacity =
         s_merge.size + s_merge.written_used + (2ULL * (s_merge.lines + s_merge.written_used + 1ULL)) + 1ULL;
-    char *const result = g_platform_guard->temporary_buf_alloc(capacity, g_cli_git_owner);
-    char full[CLI_PATH_MAX_LEN];
+    char *const result = g_platform_guard->temporary_buf_alloc(capacity, g_git_owner);
+    char full[PATH_MAX_LEN];
     VerbaLinea out = {result, capacity, 0ULL};
     if (result != NULL)
     {
@@ -703,14 +703,14 @@ int cli_merge_resolve(const CliMergeCfg *args)
     const unsigned long long size = (result != NULL) ? mmgr_line_finish(&out) : 0ULL;
     const int written =
         (result != NULL) &&
-        EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = s_merge.root, .relative = s_merge.path,
+        EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = s_merge.root, .relative = s_merge.path,
                    .joined = full, .err_msg = args->err_msg) &&
         EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = full, .bytes = result,
                    .size = size);
-    g_platform_guard->buf_release(result, g_cli_git_owner);
+    g_platform_guard->buf_release(result, g_git_owner);
     if (!written)
     {
-        cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+        command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){s_merge.path},

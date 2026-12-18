@@ -103,7 +103,7 @@ void tearDown(void)
 void test_a_runs_names_come_in_the_order_of_their_first_records(void)
 {
     const unsigned long long size = two_names_written();
-    char names[4][CLI_NAME_MAX_LEN];
+    char names[4][NAME_MAX_LEN];
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_qry_data.member_names, CliQryDataCfg, .data = s_run, .size = size,
                                           .names = names, .capacity = 4u));
     TEST_ASSERT_EQUAL_STRING("b.txt", names[0]);
@@ -128,8 +128,8 @@ void test_another_names_records_are_joined(void)
 
 void test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char none[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char none[PATH_MAX_LEN];
     unsigned long long panicked = 0ULL;
     const unsigned long long size = two_names_written();
     TEST_ASSERT_EQUAL_UINT64(
@@ -139,7 +139,7 @@ void test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_
     TEST_ASSERT_EQUAL_UINT64(
         0ULL, EMBED_CALL(cli_qry_out.member_size, CliQryOutCfg, .data = s_run, .size = size, .name = "c.txt"));
     cli_unity_folder("qry_runs", folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "none", .joined = none);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "none", .joined = none);
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_qry_path_panicked.existing, CliQryPathPanickedCfg, .path = none, .panicked = &panicked));
     EMBED_CALL(cli_qry_out_root.runs_lose, CliQryOutRootCfg, .root = folder);
@@ -147,11 +147,11 @@ void test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_
 
 void test_a_file_written_with_no_run_lands_whole_on_the_disk(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     cli_unity_folder("qry_written", folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "written.txt", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "written.txt", .joined = path);
     TEST_ASSERT_NULL(qry_member_run());
     TEST_ASSERT_EQUAL_UINT64(0ULL, qry_member_filed(path, "abc", 3ULL));
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_written(path, "abc", 3ULL));
@@ -161,13 +161,13 @@ void test_a_file_written_with_no_run_lands_whole_on_the_disk(void)
 
 void test_a_file_read_with_no_run_is_written_again_in_its_place(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     const unsigned char *blob = NULL;
     unsigned long long size = 0ULL;
     cli_unity_folder("qry_rewritten", folder);
     cli_unity_file(folder, "rewritten.txt", "abc");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "rewritten.txt", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "rewritten.txt", .joined = path);
     TEST_ASSERT_TRUE(qry_member_file_blob(path, &blob, &size));
     CLI_TEST_ASSERT_TEXT("abc", (const char *)blob, size);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_written(path, "defg", 4ULL));
@@ -177,13 +177,13 @@ void test_a_file_read_with_no_run_is_written_again_in_its_place(void)
 
 void test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its_path(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char read[CLI_PATH_MAX_LEN];
-    char again[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char read[PATH_MAX_LEN];
+    char again[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     cli_unity_folder("qry_tool", folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "tool.cubin", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "tool.cubin", .joined = path);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_tool_written(path, "abc", 3ULL, read, sizeof(read)));
     TEST_ASSERT_EQUAL_STRING(path, read);
     TEST_ASSERT_TRUE(qry_member_tool_path(path, again, sizeof(again)));
@@ -201,15 +201,15 @@ void test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused(void)
 
 void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char qry[CLI_PATH_MAX_LEN];
-    char stream[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char qry[PATH_MAX_LEN];
+    char stream[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     cli_unity_folder("qry_stream", folder);
     cli_unity_file(folder, "run.qry", "held");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry", .joined = qry);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "run.qry", .joined = qry);
     TEST_ASSERT_TRUE(qry_writer_stream_put(qry, "listing", 7u, (const unsigned char *)"abcd", 4ULL));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry:listing", .joined = stream);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "run.qry:listing", .joined = stream);
     TEST_ASSERT_TRUE(platform_file_size(stream, &size));
     TEST_ASSERT_EQUAL_UINT64(4ULL, size);
     TEST_ASSERT_TRUE(platform_file_read(stream, s_out, sizeof(s_out), &size));
@@ -220,17 +220,17 @@ void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void)
 
 void test_a_stream_whose_write_fails_is_removed_and_the_error_of_the_system_stays(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char qry[CLI_PATH_MAX_LEN];
-    char stream[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char qry[PATH_MAX_LEN];
+    char stream[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     cli_unity_folder("qry_stream_failed", folder);
     cli_unity_file(folder, "run.qry", "held");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry", .joined = qry);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "run.qry", .joined = qry);
     // the stream opens, and its write fails: the system reads no bytes at a NULL address
     TEST_ASSERT_FALSE(qry_writer_stream_put(qry, "listing", 7u, NULL, 16ULL));
     TEST_ASSERT_NOT_EQUAL_INT(0, platform_error_last());
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry:listing", .joined = stream);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "run.qry:listing", .joined = stream);
     TEST_ASSERT_FALSE(platform_file_size(stream, &size));
     TEST_ASSERT_TRUE(platform_file_read(qry, s_out, sizeof(s_out), &size));
     CLI_TEST_ASSERT_TEXT("held", s_out, size);
@@ -274,7 +274,7 @@ static QryShared *shared_made(const char *path, unsigned long long size)
 // a path of the case's own folder `folder`, `name` in it, into `path`
 static void path_in(const char *folder, const char *name, char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
 }
 
 // each record that the run gives, named into s_out, a `|` before each
@@ -288,8 +288,8 @@ static void record_named(const CliEachRecordCfg *args)
 
 void test_a_run_whose_writer_writes_is_read_from_its_shared_memory(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("qry_live", folder);
     path_in(folder, "live.qry", path);
     const unsigned long long size = two_names_written();
@@ -330,11 +330,11 @@ void test_a_run_whose_writer_writes_is_read_from_its_shared_memory(void)
 
 void test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_stopped(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("qry_views", folder);
     // Four runs viewed at once fill the first views. The writer's own map of each goes, and the view stays, as its run
     // still writes
-    char paths[5][CLI_PATH_MAX_LEN];
+    char paths[5][PATH_MAX_LEN];
     unsigned long long panicked = 0ULL;
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
@@ -368,8 +368,8 @@ void test_the_views_grow_as_more_runs_write_at_once_and_let_go_of_those_that_sto
 
 void test_a_view_with_no_room_or_of_a_path_past_its_room_is_none(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("qry_no_room", folder);
     path_in(folder, "live.qry", path);
     // the views' cell refused with every view in use: a run is there but gets no view
@@ -385,7 +385,7 @@ void test_a_view_with_no_room_or_of_a_path_past_its_room_is_none(void)
     s_views = views;
     s_views_capacity = capacity;
     // a path past the room of a view's, whose run is there
-    static char s_long[CLI_PATH_MAX_LEN + 8u];
+    static char s_long[PATH_MAX_LEN + 8u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'q', .bytes = sizeof(s_long) - 1u});
     qry_writer_shared_released(shared);
     QryShared *const long_run = shared_made(s_long, 0ULL);
@@ -395,9 +395,9 @@ void test_a_view_with_no_room_or_of_a_path_past_its_room_is_none(void)
 
 void test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char other[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char other[PATH_MAX_LEN];
     char why[512];
     cli_unity_folder("qry_append", folder);
     path_in(folder, "one.qry", path);
@@ -411,7 +411,7 @@ void test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it(void)
     err_msg.at = 0ULL;
     TEST_ASSERT_FALSE(cli_qry_append(&(CliQryPathCfg){
         .path = path, .name = "a", .bytes = "x", .size = 1ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg}));
-    static char s_long[CLI_PATH_MAX_LEN + 8u];
+    static char s_long[PATH_MAX_LEN + 8u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'q', .bytes = sizeof(s_long) - 1u});
     TEST_ASSERT_FALSE(cli_qry_append(&(CliQryPathCfg){
         .path = s_long, .name = "a", .bytes = "x", .size = 1ULL, .priority = QRY_ORDINARY, .err_msg = &err_msg}));
@@ -452,8 +452,8 @@ void test_a_window_appends_to_a_run_whose_writer_writes_and_stops_it(void)
 
 void test_a_run_read_from_its_file_says_where_its_records_stop(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char why[512];
     cli_unity_folder("qry_file", folder);
     path_in(folder, "done.qry", path);
@@ -485,7 +485,7 @@ void test_a_run_read_from_its_file_says_where_its_records_stop(void)
     TEST_ASSERT_FALSE(cli_qry_records(&(CliQryPathFromEachCfg){
         .path = path, .from = 0ULL, .sequence = 0ULL, .each = record_named, .next = &next, .rest = &rest}));
     TEST_ASSERT_EQUAL_UINT64(0ULL, rest);
-    char gone[CLI_PATH_MAX_LEN];
+    char gone[PATH_MAX_LEN];
     path_in(folder, "gone.qry", gone);
     TEST_ASSERT_FALSE(cli_qry_records(&(CliQryPathFromEachCfg){
         .path = gone, .from = 0ULL, .sequence = 0ULL, .each = record_named, .next = &next, .rest = &rest}));
@@ -494,7 +494,7 @@ void test_a_run_read_from_its_file_says_where_its_records_stop(void)
     TEST_ASSERT_EQUAL_UINT64(
         0ULL, EMBED_CALL(cli_qry_out.member_size, CliQryOutCfg, .data = s_run, .size = size, .name = "longer.txt"));
     // the list takes no name past its room
-    char names[1][CLI_NAME_MAX_LEN];
+    char names[1][NAME_MAX_LEN];
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(cli_qry_data.member_names, CliQryDataCfg, .data = s_run, .size = size,
                                           .names = names, .capacity = 1u));
 }

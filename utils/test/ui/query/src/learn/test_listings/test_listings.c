@@ -155,7 +155,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 // the context of the case, its run, and why a call failed
 static QueryContext s_context;
 static QueryRun s_run;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)
@@ -246,7 +246,7 @@ void test_each_tool_or_step_of_the_listing_that_fails_ends_it(void)
     s_starts = 1;
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(0, listed());
-    TEST_ASSERT_EQUAL_STRING(cli_message("stick.vendor-did-not-read"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("stick.vendor-did-not-read"), why_read());
     s_code = 0LL;
     s_blob_held = 0;
     TEST_ASSERT_EQUAL_INT(0, listed());
@@ -264,13 +264,13 @@ void test_codes_with_no_cell_for_their_paths_or_their_list_end_the_listing(void)
     // the cell of the three codes' paths
     s_refused_size = 3u * QUERY_PATH_MAX_LEN;
     TEST_ASSERT_EQUAL_INT(0, listed());
-    TEST_ASSERT_EQUAL_STRING(cli_message("stick.codes-vendor-reads-could"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("stick.codes-vendor-reads-could"), why_read());
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     // the list of the one code and its newline, with its 0
     s_table = "0007\tanswered\t1\n";
     s_refused_size = CLI_UNITY_LENGTH(LISTINGS_FOLDER "/0007.bin") + 2u;
     TEST_ASSERT_EQUAL_INT(0, listed());
-    TEST_ASSERT_EQUAL_STRING(cli_message("stick.codes-vendor-reads-could"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("stick.codes-vendor-reads-could"), why_read());
 }
 
 void test_a_code_whose_path_passes_its_bound_ends_the_listing(void)
@@ -281,6 +281,6 @@ void test_a_code_whose_path_passes_its_bound_ends_the_listing(void)
         .dst = &table[QUERY_PATH_MAX_LEN], .src = "\tanswered\t1\n", .cap = sizeof(table) - QUERY_PATH_MAX_LEN});
     s_table = table;
     TEST_ASSERT_EQUAL_INT(0, listed());
-    TEST_ASSERT_EQUAL_STRING(cli_message("stick.codes-vendor-reads-could"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("stick.codes-vendor-reads-could"), why_read());
     TEST_ASSERT_EQUAL_STRING("", s_calls);
 }

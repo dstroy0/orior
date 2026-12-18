@@ -19,7 +19,7 @@ static CliBranches s_branches;
 
 static char s_out[1u << 16u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_error[1024];
 
@@ -54,8 +54,8 @@ static void repository_created(const char *name)
 // the file `name` of the tree read into s_out
 static const char *file_read(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, sizeof(s_out) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     s_out[size] = '\0';
@@ -120,7 +120,7 @@ void test_a_merged_branch_is_deleted_and_main_alone_is_left(void)
     TEST_ASSERT_TRUE(branch_acted("switch", "main", ""));
     TEST_ASSERT_TRUE(branch_acted("merge", "topic", ""));
     TEST_ASSERT_TRUE(branch_acted("delete", "topic", ""));
-    g_platform_guard->buf_release(s_branches.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_branches.text.bytes, g_git_owner);
     s_branches.text.bytes = NULL;
     s_branches.text.used = 0ULL;
     s_branches.text.capacity = 0ULL;
@@ -129,7 +129,7 @@ void test_a_merged_branch_is_deleted_and_main_alone_is_left(void)
     TEST_ASSERT_EQUAL_UINT(1u, s_branches.count);
     TEST_ASSERT_EQUAL_STRING("main", EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg,
                                                 .text_read = &s_branches.text, .at = s_branches.item[0].name));
-    g_platform_guard->buf_release(s_branches.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_branches.text.bytes, g_git_owner);
     s_branches.text.bytes = NULL;
     s_branches.text.used = 0ULL;
     s_branches.text.capacity = 0ULL;
@@ -150,7 +150,7 @@ static char git_history_s_out[1u << 16u];
 
 static char git_history_s_error[1024];
 
-static char git_history_s_root[CLI_PATH_MAX_LEN];
+static char git_history_s_root[PATH_MAX_LEN];
 
 // git run at `root` with the words sent, NULL past the last: 1, its output trimmed into git_history_s_out, or 0
 static int git_history_git_run_result(const char *root, const char *one, const char *two, const char *three,
@@ -191,8 +191,8 @@ static void repository_started(const char *root, const char *branch, const char 
 // the file `name` of the tree `root` is there
 static int file_there(const char *root, const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
 }
 
@@ -228,7 +228,7 @@ static void changes_stashed(void)
 // the stashes listed
 static void stashes_read(void)
 {
-    g_platform_guard->buf_release(s_stashes.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_stashes.text.bytes, g_git_owner);
     s_stashes.text.bytes = NULL;
     s_stashes.text.used = 0ULL;
     s_stashes.text.capacity = 0ULL;
@@ -236,7 +236,7 @@ static void stashes_read(void)
                .found_stashes_pointer = &s_stashes);
 }
 
-// a repository with a commit on topic, on main: the commit's id in `picked`, which is sized for CLI_NAME_MAX_LEN
+// a repository with a commit on topic, on main: the commit's id in `picked`, which is sized for NAME_MAX_LEN
 static void topic_committed(char *picked)
 {
     cli_unity_folder("git_pick", git_history_s_root);
@@ -246,7 +246,7 @@ static void topic_committed(char *picked)
     (void)git_history_git_run_result(git_history_s_root, "add", ".", NULL, NULL);
     (void)git_history_git_run_result(git_history_s_root, "commit", "-q", "-m", "on topic");
     (void)git_history_git_run_result(git_history_s_root, "rev-parse", "HEAD", NULL, NULL);
-    text_stored(picked, CLI_NAME_MAX_LEN, git_history_s_out);
+    text_stored(picked, NAME_MAX_LEN, git_history_s_out);
     (void)git_history_git_run_result(git_history_s_root, "switch", "-q", "main", NULL);
 }
 
@@ -261,10 +261,10 @@ static void git_history_tear_down(void)
 
 void test_a_stash_applied_restores_its_changes_and_new_files_and_stays(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     changes_stashed();
     TEST_ASSERT_TRUE(stash_acted("apply", "stash@{0}", ""));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = git_history_s_root, .relative = "a.txt", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = git_history_s_root, .relative = "a.txt", .joined = path);
     const unsigned long long size =
         qry_member_file_read(path, (unsigned char *)git_history_s_out, sizeof(git_history_s_out) - 1u);
     CLI_TEST_ASSERT_TEXT("changed\n", git_history_s_out, (size != QRY_MEMBER_UNREAD) ? size : 0ULL);
@@ -298,7 +298,7 @@ void test_what_is_not_a_stash_and_an_act_not_listing_are_refused(void)
 
 void test_a_word_that_is_no_commit_is_refused(void)
 {
-    char picked[CLI_NAME_MAX_LEN];
+    char picked[NAME_MAX_LEN];
     char out[1024];
     VerbaLinea err_msg = {git_history_s_error, sizeof(git_history_s_error), 0ULL};
     VerbaLinea line = {out, sizeof(out), 0ULL};
@@ -327,7 +327,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

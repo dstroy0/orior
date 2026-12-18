@@ -54,7 +54,7 @@ static int text_read(const char *text, unsigned int length)
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
-                      .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ;
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
 }
 
 // the text of the check read into the skeleton of the check: 1 where it reads whole
@@ -88,7 +88,7 @@ static unsigned int made(Reddo2dDopesheetRow *rows, unsigned int rows_room, Redd
     return EMBED_CALL(reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
                       .expanded = expanded, .expansions = expansions, .rows_out = rows, .rows_room = rows_room,
                       .keys_out = keys, .keys_room = 16u, .rows_count_out = rows_count, .keys_count_out = keys_count,
-                      .owner = g_cli_view_owner);
+                      .owner = g_view_owner);
 }
 
 static void dopesheet_checked(void)
@@ -167,7 +167,7 @@ static int write_matches(Reddo2dDopesheetEntry *entries, unsigned int count, con
     const int written =
         EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = body, .text = s_text + body->from,
                    .entries = entries, .entries_count = count, .write = write, .shift = shift, .out = &out,
-                   .lines_out = &lines, .owner = g_cli_view_owner);
+                   .lines_out = &lines, .owner = g_view_owner);
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = sizeof(put)});
     return written && (out.at == length) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (size_t)length) == 0) &&
@@ -184,7 +184,7 @@ static void write_checked(void)
     cli_check((EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
                           .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u), .body_out = &body,
                           .entries_out = entries, .entries_room = 8u, .entries_count_out = &count,
-                          .owner = g_cli_view_owner) == REDDO2D_READ) &&
+                          .owner = g_view_owner) == REDDO2D_READ) &&
                   (count == 5u) && (body.line == 8u) && (body.lines == 8u) && (body.head == 0u) &&
                   (entries[2].statement == 12u) && (entries[2].curve == REDDO2D_CURVE_STEPPED) &&
                   (entries[4].lines == 1u),
@@ -250,7 +250,7 @@ static void key_checked(void)
         skeleton_read() && (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
                                        .animation = 0u, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
                                        .body_out = &body, .entries_out = entries, .entries_room = 8u,
-                                       .entries_count_out = &count, .owner = g_cli_view_owner) == REDDO2D_READ);
+                                       .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
     char text[1024];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_text + body.from, .bytes = body.bytes);
     unsigned int length = body.bytes;
@@ -272,7 +272,7 @@ static void key_checked(void)
     VerbaLinea out = mmgr_line_over(put, sizeof(put));
     keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
-                                .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+                                .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
     const unsigned long long wanted = sizeof(s_keyed) - 1u;
     cli_check(keyed && (count == 7u) && (lines == 11u) && (out.at == wanted) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = (size_t)wanted) == 0),
@@ -316,7 +316,7 @@ static int curved_taken(Reddo2dDopesheetEntry *entries, Reddo2dDopesheetBody *bo
     return text_read(s_curved, length) &&
            (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
                        .text = s_curved, .length = length, .body_out = body, .entries_out = entries, .entries_room = 4u,
-                       .entries_count_out = count, .owner = g_cli_view_owner) == REDDO2D_READ);
+                       .entries_count_out = count, .owner = g_view_owner) == REDDO2D_READ);
 }
 
 // whether the `length` bytes at `put` are the terminated text `wanted`
@@ -345,7 +345,7 @@ static void own_curve_checked(void)
     const int moved =
         EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_curved + body.from,
                    .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.3,
-                   .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+                   .out = &out, .lines_out = &lines, .owner = g_view_owner);
     cli_check(moved && body_is(put, out.at, s_stretched), "a move of the next key stretches the handles of a curve");
     char text[512];
     count = 0u;
@@ -361,7 +361,7 @@ static void own_curve_checked(void)
     out = mmgr_line_over(put, sizeof(put));
     keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                 .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
-                                .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+                                .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
     cli_check(keyed && body_is(put, out.at, s_raised), "a new value of a key moves the handle of its curve with it");
 }
 
@@ -403,7 +403,7 @@ static void value_checked(void)
         text_read(s_values, length) &&
         (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
                     .text = s_values, .length = length, .body_out = &body, .entries_out = entries, .entries_room = 8u,
-                    .entries_count_out = &count, .owner = g_cli_view_owner) == REDDO2D_READ) &&
+                    .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ) &&
         (count == 5u);
     char text[1024];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_values + body.from, .bytes = body.bytes);
@@ -430,7 +430,7 @@ static void value_checked(void)
     VerbaLinea out = mmgr_line_over(put, sizeof(put));
     valued = valued && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
                                   .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
-                                  .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+                                  .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
     cli_check(valued && body_is(put, out.at, s_valued) && (entries[1].values[1] == 7.0f),
               "a new value of a curve goes into the words of its key, in the unit of its statement");
     cli_check(refused, "an alpha has one curve, and a second curve of it refuses");
@@ -470,7 +470,7 @@ static void handle_checked(void)
         text_read(s_handles, length) &&
         (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
                     .text = s_handles, .length = length, .body_out = &body, .entries_out = entries, .entries_room = 8u,
-                    .entries_count_out = &count, .owner = g_cli_view_owner) == REDDO2D_READ) &&
+                    .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ) &&
         (count == 4u);
     // each key of the take, its curve, its handle, and the time and the value of the handle
     static const struct
@@ -497,7 +497,7 @@ static void handle_checked(void)
     handled = handled &&
               EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_handles + body.from,
                          .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0,
-                         .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+                         .out = &out, .lines_out = &lines, .owner = g_view_owner);
     cli_check(handled && body_is(put, out.at, s_handled),
               "a new handle gives its key a bezier of its own, and each other curve keeps the shape of its time");
     cli_check(refused, "a turn has one curve, and a handle of a second curve refuses");
@@ -507,7 +507,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     dopesheet_checked();
     write_checked();
     key_checked();

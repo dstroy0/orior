@@ -11,8 +11,8 @@
 typedef struct
 {
     unsigned int file;
-    CliTextPosition from;
-    CliTextPosition to;
+    TextPosition from;
+    TextPosition to;
     unsigned int text;
     unsigned int order;
 } CliServersEdit;
@@ -22,7 +22,7 @@ typedef struct
     CliServersEdit *edit;
     unsigned int edits;
     unsigned int edit_capacity;
-    char (*edited)[CLI_PATH_MAX_LEN];
+    char (*edited)[PATH_MAX_LEN];
     unsigned int files;
     unsigned int file_capacity;
 } CliServersEditing;
@@ -31,27 +31,27 @@ typedef struct
 
 typedef struct
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int edits;
     unsigned int before;
     CliServersEditing *editing;
     const char *path;
     const char *uri;
     unsigned long long length;
-    CliTextPosition one;
-    CliTextPosition other;
+    TextPosition one;
+    TextPosition other;
     unsigned int edit;
 } ServersEditsCtx;
-// the edits of an array, CLI_TEXT_EDITS at max counted with those before
+// the edits of an array, TEXT_EDITS at max counted with those before
 EMBED_INLINE unsigned int edits_on_count(const ServersEditsCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     unsigned int count = args->before;
-    for (unsigned int one = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+    for (unsigned int one = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                        .node = args->edits, .type = CFG_JSON_ARRAY)
                                 ? json->node[args->edits].first
-                                : CLI_JSON_NONE;
-         (one != CLI_JSON_NONE) && (count < CLI_TEXT_EDITS); one = json->node[one].next)
+                                : JSON_NONE;
+         (one != JSON_NONE) && (count < TEXT_EDITS); one = json->node[one].next)
     {
         count += 1u;
     }
@@ -65,7 +65,7 @@ EMBED_INLINE unsigned int edits_file(const ServersEditsCtx *args)
     unsigned int file = 0u;
     while ((file < args->editing->files) &&
            (!cellul.eq(
-               &(CatenaFinitaCfg){.src = args->editing->edited[file], .other = args->path, .cap = CLI_POOL_BYTES})))
+               &(CatenaFinitaCfg){.src = args->editing->edited[file], .other = args->path, .cap = POOL_BYTES})))
     {
         file += 1u;
     }
@@ -78,7 +78,7 @@ EMBED_INLINE unsigned int edits_file(const ServersEditsCtx *args)
         memor.cpy(
             &(MemoriaCfg){.dst = args->editing->edited[file],
                           .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
         args->editing->files += 1u;
     }
     return file;
@@ -87,12 +87,12 @@ EMBED_INLINE unsigned int edits_file(const ServersEditsCtx *args)
 // the edits of `edits` for the file of `uri`, `length` bytes, put after those stored
 static void edits_add(const ServersEditsCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     const char *uri = args->uri;
     unsigned long long length = args->length;
     unsigned int edits = args->edits;
-    char path[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_lsp_length_uri.path_get, CliLspLengthUriCfg, .uri = uri, .length = length, .path_out = path))
+    char path[PATH_MAX_LEN];
+    if (!EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri, .length = length, .path_out = path))
     {
         return;
     }
@@ -101,26 +101,26 @@ static void edits_add(const ServersEditsCtx *args)
     {
         return;
     }
-    for (unsigned int one = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+    for (unsigned int one = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                        .node = edits, .type = CFG_JSON_ARRAY)
                                 ? json->node[edits].first
-                                : CLI_JSON_NONE;
-         (one != CLI_JSON_NONE) && (args->editing->edits < args->editing->edit_capacity); one = json->node[one].next)
+                                : JSON_NONE;
+         (one != JSON_NONE) && (args->editing->edits < args->editing->edit_capacity); one = json->node[one].next)
     {
-        const unsigned int range = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        const unsigned int range = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = one, .name = "range");
-        CliTextPosition from =
-            EMBED_CALL(cli_servers_json_node_otherwise_internal.place, CliServersJsonNodeOtherwiseCtx, .json = json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        TextPosition from =
+            EMBED_CALL(servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = range, .name = "start"));
-        CliTextPosition to =
-            EMBED_CALL(cli_servers_json_node_otherwise_internal.place, CliServersJsonNodeOtherwiseCtx, .json = json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        TextPosition to =
+            EMBED_CALL(servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = range, .name = "end"));
         // an edit of a slice is an edit of the file its lines came from, a span's lines located together in both
-        char moved[CLI_PATH_MAX_LEN];
+        char moved[PATH_MAX_LEN];
         const unsigned int rows = (to.line > from.line) ? (to.line - from.line) : 0u;
-        const int where = EMBED_CALL(cli_servers_path_line_from_internal.slice_out, CliServersPathLineFromCtx,
+        const int where = EMBED_CALL(servers_path_line_from_internal.slice_out, ServersPathLineFromCtx,
                                      .path = path, .line_pointer = &from.line, .from_capacity = moved);
         to.line = from.line + rows;
         const unsigned int target =
@@ -131,7 +131,7 @@ static void edits_add(const ServersEditsCtx *args)
         }
         args->editing->edit[args->editing->edits] =
             (CliServersEdit){target, from, to,
-                             EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                             EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                         .object = one, .name = "newText"),
                              args->editing->edits};
         args->editing->edits += 1u;
@@ -188,10 +188,10 @@ EMBED_INLINE void edits_capacity_count(const ServersEditsCtx *args)
     const unsigned int before = args->editing->edit_capacity;
     args->editing->edit_capacity = EMBED_CALL(edits_on_count, ServersEditsCtx, .json = args->json, .edits = args->edits,
                                               .before = args->editing->edit_capacity);
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     const int sliced =
-        EMBED_CALL(cli_lsp_length_uri.path_get, CliLspLengthUriCfg, .uri = uri, .length = length, .path_out = path) &&
-        EMBED_CALL(cli_servers_path_lsp_internal.slice, CliServersPathLspCtx, .path = path);
+        EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri, .length = length, .path_out = path) &&
+        EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path);
     const unsigned int files =
         args->editing->file_capacity + 1u + (sliced ? (args->editing->edit_capacity - before) : 0u);
     args->editing->file_capacity = (files < CLI_SERVERS_EDITED) ? files : CLI_SERVERS_EDITED;
@@ -201,28 +201,28 @@ EMBED_INLINE void edits_capacity_count(const ServersEditsCtx *args)
 // has no capacity, the call only counts them, and its capacities are the counts after
 static void edits_walk(const ServersEditsCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     const int counting = (args->editing->edit == NULL);
     const unsigned int document_changes =
-        EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = args->edit,
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = args->edit,
                    .name = "documentChanges");
-    const unsigned int changes = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int changes = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                             .object = args->edit, .name = "changes");
-    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = document_changes,
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = document_changes,
                    .type = CFG_JSON_ARRAY))
     {
-        for (unsigned int change = json->node[document_changes].first; change != CLI_JSON_NONE;
+        for (unsigned int change = json->node[document_changes].first; change != JSON_NONE;
              change = json->node[change].next)
         {
             unsigned long long length = 0ULL;
             const char *const uri = EMBED_CALL(
-                cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                                   .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                   .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                         .json_read = json, .object = change, .name = "textDocument"),
                                    .name = "uri"),
                 .length_pointer = &length);
-            const unsigned int edits = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            const unsigned int edits = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                   .json_read = json, .object = change, .name = "edits");
             if ((uri != NULL) && counting)
             {
@@ -236,26 +236,26 @@ static void edits_walk(const ServersEditsCtx *args)
             }
         }
     }
-    else if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = changes,
+    else if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = changes,
                         .type = CFG_JSON_OBJECT))
     {
-        for (unsigned int change = json->node[changes].first; change != CLI_JSON_NONE; change = json->node[change].next)
+        for (unsigned int change = json->node[changes].first; change != JSON_NONE; change = json->node[change].next)
         {
             const char *const uri = json->text + json->node[change].key;
             if (counting)
             {
                 EMBED_CALL(edits_capacity_count, ServersEditsCtx, .editing = args->editing, .json = json, .uri = uri,
-                           .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = CLI_POOL_BYTES}),
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}),
                            .edits = change);
                 continue;
             }
             EMBED_CALL(edits_add, ServersEditsCtx, .editing = args->editing, .json = json, .uri = uri,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = CLI_POOL_BYTES}), .edits = change);
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), .edits = change);
         }
     }
 }
 
-void cli_servers_workspace_edit_get(const CliServersJsonTreeOutCtx *args)
+void servers_workspace_edit_get(const ServersJsonTreeOutCtx *args)
 {
     unsigned int edit = args->edit;
     CliServersEditing editing = {NULL, 0u, 0u, NULL, 0u, 0u};
@@ -263,11 +263,11 @@ void cli_servers_workspace_edit_get(const CliServersJsonTreeOutCtx *args)
     // the edits, on a boundary of their own, and the paths after them
     const unsigned long long edit_bytes = (unsigned long long)editing.edit_capacity * sizeof(CliServersEdit);
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        edit_bytes + ((unsigned long long)editing.file_capacity * CLI_PATH_MAX_LEN) + 1ULL, g_cli_servers_edits_owner);
+        edit_bytes + ((unsigned long long)editing.file_capacity * PATH_MAX_LEN) + 1ULL, g_servers_edits_owner);
     if (cell != NULL)
     {
         editing.edit = (CliServersEdit *)(void *)cell;
-        editing.edited = (char (*)[CLI_PATH_MAX_LEN])(void *)(cell + edit_bytes);
+        editing.edited = (char (*)[PATH_MAX_LEN])(void *)(cell + edit_bytes);
         EMBED_CALL(edits_walk, ServersEditsCtx, .editing = &editing, .json = args->json, .edit = edit);
         EMBED_CALL(cli_sort, CliSortCfg, .base = editing.edit, .count = editing.edits, .size = sizeof(editing.edit[0]),
                    .order = edits_order);
@@ -277,21 +277,21 @@ void cli_servers_workspace_edit_get(const CliServersJsonTreeOutCtx *args)
     for (unsigned int file = 0u; file < editing.files; file += 1u)
     {
         mmgr_line_put(args->out, (file > 0u) ? ",{\"path\":" : "{\"path\":");
-        EMBED_CALL(cli_servers_path_err_msg_internal.path_write, CliServersPathErrMsgCtx, .tree = args->tree,
+        EMBED_CALL(servers_path_err_msg_internal.path_write, ServersPathErrMsgCtx, .tree = args->tree,
                    .path = editing.edited[file], .out = args->out);
         mmgr_line_put(args->out, ",\"edits\":[");
         for (unsigned int first = at; (at < editing.edits) && (editing.edit[at].file == file); at += 1u)
         {
             unsigned long long size = 0ULL;
             const char *const text =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
                            .node = editing.edit[at].text, .length_pointer = &size);
-            const CliTextEdit one = {editing.edit[at].from, editing.edit[at].to, (text != NULL) ? text : "", size};
+            const TextEdit one = {editing.edit[at].from, editing.edit[at].to, (text != NULL) ? text : "", size};
             mmgr_line_put(args->out, (at > first) ? "," : "");
-            EMBED_CALL(cli_edits.text_edit_write, CliEditsCfg, .edit = &one, .out = args->out);
+            EMBED_CALL(text_edits.text_edit_write, EditsCfg, .edit = &one, .out = args->out);
         }
         mmgr_line_put(args->out, "]}");
     }
     mmgr_line_ch(args->out, ']');
-    g_platform_guard->buf_release(cell, g_cli_servers_edits_owner);
+    g_platform_guard->buf_release(cell, g_servers_edits_owner);
 }

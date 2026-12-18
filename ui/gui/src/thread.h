@@ -9,7 +9,7 @@
 // neither side waits for the other (thread.c).
 #ifndef CLI_VIEW_H
 #define CLI_VIEW_H
-#include "../../../includes/gui_thread/gui_thread_calls.h"
+#include "../../../includes/window_thread/window_thread_calls.h"
 #include "../../../includes/raster/raster.h"
 #include "../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../includes/pool/pool.h"
@@ -103,7 +103,7 @@ typedef struct
     unsigned int type;
     unsigned int surface;
     int flag;
-    GuiInput input;
+    Input input;
     // the pointer surface a taken picture was for, as the order named it
     unsigned int pointer;
 } CliViewEvent;
@@ -142,19 +142,19 @@ typedef struct
     unsigned int act;
     unsigned int width;
     unsigned int height;
-    GuiRect part;
-    GuiRaster raster;
-    GuiRaster raster_large;
+    Rect part;
+    Raster raster;
+    Raster raster_large;
     unsigned int pointer;
     int shown;
-    GuiColor border_active;
-    GuiColor border_inactive;
+    Color border_active;
+    Color border_inactive;
 } CliViewOrder;
 
 // The view begun: the system's largest monitor's size for its framebuffers, and what wakes the system's thread
 typedef struct
 {
-    CliViewWoken woken;
+    ViewWoken woken;
     void *context;
     unsigned int display_width;
     unsigned int display_height;
@@ -177,11 +177,11 @@ typedef struct
     unsigned int surface;
     int x;
     int y;
-    const CliViewHits *hits;
+    const ViewHits *hits;
     const char *root;
-    const CliWindowArea *areas;
+    const WindowArea *areas;
     unsigned int count;
-    CliWindowPosition *place;
+    WindowPosition *place;
 } CliViewThreadCfg;
 // one event written from the system's thread alone, with its input's name or text. The call drops it where the ring
 // cannot hold it

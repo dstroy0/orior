@@ -4,8 +4,8 @@
 // its module's header gives, and each part is on the block's boundary
 #include "rings.h"
 
-#include "../gui_thread/gui_thread_calls.h"
-#include "../gui_window/gui_window_calls.h"
+#include "../window_thread/window_thread_calls.h"
+#include "../window/window_calls.h"
 #include "../comms/comms_internal.h"
 #include "../comms/interface_internal.h"
 #include "../comms/interface_serve.h"
@@ -20,59 +20,59 @@
 #include "notices_internal.h"
 
 // each part's bytes, in the parts' order
-static const unsigned long long s_bytes[CLI_RINGS_COUNT] = {
-    CLI_NOTICES_PART_BYTES,
-    CLI_COMMS_RING_BYTES,
-    CLI_DEBUG_CONSOLE_RING_BYTES,
-    CLI_REPORT_ERRORS_RING_BYTES,
-    CLI_JOB_RUNS_RING_BYTES,
-    CLI_JOB_RUNS_REPORTS_RING_BYTES,
-    CLI_RUNNER_LINES_RING_BYTES,
-    CLI_SERVERS_JOBS_RING_BYTES,
-    CLI_INTERFACE_CLIENTS_RING_BYTES,
-    CLI_INTERFACE_JOINED_RING_BYTES,
-    CLI_DAP_RING_BYTES,
-    CLI_REACH_RING_BYTES,
-    CLI_SERVERS_CHECK_RING_BYTES,
-    CLI_VIEW_PAIR_RING_BYTES,
-    CLI_PANELS_HOVER_RING_BYTES,
-    CLI_VIEW_RING_BYTES(GUI_WINDOW_HIT_CLIENTS),
-    CLI_TERMINAL_PRINTED_RING_BYTES,
+static const unsigned long long s_bytes[RINGS_COUNT] = {
+    NOTICES_PART_BYTES,
+    COMMS_RING_BYTES,
+    DEBUG_CONSOLE_RING_BYTES,
+    REPORT_ERRORS_RING_BYTES,
+    JOB_RUNS_RING_BYTES,
+    JOB_RUNS_REPORTS_RING_BYTES,
+    RUNNER_LINES_RING_BYTES,
+    SERVERS_JOBS_RING_BYTES,
+    INTERFACE_CLIENTS_RING_BYTES,
+    INTERFACE_JOINED_RING_BYTES,
+    DAP_RING_BYTES,
+    REACH_RING_BYTES,
+    SERVERS_CHECK_RING_BYTES,
+    VIEW_PAIR_RING_BYTES,
+    PANELS_HOVER_RING_BYTES,
+    VIEW_RING_BYTES(WINDOW_HIT_CLIENTS),
+    TERMINAL_PRINTED_RING_BYTES,
 };
 
 // the block, every part's bytes rounded to the boundary, one after another in the parts' order
-#define CLI_RINGS_BLOCK_BYTES                                                                                          \
-    (CLI_RINGS_ALIGNED(CLI_NOTICES_PART_BYTES) + CLI_RINGS_ALIGNED(CLI_COMMS_RING_BYTES) +                             \
-     CLI_RINGS_ALIGNED(CLI_DEBUG_CONSOLE_RING_BYTES) + CLI_RINGS_ALIGNED(CLI_REPORT_ERRORS_RING_BYTES) +               \
-     CLI_RINGS_ALIGNED(CLI_JOB_RUNS_RING_BYTES) + CLI_RINGS_ALIGNED(CLI_JOB_RUNS_REPORTS_RING_BYTES) +                 \
-     CLI_RINGS_ALIGNED(CLI_RUNNER_LINES_RING_BYTES) + CLI_RINGS_ALIGNED(CLI_SERVERS_JOBS_RING_BYTES) +                 \
-     CLI_RINGS_ALIGNED(CLI_INTERFACE_CLIENTS_RING_BYTES) + CLI_RINGS_ALIGNED(CLI_INTERFACE_JOINED_RING_BYTES) +        \
-     CLI_RINGS_ALIGNED(CLI_DAP_RING_BYTES) + CLI_RINGS_ALIGNED(CLI_REACH_RING_BYTES) +                                 \
-     CLI_RINGS_ALIGNED(CLI_SERVERS_CHECK_RING_BYTES) + CLI_RINGS_ALIGNED(CLI_VIEW_PAIR_RING_BYTES) +                   \
-     CLI_RINGS_ALIGNED(CLI_PANELS_HOVER_RING_BYTES) + CLI_RINGS_ALIGNED(CLI_VIEW_RING_BYTES(GUI_WINDOW_HIT_CLIENTS)) + \
-     CLI_RINGS_ALIGNED(CLI_TERMINAL_PRINTED_RING_BYTES))
-EMBED_ALIGN(CLI_RINGS_ALIGN) static unsigned char s_block[CLI_RINGS_BLOCK_BYTES];
+#define RINGS_BLOCK_BYTES                                                                                          \
+    (RINGS_ALIGNED(NOTICES_PART_BYTES) + RINGS_ALIGNED(COMMS_RING_BYTES) +                             \
+     RINGS_ALIGNED(DEBUG_CONSOLE_RING_BYTES) + RINGS_ALIGNED(REPORT_ERRORS_RING_BYTES) +               \
+     RINGS_ALIGNED(JOB_RUNS_RING_BYTES) + RINGS_ALIGNED(JOB_RUNS_REPORTS_RING_BYTES) +                 \
+     RINGS_ALIGNED(RUNNER_LINES_RING_BYTES) + RINGS_ALIGNED(SERVERS_JOBS_RING_BYTES) +                 \
+     RINGS_ALIGNED(INTERFACE_CLIENTS_RING_BYTES) + RINGS_ALIGNED(INTERFACE_JOINED_RING_BYTES) +        \
+     RINGS_ALIGNED(DAP_RING_BYTES) + RINGS_ALIGNED(REACH_RING_BYTES) +                                 \
+     RINGS_ALIGNED(SERVERS_CHECK_RING_BYTES) + RINGS_ALIGNED(VIEW_PAIR_RING_BYTES) +                   \
+     RINGS_ALIGNED(PANELS_HOVER_RING_BYTES) + RINGS_ALIGNED(VIEW_RING_BYTES(WINDOW_HIT_CLIENTS)) + \
+     RINGS_ALIGNED(TERMINAL_PRINTED_RING_BYTES))
+EMBED_ALIGN(RINGS_ALIGN) static unsigned char s_block[RINGS_BLOCK_BYTES];
 
-unsigned char *cli_rings_part(const CliRingsPartCfg *args)
+unsigned char *rings_part(const RingsPartCfg *args)
 {
-    if (args->part >= CLI_RINGS_COUNT)
+    if (args->part >= RINGS_COUNT)
     {
         return NULL;
     }
     unsigned long long at = 0ULL;
     for (unsigned int part = 0u; part < args->part; part += 1u)
     {
-        at += CLI_RINGS_ALIGNED(s_bytes[part]);
+        at += RINGS_ALIGNED(s_bytes[part]);
     }
     return s_block + at;
 }
 
-unsigned long long cli_rings_bytes(const CliRingsPartCfg *args)
+unsigned long long rings_bytes(const RingsPartCfg *args)
 {
-    return (args->part < CLI_RINGS_COUNT) ? s_bytes[args->part] : 0ULL;
+    return (args->part < RINGS_COUNT) ? s_bytes[args->part] : 0ULL;
 }
 
-void cli_rings_positioned(void)
+void rings_positioned(void)
 {
-    cli_servers_jobs_positioned();
+    servers_jobs_positioned();
 }

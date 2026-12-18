@@ -24,26 +24,26 @@
 // the text after it
 typedef struct
 {
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char key[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
     unsigned long long run;
-    CliServersSink sink;
+    ServersSink sink;
     unsigned long long size;
 } CliServersOwnJob;
 
 // A check of the tree: its tree, where its reports go, and how many paths follow it, each with a 0 at its end
 typedef struct
 {
-    char root[CLI_PATH_MAX_LEN];
-    CliServersSink sink;
+    char root[PATH_MAX_LEN];
+    ServersSink sink;
     unsigned int count;
 } CliServersOwnTreeJob;
 
 // whether the name of the file at `path` ends in the `bytes` bytes of `end`, in any case, after a name of its own
 static int own_ends(const char *path, const char *end, size_t bytes)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
     return (length > bytes) && (path[length - bytes - 1u] != '/') && (path[length - bytes - 1u] != '\\') &&
            cellul.starts(&(CatenaFinitaCfg){.src = path + length - bytes, .cap = bytes, .other = end, .ci = 1});
 }
@@ -60,7 +60,7 @@ static int own_game(const char *path)
     return own_ends(path, ".game", 5u);
 }
 
-int cli_servers_own_reads(const CliServersPathSizeRootSinkCtx *args)
+int servers_own_reads(const ServersPathSizeRootSinkCtx *args)
 {
     const char *path = args->path;
     return (EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = path) != 0u) ||
@@ -77,7 +77,7 @@ static void own_game_check(const char *text, unsigned long long size, VerbaLinea
     const unsigned int answer = (size >= (1ULL << 26u)) ? REDDO2D_TOO_LARGE
                                                         : EMBED_CALL(reddo2d_game.checked, Reddo2dGameCfg, .text = text,
                                                                      .length = (unsigned int)size,
-                                                                     .owner = g_cli_servers_owner, .line_out = &line);
+                                                                     .owner = g_servers_owner, .line_out = &line);
     if (answer == REDDO2D_READ)
     {
         mmgr_line_put(out, "[]");
@@ -140,7 +140,7 @@ EMBED_INLINE void own_check(const ServersOwnCtx *args)
 }
 
 // a name a build tool gives a file put on its own line
-static void own_name_append(const CliEachNameSizeCfg *args)
+static void own_name_append(const EachNameSizeCfg *args)
 {
     VerbaLinea *const names = args->context;
     mmgr_line_put_n(names, args->name, args->size);
@@ -148,7 +148,7 @@ static void own_name_append(const CliEachNameSizeCfg *args)
 }
 
 // one file checked as its text is, its findings stored and passed on where its run is still the last
-static void own_job(const CliServersJobCfg *args)
+static void own_job(const ServersJobCfg *args)
 {
     unsigned long long size = args->size;
     const CliServersOwnJob *const own = args->job;
@@ -158,67 +158,67 @@ static void own_job(const CliServersJobCfg *args)
         return;
     }
     PlatformText found;
-    platform_text_begun(&found, CLI_SERVERS_ANSWER, platform_place_g_cli_servers_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&found, SERVERS_ANSWER, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     mmgr_line_put(&found.line, "[[");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &found.line,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &found.line,
                .text_bytes = (const unsigned char *)own->path,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = own->path, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = own->path, .cap = POOL_BYTES}));
     mmgr_line_ch(&found.line, ',');
     EMBED_CALL(own_check, ServersOwnCtx, .root = own->root, .path = own->path, .text = text, .size = own->size,
                .run = own->run, .out = &found.line);
     mmgr_line_put(&found.line, "]]");
-    if (mmgr_line_ok(&found.line) && EMBED_CALL(cli_servers_key_internal.run_last, CliServersKeyCtx, .key = own->key,
-                                                .id = CLI_SERVERS_OWN, .run_u64 = own->run))
+    if (mmgr_line_ok(&found.line) && EMBED_CALL(servers_key_internal.run_last, ServersKeyCtx, .key = own->key,
+                                                .id = SERVERS_OWN, .run_u64 = own->run))
     {
-        EMBED_CALL(cli_servers_size_internal.findings_store, CliServersSizeCtx, .id = CLI_SERVERS_OWN,
+        EMBED_CALL(servers_size_internal.findings_store, ServersSizeCtx, .id = SERVERS_OWN,
                    .found = found.cell, .size = platform_text_size(&found), .always = 1, .sink = &own->sink);
     }
     platform_text_ended(&found);
 }
 
-void cli_servers_check_own(const CliServersPathSizeRootSinkCtx *args)
+void servers_check_own(const ServersPathSizeRootSinkCtx *args)
 {
     unsigned long long size = args->size;
-    const CliServersSink *sink = args->sink;
-    if (!cli_servers_path_size_root_sink_internal.own_reads(args) || (size > CLI_SERVERS_LARGEST))
+    const ServersSink *sink = args->sink;
+    if (!servers_path_size_root_sink_internal.own_reads(args) || (size > SERVERS_LARGEST))
     {
         return;
     }
-    char key[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
+    char key[PATH_MAX_LEN];
+    EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = args->path, .key_out = key);
     // each name a part of the file's text, and a break after it
     const unsigned long long capacity = (size * 2ULL) + 1ULL;
-    char *const supplied = g_platform_guard->temporary_buf_alloc(capacity, g_cli_servers_owner);
+    char *const supplied = g_platform_guard->temporary_buf_alloc(capacity, g_servers_owner);
     VerbaLinea names = mmgr_line_over(supplied, capacity);
     EMBED_CALL(cli_builds_path_text.build_input_names, CliBuildsPathTextCfg, .path = args->path, .text = args->text,
                .size = size, .each = own_name_append, .context = &names);
     const int integer = mmgr_line_ok(&names);
-    (void)EMBED_CALL(cli_servers_store_put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_input, .key = key,
+    (void)EMBED_CALL(servers_store_put, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_input, .key = key,
                      .adjacent_value = "", .text = integer ? names.out : "", .size_value = integer ? names.at : 0ULL);
-    g_platform_guard->buf_release(supplied, g_cli_servers_owner);
+    g_platform_guard->buf_release(supplied, g_servers_owner);
     // the job made in a cell of this call's own, then copied into the cell the servers' thread takes it from
-    char *const job = g_platform_guard->temporary_buf_alloc(sizeof(CliServersOwnJob) + size, g_cli_servers_owner);
+    char *const job = g_platform_guard->temporary_buf_alloc(sizeof(CliServersOwnJob) + size, g_servers_owner);
     if (job == NULL)
     {
         return;
     }
     CliServersOwnJob *const own = (CliServersOwnJob *)(void *)job;
     memor.set(&(MemoriaCfg){.dst = own, .val = 0, .bytes = sizeof(*own)});
-    VerbaLinea line = mmgr_line_over(own->root, CLI_PATH_MAX_LEN);
+    VerbaLinea line = mmgr_line_over(own->root, PATH_MAX_LEN);
     mmgr_line_put(&line, args->root);
     (void)mmgr_line_finish(&line);
-    line = mmgr_line_over(own->path, CLI_PATH_MAX_LEN);
+    line = mmgr_line_over(own->path, PATH_MAX_LEN);
     mmgr_line_put(&line, args->path);
     (void)mmgr_line_finish(&line);
     memor.cpy(&(MemoriaCfg){.dst = own->key, .src = key, .bytes = sizeof(key)});
-    own->run = EMBED_CALL(cli_servers_key_internal.run_count, CliServersKeyCtx, .key = key, .id = CLI_SERVERS_OWN);
+    own->run = EMBED_CALL(servers_key_internal.run_count, ServersKeyCtx, .key = key, .id = SERVERS_OWN);
     own->sink = *sink;
     own->size = size;
-    // a size under CLI_SERVERS_LARGEST fits a embed_word
+    // a size under SERVERS_LARGEST fits a embed_word
     memor.cpy(&(MemoriaCfg){.dst = job + sizeof(*own), .src = args->text, .bytes = (embed_word)size});
-    (void)EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = own_job, .job = job,
+    (void)EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = own_job, .job = job,
                      .size = sizeof(*own) + size);
-    g_platform_guard->buf_release(job, g_cli_servers_owner);
+    g_platform_guard->buf_release(job, g_servers_owner);
 }
 
 // whether the file of `key` had findings of orior's own before
@@ -226,20 +226,20 @@ EMBED_INLINE int own_had_run(const ServersOwnCtx *args)
 {
     const char *key = args->key;
     const unsigned int place =
-        EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &g_cli_servers_checked, .key = key);
-    if (place == CLI_KEYED_NONE)
+        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &g_servers_checked, .key = key);
+    if (place == KEYED_NONE)
     {
         return 0;
     }
-    CliKeyedEntry one = {0};
+    KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = g_cli_servers_checked.page[place / CLI_KEYED_PAGE],
-                            .offset = (embed_word)(place % CLI_KEYED_PAGE) * sizeof(one),
+        &(CarcerMovableCfg){.cell = g_servers_checked.page[place / KEYED_PAGE],
+                            .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
                             .dst = &one,
                             .bytes = sizeof(one)});
     const unsigned long long size = one.text_size;
     // the JSON stored read out of its cell into the reader's own cell for this call
-    char *const stored = g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_cli_servers_owner);
+    char *const stored = g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_servers_owner);
     if (stored == NULL)
     {
         return 0;
@@ -248,23 +248,23 @@ EMBED_INLINE int own_had_run(const ServersOwnCtx *args)
         .cell = one.cell, .offset = (embed_word)one.text_at, .dst = stored, .bytes = (embed_word)size});
     unsigned long long at = 0ULL;
     unsigned long long length = 0ULL;
-    int had = EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = stored, .size_value = size,
-                         .name = CLI_SERVERS_OWN, .start = &at, .length_pointer = &length);
+    int had = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = stored, .size_value = size,
+                         .name = SERVERS_OWN, .start = &at, .length_pointer = &length);
     if (had)
     {
         const unsigned long long lead =
-            EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg, .text = stored + at, .size = length);
+            EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = stored + at, .size = length);
         had = (lead < length) && (stored[at + lead] == '[');
         if (had)
         {
             const unsigned long long inner =
                 lead + 1ULL +
-                EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg, .text = stored + at + lead + 1ULL,
+                EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = stored + at + lead + 1ULL,
                            .size = length - lead - 1ULL);
             had = (inner < length) && (stored[at + inner] != ']');
         }
     }
-    g_platform_guard->buf_release(stored, g_cli_servers_owner);
+    g_platform_guard->buf_release(stored, g_servers_owner);
     return had;
 }
 
@@ -286,7 +286,7 @@ static void own_had_job(void *context)
 EMBED_INLINE int own_had(const ServersOwnCtx *args)
 {
     CliStoresJobOwnHad call = {args, 0};
-    cli_servers_stores_run(own_had_job, &call);
+    servers_stores_run(own_had_job, &call);
     return call.result;
 }
 
@@ -299,30 +299,30 @@ EMBED_INLINE void own_tree_file(const ServersOwnCtx *args)
     const char *path = args->path;
     int *written = args->written;
     unsigned long long size = 0ULL;
-    const unsigned char *const mapped = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                   .size_pointer = &size, .owner = g_cli_servers_owner);
+    const unsigned char *const mapped = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                   .size_pointer = &size, .owner = g_servers_owner);
     if ((mapped == NULL) ||
-        !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)mapped, .size = size))
+        !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)mapped, .size = size))
     {
-        g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
+        g_platform_guard->buf_release((void *)(embed_word)mapped, g_servers_owner);
         return;
     }
     platform_text_reset(args->items);
     EMBED_CALL(own_check, ServersOwnCtx, .root = args->root, .path = path, .text = (const char *)mapped, .size = size,
                .out = &args->items->line);
-    g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
+    g_platform_guard->buf_release((void *)(embed_word)mapped, g_servers_owner);
     const int integer = mmgr_line_ok(&args->items->line);
     const int empty = integer && (platform_text_size(args->items) == 2ULL) &&
                       (memor.cmp(&(MemoriaCfg){.src = args->items->cell, .other = "[]", .bytes = 2u}) == 0);
-    char key[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = path, .key_out = key);
+    char key[PATH_MAX_LEN];
+    EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = path, .key_out = key);
     const int had = EMBED_CALL(own_had, ServersOwnCtx, .key = key);
     if (integer && (!empty || had))
     {
         mmgr_line_put(args->found, *written ? ",[" : "[");
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->found,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->found,
                    .text_bytes = (const unsigned char *)path,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
         mmgr_line_ch(args->found, ',');
         (void)mmgr_line_put_n(args->found, args->items->cell, platform_text_size(args->items));
         mmgr_line_ch(args->found, ']');
@@ -331,21 +331,21 @@ EMBED_INLINE void own_tree_file(const ServersOwnCtx *args)
 }
 
 // each file of the tree impero reads itself checked as the disk stores it, its findings stored and passed on
-static void own_tree_job(const CliServersJobCfg *args)
+static void own_tree_job(const ServersJobCfg *args)
 {
     unsigned long long size = args->size;
     const CliServersOwnTreeJob *const tree = args->job;
     PlatformText found;
-    platform_text_begun(&found, CLI_SERVERS_FINDINGS, platform_place_g_cli_servers_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&found, SERVERS_FINDINGS, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     PlatformText items;
-    platform_text_begun(&items, CLI_SERVERS_ANSWER, platform_place_g_cli_servers_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&items, SERVERS_ANSWER, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     mmgr_line_ch(&found.line, '[');
     int written = 0;
     unsigned long long at = sizeof(*tree);
     for (unsigned int file = 0u; (file < tree->count) && (at < size); file += 1u)
     {
         const char *const path = (const char *)args->job + at;
-        at += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u;
+        at += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u;
         EMBED_CALL(own_tree_file, ServersOwnCtx, .root = tree->root, .path = path, .written = &written, .items = &items,
                    .found = &found.line);
     }
@@ -353,25 +353,25 @@ static void own_tree_job(const CliServersJobCfg *args)
     mmgr_line_ch(&found.line, ']');
     if (mmgr_line_ok(&found.line))
     {
-        EMBED_CALL(cli_servers_size_internal.findings_store, CliServersSizeCtx, .id = CLI_SERVERS_OWN,
+        EMBED_CALL(servers_size_internal.findings_store, ServersSizeCtx, .id = SERVERS_OWN,
                    .found = found.cell, .size = platform_text_size(&found), .always = 0, .sink = &tree->sink);
     }
     platform_text_ended(&found);
 }
 
-void cli_servers_check_tree_own(const CliServersFilesCtx *args)
+void servers_check_tree_own(const ServersServersFilesCtx *args)
 {
     unsigned int count = args->count;
-    const CliServersSink *sink = args->sink;
+    const ServersSink *sink = args->sink;
     // the paths counted, then the job made in a cell of their size
     unsigned long long used = sizeof(CliServersOwnTreeJob);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        char path[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->files[at], .joined = path);
-        used += EMBED_CALL(cli_servers_path_size_root_sink_internal.own_reads, CliServersPathSizeRootSinkCtx,
+        char path[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = args->files[at], .joined = path);
+        used += EMBED_CALL(servers_path_size_root_sink_internal.own_reads, ServersPathSizeRootSinkCtx,
                            .path = args->files[at])
-                    ? (cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u)
+                    ? (cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u)
                     : 0u;
     }
     if (used == sizeof(CliServersOwnTreeJob))
@@ -379,32 +379,32 @@ void cli_servers_check_tree_own(const CliServersFilesCtx *args)
         return;
     }
     // the job made in a cell of this call's own, then copied into the cell the servers' thread takes it from
-    char *const job = g_platform_guard->temporary_buf_alloc(used, g_cli_servers_owner);
+    char *const job = g_platform_guard->temporary_buf_alloc(used, g_servers_owner);
     if (job == NULL)
     {
         return;
     }
     CliServersOwnTreeJob *const tree = (CliServersOwnTreeJob *)(void *)job;
     memor.set(&(MemoriaCfg){.dst = tree, .val = 0, .bytes = sizeof(*tree)});
-    VerbaLinea line = mmgr_line_over(tree->root, CLI_PATH_MAX_LEN);
+    VerbaLinea line = mmgr_line_over(tree->root, PATH_MAX_LEN);
     mmgr_line_put(&line, args->root);
     (void)mmgr_line_finish(&line);
     tree->sink = *sink;
     unsigned long long at_byte = sizeof(*tree);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (!EMBED_CALL(cli_servers_path_size_root_sink_internal.own_reads, CliServersPathSizeRootSinkCtx,
+        if (!EMBED_CALL(servers_path_size_root_sink_internal.own_reads, ServersPathSizeRootSinkCtx,
                         .path = args->files[at]))
         {
             continue;
         }
-        char path[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->files[at], .joined = path);
-        const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u;
+        char path[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = args->files[at], .joined = path);
+        const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u;
         memor.cpy(&(MemoriaCfg){.dst = job + at_byte, .src = path, .bytes = size});
         at_byte += size;
         tree->count += 1u;
     }
-    (void)EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = own_tree_job, .job = job, .size = used);
-    g_platform_guard->buf_release(job, g_cli_servers_owner);
+    (void)EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = own_tree_job, .job = job, .size = used);
+    g_platform_guard->buf_release(job, g_servers_owner);
 }

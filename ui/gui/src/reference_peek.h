@@ -59,7 +59,7 @@ int gui_reference_peek_shown(const GuiReferencePeekCfg *args);
 // last drawn, empty where none is
 void gui_reference_peek_draw(const GuiReferencePeekCfg *args);
 int gui_reference_peek_hit(const GuiReferencePeekCfg *args);
-GuiRect gui_reference_peek_box(const GuiReferencePeekCfg *args);
+Rect gui_reference_peek_box(const GuiReferencePeekCfg *args);
 // The key `name` while the peek is open on the view `key`, and then the press on `action` and `row`. Each answers
 // GUI_REFERENCE_PEEK_NONE where it did nothing, or GUI_REFERENCE_PEEK_OPEN with the chosen result into `open_out`. The
 // peek closes as it answers that. Else GUI_REFERENCE_PEEK_TAKEN
@@ -67,13 +67,13 @@ int gui_reference_peek_key(const GuiReferencePeekCfg *args);
 int gui_reference_peek_press(const GuiReferencePeekCfg *args);
 struct GuiReferencePeekCfg
 {
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    GuiIcons *icons;
-    const GuiPalette *palette;
+    Raster *raster;
+    Glyphs *glyphs;
+    Icons *icons;
+    const Palette *palette;
     const GuiEditor *editor_read;
-    GuiRect place;
-    GuiRect bounds;
+    Rect place;
+    Rect bounds;
     float cell;
     int scale;
     int x;
@@ -86,7 +86,7 @@ struct GuiReferencePeekCfg
     unsigned long long line;
     unsigned int from;
     const char *path;
-    CliPosition position;
+    Position position;
     const char *name;
     const char *root;
     GuiPaneOpen *open_out;
@@ -98,7 +98,7 @@ typedef struct
     int (*shown)(const GuiReferencePeekCfg *args);
     void (*draw)(const GuiReferencePeekCfg *args);
     int (*hit)(const GuiReferencePeekCfg *args);
-    GuiRect (*box)(const GuiReferencePeekCfg *args);
+    Rect (*box)(const GuiReferencePeekCfg *args);
     int (*key)(const GuiReferencePeekCfg *args);
     int (*press)(const GuiReferencePeekCfg *args);
 } GuiReferencePeekNs;

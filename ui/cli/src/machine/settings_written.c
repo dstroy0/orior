@@ -8,25 +8,25 @@
 
 typedef struct
 {
-    const CliLayers *layers;
+    const Layers *layers;
     unsigned int text;
     VerbaLinea *out;
     const void *items;
-    unsigned int (*keys)(const CliItemsAtCfg *args);
+    unsigned int (*keys)(const ItemsAtCfg *args);
     unsigned int count;
     unsigned int *order;
-    const CliLayerText *texts;
+    const LayerText *texts;
     const unsigned int *texts_u32s;
 } SettingsWrittenCtx;
 
-const char *cli_settings_layer(const CliSettingsKeyCfg *args)
+const char *settings_layer(const SettingsKeyCfg *args)
 {
-    const CliLayerText *const texts = args->over ? args->layers_read->over : args->layers_read->under;
+    const LayerText *const texts = args->over ? args->layers_read->over : args->layers_read->under;
     const unsigned int count = args->over ? args->layers_read->overs : args->layers_read->unders;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){
-                .src = args->layers_read->text + texts[at].key, .other = args->key, .cap = CLI_POOL_BYTES}))
+                .src = args->layers_read->text + texts[at].key, .other = args->key, .cap = POOL_BYTES}))
         {
             return args->layers_read->text + texts[at].text;
         }

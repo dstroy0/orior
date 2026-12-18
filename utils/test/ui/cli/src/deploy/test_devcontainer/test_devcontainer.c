@@ -13,11 +13,11 @@
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliPlan s_plan;
+static Plan s_plan;
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
-static char s_base[CLI_PATH_MAX_LEN];
+static char s_base[PATH_MAX_LEN];
 
 static char s_error[512];
 
@@ -26,14 +26,14 @@ static VerbaLinea s_err_msg;
 // the folder `folder` with `description` written at `at` in it, its path into s_dir and its last name into s_base
 static void tree_written(const char *folder, const char *description, const char *at)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder(folder, s_dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = ".devcontainer", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = ".devcontainer", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
     cli_unity_file(s_dir, at, description);
-    const char *const slash = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = s_dir,
+    const char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir,
                                          .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '/');
-    const char *const backslash = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = s_dir,
+    const char *const backslash = EMBED_CALL(text_byte.last, TextByteCfg, .text = s_dir,
                                              .length_value = CLI_UNITY_LENGTH(s_dir), .byte = '\\');
     const char *const base = (backslash > slash) ? backslash + 1 : ((slash != NULL) ? slash + 1 : s_dir);
     memor.cpy(&(MemoriaCfg){.dst = s_base, .src = base, .bytes = CLI_UNITY_LENGTH(base) + 1ULL});
@@ -49,7 +49,7 @@ static void image_planned(void)
                  "  \"runArgs\": [\"--cap-add=SYS_PTRACE\"],\n  \"postCreateCommand\": \"pip install -e .\",\n"
                  "  \"postStartCommand\": [\"git\", \"status\"],\n}\n",
                  ".devcontainer/devcontainer.json");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_devcontainer_root.plan, CliDevcontainerRootCfg, .root = s_dir, .plan_out = &s_plan,
+    TEST_ASSERT_TRUE(EMBED_CALL(devcontainer_root.plan, DevcontainerRootCfg, .root = s_dir, .plan_out = &s_plan,
                                 .err_msg = &s_err_msg));
 }
 
@@ -65,11 +65,11 @@ void tearDown(void)
 
 void test_the_container_is_named_for_the_tree(void)
 {
-    char named[CLI_PATH_MAX_LEN];
+    char named[PATH_MAX_LEN];
     image_planned();
-    EMBED_CALL(cli_devcontainer_root_name.name, CliDevcontainerRootNameCfg, .root = s_dir, .name = named);
+    EMBED_CALL(devcontainer_root_name.name, DevcontainerRootNameCfg, .root = s_dir, .name = named);
     TEST_ASSERT_EQUAL_STRING(
-        EMBED_CALL(cli_devcontainer_plan_at.plan_text, CliDevcontainerPlanAtCfg, .plan = &s_plan, .at = s_plan.name),
+        EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = &s_plan, .at = s_plan.name),
         named);
 }
 
@@ -78,7 +78,7 @@ void test_json_with_comments_and_trailing_commas_is_made_plain(void)
     static const char s_text[] = "{\n  // the image\n  \"image\": \"a//b\", /* kept? no */\n  \"list\": [1, 2,],\n}\n";
     char buffer[256];
     VerbaLinea plain = {buffer, sizeof(buffer), 0ULL};
-    EMBED_CALL(cli_devcontainer_text.plain_json, CliDevcontainerTextCfg, .text = s_text, .size = sizeof(s_text) - 1u,
+    EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = s_text, .size = sizeof(s_text) - 1u,
                .plain = &plain);
     (void)mmgr_line_finish(&plain);
     CLI_TEST_ASSERT_CONTAINS("\"image\": \"a//b\"", buffer);

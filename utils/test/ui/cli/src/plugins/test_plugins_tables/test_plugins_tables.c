@@ -16,13 +16,13 @@
 #include "includes/plugins/plugins.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliJsonNode s_node[1u << 16u];
+static JsonTreeJsonNode s_node[1u << 16u];
 
 static char s_text[1u << 20u];
 
 static CfgJsonToken s_token[1u << 16u];
 
-static CliJson s_json;
+static Json s_json;
 
 static char s_out[1u << 18u];
 
@@ -30,25 +30,25 @@ static char s_error[256];
 
 static int s_folders_run_result;
 
-static char s_folders_alpha[CLI_NAME_MAX_LEN];
+static char s_folders_alpha[NAME_MAX_LEN];
 
-static char s_folders_beta[CLI_NAME_MAX_LEN];
+static char s_folders_beta[NAME_MAX_LEN];
 
-static char s_folders_gamma[CLI_NAME_MAX_LEN];
+static char s_folders_gamma[NAME_MAX_LEN];
 
-static char s_folders_delta[CLI_NAME_MAX_LEN];
+static char s_folders_delta[NAME_MAX_LEN];
 
-static char s_folders_tree[CLI_PATH_MAX_LEN];
+static char s_folders_tree[PATH_MAX_LEN];
 
 // `size` bytes of JSON read into the tree, begun again: its root
 static unsigned int tree_read(const char *text, unsigned long long size)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
                .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
                .text_max = sizeof(s_text));
-    return EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = &s_json,
+    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json,
                       .text = text, .size = size, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]),
                       .err_msg = &err_msg);
 }
@@ -56,8 +56,8 @@ static unsigned int tree_read(const char *text, unsigned long long size)
 // `text` written to the file `name` of the folder `folder`, the folders it is in made
 static void file_written(const char *folder, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(folder) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -75,9 +75,9 @@ static void file_written(const char *folder, const char *name, const char *text)
 // a plugin that serves the folders of a tree, and what it says of each, read once for the process
 static void folders_read(void)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char tree[CLI_PATH_MAX_LEN];
-    char empty[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
+    char empty[PATH_MAX_LEN];
     if (s_folders_run_result)
     {
         return;
@@ -99,16 +99,16 @@ static void folders_read(void)
     file_written(tree, "defs/alpha/alpha.table.tsv", "where\tform\nline 1\tgo <x>\n");
     file_written(tree, "defs/beta/beta.table.tsv", "where\tform\nhead 0\tmagic\n");
     file_written(tree, "defs/gamma/gamma.table.tsv", "where\tform\nline 1\tgo <x>\n");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .relative = "defs/delta", .joined = empty);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .relative = "defs/delta", .joined = empty);
     EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = empty);
-    EMBED_CALL(cli_plugins_root.set_tree, CliPluginsRootCfg, .root = tree);
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/one.alpha",
+    EMBED_CALL(plugins_root.set_tree, PluginsRootCfg, .root = tree);
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "x/one.alpha",
                      .id_out = s_folders_alpha);
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/one.beta",
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "x/one.beta",
                      .id_out = s_folders_beta);
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/one.gamma",
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "x/one.gamma",
                      .id_out = s_folders_gamma);
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/one.delta",
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "x/one.delta",
                      .id_out = s_folders_delta);
 }
 
@@ -131,7 +131,7 @@ void test_a_grammar_is_created_complete_from_the_trees_tables(void)
         "\"columns\": [\"arrow\"], \"skip\": \"^(?:[a-z]+|-)?$\"}, \"none\": {\"table\": \"lng/missing.tsv\", "
         "\"columns\": [\"word\"]}, \"tokenizer\": {\"root\": [[{\"words\": \"arrows\", \"before\": \"\\\\s\", "
         "\"after\": \"$\"}, \"operator\"], [{\"words\": \"none\"}, \"keyword\"], [\"[a-z]+\", \"identifier\"]]}}";
-    char tree[CLI_PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     cli_unity_folder("plugins_tables_tree", tree);
@@ -139,7 +139,7 @@ void test_a_grammar_is_created_complete_from_the_trees_tables(void)
                  "# the words of the check\nword\ttype\tarrow\nalpha\ttype\t->\nbeta\tplain\t-\ngamma-x\ttype\tx>\n"
                  "\tplain\t\n");
     const unsigned int grammar = tree_read(s_grammar, sizeof(s_grammar) - 1u);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_err_msg_json.grammar_resolved, CliPluginsErrMsgJsonCfg, .json = &s_json,
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_err_msg_json.grammar_resolved, PluginsErrMsgJsonCfg, .json = &s_json,
                                 .grammar = grammar, .tree = tree, .name = "words", .out = &out, .err_msg = &err_msg));
     CLI_TEST_ASSERT_TEXT(
         "{\"types\":[\"alpha\",\"gamma\"],\"others\":[\"beta\"],\"arrows\":[\"->\",\"x>\"],\"none\":[],"
@@ -154,16 +154,16 @@ void test_a_folder_is_a_language_of_the_folders_plugin_unless_its_table_says_so_
         "\"match\": \"^head \\\\d\"}, \"except\": [\"gamma\"]}";
     folders_read();
     const unsigned int each = tree_read(s_each, sizeof(s_each) - 1u);
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, each);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_json.folder_exists, CliPluginsJsonCfg, .json = &s_json,
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, each);
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_json.folder_exists, PluginsJsonCfg, .json = &s_json,
                                 .tree = s_folders_tree, .name = "alpha", .each_u32 = each));
-    TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(cli_plugins_json.folder_exists, CliPluginsJsonCfg, .json = &s_json,
+    TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(plugins_json.folder_exists, PluginsJsonCfg, .json = &s_json,
                                          .tree = s_folders_tree, .name = "beta", .each_u32 = each),
                               "a row matched by unless");
-    TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(cli_plugins_json.folder_exists, CliPluginsJsonCfg, .json = &s_json,
+    TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(plugins_json.folder_exists, PluginsJsonCfg, .json = &s_json,
                                          .tree = s_folders_tree, .name = "gamma", .each_u32 = each),
                               "a name among except");
-    TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(cli_plugins_json.folder_exists, CliPluginsJsonCfg, .json = &s_json,
+    TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(plugins_json.folder_exists, PluginsJsonCfg, .json = &s_json,
                                          .tree = s_folders_tree, .name = "delta", .each_u32 = each),
                               "a folder with no table");
 }

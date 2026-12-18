@@ -9,12 +9,12 @@
 
 unsigned int cli_sql_dialect(const CliSqlCfg *args)
 {
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "mysql", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "mariadb", .cap = CLI_POOL_BYTES})))
+    if ((cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "mysql", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "mariadb", .cap = POOL_BYTES})))
     {
         return CLI_SQL_MYSQL;
     }
-    return (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "sqlite", .cap = CLI_POOL_BYTES}))
+    return (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "sqlite", .cap = POOL_BYTES}))
                ? CLI_SQL_SQLITE
                : CLI_SQL_POSTGRES;
 }
@@ -90,7 +90,7 @@ int cli_sql_tokens(const CliSqlTextLengthDialectCfg *args)
     if (leaved && (read.count != 0u))
     {
         tokens->at =
-            g_platform_guard->temporary_buf_alloc((unsigned long long)read.count * sizeof(CliSqlToken), g_cli_db_owner);
+            g_platform_guard->temporary_buf_alloc((unsigned long long)read.count * sizeof(CliSqlToken), g_db_owner);
         taken = tokens->at != NULL;
         for (unsigned int at = 0u; taken && (at < read.count); at += 1u)
         {
@@ -103,20 +103,20 @@ int cli_sql_tokens(const CliSqlTextLengthDialectCfg *args)
             }
         }
     }
-    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_leaves_owner);
     return taken;
 }
 
 void cli_sql_tokens_free(const CliSqlTextLengthDialectCfg *args)
 {
-    g_platform_guard->buf_release(args->tokens->at, g_cli_db_owner);
+    g_platform_guard->buf_release(args->tokens->at, g_db_owner);
     *args->tokens = (CliSqlTokens){NULL, 0u};
 }
 
 // whether `length` bytes of `text` are `word` in either case
 EMBED_INLINE int cli_word_is(const SqlCtx *args)
 {
-    return EMBED_CALL(cli_text_size_one.same_folded, CliTextSizeOneCfg, .size = args->length, .one = args->text,
+    return EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .size = args->length, .one = args->text,
                       .other_pointer = args->word_text);
 }
 

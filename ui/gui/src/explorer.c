@@ -4,7 +4,7 @@
 // else the first two characters of its type quieter
 #include "explorer.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/editor/view.h"
 #include "../../../includes/text/text.h"
 
@@ -191,20 +191,20 @@ EMBED_INLINE int explorer_icon_color(const GuiExplorerMarkCfg *args)
     {
         return 0;
     }
-    const unsigned int count = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = args->palette);
+    const unsigned int count = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = args->palette);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         char named[GUI_EXPLORER_MARK_MAX];
-        EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = args->palette, .at = at, .name = named,
+        EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = args->palette, .at = at, .name = named,
                    .size = sizeof(named));
         if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = args->name, .cap = sizeof(named)}))
         {
             *args->color_out =
-                EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = args->palette, .at = at);
+                EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = args->palette, .at = at);
             return 1;
         }
     }
-    return EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = args->name,
+    return EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = args->name,
                       .length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = GUI_THEME_COLOR_TEXT}),
                       .current = 0xff000000u, .color_pointer = args->color_out);
 }
@@ -230,7 +230,7 @@ unsigned int gui_explorer_mark(const GuiExplorerMarkCfg *args)
     const unsigned long long saved =
         (args->length < GUI_EXPLORER_MARK_MAX - 1ULL) ? args->length : GUI_EXPLORER_MARK_MAX - 1ULL;
     memor.cpy(&(MemoriaCfg){.dst = lower, .src = args->name, .bytes = saved});
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .size = saved, .text_out = lower);
+    EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .size = saved, .text_out = lower);
     lower[saved] = '\0';
     for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
     {
@@ -244,7 +244,7 @@ unsigned int gui_explorer_mark(const GuiExplorerMarkCfg *args)
     }
     // the type is what follows the last dot after the first character; a name of dots alone has none
     const unsigned long long past_dot = (saved > 1ULL)
-                                            ? EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+                                            ? EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                          .text = lower + 1, .at = saved - 1ULL, .set = ".")
                                             : 0ULL;
     const char *const type = (past_dot != 0ULL) ? (lower + 1ULL + past_dot) : "";
@@ -261,8 +261,8 @@ unsigned int gui_explorer_mark(const GuiExplorerMarkCfg *args)
     }
     // the quieter mark: the first two characters of the type, or of the name past its leading dots
     const char *from = (type[0] != '\0') ? type : lower;
-    from += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = from, .at = 0ULL,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES}), .set = ".");
+    from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES}), .set = ".");
     VerbaLinea line = {text, GUI_EXPLORER_MARK_MAX, 0ULL};
     mmgr_line_put_n(&line, from,
                     (cellul.len(&(CatenaFinitaCfg){.src = from, .cap = GUI_EXPLORER_MARK_MAX}) < 2ULL) ? 1ULL : 2ULL);
@@ -286,16 +286,16 @@ static unsigned int explorer_rows(const GuiPaneCfg *args)
 static int explorer_current(const GuiPaneCfg *args)
 {
     (void)args;
-    const int displayed = cli_view_displayed();
-    char displayed_path[CLI_PATH_MAX_LEN];
+    const int displayed = editor_view_displayed();
+    char displayed_path[PATH_MAX_LEN];
     const int named = (displayed >= 0) &&
-                      cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
+                      view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
     CliExplorerRow listed;
     for (unsigned int at = 0u; named && cli_files_explorer_row(&(CliFilesExplorerCfg){.at = at, .row = &listed});
          at += 1u)
     {
         if (!listed.dir &&
-            cellul.eq(&(CatenaFinitaCfg){.src = listed.path, .other = displayed_path, .cap = CLI_PATH_MAX_LEN}))
+            cellul.eq(&(CatenaFinitaCfg){.src = listed.path, .other = displayed_path, .cap = PATH_MAX_LEN}))
         {
             // the rows are far fewer than an int counts
             return (int)at;
@@ -307,11 +307,11 @@ static int explorer_current(const GuiPaneCfg *args)
 // one row drawn: its guides, its arrow, its icon or mark, and its name
 static void explorer_row_draw(const GuiPaneCfg *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
-    const GuiFrame *const frame = args->frame;
-    const GuiRect rect = args->rect;
-    const GuiRect clip = args->clip;
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
+    const WindowFrame *const frame = args->frame;
+    const Rect rect = args->rect;
+    const Rect clip = args->clip;
     const int scale = frame->scale;
     CliExplorerRow listed;
     if (!cli_files_explorer_row(&(CliFilesExplorerCfg){.at = args->row, .row = &listed}))
@@ -319,20 +319,20 @@ static void explorer_row_draw(const GuiPaneCfg *args)
         return;
     }
     const CliExplorerRow *const node = &listed;
-    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = node->name, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = node->name, .cap = PATH_MAX_LEN});
     // the row is in under its folder by its depth, a guide down each level
     GuiPaneCfg guided = *args;
     guided.depth = node->depth;
     int x = gui_pane.guides(&guided);
     const int twisty =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EXPLORER_TWISTY, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EXPLORER_TWISTY, .scale = scale);
     if (node->dir)
     {
         const int arrow =
-            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANE_ARROW, .scale = scale);
+            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PANE_ARROW, .scale = scale);
         EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = raster, .x = x + ((twisty - arrow) / 2),
                    .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = node->open,
-                   .color = GUI_FRAME_FADED(args->palette->text_2, frame->side_share), .clip = clip);
+                   .color = FRAME_FADED(args->palette->text_2, frame->side_share), .clip = clip);
     }
     x += twisty;
     if (!node->dir)
@@ -342,88 +342,88 @@ static void explorer_row_draw(const GuiPaneCfg *args)
                          .clip = clip);
         return;
     }
-    const int icon = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EXPLORER_ICON, .scale = scale);
+    const int icon = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EXPLORER_ICON, .scale = scale);
     const unsigned int size =
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 14, .scale = scale);
-    const GuiMask *const mask_bits = EMBED_CALL(gui_icons.icon, GuiIconsCfg, .icons = args->icons, .name = "folder",
-                                                .size = size, .stroke = GUI_ICON_STROKE * (float)size / GUI_ICON_UNITS);
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 14, .scale = scale);
+    const RasterMask *const mask_bits = EMBED_CALL(window_icons.icon, IconsCfg, .icons = args->icons, .name = "folder",
+                                                .size = size, .stroke = ICON_STROKE * (float)size / ICON_UNITS);
     if (mask_bits != NULL)
     {
         // the icon's side is far inside what an int represents
-        EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = raster, .mask_bits = mask_bits,
+        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = raster, .mask_bits = mask_bits,
                    .x = x + ((icon - (int)size) / 2), .y = rect.y + ((rect.height - (int)size) / 2),
-                   .color = GUI_FRAME_FADED(args->palette->link, frame->side_share), .clip = clip);
+                   .color = FRAME_FADED(args->palette->link, frame->side_share), .clip = clip);
     }
-    x += icon + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EXPLORER_ICON_GAP, .scale = scale);
-    const unsigned int row_size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    x += icon + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EXPLORER_ICON_GAP, .scale = scale);
+    const unsigned int row_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                            .pixels = (int)GUI_PANE_ROW_SIZE, .scale = scale);
-    (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = GUI_FACE_HEAD, .size = row_size, .x_f32 = (float)x,
-                     .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                     .face = GUI_FACE_HEAD, .size = row_size, .top = rect.y,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                     .face = FACE_HEAD, .size = row_size, .x_f32 = (float)x,
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
+                                     .face = FACE_HEAD, .size = row_size, .top = rect.y,
                                      .pixel_height = rect.height),
                      .text = node->name, .length = name_length,
-                     .color = GUI_FRAME_FADED(args->palette->text, frame->side_share), .clip = clip);
+                     .color = FRAME_FADED(args->palette->text, frame->side_share), .clip = clip);
 }
 
 float gui_explorer_file_draw(const GuiExplorerFileCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    GuiRaster *raster = pane->raster;
-    GuiGlyphs *glyphs = pane->glyphs;
-    const GuiFrame *const frame = pane->frame;
-    const GuiRect rect = pane->rect;
+    Raster *raster = pane->raster;
+    Glyphs *glyphs = pane->glyphs;
+    const WindowFrame *const frame = pane->frame;
+    const Rect rect = pane->rect;
     const int scale = frame->scale;
-    const int icon = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EXPLORER_ICON, .scale = scale);
+    const int icon = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EXPLORER_ICON, .scale = scale);
     char text[GUI_EXPLORER_MARK_MAX];
-    GuiColor own = 0u;
+    Color own = 0u;
     const unsigned int color =
         EMBED_CALL(gui_explorer_mark_table.mark, GuiExplorerMarkCfg, .name = args->name, .length = args->length,
                    .text = text, .palette = pane->palette, .color_out = &own);
-    const unsigned int mark_size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const unsigned int mark_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                             .pixels = (int)GUI_EXPLORER_MARK_SIZE, .scale = scale);
     const unsigned long long mark_length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = GUI_EXPLORER_MARK_MAX});
     const float mark_width =
-        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs, .face = GUI_FACE_CODE_BOLD,
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE_BOLD,
                    .size = mark_size, .text = text, .length = mark_length);
     (void)EMBED_CALL(
-        gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-        .face = GUI_FACE_CODE_BOLD, .size = mark_size, .x_f32 = (float)args->x + (((float)icon - mark_width) / 2.0f),
-        .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = GUI_FACE_CODE_BOLD,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+        .face = FACE_CODE_BOLD, .size = mark_size, .x_f32 = (float)args->x + (((float)icon - mark_width) / 2.0f),
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_CODE_BOLD,
                         .size = mark_size, .top = rect.y, .pixel_height = rect.height),
         .text = text, .length = mark_length,
-        .color = GUI_FRAME_FADED((color == GUI_EXPLORER_MARK_OWN)
+        .color = FRAME_FADED((color == GUI_EXPLORER_MARK_OWN)
                                      ? own
                                      : ((color != 0u) ? pane->palette->mark[color - 1u] : pane->palette->text_3),
                                  frame->side_share),
         .clip = args->clip);
     const int x =
         args->x + icon +
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EXPLORER_ICON_GAP, .scale = scale);
-    const unsigned int row_size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EXPLORER_ICON_GAP, .scale = scale);
+    const unsigned int row_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                            .pixels = (int)GUI_PANE_ROW_SIZE, .scale = scale);
     const float after =
-        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                   .face = GUI_FACE_HEAD, .size = row_size, .x_f32 = (float)x,
-                   .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                   .face = GUI_FACE_HEAD, .size = row_size, .top = rect.y, .pixel_height = rect.height),
-                   .text = args->name, .length = args->length, .color = GUI_FRAME_FADED(args->color, frame->side_share),
+        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                   .face = FACE_HEAD, .size = row_size, .x_f32 = (float)x,
+                   .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
+                                   .face = FACE_HEAD, .size = row_size, .top = rect.y, .pixel_height = rect.height),
+                   .text = args->name, .length = args->length, .color = FRAME_FADED(args->color, frame->side_share),
                    .clip = args->clip);
     if (args->folder_length == 0ULL)
     {
         return after;
     }
-    const unsigned int where_size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const unsigned int where_size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                              .pixels = (int)GUI_EXPLORER_WHERE_SIZE, .scale = scale);
-    return EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                      .face = GUI_FACE_HEAD, .size = where_size,
-                      .x_f32 = after + (float)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                      .face = FACE_HEAD, .size = where_size,
+                      .x_f32 = after + (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                          .pixels = GUI_EXPLORER_WHERE_GAP, .scale = scale),
-                      .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                      .face = GUI_FACE_HEAD, .size = where_size, .top = rect.y,
+                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
+                                      .face = FACE_HEAD, .size = where_size, .top = rect.y,
                                       .pixel_height = rect.height),
                       .text = args->folder, .length = args->folder_length,
-                      .color = GUI_FRAME_FADED(pane->palette->text_3, frame->side_share), .clip = args->clip);
+                      .color = FRAME_FADED(pane->palette->text_3, frame->side_share), .clip = args->clip);
 }
 
 // a folder's row pressed opens or closes it; a file's opens the file
@@ -463,7 +463,7 @@ static const char *explorer_row_text(const GuiPaneCfg *args)
         *args->length_out = 0ULL;
         return NULL;
     }
-    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = s_row_read.name, .cap = CLI_PATH_MAX_LEN});
+    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = s_row_read.name, .cap = PATH_MAX_LEN});
     return s_row_read.name;
 }
 

@@ -40,18 +40,18 @@ typedef struct
     unsigned long long tab;
     unsigned long long lines_u64;
     const GuiEditor *editor;
-    const CliViewFrameRow *line_line_pointer;
+    const ViewFrameRow *line_line_pointer;
     unsigned long long col;
-    const GuiPalette *palette;
+    const Palette *palette;
     unsigned int text_color;
-    GuiRaster *raster;
+    Raster *raster;
     int x_i32;
     int middle;
     int pixel_height;
-    GuiColor color;
-    GuiRect clip;
-    const CliViewFrameFold *fold;
-    GuiGlyphs *glyphs;
+    Color color;
+    Rect clip;
+    const ViewFrameFold *fold;
+    Glyphs *glyphs;
     float x;
     int top;
     int baseline;
@@ -60,25 +60,25 @@ typedef struct
     unsigned int size;
     int scale;
     int y;
-    GuiRect rect;
+    Rect rect;
     int thick;
-    GuiRect row_rect;
+    Rect row_rect;
     float text_x;
     int boxed;
-    GuiRect place;
+    Rect place;
     unsigned long long line;
     unsigned int at;
-    const CliViewFrameRow *stored_line;
+    const ViewFrameRow *stored_line;
     int selected;
-    CliPosition selected_from;
-    CliPosition selected_to;
+    Position selected_from;
+    Position selected_to;
     int numbers_right;
     const unsigned char *marks;
     unsigned long long marks_from;
     unsigned long long marks_count;
     const CliScriptsMark *plugin_marks;
     unsigned int plugin_marked;
-    const CliHint *hint;
+    const Hint *hint;
     FontLine *steps_out;
     const FontLine *steps;
     unsigned long long from;
@@ -98,7 +98,7 @@ static FontLine s_place_steps;
 // The hints on one line: the first of them and their count
 typedef struct
 {
-    const CliHint *hint;
+    const Hint *hint;
     unsigned int count;
 } EditorHints;
 
@@ -123,7 +123,7 @@ int gui_editor_gutter(const GuiEditorPositionCellCfg *args)
                            .lines_u64 = (args->editor_read->frame != NULL) ? args->editor_read->frame->lines : 0ULL) +
                 history) *
         args->cell;
-    return (int)(numbers + 0.5f) + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    return (int)(numbers + 0.5f) + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                               .pixels = GUI_GUTTER_BEFORE + GUI_GUTTER_AFTER, .scale = scale);
 }
 
@@ -136,7 +136,7 @@ int gui_editor_gutter(const GuiEditorPositionCellCfg *args)
 EMBED_INLINE void editor_cell_next(const EditorCtx *args)
 {
     EditorCellPosition *const position = args->position;
-    const CliViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = args->editor->frame;
     const int is_table = frame->table != 0u;
     if (is_table && (frame->table_quote != 0u) && (args->character == frame->table_quote))
     {
@@ -156,7 +156,7 @@ EMBED_INLINE void editor_cell_next(const EditorCtx *args)
     }
     else
     {
-        position->cell += EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = args->character);
+        position->cell += EMBED_CALL(plugins_font.width, PluginsFontCfg, .code = args->character);
     }
 }
 
@@ -176,7 +176,7 @@ EMBED_INLINE unsigned long long editor_text_cell_get(const EditorCtx *args)
     {
         unsigned long long consumed = 0ULL;
         const unsigned int character =
-            EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = args->line_line_pointer->length,
+            EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text, .size = args->line_line_pointer->length,
                        .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
         units += (character >= 0x10000u) ? 2ULL : 1ULL;
@@ -190,10 +190,10 @@ EMBED_INLINE unsigned long long editor_text_cell_get(const EditorCtx *args)
 // None where the hints are for another view
 EMBED_INLINE EditorHints editor_hints_on(const EditorCtx *args)
 {
-    const CliHintsShown *const shown = args->editor->hints;
+    const HintsShown *const shown = args->editor->hints;
     const EditorHints none = {NULL, 0u};
     if ((shown == NULL) || (shown->count == 0u) || (args->editor->frame == NULL) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = shown->key, .other = args->editor->frame->key, .cap = CLI_NAME_MAX_LEN}))
+        !cellul.eq(&(CatenaFinitaCfg){.src = shown->key, .other = args->editor->frame->key, .cap = NAME_MAX_LEN}))
     {
         return none;
     }
@@ -274,18 +274,18 @@ EMBED_INLINE unsigned long long editor_hint_column(const EditorCtx *args)
 EMBED_INLINE void editor_steps_laid(const EditorCtx *args)
 {
     FontLine *const steps = args->steps_out;
-    const CliViewFrame *const frame = args->editor->frame;
-    const CliViewFrameRow *const row = args->line_line_pointer;
+    const ViewFrame *const frame = args->editor->frame;
+    const ViewFrameRow *const row = args->line_line_pointer;
     const char *const text = frame->bytes + row->text;
     unsigned long long consumed = 0ULL;
     const unsigned int first =
-        (row->length != 0ULL) ? EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = row->length,
+        (row->length != 0ULL) ? EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text, .size = row->length,
                                            .at = 0ULL, .length = &consumed)
                               : 0u;
     const int stepped = (frame->table == 0u) && (row->length != 0ULL) &&
-                        EMBED_CALL(cli_plugins_font.west, CliPluginsFontCfg, .code = first);
+                        EMBED_CALL(plugins_font.west, PluginsFontCfg, .code = first);
     EMBED_CALL(font_line.begin, FontLineCfg, .line_out = steps,
-               .direction = stepped ? EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = first)
+               .direction = stepped ? EMBED_CALL(plugins_font.step, PluginsFontCfg, .code = first)
                                     : FONT_DIRECTION_E);
     if (!stepped)
     {
@@ -309,7 +309,7 @@ EMBED_INLINE void editor_steps_laid(const EditorCtx *args)
             shift += hints.hint[hint_at].cells;
             hint_at += 1u;
         }
-        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text,
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text,
                                                   .size = row->length, .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
         units += (character >= 0x10000u) ? 2ULL : 1ULL;
@@ -319,7 +319,7 @@ EMBED_INLINE void editor_steps_laid(const EditorCtx *args)
         // a span past the bound of runs goes the way of the line
         (void)EMBED_CALL(font_line.add, FontLineCfg, .line_out = steps, .cell = from + shift,
                          .cells = position.cell - from,
-                         .direction = EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = character));
+                         .direction = EMBED_CALL(plugins_font.step, PluginsFontCfg, .code = character));
     }
     for (; hint_at < hints.count; hint_at += 1u)
     {
@@ -332,25 +332,25 @@ EMBED_INLINE void editor_steps_laid(const EditorCtx *args)
 // a box drawn around `rect` on `raster`, its lines `thick` pixels wide inside the rect, in `color`, within `clip`
 EMBED_INLINE void editor_box_draw(const EditorCtx *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiRect rect = args->rect;
-    GuiColor color = args->color;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){rect.x, rect.y, rect.width, args->thick}, .other = args->clip),
+    Raster *raster = args->raster;
+    Rect rect = args->rect;
+    Color color = args->color;
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){rect.x, rect.y, rect.width, args->thick}, .other = args->clip),
                .color = color);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){rect.x, rect.y + rect.height - args->thick, rect.width, args->thick},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){rect.x, rect.y + rect.height - args->thick, rect.width, args->thick},
                                   .other = args->clip),
                .color = color);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){rect.x, rect.y, args->thick, rect.height}, .other = args->clip),
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){rect.x, rect.y, args->thick, rect.height}, .other = args->clip),
                .color = color);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){rect.x + rect.width - args->thick, rect.y, args->thick, rect.height},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){rect.x + rect.width - args->thick, rect.y, args->thick, rect.height},
                                   .other = args->clip),
                .color = color);
 }
@@ -388,7 +388,7 @@ EMBED_INLINE void editor_cells_drawn(const EditorCtx *args)
         const long long to_cell = (left_cell < right_cell) ? right_cell : left_cell;
         const int left = (int)arith_round_f32(args->text_x + ((float)from_cell * args->cell));
         const int right = (int)arith_round_f32(args->text_x + ((float)to_cell * args->cell));
-        const GuiRect span = {left, args->row_rect.y, right - left, args->row_rect.height};
+        const Rect span = {left, args->row_rect.y, right - left, args->row_rect.height};
         if (args->boxed)
         {
             EMBED_CALL(editor_box_draw, EditorCtx, .raster = args->raster, .rect = span, .thick = args->thick,
@@ -396,9 +396,9 @@ EMBED_INLINE void editor_cells_drawn(const EditorCtx *args)
         }
         else
         {
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                        .rect =
-                           EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = span, .other = args->clip),
+                           EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = span, .other = args->clip),
                        .color = args->color);
         }
     }
@@ -409,7 +409,7 @@ EMBED_INLINE void editor_cells_drawn(const EditorCtx *args)
 // cell left of the text's edge is out of view
 EMBED_INLINE float editor_text_x(const EditorCtx *args)
 {
-    const CliViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = args->editor->frame;
     const unsigned long long left = (frame != NULL) ? frame->left : 0ULL;
     return (float)args->x_i32 - ((float)left * args->cell) - args->editor->scroll_x;
 }
@@ -420,7 +420,7 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     unsigned long long *row = args->row;
     unsigned long long *column = args->column;
     const int line_height =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
     const int text_x = args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                                   .editor_read = args->editor_read, .cell = args->cell, .scale = scale);
     if ((line_height <= 0) || (args->cell <= 0.0f) || (args->y < args->place.y) ||
@@ -443,7 +443,7 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     *column = (unsigned long long)shown + (right ? 1ULL : 0ULL);
     // The row's line among the frame's rows from the view's top. Its steps give the cell of the text at the pixel. Its
     // hints' cells come out of the column, as the view counts the text's cells alone
-    const CliViewFrame *const frame = args->editor_read->frame;
+    const ViewFrame *const frame = args->editor_read->frame;
     if (frame == NULL)
     {
         return 1;
@@ -456,7 +456,7 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
     if (*row < (unsigned long long)(frame->count - start))
     {
         // a wrapped row's cells count from its line's start, past the cells of the rows before it
-        const CliViewFrameRow *const stored = &frame->row[start + *row];
+        const ViewFrameRow *const stored = &frame->row[start + *row];
         EMBED_CALL(editor_steps_laid, EditorCtx, .editor = args->editor_read, .line_line_pointer = stored,
                    .steps_out = &s_place_steps);
         // the cells before a row are far inside what a long long represents
@@ -471,7 +471,7 @@ int gui_editor_cell_at(const GuiEditorPositionCellScaleCfg *args)
 unsigned int gui_editor_column_edge(const GuiEditorPositionCellScaleCfg *args)
 {
     int scale = args->scale;
-    const CliViewFrame *const frame = args->editor_read->frame;
+    const ViewFrame *const frame = args->editor_read->frame;
     const int text_x = args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                                   .editor_read = args->editor_read, .cell = args->cell, .scale = scale);
     if ((frame == NULL) || (frame->table == 0u) || (args->cell <= 0.0f) || (args->y < args->place.y) ||
@@ -482,7 +482,7 @@ unsigned int gui_editor_column_edge(const GuiEditorPositionCellScaleCfg *args)
     }
     const float first_x =
         EMBED_CALL(editor_text_x, EditorCtx, .editor = args->editor_read, .x_i32 = text_x, .cell = args->cell);
-    const int grip = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_GRIP, .scale = scale);
+    const int grip = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EDITOR_GRIP, .scale = scale);
     for (unsigned int column = 1u; column <= frame->column_count; column += 1u)
     {
         // a line's pixel, rounded, is far inside what an int represents
@@ -500,7 +500,7 @@ int gui_editor_row_at(const GuiEditorPositionCellScaleCfg *args)
     int scale = args->scale;
     unsigned long long *row = args->row;
     const int line_height =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
     const int text_x = args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                                   .editor_read = args->editor_read, .cell = args->cell, .scale = scale);
     if ((line_height <= 0) || (args->y < args->place.y) || (args->y >= args->place.y + args->place.height) ||
@@ -514,27 +514,27 @@ int gui_editor_row_at(const GuiEditorPositionCellScaleCfg *args)
     return 1;
 }
 
-GuiRect gui_editor_caret_rect(const GuiEditorPositionCfg *args)
+Rect gui_editor_caret_rect(const GuiEditorPositionCfg *args)
 {
-    GuiGlyphs *glyphs = args->glyphs;
+    Glyphs *glyphs = args->glyphs;
     int scale = args->scale;
-    const GuiRect none = {0, 0, 0, 0};
+    const Rect none = {0, 0, 0, 0};
     if ((args->editor_read->frame == NULL) ||
         (args->editor_read->frame->find.open && args->editor_read->frame->find.focus) ||
-        EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->place))
+        EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->place))
     {
         return none;
     }
     const unsigned int size =
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = scale);
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = scale);
     const float cell =
-        EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = glyphs, .size = size);
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = glyphs, .size = size);
     const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                   .editor_read = args->editor_read, .cell = cell, .scale = scale);
-    const GuiRect text_clip = EMBED_CALL(
-        gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place,
-        .other = (GuiRect){args->place.x + gutter, args->place.y, args->place.width - gutter, args->place.height});
-    GuiRect at;
+    const Rect text_clip = EMBED_CALL(
+        raster_one.rect_intersect, RasterOneCfg, .one = args->place,
+        .other = (Rect){args->place.x + gutter, args->place.y, args->place.width - gutter, args->place.height});
+    Rect at;
     if (!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor_read,
                     .place = args->place, .cell = cell, .scale = scale, .line = args->editor_read->frame->cursor.line,
                     .col = args->editor_read->frame->cursor.col, .past = args->editor_read->frame->cursor_past,
@@ -543,24 +543,24 @@ GuiRect gui_editor_caret_rect(const GuiEditorPositionCfg *args)
         return none;
     }
     return EMBED_CALL(
-        gui_raster_one.rect_intersect, GuiRasterOneCfg,
-        .one = (GuiRect){at.x, at.y,
-                         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = scale), at.height},
+        raster_one.rect_intersect, RasterOneCfg,
+        .one = (Rect){at.x, at.y,
+                         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 2, .scale = scale), at.height},
         .other = text_clip);
 }
 
 // the caret's color at `text_color`'s share of its alpha: a byte's share of a byte, rounded, is a byte
-EMBED_INLINE GuiColor editor_caret_color(const EditorCtx *args)
+EMBED_INLINE Color editor_caret_color(const EditorCtx *args)
 {
-    return GUI_RGBA(GUI_RED_OF(args->palette->caret), GUI_GREEN_OF(args->palette->caret),
-                    GUI_BLUE_OF(args->palette->caret),
-                    ((GUI_ALPHA_OF(args->palette->caret) * args->text_color) + 127u) / 255u);
+    return RGBA(RED_OF(args->palette->caret), GREEN_OF(args->palette->caret),
+                    BLUE_OF(args->palette->caret),
+                    ((ALPHA_OF(args->palette->caret) * args->text_color) + 127u) / 255u);
 }
 
-GuiRect gui_editor_caret_draw(const GuiEditorRasterCfg *args)
+Rect gui_editor_caret_draw(const GuiEditorRasterCfg *args)
 {
     args->editor->caret_saved = 0;
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->caret))
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->caret))
     {
         return args->caret;
     }
@@ -575,24 +575,24 @@ GuiRect gui_editor_caret_draw(const GuiEditorRasterCfg *args)
                 &(MemoriaCfg){.dst = &args->editor->caret_under[row * pixel_width],
                               .src = &args->raster->pixels[(((unsigned int)args->caret.y + row) * args->raster->width) +
                                                            (unsigned int)args->caret.x],
-                              .bytes = pixel_width * sizeof(GuiColor)});
+                              .bytes = pixel_width * sizeof(Color)});
         }
         args->editor->caret_rect = args->caret;
         args->editor->caret_saved = 1;
     }
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = args->caret,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = args->caret,
                .color = EMBED_CALL(editor_caret_color, EditorCtx, .palette = args->palette,
                                    .text_color = args->editor->caret_color));
     return args->caret;
 }
 
-GuiRect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args)
+Rect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args)
 {
     if (!args->editor->caret_saved)
     {
-        return (GuiRect){0, 0, 0, 0};
+        return (Rect){0, 0, 0, 0};
     }
-    const GuiRect caret = args->editor->caret_rect;
+    const Rect caret = args->editor->caret_rect;
     // the rectangle's sides are not negative, and the code draws the rectangle that it saved
     const unsigned int pixel_width = (unsigned int)caret.width;
     const unsigned int pixel_height = (unsigned int)caret.height;
@@ -601,9 +601,9 @@ GuiRect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args)
         memor.cpy(&(MemoriaCfg){
             .dst = &args->raster->pixels[(((unsigned int)caret.y + row) * args->raster->width) + (unsigned int)caret.x],
             .src = &args->editor->caret_under[row * pixel_width],
-            .bytes = pixel_width * sizeof(GuiColor)});
+            .bytes = pixel_width * sizeof(Color)});
     }
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = caret,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = caret,
                .color = EMBED_CALL(editor_caret_color, EditorCtx, .palette = args->palette,
                                    .text_color = args->editor->caret_color));
     return caret;
@@ -612,14 +612,14 @@ GuiRect gui_editor_caret_redrawn(const GuiEditorRasterCfg *args)
 int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
 {
     int scale = args->scale;
-    GuiRect *rect = args->rect;
-    const CliViewFrame *const frame = args->editor_read->frame;
+    Rect *rect = args->rect;
+    const ViewFrame *const frame = args->editor_read->frame;
     if (frame == NULL)
     {
         return 0;
     }
     const int line_height =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
     const int text_left =
         args->place.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                    .editor_read = args->editor_read, .cell = args->cell, .scale = scale);
@@ -671,7 +671,7 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
             }
             const int below_right = (found >= right) ? right : found;
             const int x = (found < text_left) ? text_left : below_right;
-            *rect = (GuiRect){x, y, (int)(args->cell + 0.5f), line_height};
+            *rect = (Rect){x, y, (int)(args->cell + 0.5f), line_height};
             return 1;
         }
     }
@@ -679,9 +679,9 @@ int gui_editor_position_rect(const GuiEditorPositionCellCfg *args)
 }
 
 // the fold that opens on `line`, or NULL
-EMBED_INLINE const CliViewFrameFold *editor_fold_on(const EditorCtx *args)
+EMBED_INLINE const ViewFrameFold *editor_fold_on(const EditorCtx *args)
 {
-    const CliViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = args->editor->frame;
     for (unsigned int at = 0u; at < frame->folds; at += 1u)
     {
         if (frame->fold[at].first == args->line)
@@ -696,20 +696,20 @@ EMBED_INLINE const CliViewFrameFold *editor_fold_on(const EditorCtx *args)
 // at `x` and its middle is on `middle`
 EMBED_INLINE void editor_fold_mark(const EditorCtx *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiColor color = args->color;
+    Raster *raster = args->raster;
+    Color color = args->color;
     const int half = args->pixel_height / 2;
     for (int step = 0; step <= half; step += 1)
     {
         const int pixel_width = half - step + 1;
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                      .one = (GuiRect){args->x_i32, args->middle - step, pixel_width, 1},
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                      .one = (Rect){args->x_i32, args->middle - step, pixel_width, 1},
                                       .other = args->clip),
                    .color = color);
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                      .one = (GuiRect){args->x_i32, args->middle + step, pixel_width, 1},
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                      .one = (Rect){args->x_i32, args->middle + step, pixel_width, 1},
                                       .other = args->clip),
                    .color = color);
     }
@@ -719,40 +719,40 @@ EMBED_INLINE void editor_fold_mark(const EditorCtx *args)
 // dots on it, then the closer's text half a cell after it. Returns how far it reaches
 EMBED_INLINE float editor_folded_draw(const EditorCtx *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
     float x = args->x;
     unsigned int size = args->size;
     int scale = args->scale;
-    GuiRect clip = args->clip;
+    Rect clip = args->clip;
     const int pixel_width = (int)arith_round_f32(2.0f * args->cell);
-    const int inset = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 3, .scale = scale);
-    const GuiRect box = {(int)arith_round_f32(x), args->top + inset, pixel_width, args->line_height - (2 * inset)};
-    const GuiRect met = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = box, .other = clip);
-    if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = met))
+    const int inset = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 3, .scale = scale);
+    const Rect box = {(int)arith_round_f32(x), args->top + inset, pixel_width, args->line_height - (2 * inset)};
+    const Rect met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = box, .other = clip);
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = met))
     {
-        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster, .rect = met,
+        EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster, .rect = met,
                    .radius = (unsigned int)inset, .color = args->palette->same);
     }
-    const int dot = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = scale);
+    const int dot = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 2, .scale = scale);
     const int middle = args->top + (args->line_height / 2);
     for (int at = 0; at < 3; at += 1)
     {
         const int dot_x = box.x + ((pixel_width * (at + 1)) / 4) - (dot / 2);
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                      .one = (GuiRect){dot_x, middle - (dot / 2), dot, dot}, .other = clip),
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                      .one = (Rect){dot_x, middle - (dot / 2), dot, dot}, .other = clip),
                    .color = args->palette->text_2);
     }
     float reach = x + (float)pixel_width + (args->cell / 2.0f);
     if (args->fold->displayed && (args->fold->closer_length != 0ULL))
     {
         const char *const closer = args->editor->frame->bytes + args->editor->frame->closers + args->fold->closer;
-        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                   .face = GUI_FACE_CODE, .size = size, .x_f32 = reach, .y = args->baseline, .text = closer,
+        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                   .face = FACE_CODE, .size = size, .x_f32 = reach, .y = args->baseline, .text = closer,
                    .length = args->fold->closer_length, .color = args->palette->editor_text, .clip = clip);
-        reach += EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs,
-                            .face = GUI_FACE_CODE, .size = size, .text = closer, .length = args->fold->closer_length);
+        reach += EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
+                            .face = FACE_CODE, .size = size, .text = closer, .length = args->fold->closer_length);
     }
     return reach;
 }
@@ -782,15 +782,15 @@ EMBED_INLINE unsigned int editor_plugin_first(const EditorCtx *args)
 // numbers. Each mark's text goes from `x` in the color of the line numbers, with two cells between texts
 EMBED_INLINE void editor_plugin_marks_draw(const EditorCtx *args)
 {
-    GuiRaster *raster = args->raster;
+    Raster *raster = args->raster;
     const int side =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_PLUGIN_MARK, .scale = args->scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EDITOR_PLUGIN_MARK, .scale = args->scale);
     const int before =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_GUTTER_BEFORE, .scale = args->scale);
-    const GuiRect dot = {args->place.x + ((before - side) / 2), args->row_rect.y + ((args->line_height - side) / 2),
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_GUTTER_BEFORE, .scale = args->scale);
+    const Rect dot = {args->place.x + ((before - side) / 2), args->row_rect.y + ((args->line_height - side) / 2),
                          side, side};
-    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = dot, .other = args->place),
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = dot, .other = args->place),
                .radius = (unsigned int)(side / 2), .color = args->palette->note);
     float x = args->x;
     for (unsigned int mark = args->at; (mark < args->plugin_marked) && (args->plugin_marks[mark].line == args->line);
@@ -798,18 +798,18 @@ EMBED_INLINE void editor_plugin_marks_draw(const EditorCtx *args)
     {
         const char *const text = args->plugin_marks[mark].text;
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_SCRIPTS_MARK_TEXT});
-        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
-                   .face = GUI_FACE_CODE, .size = args->size, .x_f32 = x, .y = args->baseline, .text = text,
+        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
+                   .face = FACE_CODE, .size = args->size, .x_f32 = x, .y = args->baseline, .text = text,
                    .length = length, .color = args->palette->number, .clip = args->clip);
-        x += EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                        .face = GUI_FACE_CODE, .size = args->size, .text = text, .length = length) +
+        x += EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                        .face = FACE_CODE, .size = args->size, .text = text, .length = length) +
              (2.0f * args->cell);
     }
 }
 
-GuiColor gui_editor_color(const GuiEditorPaletteCfg *args)
+Color gui_editor_color(const GuiEditorPaletteCfg *args)
 {
-    const GuiPalette *palette = args->palette;
+    const Palette *palette = args->palette;
     const GuiEditor *const editor = args->editor_read;
     if (args->name >= editor->names_count)
     {
@@ -822,9 +822,9 @@ GuiColor gui_editor_color(const GuiEditorPaletteCfg *args)
         return editor->name_color[args->name];
     }
     // the name read from the grammar store into this call's own bytes
-    char text[CLI_NAME_MAX_LEN];
+    char text[NAME_MAX_LEN];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    (void)EMBED_CALL(cli_document_names.read, CliDocumentNamesCfg, .key = editor->names_key, .name = args->name,
+    (void)EMBED_CALL(document_names.read, DocumentNamesCfg, .key = editor->names_key, .name = args->name,
                      .out = &line);
     const unsigned long long length = mmgr_line_finish(&line);
     // A name of a pair's depth is the name of the pair, a dot and the depth. With the pairs on, its bracket takes the
@@ -836,7 +836,7 @@ GuiColor gui_editor_color(const GuiEditorPaletteCfg *args)
         (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text + head, .cap = digits, .other = "0123456789") == digits))
     {
         text[head - 1ULL] = '\0';
-        if ((EMBED_CALL(cli_symbols_query.name_roles, CliSymbolsQueryCfg, .name = text) & CLI_ROLE_PAIR) != 0u)
+        if ((EMBED_CALL(symbols_query.name_roles, SymbolsQueryCfg, .name = text) & ROLE_PAIR) != 0u)
         {
             static const unsigned int s_pair_colors[] = {11u, 13u, 14u};
             unsigned int depth = 0u;
@@ -849,7 +849,7 @@ GuiColor gui_editor_color(const GuiEditorPaletteCfg *args)
         }
         text[head - 1ULL] = '.';
     }
-    return EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = palette, .name_read = text,
+    return EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = palette, .name_read = text,
                       .length = length);
 }
 
@@ -880,19 +880,19 @@ void gui_editor_colors_retain(const GuiEditorPaletteCfg *args)
 // clear. Its text goes over it in a quiet text color, a cell for each unit
 EMBED_INLINE void editor_hint_draw(const EditorCtx *args)
 {
-    const CliHint *const hint = args->hint;
+    const Hint *const hint = args->hint;
     const float cell = args->cell;
     const float left = args->x + (hint->before ? cell : 0.0f);
-    const unsigned int units = (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg,
+    const unsigned int units = (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg,
                                                         .text = hint->text, .size = hint->length);
-    const int inset = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = args->scale);
+    const int inset = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 2, .scale = args->scale);
     // a pixel's position, rounded, is far inside what an int represents
-    const GuiRect ground = {(int)arith_round_f32(left), args->row_rect.y + inset,
+    const Rect ground = {(int)arith_round_f32(left), args->row_rect.y + inset,
                             (int)arith_round_f32((float)units * cell), args->row_rect.height - (2 * inset)};
-    const GuiRect met = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = ground, .other = args->clip);
-    if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = met))
+    const Rect met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = ground, .other = args->clip);
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = met))
     {
-        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = args->raster, .rect = met,
+        EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = args->raster, .rect = met,
                    .radius = (unsigned int)inset, .color = args->palette->same);
     }
     unsigned long long at = 0ULL;
@@ -900,16 +900,16 @@ EMBED_INLINE void editor_hint_draw(const EditorCtx *args)
     while (at < hint->length)
     {
         unsigned long long consumed = 0ULL;
-        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = hint->text,
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = hint->text,
                                                   .size = hint->length, .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
         float advance = 0.0f;
-        const GuiGlyphCell *const glyph = EMBED_CALL(
-            gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = args->glyphs, .face = GUI_FACE_CODE,
+        const GlyphCell *const glyph = EMBED_CALL(
+            glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg, .glyphs = args->glyphs, .face = FACE_CODE,
             .character = character, .size = args->size, .color = args->palette->text_2, .advance = &advance);
         if (glyph != NULL)
         {
-            EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = args->raster, .cell = glyph,
+            EMBED_CALL(glyphs_raster.glyph_cell_layout, GlyphsRasterCfg, .raster = args->raster, .cell = glyph,
                        .x = (int)arith_round_f32(x), .y = args->y, .clip = args->clip);
         }
         x += ((character >= 0x10000u) ? 2.0f : 1.0f) * cell;
@@ -922,39 +922,39 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
 {
     const FontLine *const steps = args->steps;
     const GuiEditor *editor = args->editor;
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
-    const GuiPalette *palette = args->palette;
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
+    const Palette *palette = args->palette;
     float x = args->x;
     int y = args->y;
     float cell = args->cell;
     unsigned int size = args->size;
-    GuiRect clip = args->clip;
-    const CliViewFrame *const frame = editor->frame;
+    Rect clip = args->clip;
+    const ViewFrame *const frame = editor->frame;
     const char *const text = frame->bytes + args->line_line_pointer->text;
     // a tab stops at the columns the view's indentation sets, as the CLI positions them
     const unsigned long long tab = (frame->indent_size != 0u) ? frame->indent_size : GUI_TAB_COLUMNS;
     // A line's runs are the document's. The draw reads their count once, and each run's column and name as it gets to
     // it
     const unsigned long long line_number = args->line_line_pointer->number;
-    const unsigned int runs = EMBED_CALL(cli_document_line_run_table.count, CliDocumentLineRunCfg, .key = frame->key,
+    const unsigned int runs = EMBED_CALL(document_line_run_table.count, DocumentLineRunCfg, .key = frame->key,
                                          .line = line_number, .mirrored = 1);
     unsigned int next_column = 0u;
     if (runs != 0u)
     {
-        (void)EMBED_CALL(cli_document_line_run_table.read, CliDocumentLineRunCfg, .key = frame->key,
+        (void)EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = frame->key,
                          .line = line_number, .mirrored = 1, .run = 0u, .column = &next_column);
     }
     unsigned long long at = 0ULL;
     unsigned long long units = 0ULL;
     EditorCellPosition position = {0ULL, 0u, 0};
     unsigned int next = 0u;
-    GuiColor color = palette->editor_text;
+    Color color = palette->editor_text;
     // Hide Comments draws no character of a comment, but on the cursor's line. A grammar with no comment name gives
     // the count of its names, which no run has
-    const int hiding = cli_view_comments_hidden() && (line_number != frame->cursor.line);
+    const int hiding = view_comments_hidden() && (line_number != frame->cursor.line);
     const unsigned int comment =
-        hiding ? EMBED_CALL(cli_document_names.place, CliDocumentNamesCfg, .key = frame->key, .text = "comment") : 0u;
+        hiding ? EMBED_CALL(document_names.place, DocumentNamesCfg, .key = frame->key, .text = "comment") : 0u;
     int unseen = 0;
     const float start = x;
     // The line's hints, each drawn before the unit at its column. `shift` is the cells of the hints drawn, which move
@@ -966,7 +966,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
     // the header row on its own ground. A line one scaled pixel wide goes down the left of each column after the first.
     // One more goes past the last, each over the row's height, and one goes along the row's foot. All are in the table
     // line color
-    const int line_width = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = args->scale);
+    const int line_width = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = args->scale);
     if ((frame->table != 0u) && (frame->column_count != 0u))
     {
         // the grid's pixels, rounded, are far inside what an int represents
@@ -974,25 +974,25 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
         const int grid_right = (int)arith_round_f32(start + ((float)frame->column_offset[frame->column_count] * cell));
         if (args->line_line_pointer->number == 0ULL)
         {
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
                        .rect = EMBED_CALL(
-                           gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                           .one = (GuiRect){grid_left, args->row_rect.y, grid_right - grid_left, args->row_rect.height},
+                           raster_one.rect_intersect, RasterOneCfg,
+                           .one = (Rect){grid_left, args->row_rect.y, grid_right - grid_left, args->row_rect.height},
                            .other = clip),
                        .color = palette->table_head);
         }
         for (unsigned int column = 1u; column <= frame->column_count; column += 1u)
         {
             const int edge = (int)arith_round_f32(start + ((float)frame->column_offset[column] * cell)) - line_width;
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-                       .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                          .one = (GuiRect){edge, args->row_rect.y, line_width, args->row_rect.height},
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                          .one = (Rect){edge, args->row_rect.y, line_width, args->row_rect.height},
                                           .other = clip),
                        .color = palette->table_line);
         }
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                      .one = (GuiRect){grid_left, args->row_rect.y + args->row_rect.height - line_width,
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                      .one = (Rect){grid_left, args->row_rect.y + args->row_rect.height - line_width,
                                                        grid_right - grid_left, line_width},
                                       .other = clip),
                    .color = palette->table_line);
@@ -1004,7 +1004,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
         while ((next < runs) && (units >= next_column))
         {
             unsigned int name = 0u;
-            (void)EMBED_CALL(cli_document_line_run_table.read, CliDocumentLineRunCfg, .key = frame->key,
+            (void)EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = frame->key,
                              .line = line_number, .mirrored = 1, .run = next, .name = &name);
             color = EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .editor_read = editor, .palette = palette,
                                .name = name);
@@ -1012,7 +1012,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
             next += 1u;
             if (next < runs)
             {
-                (void)EMBED_CALL(cli_document_line_run_table.read, CliDocumentLineRunCfg, .key = frame->key,
+                (void)EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = frame->key,
                                  .line = line_number, .mirrored = 1, .run = next, .column = &next_column);
             }
         }
@@ -1028,7 +1028,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
         }
         unsigned long long consumed = 0ULL;
         const unsigned int character =
-            EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = args->line_line_pointer->length,
+            EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text, .size = args->line_line_pointer->length,
                        .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
         units += (character >= 0x10000u) ? 2ULL : 1ULL;
@@ -1046,32 +1046,32 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
         if ((character == '\t') && marked && !unseen)
         {
             float advance = 0.0f;
-            const GuiGlyphCell *const arrow = EMBED_CALL(
-                gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = glyphs, .face = GUI_FACE_CODE,
+            const GlyphCell *const arrow = EMBED_CALL(
+                glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg, .glyphs = glyphs, .face = FACE_CODE,
                 .character = GUI_EDITOR_TAB_MARK, .size = size, .color = palette->text_3, .advance = &advance);
             if (arrow != NULL)
             {
-                EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = raster, .cell = arrow,
+                EMBED_CALL(glyphs_raster.glyph_cell_layout, GlyphsRasterCfg, .raster = raster, .cell = arrow,
                            .x = (int)arith_round_f32(here), .y = y, .clip = clip);
             }
         }
         else if ((character != '\t') && !unseen)
         {
             float advance = 0.0f;
-            const GuiGlyphCell *const glyph =
-                EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg, .glyphs = glyphs,
-                           .face = GUI_FACE_CODE, .character = marked ? GUI_EDITOR_SPACE_MARK : character, .size = size,
+            const GlyphCell *const glyph =
+                EMBED_CALL(glyphs_face_character.glyph_cell, GlyphsFaceLetterCfg, .glyphs = glyphs,
+                           .face = FACE_CODE, .character = marked ? GUI_EDITOR_SPACE_MARK : character, .size = size,
                            .color = marked ? palette->text_3 : color, .advance = &advance);
             // The kern moves the glyph toward the one before it, and the cells of the grid stay where they are. The one
             // before it is right of it where the character goes west on the screen
             const int kern = (previous != 0u) && !marked
-                                 ? EMBED_CALL(gui_glyphs_pen.kern, GuiGlyphsPenCfg, .glyphs = glyphs,
-                                              .face = GUI_FACE_CODE, .size = size, .left = previous, .right = character)
+                                 ? EMBED_CALL(glyphs_pen.kern, GlyphsPenCfg, .glyphs = glyphs,
+                                              .face = FACE_CODE, .size = size, .left = previous, .right = character)
                                  : 0;
             if (glyph != NULL)
             {
                 // a pixel's position, rounded, is far inside what an int represents
-                EMBED_CALL(gui_glyphs_raster.glyph_cell_layout, GuiGlyphsRasterCfg, .raster = raster, .cell = glyph,
+                EMBED_CALL(glyphs_raster.glyph_cell_layout, GlyphsRasterCfg, .raster = raster, .cell = glyph,
                            .x = (int)arith_round_f32(here) + (west ? kern : -kern), .y = y, .clip = clip);
             }
         }
@@ -1099,7 +1099,7 @@ EMBED_INLINE void editor_line_draw(const EditorCtx *args)
 // match is in the stronger ground, and it has a box where `boxed` is 1
 EMBED_INLINE void editor_matches_draw(const EditorCtx *args)
 {
-    GuiRaster *raster = args->raster;
+    Raster *raster = args->raster;
     int scale = args->scale;
     for (unsigned long long at = 0ULL; at < args->editor->frame->matches; at += 1ULL)
     {
@@ -1113,10 +1113,10 @@ EMBED_INLINE void editor_matches_draw(const EditorCtx *args)
         {
             continue;
         }
-        const GuiColor ground = current ? args->palette->match_on : args->palette->match;
+        const Color ground = current ? args->palette->match_on : args->palette->match;
         EMBED_CALL(editor_cells_drawn, EditorCtx, .steps = args->steps, .raster = raster, .row_rect = args->row_rect,
                    .text_x = args->text_x, .cell = args->cell, .clip = args->clip, .boxed = args->boxed,
-                   .thick = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
+                   .thick = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
                    .color = args->boxed ? args->palette->signal : ground,
                    .from = EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
                                       .line_line_pointer = args->stored_line, .col = args->editor->frame->match[at][1]),
@@ -1130,25 +1130,25 @@ EMBED_INLINE void editor_matches_draw(const EditorCtx *args)
 // `focused`. A character past the basic plane counts two units
 EMBED_INLINE void editor_find_field_draw(const EditorCtx *args)
 {
-    GuiRaster *const raster = args->raster;
-    const GuiRect field = args->rect;
+    Raster *const raster = args->raster;
+    const Rect field = args->rect;
     const int scale = args->scale;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = field, .other = args->place),
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = field, .other = args->place),
                .color = args->palette->editor_background);
     EMBED_CALL(editor_box_draw, EditorCtx, .raster = raster, .rect = field,
-               .thick = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
+               .thick = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
                .color = args->focused ? args->palette->hover : args->palette->line, .clip = args->place);
     const float text_x =
-        (float)(field.x + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 7, .scale = scale));
-    const GuiRect field_clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = field, .other = args->place);
-    const char *const label = cli_message(args->label);
+        (float)(field.x + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 7, .scale = scale));
+    const Rect field_clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = field, .other = args->place);
+    const char *const label = command_line_message(args->label);
     const int empty = args->length == 0ULL;
-    EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
-               .face = GUI_FACE_HEAD, .size = args->size, .x_f32 = text_x, .y = args->baseline,
+    EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
+               .face = FACE_HEAD, .size = args->size, .x_f32 = text_x, .y = args->baseline,
                .text = empty ? label : args->text,
-               .length = empty ? cellul.len(&(CatenaFinitaCfg){.src = label, .cap = CLI_LABEL_MAX_LEN}) : args->length,
+               .length = empty ? cellul.len(&(CatenaFinitaCfg){.src = label, .cap = LABEL_MAX_LEN}) : args->length,
                .color = empty ? args->palette->text_3 : args->palette->editor_text, .clip = field_clip);
     if (!args->focused)
     {
@@ -1160,23 +1160,23 @@ EMBED_INLINE void editor_find_field_draw(const EditorCtx *args)
     while ((bytes < args->length) && (units < args->col))
     {
         unsigned long long consumed = 0ULL;
-        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->text,
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->text,
                                                   .size = args->length, .at = bytes, .length = &consumed);
         bytes += (consumed != 0ULL) ? consumed : 1ULL;
         units += (character >= 0x10000u) ? 2ULL : 1ULL;
     }
     const float before =
-        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                   .face = GUI_FACE_HEAD, .size = args->size, .text = args->text, .length = bytes);
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                   .face = FACE_HEAD, .size = args->size, .text = args->text, .length = bytes);
     EMBED_CALL(
-        gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+        raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
         .rect = EMBED_CALL(
-            gui_raster_one.rect_intersect, GuiRasterOneCfg,
-            .one = (GuiRect){(int)arith_round_f32(text_x + before),
-                             field.y + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 3, .scale = scale),
-                             EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
-                             field.height -
-                                 EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 6, .scale = scale)},
+            raster_one.rect_intersect, RasterOneCfg,
+            .one = (Rect){(int)arith_round_f32(text_x + before),
+                          field.y + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 3, .scale = scale),
+                          EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
+                          field.height -
+                              EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 6, .scale = scale)},
             .other = args->place),
         .color = args->palette->caret);
 }
@@ -1187,56 +1187,56 @@ EMBED_INLINE void editor_find_field_draw(const EditorCtx *args)
 // count, or "No results" where there is none
 EMBED_INLINE void editor_find_draw(const EditorCtx *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
     int scale = args->scale;
     unsigned int size = args->size;
-    const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_FIND_PAD, .scale = scale);
-    const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4, .scale = scale);
+    const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_FIND_PAD, .scale = scale);
+    const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale);
     const int field_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_FIND_FIELD, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_FIND_FIELD, .scale = scale);
     const int toggle_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_FIND_TOGGLE, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_FIND_TOGGLE, .scale = scale);
     const int count_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_FIND_COUNT, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_FIND_COUNT, .scale = scale);
     const int field_height =
-        args->line_height + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4, .scale = scale);
+        args->line_height + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale);
     const int pixel_width = pad + field_width + gap + (3 * (toggle_width + gap)) + count_width + pad;
     // the replace field goes under the query's where it shows
     const int fields_height =
         args->editor->frame->find.replace_open ? ((2 * field_height) + gap) : field_height;
-    const GuiRect bar = {
+    const Rect bar = {
         args->place.x + args->place.width -
-            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_FIND_RIGHT, .scale = scale) -
+            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_FIND_RIGHT, .scale = scale) -
             pixel_width,
         args->place.y, pixel_width, fields_height + (2 * pad)};
-    const GuiRect met = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = bar, .other = args->place);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = met))
+    const Rect met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = bar, .other = args->place);
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = met))
     {
         return;
     }
-    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster, .rect = met,
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster, .rect = met,
                .radius =
-                   (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4, .scale = scale),
+                   (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale),
                .color = args->palette->surface);
     EMBED_CALL(editor_box_draw, EditorCtx, .raster = raster, .rect = bar,
-               .thick = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
+               .thick = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
                .color = args->palette->widget_line, .clip = args->place);
-    const GuiRect field = {bar.x + pad, bar.y + pad, field_width, field_height};
-    const int baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                    .face = GUI_FACE_HEAD, .size = size, .top = field.y, .pixel_height = field_height);
-    const CliViewFind *const find = &args->editor->frame->find;
+    const Rect field = {bar.x + pad, bar.y + pad, field_width, field_height};
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
+                                    .face = FACE_HEAD, .size = size, .top = field.y, .pixel_height = field_height);
+    const ViewFind *const find = &args->editor->frame->find;
     EMBED_CALL(editor_find_field_draw, EditorCtx, .raster = raster, .glyphs = glyphs, .palette = args->palette,
                .size = size, .scale = scale, .place = args->place, .rect = field, .baseline = baseline,
                .text = find->query, .length = find->query_length, .col = find->at,
-               .focused = find->focus == CLI_VIEW_FIND_QUERY, .label = "menu.edit.find");
+               .focused = find->focus == VIEW_FIND_QUERY, .label = "menu.edit.find");
     if (find->replace_open)
     {
-        const GuiRect replace_field = {field.x, field.y + field_height + gap, field_width, field_height};
+        const Rect replace_field = {field.x, field.y + field_height + gap, field_width, field_height};
         EMBED_CALL(editor_find_field_draw, EditorCtx, .raster = raster, .glyphs = glyphs, .palette = args->palette,
                    .size = size, .scale = scale, .place = args->place, .rect = replace_field,
                    .baseline = baseline + field_height + gap, .text = find->replace, .length = find->replace_length,
-                   .col = find->replace_at, .focused = find->focus == CLI_VIEW_FIND_REPLACE,
+                   .col = find->replace_at, .focused = find->focus == VIEW_FIND_REPLACE,
                    .label = "menu.edit.replace");
     }
     static const char *const s_toggle[3] = {"Aa", "ab", ".*"};
@@ -1245,23 +1245,23 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
     int x = field.x + field_width + gap;
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        const GuiRect toggle = {x, field.y, toggle_width, field_height};
+        const Rect toggle = {x, field.y, toggle_width, field_height};
         if (on[at])
         {
             EMBED_CALL(
-                gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster,
-                .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = toggle, .other = args->place),
+                raster_rect_color.round, RasterRectColorCfg, .raster = raster,
+                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = toggle, .other = args->place),
                 .radius =
-                    (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4, .scale = scale),
+                    (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale),
                 .color = args->palette->selection);
             EMBED_CALL(editor_box_draw, EditorCtx, .raster = raster, .rect = toggle,
-                       .thick = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
+                       .thick = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
                        .color = args->palette->hover, .clip = args->place);
         }
-        const float label_width = EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs,
-                                             .face = GUI_FACE_HEAD, .size = size, .text = s_toggle[at], .length = 2ULL);
-        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                   .face = GUI_FACE_HEAD, .size = size,
+        const float label_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
+                                             .face = FACE_HEAD, .size = size, .text = s_toggle[at], .length = 2ULL);
+        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                   .face = FACE_HEAD, .size = size,
                    .x_f32 = (float)toggle.x + (((float)toggle_width - label_width) / 2.0f), .y = baseline,
                    .text = s_toggle[at], .length = 2ULL,
                    .color = on[at] ? args->palette->editor_text : args->palette->text_2, .clip = args->place);
@@ -1271,7 +1271,7 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
     VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
     if (args->editor->frame->find.count == 0ULL)
     {
-        mmgr_line_put(&count, cli_message("editor.no-results"));
+        mmgr_line_put(&count, command_line_message("editor.no-results"));
     }
     else
     {
@@ -1284,9 +1284,9 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
         mmgr_line_put(&count, " of ");
         mmgr_line_decimal(&count, args->editor->frame->find.count, 1u);
     }
-    EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-               .face = GUI_FACE_HEAD, .size = size,
-               .x_f32 = (float)(x + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4, .scale = scale)),
+    EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+               .face = FACE_HEAD, .size = size,
+               .x_f32 = (float)(x + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale)),
                .y = baseline, .text = count_text, .length = count.at, .color = args->palette->text_2,
                .clip = args->place);
 }
@@ -1299,8 +1299,8 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
     const unsigned long long line = args->line;
     if ((line == args->editor->frame->cursor.line) && !args->selected)
     {
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->row_rect,
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->row_rect,
                                       .other = args->place),
                    .color = args->palette->current);
     }
@@ -1310,7 +1310,7 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
     }
     // A block in Column Selection Mode: on each line the span between the anchor's and the cursor's units. A block of
     // no width shows as a caret's bar on each of its lines
-    const CliViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = args->editor->frame;
     if (args->editor->column && (frame->anchor.line != frame->cursor.line))
     {
         const unsigned long long low = (frame->anchor.col < frame->cursor.col) ? frame->anchor.col : frame->cursor.col;
@@ -1329,10 +1329,10 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
         // the cells of a row in view are far inside what a float represents
         const long long edge = EMBED_CALL(font_line.edge, FontLineCfg, .line = args->steps, .cell = low_cell);
         const int bar_left = (int)arith_round_f32(args->text_x + ((float)edge * args->cell));
-        const int bar = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = args->scale);
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                      .one = (GuiRect){bar_left, args->row_rect.y, bar, args->line_height},
+        const int bar = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 2, .scale = args->scale);
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                      .one = (Rect){bar_left, args->row_rect.y, bar, args->line_height},
                                       .other = args->clip),
                    .color = args->palette->caret);
         return;
@@ -1359,15 +1359,15 @@ EMBED_INLINE void editor_selection_draw(const EditorCtx *args)
 // `cell` wide, inside `clip`
 EMBED_INLINE void editor_others_draw(const EditorCtx *args)
 {
-    const CliViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = args->editor->frame;
     const unsigned long long line = args->line;
     for (unsigned int each = 0u; each < frame->others; each += 1u)
     {
-        const CliViewFrameCursor *const one = &frame->other[each];
+        const ViewFrameCursor *const one = &frame->other[each];
         const int anchored = (one->anchor.line < one->cursor.line) ||
                              ((one->anchor.line == one->cursor.line) && (one->anchor.col < one->cursor.col));
-        const CliPosition from = anchored ? one->anchor : one->cursor;
-        const CliPosition to = anchored ? one->cursor : one->anchor;
+        const Position from = anchored ? one->anchor : one->cursor;
+        const Position to = anchored ? one->cursor : one->anchor;
         if (((from.line == to.line) && (from.col == to.col)) || (line < from.line) || (line > to.line))
         {
             continue;
@@ -1404,7 +1404,7 @@ EMBED_INLINE void editor_pair_draw(const EditorCtx *args)
         EMBED_CALL(editor_cells_drawn, EditorCtx, .steps = args->steps, .raster = args->raster,
                    .row_rect = args->row_rect, .text_x = args->text_x, .cell = args->cell, .clip = args->clip,
                    .boxed = 1,
-                   .thick = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = args->scale),
+                   .thick = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = args->scale),
                    .color = args->palette->caret, .from = pair_cell, .to = pair_cell + 1ULL);
     }
 }
@@ -1423,16 +1423,16 @@ EMBED_INLINE void editor_history_draw(const EditorCtx *args)
     const CliLineCommit *const commit = &history->commit[(unsigned int)history->line[args->line]];
     const char *const author =
         EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &history->text, .at = commit->author);
-    CliCivil civil = {1970u, 1u, 1u, 0u, 0u};
-    EMBED_CALL(cli_clock_civil, CliClockCivilCtx, .seconds = commit->when, .civil_out = &civil);
+    Civil civil = {1970u, 1u, 1u, 0u, 0u};
+    EMBED_CALL(clock_civil, ClockCivilCtx, .seconds = commit->when, .civil_out = &civil);
     char said[GUI_EDITOR_HISTORY_AUTHOR + 16u];
     VerbaLinea line = {said, sizeof(said), 0ULL};
     // the author's name ends where a second name in brackets starts after it
     const char *const bracket =
-        cellul.find(&(CatenaFinitaCfg){.src = author, .cap = CLI_POOL_BYTES, .other = " (", .other_cap = 3ULL});
+        cellul.find(&(CatenaFinitaCfg){.src = author, .cap = POOL_BYTES, .other = " (", .other_cap = 3ULL});
     const unsigned long long length = (bracket != NULL)
                                           ? (unsigned long long)(bracket - author)
-                                          : cellul.len(&(CatenaFinitaCfg){.src = author, .cap = CLI_POOL_BYTES});
+                                          : cellul.len(&(CatenaFinitaCfg){.src = author, .cap = POOL_BYTES});
     mmgr_line_put_n(&line, author, (length < GUI_EDITOR_HISTORY_AUTHOR) ? length : GUI_EDITOR_HISTORY_AUTHOR);
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal(&line, civil.year, 4u);
@@ -1440,13 +1440,13 @@ EMBED_INLINE void editor_history_draw(const EditorCtx *args)
     mmgr_line_decimal(&line, civil.month, 2u);
     mmgr_line_ch(&line, '-');
     mmgr_line_decimal(&line, civil.day, 2u);
-    const int left = args->place.x + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_GUTTER_BEFORE,
+    const int left = args->place.x + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_GUTTER_BEFORE,
                                                 .scale = args->scale);
     const float width = (float)GUI_EDITOR_HISTORY_CELLS * args->cell;
-    const GuiRect clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place,
-                                    .other = (GuiRect){left, args->place.y, (int)width, args->place.height});
-    (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                     .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = args->size, .x_f32 = (float)left,
+    const Rect clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->place,
+                                    .other = (Rect){left, args->place.y, (int)width, args->place.height});
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                     .glyphs = args->glyphs, .face = FACE_CODE, .size = args->size, .x_f32 = (float)left,
                      .y = args->y, .text = said, .length = mmgr_line_ok(&line) ? line.at : 0ULL,
                      .color = args->palette->text_3, .clip = clip);
 }
@@ -1457,11 +1457,11 @@ EMBED_INLINE void editor_history_draw(const EditorCtx *args)
 // after it, the bracket pair's boxes and the matches boxed over it
 EMBED_INLINE void editor_row_draw(const EditorCtx *args)
 {
-    GuiRaster *const raster = args->raster;
+    Raster *const raster = args->raster;
     const unsigned long long line = args->line;
-    const CliViewFrameRow *const stored_line = args->stored_line;
+    const ViewFrameRow *const stored_line = args->stored_line;
     const int find_open = args->editor->frame->find.open;
-    const CliViewFrameFold *const fold = EMBED_CALL(editor_fold_on, EditorCtx, .editor = args->editor, .line = line);
+    const ViewFrameFold *const fold = EMBED_CALL(editor_fold_on, EditorCtx, .editor = args->editor, .line = line);
     const int folded = (fold != NULL) && fold->closed;
     EMBED_CALL(editor_steps_laid, EditorCtx, .editor = args->editor, .line_line_pointer = stored_line,
                .steps_out = &s_row_steps);
@@ -1491,10 +1491,10 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     VerbaLinea number = {digits, sizeof(digits), 0ULL};
     mmgr_line_decimal(&number, line + 1ULL, 1u);
     const float number_width =
-        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = GUI_FACE_CODE,
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_CODE,
                    .size = args->size, .text = digits, .length = number.at);
-    EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
-               .face = GUI_FACE_CODE, .size = args->size, .x_f32 = (float)args->numbers_right - number_width,
+    EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
+               .face = FACE_CODE, .size = args->size, .x_f32 = (float)args->numbers_right - number_width,
                .y = args->y, .text = digits, .length = first ? number.at : 0ULL, .color = args->palette->number,
                .clip = args->place);
     if (first)
@@ -1507,14 +1507,14 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     if (first && (args->editor->path != NULL) &&
         EMBED_CALL(cli_breakpoints.has, CliBreakpointsCfg, .path = args->editor->path, .line = (unsigned int)line))
     {
-        const int side = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT,
+        const int side = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT,
                                     .scale = args->scale);
-        const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT_GAP,
+        const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT_GAP,
                                    .scale = args->scale);
-        const GuiRect dot = {args->numbers_right - (int)(number_width + 0.5f) - gap - side,
+        const Rect dot = {args->numbers_right - (int)(number_width + 0.5f) - gap - side,
                              args->row_rect.y + ((args->line_height - side) / 2), side, side};
-        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = dot, .other = args->place),
+        EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = dot, .other = args->place),
                    .radius = (unsigned int)(side / 2), .color = args->palette->error);
     }
     // A bookmark's ribbon in the gutter's space before the numbers, in the signal's color. It takes the middle half of
@@ -1523,13 +1523,13 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
         EMBED_CALL(cli_bookmarks.has, CliBookmarksCfg, .path = args->editor->path, .line = (unsigned int)line))
     {
         const int before =
-            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_GUTTER_BEFORE, .scale = args->scale);
+            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_GUTTER_BEFORE, .scale = args->scale);
         const int width = (before / 2 > 1) ? (before / 2) : 1;
         const int height = args->line_height - (args->line_height / 4);
-        const GuiRect ribbon = {args->place.x + ((before - width) / 2),
+        const Rect ribbon = {args->place.x + ((before - width) / 2),
                                 args->row_rect.y + ((args->line_height - height) / 2), width, height};
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = ribbon,
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = ribbon,
                                       .other = args->place),
                    .color = args->palette->signal);
     }
@@ -1537,10 +1537,10 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     {
         EMBED_CALL(editor_fold_mark, EditorCtx, .raster = raster,
                    .x_i32 = args->numbers_right +
-                            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4, .scale = args->scale),
+                            EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = args->scale),
                    .middle = args->row_rect.y + (args->line_height / 2),
                    .pixel_height =
-                       EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 7, .scale = args->scale),
+                       EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 7, .scale = args->scale),
                    .color = args->palette->number, .clip = args->place);
     }
     // The text's left is a whole pixel, the gutter's width rounded. The row's mark is the mark that the frame read for
@@ -1602,10 +1602,10 @@ EMBED_INLINE unsigned long long editor_text_cells(const EditorCtx *args)
     while (at < args->length)
     {
         unsigned long long consumed = 0ULL;
-        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->text,
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->text,
                                                   .size = args->length, .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
-        cells += EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = character);
+        cells += EMBED_CALL(plugins_font.width, PluginsFontCfg, .code = character);
     }
     return cells;
 }
@@ -1617,43 +1617,43 @@ EMBED_INLINE unsigned long long editor_text_cells(const EditorCtx *args)
 EMBED_INLINE void editor_entry_draw(const EditorCtx *args)
 {
     const CliEntry *const entry = cli_entry_state();
-    const CliViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = args->editor->frame;
     if ((entry->length == 0ULL) && (entry->candidates == 0u))
     {
         return;
     }
-    const int displayed = cli_view_displayed();
-    char key[CLI_NAME_MAX_LEN];
+    const int displayed = editor_view_displayed();
+    char key[NAME_MAX_LEN];
     // the place of the view on display is not negative where it is among the views
-    if ((displayed < 0) || !cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = key}) ||
-        !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = frame->key, .cap = CLI_NAME_MAX_LEN}))
+    if ((displayed < 0) || !editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key}) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = frame->key, .cap = NAME_MAX_LEN}))
     {
         return;
     }
-    GuiRect at = {0, 0, 0, 0};
+    Rect at = {0, 0, 0, 0};
     if (!EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor,
                     .place = args->place, .cell = args->cell, .scale = args->scale, .line = frame->cursor.line,
                     .col = frame->cursor.col, .past = frame->cursor_past, .rect = &at))
     {
         return;
     }
-    const int pixel = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = args->scale);
+    const int pixel = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = args->scale);
     if (entry->length != 0ULL)
     {
         const unsigned long long cells =
             EMBED_CALL(editor_text_cells, EditorCtx, .text = entry->compose, .length = entry->length);
         // the cells of a composition are far inside what a float and an int represent
-        const GuiRect ground = {at.x, at.y, (int)arith_round_f32((float)cells * args->cell), at.height};
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = ground, .other = args->clip),
+        const Rect ground = {at.x, at.y, (int)arith_round_f32((float)cells * args->cell), at.height};
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = ground, .other = args->clip),
                    .color = args->palette->editor_background);
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = args->size, .x_f32 = (float)at.x,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = FACE_CODE, .size = args->size, .x_f32 = (float)at.x,
                          .y = at.y + args->baseline, .text = entry->compose, .length = entry->length,
                          .color = args->palette->editor_text, .clip = args->clip);
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                      .one = (GuiRect){at.x, at.y + at.height - (2 * pixel), ground.width, pixel},
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                      .one = (Rect){at.x, at.y + at.height - (2 * pixel), ground.width, pixel},
                                       .other = args->clip),
                    .color = args->palette->editor_text);
     }
@@ -1670,33 +1670,33 @@ EMBED_INLINE void editor_entry_draw(const EditorCtx *args)
     }
     // The list's box: a cell before each number, the number and a cell after it, then the widest candidate and a cell.
     // Its cells and its rows are far inside what a float and an int represent
-    const GuiRect list = {at.x, at.y + at.height, (int)arith_round_f32((float)(widest + 4ULL) * args->cell),
+    const Rect list = {at.x, at.y + at.height, (int)arith_round_f32((float)(widest + 4ULL) * args->cell),
                           (int)entry->candidates * args->line_height};
-    const GuiRect shown = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = list, .other = args->place);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = shown))
+    const Rect shown = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = list, .other = args->place);
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = shown))
     {
         return;
     }
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = shown,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = shown,
                .color = args->palette->surface);
     for (unsigned int each = 0u; each < entry->candidates; each += 1u)
     {
-        const GuiRect row = {list.x, list.y + ((int)each * args->line_height), list.width, args->line_height};
+        const Rect row = {list.x, list.y + ((int)each * args->line_height), list.width, args->line_height};
         if (each == entry->selected)
         {
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                       .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = row,
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = row,
                                           .other = args->place),
                        .color = args->palette->selection);
         }
         // the number that takes the candidate: 1 to 9, then 0 for the tenth
         const char number = (char)('0' + ((each + 1u) % 10u));
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = args->size,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = FACE_CODE, .size = args->size,
                          .x_f32 = (float)list.x + args->cell, .y = row.y + args->baseline, .text = &number,
                          .length = 1ULL, .color = args->palette->text_3, .clip = args->place);
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = args->size,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = FACE_CODE, .size = args->size,
                          .x_f32 = (float)list.x + (3.0f * args->cell), .y = row.y + args->baseline,
                          .text = entry->candidate[each], .length = entry->candidate_length[each],
                          .color = args->palette->editor_text, .clip = args->place);
@@ -1707,33 +1707,33 @@ EMBED_INLINE void editor_entry_draw(const EditorCtx *args)
 
 void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
     int scale = args->scale;
-    if ((args->editor->frame == NULL) || EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->place))
+    if ((args->editor->frame == NULL) || EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->place))
     {
         return;
     }
     // the code's size and its line in pixels at the scale, the size a whole pixel
     const unsigned int size =
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = scale);
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = scale);
     const int line_height =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = scale);
     const float cell =
-        EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = glyphs, .size = size);
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = glyphs, .size = size);
     const int gutter = EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                   .editor_read = args->editor, .cell = cell, .scale = scale);
     // the baseline inside a row, from the row's top
-    const int baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                    .face = GUI_FACE_CODE, .size = size, .top = 0, .pixel_height = line_height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
+                                    .face = FACE_CODE, .size = size, .top = 0, .pixel_height = line_height);
     const int numbers_right =
         args->place.x + gutter -
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_GUTTER_AFTER, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_GUTTER_AFTER, .scale = scale);
     const float text_x =
         EMBED_CALL(editor_text_x, EditorCtx, .editor = args->editor, .x_i32 = args->place.x + gutter, .cell = cell);
-    const GuiRect text_clip = EMBED_CALL(
-        gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place,
-        .other = (GuiRect){args->place.x + gutter, args->place.y, args->place.width - gutter, args->place.height});
+    const Rect text_clip = EMBED_CALL(
+        raster_one.rect_intersect, RasterOneCfg, .one = args->place,
+        .other = (Rect){args->place.x + gutter, args->place.y, args->place.width - gutter, args->place.height});
     // The frame's first row is `scroll_y` pixels above the editor's top. Thus the rows run that much further down.
     // Each part of a row clips to the editor
     const int scroll_y = args->editor->scroll_y;
@@ -1742,8 +1742,8 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     const int anchored = (args->editor->frame->anchor.line < args->editor->frame->cursor.line) ||
                          ((args->editor->frame->anchor.line == args->editor->frame->cursor.line) &&
                           (args->editor->frame->anchor.col < args->editor->frame->cursor.col));
-    const CliPosition selected_from = anchored ? args->editor->frame->anchor : args->editor->frame->cursor;
-    const CliPosition selected_to = anchored ? args->editor->frame->cursor : args->editor->frame->anchor;
+    const Position selected_from = anchored ? args->editor->frame->anchor : args->editor->frame->cursor;
+    const Position selected_to = anchored ? args->editor->frame->cursor : args->editor->frame->anchor;
     const int selected = ((selected_from.line != selected_to.line) || (selected_from.col != selected_to.col));
     // the first row drawn is the first line stored at or below the view's top
     unsigned int start = 0u;
@@ -1768,7 +1768,7 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     const unsigned long long marks_count =
         (start < args->editor->frame->count) ? (args->editor->frame->row[last].number + 1ULL - marks_from) : 0ULL;
     unsigned char *const marks = ((args->key != NULL) && (marks_count != 0ULL))
-                                     ? g_platform_guard->temporary_buf_alloc(marks_count, g_cli_views_owner)
+                                     ? g_platform_guard->temporary_buf_alloc(marks_count, g_views_owner)
                                      : NULL;
     if (marks != NULL)
     {
@@ -1779,15 +1779,15 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     // cell of their count, then reads them once for the frame. The key's path from the tree's top comes after its head
     const int keyed =
         (args->key != NULL) &&
-        cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = CLI_VIEW_KEY_HEAD, .cap = CLI_PATH_MAX_LEN});
-    const char *const marked_path = keyed ? args->key + (sizeof(CLI_VIEW_KEY_HEAD) - 1u) : NULL;
+        cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = VIEW_KEY_HEAD, .cap = PATH_MAX_LEN});
+    const char *const marked_path = keyed ? args->key + (sizeof(VIEW_KEY_HEAD) - 1u) : NULL;
     const unsigned int plugin_count = ((marked_path != NULL) && (marks_count != 0ULL))
                                           ? EMBED_CALL(cli_scripts_marks.counted, CliScriptsMarksCfg,
                                                        .path = marked_path, .line = marks_from, .lines = marks_count)
                                           : 0u;
     CliScriptsMark *const plugin_marks =
         (plugin_count != 0u) ? g_platform_guard->temporary_buf_alloc(
-                                   (unsigned long long)plugin_count * sizeof(CliScriptsMark), g_cli_views_owner)
+                                   (unsigned long long)plugin_count * sizeof(CliScriptsMark), g_views_owner)
                              : NULL;
     const unsigned int plugin_marked =
         (plugin_marks != NULL)
@@ -1806,7 +1806,7 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
                    .palette = args->palette, .place = args->place, .at = at,
                    .line = args->editor->frame->row[at].number, .stored_line = &args->editor->frame->row[at],
                    .y = args->place.y + (row * line_height) - scroll_y + baseline,
-                   .row_rect = (GuiRect){text_clip.x, args->place.y + (row * line_height) - scroll_y, text_clip.width,
+                   .row_rect = (Rect){text_clip.x, args->place.y + (row * line_height) - scroll_y, text_clip.width,
                                          line_height},
                    .text_x = text_x - ((float)args->editor->frame->row[at].skip * cell), .cell = cell, .size = size,
                    .scale = scale, .clip = text_clip, .numbers_right = numbers_right, .line_height = line_height,
@@ -1814,34 +1814,34 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
                    .marks_from = marks_from, .marks_count = marks_count, .plugin_marks = plugin_marks,
                    .plugin_marked = plugin_marked);
     }
-    g_platform_guard->buf_release(plugin_marks, g_cli_views_owner);
-    g_platform_guard->buf_release(marks, g_cli_views_owner);
+    g_platform_guard->buf_release(plugin_marks, g_views_owner);
+    g_platform_guard->buf_release(marks, g_views_owner);
     // the formatter's line width: a line down the text at its cell column, in the color of the editor's lines
     if (args->editor->margin_line && (args->editor->margin != 0u))
     {
         const int margin_x = (int)(text_x + ((float)args->editor->margin * cell));
-        const GuiRect margin_rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = text_clip,
-                                               .other = (GuiRect){margin_x, args->place.y, 1, args->place.height});
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = margin_rect,
+        const Rect margin_rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = text_clip,
+                                               .other = (Rect){margin_x, args->place.y, 1, args->place.height});
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = margin_rect,
                    .color = args->palette->line);
     }
     // the caret of each cursor of the view beside its own, at the ink of the blink of its own, under the sticky rows
-    const GuiColor others_ink =
+    const Color others_ink =
         EMBED_CALL(editor_caret_color, EditorCtx, .palette = args->palette, .text_color = args->editor->caret_color);
     for (unsigned int each = 0u; each < args->editor->frame->others; each += 1u)
     {
-        GuiRect at;
+        Rect at;
         if (EMBED_CALL(gui_editor_position_cell.position_rect, GuiEditorPositionCellCfg, .editor_read = args->editor,
                        .place = args->place, .cell = cell, .scale = scale,
                        .line = args->editor->frame->other[each].cursor.line,
                        .col = args->editor->frame->other[each].cursor.col, .past = 0ULL, .rect = &at))
         {
-            const GuiRect bar = {at.x, at.y,
-                                 EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 2, .scale = scale),
+            const Rect bar = {at.x, at.y,
+                                 EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 2, .scale = scale),
                                  at.height};
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
                        .rect =
-                           EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = bar, .other = text_clip),
+                           EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = bar, .other = text_clip),
                        .color = others_ink);
         }
     }
@@ -1854,7 +1854,7 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
         // the count of sticky rows is far inside what an int represents
         const int row_y = args->place.y + ((int)pinned * line_height);
         // a row the notch is down beside stops short of the notch by the border's bend, inside the border
-        const int notched = !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->notch) &&
+        const int notched = !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->notch) &&
                             (args->notch.y < row_y + line_height) && (args->notch.y + args->notch.height > row_y) &&
                             (args->notch.x - (int)args->radius < args->place.x + args->place.width);
         const int row_right = notched ? args->notch.x - (int)args->radius : args->place.x + args->place.width;
@@ -1862,23 +1862,23 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
         {
             continue;
         }
-        const GuiRect row_rect = {args->place.x, row_y, row_right - args->place.x, line_height};
-        const GuiRect row_clip =
-            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = text_clip,
-                       .other = (GuiRect){args->place.x, args->place.y, row_right - args->place.x, args->place.height});
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = row_rect,
+        const Rect row_rect = {args->place.x, row_y, row_right - args->place.x, line_height};
+        const Rect row_clip =
+            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = text_clip,
+                       .other = (Rect){args->place.x, args->place.y, row_right - args->place.x, args->place.height});
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = row_rect,
                    .color = args->palette->surface);
         EMBED_CALL(
             editor_row_draw, EditorCtx, .editor = args->editor, .raster = raster, .glyphs = glyphs,
             .palette = args->palette, .place = args->place, .at = at, .line = args->editor->frame->row[at].number,
             .stored_line = &args->editor->frame->row[at], .y = row_rect.y + baseline,
-            .row_rect = (GuiRect){row_clip.x, row_rect.y, row_clip.width, line_height}, .text_x = text_x, .cell = cell,
+            .row_rect = (Rect){row_clip.x, row_rect.y, row_clip.width, line_height}, .text_x = text_x, .cell = cell,
             .size = size, .scale = scale, .clip = row_clip, .numbers_right = numbers_right, .line_height = line_height,
             .selected = 0, .selected_from = selected_from, .selected_to = selected_to);
         if (pinned + 1u == args->editor->frame->stickies)
         {
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-                       .rect = (GuiRect){args->place.x, row_rect.y + line_height - 1, row_rect.width, 1},
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+                       .rect = (Rect){args->place.x, row_rect.y + line_height - 1, row_rect.width, 1},
                        .color = args->palette->line);
         }
     }
@@ -1895,9 +1895,9 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
 
 int gui_editor_sticky_at(const GuiEditorPositionCellScaleCfg *args)
 {
-    const CliViewFrame *const frame = args->editor_read->frame;
+    const ViewFrame *const frame = args->editor_read->frame;
     const int line_height =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = args->scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = args->scale);
     if ((frame == NULL) || (frame->stickies == 0u) || (line_height <= 0) || (args->y < args->place.y) ||
         (args->x < args->place.x) || (args->x >= args->place.x + args->place.width))
     {

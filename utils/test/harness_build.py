@@ -802,9 +802,9 @@ def byte_loop_plain(text):
 
 
 MESSAGES = os.path.join(ROOT, "ui", "cli", "messages")
-# The ID of a cli_message call, or the expression of the id of a CliMessageCfg. A choice between two IDs has each of
+# The ID of a command_line_message call, or the expression of the id of a MessageCfg. A choice between two IDs has each of
 # its literals read as an ID
-MESSAGE_NAMED = re.compile(r'cli_message\(\s*"([^"]+)"|CliMessageCfg\)\{\s*\.id = ([^,]+),', re.S)
+MESSAGE_NAMED = re.compile(r'command_line_message\(\s*"([^"]+)"|MessageCfg\)\{\s*\.id = ([^,]+),', re.S)
 # a string literal on one line. A quote in a character literal starts no string
 MESSAGE_LITERAL = re.compile(r'(?<!\')"((?:[^"\\\n]|\\.)*)"')
 MESSAGE_VALUE = re.compile(r"\{([^{}]+)\}")
@@ -895,7 +895,7 @@ def cmd_source_byte_loops(a):
     def loops_of(source):
         said = subprocess.run(
             [query, *words, source, "--", "-std=c11", "-I", ROOT, "-I", os.path.join(ROOT, "build", "unity", "src"), "-DUNITY_INCLUDE_DOUBLE",
-             "-DUNITY_NORETURN=_Noreturn", *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)",
+             "-DUNITY_NORETURN=_Noreturn", *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)",
              *byte_loop_target(source)],
             cwd=ROOT, capture_output=True, text=True, errors="replace",
         )

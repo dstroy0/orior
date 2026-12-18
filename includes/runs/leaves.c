@@ -28,7 +28,7 @@ typedef struct
     unsigned int *change_length;
 } QueryDiff;
 
-static QueryAnswer query_terminal_prompt(const CliEachPathCfg *args)
+static QueryAnswer query_terminal_prompt(const EachPathCfg *args)
 {
     for (;;)
     {
@@ -52,27 +52,27 @@ static QueryAnswer query_terminal_prompt(const CliEachPathCfg *args)
             continue;
         }
         const char *const word_text =
-            answer + EMBED_CALL(cli_text_set_table.over, CliTextSetCfg, .text = answer, .set = " \t");
-        const size_t length = EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = word_text, .set = " \t");
+            answer + EMBED_CALL(text_set_table.over, TextSetCfg, .text = answer, .set = " \t");
+        const size_t length = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = word_text, .set = " \t");
         if (((length == 1u) && (word_text[0] == 'y')) ||
             ((length == 3u) &&
-             (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "yes", .cap = CLI_POOL_BYTES}))))
+             (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "yes", .cap = POOL_BYTES}))))
         {
             return QUERY_ANSWER_YES;
         }
         if (((length == 1u) && (word_text[0] == 'n')) ||
             ((length == 2u) &&
-             (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "no", .cap = CLI_POOL_BYTES}))))
+             (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "no", .cap = POOL_BYTES}))))
         {
             return QUERY_ANSWER_NO;
         }
         if ((length == 3u) &&
-            (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "all", .cap = CLI_POOL_BYTES})))
+            (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "all", .cap = POOL_BYTES})))
         {
             return QUERY_ANSWER_ALL;
         }
         if ((length == 4u) &&
-            (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "none", .cap = CLI_POOL_BYTES})))
+            (cellul.starts(&(CatenaFinitaCfg){.src = word_text, .other = "none", .cap = POOL_BYTES})))
         {
             return QUERY_ANSWER_NONE;
         }
@@ -359,17 +359,17 @@ void query_leaf_show(const QueryPathTreeCtx *args)
     static const char *const s_text[] = {"khw", "krs", "klq", "klm", "md", "tsv", "txt", "h", "gsm", NULL};
     const char *name = args->path;
     const unsigned long long name_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (args->path + name_end) : name;
     const char *const dot =
-        EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = name,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .byte = '.');
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
     int is_text = 0;
     for (unsigned int at = 0u; (dot != NULL) && (s_text[at] != NULL); at += 1u)
     {
         is_text =
-            is_text || (cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = s_text[at], .cap = CLI_POOL_BYTES}));
+            is_text || (cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = s_text[at], .cap = POOL_BYTES}));
     }
     if (is_text)
     {

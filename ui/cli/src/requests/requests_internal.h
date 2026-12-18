@@ -171,7 +171,7 @@ typedef struct
     char redirect_url[CLI_REQUESTS_REDIRECTS][CLI_REQUESTS_ADDRESS];
     unsigned int redirects;
     int has_failed;
-    char failed[CLI_ERR_MSG_MAX_LEN];
+    char failed[ERR_MSG_MAX_LEN];
 } CliRequestsAnswer;
 
 // An address taken apart: whether it is https, its host, its port, and the path with its query

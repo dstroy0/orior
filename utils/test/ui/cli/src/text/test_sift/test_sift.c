@@ -37,7 +37,7 @@ static unsigned long long s_every_count;
 static unsigned char s_long[SIFT_LONG];
 
 // a found offset recorded
-static void offset_recorded(const CliEachAtCfg *args)
+static void offset_recorded(const EachAtCfg *args)
 {
     if (s_found_count < SIFT_FOUND)
     {

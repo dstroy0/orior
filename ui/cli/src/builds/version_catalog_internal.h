@@ -204,8 +204,8 @@ typedef struct
 {
     const CliBuildLines *lines;
     CliBuildFindings *found;
-    char folder[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     char *coordinates;
     char *full;
     unsigned long long capacity;
@@ -310,7 +310,7 @@ struct CliVersionCatalogTextSizeAtCtx
     const char *text;
     unsigned long long size;
     unsigned long long at_u64;
-    CliCompletions *items;
+    Completions *items;
     CliVersionsRead *versions;
 };
 

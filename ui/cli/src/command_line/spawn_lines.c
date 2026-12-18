@@ -2,19 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // spawn_lines.c: a started process's pipe, read until it ends and cut into lines. Each line goes on as it is whole. On
 // every platform this goes through the platform's own read
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // the bytes a read of the pipe takes at a time
 #define SPAWN_LINES_PIECE 4096ULL
 
-void cli_spawn_lines_read(const CliSpawnLinesCtx *args)
+void spawn_lines_read(const SpawnLinesCtx *args)
 {
     char piece[SPAWN_LINES_PIECE];
     unsigned long long used = 0ULL;
     for (;;)
     {
         const unsigned long long count =
-            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                        .pipe_handle = args->pipe_handle, .piece = piece, .capacity = sizeof(piece));
         if (count == 0ULL)
         {

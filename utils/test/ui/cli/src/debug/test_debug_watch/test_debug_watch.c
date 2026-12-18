@@ -26,17 +26,17 @@ static CliDebugSession *take_given(const CliDebugErrMsgIdCtx *args)
 }
 
 // the adapter's answer to dataBreakpointInfo, as JSON
-static char s_info[CLI_NAME_MAX_LEN * 3u];
+static char s_info[NAME_MAX_LEN * 3u];
 
 static int request_given(const CliDebugSessionCommandCtx *args)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     args->answer->root =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                    .json = &args->answer->json, .text = s_info, .size = CLI_UNITY_LENGTH(s_info), .nodes_more = 0u,
-                   .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_debug_owner);
-    return args->answer->root != CLI_JSON_NONE;
+                   .text_more = 0ULL, .err_msg = &err_msg, .owner = g_debug_owner);
+    return args->answer->root != JSON_NONE;
 }
 
 static void let_go_given(const CliDebugSessionErrMsgCtx *args)
@@ -87,8 +87,8 @@ void tearDown(void)
 // a watch of `name`: what it returns, why into s_error
 static int watched(const char *name)
 {
-    const int done = cli_debug_watch_data(
-        &(CliDebugOutCfg){.out = &s_out_line, .err_msg = &s_err_msg, .id = 1ULL, .reference = 0LL, .name = name});
+    const int done = debug_watch_data(
+        &(DebugOutCfg){.out = &s_out_line, .err_msg = &s_err_msg, .id = 1ULL, .reference = 0LL, .name = name});
     (void)mmgr_line_finish(&s_err_msg);
     return done;
 }
@@ -110,17 +110,17 @@ static void answers_id_of(unsigned int size)
 
 void test_a_data_id_past_its_room_watches_nothing_and_says_why(void)
 {
-    answers_id_of(CLI_NAME_MAX_LEN);
+    answers_id_of(NAME_MAX_LEN);
     TEST_ASSERT_FALSE(watched("x"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-watch.data-id-too-long"), s_error);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-watch.data-id-too-long"), s_error);
 }
 
 void test_a_data_id_that_fits_goes_on_to_the_breakpoints_set(void)
 {
     // the session holds no room for a data breakpoint, and so the watch stops there
-    answers_id_of(CLI_NAME_MAX_LEN - 1u);
+    answers_id_of(NAME_MAX_LEN - 1u);
     TEST_ASSERT_FALSE(watched("x"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug-watch.session-already-watches-maximum"), s_error);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug-watch.session-already-watches-maximum"), s_error);
 }
 
 void test_an_answer_with_no_data_id_gives_the_adapters_reason(void)

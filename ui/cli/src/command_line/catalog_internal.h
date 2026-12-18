@@ -24,7 +24,7 @@ typedef struct CliCatalogCtx CliCatalogCtx;
 // The entries of a folder in order, or a list of names: each name, `count` of them, in a cell of `capacity`
 typedef struct
 {
-    char (*name)[CLI_NAME_MAX_LEN];
+    char (*name)[NAME_MAX_LEN];
     unsigned int count;
     unsigned int capacity;
 } CliEntries;
@@ -32,7 +32,7 @@ typedef struct
 // A list of paths in a cell of `capacity`
 typedef struct
 {
-    char (*path)[CLI_PATH_MAX_LEN];
+    char (*path)[PATH_MAX_LEN];
     unsigned int capacity;
 } CliPaths;
 
@@ -46,13 +46,13 @@ int cli_catalog_names_capacity(const CliCatalogNamesCtx *args);
 // a list of paths, its cell taken at the max that a list holds as the list is first made. 1 where `max` paths fit, or 0
 // where they do not or the pool refuses the cell
 int cli_catalog_paths_capacity(const CliCatalogMaxCtx *args);
-// what a file declares of itself, as cli_catalog_about reads it, in a cell the size of the lines that the code reads it
+// what a file declares of itself, as catalog_about reads it, in a cell the size of the lines that the code reads it
 // from. NULL where the code could not read the file or the pool refuses the cell
 char *cli_catalog_about_alloc(const CliCatalogPathCtx *args);
 // the first paragraph of a README that is prose and not a heading. It goes in a cell the size of the lines that the
 // code reads it from. NULL where the code could not read the file or the pool refuses the cell
 char *cli_catalog_markdown_alloc(const CliCatalogPathOutCtx *args);
-// `name` joined onto `folder` into `path`, sized for CLI_PATH_MAX_LEN
+// `name` joined onto `folder` into `path`, sized for PATH_MAX_LEN
 void cli_catalog_join(const CliCatalogFolderNameCtx *args);
 // the names that a `case` in a script accepts on the line after `case "$<variable>" in`, each into `names`, sized for
 // `capacity`. Their count. Or, where `names` is NULL, the count of names that it gives, the max that it would put
@@ -61,10 +61,10 @@ unsigned int cli_catalog_case_names(const CliCatalogTextVariableCtx *args);
 // however many string literals the source splits it into. Each goes into `parts`, sized for `capacity`. Their count.
 // Or, where `parts` is NULL, the count of parts that it gives, the max that it would put
 unsigned int cli_catalog_driver_parts(const CliCatalogCapacityCtx *args);
-// a path's name without its extension into `out`, sized for CLI_NAME_MAX_LEN
+// a path's name without its extension into `out`, sized for NAME_MAX_LEN
 void cli_catalog_stem(const CliCatalogPathOutCtx *args);
 // a path's folder and name, by which two scripts of one name differ in the job list, into `out`. It has room for
-// CLI_PATH_MAX_LEN (catalog_read.c)
+// PATH_MAX_LEN (catalog_read.c)
 void cli_catalog_short(const CliCatalogOutCtx *args);
 
 // a job of a script, its id the group and its file, and its title `title` or its file (catalog_read.c)
@@ -83,18 +83,18 @@ void cli_catalog_builds(const CliCatalogPathCtx *args);
 void cli_catalog_sims(const CliCatalogPathCtx *args);
 // whether a name is a cfg's, a qasm circuit's, a Python script's, a view builder's, or a figure builder's. The last
 // two tell a skeleton of reddo2d, a name before `.skeleton`, and a game of reddo2d, a name before `.game`
-int cli_catalog_is_cfg(const CliNameCfg *args);
-int cli_catalog_is_qasm(const CliNameCfg *args);
-int cli_catalog_is_py(const CliNameCfg *args);
-int cli_catalog_is_builder(const CliNameCfg *args);
-int cli_catalog_is_figure(const CliNameCfg *args);
-int cli_catalog_is_skeleton(const CliNameCfg *args);
-int cli_catalog_is_game(const CliNameCfg *args);
+int cli_catalog_is_cfg(const NameCfg *args);
+int cli_catalog_is_qasm(const NameCfg *args);
+int cli_catalog_is_py(const NameCfg *args);
+int cli_catalog_is_builder(const NameCfg *args);
+int cli_catalog_is_figure(const NameCfg *args);
+int cli_catalog_is_skeleton(const NameCfg *args);
+int cli_catalog_is_game(const NameCfg *args);
 
 struct CliCatalogPathCtx
 {
     const char *path;
-    CliCatalog *catalog;
+    Catalog *catalog;
     const char *root;
     const char *group;
     const char *title;
@@ -103,7 +103,7 @@ struct CliCatalogPathCtx
 
 struct CliCatalogFilterCtx
 {
-    int (*filter)(const CliNameCfg *args);
+    int (*filter)(const NameCfg *args);
     const char *root;
     const char *dir;
     CliPaths *list;
@@ -114,7 +114,7 @@ struct CliCatalogTextVariableCtx
 {
     const char *text_read;
     const char *variable;
-    char (*names_callback)[CLI_NAME_MAX_LEN];
+    char (*names_callback)[NAME_MAX_LEN];
     unsigned int capacity;
 };
 
@@ -122,7 +122,7 @@ struct CliCatalogFolderCtx
 {
     const char *folder;
     int folders;
-    int (*filter)(const CliNameCfg *args);
+    int (*filter)(const NameCfg *args);
     CliEntries *entries;
 };
 
@@ -130,7 +130,7 @@ struct CliCatalogCapacityCtx
 {
     unsigned int capacity;
     const char *source;
-    char (*parts)[CLI_NAME_MAX_LEN];
+    char (*parts)[NAME_MAX_LEN];
 };
 
 struct CliCatalogFolderNameCtx
@@ -273,13 +273,13 @@ EMBED_TABLE_STORAGE CliCatalogFilterNs cli_catalog_filter_internal EMBED_UNUSED 
 
 typedef struct
 {
-    int (*is_cfg)(const CliNameCfg *args);
-    int (*is_qasm)(const CliNameCfg *args);
-    int (*is_py)(const CliNameCfg *args);
-    int (*is_builder)(const CliNameCfg *args);
-    int (*is_figure)(const CliNameCfg *args);
-    int (*is_skeleton)(const CliNameCfg *args);
-    int (*is_game)(const CliNameCfg *args);
+    int (*is_cfg)(const NameCfg *args);
+    int (*is_qasm)(const NameCfg *args);
+    int (*is_py)(const NameCfg *args);
+    int (*is_builder)(const NameCfg *args);
+    int (*is_figure)(const NameCfg *args);
+    int (*is_skeleton)(const NameCfg *args);
+    int (*is_game)(const NameCfg *args);
 } CliNameNs;
 EMBED_TABLE_LAYOUT(CliNameNs, is_cfg, is_qasm, is_py, is_builder, is_figure, is_skeleton, is_game);
 EMBED_TABLE_STORAGE CliNameNs cli_name_table EMBED_UNUSED = {

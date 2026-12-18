@@ -13,17 +13,17 @@
 #include "maven_internal.h"
 #include "scons_internal.h"
 #include "version_catalog_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
 {
     const char *name = args->path;
     const unsigned long long name_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (args->path + name_end) : name;
-    char lower[CLI_NAME_MAX_LEN];
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
+    char lower[NAME_MAX_LEN];
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
     if (length >= sizeof(lower))
     {
         return 0u;
@@ -33,24 +33,24 @@ unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
         // Explicit cast reads the byte as its code point
         lower[at] = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)name[at]});
     }
-    if (EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = lower, .size = length,
+    if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lower, .size = length,
                    .suffix = ".gradle") ||
-        EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = lower, .size = length,
+        EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lower, .size = length,
                    .suffix = ".gradle.kts"))
     {
         return CLI_BUILD_GRADLE;
     }
-    if (EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = lower, .size = length,
+    if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lower, .size = length,
                    .suffix = ".versions.toml"))
     {
         return CLI_BUILD_CATALOG;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "pom.xml", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "pom.xml", .cap = POOL_BYTES}))
     {
         return CLI_BUILD_MAVEN;
     }
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "sconstruct", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "sconscript", .cap = CLI_POOL_BYTES})))
+    if ((cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "sconstruct", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = "sconscript", .cap = POOL_BYTES})))
     {
         return CLI_BUILD_SCONS;
     }
@@ -98,14 +98,14 @@ static void cli_build_check_with(const CliBuildsPathCfg *args, CliBuildCheckCell
     }
     }
     EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &cell->found, .out = args->out);
-    g_platform_guard->buf_release(cell->found.finding, g_cli_build_owner);
+    g_platform_guard->buf_release(cell->found.finding, g_build_owner);
     cell->found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
-    g_platform_guard->buf_release(starts, g_cli_build_owner);
+    g_platform_guard->buf_release(starts, g_build_owner);
 }
 
 void cli_build_check(const CliBuildsPathCfg *args)
 {
-    CliBuildCheckCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_build_owner);
+    CliBuildCheckCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_build_owner);
     if (cell == NULL)
     {
         return;
@@ -113,7 +113,7 @@ void cli_build_check(const CliBuildsPathCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_build_check_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_build_owner);
+    g_platform_guard->buf_release(cell, g_build_owner);
 }
 
 void cli_build_complete(const CliBuildsPathCfg *args)
@@ -146,7 +146,7 @@ void cli_build_complete(const CliBuildsPathCfg *args)
         break;
     }
     }
-    EMBED_CALL(cli_edits_items.completions_unique, CliEditsItemsCfg, .items = args->items);
+    EMBED_CALL(edits_items.completions_unique, EditsItemsCfg, .items = args->items);
 }
 
 void cli_build_input_names(const CliBuildsPathTextCfg *args)
@@ -164,10 +164,10 @@ typedef struct
     const char *from;
     char *out;
 } BuildsCtx;
-// `from` copied into `out`, sized for CLI_PATH_MAX_LEN
+// `from` copied into `out`, sized for PATH_MAX_LEN
 EMBED_INLINE void builds_copy(const BuildsCtx *args)
 {
-    VerbaLinea line = {args->out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->from);
     (void)mmgr_line_finish(&line);
 }
@@ -180,23 +180,23 @@ EMBED_INLINE void builds_wrapper_whole(const BuildsCtx *args)
 {
     if (args->out[0] != '.')
     {
-        char found[CLI_PATH_MAX_LEN];
+        char found[PATH_MAX_LEN];
         const char *const names[1] = {args->out};
-        if (EMBED_CALL(cli_toolchains_names.on_path, CliToolchainsNamesCfg, .names = names, .count = 1u,
+        if (EMBED_CALL(toolchains_names.on_path, ToolchainsNamesCfg, .names = names, .count = 1u,
                        .program = found))
         {
             EMBED_CALL(builds_copy, BuildsCtx, .from = found, .out = args->out);
         }
         return;
     }
-    char joined[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->from, .relative = args->out, .joined = joined);
-    for (unsigned int at = 0u; at < g_cli_system_facts.program_end_count; at += 1u)
+    char joined[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->from, .relative = args->out, .joined = joined);
+    for (unsigned int at = 0u; at < g_system_facts.program_end_count; at += 1u)
     {
-        char named[CLI_PATH_MAX_LEN];
+        char named[PATH_MAX_LEN];
         VerbaLinea line = {named, sizeof(named), 0ULL};
         mmgr_line_put(&line, joined);
-        mmgr_line_put(&line, g_cli_system_facts.program_ends[at]);
+        mmgr_line_put(&line, g_system_facts.program_ends[at]);
         if ((mmgr_line_finish(&line) != 0ULL) &&
             EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = named))
         {
@@ -211,26 +211,26 @@ int cli_build_snapshots_words(const CliBuildsPathRootCfg *args)
     static const char *const s_adjacent[3] = {"pom.xml", "build.gradle", "build.gradle.kts"};
     static const char *const s_top[5] = {"pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
                                          "settings.gradle.kts"};
-    char positions[9][CLI_PATH_MAX_LEN];
+    char positions[9][PATH_MAX_LEN];
     unsigned int count = 0u;
     if (args->path != NULL)
     {
         EMBED_CALL(builds_copy, BuildsCtx, .from = args->path, .out = positions[count]);
         count += 1u;
-        char above[CLI_PATH_MAX_LEN];
+        char above[PATH_MAX_LEN];
         for (unsigned int at = 0u;
-             EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->path, .out = above) &&
+             EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = above) &&
              (at < 3u);
              at += 1u)
         {
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = above, .relative = s_adjacent[at],
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = above, .relative = s_adjacent[at],
                        .joined = positions[count]);
             count += 1u;
         }
     }
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = s_top[at],
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = s_top[at],
                    .joined = positions[count]);
         count += 1u;
     }
@@ -243,7 +243,7 @@ int cli_build_snapshots_words(const CliBuildsPathRootCfg *args)
         }
         if (type == CLI_BUILD_MAVEN)
         {
-            if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = positions[at],
+            if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = positions[at],
                             .out = args->folder_out))
             {
                 EMBED_CALL(builds_copy, BuildsCtx, .from = args->root, .out = args->folder_out);
@@ -269,7 +269,7 @@ int cli_build_snapshots_words(const CliBuildsPathRootCfg *args)
         EMBED_CALL(builds_wrapper_whole, BuildsCtx, .from = args->folder_out, .out = args->program_out);
         return 1;
     }
-    mmgr_line_put(args->err_msg, cli_message("builds.no-maven-gradle-build"));
+    mmgr_line_put(args->err_msg, command_line_message("builds.no-maven-gradle-build"));
     return 0;
 }
 
@@ -278,8 +278,8 @@ int cli_build_snapshots_words(const CliBuildsPathRootCfg *args)
 // and the window's thread alone reads and writes it
 static struct
 {
-    CliThread thread;
-    char root[CLI_PATH_MAX_LEN];
+    Thread thread;
+    char root[PATH_MAX_LEN];
     embed_atomic_u32 running;
     int started;
 } s_snapshots;
@@ -289,10 +289,10 @@ static struct
 static void builds_snapshots_job(void *context)
 {
     (void)context;
-    char folder[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     const char *flags[2] = {NULL, NULL};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     int good = 0;
     if (cli_build_snapshots_words(&(CliBuildsPathRootCfg){.path = NULL,
@@ -303,15 +303,15 @@ static void builds_snapshots_job(void *context)
                                                           .err_msg = &err_msg}))
     {
         const char *const words[4] = {program, flags[0], flags[1], NULL};
-        CliRunResult *const run_result = cli_run_result_alloc();
+        RunResult *const run_result = run_result_alloc();
         const int ran =
-            (run_result != NULL) && EMBED_CALL(cli_words_internal.run_result_feed, CliWordsCtx, .words = words,
+            (run_result != NULL) && EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words,
                                                .folder = folder, .settings = NULL, .count = 0u, .input = "",
                                                .length = 0ULL, .run_result = run_result, .err_msg = &err_msg);
         good = ran && (run_result->code == 0LL);
         if (run_result == NULL)
         {
-            mmgr_line_put(&err_msg, cli_message("builds.pool-no-room-output"));
+            mmgr_line_put(&err_msg, command_line_message("builds.pool-no-room-output"));
         }
         else if (ran && !good)
         {
@@ -319,7 +319,7 @@ static void builds_snapshots_job(void *context)
             VerbaLinea code_line = {code, sizeof(code), 0ULL};
             mmgr_line_decimal_signed(&code_line, run_result->code);
             (void)mmgr_line_finish(&code_line);
-            cli_message_put(&(CliMessageCfg){.id = "builds.snapshots-update-exit-code",
+            command_line_message_put(&(MessageCfg){.id = "builds.snapshots-update-exit-code",
                                              .out = &err_msg,
                                              .names = (const char *const[]){"code"},
                                              .values = (const char *const[]){code},
@@ -327,11 +327,12 @@ static void builds_snapshots_job(void *context)
         }
         if (run_result != NULL)
         {
-            EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+            EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         }
     }
     (void)mmgr_line_finish(&err_msg);
-    cli_notice_post(&(CliNoticesCfg){.text = good ? cli_message("builds.snapshots-up-to-date") : why, .failed = !good});
+    notice_post(
+        &(NoticesCfg){.text = good ? command_line_message("builds.snapshots-up-to-date") : why, .failed = !good});
     EMBED_ATOMIC_STORE(&s_snapshots.running, 0u);
 }
 
@@ -340,20 +341,20 @@ int cli_build_snapshots_update(const CliBuildsPathRootCfg *args)
     // the snapshots are a tree's, and a window with no tree passes none
     if (args->root == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("root.no-folder-open"));
+        mmgr_line_put(args->err_msg, command_line_message("root.no-folder-open"));
         return 0;
     }
     if (EMBED_ATOMIC_LOAD(&s_snapshots.running) != 0u)
     {
-        mmgr_line_put(args->err_msg, cli_message("builds.update-snapshots-runs-already"));
+        mmgr_line_put(args->err_msg, command_line_message("builds.update-snapshots-runs-already"));
         return 0;
     }
     cli_build_snapshots_waited();
     EMBED_CALL(builds_copy, BuildsCtx, .from = args->root, .out = s_snapshots.root);
     EMBED_ATOMIC_STORE(&s_snapshots.running, 1u);
-    s_snapshots.thread = (CliThread){builds_snapshots_job, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_snapshots.thread = (Thread){builds_snapshots_job, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     s_snapshots.started = 1;
-    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &s_snapshots.thread))
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &s_snapshots.thread))
     {
         builds_snapshots_job(NULL);
     }
@@ -364,7 +365,7 @@ void cli_build_snapshots_waited(void)
 {
     if (s_snapshots.started)
     {
-        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_snapshots.thread);
+        EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_snapshots.thread);
         s_snapshots.started = 0;
     }
 }

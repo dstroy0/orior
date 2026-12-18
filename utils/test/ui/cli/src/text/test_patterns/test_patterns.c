@@ -27,7 +27,7 @@ static const char *const s_including_lines[3] = {"!src/**", "!*.md", "src/**/*.o
 
 static CliPatterns s_patterns;
 
-static CliWords s_words;
+static Words s_words;
 
 // the patterns of `count` lines read into s_patterns
 static const CliPatterns *patterns_read(const char *const *lines, unsigned int count)

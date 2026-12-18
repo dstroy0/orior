@@ -37,7 +37,7 @@ static int environment_given(const QueryNameValueCtx *args)
     return 1;
 }
 
-static unsigned int installed_given(const CliExecutablesSystemPositionsCtx *args)
+static unsigned int installed_given(const ExecutablesSystemPositionsCtx *args)
 {
     for (unsigned int at = 0u; at < s_installed_count; at += 1u)
     {
@@ -47,7 +47,7 @@ static unsigned int installed_given(const CliExecutablesSystemPositionsCtx *args
     return s_installed_count;
 }
 
-static int artifact_given(const CliExecutablesNameOutErrMsgCtx *args)
+static int artifact_given(const ExecutablesNameOutErrMsgCtx *args)
 {
     if (s_artifact == NULL)
     {
@@ -58,7 +58,7 @@ static int artifact_given(const CliExecutablesNameOutErrMsgCtx *args)
     return 1;
 }
 
-static char *warn_given(const CliExecutablesSpecCtx *args)
+static char *warn_given(const ExecutablesSpecCtx *args)
 {
     memor.cpy(
         &(MemoriaCfg){.dst = args->folder_out, .src = s_spec_folder, .bytes = CLI_UNITY_LENGTH(s_spec_folder) + 1u});
@@ -66,19 +66,19 @@ static char *warn_given(const CliExecutablesSpecCtx *args)
     {
         return NULL;
     }
-    char *const warned = g_platform_guard->temporary_buf_alloc(8u, g_cli_executables_owner);
+    char *const warned = g_platform_guard->temporary_buf_alloc(8u, g_executables_owner);
     memor.cpy(&(MemoriaCfg){.dst = warned, .src = "warned", .bytes = 7u});
     return warned;
 }
 
 // each module and its importers passed to the call, two texts a module in s_modules
-static void missing_given(const CliExecutablesTextEachCtx *args)
+static void missing_given(const ExecutablesTextEachCtx *args)
 {
     for (unsigned int at = 0u; at < s_module_count; at += 1u)
     {
         const char *const module = s_modules[2u * at];
         const char *const importers = s_modules[(2u * at) + 1u];
-        args->each_callback(&(CliEachModuleImportersCfg){.context = args->context,
+        args->each_callback(&(EachModuleImportersCfg){.context = args->context,
                                                          .module = module,
                                                          .module_length = CLI_UNITY_LENGTH(module),
                                                          .importers = importers,
@@ -98,7 +98,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
 static void *temporary_counted(size_t size, const CellOwner *owner)
 {
-    if ((owner == g_cli_executables_owner) && (s_grants != ~0u))
+    if ((owner == g_executables_owner) && (s_grants != ~0u))
     {
         if (s_grants == 0u)
         {
@@ -113,41 +113,41 @@ static void *temporary_counted(size_t size, const CellOwner *owner)
 static int s_colon_first;
 
 // the last of a byte in a text as the tree finds it, a colon at the text's start where the case asks
-static const char *last_given(const CliTextByteCfg *args)
+static const char *last_given(const TextByteCfg *args)
 {
-    return (s_colon_first && (args->byte == ':')) ? args->text : cli_text_byte.last(args);
+    return (s_colon_first && (args->byte == ':')) ? args->text : text_byte.last(args);
 }
 
-static CliTextByteNs s_test_byte;
+static TextByteNs s_test_byte;
 static const QueryNameValueNs s_test_environment = {.environment_read = environment_given};
-static CliExecutablesHostNs s_test_host;
-static const CliExecutablesNameOutErrMsgNs s_test_artifact = {.dotnet_artifact = artifact_given};
-static const CliExecutablesSpecNs s_test_spec = {.pyinstaller_warn = warn_given};
-static const CliExecutablesTextEachNs s_test_missing = {.pyinstaller_missing = missing_given};
+static ExecutablesHostNs s_test_host;
+static const ExecutablesNameOutErrMsgNs s_test_artifact = {.dotnet_artifact = artifact_given};
+static const ExecutablesSpecNs s_test_spec = {.pyinstaller_warn = warn_given};
+static const ExecutablesTextEachNs s_test_missing = {.pyinstaller_missing = missing_given};
 
 // the source compiled here, with the test's environment, places of .NET, programs, PyInstaller and guard
 #define query_name_value_internal s_test_environment
-#define cli_executables_host s_test_host
-#define cli_executables_name_out_err_msg_internal s_test_artifact
-#define cli_executables_spec_internal s_test_spec
-#define cli_executables_text_each_internal s_test_missing
+#define executables_host s_test_host
+#define executables_name_out_err_msg_internal s_test_artifact
+#define executables_spec_internal s_test_spec
+#define executables_text_each_internal s_test_missing
 #define g_platform_guard s_test_guard
-#define cli_text_byte s_test_byte
+#define text_byte s_test_byte
 #include "ui/cli/src/programs/executables_dotnet.c"
-#undef cli_text_byte
+#undef text_byte
 #undef query_name_value_internal
-#undef cli_executables_host
-#undef cli_executables_name_out_err_msg_internal
-#undef cli_executables_spec_internal
-#undef cli_executables_text_each_internal
+#undef executables_host
+#undef executables_name_out_err_msg_internal
+#undef executables_spec_internal
+#undef executables_text_each_internal
 #undef g_platform_guard
 
 // the folder of a case's tree, and what the call printed, each line after a `|`
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 static char s_printed[8192];
 static VerbaLinea s_print = {s_printed, sizeof(s_printed), 0ULL};
 
-static void line_printed(const CliEachLineSizeCfg *args)
+static void line_printed(const EachLineSizeCfg *args)
 {
     VerbaLinea *const out = args->context;
     mmgr_line_ch(out, '|');
@@ -158,13 +158,13 @@ static void line_printed(const CliEachLineSizeCfg *args)
 // the full path of `name` in the case's tree into `path`
 static void path_of(const char *name, char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
 }
 
 // the folder `name` of the case's tree made
 static void folder_made(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of(name, path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
 }
@@ -174,14 +174,14 @@ static void advised(const char *id)
 {
     s_print.at = 0ULL;
     s_printed[0] = '\0';
-    cli_executables_built_advice(&(CliExecutablesRootCfg){
+    executables_built_advice(&(ExecutablesRootCfg){
         .root = s_dir, .id = id, .lines = NULL, .sink = {.print = line_printed, .context = &s_print}});
 }
 
 // the runtimeconfig.json of the case's program App.dll written from `text`, and the program named
 static void config_written(const char *text)
 {
-    static char s_program[CLI_PATH_MAX_LEN];
+    static char s_program[PATH_MAX_LEN];
     cli_unity_file(s_dir, "App.runtimeconfig.json", text);
     path_of("App.dll", s_program);
     s_artifact = s_program;
@@ -190,8 +190,8 @@ static void config_written(const char *text)
 void setUp(void)
 {
     cli_unity_begun();
-    static char s_root[CLI_PATH_MAX_LEN];
-    static char s_global[CLI_PATH_MAX_LEN];
+    static char s_root[PATH_MAX_LEN];
+    static char s_global[PATH_MAX_LEN];
     cli_unity_folder("executables_dotnet", s_dir);
     path_of("root", s_root);
     path_of("global", s_global);
@@ -206,9 +206,9 @@ void setUp(void)
     s_grants = ~0u;
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_counted;
-    s_test_host = cli_executables_host;
+    s_test_host = executables_host;
     s_test_host.dotnet_installed = installed_given;
-    s_test_byte = cli_text_byte;
+    s_test_byte = text_byte;
     s_test_byte.last = last_given;
     s_colon_first = 0;
     folder_made("root/shared/Microsoft.NETCore.App/8.0.0");
@@ -303,10 +303,10 @@ static void long_path(char *path, unsigned long long length, char letter)
 
 void test_a_place_too_long_to_hold_its_frameworks_has_none(void)
 {
-    static char s_root_long[CLI_PATH_MAX_LEN];
-    static char s_global_long[CLI_PATH_MAX_LEN];
-    long_path(s_root_long, CLI_PATH_MAX_LEN - 4u, 'r');
-    long_path(s_global_long, CLI_PATH_MAX_LEN - 24u, 'g');
+    static char s_root_long[PATH_MAX_LEN];
+    static char s_global_long[PATH_MAX_LEN];
+    long_path(s_root_long, PATH_MAX_LEN - 4u, 'r');
+    long_path(s_global_long, PATH_MAX_LEN - 24u, 'g');
     s_dotnet_root = s_root_long;
     s_installed[0] = s_global_long;
     config_written("{\"runtimeOptions\": {\"framework\": {\"name\": \"Microsoft.NETCore.App\", \"version\": "
@@ -317,7 +317,7 @@ void test_a_place_too_long_to_hold_its_frameworks_has_none(void)
 
 void test_a_programs_config_is_named_from_its_own_name_wherever_it_lies(void)
 {
-    static char s_long[CLI_PATH_MAX_LEN + 8u];
+    static char s_long[PATH_MAX_LEN + 8u];
     s_print.at = 0ULL;
     EMBED_CALL(cli_dotnet_missing, ExecutablesDotnetCtx, .file = "C:\\out\\App.dll",
                .sink = {.print = line_printed, .context = &s_print});
@@ -337,11 +337,11 @@ void test_a_runtime_not_found_names_the_program_by_its_last_part(void)
     static const char s_framework[] = "{\"name\": \"A\", \"version\": \"1\"}";
     char why[128];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliJson json;
+    Json json;
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = s_framework, .size = sizeof(s_framework) - 1u, .nodes_more = 0u, .text_more = 0ULL,
-                   .err_msg = &err_msg, .owner = g_cli_executables_owner);
+                   .err_msg = &err_msg, .owner = g_executables_owner);
     s_print.at = 0ULL;
     cli_framework_check_print(&(ExecutablesDotnetCtx){.json = &json,
                                                       .framework = root,
@@ -355,7 +355,7 @@ void test_a_runtime_not_found_names_the_program_by_its_last_part(void)
                                                       .position_count = 0u,
                                                       .file = "Plain.dll",
                                                       .sink = {.print = line_printed, .context = &s_print}});
-    g_platform_guard->buf_release(json.node, g_cli_executables_owner);
+    g_platform_guard->buf_release(json.node, g_executables_owner);
     CLI_TEST_ASSERT_CONTAINS("App.dll", s_printed);
     CLI_TEST_ASSERT_NOT_CONTAINS("out", s_printed);
     CLI_TEST_ASSERT_CONTAINS("Plain.dll", s_printed);
@@ -364,9 +364,9 @@ void test_a_runtime_not_found_names_the_program_by_its_last_part(void)
 void test_a_module_pyinstaller_missed_that_the_trees_own_code_imports_is_named_with_its_importer(void)
 {
     static const char *s_list[18];
-    static char s_script[CLI_PATH_MAX_LEN + 16u];
-    static char s_elsewhere[CLI_PATH_MAX_LEN + 16u];
-    char script[CLI_PATH_MAX_LEN];
+    static char s_script[PATH_MAX_LEN + 16u];
+    static char s_elsewhere[PATH_MAX_LEN + 16u];
+    char script[PATH_MAX_LEN];
     cli_unity_file(s_dir, "mine.py", "import requests\n");
     cli_unity_file(s_dir, "run.py", "import toml\n");
     folder_made("pkg");
@@ -412,8 +412,8 @@ void test_a_module_pyinstaller_missed_that_the_trees_own_code_imports_is_named_w
 
 void test_a_script_is_the_trees_own_only_under_the_specs_folder(void)
 {
-    static char s_back[CLI_PATH_MAX_LEN + 16u];
-    static char s_other[CLI_PATH_MAX_LEN + 16u];
+    static char s_back[PATH_MAX_LEN + 16u];
+    static char s_other[PATH_MAX_LEN + 16u];
     VerbaLinea line = {s_back, sizeof(s_back), 0ULL};
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, "\\run.py (top-level)");
@@ -451,17 +451,17 @@ void test_a_script_is_the_trees_own_only_under_the_specs_folder(void)
 
 void test_a_module_whose_place_is_too_long_to_name_is_not_the_trees_own(void)
 {
-    static char s_folder[CLI_PATH_MAX_LEN];
-    static char s_deep[CLI_PATH_MAX_LEN];
+    static char s_folder[PATH_MAX_LEN];
+    static char s_deep[PATH_MAX_LEN];
     static char s_top[256];
     static char s_importer[300];
     const char *const one[2] = {"far", "m (top-level)"};
     s_modules = one;
     s_module_count = 1u;
-    long_path(s_folder, CLI_PATH_MAX_LEN - 2u, 'f');
+    long_path(s_folder, PATH_MAX_LEN - 2u, 'f');
     s_spec_folder = s_folder;
     advised("executable/app.spec:app");
-    long_path(s_folder, CLI_PATH_MAX_LEN - 4u, 'f');
+    long_path(s_folder, PATH_MAX_LEN - 4u, 'f');
     advised("executable/app.spec:app");
     TEST_ASSERT_EQUAL_STRING("", s_printed);
     // a real folder whose path leaves no room for its __init__.py
@@ -472,11 +472,11 @@ void test_a_module_whose_place_is_too_long_to_name_is_not_the_trees_own(void)
         mmgr_line_put(&line, "/ddddddddddddddddddddddddddddddddddddddddddddddddd");
     }
     (void)mmgr_line_finish(&line);
-    const unsigned long long top = CLI_PATH_MAX_LEN - 10ULL - line.at;
+    const unsigned long long top = PATH_MAX_LEN - 10ULL - line.at;
     memor.set(&(MemoriaCfg){.dst = s_top, .val = 'm', .bytes = top});
     s_top[top] = '\0';
-    char made[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_deep, .relative = s_top, .joined = made);
+    char made[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_deep, .relative = s_top, .joined = made);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = made));
     line = (VerbaLinea){s_importer, sizeof(s_importer), 0ULL};
     mmgr_line_put(&line, s_top);

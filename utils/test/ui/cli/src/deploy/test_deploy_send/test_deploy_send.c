@@ -24,7 +24,7 @@ static int s_listing_fills;
 // what the run printed, each line ended, and the folder that each sent file comes from
 static char s_printed_text[8192];
 static VerbaLinea s_printed = {s_printed_text, sizeof(s_printed_text), 0ULL};
-static char s_source[(2u * CLI_PATH_MAX_LEN) + 16u];
+static char s_source[(2u * PATH_MAX_LEN) + 16u];
 // whether the test makes its tar, and whether it writes the tar where it makes it
 static int s_tar_made;
 static int s_tar_written;
@@ -107,7 +107,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
 static void *temporary_counted(size_t size, const CellOwner *owner)
 {
-    if ((owner == g_cli_deploy_owner) && (s_grants != ~0u))
+    if ((owner == g_deploy_owner) && (s_grants != ~0u))
     {
         if (s_grants == 0u)
         {
@@ -123,12 +123,12 @@ static int s_back_none;
 static int s_parent_refused;
 
 // a path's parent as the tree finds it, refused where the case asks
-static int parent_given(const CliPathOutTypeCtx *args)
+static int parent_given(const PathOutTypeCtx *args)
 {
-    return !s_parent_refused && cli_path_out_type_internal.path_parent(args);
+    return !s_parent_refused && path_out_type_internal.path_parent(args);
 }
 
-static const CliPathOutTypeNs s_test_parent = {.path_parent = parent_given};
+static const PathOutTypeNs s_test_parent = {.path_parent = parent_given};
 
 // whether the test's remove of a path refuses it
 static int s_remove_refused;
@@ -142,12 +142,12 @@ static int remove_given(const QueryPathSecondsCtx *args)
 static QueryPathSecondsNs s_test_paths;
 
 // the place after the last of a set's bytes as the tree finds it, 0 where the case asks for none
-static unsigned long long back_any_given(const CliTextAtSizeClassesCfg *args)
+static unsigned long long back_any_given(const TextAtSizeClassesCfg *args)
 {
-    return s_back_none ? 0ULL : cli_text_at_size_classes.back_any(args);
+    return s_back_none ? 0ULL : text_at_size_classes.back_any(args);
 }
 
-static CliTextAtSizeClassesNs s_test_classes;
+static TextAtSizeClassesNs s_test_classes;
 static CliDeploySizeNs s_test_size;
 static CliDeployNsTable s_test_deploy;
 static CliDeployOutIndexNs s_test_full;
@@ -159,13 +159,13 @@ static CliDeployErrMsgPathNs s_test_tar;
 #define cli_deploy_out_index_internal s_test_full
 #define cli_deploy_err_msg_path_internal s_test_tar
 #define g_platform_guard s_test_guard
-#define cli_text_at_size_classes s_test_classes
-#define cli_path_out_type_internal s_test_parent
+#define text_at_size_classes s_test_classes
+#define path_out_type_internal s_test_parent
 #define query_path_seconds_internal s_test_paths
 #include "ui/cli/src/deploy/deploy_send.c"
 #undef query_path_seconds_internal
-#undef cli_text_at_size_classes
-#undef cli_path_out_type_internal
+#undef text_at_size_classes
+#undef path_out_type_internal
 #undef cli_deploy_size_internal
 #undef cli_deploy_internal
 #undef cli_deploy_out_index_internal
@@ -183,14 +183,14 @@ static unsigned int s_changed_count[2] = {1u, 1u};
 static CliDeployPair *s_removed_list[2] = {s_removed, s_removed};
 static unsigned int s_removed_count[2] = {2u, 2u};
 // the folder of a case's tree, and why a call failed
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 static char s_why_text[4096];
 static VerbaLinea s_why = {s_why_text, sizeof(s_why_text), 0ULL};
 
 // the full path of `name` in the case's tree into `path`
 static void path_of(const char *name, char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
 }
 
 // the files of the release sent to the place at `index`: 1, or 0 with why in s_why_text
@@ -262,7 +262,7 @@ void setUp(void)
     s_test_full.full = full_given;
     s_test_tar = cli_deploy_err_msg_path_internal;
     s_test_tar.tar = tar_given;
-    s_test_classes = cli_text_at_size_classes;
+    s_test_classes = text_at_size_classes;
     s_test_classes.back_any = back_any_given;
     s_back_none = 0;
     s_parent_refused = 0;
@@ -317,7 +317,7 @@ void test_a_switch_line_turns_current_to_the_release(void)
 // the folder `name` of the case's tree made
 static void folder_made(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of(name, path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
 }
@@ -325,7 +325,7 @@ static void folder_made(const char *name)
 // whether the file `name` of the case's tree is there
 static int file_there(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of(name, path);
     return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
 }
@@ -359,7 +359,7 @@ void test_a_file_sent_here_that_cannot_be_read_or_whose_folder_cannot_be_made_sa
     place_here("blocked");
     TEST_ASSERT_EQUAL_INT(0, sent_to(0u, 0, 0, 0));
     CLI_TEST_ASSERT_CONTAINS("sub/b.txt", s_why_text);
-    static char s_long[(2u * CLI_PATH_MAX_LEN) + 8u];
+    static char s_long[(2u * PATH_MAX_LEN) + 8u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = sizeof(s_long) - 1u});
     s_long[sizeof(s_long) - 1u] = '\0';
     s_sent[1].path = s_long;
@@ -417,7 +417,7 @@ void test_a_release_whose_tar_or_its_run_fails_is_not_sent(void)
 // `count` kept files of the place at 0, each with a path near the longest, so that their copies run past a line
 static void many_kept(unsigned int count)
 {
-    static char s_long[CLI_PATH_MAX_LEN - 64u];
+    static char s_long[PATH_MAX_LEN - 64u];
     static CliDeployPair s_many[1200];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'k', .bytes = sizeof(s_long) - 1u});
     s_long[sizeof(s_long) - 1u] = '\0';
@@ -435,9 +435,9 @@ void test_copies_or_removals_past_a_line_are_refused(void)
 {
     many_kept(1200u);
     TEST_ASSERT_EQUAL_INT(0, sent_to(0u, 1, 0, 1));
-    CLI_TEST_ASSERT_CONTAINS(cli_message("deploy-send.copy-command-too-long"), s_why_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("deploy-send.copy-command-too-long"), s_why_text);
     TEST_ASSERT_EQUAL_INT(0, removed_at(0u));
-    CLI_TEST_ASSERT_CONTAINS(cli_message("deploy-send.delete-command-too-long"), s_why_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("deploy-send.delete-command-too-long"), s_why_text);
     s_changed_list[0] = s_changed;
     s_changed_count[0] = 1u;
     s_removed_list[0] = s_removed;
@@ -491,11 +491,11 @@ void test_a_prune_or_roll_back_whose_cells_the_pool_refuses_does_nothing(void)
     pruned(1ULL);
     TEST_ASSERT_EQUAL_STRING("", s_printed_text);
     s_grants = ~0u;
-    cli_unity_pool_filled(g_cli_deploy_owner);
+    cli_unity_pool_filled(g_deploy_owner);
     pruned(1ULL);
     TEST_ASSERT_EQUAL_INT(0, rolled_back());
     cli_unity_pool_emptied();
-    CLI_TEST_ASSERT_CONTAINS(cli_message("deploy-send.cells-cannot-meet-what"), s_why_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("deploy-send.cells-cannot-meet-what"), s_why_text);
 }
 
 void test_each_place_turns_back_to_the_release_before_the_one_it_runs(void)
@@ -543,7 +543,7 @@ void test_a_place_here_or_in_position_or_a_full_pool_is_not_turned_back(void)
     s_place[0].here = 0;
     s_run.pool.used = CLI_DEPLOY_POOL_BYTES;
     TEST_ASSERT_EQUAL_INT(0, rolled_back());
-    CLI_TEST_ASSERT_CONTAINS(cli_message("deploy-send.no-place-rolled-back"), s_why_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("deploy-send.no-place-rolled-back"), s_why_text);
 }
 
 void test_gone_files_are_taken_out_here_or_on_a_machine_and_each_printed(void)
@@ -563,7 +563,7 @@ void test_gone_files_are_taken_out_here_or_on_a_machine_and_each_printed(void)
     cli_unity_file(s_dir, "out/old/d.txt", "d");
     TEST_ASSERT_EQUAL_INT(1, removed_at(0u));
     TEST_ASSERT_FALSE(file_there("out/gone.txt"));
-    static char s_long[(2u * CLI_PATH_MAX_LEN) + 8u];
+    static char s_long[(2u * PATH_MAX_LEN) + 8u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = sizeof(s_long) - 1u});
     s_long[sizeof(s_long) - 1u] = '\0';
     CliDeployPair far[1] = {{s_long, ""}};

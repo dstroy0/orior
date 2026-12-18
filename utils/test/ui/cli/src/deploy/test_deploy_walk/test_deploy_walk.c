@@ -18,7 +18,7 @@
 // ---- the fixture ----
 
 static CliDeployRun s_run;
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 static char s_why_buf[1024];
 static VerbaLinea s_why;
 static const char *s_patterns[2] = {"*.log", "cache/"};
@@ -26,19 +26,19 @@ static const char *s_patterns[2] = {"*.log", "cache/"};
 // the folder `relative` under the tree made, and its full path into `full`
 static void folder_made(const char *relative, char *full)
 {
-    char name[CLI_PATH_MAX_LEN * 2u];
+    char name[PATH_MAX_LEN * 2u];
     VerbaLinea line = {name, sizeof(name), 0ULL};
     mmgr_line_put(&line, "deploy_walk/");
     mmgr_line_put(&line, relative);
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = name));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = relative, .joined = full);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = full);
 }
 
 // the file `name` written with `text` in the folder `relative` under the tree
 static void file_made(const char *relative, const char *name, const char *text)
 {
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     folder_made(relative, full);
     cli_unity_file(full, name, text);
 }
@@ -59,7 +59,7 @@ static const char *message_of(const char *id, const char *from)
 {
     static char s_text[1024];
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = id,
+    command_line_message_put(&(MessageCfg){.id = id,
                                      .out = &line,
                                      .names = (const char *const[]){"name", "from"},
                                      .values = (const char *const[]){"site", from},
@@ -70,7 +70,7 @@ static const char *message_of(const char *id, const char *from)
 
 // the deep folder that a case made, as the working folder reaches it, empty for none. The folder of the case cannot
 // remove a path past the room of a path. Thus tearDown removes it a folder at a time from its deepest
-static char s_deep_made[CLI_PATH_MAX_LEN * 4u];
+static char s_deep_made[PATH_MAX_LEN * 4u];
 
 static void deep_folder_made(const char *relative);
 static void deep_folder_removed(void);
@@ -135,11 +135,11 @@ void test_the_folder_sent_is_read_with_its_dots_and_empty_parts_taken_out(void)
 void test_a_file_s_full_path_is_the_folder_sent_and_its_path(void)
 {
     TEST_ASSERT_TRUE(gathered("site"));
-    char full[CLI_PATH_MAX_LEN * 2u];
+    char full[PATH_MAX_LEN * 2u];
     VerbaLinea line = {full, sizeof(full), 0ULL};
     cli_deploy_full(&(CliDeployOutIndexCtx){.out = &line, .index = 1u, .run = &s_run});
     (void)mmgr_line_finish(&line);
-    char expected[CLI_PATH_MAX_LEN * 2u];
+    char expected[PATH_MAX_LEN * 2u];
     VerbaLinea want = {expected, sizeof(expected), 0ULL};
     mmgr_line_put(&want, s_root);
     mmgr_line_put(&want, "/site/sub/deep/a.txt");
@@ -165,10 +165,10 @@ void test_a_walk_with_no_pattern_sends_every_file(void)
 void test_a_walk_whose_path_passes_its_room_sends_nothing(void)
 {
     // a path under the folder sent past the room of a path
-    char deep[CLI_PATH_MAX_LEN * 2u];
+    char deep[PATH_MAX_LEN * 2u];
     VerbaLinea line = {deep, sizeof(deep), 0ULL};
     mmgr_line_put(&line, "site");
-    while (line.at < (CLI_PATH_MAX_LEN + 64u))
+    while (line.at < (PATH_MAX_LEN + 64u))
     {
         mmgr_line_ch(&line, '/');
         for (unsigned int at = 0u; at < 200u; at += 1u)
@@ -205,7 +205,7 @@ void test_an_empty_pattern_leaves_nothing_out_and_a_one_letter_folder_is_sent(vo
 
 void test_a_file_that_cannot_be_read_is_sent_with_no_hash(void)
 {
-    char path[CLI_PATH_MAX_LEN * 2u];
+    char path[PATH_MAX_LEN * 2u];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/site/index.html");

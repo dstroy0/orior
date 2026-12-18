@@ -28,22 +28,22 @@ static const char s_leading[] = "#!/usr/bin/env python\n\nimport os\n\n# %% Load
 
 static const char s_leading_written[] = "#!/usr/bin/env python\n\n# %%\nimport os\n\n# %% Load\nx = 1\n";
 
-static CliJsonNode s_node[1u << 14u];
+static JsonTreeJsonNode s_node[1u << 14u];
 
 static char s_text[1u << 18u];
 
 static CfgJsonToken s_token[1u << 14u];
 
-static CliJson s_json;
+static Json s_json;
 
 static char s_out[1u << 16u];
 
 static char s_error[256];
 
 // the tree emptied
-static CliJson *tree_emptied(void)
+static Json *tree_emptied(void)
 {
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
                .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
                .text_max = sizeof(s_text));
     return &s_json;
@@ -66,12 +66,12 @@ static const char *string_at(unsigned int node, const char *const *path, unsigne
     {
         // a digit's value is below 10
         node = (path[at][0] == '#')
-                   ? EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &s_json,
+                   ? EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
                                 .array = node, .index = (unsigned int)(path[at][1] - '0'))
-                   : EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
+                   : EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                 .object = node, .name = path[at]);
     }
-    const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = &s_json, .node = node, .length_pointer = NULL);
     return (text != NULL) ? text : "";
 }
@@ -143,7 +143,7 @@ void test_a_script_with_no_mark_is_one_code_cell(void)
     static const char *const s_source[3] = {"cells", "#0", "source"};
     const unsigned int notebook = read_as("plain.py", s_plain, sizeof(s_plain) - 1u);
     TEST_ASSERT_EQUAL_UINT(1u, s_json
-                                   .node[EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                   .node[EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                     .json_read = &s_json, .object = notebook, .name = "cells")]
                                    .count);
     TEST_ASSERT_EQUAL_STRING("import os\nprint(os.sep)", string_at(notebook, s_source, 3u));
@@ -153,7 +153,7 @@ void test_each_percent_mark_begins_a_cell(void)
 {
     const unsigned int notebook = read_as("s.py", s_script, sizeof(s_script) - 1u);
     TEST_ASSERT_EQUAL_UINT(3u, s_json
-                                   .node[EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                   .node[EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                     .json_read = &s_json, .object = notebook, .name = "cells")]
                                    .count);
 }

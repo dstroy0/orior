@@ -53,7 +53,7 @@ EMBED_INLINE void cli_tar_text(const ArchiveTarCtx *args)
     const unsigned char *const zero = memor.chr(&(MemoriaCfg){.src = args->field, .val = 0, .bytes = length});
     // a 0 found lies in the field, whose length an unsigned int stores
     end = (zero != NULL) ? (unsigned int)(zero - args->field) : length;
-    EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = out, .text_bytes = args->field,
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = out, .text_bytes = args->field,
                .length = end);
 }
 
@@ -80,15 +80,15 @@ EMBED_INLINE int cli_tar_pax_path(const ArchiveTarCtx *args)
     while (record < end)
     {
         const unsigned char *stop = record;
-        stop += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)stop,
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)stop,
                            .at = 0ULL, .size = (unsigned long long)(end - stop), .set = "\n");
         const unsigned char *space = record;
-        space += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)space,
+        space += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)space,
                             .at = 0ULL, .size = (unsigned long long)(stop - space), .set = " ");
         if (((space + 6) <= stop) && (memor.cmp(&(MemoriaCfg){.src = space + 1, .other = "path=", .bytes = 5u}) == 0))
         {
             args->out->at = 0ULL;
-            EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+            EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->out,
                        .text_bytes = space + 6, .length = (unsigned long long)(stop - (space + 6)));
             mmgr_line_finish(args->out);
             found = 1;
@@ -118,7 +118,7 @@ EMBED_INLINE int cli_tar_long_read(const ArchiveTarCtx *args)
 EMBED_INLINE void cli_tar_member_put(const ArchiveTarCtx *args)
 {
     const unsigned char *const header = args->field;
-    char name[CLI_PATH_MAX_LEN * 4u];
+    char name[PATH_MAX_LEN * 4u];
     VerbaLinea line = {name, sizeof(name), 0ULL};
     if (args->long_name != NULL)
     {
@@ -126,7 +126,7 @@ EMBED_INLINE void cli_tar_member_put(const ArchiveTarCtx *args)
     }
     else
     {
-        char prefix[CLI_PATH_MAX_LEN];
+        char prefix[PATH_MAX_LEN];
         VerbaLinea prefixed = {prefix, sizeof(prefix), 0ULL};
         EMBED_CALL(cli_tar_text, ArchiveTarCtx, .field = header + 345, .length = 155u, .out = &prefixed);
         mmgr_line_finish(&prefixed);
@@ -148,7 +148,7 @@ EMBED_INLINE void cli_tar_member_put(const ArchiveTarCtx *args)
 int cli_tar_members(const CliArchiveBytesSizeErrMsgCtx *args)
 {
     const unsigned char *bytes = args->bytes;
-    char long_text[CLI_PATH_MAX_LEN * 4u];
+    char long_text[PATH_MAX_LEN * 4u];
     unsigned long long at = 0ULL;
     int has_long = 0;
     while ((at + 512ULL) <= args->size)
@@ -165,8 +165,8 @@ int cli_tar_members(const CliArchiveBytesSizeErrMsgCtx *args)
         const int naming = (type == 'L') || (type == 'x');
         if (naming && ((data > args->size) || (length > (args->size - data))))
         {
-            mmgr_line_put(args->err_msg, (type == 'L') ? cli_message("archive-tar.tar-s-long-name")
-                                                       : cli_message("archive-tar.tar-s-extended-header"));
+            mmgr_line_put(args->err_msg, (type == 'L') ? command_line_message("archive-tar.tar-s-long-name")
+                                                       : command_line_message("archive-tar.tar-s-extended-header"));
             return 0;
         }
         if (naming)
@@ -200,7 +200,7 @@ int cli_tar_with(const CliArchiveBytesSizeCtx *args)
     const unsigned long long rest = (after < args->size) ? (args->size - after) : 0ULL;
     if (((args->target->at + 512ULL) > args->size) || ((args->target->at + 512ULL + padded + rest) > args->capacity))
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-tar.tar-larger-than-impero"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-tar.tar-larger-than-impero"));
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->out, .src = bytes, .bytes = args->target->at});
@@ -251,12 +251,12 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
     const unsigned char *bytes = args->bytes;
     if ((args->size < 3ULL) || (bytes[0] != 0x1fu) || (bytes[1] != 0x8bu) || (bytes[2] != 8u))
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-tar.not-gzip"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-tar.not-gzip"));
         return 0;
     }
     if (args->size < 10ULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("archive.archive-ends-too-early"));
+        mmgr_line_put(args->err_msg, command_line_message("archive.archive-ends-too-early"));
         return 0;
     }
     const unsigned char flags = bytes[3];
@@ -281,7 +281,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
         at = (zero != NULL) ? (unsigned long long)(zero - bytes) : args->size;
         if (at >= args->size)
         {
-            mmgr_line_put(args->err_msg, cli_message("archive-tar.gzip-header-ends-too"));
+            mmgr_line_put(args->err_msg, command_line_message("archive-tar.gzip-header-ends-too"));
             return 0;
         }
         at += 1ULL;
@@ -289,7 +289,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
     at += ((flags & 2u) != 0u) ? 2ULL : 0ULL;
     if (at > args->size)
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-tar.gzip-ends-too-early"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-tar.gzip-ends-too-early"));
         return 0;
     }
     unsigned long long used = 0ULL;
@@ -308,7 +308,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
     if (check !=
         EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg, .bytes = args->out, .size = *args->out_size))
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-tar.gzip-checksum-not-correct"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-tar.gzip-checksum-not-correct"));
         return 0;
     }
     return 1;

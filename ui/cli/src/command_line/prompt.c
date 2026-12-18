@@ -29,7 +29,7 @@ typedef struct
     unsigned long long choice_length[CLI_PROMPT_CHOICES];
     unsigned int choices;
     unsigned int mode;
-    CliTyped field;
+    Typed field;
     char text[CLI_PROMPT_FIELD_MAX];
     unsigned long long characters;
     void (*then)(const CliPromptCfg *args);
@@ -42,7 +42,7 @@ typedef struct
 static Prompt s_prompt;
 
 // The jobs of the ask, on a claim and job ring of their own. Only a job reads and writes them
-static CliJobRing s_prompt_jobs = CLI_JOB_RING_INIT(s_prompt_jobs);
+static JobRing s_prompt_jobs = JOB_RING_INIT(s_prompt_jobs);
 
 typedef struct
 {
@@ -66,7 +66,7 @@ EMBED_INLINE unsigned long long characters_counted(const PromptCtx *args)
 static void cli_prompt_close_run(const CliPromptCfg *args)
 {
     (void)args;
-    EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &s_prompt.field, .owner = g_cli_command_line_owner);
+    EMBED_CALL(text_typed.release, TypedCfg, .typed = &s_prompt.field, .owner = g_command_line_owner);
     memor.set(&(MemoriaCfg){.dst = &s_prompt, .val = 0, .bytes = sizeof(s_prompt)});
 }
 
@@ -85,7 +85,7 @@ static void cli_prompt_close_job(void *context)
 void cli_prompt_close(const CliPromptCfg *args)
 {
     CliPromptCloseJob job = {args};
-    cli_job_ring_run(&s_prompt_jobs, cli_prompt_close_job, &job);
+    job_ring_run(&s_prompt_jobs, cli_prompt_close_job, &job);
 }
 
 // the field's text copied out of the typed text's cell into the prompt's own buffer, which the rows read, and its
@@ -93,7 +93,7 @@ void cli_prompt_close(const CliPromptCfg *args)
 EMBED_INLINE void field_refreshed(const PromptCtx *args)
 {
     (void)args;
-    const unsigned long long length = EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &s_prompt.field,
+    const unsigned long long length = EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_prompt.field,
                                                  .dst = s_prompt.text, .capacity = sizeof(s_prompt.text));
     s_prompt.characters = EMBED_CALL(characters_counted, PromptCtx, .text = s_prompt.text, .size = length);
 }
@@ -148,9 +148,9 @@ static int cli_prompt_open_run(const CliPromptCfg *args)
     s_prompt.asked = 1;
     if (args->preset != NULL)
     {
-        EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &s_prompt.field, .text = args->preset,
+        EMBED_CALL(text_typed.put, TypedCfg, .typed = &s_prompt.field, .text = args->preset,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = args->preset, .cap = CLI_PROMPT_FIELD_MAX}),
-                   .max = CLI_PROMPT_FIELD_MAX, .owner = g_cli_command_line_owner);
+                   .max = CLI_PROMPT_FIELD_MAX, .owner = g_command_line_owner);
     }
     EMBED_CALL(field_refreshed, PromptCtx, .size = 0ULL);
     // the rows as the mode lays them out: the sentence, and the statement where the ask has one. Also the field where
@@ -193,7 +193,7 @@ static void cli_prompt_open_job(void *context)
 int cli_prompt_open(const CliPromptCfg *args)
 {
     CliPromptOpenJob job = {args, 0};
-    cli_job_ring_run(&s_prompt_jobs, cli_prompt_open_job, &job);
+    job_ring_run(&s_prompt_jobs, cli_prompt_open_job, &job);
     return job.out;
 }
 
@@ -202,7 +202,7 @@ int cli_prompt_open(const CliPromptCfg *args)
 typedef struct
 {
     unsigned int at;
-    CliTyped field;
+    Typed field;
     char text[CLI_PROMPT_FIELD_MAX];
     void (*then)(const CliPromptCfg *args);
     void *context;
@@ -248,13 +248,13 @@ typedef struct
 static int prompt_answered(const PromptAnswerCtx *args)
 {
     CliPromptAnswered *const answered =
-        g_platform_guard->temporary_buf_alloc(sizeof(*answered), g_cli_command_line_owner);
+        g_platform_guard->temporary_buf_alloc(sizeof(*answered), g_command_line_owner);
     if (answered == NULL)
     {
         return 0;
     }
     PromptTakeJob job = {args->at, args->enter, answered, 0};
-    cli_job_ring_run(&s_prompt_jobs, prompt_take_job, &job);
+    job_ring_run(&s_prompt_jobs, prompt_take_job, &job);
     if (job.out && (answered->then != NULL))
     {
         EMBED_CALL(answered->then, CliPromptCfg, .at = answered->at, .text = answered->text,
@@ -262,9 +262,9 @@ static int prompt_answered(const PromptAnswerCtx *args)
     }
     if (job.out)
     {
-        EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &answered->field, .owner = g_cli_command_line_owner);
+        EMBED_CALL(text_typed.release, TypedCfg, .typed = &answered->field, .owner = g_command_line_owner);
     }
-    g_platform_guard->buf_release(answered, g_cli_command_line_owner);
+    g_platform_guard->buf_release(answered, g_command_line_owner);
     return job.out;
 }
 
@@ -294,7 +294,7 @@ static void cli_prompt_asked_job(void *context)
 int cli_prompt_asked(const CliPromptCfg *args)
 {
     CliPromptAskedJob job = {args, 0};
-    cli_job_ring_run(&s_prompt_jobs, cli_prompt_asked_job, &job);
+    job_ring_run(&s_prompt_jobs, cli_prompt_asked_job, &job);
     return job.out;
 }
 
@@ -320,7 +320,7 @@ static void cli_prompt_row_count_job(void *context)
 unsigned int cli_prompt_row_count(const CliPromptRowsCfg *args)
 {
     CliPromptRowCountJob job = {args, 0};
-    cli_job_ring_run(&s_prompt_jobs, cli_prompt_row_count_job, &job);
+    job_ring_run(&s_prompt_jobs, cli_prompt_row_count_job, &job);
     return job.out;
 }
 
@@ -376,7 +376,7 @@ static void cli_prompt_row_read_job(void *context)
 int cli_prompt_row_read(const CliPromptRowsCfg *args)
 {
     CliPromptRowReadJob job = {args, 0};
-    cli_job_ring_run(&s_prompt_jobs, cli_prompt_row_read_job, &job);
+    job_ring_run(&s_prompt_jobs, cli_prompt_row_read_job, &job);
     return job.out;
 }
 
@@ -386,8 +386,8 @@ static void cli_prompt_type_run(const CliPromptInputCfg *args)
     {
         return;
     }
-    EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &s_prompt.field, .text = args->text, .size = args->size,
-               .max = CLI_PROMPT_FIELD_MAX, .owner = g_cli_command_line_owner);
+    EMBED_CALL(text_typed.put, TypedCfg, .typed = &s_prompt.field, .text = args->text, .size = args->size,
+               .max = CLI_PROMPT_FIELD_MAX, .owner = g_command_line_owner);
     EMBED_CALL(field_refreshed, PromptCtx, .size = 0ULL);
 }
 
@@ -406,7 +406,7 @@ static void cli_prompt_type_job(void *context)
 void cli_prompt_type(const CliPromptInputCfg *args)
 {
     CliPromptTypeJob job = {args};
-    cli_job_ring_run(&s_prompt_jobs, cli_prompt_type_job, &job);
+    job_ring_run(&s_prompt_jobs, cli_prompt_type_job, &job);
 }
 
 // the last character of the ask's field erased, where an ask is open, as a job
@@ -415,7 +415,7 @@ static void prompt_erase_job(void *context)
     (void)context;
     if (s_prompt.asked)
     {
-        EMBED_CALL(cli_typed.erase, CliTypedCfg, .typed = &s_prompt.field, .owner = g_cli_command_line_owner);
+        EMBED_CALL(text_typed.erase, TypedCfg, .typed = &s_prompt.field, .owner = g_command_line_owner);
         EMBED_CALL(field_refreshed, PromptCtx, .size = 0ULL);
     }
 }
@@ -428,7 +428,7 @@ int cli_prompt_key(const CliPromptInputCfg *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))
     {
-        cli_job_ring_run(&s_prompt_jobs, prompt_erase_job, NULL);
+        job_ring_run(&s_prompt_jobs, prompt_erase_job, NULL);
         return 1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Enter", .cap = 16ULL}))

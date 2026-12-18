@@ -197,11 +197,11 @@ static void items_released(CliPreviewItems *items)
 {
     if (items->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items->cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items->cell, g_preview_owner);
     }
     if (items->text_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items->text_cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items->text_cell, g_preview_owner);
     }
     *items = (CliPreviewItems){0};
 }
@@ -216,21 +216,21 @@ int preview_skeleton_items_built(CliPreviewItems *items)
     }
     const size_t item_bytes = (size_t)CLI_PREVIEW_ITEM_AT(counted.items);
     unsigned char *const filling =
-        g_platform_guard->temporary_buf_alloc(item_bytes + counted.text_bytes + 8u, g_cli_preview_owner);
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(item_bytes, g_cli_preview_owner);
+        g_platform_guard->temporary_buf_alloc(item_bytes + counted.text_bytes + 8u, g_preview_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(item_bytes, g_preview_owner);
     const CarcerMovableEntry *const text_cell =
-        g_platform_guard->movable_buf_alloc(counted.text_bytes, g_cli_preview_owner);
+        g_platform_guard->movable_buf_alloc(counted.text_bytes, g_preview_owner);
     if ((filling == NULL) || (cell == NULL) || (text_cell == NULL))
     {
         if (cell != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(cell, g_cli_preview_owner);
+            (void)g_platform_guard->movable_buf_release(cell, g_preview_owner);
         }
         if (text_cell != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(text_cell, g_cli_preview_owner);
+            (void)g_platform_guard->movable_buf_release(text_cell, g_preview_owner);
         }
-        g_platform_guard->buf_release(filling, g_cli_preview_owner);
+        g_platform_guard->buf_release(filling, g_preview_owner);
         return 0;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = filling, .val = 0u, .bytes = item_bytes);
@@ -240,7 +240,7 @@ int preview_skeleton_items_built(CliPreviewItems *items)
         &(CarcerMovableCfg){.cell = cell, .offset = 0u, .src = laid.item, .bytes = item_bytes});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = text_cell, .offset = 0u, .src = laid.text, .bytes = laid.text_bytes});
-    g_platform_guard->buf_release(filling, g_cli_preview_owner);
+    g_platform_guard->buf_release(filling, g_preview_owner);
     items_released(items);
     *items = (CliPreviewItems){.cell = cell,
                                .items = laid.items,

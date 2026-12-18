@@ -10,11 +10,11 @@
 
 unsigned int *cli_build_lines_alloc(const CliBuildsTextSizeCfg *args)
 {
-    const unsigned long long count = 1ULL + EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = args->text,
+    const unsigned long long count = 1ULL + EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = args->text,
                                                        .size = args->size, .byte = '\n');
     unsigned int *const starts =
         (count <= 0xffffffffULL)
-            ? g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned int), g_cli_build_owner)
+            ? g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned int), g_build_owner)
             : NULL;
     // a count no more than 0xffffffff where the call takes the cell, which an unsigned int stores
     EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = args->text, .size = args->size,
@@ -50,7 +50,7 @@ void cli_build_lines_get(const CliBuildsTextSizeCfg *args)
     }
 }
 
-CliTextPosition cli_build_position(const CliBuildsLinesAtCfg *args)
+TextPosition cli_build_position(const CliBuildsLinesAtCfg *args)
 {
     unsigned int low = 0u;
     unsigned int high = args->lines->count;
@@ -77,10 +77,10 @@ CliTextPosition cli_build_position(const CliBuildsLinesAtCfg *args)
             start = walk + 1u;
         }
     }
-    const unsigned long long units = (start <= end) ? EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg,
+    const unsigned long long units = (start <= end) ? EMBED_CALL(text_size_byte.units, TextSizeByteCfg,
                                                                  .text = args->lines->text + start, .size = end - start)
                                                     : 0ULL;
-    return (CliTextPosition){line, (unsigned int)units};
+    return (TextPosition){line, (unsigned int)units};
 }
 
 unsigned long long cli_build_line_start(const CliBuildsLineCfg *args)
@@ -108,12 +108,12 @@ unsigned long long cli_build_line_start(const CliBuildsLineCfg *args)
 
 void cli_build_findings_begin(const CliBuildsLinesCfg *args)
 {
-    g_platform_guard->buf_release(args->found->finding, g_cli_build_owner);
+    g_platform_guard->buf_release(args->found->finding, g_build_owner);
     *args->found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
     const unsigned long long finding_bytes = (unsigned long long)CLI_BUILD_FINDINGS * sizeof(CliBuildFinding);
     const unsigned long long fix_bytes = (unsigned long long)CLI_BUILD_FIXES * sizeof(CliBuildFix);
     char *const cell =
-        g_platform_guard->temporary_buf_alloc(finding_bytes + fix_bytes + CLI_BUILD_TEXT, g_cli_build_owner);
+        g_platform_guard->temporary_buf_alloc(finding_bytes + fix_bytes + CLI_BUILD_TEXT, g_build_owner);
     if (cell == NULL)
     {
         args->found->full = 1;
@@ -142,7 +142,7 @@ typedef struct
     const VerbaLinea *line;
     unsigned int finding;
     const VerbaLinea *title;
-    CliTextPosition place;
+    TextPosition place;
     VerbaLinea *out;
     const CliBuildFindings *found_read;
     const CliBuildFix *fix;
@@ -303,29 +303,29 @@ EMBED_INLINE void help_fix_write(const BuildsHelpCtx *args)
 {
     VerbaLinea *out = args->out;
     mmgr_line_put(out, "{\"title\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                .text = args->found_read->text + args->fix->title_at, .length = args->fix->title_size);
     if (args->fix->run)
     {
         mmgr_line_put(out, ",\"run\":{\"folder\":");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                    .text = args->found_read->text + args->fix->folder_at, .length = args->fix->folder_size);
         mmgr_line_put(out, ",\"line\":");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                    .text = args->found_read->text + args->fix->text_at, .length = args->fix->text_size);
         mmgr_line_put(out, "}}");
         return;
     }
-    const CliTextEdit edit = {args->fix->from, args->fix->to, args->found_read->text + args->fix->text_at,
+    const TextEdit edit = {args->fix->from, args->fix->to, args->found_read->text + args->fix->text_at,
                               args->fix->text_size};
     mmgr_line_put(out, ",\"edits\":[");
-    EMBED_CALL(cli_edits.text_edit_write, CliEditsCfg, .edit = &edit, .out = out);
+    EMBED_CALL(text_edits.text_edit_write, EditsCfg, .edit = &edit, .out = out);
     if (args->fix->also)
     {
-        const CliTextEdit also = {args->fix->also_from, args->fix->also_to, args->found_read->text + args->fix->text_at,
+        const TextEdit also = {args->fix->also_from, args->fix->also_to, args->found_read->text + args->fix->text_at,
                                   args->fix->text_size};
         mmgr_line_ch(out, ',');
-        EMBED_CALL(cli_edits.text_edit_write, CliEditsCfg, .edit = &also, .out = out);
+        EMBED_CALL(text_edits.text_edit_write, EditsCfg, .edit = &also, .out = out);
     }
     mmgr_line_put(out, "]}");
 }
@@ -343,11 +343,11 @@ void cli_build_findings_write(const CliBuildsCfg *args)
         mmgr_line_put(args->out, "},\"severity\":");
         mmgr_line_decimal(args->out, one->severity, 1u);
         mmgr_line_put(args->out, ",\"message\":{\"type\":\"markdown\",\"value\":");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                    .text = args->found_read->text + one->message_at, .length = one->message_size);
         mmgr_line_put(args->out, "},\"source\":\"orior\",\"code\":");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out, .text = one->code,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = one->code, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = one->code,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = one->code, .cap = POOL_BYTES}));
         mmgr_line_put(args->out, ",\"data\":{\"orior\":[");
         int first = 1;
         for (unsigned int fix = 0u; fix < args->found_read->fixes; fix += 1u)
@@ -386,14 +386,14 @@ unsigned long long cli_build_byte_at(const CliBuildsPathCfg *args)
                                    .src = args->text + start, .val = '\n', .bytes = (embed_word)(args->size - start)})
                              : NULL;
     const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - args->text) : args->size;
-    return start + EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = args->text + start,
+    return start + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->text + start,
                               .size = end - start, .col = args->col);
 }
 
-int cli_build_word_character(const CliEachLetterCfg *args)
+int cli_build_word_character(const EachLetterCfg *args)
 {
     unsigned int character = args->character;
-    return EMBED_CALL(cli_text_table.alphanumeric, CliTextCfg, .character = character) || (character == '_') ||
+    return EMBED_CALL(text_table.alphanumeric, TextCfg, .character = character) || (character == '_') ||
            (character == '$');
 }
 
@@ -402,16 +402,16 @@ unsigned long long cli_build_run_before(const CliBuildsTextAtCfg *args)
     const char *text = args->text;
     unsigned long long at = args->at;
     unsigned long long line_start = at;
-    line_start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = text, .at = line_start,
+    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = line_start,
                             .set = "\n");
     unsigned long long start = at;
     while (start > line_start)
     {
         unsigned long long length = 0ULL;
         const unsigned int character =
-            EMBED_CALL(cli_text_length.character_before, CliTextLengthCfg, .text = text + line_start,
+            EMBED_CALL(text_text_length.character_before, TextLengthCfg, .text = text + line_start,
                        .end_value = start - line_start, .length = &length);
-        if (!EMBED_CALL(args->of, CliEachLetterCfg, .character = character))
+        if (!EMBED_CALL(args->of, EachLetterCfg, .character = character))
         {
             break;
         }
@@ -430,7 +430,7 @@ void cli_build_relative(const CliBuildsItemsCfg *args)
     {
         return;
     }
-    (void)EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = args->items,
+    (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = args->items,
                      .label = args->value + base, .label_size = args->value_size - base, .type = args->type,
                      .detail = args->detail, .detail_size = args->detail_size, .insert = args->value + base,
                      .insert_size = args->value_size - base, .snippet = 0);
@@ -440,27 +440,27 @@ void cli_build_items(const CliBuildsItemsTypeCfg *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        unsigned long long label = cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_POOL_BYTES});
+        unsigned long long label = cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = POOL_BYTES});
         while ((label >= 2u) &&
                (memor.cmp(&(MemoriaCfg){.src = args->words[at] + label - 2u, .other = "()", .bytes = 2u}) == 0))
         {
             label -= 2u;
         }
-        (void)EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = args->items,
+        (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = args->items,
                          .label = args->words[at], .label_size = label, .type = args->type, .detail = args->detail,
-                         .detail_size = cellul.len(&(CatenaFinitaCfg){.src = args->detail, .cap = CLI_POOL_BYTES}),
+                         .detail_size = cellul.len(&(CatenaFinitaCfg){.src = args->detail, .cap = POOL_BYTES}),
                          .insert = args->words[at],
-                         .insert_size = cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_POOL_BYTES}),
+                         .insert_size = cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = POOL_BYTES}),
                          .snippet = 0);
     }
 }
 
 void cli_build_inside(const CliBuildsRootCfg *args)
 {
-    VerbaLinea line = {args->out_capacity, CLI_PATH_MAX_LEN, 0ULL};
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES});
+    VerbaLinea line = {args->out_capacity, PATH_MAX_LEN, 0ULL};
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
     const char after = args->folder[length];
-    if (!EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->folder, .other_pointer = args->root,
+    if (!EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->folder, .other_pointer = args->root,
                     .size = length) ||
         ((after != '\0') && (after != '/') && (after != '\\') && (length > 0u) && (args->root[length - 1u] != '/') &&
          (args->root[length - 1u] != '\\')))
@@ -469,10 +469,11 @@ void cli_build_inside(const CliBuildsRootCfg *args)
         return;
     }
     const char *rest = args->folder + length;
-    rest += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = rest, .at = 0ULL,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES}), .set = "/\\");
-    (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = &line, .text = rest, .from = '\\', .to = '/');
-    line.at = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->out_capacity,
+    rest += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = rest, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}), .set = "/\\");
+    (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line, .text = rest, .from = '\\',
+                     .to = '/');
+    line.at = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->out_capacity,
                          .at = line.at, .set = "/");
     (void)mmgr_line_finish(&line);
 }
@@ -481,8 +482,8 @@ int cli_build_snapshot(const CliBuildsSizeVersionCfg *args)
 {
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = args->version, .size = args->size,
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->version, .size = args->size,
                .from_u64s = &from, .to_u64s = &to);
-    return EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = args->version + from, .size = to - from,
+    return EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = args->version + from, .size = to - from,
                       .suffix = "-SNAPSHOT");
 }

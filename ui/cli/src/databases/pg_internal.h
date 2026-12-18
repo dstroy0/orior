@@ -28,7 +28,7 @@ typedef struct CliPgBodyCtx CliPgBodyCtx;
 struct CliPg
 {
     unsigned int place;
-    CliSocket socket;
+    Socket socket;
     unsigned char in[CLI_PG_READ];
     unsigned long long start;
     unsigned long long end;

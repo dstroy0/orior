@@ -72,7 +72,7 @@ typedef struct
     unsigned int type;
     unsigned int x;
     unsigned int y;
-} CliStep;
+} CatalogStep;
 
 // the tokens of `size` bytes of `text`, line by line, into the side: 1, or 0 where it contains more than a side stores
 int cli_structure_lex(const CliStructureTextCtx *args);
@@ -146,8 +146,8 @@ typedef struct CliStructureState
     CliNameOrder line_names;
     CliSide old;
     CliSide new;
-    CliStep line_steps[CLI_STRUCTURE_STEPS];
-    CliStep token_steps[CLI_STRUCTURE_STEPS];
+    CatalogStep line_steps[CLI_STRUCTURE_STEPS];
+    CatalogStep token_steps[CLI_STRUCTURE_STEPS];
     unsigned int row_left[CLI_STRUCTURE_STEPS];
     unsigned int row_right[CLI_STRUCTURE_STEPS];
     unsigned int starts[CLI_STRUCTURE_STEPS];
@@ -194,7 +194,7 @@ struct CliStructureACtx
     unsigned int n;
     const unsigned int *b;
     unsigned int m;
-    CliStep *steps;
+    CatalogStep *steps;
     unsigned int capacity;
     struct CliStructureState *state;
 };

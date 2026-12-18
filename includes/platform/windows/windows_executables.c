@@ -11,46 +11,46 @@
 
 // Where MSVC's cl is on the PATH and nothing set the environment it compiles in, Meson takes cl and cannot compile.
 // Meson sets the environment up only where no cl is on the PATH, and its setup and compile run without cl's folders
-int cli_executables_vsenv(void)
+int executables_vsenv(void)
 {
-    char include[CLI_PATH_MAX_LEN];
+    char include[PATH_MAX_LEN];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "INCLUDE",
                    .value_out = include, .capacity = sizeof(include)))
     {
         return 0;
     }
     static const char *const s_cl[1] = {"cl"};
-    char path[CLI_PATH_MAX_LEN];
-    return EMBED_CALL(cli_toolchains_names.on_path, CliToolchainsNamesCfg, .names = s_cl, .count = 1u, .program = path);
+    char path[PATH_MAX_LEN];
+    return EMBED_CALL(toolchains_names.on_path, ToolchainsNamesCfg, .names = s_cl, .count = 1u, .program = path);
 }
 
 // the dotnet folder under ProgramFiles
-unsigned int cli_executables_dotnet_installed(const CliExecutablesSystemPositionsCtx *args)
+unsigned int executables_dotnet_installed(const ExecutablesSystemPositionsCtx *args)
 {
-    char files[CLI_PATH_MAX_LEN];
+    char files[PATH_MAX_LEN];
     return (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ProgramFiles",
                        .value_out = files, .capacity = sizeof(files)) &&
-            EMBED_CALL(cli_executables_name_out_folder_internal.join, CliExecutablesNameOutFolderCtx, .folder = files,
+            EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = files,
                        .name = "dotnet", .out = args->positions[0]))
                ? 1u
                : 0u;
 }
 
-const char *cli_executables_unstarted(const CliExecutablesRootCfg *args)
+const char *executables_unstarted(const ExecutablesRootCfg *args)
 {
     // the exit code read as the unsigned number Windows writes it as
     const unsigned int status = args->has_code ? (unsigned int)args->code : 0u;
     if (status == 0xC0000135u)
     {
-        return cli_message("executables.dll-not-found");
+        return command_line_message("executables.dll-not-found");
     }
     if (status == 0xC000007Bu)
     {
-        return cli_message("executables.dll-bad-image");
+        return command_line_message("executables.dll-bad-image");
     }
     if (status == 0xC0000139u)
     {
-        return cli_message("executables.dll-entry-missing");
+        return command_line_message("executables.dll-entry-missing");
     }
     return NULL;
 }

@@ -6,7 +6,7 @@
 
 typedef struct
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     const char *key;
     const char *otherwise;

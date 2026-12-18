@@ -12,37 +12,37 @@
 #define CHECK_SIDE 64u
 
 // the raster that the check writes, the raster that the read fills, and the file between them
-static GuiColor s_pixels[CHECK_SIDE * CHECK_SIDE];
-static GuiColor s_read_pixels[CHECK_SIDE * CHECK_SIDE];
+static Color s_pixels[CHECK_SIDE * CHECK_SIDE];
+static Color s_read_pixels[CHECK_SIDE * CHECK_SIDE];
 static unsigned char s_file[1u << 16u];
 
 // the raster of the check at `width` by `height`
-static GuiRaster raster_of(GuiColor *pixels, unsigned int width, unsigned int height)
+static Raster raster_of(Color *pixels, unsigned int width, unsigned int height)
 {
-    return (GuiRaster){.width = width, .height = height, .pixels = pixels};
+    return (Raster){.width = width, .height = height, .pixels = pixels};
 }
 
 // The raster of `width` by `height` written into the file of the check, with its bytes into `size`: the answer
 static unsigned int written(unsigned int width, unsigned int height, unsigned long long room, unsigned long long *size)
 {
-    const GuiRaster raster = raster_of(s_pixels, width, height);
+    const Raster raster = raster_of(s_pixels, width, height);
     return EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = width, .height = height, .raster = &raster,
-                      .out = s_file, .room = room, .size_out = size, .owner = g_cli_view_owner);
+                      .out = s_file, .room = room, .size_out = size, .owner = g_view_owner);
 }
 
 // whether the file of `size` bytes reads back as the raster of `width` by `height`, pixel for pixel
 static int read_back(unsigned long long size, unsigned int width, unsigned int height)
 {
-    GuiRaster raster = raster_of(s_read_pixels, 0u, 0u);
-    if ((EMBED_CALL(gui_png.read, GuiPngCfg, .bytes = s_file, .size = size, .raster = &raster,
+    Raster raster = raster_of(s_read_pixels, 0u, 0u);
+    if ((EMBED_CALL(formats_png.read, PngCfg, .bytes = s_file, .size = size, .raster = &raster,
                     .capacity = CHECK_SIDE * CHECK_SIDE, .width_max = CHECK_SIDE, .height_max = CHECK_SIDE,
-                    .owner = g_cli_view_owner) != GUI_PNG_READ) ||
+                    .owner = g_view_owner) != PNG_READ) ||
         (raster.width != width) || (raster.height != height))
     {
         return 0;
     }
     return EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_read_pixels, .other = s_pixels,
-                      .bytes = (size_t)width * height * sizeof(GuiColor)) == 0;
+                      .bytes = (size_t)width * height * sizeof(Color)) == 0;
 }
 
 static void colors_checked(void)
@@ -54,7 +54,7 @@ static void colors_checked(void)
         for (unsigned int x = 0u; x < width; x += 1u)
         {
             const unsigned int alpha = (x == 5u) ? 0u : (((x * 7u) + (y * 3u)) & 0xffu) | 1u;
-            const GuiColor color =
+            const Color color =
                 (((x * 9u) & 0xffu) << 16u) | (((y * 11u) & 0xffu) << 8u) | (((x * y) + 17u) & 0xffu);
             s_pixels[(y * width) + x] = (alpha == 0u) ? 0u : ((alpha << 24u) | color);
         }
@@ -97,7 +97,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     colors_checked();
     plain_checked();
     refusals_checked();

@@ -35,7 +35,7 @@ static unsigned int s_passes;
 static unsigned int s_shell_answers;
 static int s_thread_refused;
 
-static unsigned int receive_given(const CliZmtpSocketCfg *args)
+static unsigned int receive_given(const ZmtpSocketCfg *args)
 {
     (void)args;
     if (s_message_at >= s_message_count)
@@ -45,29 +45,29 @@ static unsigned int receive_given(const CliZmtpSocketCfg *args)
     return 1u;
 }
 
-static const CliZmtpSocketNs s_test_receive = {.receive = receive_given};
+static const ZmtpSocketNs s_test_receive = {.receive = receive_given};
 
-static int message_write_given(const CliJupyterOutCtx *args)
+static int message_write_given(const JupyterOutCtx *args)
 {
     const ScriptMessage *const message = &s_messages[s_message_at];
     s_message_at += 1u;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->parent_out, .src = message->parent, .cap = CLI_KERNEL_ID});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->parent_out, .src = message->parent, .cap = KERNEL_ID});
     mmgr_line_put(args->out, message->text);
     return message->written;
 }
 
-static const CliJupyterOutNsTable s_test_write = {.kernel_now_write = cli_kernel_now_write,
+static const JupyterOutNsTable s_test_write = {.kernel_now_write = jupyter_kernel_now_write,
                                                   .kernel_message_write = message_write_given};
 
-static void shell_answer_given(const CliJupyterKernelParentCtx *args)
+static void shell_answer_given(const JupyterKernelParentCtx *args)
 {
     (void)args;
     s_shell_answers += 1u;
 }
 
-static const CliJupyterKernelParentNs s_test_parent = {.kernel_shell_answer = shell_answer_given};
+static const JupyterKernelParentNs s_test_parent = {.kernel_shell_answer = shell_answer_given};
 
-static unsigned long long spawn_read_given(const CliCapacityPipeHandleCtx *args)
+static unsigned long long spawn_read_given(const CapacityPipeHandleCtx *args)
 {
     if (s_piece_at >= s_piece_count)
     {
@@ -86,7 +86,8 @@ static unsigned long long spawn_read_given(const CliCapacityPipeHandleCtx *args)
     return size;
 }
 
-static const CliCapacityPipeHandleNs s_test_pipe = {.spawn_read = spawn_read_given, .spawn_waiting = cli_spawn_waiting};
+static const CapacityPipeHandleNs s_test_pipe = {.spawn_read = spawn_read_given,
+                                                 .spawn_waiting = command_line_spawn_waiting};
 
 static int pass_given(PlatformPoolPass *pass)
 {
@@ -98,37 +99,37 @@ static int pass_given(PlatformPoolPass *pass)
     return platform_pool_pass_entered(pass);
 }
 
-static int thread_given(const CliThreadCtx *args)
+static int thread_given(const ThreadCtx *args)
 {
     (void)args;
     return !s_thread_refused;
 }
 
-static const CliThreadNs s_test_thread = {
-    .thread_start = thread_given, .job_start = cli_thread_job_start, .job_waited = cli_thread_job_waited};
+static const ThreadNs s_test_thread = {
+    .thread_start = thread_given, .job_start = thread_job_start, .job_waited = thread_job_waited};
 
 // the source compiled here, with the test's socket, pipe, passes and threads
-#define cli_zmtp_socket s_test_receive
-#define cli_jupyter_out_internal s_test_write
-#define cli_jupyter_kernel_parent_internal s_test_parent
-#define cli_capacity_pipe_handle_internal s_test_pipe
+#define zmtp_socket s_test_receive
+#define jupyter_out_internal s_test_write
+#define jupyter_kernel_parent_internal s_test_parent
+#define capacity_pipe_handle_internal s_test_pipe
 #define platform_pool_pass_entered pass_given
-#define cli_thread_internal s_test_thread
+#define thread_internal s_test_thread
 #include "ui/cli/src/notebooks/jupyter_readers.c"
-#undef cli_zmtp_socket
-#undef cli_jupyter_out_internal
-#undef cli_jupyter_kernel_parent_internal
-#undef cli_capacity_pipe_handle_internal
+#undef zmtp_socket
+#undef jupyter_out_internal
+#undef jupyter_kernel_parent_internal
+#undef capacity_pipe_handle_internal
 #undef platform_pool_pass_entered
-#undef cli_thread_internal
+#undef thread_internal
 
 // the kernel of the cases, its readers' capacity, and the messages that whoever started it received
-static CliKernel s_kernel;
-static unsigned char s_capacity[(CLI_KERNEL_LINE * 8u) + 64u];
+static JupyterKernel s_kernel;
+static unsigned char s_capacity[(KERNEL_LINE * 8u) + 64u];
 static char s_received[4096];
 static unsigned int s_receipts;
 
-static void received(const CliKernelRecvCfg *args)
+static void received(const KernelRecvCfg *args)
 {
     VerbaLinea line = {s_received, sizeof(s_received), CLI_UNITY_LENGTH(s_received)};
     mmgr_line_put_n(&line, args->message, (args->size < 200ULL) ? args->size : 200ULL);
@@ -141,7 +142,7 @@ void setUp(void)
 {
     cli_unity_begun();
     memor.set(&(MemoriaCfg){.dst = &s_kernel, .val = 0, .bytes = sizeof(s_kernel)});
-    s_kernel.wake = (CliWake)CLI_WAKE_INIT;
+    s_kernel.wake = (Wake)WAKE_INIT;
     s_kernel.recv = received;
     s_message_count = 0u;
     s_message_at = 0u;
@@ -162,9 +163,9 @@ void tearDown(void)
 // ---- the readers of a socket and of the process's own output ----
 
 // the reader at `at` of the kernel, on the socket `socket`, which passes replies to their waiters where `replies`
-static CliKernelReader *reader_at(unsigned int at, const CliSocket *socket, int replies, unsigned long long capacity)
+static KernelReader *reader_at(unsigned int at, const Socket *socket, int replies, unsigned long long capacity)
 {
-    CliKernelReader *const reader = &s_kernel.readers[at];
+    KernelReader *const reader = &s_kernel.readers[at];
     reader->kernel = &s_kernel;
     reader->socket = socket;
     reader->replies = replies;
@@ -179,13 +180,13 @@ void test_a_shells_messages_end_its_request_and_go_to_their_waiter_or_to_whoever
     char reply_text[256];
     VerbaLinea reply = {reply_text, sizeof(reply_text), 0ULL};
     s_kernel.waiters[3].waiting = 1;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_kernel.waiters[3].id, .src = "p1", .cap = CLI_KERNEL_ID});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_kernel.waiters[3].id, .src = "p1", .cap = KERNEL_ID});
     s_kernel.waiters[3].reply = &reply;
     s_kernel.waiters[5].waiting = 0;
     // a waiter on another request, which takes no reply
     s_kernel.waiters[7].waiting = 1;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_kernel.waiters[7].id, .src = "p9", .cap = CLI_KERNEL_ID});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_kernel.waiters[5].id, .src = "p2", .cap = CLI_KERNEL_ID});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_kernel.waiters[7].id, .src = "p9", .cap = KERNEL_ID});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_kernel.waiters[5].id, .src = "p2", .cap = KERNEL_ID});
     s_messages[0] = (ScriptMessage){1, "p1", "reply one"};
     s_messages[1] = (ScriptMessage){1, "p2", "reply two"};
     s_messages[2] = (ScriptMessage){0, "", "unwritten"};
@@ -222,7 +223,7 @@ static void piece_put(const char *bytes, unsigned long long size)
 }
 
 // more bytes than a line holds, then the end of that line
-static char s_long[CLI_KERNEL_LINE + 8u];
+static char s_long[KERNEL_LINE + 8u];
 
 void test_the_process_lines_go_to_the_log_whole_and_a_long_one_in_pieces(void)
 {
@@ -235,16 +236,16 @@ void test_the_process_lines_go_to_the_log_whole_and_a_long_one_in_pieces(void)
     jupyter_log_read(reader_at(3u, NULL, 0, sizeof(s_capacity)));
     TEST_ASSERT_EQUAL_UINT(6u, s_receipts);
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_received, .cap = sizeof(s_received), .other = "\"content\":\"a\"}", .other_cap = CLI_POOL_BYTES}));
+        .src = s_received, .cap = sizeof(s_received), .other = "\"content\":\"a\"}", .other_cap = POOL_BYTES}));
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_received, .cap = sizeof(s_received), .other = "\"content\":\"tail\"}", .other_cap = CLI_POOL_BYTES}));
+        .src = s_received, .cap = sizeof(s_received), .other = "\"content\":\"tail\"}", .other_cap = POOL_BYTES}));
 }
 
 void test_a_line_past_the_logs_room_or_a_refused_pass_gives_nothing_more(void)
 {
     // a reader whose room past its line holds no line's message
     piece_put("a line of more bytes than the room past the line\n", 49u);
-    jupyter_log_read(reader_at(3u, NULL, 0, CLI_KERNEL_LINE + 32u));
+    jupyter_log_read(reader_at(3u, NULL, 0, KERNEL_LINE + 32u));
     TEST_ASSERT_EQUAL_UINT(0u, s_receipts);
     // the pass refused in the read: the part of a line that waits goes nowhere
     s_piece_at = 0u;
@@ -264,12 +265,12 @@ void test_a_line_past_the_logs_room_or_a_refused_pass_gives_nothing_more(void)
 
 void test_a_reader_starts_on_its_thread_and_one_that_cannot_ends_at_once(void)
 {
-    cli_kernel_reader_start(&(CliJupyterAtCtx){.kernel = &s_kernel, .at = 0u});
+    jupyter_kernel_reader_start(&(JupyterAtCtx){.kernel = &s_kernel, .at = 0u});
     TEST_ASSERT_EQUAL_PTR(&jupyter_socket_read, s_kernel.readers[0].thread.run);
-    cli_kernel_reader_start(&(CliJupyterAtCtx){.kernel = &s_kernel, .at = 4u});
+    jupyter_kernel_reader_start(&(JupyterAtCtx){.kernel = &s_kernel, .at = 4u});
     TEST_ASSERT_EQUAL_PTR(&jupyter_log_read, s_kernel.readers[4].thread.run);
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_ATOMIC_ADD_32(&s_kernel.read_state, 0u));
     s_thread_refused = 1;
-    cli_kernel_reader_start(&(CliJupyterAtCtx){.kernel = &s_kernel, .at = 1u});
+    jupyter_kernel_reader_start(&(JupyterAtCtx){.kernel = &s_kernel, .at = 1u});
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_ATOMIC_ADD_32(&s_kernel.read_state, 0u));
 }

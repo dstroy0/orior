@@ -16,32 +16,32 @@
 
 // A pad as a tick sees it: 1 where a device is in it, and the name of its device. Then a bit for each button of the
 // standard pad, in its order: the buttons down, the presses of the tick and its releases. Then the value of
-// each button from 0 to GUI_GAMEPAD_FULL, and of each axis from -GUI_GAMEPAD_FULL to GUI_GAMEPAD_FULL past the dead
+// each button from 0 to GAMEPAD_FULL, and of each axis from -GAMEPAD_FULL to GAMEPAD_FULL past the dead
 // zone. Last, each axis as its input gave it, which the dead zone of its stick reads
 typedef struct
 {
     unsigned int joined;
-    char name[GUI_GAMEPAD_NAME_BYTES];
+    char name[GAMEPAD_NAME_BYTES];
     embed_u32 down;
     embed_u32 pressed;
     embed_u32 released;
-    int buttons[GUI_GAMEPAD_BUTTONS];
-    int axes[GUI_GAMEPAD_AXES];
-    int axes_given[GUI_GAMEPAD_AXES];
+    int buttons[GAMEPAD_BUTTONS];
+    int axes[GAMEPAD_AXES];
+    int axes_given[GAMEPAD_AXES];
 } Reddo2dPad;
 
 // The pads of a game, one for each pad of the window
 typedef struct
 {
-    Reddo2dPad pads[GUI_GAMEPADS];
+    Reddo2dPad pads[GAMEPADS];
 } Reddo2dPads;
 
 typedef struct Reddo2dPadCfg Reddo2dPadCfg;
 
 // The input `input` folded into `pads`. A pad joined takes its name, and a pad gone releases each button down and
-// centers its sticks. A button is down at GUI_GAMEPAD_PRESS and above. A stick inside `dead_zone` of its middle, 0 for
+// centers its sticks. A button is down at GAMEPAD_PRESS and above. A stick inside `dead_zone` of its middle, 0 for
 // REDDO2D_PAD_DEAD_ZONE, is at its middle, and past it runs from 0 to full along its direction. An input of another
-// type, or of a pad past GUI_GAMEPADS, changes nothing
+// type, or of a pad past GAMEPADS, changes nothing
 void reddo2d_pad_folded(const Reddo2dPadCfg *args);
 // the tick of `pads` ended: the next tick has no press and no release until an input comes
 void reddo2d_pad_ticked(const Reddo2dPadCfg *args);
@@ -49,7 +49,7 @@ void reddo2d_pad_ticked(const Reddo2dPadCfg *args);
 struct Reddo2dPadCfg
 {
     Reddo2dPads *pads;
-    const GuiInput *input;
+    const Input *input;
     int dead_zone;
 };
 

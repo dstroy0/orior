@@ -296,9 +296,9 @@ EMBED_TABLE_STORAGE QueryLoopsRootTypesNs query_loops_root_types EMBED_UNUSED = 
 typedef struct
 {
     void (*names_join)(const QueryLoopsCfg *args);
-} CliLoopsNs;
-EMBED_TABLE_LAYOUT(CliLoopsNs, names_join);
-EMBED_TABLE_STORAGE CliLoopsNs cli_loops EMBED_UNUSED = {
+} LoopsNs;
+EMBED_TABLE_LAYOUT(LoopsNs, names_join);
+EMBED_TABLE_STORAGE LoopsNs learn_loops EMBED_UNUSED = {
     .names_join = query_names_join,
 };
 

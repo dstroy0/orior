@@ -35,26 +35,26 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 // whether the read of a script's bytes fails, as a file the search lists but cannot open
 static int s_read_refused;
 
-static unsigned char *file_alloc_given(const CliPathCtx *args)
+static unsigned char *file_alloc_given(const CommandLinePathCtx *args)
 {
-    return s_read_refused ? NULL : cli_path_internal.file_alloc(args);
+    return s_read_refused ? NULL : path_internal.file_alloc(args);
 }
 
-static const CliPathNs s_test_path = {.file_alloc = file_alloc_given};
+static const PathNs s_test_path = {.file_alloc = file_alloc_given};
 
 #define g_platform_guard s_test_guard
-#define cli_path_internal s_test_path
+#define path_internal s_test_path
 #include "ui/cli/src/code/python_paths_search.c"
 #undef g_platform_guard
-#undef cli_path_internal
+#undef path_internal
 
 // ---- the tree ----
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 // the folders that the search gave, each after a `|`, from the tree's top
 static char s_found[4096];
 
-static void found(const CliEachPathCfg *args)
+static void found(const EachPathCfg *args)
 {
     (void)args->context;
     VerbaLinea line = {s_found, sizeof(s_found), CLI_UNITY_LENGTH(s_found)};
@@ -67,10 +67,10 @@ static void found(const CliEachPathCfg *args)
 // `text` written as the file `name` of the tree, its folder made
 static void file(const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
     {
         (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     }
@@ -80,8 +80,8 @@ static void file(const char *name, const char *text)
 
 static void folder(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
 }
 
@@ -210,10 +210,10 @@ void test_a_script_whose_bytes_cannot_be_read_is_passed_over(void)
 
 void test_a_folder_too_long_to_hold_is_not_counted(void)
 {
-    char text[CLI_PATH_MAX_LEN * 2u];
+    char text[PATH_MAX_LEN * 2u];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "import os, sys\nsys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), \"");
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'x');
     }
@@ -225,9 +225,9 @@ void test_a_folder_too_long_to_hold_is_not_counted(void)
 
 void test_a_root_too_long_to_hold_whole_is_searched_as_given(void)
 {
-    char root[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     VerbaLinea line = {root, sizeof(root), 0ULL};
-    while (line.at < (CLI_PATH_MAX_LEN - 16u))
+    while (line.at < (PATH_MAX_LEN - 16u))
     {
         mmgr_line_put(&line, "far/");
     }
@@ -252,8 +252,8 @@ void test_a_script_of_a_git_tree_too_deep_to_open_is_passed_over(void)
     }
     // The path in the tree fits a path's room, which git's list holds. The tree's folder and it together pass that room
     const unsigned long long base_length = CLI_UNITY_LENGTH(base);
-    const unsigned long long within = (CLI_PATH_MAX_LEN + 4u) - CLI_UNITY_LENGTH(s_root);
-    char deep[CLI_PATH_MAX_LEN * 2u];
+    const unsigned long long within = (PATH_MAX_LEN + 4u) - CLI_UNITY_LENGTH(s_root);
+    char deep[PATH_MAX_LEN * 2u];
     VerbaLinea line = {deep, sizeof(deep), 0ULL};
     mmgr_line_put(&line, base);
     while ((line.at - base_length) < within)
@@ -266,7 +266,7 @@ void test_a_script_of_a_git_tree_too_deep_to_open_is_passed_over(void)
     {
         TEST_IGNORE_MESSAGE("the system makes no folder at a path this long");
     }
-    char script[CLI_PATH_MAX_LEN * 2u];
+    char script[PATH_MAX_LEN * 2u];
     VerbaLinea path = {script, sizeof(script), 0ULL};
     mmgr_line_put(&path, deep);
     mmgr_line_put(&path, "/x.py");
@@ -344,8 +344,8 @@ void test_a_reading_stays_for_thirty_seconds_of_its_tree(void)
     script_naming("a.py", "lib");
     TEST_ASSERT_EQUAL_UINT(1u, searched(s_root, 8u));
     // the script goes, and the reading kept still names its folder
-    char script[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "a.py", .joined = script);
+    char script[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "a.py", .joined = script);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = script));
     TEST_ASSERT_EQUAL_UINT(1u, searched(s_root, 8u));
     TEST_ASSERT_EQUAL_STRING("|lib", s_found);
@@ -359,8 +359,8 @@ void test_another_tree_is_searched_anew(void)
 {
     script_naming("a.py", "lib");
     TEST_ASSERT_EQUAL_UINT(1u, searched(s_root, 8u));
-    char other[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "lib", .joined = other);
+    char other[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "lib", .joined = other);
     TEST_ASSERT_EQUAL_UINT(0u, searched(other, 8u));
 }
 

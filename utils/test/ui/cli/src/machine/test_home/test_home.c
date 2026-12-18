@@ -15,11 +15,11 @@ static char s_error[1024];
 static char s_text[1u << 16u];
 
 // the generated menus file parsed: its tree, its root in `*made`
-static const CliJson *menus_created(unsigned int *made)
+static const Json *menus_created(unsigned int *made)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    char path[CLI_PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_err_msg_type_internal.home_ensure_menus, CliPathErrMsgTypeCtx,
+    char path[PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(path_err_msg_type_internal.home_ensure_menus, PathErrMsgTypeCtx,
                                 .path_out = path, .err_msg = &err_msg));
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
@@ -29,11 +29,11 @@ static const CliJson *menus_created(unsigned int *made)
 // the member `key` of the generated menus file is an empty list
 static void assert_empty_list(const char *key)
 {
-    unsigned int made = CLI_JSON_NONE;
-    const CliJson *const json = menus_created(&made);
-    const unsigned int list = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    unsigned int made = JSON_NONE;
+    const Json *const json = menus_created(&made);
+    const unsigned int list = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                          .object = made, .name = key);
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                         .node = list, .type = CFG_JSON_ARRAY),
                              key);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, json->node[list].count, key);
@@ -42,7 +42,7 @@ static void assert_empty_list(const char *key)
 void setUp(void)
 {
     cli_unity_begun();
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("home_home", home);
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home));
@@ -54,7 +54,7 @@ void tearDown(void)
 
 void test_the_menus_file_describes_hide(void)
 {
-    unsigned int made = CLI_JSON_NONE;
+    unsigned int made = JSON_NONE;
     (void)menus_created(&made);
     CLI_TEST_ASSERT_CONTAINS("hide", cli_unity_member_text(made, "about"));
 }

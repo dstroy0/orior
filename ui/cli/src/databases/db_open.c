@@ -8,7 +8,7 @@
 // Each connection is a record of its place, a place of the places' ticket ring. The grant of a place takes the place as
 // the connection opens, and its release gives it back as it closes. A stop goes inside a pass of the connection's
 // turnstiles. A link's stop goes to 0 and the passes drain before the link closes. Thus no stop reaches a closed link
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/messages/messages.h"
 #include "db_internal.h"
 
@@ -46,7 +46,7 @@ EMBED_INLINE int open_link(const DbOpenCtx *args)
     const CliDbConnection *const config = &args->open->config;
     const char *const host = (config->host[0] != '\0') ? config->host : "127.0.0.1";
     if ((config->ssh[0] == '\0') ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = config->type, .other = "sqlite", .cap = CLI_POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = config->type, .other = "sqlite", .cap = POOL_BYTES})))
     {
         return EMBED_CALL(
             cli_db_link_internal.link_open, CliDbLinkCtx, .link = link, .root = args->open->root, .config = config,
@@ -78,7 +78,7 @@ static int open_first(const CliDbRowCfg *args)
     VerbaLinea *const out = (VerbaLinea *)args->context;
     if ((out->at == 0ULL) && (args->count > 0u) && !args->values[0].null)
     {
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = out,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = out,
                    .text_bytes = (const unsigned char *)args->values[0].text, .length = args->values[0].size);
     }
     return 1;
@@ -87,7 +87,7 @@ static int open_first(const CliDbRowCfg *args)
 void cli_db_zone_read(const CliDbFailureContextCtx *args)
 {
     static const char s_zone[] = "SELECT IF(@@session.time_zone = 'SYSTEM', @@system_time_zone, @@session.time_zone)";
-    char zone[CLI_NAME_MAX_LEN];
+    char zone[NAME_MAX_LEN];
     VerbaLinea out = {zone, sizeof(zone) - 1u, 0ULL};
     if (args->open->query.type == CLI_DB_LINK_PG)
     {
@@ -105,7 +105,7 @@ void cli_db_zone_read(const CliDbFailureContextCtx *args)
     zone[out.at] = '\0';
     memor.cpy(&(MemoriaCfg){.dst = args->open->zone,
                             .src = zone,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = zone, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = zone, .cap = POOL_BYTES}) + 1u});
 }
 
 CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
@@ -117,12 +117,12 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
          sizeof(s_places[0].password)))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = cli_message("db-open.password-too-long"));
+                   .message = command_line_message("db-open.password-too-long"));
         return NULL;
     }
     CliDbOpen *open = NULL;
     embed_word stamp = 0u;
-    const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+    const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
                                                       (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
     if (place < CLI_DB_OPENS)
     {
@@ -133,28 +133,28 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
     if (open == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = cli_message("db-open.impero-many-database-connections"));
+                   .message = command_line_message("db-open.impero-many-database-connections"));
         return NULL;
     }
     open->config = *config;
     memor.cpy(&(MemoriaCfg){.dst = open->root,
                             .src = args->root,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
     if (args->password != NULL)
     {
         memor.cpy(
             &(MemoriaCfg){.dst = open->password,
                           .src = args->password,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}) + 1u});
     }
     else
     {
-        char account[CLI_PATH_MAX_LEN];
+        char account[PATH_MAX_LEN];
         VerbaLinea account_line = {account, sizeof(account), 0ULL};
         EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = config,
                    .out = &account_line);
         mmgr_line_finish(&account_line);
-        if (!EMBED_CALL(cli_service_internal.keychain_read, CliServiceCtx, .service = "database", .account = account,
+        if (!EMBED_CALL(service_internal.keychain_read, ServiceCtx, .service = "database", .account = account,
                         .out = open->password, .capacity = sizeof(open->password)))
         {
             open->password[0] = '\0';
@@ -215,7 +215,7 @@ void cli_db_close(const CliDbErrMsgCfg *args)
     const unsigned int place = (unsigned int)(args->open - s_places);
     // the connection's password lies in its record, zeroed as it closes. Then its place goes free
     mmgr_buf_zero(args->open, sizeof(*args->open));
-    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
+    ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }
 
 // a link taken and passed to `work`, made first where it is none, and let go where its connection broke. The next
@@ -248,7 +248,7 @@ static int open_with(const DbOpenCtx *args)
         if (args->runs)
         {
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->failure->hint,
-                                                 .src = cli_message("db-open.reconnect-hint"),
+                                                 .src = command_line_message("db-open.reconnect-hint"),
                                                  .cap = sizeof(args->failure->hint)});
         }
     }
@@ -318,7 +318,7 @@ int cli_db_stop(const CliDbErrMsgCfg *args)
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &args->open->stop_turnstiles, place);
     if (!has)
     {
-        mmgr_line_put(args->err_msg, cli_message("db-open.nothing-runs"));
+        mmgr_line_put(args->err_msg, command_line_message("db-open.nothing-runs"));
     }
     return sent;
 }
@@ -336,7 +336,7 @@ int cli_db_stop_read_state(const CliDbErrMsgCfg *args)
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &args->open->stop_turnstiles, place);
     if (!has)
     {
-        mmgr_line_put(args->err_msg, cli_message("db-open.nothing-read"));
+        mmgr_line_put(args->err_msg, command_line_message("db-open.nothing-read"));
     }
     return sent;
 }

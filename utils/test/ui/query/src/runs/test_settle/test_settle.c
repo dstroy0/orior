@@ -35,7 +35,7 @@ static int s_missing_unplaced;
 static int s_empty_unplaced;
 
 // the text that the run prints, put after the text before it with a line end
-static void text_printed(const CliEachLineSizeCfg *args)
+static void text_printed(const EachLineSizeCfg *args)
 {
     VerbaLinea line = {s_printed, sizeof(s_printed), CLI_UNITY_LENGTH(s_printed)};
     mmgr_line_put_n(&line, args->line, args->size);
@@ -44,7 +44,7 @@ static void text_printed(const CliEachLineSizeCfg *args)
 }
 
 // the answers in turn: no, then all
-static QueryAnswer answered(const CliEachPathCfg *args)
+static QueryAnswer answered(const EachPathCfg *args)
 {
     static const QueryAnswer s_answers[2] = {QUERY_ANSWER_NO, QUERY_ANSWER_ALL};
     unsigned int *const answer_index = args->context;
@@ -93,8 +93,8 @@ static void run_settled(void)
     {
         return;
     }
-    char found[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    char found[PATH_MAX_LEN];
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -115,11 +115,11 @@ static void run_settled(void)
     char base[QUERY_PATH_MAX_LEN];
     char folder[QUERY_PATH_MAX_LEN];
     char files[6][QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/settle",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/settle",
                .joined = base);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = base);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = base));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "qry", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "qry", .joined = folder);
     unsigned int answer_index = 0u;
     const QueryPrompter asker = {answered, &answer_index};
     QueryContext context = {s_root, &programs, {text_printed, NULL}, QUERY_LEAVE_PROMPT, asker, {{0}}, 0u, ""};
@@ -131,7 +131,7 @@ static void run_settled(void)
     const char *paths[6];
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = s_names[at], .joined = files[at]);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = s_names[at], .joined = files[at]);
         paths[at] = files[at];
         TEST_ASSERT_TRUE((s_tree[at] == NULL) ||
                          EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = files[at],

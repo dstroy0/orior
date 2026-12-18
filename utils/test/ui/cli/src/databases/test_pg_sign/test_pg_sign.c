@@ -66,7 +66,7 @@ static int send_given(const CliPgFailureTypeCtx *args)
     return 1;
 }
 
-static int socket_write_given(const CliBytesSizeCtx *args)
+static int socket_write_given(const BytesSizeCtx *args)
 {
     s_startup_size = args->size;
     return !s_writes_refused;
@@ -75,7 +75,7 @@ static int socket_write_given(const CliBytesSizeCtx *args)
 // the random bytes of a nonce, the same each time, or none where the case says
 static int s_random_refused;
 
-static int random_bytes_given(const CliSizeBytesCtx *args)
+static int random_bytes_given(const SizeBytesCtx *args)
 {
     memor.set(&(MemoriaCfg){.dst = args->bytes_out, .val = 0x5a, .bytes = args->size});
     return !s_random_refused;
@@ -83,19 +83,19 @@ static int random_bytes_given(const CliSizeBytesCtx *args)
 
 static const CliPgTypeNs s_test_message = {.message = message_given};
 static const CliPgFailureTypeNs s_test_send = {.send = send_given};
-static const CliBytesSizeNs s_test_write = {.socket_write = socket_write_given};
-static const CliSizeBytesNs s_test_random = {.random_bytes = random_bytes_given};
+static const BytesSizeNs s_test_write = {.socket_write = socket_write_given};
+static const SizeBytesNs s_test_random = {.random_bytes = random_bytes_given};
 
 // the source compiled here, with the case's server and random bytes
 #define cli_pg_type_internal s_test_message
 #define cli_pg_failure_type_internal s_test_send
-#define cli_bytes_size_internal s_test_write
-#define cli_size_bytes_internal s_test_random
+#define bytes_size_internal s_test_write
+#define size_bytes_internal s_test_random
 #include "ui/cli/src/databases/pg_sign.c"
 #undef cli_pg_type_internal
 #undef cli_pg_failure_type_internal
-#undef cli_bytes_size_internal
-#undef cli_size_bytes_internal
+#undef bytes_size_internal
+#undef size_bytes_internal
 
 // ---- the fixture ----
 
@@ -242,7 +242,7 @@ void test_a_server_first_message_with_no_nonce_salt_or_count_signs_nothing(void)
     for (unsigned int at = 0u; at < 9u; at += 1u)
     {
         TEST_ASSERT_FALSE_MESSAGE(scram_final_of(s_kinds[at].first), s_kinds[at].first);
-        TEST_ASSERT_EQUAL_STRING_MESSAGE(cli_message(s_kinds[at].id), s_failure.message, s_kinds[at].first);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE(command_line_message(s_kinds[at].id), s_failure.message, s_kinds[at].first);
     }
     // a count past what its field holds
     TEST_ASSERT_FALSE(scram_final_of("r=abcd,s=QQ==,i=1111111111111111111111111111111111111111"));
@@ -325,14 +325,14 @@ void test_a_server_that_offers_no_scram_or_a_system_with_no_secret_signs_nothing
     SENDS('R', 10u, "SCRAM-SHA-256\0");
     s_random_refused = 1;
     TEST_ASSERT_FALSE(signed_in("me", "pw"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("comms.system-did-not-give"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("comms.system-did-not-give"), s_failure.message);
 }
 
 void test_a_scram_message_out_of_its_turn_or_a_proof_that_does_not_agree_signs_nothing_in(void)
 {
     SENDS('R', 11u, "r=abc");
     TEST_ASSERT_FALSE(signed_in("me", "pw"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("pg-sign.server-went-sign-not"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("pg-sign.server-went-sign-not"), s_failure.message);
     // a final message where the call began none proves nothing but an empty signature
     setUp();
     SENDS('R', 12u, "v=");
@@ -341,7 +341,7 @@ void test_a_scram_message_out_of_its_turn_or_a_proof_that_does_not_agree_signs_n
     setUp();
     SENDS('R', 12u, "");
     TEST_ASSERT_FALSE(signed_in("me", "pw"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("pg-sign.server-did-not-prove"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("pg-sign.server-did-not-prove"), s_failure.message);
     // a server's first message that gives no nonce, and a proof of another signature
     setUp();
     SENDS('R', 10u, "SCRAM-SHA-256\0");
@@ -362,7 +362,7 @@ void test_a_scram_message_out_of_its_turn_or_a_proof_that_does_not_agree_signs_n
     SENDS('R', 10u, "SCRAM-SHA-256\0");
     SENDS('R', 11u, "");
     TEST_ASSERT_FALSE(signed_in("me", "pw"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("pg-sign.server-gave-no-nonce"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("pg-sign.server-gave-no-nonce"), s_failure.message);
 }
 
 void test_a_startup_past_its_room_one_that_does_not_write_and_a_server_that_goes_silent_sign_nothing_in(void)
@@ -370,7 +370,7 @@ void test_a_startup_past_its_room_one_that_does_not_write_and_a_server_that_goes
     static char s_user[CLI_PG_SIGN_TEXT * 2u];
     memor.set(&(MemoriaCfg){.dst = s_user, .val = 'u', .bytes = sizeof(s_user) - 1u});
     TEST_ASSERT_FALSE(signed_in(s_user, "pw"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("mysql-sign.user-s-database-s"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("mysql-sign.user-s-database-s"), s_failure.message);
     s_writes_refused = 1;
     TEST_ASSERT_FALSE(signed_in("me", "pw"));
     TEST_ASSERT_TRUE(s_failure.broken);
@@ -391,11 +391,11 @@ void test_a_sign_in_that_the_server_asks_of_no_kind_or_refuses_says_why_and_ssl_
     setUp();
     SENDS('E', ~0u, "SFATAL\0C28000\0Mno pg_hba.conf entry, no encryption\0\0");
     TEST_ASSERT_FALSE(signed_in("me", "pw"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("pg-sign.ssl-hint"), s_failure.hint);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("pg-sign.ssl-hint"), s_failure.hint);
     setUp();
     SENDS('E', ~0u, "SFATAL\0C28000\0MSSL off\0\0");
     TEST_ASSERT_FALSE(signed_in("me", "pw"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("pg-sign.ssl-hint"), s_failure.hint);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("pg-sign.ssl-hint"), s_failure.hint);
     setUp();
     SENDS('E', ~0u, "SFATAL\0C28P01\0Mpassword authentication failed\0\0");
     TEST_ASSERT_FALSE(signed_in("me", "pw"));

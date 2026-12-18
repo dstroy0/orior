@@ -44,7 +44,7 @@ EMBED_INLINE unsigned long long read_line_end(const DisasmVerifyReadCtx *args)
     unsigned long long size = args->size;
     unsigned long long at = args->at_value;
     unsigned long long end = at;
-    end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = end, .size = size,
+    end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end, .size = size,
                      .set = "\n");
     return end;
 }
@@ -76,7 +76,7 @@ unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args)
         unsigned long long name = at;
         if (defines)
         {
-            name = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->ir, .at = name,
+            name = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->ir, .at = name,
                               .size = end, .set = "@");
         }
         if (defines && (name < end))
@@ -85,8 +85,8 @@ unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args)
             // the bytes of a symbol's name as IR and the linker write one: letters and digits as classes, and the
             // rest as a set
             const unsigned long long name_end =
-                EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->ir, .at = name,
-                           .size = end, .classes = CLI_TEXT_CHARACTERS | CLI_TEXT_DIGITS, .set = "_.$");
+                EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->ir, .at = name,
+                           .size = end, .classes = TEXT_CHARACTERS | TEXT_DIGITS, .set = "_.$");
             if (name_end > name)
             {
                 // with no names to write, the code counts every function
@@ -94,7 +94,7 @@ unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args)
                     (args->names == NULL) ||
                     ((count < capacity) &&
                      EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->names[count],
-                                .capacity = CLI_NAME_MAX_LEN, .text = args->ir + name, .length = name_end - name));
+                                .capacity = NAME_MAX_LEN, .text = args->ir + name, .length = name_end - name));
                 count += retained ? 1u : 0u;
             }
         }
@@ -105,7 +105,7 @@ unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args)
 
 int cli_disasm_symbol_get(const CliDisasmVerifySizeTextCfg *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = NAME_MAX_LEN});
     int promoted = 0;
     for (unsigned long long at = 0ULL; at < args->size;)
     {
@@ -113,7 +113,7 @@ int cli_disasm_symbol_get(const CliDisasmVerifySizeTextCfg *args)
             EMBED_CALL(read_line_end, DisasmVerifyReadCtx, .text = args->text, .size = args->size, .at_value = at);
         // the line's last word is the symbol: an address, a type character and the name, each apart by one space
         unsigned long long word_text = end;
-        word_text = (at + EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+        word_text = (at + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                      .text = args->text + at, .at = word_text - at, .set = " "));
         const unsigned long long found = end - word_text;
         const int same =
@@ -121,7 +121,7 @@ int cli_disasm_symbol_get(const CliDisasmVerifySizeTextCfg *args)
             cellul.starts(&(CatenaFinitaCfg){.src = args->text + word_text, .other = args->name, .cap = found});
         if (same)
         {
-            return EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->symbol_out, .capacity = CLI_NAME_MAX_LEN,
+            return EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->symbol_out, .capacity = NAME_MAX_LEN,
                               .text = args->text + word_text, .length = found);
         }
         const int suffixed =
@@ -132,7 +132,7 @@ int cli_disasm_symbol_get(const CliDisasmVerifySizeTextCfg *args)
         if (suffixed)
         {
             promoted = EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->symbol_out,
-                                  .capacity = CLI_NAME_MAX_LEN, .text = args->text + word_text, .length = found);
+                                  .capacity = NAME_MAX_LEN, .text = args->text + word_text, .length = found);
         }
         at = end + 1ULL;
     }
@@ -181,7 +181,7 @@ EMBED_INLINE int read_decimal(const DisasmVerifyReadCtx *args)
     unsigned long long number = 0ULL;
     unsigned long long digits = 0ULL;
     unsigned long long stop = *at;
-    number = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = *at, .size = end, .end = &stop);
+    number = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = *at, .size = end, .end = &stop);
     digits = stop - *at;
     *at = stop;
     *value = number;
@@ -193,7 +193,7 @@ EMBED_INLINE void read_blanks(const DisasmVerifyReadCtx *args)
 {
     const char *text = args->text;
     unsigned long long *at = args->at;
-    *at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = *at,
+    *at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = *at,
                      .size = args->end, .set = " \t");
 }
 
@@ -203,7 +203,7 @@ EMBED_INLINE unsigned long long read_word(const DisasmVerifyReadCtx *args)
     const char *text = args->text;
     unsigned long long *at = args->at;
     const unsigned long long from = *at;
-    *at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = *at,
+    *at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = *at,
                      .size = args->end, .set = " \t\r");
     return *at - from;
 }
@@ -215,7 +215,7 @@ EMBED_INLINE int read_prefix(const DisasmVerifyReadCtx *args)
                                            "data16", "cs",  "ds",   "notrack", "bnd"};
     for (unsigned int each = 0u; each < (sizeof(prefixes) / sizeof(prefixes[0])); each += 1u)
     {
-        const unsigned long long known = cellul.len(&(CatenaFinitaCfg){.src = prefixes[each], .cap = CLI_NAME_MAX_LEN});
+        const unsigned long long known = cellul.len(&(CatenaFinitaCfg){.src = prefixes[each], .cap = NAME_MAX_LEN});
         if ((known == args->length) &&
             cellul.starts(&(CatenaFinitaCfg){.src = args->word_text, .other = prefixes[each], .cap = args->length}))
         {
@@ -379,7 +379,7 @@ EMBED_INLINE int read_ghidra_instruction(const DisasmVerifyReadCtx *args)
 
 int cli_disasm_objdump_read(const CliDisasmVerifySizeCfg *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->symbol, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->symbol, .cap = NAME_MAX_LEN});
     args->read_state->count = 0u;
     args->read_state->cut = 0;
     int inside = 0;
@@ -415,7 +415,7 @@ int cli_disasm_objdump_read(const CliDisasmVerifySizeCfg *args)
 
 int cli_disasm_ghidra_read(const CliDisasmVerifySizeCfg *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->symbol, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->symbol, .cap = NAME_MAX_LEN});
     args->read_state->count = 0u;
     args->read_state->cut = 0;
     int inside = 0;
@@ -468,11 +468,11 @@ EMBED_INLINE void read_one_spelling(const DisasmVerifyReadCtx *args)
 {
     unsigned long long length = 0ULL;
     length =
-        EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->mnemonic, .at = 0ULL,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->mnemonic, .cap = CLI_POOL_BYTES}), .set = ".");
+        EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->mnemonic, .at = 0ULL,
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->mnemonic, .cap = POOL_BYTES}), .set = ".");
     length = (length < (CLI_DISASM_MNEMONIC - 1u)) ? length : (CLI_DISASM_MNEMONIC - 1u);
     memor.cpy(&(MemoriaCfg){.dst = args->out, .src = args->mnemonic, .bytes = (embed_word)length});
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = args->out, .size = length);
+    EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->out, .size = length);
     args->out[length] = '\0';
     for (unsigned int each = 0u; each < (sizeof(s_spellings) / sizeof(s_spellings[0])); each += 1u)
     {

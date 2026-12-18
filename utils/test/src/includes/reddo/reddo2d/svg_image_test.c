@@ -33,12 +33,12 @@ static Reddo2dSvgGroup s_groups[CHECK_TABLE];
 static Reddo2dNameKey s_names[CHECK_TABLE];
 static Reddo2dSvgId s_ids[CHECK_TABLE];
 static Reddo2dSvgDocument s_document;
-static GuiColor s_pixels[CHECK_SIDE * CHECK_SIDE];
-static GuiRaster s_raster;
+static Color s_pixels[CHECK_SIDE * CHECK_SIDE];
+static Raster s_raster;
 static unsigned int s_shape;
-static GuiColor s_image_pixels[4] = {0xffff0000u, 0xff00ff00u, 0xff0000ffu, 0xffffffffu};
-static const GuiRaster s_image = {.width = 2u, .height = 2u, .pixels = s_image_pixels};
-static const GuiRaster *s_images[CHECK_TABLE];
+static Color s_image_pixels[4] = {0xffff0000u, 0xff00ff00u, 0xff0000ffu, 0xffffffffu};
+static const Raster s_image = {.width = 2u, .height = 2u, .pixels = s_image_pixels};
+static const Raster *s_images[CHECK_TABLE];
 
 // the length of a terminated text of the check
 static unsigned int length_of(const char *text)
@@ -59,13 +59,13 @@ static unsigned int document_of(const char *text)
                                      .xml = &s_xml, .line_out = &line);
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_svg_style.sheet_read, Reddo2dSvgStyleCfg, .xml_read = &s_xml, .rules = s_rules,
-                              .rules_room = CHECK_RULES, .count_out = &s_rules_count, .owner = g_cli_view_owner)
+                              .rules_room = CHECK_RULES, .count_out = &s_rules_count, .owner = g_view_owner)
                  : answer;
     answer = (answer == REDDO2D_READ)
                  ? EMBED_CALL(reddo2d_svg_document.counted, Reddo2dSvgDocumentCfg, .xml_read = &s_xml,
                               .rules_read = s_rules, .rules_count = s_rules_count, .shapes_out = &counts[0],
                               .layers_out = &counts[1], .groups_out = &counts[2], .ids_out = &counts[3],
-                              .resources_out = &counts[4], .owner = g_cli_view_owner)
+                              .resources_out = &counts[4], .owner = g_view_owner)
                  : answer;
     s_document = (Reddo2dSvgDocument){.shapes = s_shapes,
                                       .shapes_room = CHECK_TABLE,
@@ -80,7 +80,7 @@ static unsigned int document_of(const char *text)
                                       .ids_room = CHECK_TABLE};
     return (answer == REDDO2D_READ)
                ? EMBED_CALL(reddo2d_svg_document.read, Reddo2dSvgDocumentCfg, .xml_read = &s_xml, .rules_read = s_rules,
-                            .rules_count = s_rules_count, .document = &s_document, .owner = g_cli_view_owner)
+                            .rules_count = s_rules_count, .document = &s_document, .owner = g_view_owner)
                : answer;
 }
 
@@ -93,17 +93,17 @@ static unsigned int painted(const char *text, unsigned int given)
         s_pixels[at] = 0u;
     }
     s_images[0] = (given == 1u) ? &s_image : NULL;
-    s_raster = (GuiRaster){.width = CHECK_SIDE, .height = CHECK_SIDE, .pixels = s_pixels};
+    s_raster = (Raster){.width = CHECK_SIDE, .height = CHECK_SIDE, .pixels = s_pixels};
     const unsigned int answer = document_of(text);
     return (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &s_document,
                                                  .raster = &s_raster, .transform = {.scale_x = 1.0f, .scale_y = 1.0f},
                                                  .first_shape = 0u, .shapes = s_document.shapes_drawn,
-                                                 .images = s_images, .owner = g_cli_view_owner, .shape_out = &s_shape)
+                                                 .images = s_images, .owner = g_view_owner, .shape_out = &s_shape)
                                     : answer;
 }
 
 // the pixel x, y of the raster
-static GuiColor pixel(unsigned int x, unsigned int y)
+static Color pixel(unsigned int x, unsigned int y)
 {
     return s_pixels[(y * CHECK_SIDE) + x];
 }
@@ -158,7 +158,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     images_checked();
     return cli_on_check();
 }

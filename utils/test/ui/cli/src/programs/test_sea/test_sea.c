@@ -15,7 +15,7 @@
 
 static unsigned char s_program[0x2000];
 
-static CliSeaNote s_note;
+static SeaNote s_note;
 
 static char s_error[512];
 
@@ -75,7 +75,7 @@ static void note_created(void)
         number_append(s_heads[head][0] + 32u, s_heads[head][4], 8u);
         number_append(s_heads[head][0] + 40u, s_heads[head][5], 8u);
     }
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_sea_err_msg.note, CliSeaErrMsgCfg, .program = s_program, .size = sizeof(s_program),
+    TEST_ASSERT_TRUE(EMBED_CALL(sea_err_msg.note, SeaErrMsgCfg, .program = s_program, .size = sizeof(s_program),
                                 .data_size = 5ULL, .note = &s_note, .err_msg = &s_err_msg));
 }
 
@@ -95,9 +95,9 @@ void test_a_scripts_modules_from_outside_node_are_named(void)
         "const fs = require('fs');\nconst p = require(\"node:path\");\nconst x = require('./helper');"
         "\nimport y from 'left-pad';\nimport { readFile } from \"fs/promises\";\n"
         "const z = await import(`chalk`);\n";
-    char found[8][CLI_NAME_MAX_LEN];
+    char found[8][NAME_MAX_LEN];
     TEST_ASSERT_EQUAL_UINT(
-        3u, EMBED_CALL(cli_sea_table.outside, CliSeaCfg, .text = s_text, .found = found, .capacity = 8u));
+        3u, EMBED_CALL(sea_table.outside, SeaCfg, .text = s_text, .found = found, .capacity = 8u));
     TEST_ASSERT_EQUAL_STRING("./helper", found[0]);
     TEST_ASSERT_EQUAL_STRING("chalk", found[1]);
     TEST_ASSERT_EQUAL_STRING("left-pad", found[2]);
@@ -105,8 +105,8 @@ void test_a_scripts_modules_from_outside_node_are_named(void)
 
 void test_nodes_own_modules_are_not_named(void)
 {
-    char found[8][CLI_NAME_MAX_LEN];
-    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_sea_table.outside, CliSeaCfg,
+    char found[8][NAME_MAX_LEN];
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(sea_table.outside, SeaCfg,
                                           .text = "console.log(require('os').cpus().length);", .found = found,
                                           .capacity = 8u));
 }
@@ -115,7 +115,7 @@ void test_the_fuse_is_found(void)
 {
     static char s_fused[] = "head NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:0 tail";
     unsigned long long at = 0ULL;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_sea_err_msg_program_size.fuse_at, CliSeaErrMsgProgramSizeCfg,
+    TEST_ASSERT_TRUE(EMBED_CALL(sea_err_msg_program_size.fuse_at, SeaErrMsgProgramSizeCfg,
                                 .program = (const unsigned char *)s_fused, .size = sizeof(s_fused) - 1u, .at = &at,
                                 .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_CHAR('0', s_fused[at]);
@@ -125,7 +125,7 @@ void test_a_flipped_fuse_is_refused(void)
 {
     static char s_fused[] = "head NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:1 tail";
     unsigned long long at = 0ULL;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_sea_err_msg_program_size.fuse_at, CliSeaErrMsgProgramSizeCfg,
+    TEST_ASSERT_FALSE(EMBED_CALL(sea_err_msg_program_size.fuse_at, SeaErrMsgProgramSizeCfg,
                                  .program = (const unsigned char *)s_fused, .size = sizeof(s_fused) - 1u, .at = &at,
                                  .err_msg = &s_err_msg));
 }
@@ -135,7 +135,7 @@ void test_a_signature_at_the_end_is_found(void)
     unsigned long long found = 0ULL;
     unsigned long long length = 0ULL;
     signed_program_written();
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_sea_err_msg_program.signature, CliSeaErrMsgProgramCfg, .program = s_program,
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(sea_err_msg_program.signature, SeaErrMsgProgramCfg, .program = s_program,
                                         .size = 0x400u, .entry = &found, .length = &length, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_UINT64(SIGNATURE_ENTRY, found);
     TEST_ASSERT_EQUAL_UINT64(0x300ULL, length);
@@ -147,7 +147,7 @@ void test_a_program_with_its_signature_removed_has_none(void)
     unsigned long long length = 0ULL;
     signed_program_written();
     memor.set(&(MemoriaCfg){.dst = s_program + SIGNATURE_ENTRY, .val = 0, .bytes = 8u});
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_sea_err_msg_program.signature, CliSeaErrMsgProgramCfg, .program = s_program,
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(sea_err_msg_program.signature, SeaErrMsgProgramCfg, .program = s_program,
                                         .size = 0x300u, .entry = &found, .length = &length, .err_msg = &s_err_msg));
 }
 

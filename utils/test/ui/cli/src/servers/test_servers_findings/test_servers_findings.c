@@ -19,25 +19,25 @@ static int s_reserve_refused;
 static unsigned int s_temporaries;
 static unsigned int s_temporary_refused;
 
-static void emit_given(const CliServersSinkKeyCtx *args)
+static void emit_given(const ServersSinkKeyCtx *args)
 {
     VerbaLinea line = {s_emitted, sizeof(s_emitted), CLI_UNITY_LENGTH(s_emitted)};
     mmgr_line_put(&line, (line.at != 0ULL) ? " " : "");
-    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->uri, .cap = CLI_POOL_BYTES, .byte = '/'});
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->uri, .cap = POOL_BYTES, .byte = '/'});
     mmgr_line_put(&line, (slash != NULL) ? slash + 1 : args->uri);
     (void)mmgr_line_finish(&line);
     s_emits += 1u;
 }
 
-static const CliServersSinkKeyNs s_test_emit = {.emit_file = emit_given,
-                                                .emit_reporting_attributes = cli_servers_emit_reporting_attributes};
+static const ServersSinkKeyNs s_test_emit = {.emit_file = emit_given,
+                                                .emit_reporting_attributes = servers_emit_reporting_attributes};
 
-static int reserve_given(const CliJsonTreeNodesMaxCfg *args)
+static int reserve_given(const JsonTreeNodesMaxCfg *args)
 {
-    return !s_reserve_refused && cli_json_reserve(args);
+    return !s_reserve_refused && json_tree_json_reserve(args);
 }
 
-static const CliJsonTreeNodesMaxNs s_test_reserve = {.json_reserve = reserve_given};
+static const JsonTreeNodesMaxNs s_test_reserve = {.json_reserve = reserve_given};
 
 // The test's guard: the pool's, which refuses the temporary cell that the case names
 static MinimumSecurityGuard s_guard;
@@ -50,12 +50,12 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 }
 
 // the source compiled here, with the test's emit, reserve and guard
-#define cli_servers_sink_key_internal s_test_emit
-#define cli_json_tree_nodes_max s_test_reserve
+#define servers_sink_key_internal s_test_emit
+#define json_tree_nodes_max s_test_reserve
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/servers/servers_findings.c"
-#undef cli_servers_sink_key_internal
-#undef cli_json_tree_nodes_max
+#undef servers_sink_key_internal
+#undef json_tree_nodes_max
 #undef g_platform_guard
 
 void setUp(void)
@@ -68,12 +68,12 @@ void setUp(void)
     s_reserve_refused = 0;
     s_temporaries = 0u;
     s_temporary_refused = 0u;
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &g_cli_servers_checked);
+    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &g_servers_checked);
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &g_cli_servers_checked);
+    EMBED_CALL(keyed_name.clear, KeyedNameCfg, .keyed_out = &g_servers_checked);
 }
 
 // ---- the findings of each checker stored by file, and the files whose findings changed ----
@@ -84,29 +84,29 @@ static void stored(const char *id, const char *found, int always)
     s_emitted[0] = '\0';
     s_emits = 0u;
     s_temporaries = 0u;
-    cli_servers_findings_store(
-        &(CliServersSizeCtx){.id = id, .found = found, .size = CLI_UNITY_LENGTH(found), .always = always});
+    servers_findings_store(
+        &(ServersSizeCtx){.id = id, .found = found, .size = CLI_UNITY_LENGTH(found), .always = always});
 }
 
 // the stored findings of the file `path`, the JSON of its entry
 static const char *entry_of(const char *path)
 {
     static char s_entry[2048];
-    char uri[CLI_PATH_MAX_LEN];
-    char key[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_servers_path_uri_internal.uri_get, CliServersPathUriCtx, .path = path, .uri_out = uri);
-    EMBED_CALL(cli_lsp_length.key_get, CliLspLengthCfg, .uri = uri, .length = CLI_UNITY_LENGTH(uri), .key = key);
+    char uri[PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
+    EMBED_CALL(servers_path_uri_internal.uri_get, ServersPathUriCtx, .path = path, .uri_out = uri);
+    EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = uri, .length = CLI_UNITY_LENGTH(uri), .key = key);
     const unsigned int place =
-        EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &g_cli_servers_checked, .key = key);
+        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &g_servers_checked, .key = key);
     s_entry[0] = '\0';
-    if (place == CLI_KEYED_NONE)
+    if (place == KEYED_NONE)
     {
         return s_entry;
     }
-    CliKeyedEntry one = {0};
+    KeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = g_cli_servers_checked.page[place / CLI_KEYED_PAGE],
-                            .offset = (embed_word)(place % CLI_KEYED_PAGE) * sizeof(one),
+        &(CarcerMovableCfg){.cell = g_servers_checked.page[place / KEYED_PAGE],
+                            .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
                             .dst = &one,
                             .bytes = sizeof(one)});
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -118,11 +118,11 @@ static const char *entry_of(const char *path)
 // the entry `text` put in the store for the file `path`, as a store before this call would have it
 static void entry_put(const char *path, const char *text)
 {
-    char uri[CLI_PATH_MAX_LEN];
-    char key[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_servers_path_uri_internal.uri_get, CliServersPathUriCtx, .path = path, .uri_out = uri);
-    EMBED_CALL(cli_lsp_length.key_get, CliLspLengthCfg, .uri = uri, .length = CLI_UNITY_LENGTH(uri), .key = key);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_checked,
+    char uri[PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
+    EMBED_CALL(servers_path_uri_internal.uri_get, ServersPathUriCtx, .path = path, .uri_out = uri);
+    EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = uri, .length = CLI_UNITY_LENGTH(uri), .key = key);
+    TEST_ASSERT_TRUE(EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_checked,
                                 .key = key, .adjacent_value = uri, .text = text, .size_value = CLI_UNITY_LENGTH(text)));
 }
 
@@ -148,10 +148,10 @@ void test_each_checkers_findings_go_in_their_files_entry_and_a_change_emits_the_
 void test_findings_that_name_no_file_or_no_list_or_are_no_list_are_passed_over(void)
 {
     // a pair whose findings are no list, a pair with no path, and a path past a path's room
-    static char s_found[CLI_PATH_MAX_LEN + 256u];
+    static char s_found[PATH_MAX_LEN + 256u];
     VerbaLinea line = {s_found, sizeof(s_found), 0ULL};
     mmgr_line_put(&line, "[[\"c.c\",5],[7,[]],[\"");
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'p');
     }

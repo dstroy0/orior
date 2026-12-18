@@ -55,8 +55,8 @@
 // value of the press, then those of the pointer (skeleton_editor_curve.c)
 typedef struct
 {
-    char key[CLI_NAME_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
     CliSheetHead head;
     unsigned long long count;
     CliSheetFrame frame;

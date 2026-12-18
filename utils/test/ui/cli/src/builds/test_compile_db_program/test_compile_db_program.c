@@ -17,20 +17,20 @@ static const MinimumSecurityGuard *pool_guard(void)
     return g_platform_guard;
 }
 
-static const CliSystemFacts *facts_given(void)
+static const SystemFacts *facts_given(void)
 {
-    return &g_cli_system_facts;
+    return &g_system_facts;
 }
 
 // The test's guard: the pool's, which refuses a temporary cell of the compile owner once s_grants runs out
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 // the test's facts of the system, whose case folding a case sets
-static CliSystemFacts s_test_facts;
+static SystemFacts s_test_facts;
 
 static void *temporary_counted(size_t size, const CellOwner *owner)
 {
-    if ((owner == g_cli_compile_owner) && (s_grants != ~0u))
+    if ((owner == g_compile_owner) && (s_grants != ~0u))
     {
         if (s_grants == 0u)
         {
@@ -56,45 +56,45 @@ static int stamp_given(const CliCompileDbPathStampedCtx *args)
     if (s_stamp_fills)
     {
         s_stamp_fills = 0;
-        cli_unity_pool_filled(g_cli_text_owner);
+        cli_unity_pool_filled(g_text_owner);
     }
     return stamped;
 }
 
 // a folder's parent as the tree finds it, refused or given in its place where the case asks
-static int parent_given(const CliPathOutTypeCtx *args)
+static int parent_given(const PathOutTypeCtx *args)
 {
     if (s_parent != NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->out, .src = s_parent, .bytes = CLI_UNITY_LENGTH(s_parent) + 1u});
         return 1;
     }
-    return !s_parent_refused && cli_path_out_type_internal.path_parent(args);
+    return !s_parent_refused && path_out_type_internal.path_parent(args);
 }
 
 static const CliCompileDbPathStampedNs s_test_stamped = {.compile_stamp = stamp_given};
-static const CliPathOutTypeNs s_test_parent = {.path_parent = parent_given};
+static const PathOutTypeNs s_test_parent = {.path_parent = parent_given};
 
 // the source compiled here, with the test's guard, facts of the system, stamps and parents
 #define g_platform_guard s_test_guard
-#define g_cli_system_facts s_test_facts
+#define g_system_facts s_test_facts
 #define cli_compile_db_path_stamped_internal s_test_stamped
-#define cli_path_out_type_internal s_test_parent
+#define path_out_type_internal s_test_parent
 #include "ui/cli/src/builds/compile_db_program.c"
 #undef g_platform_guard
-#undef g_cli_system_facts
+#undef g_system_facts
 #undef cli_compile_db_path_stamped_internal
-#undef cli_path_out_type_internal
+#undef path_out_type_internal
 
 // the folder of a case's tree, the source the case looks for, and the program the search finds
-static char s_dir[CLI_PATH_MAX_LEN];
-static char s_main[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
+static char s_main[PATH_MAX_LEN];
 static CliProgram s_program;
 
 // the full path of `name` in `folder` into `path`
 static void path_in(const char *folder, const char *name, char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
 }
 
 // the file `name` in `folder`, written from `text` with each `@` in it the next of `values` in JSON's quotes
@@ -107,7 +107,7 @@ static void filled(const char *folder, const char *name, const char *text, const
     {
         if (at[0] == '@')
         {
-            EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line,
+            EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line,
                        .text = values[value], .length = CLI_UNITY_LENGTH(values[value]));
             value += 1u;
         }
@@ -123,7 +123,7 @@ static void filled(const char *folder, const char *name, const char *text, const
 // the folder `name` under `top` of the case's tree made, and its full path into `path`
 static void folder_made(const char *top, const char *name, char *path)
 {
-    char under[CLI_PATH_MAX_LEN];
+    char under[PATH_MAX_LEN];
     path_in(s_dir, top, under);
     path_in(under, name, path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path));
@@ -177,9 +177,9 @@ void tearDown(void)
 
 void test_a_cmake_target_that_makes_the_source_gives_its_program_of_the_folders_configuration(void)
 {
-    char build[CLI_PATH_MAX_LEN];
-    char reply[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char reply[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     cmake_made("debug", build, reply);
     cli_unity_file(reply, "index-1.json", TEST_INDEX);
     filled(
@@ -212,9 +212,9 @@ void test_a_cmake_target_that_makes_the_source_gives_its_program_of_the_folders_
 
 void test_a_cmake_target_with_no_name_group_or_toolchains_gives_its_program_as_it_can(void)
 {
-    char build[CLI_PATH_MAX_LEN];
-    char reply[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char reply[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     cmake_made("Build", build, reply);
     path_in(s_dir, "out/p", program);
     cli_unity_file(reply, "index-1.json", "{\"reply\": {\"codemodel-v2\": {\"jsonFile\": \"cm.json\"}}}");
@@ -240,9 +240,9 @@ void test_a_cmake_target_with_no_name_group_or_toolchains_gives_its_program_as_i
 
 void test_a_cmake_build_named_with_no_folder_gives_its_program_under_that_name(void)
 {
-    char build[CLI_PATH_MAX_LEN];
-    char reply[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char reply[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     cmake_made("g", build, reply);
     cli_unity_file(reply, "index-1.json", TEST_INDEX);
     filled(reply, "cm.json",
@@ -260,8 +260,8 @@ void test_a_cmake_build_named_with_no_folder_gives_its_program_under_that_name(v
 
 void test_a_cmake_reply_with_no_index_model_or_paths_gives_no_program(void)
 {
-    char build[CLI_PATH_MAX_LEN];
-    char reply[CLI_PATH_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char reply[PATH_MAX_LEN];
     cmake_made("a", build, reply);
     cmake_made("b", build, reply);
     cli_unity_file(reply, "index-1.json", "{");
@@ -278,10 +278,10 @@ void test_a_cmake_reply_with_no_index_model_or_paths_gives_no_program(void)
 
 void test_a_meson_executable_that_makes_the_source_gives_its_program_and_compilers_type(void)
 {
-    char build[CLI_PATH_MAX_LEN];
-    char info[CLI_PATH_MAX_LEN];
-    char app[CLI_PATH_MAX_LEN];
-    char other[CLI_PATH_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char info[PATH_MAX_LEN];
+    char app[PATH_MAX_LEN];
+    char other[PATH_MAX_LEN];
     meson_made("debug", build, info);
     path_in(build, "app", app);
     filled(info, "intro-targets.json",
@@ -309,9 +309,9 @@ void test_a_meson_executable_that_makes_the_source_gives_its_program_and_compile
 
 void test_a_build_whose_stamp_or_folder_the_tree_refuses_gives_no_program(void)
 {
-    char build[CLI_PATH_MAX_LEN];
-    char reply[CLI_PATH_MAX_LEN];
-    char info[CLI_PATH_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char reply[PATH_MAX_LEN];
+    char info[PATH_MAX_LEN];
     cmake_made("debug", build, reply);
     cli_unity_file(reply, "index-1.json", TEST_INDEX);
     meson_made("debug", build, info);
@@ -327,8 +327,8 @@ void test_a_build_whose_stamp_or_folder_the_tree_refuses_gives_no_program(void)
 
 void test_a_cmake_index_whose_cell_the_pool_refuses_gives_no_program(void)
 {
-    char build[CLI_PATH_MAX_LEN];
-    char reply[CLI_PATH_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char reply[PATH_MAX_LEN];
     cmake_made("debug", build, reply);
     cli_unity_file(reply, "index-1.json", TEST_INDEX);
     s_stamp_fills = 1;
@@ -337,8 +337,8 @@ void test_a_cmake_index_whose_cell_the_pool_refuses_gives_no_program(void)
 
 void test_a_meson_list_of_targets_whose_cell_the_pool_refuses_gives_no_program(void)
 {
-    char build[CLI_PATH_MAX_LEN];
-    char info[CLI_PATH_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char info[PATH_MAX_LEN];
     meson_made("debug", build, info);
     filled(info, "intro-targets.json",
            "[{\"type\": \"executable\", \"filename\": [\"a\"], \"target_sources\": [{\"sources\": [@]}]}]",
@@ -349,8 +349,8 @@ void test_a_meson_list_of_targets_whose_cell_the_pool_refuses_gives_no_program(v
 
 void test_a_meson_build_whose_folder_has_no_parent_is_its_own_configuration(void)
 {
-    char build[CLI_PATH_MAX_LEN];
-    char info[CLI_PATH_MAX_LEN];
+    char build[PATH_MAX_LEN];
+    char info[PATH_MAX_LEN];
     meson_made("debug", build, info);
     filled(info, "intro-targets.json",
            "[{\"type\": \"executable\", \"filename\": [\"a\"], \"target_sources\": [{\"sources\": [@]}]}]",
@@ -395,18 +395,18 @@ void test_a_program_with_debugging_information_or_built_later_ranks_higher(void)
 
 void test_a_path_on_a_system_that_folds_case_is_compared_in_lower_case(void)
 {
-    char out[CLI_PATH_MAX_LEN];
+    char out[PATH_MAX_LEN];
     s_test_facts.case_folded = 1;
-    EMBED_CALL(cli_same, CompileDbProgramCtx, .path = "C:\\Src\\Main.C", .out = out);
+    EMBED_CALL(executables_same, CompileDbProgramCtx, .path = "C:\\Src\\Main.C", .out = out);
     TEST_ASSERT_EQUAL_STRING("c:/src/main.c", out);
     s_test_facts.case_folded = 0;
-    EMBED_CALL(cli_same, CompileDbProgramCtx, .path = "C:\\Src\\Main.C", .out = out);
+    EMBED_CALL(executables_same, CompileDbProgramCtx, .path = "C:\\Src\\Main.C", .out = out);
     TEST_ASSERT_EQUAL_STRING("C:/Src/Main.C", out);
 }
 
 void test_a_search_whose_cells_the_pool_refuses_gives_no_program(void)
 {
-    cli_unity_pool_filled(g_cli_compile_owner);
+    cli_unity_pool_filled(g_compile_owner);
     TEST_ASSERT_FALSE(searched());
     cli_unity_pool_emptied();
     s_grants = 1u;
@@ -419,11 +419,11 @@ void test_a_configuration_is_one_of_two_in_either_case_and_one_past_a_names_room
     TEST_ASSERT_TRUE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = "RelWithDebInfo", .one = "debug",
                                 .other = "relwithdebinfo"));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = "Release", .one = "debug", .other = "x"));
-    static char s_long[CLI_NAME_MAX_LEN + 1u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'd', .bytes = CLI_NAME_MAX_LEN});
+    static char s_long[NAME_MAX_LEN + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'd', .bytes = NAME_MAX_LEN});
     TEST_ASSERT_FALSE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = s_long, .one = "debug", .other = "x"));
     // the call reads a name one byte shorter, and it is neither
-    s_long[CLI_NAME_MAX_LEN - 1u] = '\0';
+    s_long[NAME_MAX_LEN - 1u] = '\0';
     TEST_ASSERT_FALSE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = s_long, .one = "debug", .other = "x"));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = s_long, .one = "debug", .other = s_long));
 }

@@ -28,7 +28,7 @@ static void said(const char *word)
     (void)mmgr_line_finish(&line);
 }
 
-static void line_printed(const CliEachLineSizeCfg *args)
+static void line_printed(const EachLineSizeCfg *args)
 {
     VerbaLinea line = {s_said, sizeof(s_said), CLI_UNITY_LENGTH(s_said)};
     mmgr_line_ch(&line, '|');
@@ -352,7 +352,7 @@ static void header_folder_made(void)
 static unsigned long long header_read(char *text)
 {
     char path[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = QUERY_SWEEP_HOST_HEADER,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = QUERY_SWEEP_HOST_HEADER,
                .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, 1023ULL);
     text[(size < 1024ULL) ? size : 0ULL] = '\0';
@@ -600,7 +600,7 @@ void test_fewer_sweeps_than_the_least_write_no_header(void)
     TEST_ASSERT_EQUAL_INT(1, picked());
     TEST_ASSERT_EQUAL_STRING("|  fewer sweeps report than the host's sizes are written from", s_said);
     char path[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = QUERY_SWEEP_HOST_HEADER,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = QUERY_SWEEP_HOST_HEADER,
                .joined = path);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
     s_said[0] = '\0';
@@ -663,7 +663,7 @@ void test_a_sweep_takes_no_words(void)
     TEST_ASSERT_EQUAL_INT(-1, query_sweep_run(&(QueryLoopCfg){.context = &s_context, .words = words, .count = 1u,
                                                               .err_msg = &err_msg}));
     (void)mmgr_line_finish(&err_msg);
-    TEST_ASSERT_EQUAL_STRING(cli_message("sweep.sweep-takes-no-words"), why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("sweep.sweep-takes-no-words"), why);
     TEST_ASSERT_EQUAL_STRING("", s_said);
 }
 
@@ -711,7 +711,7 @@ void test_a_sweep_whose_bytes_the_pool_refuses_ends_its_run_and_says_so(void)
     s_refused = 1u;
     char why[256];
     TEST_ASSERT_EQUAL_INT(-1, swept(why, sizeof(why)));
-    TEST_ASSERT_EQUAL_STRING(cli_message("sweep.sweep-s-bytes-could"), why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("sweep.sweep-s-bytes-could"), why);
     TEST_ASSERT_EQUAL_STRING("|started|ended", s_said);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_appended_size);
 }

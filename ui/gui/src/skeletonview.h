@@ -126,6 +126,6 @@ _Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVI
                "the numbers of each part of the view stand apart");
 
 // the skeleton editor's table of the work host
-extern const GuiWorkTable gui_skeletonview_table;
+extern const WorkTable gui_skeletonview_table;
 
 #endif

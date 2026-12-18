@@ -60,7 +60,7 @@ static unsigned int styled_of(const char *text, unsigned int room, unsigned int 
                                      .xml = &s_xml, .line_out = line);
     answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_svg_style.sheet_read, Reddo2dSvgStyleCfg, .xml_read = &s_xml,
                                                    .rules = s_rules, .rules_room = room, .count_out = &s_rules_count,
-                                                   .owner = g_cli_view_owner, .line_out = line)
+                                                   .owner = g_view_owner, .line_out = line)
                                       : answer;
     return (answer == REDDO2D_READ)
                ? EMBED_CALL(reddo2d_svg_style.styled, Reddo2dSvgStyleCfg, .xml_read = &s_xml, .rules_read = s_rules,
@@ -158,7 +158,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     sheet_checked();
     cascade_checked();
     refusals_checked();

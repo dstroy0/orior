@@ -33,7 +33,7 @@ struct Reddo2dPngCfg
 {
     unsigned int width;
     unsigned int height;
-    const GuiRaster *raster;
+    const Raster *raster;
     unsigned char *out;
     unsigned long long room;
     unsigned long long *size_out;

@@ -20,7 +20,7 @@ struct CliPluginCatalogWhereCtx
 {
     VerbaLinea *err_msg;
     const char *where;
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     const char *required;
 };

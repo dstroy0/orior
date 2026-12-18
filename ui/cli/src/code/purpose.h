@@ -14,7 +14,7 @@
 // text files, each up to 512 KiB (purpose.c, purpose_comment.c)
 #ifndef PURPOSE_H
 #define PURPOSE_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 

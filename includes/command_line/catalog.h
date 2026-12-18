@@ -15,37 +15,37 @@
 #ifndef CATALOG_H
 #define CATALOG_H
 #include "../catalog/catalog_calls.h"
-#include "cli_internal.h"
+#include "command_line_base.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliCatalogJobsMaxCfg CliCatalogJobsMaxCfg;
-typedef struct CliCatalogTypeCfg CliCatalogTypeCfg;
-typedef struct CliCatalogIdGroupCfg CliCatalogIdGroupCfg;
-typedef struct CliCatalogTextProgramCfg CliCatalogTextProgramCfg;
-typedef struct CliCatalogKeyTypeCfg CliCatalogKeyTypeCfg;
-typedef struct CliCatalogFromCfg CliCatalogFromCfg;
-typedef struct CliCatalogFromIndexCfg CliCatalogFromIndexCfg;
-typedef struct CliCatalogIndexCfg CliCatalogIndexCfg;
-typedef struct CliCatalogCellsCfg CliCatalogCellsCfg;
-typedef struct CliCatalogKeyCfg CliCatalogKeyCfg;
-typedef struct CliCatalogKeyValuesCfg CliCatalogKeyValuesCfg;
-typedef struct CliCatalogCfg CliCatalogCfg;
-typedef struct CliCatalogTextCfg CliCatalogTextCfg;
-typedef struct CliCatalogChoiceCfg CliCatalogChoiceCfg;
-typedef struct CliCatalogIdCfg CliCatalogIdCfg;
-typedef struct CliCatalogRootCfg CliCatalogRootCfg;
-typedef struct CliCatalogWordCfg CliCatalogWordCfg;
-typedef struct CliCatalogTextValuesCfg CliCatalogTextValuesCfg;
+typedef struct CatalogJobsMaxCfg CatalogJobsMaxCfg;
+typedef struct CatalogTypeCfg CatalogTypeCfg;
+typedef struct CatalogIdGroupCfg CatalogIdGroupCfg;
+typedef struct CatalogTextProgramCfg CatalogTextProgramCfg;
+typedef struct CatalogKeyTypeCfg CatalogKeyTypeCfg;
+typedef struct CatalogFromCfg CatalogFromCfg;
+typedef struct CatalogFromIndexCfg CatalogFromIndexCfg;
+typedef struct CatalogIndexCfg CatalogIndexCfg;
+typedef struct CatalogCellsCfg CatalogCellsCfg;
+typedef struct CatalogKeyCfg CatalogKeyCfg;
+typedef struct CatalogKeyValuesCfg CatalogKeyValuesCfg;
+typedef struct CatalogCfg CatalogCfg;
+typedef struct CatalogTextCfg CatalogTextCfg;
+typedef struct CatalogChoiceCfg CatalogChoiceCfg;
+typedef struct CatalogIdCfg CatalogIdCfg;
+typedef struct CatalogRootCfg CatalogRootCfg;
+typedef struct CatalogWordCfg CatalogWordCfg;
+typedef struct CatalogTextValuesCfg CatalogTextValuesCfg;
 
 // none: no text, no job
-#define CLI_CATALOG_NONE 0xffffffffu
+#define CATALOG_NONE 0xffffffffu
 
 // how much of what a build does it prints as it runs. Where verbose, that is every command it runs, as it runs it. That
 // is the first choice, and so the one that a build takes where the caller gives none. Where quiet, it is what its tools
 // print of their own
-#define CLI_TRACE "trace"
-#define CLI_TRACE_VERBOSE "verbose"
-#define CLI_TRACE_QUIET "quiet"
+#define TRACE "trace"
+#define TRACE_VERBOSE "verbose"
+#define TRACE_QUIET "quiet"
 
 // How the code makes a step's argument list from the values given. Each type names the texts that it holds in turn:
 //
@@ -77,26 +77,26 @@ typedef struct CliCatalogTextValuesCfg CliCatalogTextValuesCfg;
 //   the step's environment, where they are another machine's. That is for a build of the type named
 enum
 {
-    CLI_ARG_LIT,
-    CLI_ARG_VALUE,
-    CLI_ARG_FLAG,
-    CLI_ARG_EACH,
-    CLI_ARG_WORDS,
-    CLI_ARG_ENV,
-    CLI_ARG_AROUND,
-    CLI_ARG_WHEN,
-    CLI_ARG_SET,
-    CLI_ARG_SET_WHEN,
-    CLI_ARG_UNPATH,
-    CLI_ARG_ONLY,
-    CLI_ARG_INPUT,
-    CLI_ARG_SET_FROM,
-    CLI_ARG_FORMAT,
-    CLI_ARG_FLAG_BUT,
-    CLI_ARG_ENV_BUT,
-    CLI_ARG_FOLDER,
-    CLI_ARG_SOURCE_DATE,
-    CLI_ARG_CROSS
+    ARG_LIT,
+    ARG_VALUE,
+    ARG_FLAG,
+    ARG_EACH,
+    ARG_WORDS,
+    ARG_ENV,
+    ARG_AROUND,
+    ARG_WHEN,
+    ARG_SET,
+    ARG_SET_WHEN,
+    ARG_UNPATH,
+    ARG_ONLY,
+    ARG_INPUT,
+    ARG_SET_FROM,
+    ARG_FORMAT,
+    ARG_FLAG_BUT,
+    ARG_ENV_BUT,
+    ARG_FOLDER,
+    ARG_SOURCE_DATE,
+    ARG_CROSS
 };
 
 // What a step runs: a bash script or a Python script by its path in the tree. Also a program that a build job writes
@@ -105,47 +105,47 @@ enum
 // a program opened on its own gets, where `system` asks for it
 enum
 {
-    CLI_PROGRAM_BASH,
-    CLI_PROGRAM_PYTHON,
-    CLI_PROGRAM_BUILT,
-    CLI_PROGRAM_TOOL,
-    CLI_PROGRAM_ORIOR,
-    CLI_PROGRAM_CREATED
+    PROGRAM_BASH,
+    PROGRAM_PYTHON,
+    PROGRAM_BUILT,
+    PROGRAM_TOOL,
+    PROGRAM_ORIOR,
+    PROGRAM_CREATED
 };
 
 // a catalog made empty, whose lists and texts the code takes at their max in one cell counted to `cells`. It holds
 // `jobs_max` jobs at max (catalog.c)
-void cli_catalog_alloc(const CliCatalogCellsCfg *args);
+void catalog_alloc(const CatalogCellsCfg *args);
 // a catalog emptied of its jobs, with its cell kept for the tree's jobs that the code reads into it again (catalog.c)
-void cli_catalog_emptied(const CliCatalogCellsCfg *args);
+void command_line_catalog_emptied(const CatalogCellsCfg *args);
 // a catalog made empty over the storage passed it
-void cli_catalog_begin(const CliCatalogJobsMaxCfg *args);
+void catalog_begin(const CatalogJobsMaxCfg *args);
 // a text stored in the catalog. Returns where it starts (catalog.c)
-unsigned int cli_catalog_text(const CliCatalogTextProgramCfg *args);
+unsigned int command_line_catalog_text(const CatalogTextProgramCfg *args);
 // the text at a place, the empty text for none (catalog.c)
-const char *cli_catalog_at(const CliCatalogTextCfg *args);
-// a job begun with its id, group, title, file and about. Returns its place, or CLI_CATALOG_NONE where the catalog is
+const char *catalog_at(const CatalogTextCfg *args);
+// a job begun with its id, group, title, file and about. Returns its place, or CATALOG_NONE where the catalog is
 // full (catalog.c)
-unsigned int cli_catalog_job(const CliCatalogIdGroupCfg *args);
+unsigned int catalog_job(const CatalogIdGroupCfg *args);
 // a param put on the last job (catalog.c)
-void cli_catalog_param(const CliCatalogKeyTypeCfg *args);
+void catalog_param(const CatalogKeyTypeCfg *args);
 // a choice put on the last param (catalog.c)
-void cli_catalog_choice(const CliCatalogChoiceCfg *args);
+void catalog_choice(const CatalogChoiceCfg *args);
 // a step put on the last job (catalog.c)
-void cli_catalog_step(const CliCatalogTextProgramCfg *args);
+void catalog_step(const CatalogTextProgramCfg *args);
 // an argument put on the last step, with its texts NULL past the last that it holds (catalog.c)
-void cli_catalog_arg(const CliCatalogTypeCfg *args);
+void catalog_arg(const CatalogTypeCfg *args);
 // a word put on the last argument's list (catalog.c)
-void cli_catalog_word(const CliCatalogWordCfg *args);
+void catalog_word(const CatalogWordCfg *args);
 // the params of a free-words input (catalog.c)
-void cli_catalog_words(const CliCatalogChoiceCfg *args);
+void catalog_words(const CatalogChoiceCfg *args);
 // the params of the build's trace, a choice of verbose or quiet, with verbose first (catalog.c)
-void cli_catalog_trace(const CliCatalogChoiceCfg *args);
-// the job of `id`, CLI_CATALOG_NONE where none is (catalog.c)
-unsigned int cli_catalog_find(const CliCatalogIdCfg *args);
-// the job at `index` of `from`, copied whole into `to`. Returns its place there, or CLI_CATALOG_NONE where it does not
+void catalog_trace(const CatalogChoiceCfg *args);
+// the job of `id`, CATALOG_NONE where none is (catalog.c)
+unsigned int catalog_find(const CatalogIdCfg *args);
+// the job at `index` of `from`, copied whole into `to`. Returns its place there, or CATALOG_NONE where it does not
 // fit (catalog.c)
-unsigned int cli_catalog_copy(const CliCatalogFromCfg *args);
+unsigned int catalog_copy(const CatalogFromCfg *args);
 // The capacity a job copied takes: its params, steps, args and list entries, and the bytes of its texts
 typedef struct
 {
@@ -154,43 +154,43 @@ typedef struct
     unsigned int args;
     unsigned int lists;
     unsigned long long text;
-} CliCatalogExtent;
+} CatalogExtent;
 // the capacity the job at `index` of `from` takes copied into a catalog of its own
-void cli_catalog_job_extent(const CliCatalogFromIndexCfg *args);
+void catalog_job_extent(const CatalogFromIndexCfg *args);
 // the values made empty (catalog.c)
-void cli_values_begin(const CliCatalogKeyValuesCfg *args);
+void command_line_values_begin(const CatalogKeyValuesCfg *args);
 // the `value` put after the values of `key` (catalog.c)
-void cli_values_append(const CliCatalogKeyValuesCfg *args);
+void command_line_values_append(const CatalogKeyValuesCfg *args);
 // the values of `key`, with their count into `count`, NULL where it has none (catalog.c)
-const unsigned int *cli_values_get(const CliCatalogKeyCfg *args);
+const unsigned int *command_line_values_get(const CatalogKeyCfg *args);
 // the first value of `key`, NULL where it has none (catalog.c)
-const char *cli_values_first(const CliCatalogKeyCfg *args);
+const char *command_line_values_first(const CatalogKeyCfg *args);
 // the text of the values at the place that the caller gives (catalog.c)
-const char *cli_values_at(const CliCatalogTextValuesCfg *args);
+const char *command_line_values_at(const CatalogTextValuesCfg *args);
 
 // the whole catalog read from the tree at `root` into `catalog`, in the order that the engine's own steps run
 // (catalog_jobs.c)
-void cli_catalog_read(const CliCatalogRootCfg *args);
+void command_line_catalog_read(const CatalogRootCfg *args);
 // the opening paragraph that a file gives of itself, into `out`. That is a Python module's docstring, or the comment
 // lines that a script or a source file opens with, past its license lines (catalog_scan.c)
-void cli_catalog_about(const CliCatalogCfg *args);
+void catalog_about(const CatalogCfg *args);
 // the jobs of the programs that a tree's builds make, put after the catalog's (executables_jobs.c)
-void cli_executables_jobs(const CliCatalogRootCfg *args);
+void command_line_executables_jobs(const CatalogRootCfg *args);
 // the jobs that deploy those programs, put after the catalog's (deploy_jobs.c)
-void cli_deploy_jobs(const CliCatalogRootCfg *args);
+void command_line_deploy_jobs(const CatalogRootCfg *args);
 // the jobs of the query, put after the catalog's (query_jobs.c)
-void cli_query_jobs(const CliCatalogRootCfg *args);
+void command_line_query_jobs(const CatalogRootCfg *args);
 
-struct CliCatalogJobsMaxCfg
+struct CatalogJobsMaxCfg
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     unsigned int jobs_max;
-    CliJob *jobs;
-    CliParam *params;
+    CatalogJob *jobs;
+    Param *params;
     unsigned int params_max;
-    CliStep *steps;
+    CatalogStep *steps;
     unsigned int steps_max;
-    CliArg *request;
+    Arg *request;
     unsigned int args_max;
     unsigned int *lists;
     unsigned int lists_max;
@@ -198,9 +198,9 @@ struct CliCatalogJobsMaxCfg
     unsigned int text_max;
 };
 
-struct CliCatalogTypeCfg
+struct CatalogTypeCfg
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     unsigned int type_u32;
     const char *a;
     const char *b;
@@ -209,9 +209,9 @@ struct CliCatalogTypeCfg
     int separated;
 };
 
-struct CliCatalogIdGroupCfg
+struct CatalogIdGroupCfg
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     const char *id;
     const char *group;
     const char *title;
@@ -220,276 +220,276 @@ struct CliCatalogIdGroupCfg
     const char *opens;
 };
 
-struct CliCatalogTextProgramCfg
+struct CatalogTextProgramCfg
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     const char *text;
     unsigned int program;
     const char *tool_program;
     int system;
 };
 
-struct CliCatalogKeyTypeCfg
+struct CatalogKeyTypeCfg
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     const char *key;
     const char *type;
     int required;
 };
 
-struct CliCatalogFromCfg
+struct CatalogFromCfg
 {
-    const CliCatalog *from;
+    const Catalog *from;
     unsigned int index;
-    CliCatalog *to;
+    Catalog *to;
 };
 
-struct CliCatalogFromIndexCfg
+struct CatalogFromIndexCfg
 {
-    const CliCatalog *from;
+    const Catalog *from;
     unsigned int index;
-    CliCatalogExtent *extent;
+    CatalogExtent *extent;
 };
 
-struct CliCatalogIndexCfg
+struct CatalogIndexCfg
 {
-    const CliCatalog *catalog_read;
+    const Catalog *catalog_read;
     unsigned int index;
     VerbaLinea *out;
 };
 
-struct CliCatalogCellsCfg
+struct CatalogCellsCfg
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     const CellOwner *cells;
     unsigned int jobs_max;
 };
 
-struct CliCatalogKeyCfg
+struct CatalogKeyCfg
 {
     const char *key;
-    const CliValues *values;
+    const Values *values;
     unsigned int *count;
 };
 
-struct CliCatalogKeyValuesCfg
+struct CatalogKeyValuesCfg
 {
     const char *key;
-    CliValues *values_out;
+    Values *values_out;
     const char *value;
 };
 
-struct CliCatalogCfg
+struct CatalogCfg
 {
     VerbaLinea *out;
     const char *path;
 };
 
-struct CliCatalogTextCfg
+struct CatalogTextCfg
 {
-    const CliCatalog *catalog_read;
+    const Catalog *catalog_read;
     unsigned int text_u32;
 };
 
-struct CliCatalogChoiceCfg
+struct CatalogChoiceCfg
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     const char *choice;
 };
 
-struct CliCatalogIdCfg
+struct CatalogIdCfg
 {
-    const CliCatalog *catalog_read;
+    const Catalog *catalog_read;
     const char *id;
 };
 
-struct CliCatalogRootCfg
+struct CatalogRootCfg
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     const char *root;
 };
 
-struct CliCatalogWordCfg
+struct CatalogWordCfg
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     const char *word_text;
 };
 
-struct CliCatalogTextValuesCfg
+struct CatalogTextValuesCfg
 {
     unsigned int text_u32;
-    const CliValues *values;
+    const Values *values;
 };
 
 typedef struct
 {
-    void (*take)(const CliCatalogCellsCfg *args);
-    void (*emptied)(const CliCatalogCellsCfg *args);
-} CliCatalogCellsNs;
-EMBED_TABLE_LAYOUT(CliCatalogCellsNs, take, emptied);
-EMBED_TABLE_STORAGE CliCatalogCellsNs cli_catalog_cells EMBED_UNUSED = {
-    .take = cli_catalog_alloc,
-    .emptied = cli_catalog_emptied,
+    void (*take)(const CatalogCellsCfg *args);
+    void (*emptied)(const CatalogCellsCfg *args);
+} CatalogCellsNs;
+EMBED_TABLE_LAYOUT(CatalogCellsNs, take, emptied);
+EMBED_TABLE_STORAGE CatalogCellsNs catalog_cells EMBED_UNUSED = {
+    .take = catalog_alloc,
+    .emptied = command_line_catalog_emptied,
 };
 
 typedef struct
 {
-    void (*choice)(const CliCatalogChoiceCfg *args);
-    void (*words)(const CliCatalogChoiceCfg *args);
-    void (*trace)(const CliCatalogChoiceCfg *args);
-} CliCatalogChoiceNs;
-EMBED_TABLE_LAYOUT(CliCatalogChoiceNs, choice, words, trace);
-EMBED_TABLE_STORAGE CliCatalogChoiceNs cli_catalog_choice_table EMBED_UNUSED = {
-    .choice = cli_catalog_choice,
-    .words = cli_catalog_words,
-    .trace = cli_catalog_trace,
+    void (*choice)(const CatalogChoiceCfg *args);
+    void (*words)(const CatalogChoiceCfg *args);
+    void (*trace)(const CatalogChoiceCfg *args);
+} CatalogChoiceNs;
+EMBED_TABLE_LAYOUT(CatalogChoiceNs, choice, words, trace);
+EMBED_TABLE_STORAGE CatalogChoiceNs catalog_choice_table EMBED_UNUSED = {
+    .choice = catalog_choice,
+    .words = catalog_words,
+    .trace = catalog_trace,
 };
 
 typedef struct
 {
-    void (*begin)(const CliCatalogJobsMaxCfg *args);
-} CliCatalogJobsMaxNs;
-EMBED_TABLE_LAYOUT(CliCatalogJobsMaxNs, begin);
-EMBED_TABLE_STORAGE CliCatalogJobsMaxNs cli_catalog_jobs_max EMBED_UNUSED = {
-    .begin = cli_catalog_begin,
+    void (*begin)(const CatalogJobsMaxCfg *args);
+} CatalogJobsMaxNs;
+EMBED_TABLE_LAYOUT(CatalogJobsMaxNs, begin);
+EMBED_TABLE_STORAGE CatalogJobsMaxNs catalog_jobs_max EMBED_UNUSED = {
+    .begin = catalog_begin,
 };
 
 typedef struct
 {
-    unsigned int (*text)(const CliCatalogTextProgramCfg *args);
-    void (*step)(const CliCatalogTextProgramCfg *args);
-} CliCatalogTextProgramNs;
-EMBED_TABLE_LAYOUT(CliCatalogTextProgramNs, text, step);
-EMBED_TABLE_STORAGE CliCatalogTextProgramNs cli_catalog_text_program EMBED_UNUSED = {
-    .text = cli_catalog_text,
-    .step = cli_catalog_step,
+    unsigned int (*text)(const CatalogTextProgramCfg *args);
+    void (*step)(const CatalogTextProgramCfg *args);
+} CatalogTextProgramNs;
+EMBED_TABLE_LAYOUT(CatalogTextProgramNs, text, step);
+EMBED_TABLE_STORAGE CatalogTextProgramNs catalog_text_program EMBED_UNUSED = {
+    .text = command_line_catalog_text,
+    .step = catalog_step,
 };
 
 typedef struct
 {
-    const char *(*at)(const CliCatalogTextCfg *args);
-} CliCatalogTextNsTable;
-EMBED_TABLE_LAYOUT(CliCatalogTextNsTable, at);
-EMBED_TABLE_STORAGE CliCatalogTextNsTable cli_catalog_text_table EMBED_UNUSED = {
-    .at = cli_catalog_at,
+    const char *(*at)(const CatalogTextCfg *args);
+} CatalogTextNsTable;
+EMBED_TABLE_LAYOUT(CatalogTextNsTable, at);
+EMBED_TABLE_STORAGE CatalogTextNsTable catalog_text_table EMBED_UNUSED = {
+    .at = catalog_at,
 };
 
 typedef struct
 {
-    unsigned int (*job)(const CliCatalogIdGroupCfg *args);
-} CliCatalogIdGroupNs;
-EMBED_TABLE_LAYOUT(CliCatalogIdGroupNs, job);
-EMBED_TABLE_STORAGE CliCatalogIdGroupNs cli_catalog_id_group EMBED_UNUSED = {
-    .job = cli_catalog_job,
+    unsigned int (*job)(const CatalogIdGroupCfg *args);
+} CatalogIdGroupNs;
+EMBED_TABLE_LAYOUT(CatalogIdGroupNs, job);
+EMBED_TABLE_STORAGE CatalogIdGroupNs catalog_id_group EMBED_UNUSED = {
+    .job = catalog_job,
 };
 
 typedef struct
 {
-    void (*param)(const CliCatalogKeyTypeCfg *args);
-} CliCatalogKeyTypeNs;
-EMBED_TABLE_LAYOUT(CliCatalogKeyTypeNs, param);
-EMBED_TABLE_STORAGE CliCatalogKeyTypeNs cli_catalog_key_type EMBED_UNUSED = {
-    .param = cli_catalog_param,
+    void (*param)(const CatalogKeyTypeCfg *args);
+} CatalogKeyTypeNs;
+EMBED_TABLE_LAYOUT(CatalogKeyTypeNs, param);
+EMBED_TABLE_STORAGE CatalogKeyTypeNs catalog_key_type EMBED_UNUSED = {
+    .param = catalog_param,
 };
 
 typedef struct
 {
-    void (*arg)(const CliCatalogTypeCfg *args);
-} CliCatalogTypeNs;
-EMBED_TABLE_LAYOUT(CliCatalogTypeNs, arg);
-EMBED_TABLE_STORAGE CliCatalogTypeNs cli_catalog_type EMBED_UNUSED = {
-    .arg = cli_catalog_arg,
+    void (*arg)(const CatalogTypeCfg *args);
+} CatalogTypeNs;
+EMBED_TABLE_LAYOUT(CatalogTypeNs, arg);
+EMBED_TABLE_STORAGE CatalogTypeNs command_line_catalog_type EMBED_UNUSED = {
+    .arg = catalog_arg,
 };
 
 typedef struct
 {
-    void (*word_text)(const CliCatalogWordCfg *args);
-} CliCatalogWordNs;
-EMBED_TABLE_LAYOUT(CliCatalogWordNs, word_text);
-EMBED_TABLE_STORAGE CliCatalogWordNs cli_catalog_word_table EMBED_UNUSED = {
-    .word_text = cli_catalog_word,
+    void (*word_text)(const CatalogWordCfg *args);
+} CatalogWordNs;
+EMBED_TABLE_LAYOUT(CatalogWordNs, word_text);
+EMBED_TABLE_STORAGE CatalogWordNs catalog_word_table EMBED_UNUSED = {
+    .word_text = catalog_word,
 };
 
 typedef struct
 {
-    unsigned int (*find)(const CliCatalogIdCfg *args);
-} CliCatalogIdNs;
-EMBED_TABLE_LAYOUT(CliCatalogIdNs, find);
-EMBED_TABLE_STORAGE CliCatalogIdNs cli_catalog_id EMBED_UNUSED = {
-    .find = cli_catalog_find,
+    unsigned int (*find)(const CatalogIdCfg *args);
+} CatalogIdNs;
+EMBED_TABLE_LAYOUT(CatalogIdNs, find);
+EMBED_TABLE_STORAGE CatalogIdNs catalog_id EMBED_UNUSED = {
+    .find = catalog_find,
 };
 
 typedef struct
 {
-    unsigned int (*copy)(const CliCatalogFromCfg *args);
-} CliCatalogFromNs;
-EMBED_TABLE_LAYOUT(CliCatalogFromNs, copy);
-EMBED_TABLE_STORAGE CliCatalogFromNs cli_catalog_from EMBED_UNUSED = {
-    .copy = cli_catalog_copy,
+    unsigned int (*copy)(const CatalogFromCfg *args);
+} CatalogFromNs;
+EMBED_TABLE_LAYOUT(CatalogFromNs, copy);
+EMBED_TABLE_STORAGE CatalogFromNs catalog_from EMBED_UNUSED = {
+    .copy = catalog_copy,
 };
 
 typedef struct
 {
-    void (*job_extent)(const CliCatalogFromIndexCfg *args);
-} CliCatalogFromIndexNs;
-EMBED_TABLE_LAYOUT(CliCatalogFromIndexNs, job_extent);
-EMBED_TABLE_STORAGE CliCatalogFromIndexNs cli_catalog_from_index EMBED_UNUSED = {
-    .job_extent = cli_catalog_job_extent,
+    void (*job_extent)(const CatalogFromIndexCfg *args);
+} CatalogFromIndexNs;
+EMBED_TABLE_LAYOUT(CatalogFromIndexNs, job_extent);
+EMBED_TABLE_STORAGE CatalogFromIndexNs catalog_from_index EMBED_UNUSED = {
+    .job_extent = catalog_job_extent,
 };
 
 typedef struct
 {
-    void (*values_begin)(const CliCatalogKeyValuesCfg *args);
-    void (*values_append)(const CliCatalogKeyValuesCfg *args);
-} CliCatalogKeyValuesNs;
-EMBED_TABLE_LAYOUT(CliCatalogKeyValuesNs, values_begin, values_append);
-EMBED_TABLE_STORAGE CliCatalogKeyValuesNs cli_catalog_key_values EMBED_UNUSED = {
-    .values_begin = cli_values_begin,
-    .values_append = cli_values_append,
+    void (*values_begin)(const CatalogKeyValuesCfg *args);
+    void (*values_append)(const CatalogKeyValuesCfg *args);
+} CatalogKeyValuesNs;
+EMBED_TABLE_LAYOUT(CatalogKeyValuesNs, values_begin, values_append);
+EMBED_TABLE_STORAGE CatalogKeyValuesNs catalog_key_values EMBED_UNUSED = {
+    .values_begin = command_line_values_begin,
+    .values_append = command_line_values_append,
 };
 
 typedef struct
 {
-    const unsigned int *(*values_get)(const CliCatalogKeyCfg *args);
-    const char *(*values_first)(const CliCatalogKeyCfg *args);
-} CliCatalogKeyNs;
-EMBED_TABLE_LAYOUT(CliCatalogKeyNs, values_get, values_first);
-EMBED_TABLE_STORAGE CliCatalogKeyNs cli_catalog_key EMBED_UNUSED = {
-    .values_get = cli_values_get,
-    .values_first = cli_values_first,
+    const unsigned int *(*values_get)(const CatalogKeyCfg *args);
+    const char *(*values_first)(const CatalogKeyCfg *args);
+} CatalogKeyNs;
+EMBED_TABLE_LAYOUT(CatalogKeyNs, values_get, values_first);
+EMBED_TABLE_STORAGE CatalogKeyNs catalog_key EMBED_UNUSED = {
+    .values_get = command_line_values_get,
+    .values_first = command_line_values_first,
 };
 
 typedef struct
 {
-    const char *(*values_at)(const CliCatalogTextValuesCfg *args);
-} CliCatalogTextValuesNs;
-EMBED_TABLE_LAYOUT(CliCatalogTextValuesNs, values_at);
-EMBED_TABLE_STORAGE CliCatalogTextValuesNs cli_catalog_text_values EMBED_UNUSED = {
-    .values_at = cli_values_at,
+    const char *(*values_at)(const CatalogTextValuesCfg *args);
+} CatalogTextValuesNs;
+EMBED_TABLE_LAYOUT(CatalogTextValuesNs, values_at);
+EMBED_TABLE_STORAGE CatalogTextValuesNs catalog_text_values EMBED_UNUSED = {
+    .values_at = command_line_values_at,
 };
 
 typedef struct
 {
-    void (*read)(const CliCatalogRootCfg *args);
-    void (*executables_jobs)(const CliCatalogRootCfg *args);
-    void (*deploy_jobs)(const CliCatalogRootCfg *args);
-    void (*query_jobs)(const CliCatalogRootCfg *args);
-} CliCatalogRootNs;
-EMBED_TABLE_LAYOUT(CliCatalogRootNs, read, executables_jobs, deploy_jobs, query_jobs);
-EMBED_TABLE_STORAGE CliCatalogRootNs cli_catalog_root EMBED_UNUSED = {
-    .read = cli_catalog_read,
-    .executables_jobs = cli_executables_jobs,
-    .deploy_jobs = cli_deploy_jobs,
-    .query_jobs = cli_query_jobs,
+    void (*read)(const CatalogRootCfg *args);
+    void (*executables_jobs)(const CatalogRootCfg *args);
+    void (*deploy_jobs)(const CatalogRootCfg *args);
+    void (*query_jobs)(const CatalogRootCfg *args);
+} CatalogRootNs;
+EMBED_TABLE_LAYOUT(CatalogRootNs, read, executables_jobs, deploy_jobs, query_jobs);
+EMBED_TABLE_STORAGE CatalogRootNs catalog_root EMBED_UNUSED = {
+    .read = command_line_catalog_read,
+    .executables_jobs = command_line_executables_jobs,
+    .deploy_jobs = command_line_deploy_jobs,
+    .query_jobs = command_line_query_jobs,
 };
 
 typedef struct
 {
-    void (*about)(const CliCatalogCfg *args);
-} CliCatalogNs;
-EMBED_TABLE_LAYOUT(CliCatalogNs, about);
-EMBED_TABLE_STORAGE CliCatalogNs cli_catalog_table EMBED_UNUSED = {
-    .about = cli_catalog_about,
+    void (*about)(const CatalogCfg *args);
+} CatalogNs;
+EMBED_TABLE_LAYOUT(CatalogNs, about);
+EMBED_TABLE_STORAGE CatalogNs catalog_table EMBED_UNUSED = {
+    .about = catalog_about,
 };
 
 #endif

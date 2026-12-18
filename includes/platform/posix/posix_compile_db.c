@@ -5,7 +5,7 @@
 
 #if !defined(_WIN32)
 
-const CliVsEnvironment *cli_compile_db_vs_environment(void)
+const VsEnvironment *compile_db_vs_environment(void)
 {
     return NULL;
 }

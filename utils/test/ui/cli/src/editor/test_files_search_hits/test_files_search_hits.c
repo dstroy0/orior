@@ -26,7 +26,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    cli_tree_forgotten();
+    tree_forgotten();
 }
 
 void test_a_workers_lines_are_stored_and_read_back_in_the_order_of_the_files(void)

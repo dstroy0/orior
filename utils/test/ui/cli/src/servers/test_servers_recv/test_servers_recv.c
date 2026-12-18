@@ -26,9 +26,9 @@ static char s_events[16][4096];
 
 static unsigned int s_event_count;
 
-static const CliJson *s_json;
+static const Json *s_json;
 
-static CliServersSink s_sink;
+static ServersSink s_sink;
 
 static char s_passed_on[256];
 
@@ -41,7 +41,7 @@ static unsigned long long s_check_done;
 static unsigned long long s_check_total;
 
 // an event received recorded as `event json`
-static void event_recorded(const CliEachEventJsonSizeCfg *args)
+static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
@@ -55,7 +55,7 @@ static void event_recorded(const CliEachEventJsonSizeCfg *args)
 }
 
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
-static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
+static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
     VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
@@ -65,7 +65,7 @@ static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
 }
 
 // the progress of the tree's check, at its last move
-static void check_counted(const CliServerCheckCfg *args)
+static void check_counted(const ServerCheckCfg *args)
 {
     s_check_moves += 1u;
     s_check_done = args->done;
@@ -75,7 +75,7 @@ static void check_counted(const CliServerCheckCfg *args)
 // `text` read into the shared tree: its root
 static unsigned int text_parsed(const char *text)
 {
-    unsigned int read = CLI_JSON_NONE;
+    unsigned int read = JSON_NONE;
     s_json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &read);
     return read;
 }
@@ -84,7 +84,7 @@ static unsigned int text_parsed(const char *text)
 static const char *server_requested(const char *method, const char *params)
 {
     VerbaLinea answer = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(cli_lsp_recv.recv, CliLspRecvCfg, .context = (void *)&s_sink, .method = method, .params = params,
+    EMBED_CALL(lsp_recv.recv, LspRecvCfg, .context = (void *)&s_sink, .method = method, .params = params,
                .size = CLI_UNITY_LENGTH(params), .answer = &answer);
     (void)mmgr_line_finish(&answer);
     return s_out;
@@ -93,12 +93,12 @@ static const char *server_requested(const char *method, const char *params)
 // the count of the items of the array `member` of what was received at `at`, its event after the first space
 static unsigned int event_items(unsigned int at, const char *member)
 {
-    const char *const json = cellul.chr(&(CatenaFinitaCfg){.src = s_events[at], .cap = CLI_POOL_BYTES, .byte = ' '});
+    const char *const json = cellul.chr(&(CatenaFinitaCfg){.src = s_events[at], .cap = POOL_BYTES, .byte = ' '});
     const unsigned int read = text_parsed((json != NULL) ? json + 1 : "null");
-    const unsigned int array = (member != NULL) ? EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int array = (member != NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                              .json_read = s_json, .object = read, .name = member)
                                                 : read;
-    return EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json, .node = array,
+    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json, .node = array,
                       .type = CFG_JSON_ARRAY)
                ? s_json->node[array].count
                : 0u;
@@ -107,7 +107,7 @@ static unsigned int event_items(unsigned int at, const char *member)
 void setUp(void)
 {
     cli_unity_begun();
-    s_sink = (CliServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
+    s_sink = (ServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
     s_event_count = 0u;
     s_check_moves = 0u;
 }
@@ -126,13 +126,13 @@ void test_the_settings_on_by_default_stay_on(void)
     const unsigned int python = text_parsed(server_requested(
         "workspace/configuration", "{\"items\":[{\"section\":\"python\"},{\"section\":\"python.analysis\"}]}"));
     const unsigned int analysis =
-        EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
-                   .object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                   .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                         .json_read = s_json, .array = python, .index = 0u),
                    .name = "analysis");
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
+        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                       .object = analysis, .name = "useLibraryCodeForTypes"),
                    .type = CFG_JSON_TRUE));
 }
@@ -144,16 +144,16 @@ void test_pythons_analysis_is_alike_either_way(void)
     const unsigned int python = text_parsed(server_requested(
         "workspace/configuration", "{\"items\":[{\"section\":\"python\"},{\"section\":\"python.analysis\"}]}"));
     const unsigned int analysis =
-        EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
-                   .object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                   .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                         .json_read = s_json, .array = python, .index = 0u),
                    .name = "analysis");
     VerbaLinea one = {first, sizeof(first), 0ULL};
     VerbaLinea two = {second, sizeof(second), 0ULL};
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = s_json, .node = analysis,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = s_json, .node = analysis,
                .out = &one, .indent = 0u, .sorted = 1);
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = s_json,
-               .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = s_json,
+               .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
                                   .array = python, .index = 1u),
                .out = &two, .indent = 0u, .sorted = 1);
     TEST_ASSERT_EQUAL_UINT64(one.at, two.at);
@@ -166,6 +166,6 @@ void test_an_edit_the_server_requests_is_applied_and_passed_on(void)
                                                                     "{\"edit\":{\"changes\":{\"file:///t/a.c\":[]}}}"));
     TEST_ASSERT_EQUAL_UINT(1u, s_event_count);
     TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_events[0], .other = "lsp-edits ", .cap = CLI_POOL_BYTES}));
+        cellul.starts(&(CatenaFinitaCfg){.src = s_events[0], .other = "lsp-edits ", .cap = POOL_BYTES}));
     TEST_ASSERT_EQUAL_UINT(1u, event_items(0u, NULL));
 }

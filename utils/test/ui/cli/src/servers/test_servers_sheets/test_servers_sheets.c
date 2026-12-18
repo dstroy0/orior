@@ -18,13 +18,13 @@ static const embed_u32 s_page[4] = {0xff0000ffu, 0xff00ff00u, 0xffff0000u, 0xfff
 // the key of the file at `path` into `key`
 static void key_of(const char *path, char *key)
 {
-    EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = path, .key_out = key);
+    EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = path, .key_out = key);
 }
 
 // a movable cell of `bytes` bytes, filled from `from`
 static const CarcerMovableEntry *cell_of(const void *from, size_t bytes)
 {
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_servers_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_servers_owner);
     TEST_ASSERT_NOT_NULL(cell);
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = 0u, .src = from, .bytes = bytes});
@@ -53,7 +53,7 @@ static CliSheetMade made_of(unsigned int x)
 // the sheet of a case put for the file at `path` by the check `run`. 1 where the store takes it
 static int put(const char *path, unsigned long long run, unsigned int x)
 {
-    char key[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
     key_of(path, key);
     CliSheetMade made = made_of(x);
     return cli_servers_sheets_put(key, run, &made);

@@ -27,9 +27,9 @@ typedef struct
 {
     int used;
     unsigned long long run;
-    CliRunSink sink;
-    char root[CLI_PATH_MAX_LEN];
-    CliCatalog catalog;
+    RunSink sink;
+    char root[PATH_MAX_LEN];
+    Catalog catalog;
     const CarcerMovableEntry *job_cell;
     unsigned long long job_bytes;
     unsigned long long values_at;
@@ -39,12 +39,12 @@ typedef struct
     unsigned long long arg_at;
     unsigned long long list_at;
     unsigned long long text_at;
-    CliThread thread;
+    Thread thread;
     int ended;
     embed_atomic_u32 stopped;
     unsigned long long process;
     unsigned long long group;
-    CliRunLines *lines;
+    RunLines *lines;
     unsigned long long began;
     double first;
     int has_first;
@@ -55,8 +55,8 @@ typedef struct
 typedef struct
 {
     unsigned char *cell;
-    CliCatalog catalog;
-    CliValues *values;
+    Catalog catalog;
+    Values *values;
 } CliRunPinned;
 
 // the run's job copied from `catalog` into a cell sized to it, and a cell taken for its lines. 1, or 0 with why given
@@ -76,14 +76,14 @@ void cli_run_line(const CliRunnerRunStreamCtx *args);
 // a thread of their own
 void cli_run_output_relay(const CliRunnerRunSpawnedCtx *args);
 // the pages that a job wrote: every .html file in its view folder, and every .html path that its output names that is a
-// file. Each goes by its path in the tree, in order and each once, into `views`, sized for CLI_VIEWS_MAX. Their count
+// file. Each goes by its path in the tree, in order and each once, into `views`, sized for VIEWS_MAX. Their count
 unsigned int cli_run_pages(const CliRunnerRootCtx *args);
 
 // the runs open, the next run's number, each read and written in a job of the runs, and the wake over them. Then
 // `run` with `context` run as one job of the runs (runner_run.c)
-extern CliRun g_cli_runs[CLI_RUNS_MAX];
+extern CliRun g_cli_runs[RUNNER_RUNS_MAX];
 extern unsigned long long g_cli_next_run;
-extern CliWake g_cli_runs_wake;
+extern Wake g_cli_runs_wake;
 void cli_runs_run(void (*run)(void *context), void *context);
 // a run's steps taken in turn, its end reported after the last: the function its thread runs
 void cli_run_steps(void *context);
@@ -91,7 +91,7 @@ void cli_run_steps(void *context);
 struct CliRunnerRunCtx
 {
     CliRun *run;
-    const CliCatalog *catalog;
+    const Catalog *catalog;
     unsigned int job;
     VerbaLinea *err_msg;
     CliRunPinned *pinned;
@@ -101,8 +101,8 @@ struct CliRunnerRootCtx
 {
     const char *root;
     const char *view_out;
-    const CliRunLines *lines;
-    char (*views)[CLI_PATH_MAX_LEN];
+    const RunLines *lines;
+    char (*views)[PATH_MAX_LEN];
 };
 
 struct CliRunnerRunStreamCtx

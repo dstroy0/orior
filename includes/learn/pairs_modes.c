@@ -102,7 +102,7 @@ int query_text_identity(const QueryPairsContextErrMsgCtx *args)
                .under = QUERY_TABLE "/Lstar.klq", .path_out = klq);
     memor.cpy(&(MemoriaCfg){.dst = run_folder,
                             .src = folder,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}) + 1u});
     static QueryRun s_run;
     if (!EMBED_CALL(query_loops_context_run.context_start, QueryLoopsContextRunCfg, .context = context,
                     .run_out = &s_run, .folder = run_folder, .err_msg = err_msg))
@@ -120,7 +120,7 @@ int query_text_identity(const QueryPairsContextErrMsgCtx *args)
                                 .code = &code, .err_msg = err_msg);
     if (whole && (code != 0LL))
     {
-        mmgr_line_put(err_msg, cli_message("pairs-modes.sides-not-written"));
+        mmgr_line_put(err_msg, command_line_message("pairs-modes.sides-not-written"));
         whole = 0;
     }
     static QueryWords s_compile;
@@ -148,7 +148,7 @@ int query_text_identity(const QueryPairsContextErrMsgCtx *args)
                                 .code = &code, .err_msg = err_msg);
     if (whole && (code != 0LL))
     {
-        mmgr_line_put(err_msg, cli_message("pairs-modes.nvcc-did-not-compile"));
+        mmgr_line_put(err_msg, command_line_message("pairs-modes.nvcc-did-not-compile"));
         whole = 0;
     }
     const char *const listing[4] = {s_cuobjdump, "-sass", cubin, NULL};
@@ -158,7 +158,7 @@ int query_text_identity(const QueryPairsContextErrMsgCtx *args)
                             .code = &code, .err_msg = err_msg);
     if (whole && (code != 0LL))
     {
-        mmgr_line_put(err_msg, cli_message("pairs-modes.cuobjdump-did-not-read"));
+        mmgr_line_put(err_msg, command_line_message("pairs-modes.cuobjdump-did-not-read"));
         whole = 0;
     }
     // the listing written beside the sides, which the engine reads from the disk
@@ -175,7 +175,7 @@ int query_text_identity(const QueryPairsContextErrMsgCtx *args)
                                 .name = "assembler.log", .words = engine_words, .code = &code, .err_msg = err_msg);
     if (whole && (code != 0LL))
     {
-        mmgr_line_put(err_msg, cli_message("pairs-modes.engine-did-not-write"));
+        mmgr_line_put(err_msg, command_line_message("pairs-modes.engine-did-not-write"));
         whole = 0;
     }
     char reader[64];
@@ -190,7 +190,7 @@ int query_text_identity(const QueryPairsContextErrMsgCtx *args)
                                 .words_characters = sliced, .count = 4u, .code = &code, .err_msg = err_msg);
     if (whole && (code != 0LL))
     {
-        mmgr_line_put(err_msg, cli_message("pairs-modes.sides-not-sliced"));
+        mmgr_line_put(err_msg, command_line_message("pairs-modes.sides-not-sliced"));
         whole = 0;
     }
     whole = whole && EMBED_CALL(query_pairs_context_internal.host_answer, QueryPairsContextCtx, .context = context,

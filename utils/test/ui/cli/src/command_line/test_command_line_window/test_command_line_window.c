@@ -21,7 +21,7 @@ static int environment_read_given(const QueryNameValueCtx *args)
 {
     const char *const value =
         cellul.eq(&(CatenaFinitaCfg){
-            .src = args->name, .cap = CLI_NAME_MAX_LEN, .other = "ORIOR_REMOTE", .other_cap = sizeof("ORIOR_REMOTE")})
+            .src = args->name, .cap = NAME_MAX_LEN, .other = "ORIOR_REMOTE", .other_cap = sizeof("ORIOR_REMOTE")})
             ? s_remote
             : s_imp;
     if (value != NULL)
@@ -32,10 +32,10 @@ static int environment_read_given(const QueryNameValueCtx *args)
 }
 
 // What the start of the remote mode got: its host, its user, its command and its folder. Then whether it starts
-static char s_host[CLI_PATH_MAX_LEN];
-static char s_user[CLI_NAME_MAX_LEN];
-static char s_command[2u * CLI_PATH_MAX_LEN];
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_host[PATH_MAX_LEN];
+static char s_user[NAME_MAX_LEN];
+static char s_command[2u * PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 static int s_begins;
 
 static int remote_mode_begun_given(const CliRemoteModeCfg *args)
@@ -72,7 +72,7 @@ static const QueryNameValueNs s_test_environment = {.environment_read = environm
 
 // ---- the fixture ----
 
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 
 void setUp(void)
 {
@@ -114,7 +114,7 @@ void test_a_far_tree_over_ssh_begins_with_its_user_its_host_and_the_far_imps_com
     TEST_ASSERT_EQUAL_STRING("imp sessions remote-serve '/srv/tree'", s_command);
     TEST_ASSERT_EQUAL_STRING("/srv/tree", s_window.root);
     TEST_ASSERT_TRUE(s_programs_closed);
-    TEST_ASSERT_TRUE(cli_command_line_remote());
+    TEST_ASSERT_TRUE(command_line_remote());
 }
 
 void test_a_far_tree_in_a_container_or_a_distribution_begins_with_no_user(void)
@@ -140,26 +140,26 @@ void test_no_far_tree_an_address_that_does_not_read_or_ssh_with_no_user_begins_n
     TEST_ASSERT_FALSE(begun(NULL));
     TEST_ASSERT_FALSE(begun("me@host:"));
     TEST_ASSERT_FALSE(begun("host:/srv/tree"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("command-line-window.type-remote-folder-user"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("command-line-window.type-remote-folder-user"), s_why);
     TEST_ASSERT_FALSE(s_programs_closed);
 }
 
 void test_a_command_past_its_room_says_so_and_a_mode_that_does_not_begin_says_why(void)
 {
-    static char s_long_imp[CLI_PATH_MAX_LEN];
+    static char s_long_imp[PATH_MAX_LEN];
     memor.set(&(MemoriaCfg){.dst = s_long_imp, .val = 'i', .bytes = sizeof(s_long_imp) - 1u});
     s_imp = s_long_imp;
-    static char s_far[CLI_PATH_MAX_LEN];
+    static char s_far[PATH_MAX_LEN];
     VerbaLinea far = {s_far, sizeof(s_far), 0ULL};
     mmgr_line_put(&far, "me@host:/");
     // the longest address that ORIOR_REMOTE holds, whose quoted folder and the longest imp pass the command's room
-    for (unsigned int at = 0u; at < (CLI_PATH_MAX_LEN - 10u); at += 1u)
+    for (unsigned int at = 0u; at < (PATH_MAX_LEN - 10u); at += 1u)
     {
         mmgr_line_ch(&far, 'f');
     }
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&far));
     TEST_ASSERT_FALSE(begun(s_far));
-    TEST_ASSERT_EQUAL_STRING(cli_message("command-line-window.remote-folder-too-long"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("command-line-window.remote-folder-too-long"), s_why);
     s_imp = NULL;
     s_begins = 0;
     TEST_ASSERT_FALSE(begun("me@host:/srv/tree"));

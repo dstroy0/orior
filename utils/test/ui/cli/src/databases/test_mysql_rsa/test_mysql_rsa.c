@@ -26,7 +26,7 @@
 typedef struct
 {
     CliMysqlCancel cancel;
-    CliThread thread;
+    Thread thread;
 } MysqlStopper;
 
 static CliBig s_big[6];
@@ -199,16 +199,16 @@ static void statements_run(CliMysql *my, const char *const *sql, unsigned int co
 // whether the column `at` of the head is `name` of `type`, a number where `numeric`, the type not compared where NULL
 static int column_is(const CliDbHead *head, unsigned int at, const char *name, const char *type, int numeric)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = head->columns[at].name, .other = name, .cap = CLI_POOL_BYTES}) &&
+    return cellul.eq(&(CatenaFinitaCfg){.src = head->columns[at].name, .other = name, .cap = POOL_BYTES}) &&
            ((type == NULL) ||
-            cellul.eq(&(CatenaFinitaCfg){.src = head->columns[at].type, .other = type, .cap = CLI_POOL_BYTES})) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = head->columns[at].type, .other = type, .cap = POOL_BYTES})) &&
            (head->columns[at].numeric == numeric);
 }
 
 // the server `name` names connected to as `user`, NULL where none answers or none is named
 static CliMysql *server_connected(const char *name, const char *user, const char *password)
 {
-    char host[CLI_NAME_MAX_LEN];
+    char host[NAME_MAX_LEN];
     unsigned int port = 0u;
     cli_unity_server(name, 3306u, host, &port);
     return EMBED_CALL(cli_mysql_host.connect, CliMysqlHostCfg, .host = host, .port = port, .user = user,
@@ -233,13 +233,13 @@ static int password_read(const char *name, char *password)
 static unsigned long long sleep_stopped(CliMysql *my, int *returned)
 {
     EMBED_CALL(cli_mysql_cancel.canceller, CliMysqlCancelCfg, .mysql = my, .cancel = &s_cancel_thread.cancel);
-    s_cancel_thread.thread = (CliThread){statement_cancelled, &s_cancel_thread};
-    (void)EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_cancel_thread.thread);
-    const unsigned long long started = cli_clock_milliseconds();
+    s_cancel_thread.thread = (Thread){statement_cancelled, &s_cancel_thread};
+    (void)EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_cancel_thread.thread);
+    const unsigned long long started = clock_milliseconds();
     s_rows = 0u;
     *returned = EMBED_CALL(cli_mysql_failure_sql.all, CliMysqlFailureSqlCfg, .mysql_out = my, .sql = "SELECT SLEEP(30)",
                            .size = 16ULL, .each_row = row_recorded, .context = NULL, .failure = &s_failure);
-    return cli_clock_milliseconds() - started;
+    return clock_milliseconds() - started;
 }
 
 // the INSERT of a thousand rows numbered from 1, each with `x`, two bytes and no time, into `out`, which is sized for
@@ -593,7 +593,7 @@ void test_mysql_a_wrong_password_is_refused(void)
 {
     mysql_ready();
     TEST_ASSERT_TRUE(s_wrong_refused);
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_wrong_code, .other = "1045", .cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_wrong_code, .other = "1045", .cap = POOL_BYTES}));
 }
 
 void test_mysql_an_insert_reports_the_rows_it_affected(void)
@@ -602,7 +602,7 @@ void test_mysql_an_insert_reports_the_rows_it_affected(void)
     TEST_ASSERT_TRUE(s_insert_run_result);
     TEST_ASSERT_FALSE(s_insert_rows);
     TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_insert_tag, .other = "1000 rows affected", .cap = CLI_POOL_BYTES}));
+        cellul.starts(&(CatenaFinitaCfg){.src = s_insert_tag, .other = "1000 rows affected", .cap = POOL_BYTES}));
 }
 
 void test_mysql_a_query_lists_its_columns_each_of_its_type(void)
@@ -648,7 +648,7 @@ void test_mysql_a_failure_has_the_servers_code(void)
 {
     mysql_ready();
     TEST_ASSERT_FALSE(s_missing_run_result);
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_missing_code, .other = "1146", .cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_missing_code, .other = "1146", .cap = POOL_BYTES}));
 }
 
 void test_mysql_a_sleep_stopped_returns_1_at_once(void)
@@ -679,7 +679,7 @@ void test_mariadb_a_wrong_password_is_refused(void)
     mariadb_ready();
     TEST_ASSERT_TRUE(s_maria_wrong_refused);
     TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_maria_wrong_code, .other = "1045", .cap = CLI_POOL_BYTES}));
+        cellul.starts(&(CatenaFinitaCfg){.src = s_maria_wrong_code, .other = "1045", .cap = POOL_BYTES}));
 }
 
 void test_mariadb_a_query_lists_its_columns(void)
@@ -711,7 +711,7 @@ void test_mariadb_a_sleep_stopped_fails_at_once(void)
     TEST_ASSERT_LESS_THAN_UINT64(10000ULL, s_maria_sleep_consumed);
     TEST_ASSERT_FALSE(s_maria_sleep_returned);
     TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_maria_sleep_code, .other = "1317", .cap = CLI_POOL_BYTES}));
+        cellul.starts(&(CatenaFinitaCfg){.src = s_maria_sleep_code, .other = "1317", .cap = POOL_BYTES}));
 }
 
 void test_mariadb_the_connection_answers_after_a_stopped_sleep(void)

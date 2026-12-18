@@ -18,8 +18,8 @@ static unsigned char s_rows[1u << 14u];
 static unsigned char s_packed[1u << 15u];
 
 // the raster that the read fills, and the answer of the last read
-static GuiColor s_pixels[64u * 64u];
-static GuiRaster s_raster;
+static Color s_pixels[64u * 64u];
+static Raster s_raster;
 static unsigned int s_answer;
 
 // `value` put at the end of the file as a big-endian word
@@ -137,9 +137,9 @@ static unsigned long long rows_filtered(const unsigned char *pixels, unsigned lo
 static int read_into(unsigned int width_max, unsigned int height_max, unsigned long long capacity)
 {
     s_answer =
-        EMBED_CALL(gui_png.read, GuiPngCfg, .bytes = s_file, .size = s_size, .raster = &s_raster, .capacity = capacity,
-                   .width_max = width_max, .height_max = height_max, .owner = g_cli_view_owner);
-    return s_answer == GUI_PNG_READ;
+        EMBED_CALL(formats_png.read, PngCfg, .bytes = s_file, .size = s_size, .raster = &s_raster, .capacity = capacity,
+                   .width_max = width_max, .height_max = height_max, .owner = g_view_owner);
+    return s_answer == PNG_READ;
 }
 
 // whether the read refuses the file with the answer `answer`, and leaves the raster as it was
@@ -153,7 +153,7 @@ static int refused(unsigned int answer)
 }
 
 // the pixel at `x` and `y` of the raster
-static GuiColor pixel_at(unsigned int x, unsigned int y)
+static Color pixel_at(unsigned int x, unsigned int y)
 {
     return s_pixels[(y * s_raster.width) + x];
 }
@@ -180,7 +180,7 @@ static int rgb_same(const unsigned char *pixels)
     for (unsigned int at = 0u; same && (at < 20u); at += 1u)
     {
         const unsigned char *const pixel = pixels + (at * 3u);
-        same = s_pixels[at] == GUI_RGB(pixel[0], pixel[1], pixel[2]);
+        same = s_pixels[at] == FORMATS_RGB(pixel[0], pixel[1], pixel[2]);
     }
     return same;
 }
@@ -217,7 +217,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     s_raster.pixels = s_pixels;
 
     // RGBA at 8 bits, 2 by 2, with no filter
@@ -227,9 +227,9 @@ int program_main(int word_count, char **words)
     memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_rgba, .bytes = sizeof(s_rgba)});
     data_put(sizeof(s_rgba));
     cli_check(read_into(64u, 64u, 64u * 64u) && (s_raster.width == 2u) && (s_raster.height == 2u) &&
-                  (pixel_at(0u, 0u) == GUI_RGBA(10u, 20u, 30u, 255u)) &&
-                  (pixel_at(1u, 0u) == GUI_RGBA(40u, 50u, 60u, 128u)) && (pixel_at(0u, 1u) == 0u) &&
-                  (pixel_at(1u, 1u) == GUI_RGBA(1u, 2u, 3u, 4u)),
+                  (pixel_at(0u, 0u) == RGBA(10u, 20u, 30u, 255u)) &&
+                  (pixel_at(1u, 0u) == RGBA(40u, 50u, 60u, 128u)) && (pixel_at(0u, 1u) == 0u) &&
+                  (pixel_at(1u, 1u) == RGBA(1u, 2u, 3u, 4u)),
               "RGBA reads pixel for pixel with its alpha, and a clear pixel is 0");
 
     // RGB at 8 bits, 4 by 5, a filter a row
@@ -252,7 +252,7 @@ int program_main(int word_count, char **words)
     int bits_same = read_into(64u, 64u, 64u * 64u) && (s_raster.width == 10u);
     for (unsigned int x = 0u; bits_same && (x < 10u); x += 1u)
     {
-        bits_same = pixel_at(x, 0u) == (s_white[x] ? GUI_RGB(255u, 255u, 255u) : GUI_RGB(0u, 0u, 0u));
+        bits_same = pixel_at(x, 0u) == (s_white[x] ? FORMATS_RGB(255u, 255u, 255u) : FORMATS_RGB(0u, 0u, 0u));
     }
     cli_check(bits_same, "gray at 1 bit reads each bit as black or white");
 
@@ -264,8 +264,8 @@ int program_main(int word_count, char **words)
     memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_gray16, .bytes = sizeof(s_gray16)});
     data_put(sizeof(s_gray16));
     cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == 0u) &&
-                  (pixel_at(1u, 0u) == GUI_RGB(0xabu, 0xabu, 0xabu)) &&
-                  (pixel_at(2u, 0u) == GUI_RGB(0x12u, 0x12u, 0x12u)),
+                  (pixel_at(1u, 0u) == FORMATS_RGB(0xabu, 0xabu, 0xabu)) &&
+                  (pixel_at(2u, 0u) == FORMATS_RGB(0x12u, 0x12u, 0x12u)),
               "gray at 16 bits takes the high byte, and the clear value alone is clear");
 
     // gray with alpha at 8 bits, 2 by 1
@@ -273,8 +273,8 @@ int program_main(int word_count, char **words)
     head_put(2u, 1u, 8u, 4u, 0u);
     memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_gray_alpha, .bytes = sizeof(s_gray_alpha)});
     data_put(sizeof(s_gray_alpha));
-    cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == GUI_RGBA(200u, 200u, 200u, 100u)) &&
-                  (pixel_at(1u, 0u) == GUI_RGBA(50u, 50u, 50u, 255u)),
+    cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == RGBA(200u, 200u, 200u, 100u)) &&
+                  (pixel_at(1u, 0u) == RGBA(50u, 50u, 50u, 255u)),
               "gray with alpha reads both");
 
     // a palette at 2 bits with alpha for its first two entries, 4 by 1
@@ -287,8 +287,8 @@ int program_main(int word_count, char **words)
     s_rows[1] = 0x1bu;
     data_put(2ULL);
     cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == 0u) &&
-                  (pixel_at(1u, 0u) == GUI_RGBA(0u, 255u, 0u, 128u)) &&
-                  (pixel_at(2u, 0u) == GUI_RGBA(0u, 0u, 255u, 255u)) && (pixel_at(3u, 0u) == 0u),
+                  (pixel_at(1u, 0u) == RGBA(0u, 255u, 0u, 128u)) &&
+                  (pixel_at(2u, 0u) == RGBA(0u, 0u, 255u, 255u)) && (pixel_at(3u, 0u) == 0u),
               "a palette gives each entry's color and alpha, and an entry past the palette is clear");
 
     // RGBA at 16 bits, 1 by 1
@@ -296,7 +296,7 @@ int program_main(int word_count, char **words)
     head_put(1u, 1u, 16u, 6u, 0u);
     memor.cpy(&(MemoriaCfg){.dst = s_rows, .src = s_rgba16, .bytes = sizeof(s_rgba16)});
     data_put(sizeof(s_rgba16));
-    cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == GUI_RGBA(0x10u, 0x20u, 0x30u, 0x80u)),
+    cli_check(read_into(64u, 64u, 64u * 64u) && (pixel_at(0u, 0u) == RGBA(0x10u, 0x20u, 0x30u, 0x80u)),
               "RGBA at 16 bits takes the high byte of each sample");
 
     // Adam7: RGB 9 by 9, and gray at 1 bit 9 by 3
@@ -309,7 +309,7 @@ int program_main(int word_count, char **words)
     int adam7_same = read_into(64u, 64u, 64u * 64u) && (s_raster.width == 9u) && (s_raster.height == 9u);
     for (unsigned int at = 0u; adam7_same && (at < 81u); at += 1u)
     {
-        adam7_same = s_pixels[at] == GUI_RGB(s_large[at * 3u], s_large[(at * 3u) + 1u], s_large[(at * 3u) + 2u]);
+        adam7_same = s_pixels[at] == FORMATS_RGB(s_large[at * 3u], s_large[(at * 3u) + 1u], s_large[(at * 3u) + 2u]);
     }
     cli_check(adam7_same, "Adam7 puts each pass's pixels of RGB back in their places");
     // The 1-bit passes of a 9 by 3 image, white where the sum of the column and the row is even. Pass 1 holds the
@@ -326,7 +326,8 @@ int program_main(int word_count, char **words)
     {
         for (unsigned int x = 0u; bit_same && (x < 9u); x += 1u)
         {
-            bit_same = pixel_at(x, y) == ((((x + y) % 2u) == 0u) ? GUI_RGB(255u, 255u, 255u) : GUI_RGB(0u, 0u, 0u));
+            bit_same =
+                pixel_at(x, y) == ((((x + y) % 2u) == 0u) ? FORMATS_RGB(255u, 255u, 255u) : FORMATS_RGB(0u, 0u, 0u));
         }
     }
     cli_check(bit_same, "Adam7 puts each pass's bits of 1-bit gray back in their places");
@@ -358,8 +359,8 @@ int program_main(int word_count, char **words)
     head_put(4u, 4u, 8u, 6u, 0u);
     data_put(rows_filtered(s_boxes, 16ULL, 4u, 4u, 0u, 0ULL));
     cli_check(read_into(2u, 2u, 4u) && (s_raster.width == 2u) && (s_raster.height == 2u) &&
-                  (pixel_at(0u, 0u) == GUI_RGBA(255u, 0u, 0u, 50u)) && (pixel_at(1u, 0u) == 0u) &&
-                  (pixel_at(1u, 1u) == GUI_RGB(25u, 25u, 25u)),
+                  (pixel_at(0u, 0u) == RGBA(255u, 0u, 0u, 50u)) && (pixel_at(1u, 0u) == 0u) &&
+                  (pixel_at(1u, 1u) == FORMATS_RGB(25u, 25u, 25u)),
               "a larger image fits the bound, each pixel the mean of its box by alpha");
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
@@ -370,38 +371,38 @@ int program_main(int word_count, char **words)
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     s_file[1] = 'Q';
-    cli_check(refused(GUI_PNG_UNREAD), "a file that is no PNG refuses as no PNG");
+    cli_check(refused(PNG_UNREAD), "a file that is no PNG refuses as no PNG");
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     s_file[40] ^= 0x01u;
-    cli_check(refused(GUI_PNG_UNREAD), "a chunk whose CRC does not match refuses");
+    cli_check(refused(PNG_UNREAD), "a chunk whose CRC does not match refuses");
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     s_size -= 12ULL;
-    cli_check(refused(GUI_PNG_UNREAD), "a file without its end refuses");
+    cli_check(refused(PNG_UNREAD), "a file without its end refuses");
     head_put(4u, 5u, 8u, 2u, 0u);
     const unsigned long long filtered = rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL);
     s_rows[13] = 5u;
     data_put(filtered);
-    cli_check(refused(GUI_PNG_UNREAD), "a filter past the five refuses");
+    cli_check(refused(PNG_UNREAD), "a filter past the five refuses");
     head_put(4u, 5u, 8u, 2u, 0u);
     chunk_put("QUUX", s_rgb, 4ULL);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
-    cli_check(refused(GUI_PNG_UNREAD), "a critical chunk that the read does not know refuses");
+    cli_check(refused(PNG_UNREAD), "a critical chunk that the read does not know refuses");
     head_put(4u, 5u, 8u, 2u, 0u);
     chunk_put("quux", s_rgb, 4ULL);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     cli_check(read_into(64u, 64u, 64u * 64u) && rgb_same(s_rgb), "an ancillary chunk that it does not know passes");
-    head_put(GUI_PNG_SIDE_MAX + 1u, 1u, 8u, 0u, 0u);
+    head_put(PNG_SIDE_MAX + 1u, 1u, 8u, 0u, 0u);
     data_put(0ULL);
-    cli_check(refused(GUI_PNG_LARGE), "an image past the max side refuses as too large");
+    cli_check(refused(PNG_LARGE), "an image past the max side refuses as too large");
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL));
     s_raster.width = 7u;
-    cli_check(!read_into(64u, 64u, 8u) && (s_answer == GUI_PNG_LARGE) && (s_raster.width == 7u),
+    cli_check(!read_into(64u, 64u, 8u) && (s_answer == PNG_LARGE) && (s_raster.width == 7u),
               "a raster too small for the image refuses as too large");
     head_put(4u, 5u, 8u, 2u, 0u);
     data_put(rows_filtered(s_rgb, 12ULL, 5u, 3u, 0u, 0ULL) - 1ULL);
-    cli_check(refused(GUI_PNG_UNREAD), "data short of the rows refuses");
+    cli_check(refused(PNG_UNREAD), "data short of the rows refuses");
     return cli_on_check();
 }

@@ -205,13 +205,13 @@ int cli_fuzzy_characters(const CliFilesBytesRequestedCtx *args)
     return 1;
 }
 
-unsigned int cli_files_want(const CliFilesQueryLettersCfg *args)
+unsigned int cli_files_want(const FilesQueryLettersCfg *args)
 {
     // the query's characters read into the caller's list. Then the call moves those that are no whitespace to its head
     // in lower case. A character that stays is at or before the one that the call read it as
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->query,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES}),
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = POOL_BYTES}),
                    .characters = args->characters, .capacity_u64 = args->capacity);
     unsigned int requested_count = 0u;
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
@@ -226,12 +226,12 @@ unsigned int cli_files_want(const CliFilesQueryLettersCfg *args)
     return requested_count;
 }
 
-unsigned int cli_files_characters(const CliFilesTextCfg *args)
+unsigned int cli_files_characters(const FilesTextCfg *args)
 {
     // a character count is below `capacity`, which an unsigned int stores
     const unsigned int count =
         (unsigned int)EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->text,
-                                 .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}),
+                                 .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}),
                                  .characters = args->displayed, .capacity_u64 = args->capacity);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -240,7 +240,7 @@ unsigned int cli_files_characters(const CliFilesTextCfg *args)
     return count;
 }
 
-int cli_files_fuzzy_matches(const CliFilesCountCfg *args)
+int cli_files_fuzzy_matches(const FilesCountCfg *args)
 {
     return EMBED_CALL(cli_files_bytes_requested_internal.fuzzy_characters, CliFilesBytesRequestedCtx,
                       .required = args->required, .requested_count = args->requested_count,
@@ -249,13 +249,13 @@ int cli_files_fuzzy_matches(const CliFilesCountCfg *args)
                       .hit_count = args->hit_count);
 }
 
-int cli_files_fuzzy(const CliFilesQueryCfg *args)
+int cli_files_fuzzy(const FilesQueryCfg *args)
 {
     // the query's characters and the latest place that each can take, and the text's characters as they are and in
     // lower case. That is one take of the match, sized to the query's bytes twice and the text's twice, a character one
     // byte at least. One entry more gives an empty query and text a take
-    const unsigned long long query_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = CLI_POOL_BYTES});
-    const unsigned long long text_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long query_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = POOL_BYTES});
+    const unsigned long long text_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     unsigned int *const scratch = g_platform_guard->temporary_buf_alloc(
         ((2ULL * query_bytes) + (2ULL * text_bytes) + 1ULL) * sizeof(unsigned int), args->owner);
     if (scratch == NULL)
@@ -268,12 +268,12 @@ int cli_files_fuzzy(const CliFilesQueryCfg *args)
     unsigned int *const latest = requested + query_bytes;
     unsigned int *const displayed = latest + query_bytes;
     unsigned int *const lower = displayed + text_bytes;
-    // a text's bytes are below CLI_POOL_BYTES, which an unsigned int stores
+    // a text's bytes are below POOL_BYTES, which an unsigned int stores
     const unsigned int required =
-        EMBED_CALL(cli_files_query_characters.want, CliFilesQueryLettersCfg, .query = args->query,
+        EMBED_CALL(cli_files_query_characters.want, FilesQueryLettersCfg, .query = args->query,
                    .characters = requested, .capacity = (unsigned int)query_bytes);
     const unsigned int characters =
-        EMBED_CALL(cli_files_text.characters, CliFilesTextCfg, .text = args->text, .displayed = displayed,
+        EMBED_CALL(cli_files_text.characters, FilesTextCfg, .text = args->text, .displayed = displayed,
                    .lower = lower, .capacity = (unsigned int)text_bytes);
     // a place at or past the text's end scores no character as past it. Thus the text's count stands for every such
     const unsigned int start = (args->from_u64 < characters) ? (unsigned int)args->from_u64 : characters;

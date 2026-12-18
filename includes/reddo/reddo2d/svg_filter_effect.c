@@ -71,7 +71,7 @@ static unsigned int effect_blurred(SvgFilter *filter, embed_u32 *pixels, const f
     {
         return REDDO2D_NO_CELL;
     }
-    const int blurred = EMBED_CALL(gui_compositor_blur, GuiCompositorBlurCfg, .pixels = pixels, .width = filter->width,
+    const int blurred = EMBED_CALL(compositor_blur, CompositorBlurCfg, .pixels = pixels, .width = filter->width,
                                    .height = filter->height, .stride = filter->width, .work = work,
                                    .work_bytes = filter->work_bytes, .sigma = across, .sigma_down = down, .apart = 1u);
     return (blurred == 1) ? REDDO2D_READ : REDDO2D_RANGE;
@@ -276,7 +276,7 @@ unsigned int svg_filter_shadowed(const SvgPrimitive *primitive)
     {
         effect_moved(filter, shade, primitive->out, move[0], move[1]);
         // the count of the pixels of a region is far inside the range of the count of a blend
-        EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg, .target = primitive->out, .source = primitive->in,
+        EMBED_CALL(compositor_over, CompositorOverCfg, .target = primitive->out, .source = primitive->in,
                    .count = (embed_u32)count);
     }
     return answer;

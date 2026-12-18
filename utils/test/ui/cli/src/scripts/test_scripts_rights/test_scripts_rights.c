@@ -77,18 +77,18 @@ static const char s_manifest[] =
     "\"api\": 5, \"main\": \"plugin.js\", \"resources\": {\"memoryMiB\": 64}, \"reads\": [\"a.txt\"], "
     "\"writes\": [\"out/*.txt\"], \"secrets\": [\"token\"], \"starts\": [\"node\"]}";
 
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 
 static int s_written;
 
 static char s_answer[4096];
 
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 
 static void file_written(const char *folder, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(folder) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -110,13 +110,13 @@ static void counter_written(void)
     {
         return;
     }
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("scripts_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     file_written(home, "plugins/counter/plugin.json", s_manifest);
     file_written(home, "plugins/counter/plugin.js", s_code);
     // the test tells the plugins module of the change, as the folder watch tells it in the window
-    cli_plugins_languages_changed();
+    plugins_languages_changed();
     // the tree that the plugin's files calls read and write in
     cli_unity_folder("scripts_tree", s_tree);
     file_written(s_tree, "a.txt", "hello");
@@ -130,7 +130,7 @@ static void counter_written(void)
 static void counter_answered(unsigned int right, unsigned int answer)
 {
     counter_written();
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_rights.answer_set, CliScriptsRightsCfg, .id = "counter", .right = right,
                                 .answer = answer, .err_msg = &err_msg));
@@ -185,8 +185,8 @@ static void scripts_tear_down(void)
 void test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it(void)
 {
     counter_answered(CLI_SCRIPTS_READS, CLI_SCRIPTS_UNASKED);
-    CliThread reader = {reader_allows, NULL, 0u};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &reader));
+    Thread reader = {reader_allows, NULL, 0u};
+    TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &reader));
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("read", "null"), s_why);
     TEST_ASSERT_EQUAL_STRING("\"hello\"", s_answer);
     TEST_ASSERT_EQUAL_STRING("counter wants to read project files", s_question);
@@ -205,8 +205,8 @@ static int scripts_rights_s_written;
 
 static void scripts_rights_file_written(const char *folder, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(folder) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -228,13 +228,13 @@ static void rights_written(void)
     {
         return;
     }
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("scripts_rights_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     scripts_rights_file_written(home, "plugins/rights/plugin.json", scripts_rights_s_manifest);
     scripts_rights_file_written(home, "plugins/rights/plugin.js", "orior.commands.on('none', () => null);\n");
     // the test tells the plugins module of the change, as the folder watch tells it in the window
-    cli_plugins_languages_changed();
+    plugins_languages_changed();
     scripts_rights_s_written = 1;
 }
 
@@ -301,7 +301,7 @@ void test_a_plugin_that_lists_nothing_names_nothing(void)
 void test_the_store_holds_one_answer_for_each_right(void)
 {
     rights_written();
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_UNASKED, EMBED_CALL(cli_scripts_rights.answer, CliScriptsRightsCfg,
                                                            .id = "rights", .right = CLI_SCRIPTS_READS));
@@ -332,9 +332,9 @@ void test_a_plugin_declares_the_rights_whose_lists_hold_items(void)
 // the times that the walk passes the plugin "rights"
 static unsigned int scripts_rights_s_passed;
 
-static void rights_plugin_passed(const CliPluginIdCfg *args)
+static void rights_plugin_passed(const PluginIdCfg *args)
 {
-    const int named = cellul.eq(&(CatenaFinitaCfg){.src = args->id, .other = "rights", .cap = CLI_NAME_MAX_LEN});
+    const int named = cellul.eq(&(CatenaFinitaCfg){.src = args->id, .other = "rights", .cap = NAME_MAX_LEN});
     scripts_rights_s_passed += named ? 1u : 0u;
 }
 
@@ -342,7 +342,7 @@ void test_the_walk_passes_each_plugin_that_declares_a_right(void)
 {
     rights_written();
     scripts_rights_s_passed = 0u;
-    EMBED_CALL(cli_scripts_rights_each.plugins_each, CliPluginsEachIdCfg, .each = rights_plugin_passed);
+    EMBED_CALL(cli_scripts_rights_each.plugins_each, PluginsEachIdCfg, .each = rights_plugin_passed);
     TEST_ASSERT_EQUAL_UINT(1u, scripts_rights_s_passed);
 }
 
@@ -365,7 +365,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

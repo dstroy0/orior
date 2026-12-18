@@ -18,7 +18,7 @@ typedef struct
     unsigned long long to;
 } EditsOrdered;
 
-void cli_text_position_write(const CliEditsPositionCfg *args)
+void text_text_position_write(const EditsPositionCfg *args)
 {
     mmgr_line_put(args->out, "{\"line\":");
     mmgr_line_decimal(args->out, args->place.line, 1u);
@@ -27,20 +27,20 @@ void cli_text_position_write(const CliEditsPositionCfg *args)
     mmgr_line_ch(args->out, '}');
 }
 
-void cli_text_edit_write(const CliEditsCfg *args)
+void text_text_edit_write(const EditsCfg *args)
 {
     mmgr_line_put(args->out, "{\"from\":");
-    EMBED_CALL(cli_edits_position.text_position_write, CliEditsPositionCfg, .place = args->edit->from,
+    EMBED_CALL(edits_position.text_position_write, EditsPositionCfg, .place = args->edit->from,
                .out = args->out);
     mmgr_line_put(args->out, ",\"to\":");
-    EMBED_CALL(cli_edits_position.text_position_write, CliEditsPositionCfg, .place = args->edit->to, .out = args->out);
+    EMBED_CALL(edits_position.text_position_write, EditsPositionCfg, .place = args->edit->to, .out = args->out);
     mmgr_line_put(args->out, ",\"text\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                .text = args->edit->text, .length = args->edit->size);
     mmgr_line_ch(args->out, '}');
 }
 
-unsigned long long cli_text_byte_get(const CliEditsLineCfg *args)
+unsigned long long text_text_byte_get(const EditsLineCfg *args)
 {
     unsigned long long units = 0ULL;
     for (unsigned long long at = 0ULL; at < args->size;)
@@ -116,7 +116,7 @@ typedef struct
     const char *text;
     unsigned long long size;
     unsigned int count;
-    const CliTextPosition *position;
+    const TextPosition *position;
     unsigned long long *byte;
     EditsOrdered *order;
 } EditsCtx;
@@ -135,7 +135,7 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
     int beyond = 0;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        const CliTextPosition place = args->position[args->order[at].at];
+        const TextPosition place = args->position[args->order[at].at];
         while (!beyond && (line < place.line))
         {
             const char *const newline =
@@ -161,22 +161,22 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
             end -= 1u;
         }
         args->byte[args->order[at].at] =
-            start + EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = args->text + start,
+            start + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->text + start,
                                .size = end - start, .col = place.col);
     }
 }
 
-int cli_text_apply(const CliEditsOutCfg *args)
+int text_text_apply(const EditsOutCfg *args)
 {
-    if (args->count > CLI_TEXT_EDITS)
+    if (args->count > TEXT_EDITS)
     {
         return 0;
     }
     // the bytes first on the cell's boundary, then the order, then the places
     const unsigned long long positions = 2ULL * args->count;
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        (positions + 1ULL) * (sizeof(unsigned long long) + sizeof(EditsOrdered) + sizeof(CliTextPosition)),
-        g_cli_text_owner);
+        (positions + 1ULL) * (sizeof(unsigned long long) + sizeof(EditsOrdered) + sizeof(TextPosition)),
+        g_text_owner);
     if (cell == NULL)
     {
         return 0;
@@ -184,7 +184,7 @@ int cli_text_apply(const CliEditsOutCfg *args)
     // Explicit casts read the cell's parts as the bytes, the order and the places
     unsigned long long *const byte = (unsigned long long *)(void *)cell;
     EditsOrdered *const order = (EditsOrdered *)(void *)(byte + positions + 1ULL);
-    CliTextPosition *const position = (CliTextPosition *)(void *)(order + positions + 1ULL);
+    TextPosition *const position = (TextPosition *)(void *)(order + positions + 1ULL);
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         position[2u * at] = args->edits[at].from;
@@ -209,6 +209,6 @@ int cli_text_apply(const CliEditsOutCfg *args)
         cursor = (to > from) ? to : from;
     }
     mmgr_line_put_n(args->out, args->text + cursor, args->size - cursor);
-    g_platform_guard->buf_release(cell, g_cli_text_owner);
+    g_platform_guard->buf_release(cell, g_text_owner);
     return 1;
 }

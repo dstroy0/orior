@@ -50,7 +50,7 @@ typedef struct
 } Reddo2dReplay;
 
 // The call that takes each input of a step with `context`
-typedef void (*Reddo2dReplayInputPut)(void *context, const GuiInput *input);
+typedef void (*Reddo2dReplayInputPut)(void *context, const Input *input);
 
 // The record `replay` begun for the game `game_read`, its text from `owner` on the movable tier
 void reddo2d_replay_begun(const Reddo2dReplayCfg *args);
@@ -84,7 +84,7 @@ struct Reddo2dReplayCfg
     const Reddo2dGame *game_read;
     const CellOwner *owner;
     unsigned long long step;
-    const GuiInput *input;
+    const Input *input;
     const unsigned char *digest;
     const char *path;
     unsigned int *line_out;

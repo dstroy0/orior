@@ -4,7 +4,7 @@
 #include "bridge.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
@@ -21,7 +21,7 @@ typedef struct
 } CliBridgeLine;
 typedef struct
 {
-    CliJson *json;
+    Json *json;
     unsigned int line;
 } CliJsonLineCfg;
 // the max nodes and bytes of texts that the bridge's tree makes of a line of one of its files. Also those of a file,
@@ -35,7 +35,7 @@ typedef struct
 // One file of the bridge's folder: its name, and its bytes mapped
 typedef struct
 {
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     const unsigned char *bytes;
     unsigned long long size;
 } CliBridgeFile;
@@ -61,7 +61,7 @@ typedef struct
     unsigned long long length;
     unsigned int index;
     const char **word_pointer;
-    CliJson *json;
+    Json *json;
     unsigned long long value;
     unsigned long long word_length;
     const char *rest;
@@ -83,25 +83,25 @@ static int cli_next_line(const BridgeCtx *args)
     {
         const char *from = *at;
         const char *stop = from;
-        stop += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = stop, .at = 0ULL,
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = stop, .at = 0ULL,
                            .size = (unsigned long long)(args->end - stop), .set = "\n");
         *at = (stop < args->end) ? (stop + 1) : stop;
         const unsigned int line = *number;
         *number += 1u;
         // the line lies from `from` to `stop`, its white space at either end left off
-        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = CLI_TEXT_WHITE});
+        from += cellul.span(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = TEXT_WHITE});
         stop -=
-            cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = CLI_TEXT_WHITE});
+            cellul.span_last(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = TEXT_WHITE});
         if ((from == stop) || (from[0] == '#'))
         {
             continue;
         }
         const char *const word_past =
             from +
-            cellul.span_not(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = CLI_TEXT_WHITE});
+            cellul.span_not(&(CatenaFinitaCfg){.src = from, .cap = (size_t)(stop - from), .other = TEXT_WHITE});
         const char *const rest =
             word_past + cellul.span(&(CatenaFinitaCfg){
-                            .src = word_past, .cap = (size_t)(stop - word_past), .other = CLI_TEXT_WHITE});
+                            .src = word_past, .cap = (size_t)(stop - word_past), .other = TEXT_WHITE});
         const CliBridgeLine found = {line, from, (unsigned long long)(word_past - from), rest,
                                      (unsigned long long)(stop - rest)};
         *parsed = found;
@@ -113,7 +113,7 @@ static int cli_next_line(const BridgeCtx *args)
 EMBED_INLINE int cli_word_is(const BridgeCtx *args)
 {
     return (args->parsed_read->word_length ==
-            cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = CLI_POOL_BYTES})) &&
+            cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = POOL_BYTES})) &&
            (memor.cmp(&(MemoriaCfg){.src = args->parsed_read->word_text,
                                     .other = args->word_text,
                                     .bytes = args->parsed_read->word_length}) == 0);
@@ -129,9 +129,9 @@ EMBED_INLINE unsigned long long cli_nth(const BridgeCtx *args)
     while (at < end)
     {
         // the white space before the word, then the word
-        at += cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = CLI_TEXT_WHITE});
+        at += cellul.span(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = TEXT_WHITE});
         const char *const stop =
-            at + cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = CLI_TEXT_WHITE});
+            at + cellul.span_not(&(CatenaFinitaCfg){.src = at, .cap = (size_t)(end - at), .other = TEXT_WHITE});
         if (each == args->index)
         {
             *word_text = at;
@@ -144,68 +144,68 @@ EMBED_INLINE unsigned long long cli_nth(const BridgeCtx *args)
     return 0ULL;
 }
 
-EMBED_INLINE unsigned int cli_number(const BridgeCtx *args)
+EMBED_INLINE unsigned int sea_number(const BridgeCtx *args)
 {
-    CliJson *json = args->json;
+    Json *json = args->json;
     char digits[24];
     VerbaLinea line = {digits, sizeof(digits), 0ULL};
     mmgr_line_decimal(&line, args->value, 1u);
     mmgr_line_finish(&line);
-    return EMBED_CALL(cli_json_tree_text_length_type.json_number_init, CliJsonTreeTextLengthTypeCfg, .json = json,
+    return EMBED_CALL(json_tree_text_length_type.json_number_init, JsonTreeTextLengthTypeCfg, .json = json,
                       .text = digits);
 }
 
 // A note: a line's first word, the rest, and its number
 EMBED_INLINE unsigned int cli_note(const BridgeCtx *args)
 {
-    CliJson *json = args->json;
+    Json *json = args->json;
     const unsigned int note =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = note,
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = note,
                .name = "word",
-               .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                    .json = json, .text = args->word_text, .length = args->word_length));
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = note,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = note,
                .name = "rest",
-               .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                    .json = json, .text = args->rest, .length = args->remainder_length));
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = note,
-               .name = "line", .value = EMBED_CALL(cli_number, BridgeCtx, .json = json, .value = args->line));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = note,
+               .name = "line", .value = EMBED_CALL(sea_number, BridgeCtx, .json = json, .value = args->line));
     return note;
 }
 
 // the member of `object` named by `length` bytes of `name`, made by `made` where it has none
 EMBED_INLINE unsigned int cli_entry(const BridgeCtx *args)
 {
-    CliJson *json = args->json;
+    Json *json = args->json;
     unsigned int object = args->object;
     const char *name = args->name;
-    char key[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
     VerbaLinea named = {key, sizeof(key), 0ULL};
     mmgr_line_put_n(&named, name, args->length);
     mmgr_line_finish(&named);
-    const unsigned int had = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int had = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                         .object = object, .name = key);
-    if (had != CLI_JSON_NONE)
+    if (had != JSON_NONE)
     {
         return had;
     }
     const unsigned int entry = EMBED_CALL(args->made, CliJsonLineCfg, .json = json, .line = args->line);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = object,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = object,
                .name = key, .value = entry);
     return entry;
 }
 
 static unsigned int cli_key_init(const CliJsonLineCfg *args)
 {
-    CliJson *json = args->json;
+    Json *json = args->json;
     const unsigned int key =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = key,
-               .name = "line", .value = EMBED_CALL(cli_number, BridgeCtx, .json = json, .value = args->line));
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = key,
+               .name = "line", .value = EMBED_CALL(sea_number, BridgeCtx, .json = json, .value = args->line));
     EMBED_CALL(
-        cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = key, .name = "pairs",
-        .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY));
+        json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = key, .name = "pairs",
+        .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY));
     return key;
 }
 
@@ -219,11 +219,11 @@ static unsigned int cli_key_default(const CliJsonLineCfg *args)
 // text has too few bytes left marked full
 EMBED_INLINE void cli_verdict_join(const BridgeCtx *args)
 {
-    CliJson *const json = args->json;
+    Json *const json = args->json;
     unsigned long long length = 0ULL;
-    const unsigned int rest = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int rest = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                          .object = args->object, .name = "rest");
-    const char *const had = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+    const char *const had = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                        .json_read = json, .node = rest, .length_pointer = &length);
     const unsigned long long start = json->used;
     if ((json->used + length + args->word_length + args->remainder_length + 4u) > json->text_max)
@@ -242,18 +242,18 @@ EMBED_INLINE void cli_verdict_join(const BridgeCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = json->text + json->used, .src = args->rest, .bytes = args->remainder_length});
     json->used += args->remainder_length;
     const unsigned int joined =
-        EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg, .json = json,
+        EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = json,
                    .text = json->text + start, .length = json->used - start);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = args->object,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = args->object,
                .name = "rest", .value = joined);
 }
 
 unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
 {
     const unsigned int keys =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
     const unsigned int identities =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_ARRAY);
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_ARRAY);
     // the key the lines are under, as its name in the text
     const char *key = NULL;
     unsigned long long key_length = 0ULL;
@@ -279,9 +279,9 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
             const unsigned int entry =
                 EMBED_CALL(cli_entry, BridgeCtx, .json = args->json, .object = keys, .name = name, .length = length,
                            .made = cli_key_init, .line = parsed.line);
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json,
                        .object = entry, .name = "line",
-                       .value = EMBED_CALL(cli_number, BridgeCtx, .json = args->json, .value = parsed.line));
+                       .value = EMBED_CALL(sea_number, BridgeCtx, .json = args->json, .value = parsed.line));
             key = name;
             key_length = length;
             under_pair = 0;
@@ -303,31 +303,31 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
                                            .length = key_length, .made = cli_key_default, .line = 0u)
                               : EMBED_CALL(cli_entry, BridgeCtx, .json = args->json, .object = keys, .name = first,
                                            .length = first_length, .made = cli_key_default, .line = 0u);
-            const unsigned int pair = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json,
+            const unsigned int pair = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json,
                                                  .type = CFG_JSON_OBJECT);
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = pair,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = pair,
                        .name = "first",
                        .value =
-                           EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+                           EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                       .json = args->json, .text = first, .length = first_length));
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = pair,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = pair,
                        .name = "second",
                        .value =
-                           EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+                           EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                       .json = args->json, .text = second, .length = second_length));
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = pair,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = pair,
                        .name = "line",
-                       .value = EMBED_CALL(cli_number, BridgeCtx, .json = args->json, .value = parsed.line));
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = pair,
+                       .value = EMBED_CALL(sea_number, BridgeCtx, .json = args->json, .value = parsed.line));
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = pair,
                        .name = "verdict",
-                       .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json,
+                       .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json,
                                            .type = CFG_JSON_NULL));
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = pair,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = pair,
                        .name = "notes",
-                       .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json,
+                       .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json,
                                            .type = CFG_JSON_ARRAY));
-            EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = args->json,
-                       .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->json,
+                       .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                            .json_read = args->json, .object = owner, .name = "pairs"),
                        .value = pair);
             under_pair = 1;
@@ -336,7 +336,7 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
         }
         if (EMBED_CALL(cli_word_is, BridgeCtx, .parsed_read = &parsed, .word_text = "text_identity"))
         {
-            EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = args->json, .array = identities,
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->json, .array = identities,
                        .value = EMBED_CALL(cli_note, BridgeCtx, .json = args->json, .word_text = parsed.word_text,
                                            .word_length = parsed.word_length, .rest = parsed.rest,
                                            .remainder_length = parsed.remainder_length, .line = parsed.line));
@@ -350,7 +350,7 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
         {
             // the verdict after an identity put after its text, two spaces between
             const unsigned int last = args->json->node[identities].last;
-            if (last != CLI_JSON_NONE)
+            if (last != JSON_NONE)
             {
                 EMBED_CALL(cli_verdict_join, BridgeCtx, .json = args->json, .object = last,
                            .word_text = parsed.word_text, .word_length = parsed.word_length, .rest = parsed.rest,
@@ -363,82 +363,82 @@ unsigned int cli_bridge_klq(const CliBridgePathCfg *args)
         {
             continue;
         }
-        char name[CLI_PATH_MAX_LEN];
+        char name[PATH_MAX_LEN];
         VerbaLinea named = {name, sizeof(name), 0ULL};
         mmgr_line_put_n(&named, key, key_length);
         mmgr_line_finish(&named);
         const unsigned int pairs =
-            EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
-                       .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                       .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                             .json_read = args->json, .object = keys, .name = name),
                        .name = "pairs");
-        const unsigned int pair = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+        const unsigned int pair = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                              .json_read = args->json, .node = pairs, .type = CFG_JSON_ARRAY)
                                       ? args->json->node[pairs].last
-                                      : CLI_JSON_NONE;
-        if (pair == CLI_JSON_NONE)
+                                      : JSON_NONE;
+        if (pair == JSON_NONE)
         {
             continue;
         }
         const unsigned int note = EMBED_CALL(cli_note, BridgeCtx, .json = args->json, .word_text = parsed.word_text,
                                              .word_length = parsed.word_length, .rest = parsed.rest,
                                              .remainder_length = parsed.remainder_length, .line = parsed.line);
-        if (verdict && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
-                                  .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        if (verdict && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                  .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                      .json_read = args->json, .object = pair, .name = "verdict"),
                                   .type = CFG_JSON_NULL))
         {
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = pair,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = pair,
                        .name = "verdict", .value = note);
         }
         else
         {
-            EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = args->json,
-                       .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->json,
+                       .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                            .json_read = args->json, .object = pair, .name = "notes"),
                        .value = note);
         }
     }
-    EMBED_CALL(cli_json_tree_object_name.json_sort, CliJsonTreeObjectNameCfg, .json = args->json, .object = keys);
+    EMBED_CALL(json_tree_object_name.json_sort, JsonTreeObjectNameCfg, .json = args->json, .object = keys);
     const unsigned int klq =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = klq,
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = klq,
                .name = "path",
-               .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                    .json = args->json, .text = args->path,
-                                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES})));
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = klq,
+                                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES})));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = klq,
                .name = "keys", .value = keys);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = klq,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = klq,
                .name = "identities", .value = identities);
     return klq;
 }
 
 static unsigned int cli_name_init(const CliJsonLineCfg *args)
 {
-    CliJson *json = args->json;
+    Json *json = args->json;
     const unsigned int name =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = name,
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = name,
                .name = "key",
-               .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                    .json = json, .text = "", .length = 0u));
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = name,
-               .name = "line", .value = EMBED_CALL(cli_number, BridgeCtx, .json = json, .value = args->line));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = name,
+               .name = "line", .value = EMBED_CALL(sea_number, BridgeCtx, .json = json, .value = args->line));
     EMBED_CALL(
-        cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = name, .name = "type",
-        .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json, .type = CFG_JSON_NULL));
+        json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = name, .name = "type",
+        .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_NULL));
     EMBED_CALL(
-        cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = name, .name = "breaks",
-        .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY));
+        json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = name, .name = "breaks",
+        .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY));
     return name;
 }
 
 unsigned int cli_bridge_klm(const CliBridgePathCfg *args)
 {
     const unsigned int names =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
-    unsigned int language = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
+    unsigned int language = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                        .json = args->json, .text = "", .length = 0u);
     const char *at = args->text;
     unsigned int number = 0u;
@@ -475,11 +475,11 @@ unsigned int cli_bridge_klm(const CliBridgePathCfg *args)
             args->json->used += length;
         }
         const unsigned int value =
-            EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+            EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                        .json = args->json, .text = args->json->text + start, .length = args->json->used - start);
         if (EMBED_CALL(cli_word_is, BridgeCtx, .parsed_read = &parsed, .word_text = "klm"))
         {
-            language = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+            language = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                   .json = args->json, .text = name, .length = name_length);
         }
         else if (EMBED_CALL(cli_word_is, BridgeCtx, .parsed_read = &parsed, .word_text = "key"))
@@ -487,11 +487,11 @@ unsigned int cli_bridge_klm(const CliBridgePathCfg *args)
             const unsigned int entry =
                 EMBED_CALL(cli_entry, BridgeCtx, .json = args->json, .object = names, .name = name,
                            .length = name_length, .made = cli_name_init, .line = parsed.line);
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json,
                        .object = entry, .name = "key", .value = value);
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json,
                        .object = entry, .name = "line",
-                       .value = EMBED_CALL(cli_number, BridgeCtx, .json = args->json, .value = parsed.line));
+                       .value = EMBED_CALL(sea_number, BridgeCtx, .json = args->json, .value = parsed.line));
         }
         else if (EMBED_CALL(cli_word_is, BridgeCtx, .parsed_read = &parsed, .word_text = "type") ||
                  EMBED_CALL(cli_word_is, BridgeCtx, .parsed_read = &parsed, .word_text = "breaks"))
@@ -500,36 +500,36 @@ unsigned int cli_bridge_klm(const CliBridgePathCfg *args)
                 EMBED_CALL(cli_entry, BridgeCtx, .json = args->json, .object = names, .name = name,
                            .length = name_length, .made = cli_name_init, .line = parsed.line);
             unsigned long long length = 0ULL;
-            const char *const joined = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+            const char *const joined = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                   .json_read = args->json, .node = value, .length_pointer = &length);
             const unsigned int note = EMBED_CALL(cli_note, BridgeCtx, .json = args->json, .word_text = parsed.word_text,
                                                  .word_length = parsed.word_length, .rest = joined,
                                                  .remainder_length = length, .line = parsed.line);
             if (EMBED_CALL(cli_word_is, BridgeCtx, .parsed_read = &parsed, .word_text = "type"))
             {
-                EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json,
+                EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json,
                            .object = entry, .name = "type", .value = note);
             }
             else
             {
-                EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = args->json,
-                           .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->json,
+                           .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                .json_read = args->json, .object = entry, .name = "breaks"),
                            .value = note);
             }
         }
     }
-    EMBED_CALL(cli_json_tree_object_name.json_sort, CliJsonTreeObjectNameCfg, .json = args->json, .object = names);
+    EMBED_CALL(json_tree_object_name.json_sort, JsonTreeObjectNameCfg, .json = args->json, .object = names);
     const unsigned int klm =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = klm,
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = klm,
                .name = "path",
-               .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                    .json = args->json, .text = args->path,
-                                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES})));
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = klm,
+                                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES})));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = klm,
                .name = "language", .value = language);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = klm,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = klm,
                .name = "names", .value = names);
     return klm;
 }
@@ -572,15 +572,15 @@ EMBED_INLINE int cli_is_name(const BridgeCtx *args)
 
 static unsigned int cli_list_init(const CliJsonLineCfg *args)
 {
-    CliJson *json = args->json;
-    return EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY);
+    Json *json = args->json;
+    return EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY);
 }
 
 // A ruleset's entries by name: every line whose first word is a type in lower case and whose second is a name
 unsigned int cli_bridge_ruleset(const CliBridgePathCfg *args)
 {
     const unsigned int entries =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
     const char *at = args->text;
     unsigned int number = 0u;
     CliBridgeLine parsed;
@@ -597,39 +597,39 @@ unsigned int cli_bridge_ruleset(const CliBridgePathCfg *args)
             const unsigned int list =
                 EMBED_CALL(cli_entry, BridgeCtx, .json = args->json, .object = entries, .name = name,
                            .length = name_length, .made = cli_list_init, .line = parsed.line);
-            const unsigned int entry = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json,
+            const unsigned int entry = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json,
                                                   .type = CFG_JSON_OBJECT);
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json,
                        .object = entry, .name = "type",
                        .value =
-                           EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+                           EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                       .json = args->json, .text = parsed.word_text, .length = parsed.word_length));
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json,
                        .object = entry, .name = "line",
-                       .value = EMBED_CALL(cli_number, BridgeCtx, .json = args->json, .value = parsed.line));
-            EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = args->json, .array = list,
+                       .value = EMBED_CALL(sea_number, BridgeCtx, .json = args->json, .value = parsed.line));
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->json, .array = list,
                        .value = entry);
         }
     }
-    EMBED_CALL(cli_json_tree_object_name.json_sort, CliJsonTreeObjectNameCfg, .json = args->json, .object = entries);
+    EMBED_CALL(json_tree_object_name.json_sort, JsonTreeObjectNameCfg, .json = args->json, .object = entries);
     const unsigned int ruleset =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = ruleset,
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = ruleset,
                .name = "path",
-               .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                    .json = args->json, .text = args->path,
-                                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES})));
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = ruleset,
+                                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES})));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = ruleset,
                .name = "entries", .value = entries);
     return ruleset;
 }
 
 // a file of the bridge's folder counted, or retained where the list has capacity for it
-static void cli_file_each(const CliEachNameIsFolderCfg *args)
+static void cli_file_each(const EachNameIsFolderCfg *args)
 {
     CliBridgeFiles *const files = (CliBridgeFiles *)args->context;
     if (args->is_folder ||
-        (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) >= CLI_NAME_MAX_LEN))
+        (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) >= NAME_MAX_LEN))
     {
         return;
     }
@@ -638,7 +638,7 @@ static void cli_file_each(const CliEachNameIsFolderCfg *args)
         memor.cpy(
             &(MemoriaCfg){.dst = files->file[files->count].name,
                           .src = args->name,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
     }
     files->count += ((files->file == NULL) || (files->count < files->max)) ? 1u : 0u;
 }
@@ -647,36 +647,36 @@ static void cli_file_each(const CliEachNameIsFolderCfg *args)
 EMBED_INLINE int cli_bridge_by_name(const BridgeCtx *args)
 {
     const char *const dot = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->name,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}), .byte = '.');
+        text_byte.last, TextByteCfg, .text = args->name,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}), .byte = '.');
     const char *const ext = (dot != NULL) ? (dot + 1) : "";
-    return (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klq", .cap = CLI_POOL_BYTES})) ||
-           (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klm", .cap = CLI_POOL_BYTES})) ||
-           (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "krs", .cap = CLI_POOL_BYTES})) ||
-           (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "kdm", .cap = CLI_POOL_BYTES}));
+    return (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klq", .cap = POOL_BYTES})) ||
+           (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klm", .cap = POOL_BYTES})) ||
+           (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "krs", .cap = POOL_BYTES})) ||
+           (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "kdm", .cap = POOL_BYTES}));
 }
 
 unsigned int cli_bridge_read(const CliBridgeCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char relative[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char relative[PATH_MAX_LEN];
     VerbaLinea line = {folder, sizeof(folder), 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, CLI_BRIDGE_DIR);
     mmgr_line_finish(&line);
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     CliBridgeFiles files = {NULL, 0u, 0u};
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = cli_file_each,
                .context_bytess = &files);
     files = (CliBridgeFiles){
-        g_platform_guard->temporary_buf_alloc((files.count + 1ULL) * sizeof(CliBridgeFile), g_cli_editor_owner), 0u,
+        g_platform_guard->temporary_buf_alloc((files.count + 1ULL) * sizeof(CliBridgeFile), g_editor_owner), 0u,
         files.count};
     if (files.file == NULL)
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = cli_file_each,
                .context_bytess = &files);
@@ -684,7 +684,7 @@ unsigned int cli_bridge_read(const CliBridgeCfg *args)
     {
         const CliBridgeFile swap = files.file[at];
         unsigned int place = at;
-        while ((place > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
+        while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
                                            .one = files.file[place - 1u].name, .other_pointer = swap.name) > 0))
         {
             files.file[place] = files.file[place - 1u];
@@ -703,39 +703,39 @@ unsigned int cli_bridge_read(const CliBridgeCfg *args)
         mmgr_line_ch(&file, '/');
         mmgr_line_put(&file, one->name);
         one->bytes = (EMBED_CALL(cli_bridge_by_name, BridgeCtx, .name = one->name) && (mmgr_line_finish(&file) != 0ULL))
-                         ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                      .size_pointer = &one->size, .owner = g_cli_editor_owner)
+                         ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                      .size_pointer = &one->size, .owner = g_editor_owner)
                          : NULL;
         if (one->bytes != NULL)
         {
             const unsigned long long lines =
-                1ULL + EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = (const char *)one->bytes,
+                1ULL + EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = (const char *)one->bytes,
                                   .size = one->size, .byte = '\n');
             nodes += (CLI_BRIDGE_LINE_NODES * lines) + CLI_BRIDGE_FILE_NODES;
-            text += (2ULL * one->size) + (CLI_BRIDGE_LINE_TEXT * lines) + CLI_PATH_MAX_LEN;
+            text += (2ULL * one->size) + (CLI_BRIDGE_LINE_TEXT * lines) + PATH_MAX_LEN;
         }
     }
     // a tree's node count is an unsigned int's, and a bridge past it reads as full
-    const int swap = (nodes < CLI_JSON_NONE) &&
-                     EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = args->json,
-                                .nodes_max = (unsigned int)nodes, .text_max = text, .owner = g_cli_editor_owner);
+    const int swap = (nodes < JSON_NONE) &&
+                     EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = args->json,
+                                .nodes_max = (unsigned int)nodes, .text_max = text, .owner = g_editor_owner);
     const unsigned int bridge =
-        swap ? EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT)
-             : CLI_JSON_NONE;
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = bridge,
+        swap ? EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT)
+             : JSON_NONE;
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = bridge,
                .name = "dir",
                .value =
-                   EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
+                   EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                               .json = args->json, .text = CLI_BRIDGE_DIR,
-                              .length = cellul.len(&(CatenaFinitaCfg){.src = CLI_BRIDGE_DIR, .cap = CLI_POOL_BYTES})));
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = bridge,
+                              .length = cellul.len(&(CatenaFinitaCfg){.src = CLI_BRIDGE_DIR, .cap = POOL_BYTES})));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = bridge,
                .name = "klq",
-               .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json,
+               .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json,
                                    .type = CFG_JSON_NULL));
     const unsigned int maps =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_ARRAY);
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_ARRAY);
     const unsigned int rulesets =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_ARRAY);
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_ARRAY);
     for (unsigned int at = 0u; at < files.count; at += 1u)
     {
         const CliBridgeFile *const one = &files.file[at];
@@ -744,8 +744,8 @@ unsigned int cli_bridge_read(const CliBridgeCfg *args)
             continue;
         }
         const char *const ext =
-            EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = one->name,
-                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = one->name, .cap = CLI_POOL_BYTES}),
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = one->name,
+                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = one->name, .cap = POOL_BYTES}),
                        .byte = '.') +
             1;
         const char *const text_of = (const char *)one->bytes;
@@ -754,33 +754,33 @@ unsigned int cli_bridge_read(const CliBridgeCfg *args)
         mmgr_line_ch(&file, '/');
         mmgr_line_put(&file, one->name);
         mmgr_line_finish(&file);
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = path,
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = path,
                    .relative_out = relative);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klq", .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klq", .cap = POOL_BYTES}))
         {
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json,
                        .object = bridge, .name = "klq",
                        .value = EMBED_CALL(cli_bridge_path.klq, CliBridgePathCfg, .json = args->json, .path = relative,
                                            .text = text_of, .size = one->size));
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klm", .cap = CLI_POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = ext, .other = "klm", .cap = POOL_BYTES}))
         {
-            EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = args->json, .array = maps,
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->json, .array = maps,
                        .value = EMBED_CALL(cli_bridge_path.klm, CliBridgePathCfg, .json = args->json, .path = relative,
                                            .text = text_of, .size = one->size));
         }
         else
         {
-            EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = args->json, .array = rulesets,
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->json, .array = rulesets,
                        .value = EMBED_CALL(cli_bridge_path.ruleset, CliBridgePathCfg, .json = args->json,
                                            .path = relative, .text = text_of, .size = one->size));
         }
-        g_platform_guard->buf_release((void *)(embed_word)one->bytes, g_cli_editor_owner);
+        g_platform_guard->buf_release((void *)(embed_word)one->bytes, g_editor_owner);
     }
-    g_platform_guard->buf_release(files.file, g_cli_editor_owner);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = bridge,
+    g_platform_guard->buf_release(files.file, g_editor_owner);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = bridge,
                .name = "maps", .value = maps);
-    EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = args->json, .object = bridge,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = bridge,
                .name = "rulesets", .value = rulesets);
-    return args->json->full ? CLI_JSON_NONE : bridge;
+    return args->json->full ? JSON_NONE : bridge;
 }

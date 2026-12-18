@@ -11,7 +11,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "../../../../includes/executables/executables_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max ranges of difference reported, and the max bytes of a tree's .env read
 #define CLI_COMPARE_RANGES 3u
@@ -38,14 +38,14 @@ typedef struct
     unsigned long long old_size;
     const unsigned char *now;
     unsigned long long now_size;
-    void (*each)(const CliEachNameValueCfg *args);
+    void (*each)(const EachNameValueCfg *args);
     void *context;
 } ExecutablesCompareCtx;
 // a line printed through `sink`
 EMBED_INLINE void cli_print(const ExecutablesCompareCtx *args)
 {
-    EMBED_CALL(args->sink.print, CliEachLineSizeCfg, .context = args->sink.context, .line = args->text,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(args->sink.print, EachLineSizeCfg, .context = args->sink.context, .line = args->text,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
 }
 
 // a range recorded where there is capacity for it
@@ -92,9 +92,9 @@ EMBED_INLINE void cli_differences(const ExecutablesCompareCtx *args)
     }
 }
 
-void cli_executables_compare_build(const CliExecutablesCfg *args)
+void executables_compare_build(const ExecutablesCfg *args)
 {
-    char commit[CLI_NAME_MAX_LEN];
+    char commit[NAME_MAX_LEN];
     long long when = 0LL;
     int clean = 0;
     if (!EMBED_CALL(cli_git_root_commit.head, CliGitRootCommitCfg, .root = args->root, .commit = commit, .when = &when,
@@ -105,36 +105,36 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
     }
     // the job's id with every character but a character, a digit, `.` and `-` made `_`. The id takes the room of a
     // path and a name
-    char slug[CLI_PATH_MAX_LEN + CLI_NAME_MAX_LEN];
+    char slug[PATH_MAX_LEN + NAME_MAX_LEN];
     VerbaLinea slugged = {slug, sizeof(slug), 0ULL};
     mmgr_line_put(&slugged, args->id);
     (void)mmgr_line_finish(&slugged);
-    EMBED_CALL(cli_text_size.save, CliTextSizeCfg, .text_out = slug,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = slug, .cap = CLI_POOL_BYTES}),
-               .classes = CLI_TEXT_CHARACTERS | CLI_TEXT_DIGITS | CLI_TEXT_END_ASCII, .set = ".-", .other = '_');
-    char folder[CLI_PATH_MAX_LEN];
-    char folder_buf[CLI_PATH_MAX_LEN];
-    char allowed[CLI_PATH_MAX_LEN];
+    EMBED_CALL(text_text_size.save, TextSizeCfg, .text_out = slug,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = slug, .cap = POOL_BYTES}),
+               .classes = TEXT_CHARACTERS | TEXT_DIGITS | TEXT_END_ASCII, .set = ".-", .other = '_');
+    char folder[PATH_MAX_LEN];
+    char folder_buf[PATH_MAX_LEN];
+    char allowed[PATH_MAX_LEN];
     VerbaLinea line = {folder, sizeof(folder), 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_put(&line, "/build/orior/builds/");
     mmgr_line_put(&line, slug);
     const char *name;
-    if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+    if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                    .byte = '/') != NULL)
     {
-        name = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+        name = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                           .byte = '/') +
                1;
     }
-    else if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+    else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                         .byte = '\\') != NULL)
     {
-        name = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+        name = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                           .byte = '\\') +
                1;
     }
@@ -143,32 +143,32 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
         name = args->file;
     }
     if ((mmgr_line_finish(&line) == 0ULL) ||
-        !EMBED_CALL(cli_executables_name_out_folder_internal.join, CliExecutablesNameOutFolderCtx, .folder = folder,
+        !EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = folder,
                     .name = commit, .out = folder_buf) ||
-        !EMBED_CALL(cli_executables_name_out_folder_internal.join, CliExecutablesNameOutFolderCtx, .folder = folder_buf,
+        !EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = folder_buf,
                     .name = name, .out = allowed))
     {
         return;
     }
     unsigned long long now_size = 0ULL;
-    const unsigned char *const now = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->file,
-                                                .size_pointer = &now_size, .owner = g_cli_executables_owner);
+    const unsigned char *const now = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->file,
+                                                .size_pointer = &now_size, .owner = g_executables_owner);
     if (now == NULL)
     {
         return;
     }
     unsigned long long old_size = 0ULL;
-    const unsigned char *const old = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = allowed,
-                                                .size_pointer = &old_size, .owner = g_cli_executables_owner);
+    const unsigned char *const old = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = allowed,
+                                                .size_pointer = &old_size, .owner = g_executables_owner);
     if (old != NULL)
     {
-        char print_buf[CLI_PATH_MAX_LEN * 2u];
+        char print_buf[PATH_MAX_LEN * 2u];
         VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
         char short_commit[16];
         VerbaLinea shortened = {short_commit, sizeof(short_commit), 0ULL};
         mmgr_line_put_n(&shortened, commit,
-                        (cellul.len(&(CatenaFinitaCfg){.src = commit, .cap = CLI_POOL_BYTES}) < 10u)
-                            ? cellul.len(&(CatenaFinitaCfg){.src = commit, .cap = CLI_POOL_BYTES})
+                        (cellul.len(&(CatenaFinitaCfg){.src = commit, .cap = POOL_BYTES}) < 10u)
+                            ? cellul.len(&(CatenaFinitaCfg){.src = commit, .cap = POOL_BYTES})
                             : 10u);
         mmgr_line_finish(&shortened);
         CliDifferences found;
@@ -176,7 +176,7 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
                    .now_size = now_size, .found = &found);
         if (found.count == 0ULL)
         {
-            cli_message_put(&(CliMessageCfg){.id = "executables-compare.same-byte-byte-last",
+            command_line_message_put(&(MessageCfg){.id = "executables-compare.same-byte-byte-last",
                                              .out = &print_line,
                                              .names = (const char *const[]){"name", "short_commit"},
                                              .values = (const char *const[]){name, short_commit},
@@ -194,7 +194,7 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
             stamp += 8ULL;
             const unsigned long long stamp_end = stamp + 4ULL;
             // the ranges that differ as one list, the field of the time stamp marked
-            char ranges[CLI_PATH_MAX_LEN];
+            char ranges[PATH_MAX_LEN];
             VerbaLinea ranges_line = {ranges, sizeof(ranges), 0ULL};
             int stamped = 0;
             for (unsigned int at = 0u; at < found.ranges; at += 1u)
@@ -206,10 +206,10 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
                 mmgr_line_put(&ranges_line, "\xE2\x80\x93"
                                             "0x");
                 mmgr_line_hex(&ranges_line, found.end[at], 1u);
-                mmgr_line_put(&ranges_line, field ? cli_message("executables-compare.header-timestamp") : "");
+                mmgr_line_put(&ranges_line, field ? command_line_message("executables-compare.header-timestamp") : "");
             }
             (void)mmgr_line_finish(&ranges_line);
-            cli_message_put(&(CliMessageCfg){.id = "executables-compare.differs",
+            command_line_message_put(&(MessageCfg){.id = "executables-compare.differs",
                                              .out = &print_line,
                                              .names = (const char *const[]){"name", "commit", "ranges"},
                                              .values = (const char *const[]){name, short_commit, ranges},
@@ -235,21 +235,21 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
             }
             if (msvc && stamped)
             {
-                mmgr_line_put(&print_line, cli_message("executables-compare.msvc-brepro-hint"));
+                mmgr_line_put(&print_line, command_line_message("executables-compare.msvc-brepro-hint"));
             }
         }
         mmgr_line_finish(&print_line);
         EMBED_CALL(cli_print, ExecutablesCompareCtx, .sink = args->sink, .text = print_buf);
-        g_platform_guard->buf_release((void *)(embed_word)old, g_cli_executables_owner);
+        g_platform_guard->buf_release((void *)(embed_word)old, g_executables_owner);
     }
     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
     if (EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder_buf))
     {
-        const CliFilePiece piece = {now, now_size};
-        EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = allowed, .pieces = &piece,
+        const FilePiece piece = {now, now_size};
+        EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = allowed, .pieces = &piece,
                    .count = 1u);
     }
-    g_platform_guard->buf_release((void *)(embed_word)now, g_cli_executables_owner);
+    g_platform_guard->buf_release((void *)(embed_word)now, g_executables_owner);
 }
 
 // each `NAME=value` line of a tree's .env passed to `each`, in order. The call takes off a leading `export`, takes a
@@ -260,11 +260,11 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
     for (const char *line = text; line[0] != '\0';)
     {
         const char *stop = line;
-        stop += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = stop, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = CLI_POOL_BYTES}), .set = "\n");
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = stop, .at = 0ULL,
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = POOL_BYTES}), .set = "\n");
         const char *from = line;
         unsigned long long length = (unsigned long long)(stop - line);
-        EMBED_CALL(cli_executables_text_length_internal.scan_trim, CliExecutablesTextLengthCtx, .text_pointer = &from,
+        EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &from,
                    .length_pointer = &length);
         line = (stop[0] != '\0') ? (stop + 1) : stop;
         if ((length == 0ULL) || (from[0] == '#'))
@@ -277,7 +277,7 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
             length -= 7ULL;
         }
         unsigned long long equals = 0ULL;
-        equals = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = from, .at = equals,
+        equals = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = from, .at = equals,
                             .size = length, .set = "=");
         if (equals == length)
         {
@@ -285,11 +285,11 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
         }
         const char *name = from;
         unsigned long long name_length = equals;
-        EMBED_CALL(cli_executables_text_length_internal.scan_trim, CliExecutablesTextLengthCtx, .text_pointer = &name,
+        EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &name,
                    .length_pointer = &name_length);
         const char *value = from + equals + 1;
         unsigned long long value_length = length - equals - 1ULL;
-        EMBED_CALL(cli_executables_text_length_internal.scan_trim, CliExecutablesTextLengthCtx, .text_pointer = &value,
+        EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &value,
                    .length_pointer = &value_length);
         int named = name_length != 0ULL;
         {
@@ -308,9 +308,9 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
         {
             continue;
         }
-        char name_buf[CLI_NAME_MAX_LEN];
-        char value_buf[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_executables_length_text_internal.scan_copy, CliExecutablesLengthTextCtx, .text = name,
+        char name_buf[NAME_MAX_LEN];
+        char value_buf[PATH_MAX_LEN];
+        EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = name,
                    .length = name_length, .out = name_buf, .capacity = sizeof(name_buf));
         if ((value_length > 0ULL) && ((value[0] == '"') || (value[0] == '\'')))
         {
@@ -318,39 +318,39 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
             const char *const closed = (const char *)memor.chr(
                 &(MemoriaCfg){.src = value + 1, .bytes = value_length - 1ULL, .val = (embed_u8)value[0]});
             const unsigned long long end = (closed != NULL) ? (unsigned long long)(closed - value) : value_length;
-            EMBED_CALL(cli_executables_length_text_internal.scan_copy, CliExecutablesLengthTextCtx, .text = value + 1,
+            EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = value + 1,
                        .length = end - 1ULL, .out = value_buf, .capacity = sizeof(value_buf));
         }
         else
         {
             // a bare value up to ` #`, trimmed
             unsigned long long end = 0ULL;
-            end = EMBED_CALL(cli_text_at_size_first.to_pair, CliTextAtSizeFirstCfg, .text = value, .at = 0ULL,
+            end = EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg, .text = value, .at = 0ULL,
                              .size = value_length, .first = ' ', .second = '#');
             end = ((end + 1ULL) < value_length) ? end : value_length;
             const char *bare = value;
-            EMBED_CALL(cli_executables_text_length_internal.scan_trim, CliExecutablesTextLengthCtx,
+            EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx,
                        .text_pointer = &bare, .length_pointer = &end);
-            EMBED_CALL(cli_executables_length_text_internal.scan_copy, CliExecutablesLengthTextCtx, .text = bare,
+            EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = bare,
                        .length = end, .out = value_buf, .capacity = sizeof(value_buf));
         }
-        EMBED_CALL(args->each, CliEachNameValueCfg, .context = args->context, .name = name_buf, .value = value_buf);
+        EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = name_buf, .value = value_buf);
     }
 }
 
 // A command that the call makes with the tree's .env: the command, and the line shown for it
 typedef struct
 {
-    CliCommand *command;
+    Command *command;
     VerbaLinea *displayed;
 } CliEnvCreated;
 
-static void cli_env_each(const CliEachNameValueCfg *args)
+static void cli_env_each(const EachNameValueCfg *args)
 {
     const char *name = args->name;
     const char *value = args->value;
     CliEnvCreated *const made = (CliEnvCreated *)args->context;
-    EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = made->command, .name = name,
+    EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = made->command, .name = name,
                .value = value);
     mmgr_line_put(made->displayed, (made->displayed->at != 0ULL) ? " " : "");
     mmgr_line_put(made->displayed, name);
@@ -358,25 +358,25 @@ static void cli_env_each(const CliEachNameValueCfg *args)
     mmgr_line_put(made->displayed, "=\xe2\x80\xa6");
 }
 
-void cli_executables_run_command(const CliExecutablesValuesCfg *args)
+void executables_run_command(const ExecutablesValuesCfg *args)
 {
-    CliCommand *command = args->command;
-    EMBED_CALL(cli_runner.command_begin, CliRunnerCfg, .command = command, .program = args->file);
-    const char *const folder = EMBED_CALL(cli_executables_key_internal.first, CliExecutablesKeyCtx,
+    Command *command = args->command;
+    EMBED_CALL(platform_runner.command_begin, RunnerCfg, .command = command, .program = args->file);
+    const char *const folder = EMBED_CALL(executables_key_internal.first, ExecutablesKeyCtx,
                                           .values = args->values, .key = "folder", .fallback = "");
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     if (folder[0] == '\0')
     {
         memor.cpy(
             &(MemoriaCfg){.dst = full,
                           .src = args->root,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
     }
     else
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = folder, .joined = full);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = folder, .joined = full);
     }
-    EMBED_CALL(cli_runner_command_folder.command_folder, CliRunnerCommandFolderCfg, .command = command, .folder = full);
+    EMBED_CALL(runner_runner_command_folder.command_folder, RunnerCommandFolderCfg, .command = command, .folder = full);
     if (folder[0] != '\0')
     {
         mmgr_line_put(args->displayed_verba_linea_pointer, "cd ");
@@ -384,12 +384,12 @@ void cli_executables_run_command(const CliExecutablesValuesCfg *args)
         mmgr_line_put(args->displayed_verba_linea_pointer, " &&");
     }
     // the tree's .env text in a cell of the temporary tier for the call
-    char env[CLI_PATH_MAX_LEN];
-    char *const env_text = g_platform_guard->temporary_buf_alloc(CLI_ENV_BYTES, g_cli_programs_owner);
+    char env[PATH_MAX_LEN];
+    char *const env_text = g_platform_guard->temporary_buf_alloc(CLI_ENV_BYTES, g_programs_owner);
     if ((env_text != NULL) &&
-        EMBED_CALL(cli_executables_name_out_folder_internal.join, CliExecutablesNameOutFolderCtx, .folder = args->root,
+        EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = args->root,
                    .name = ".env", .out = env) &&
-        EMBED_CALL(cli_executables_capacity_internal.text_read, CliExecutablesCapacityCtx, .path = env,
+        EMBED_CALL(executables_capacity_internal.text_read, ExecutablesCapacityCtx, .path = env,
                    .bytes = env_text, .capacity = CLI_ENV_BYTES))
     {
         CliEnvCreated made = {command, args->displayed_verba_linea_pointer};
@@ -397,55 +397,55 @@ void cli_executables_run_command(const CliExecutablesValuesCfg *args)
     }
     if (env_text != NULL)
     {
-        g_platform_guard->buf_release(env_text, g_cli_programs_owner);
+        g_platform_guard->buf_release(env_text, g_programs_owner);
     }
     if (args->system)
     {
         // the system's folders read off the cell that the process holds them in, joined into the PATH that the program
         // gets. They go in a cell of the temporary tier for the call
-        char *const path = g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_programs_owner);
-        const CliToolchainsFolders folders = cli_toolchains_system_folders();
-        VerbaLinea joined = {path, (path != NULL) ? CLI_PATH_TEXT : 0ULL, 0ULL};
+        char *const path = g_platform_guard->temporary_buf_alloc(PATH_TEXT, g_programs_owner);
+        const ToolchainsFolders folders = toolchains_system_folders();
+        VerbaLinea joined = {path, (path != NULL) ? PATH_TEXT : 0ULL, 0ULL};
         for (unsigned int at = 0u; (path != NULL) && (at < folders.count); at += 1u)
         {
-            char one[CLI_PATH_MAX_LEN];
+            char one[PATH_MAX_LEN];
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = folders.cell,
-                                                                         .offset = (embed_word)at * CLI_PATH_MAX_LEN,
+                                                                         .offset = (embed_word)at * PATH_MAX_LEN,
                                                                          .dst = one,
-                                                                         .bytes = CLI_PATH_MAX_LEN});
+                                                                         .bytes = PATH_MAX_LEN});
             if (at != 0u)
             {
-                mmgr_line_ch(&joined, g_cli_system_facts.list_separator);
+                mmgr_line_ch(&joined, g_system_facts.list_separator);
             }
             mmgr_line_put(&joined, one);
         }
         (void)mmgr_line_finish(&joined);
-        EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command, .name = "PATH",
+        EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command, .name = "PATH",
                    .value = path);
-        g_platform_guard->buf_release(path, g_cli_programs_owner);
+        g_platform_guard->buf_release(path, g_programs_owner);
         mmgr_line_put(args->displayed_verba_linea_pointer,
                       (args->displayed_verba_linea_pointer->at != 0ULL) ? " " : "");
-        mmgr_line_put(args->displayed_verba_linea_pointer, cli_message("executables-compare.system-path"));
+        mmgr_line_put(args->displayed_verba_linea_pointer, command_line_message("executables-compare.system-path"));
     }
     else
     {
-        char config[CLI_PATH_MAX_LEN];
+        char config[PATH_MAX_LEN];
         const char *name;
-        if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+        if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                        .byte = '/') != NULL)
         {
-            name = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                              .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+            name = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                              .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                               .byte = '/') +
                    1;
         }
-        else if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                            .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+        else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                            .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                             .byte = '\\') != NULL)
         {
-            name = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                              .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+            name = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                              .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                               .byte = '\\') +
                    1;
         }
@@ -455,42 +455,42 @@ void cli_executables_run_command(const CliExecutablesValuesCfg *args)
         }
         const char *const dot =
             (name[0] != '\0')
-                ? EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = name + 1,
-                             .length_value = cellul.len(&(CatenaFinitaCfg){.src = name + 1, .cap = CLI_POOL_BYTES}),
+                ? EMBED_CALL(text_byte.last, TextByteCfg, .text = name + 1,
+                             .length_value = cellul.len(&(CatenaFinitaCfg){.src = name + 1, .cap = POOL_BYTES}),
                              .byte = '.')
                 : NULL;
         VerbaLinea named = {config, sizeof(config), 0ULL};
         mmgr_line_put_n(&named, args->file,
                         (dot != NULL) ? (unsigned long long)(dot - args->file)
-                                      : cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}));
+                                      : cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}));
         mmgr_line_put(&named, ".runtimeconfig.json");
-        char dotnet[CLI_PATH_MAX_LEN];
-        char dotnet_folder[CLI_PATH_MAX_LEN];
-        char why[CLI_NAME_MAX_LEN];
+        char dotnet[PATH_MAX_LEN];
+        char dotnet_folder[PATH_MAX_LEN];
+        char why[NAME_MAX_LEN];
         VerbaLinea unfound = {why, sizeof(why), 0ULL};
         if ((mmgr_line_finish(&named) != 0ULL) &&
             EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = config) &&
-            EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "dotnet", .name = "dotnet",
+            EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "dotnet", .name = "dotnet",
                        .path = dotnet, .err_msg = &unfound) &&
-            EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = dotnet, .out = dotnet_folder))
+            EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = dotnet, .out = dotnet_folder))
         {
             mmgr_line_put(args->displayed_verba_linea_pointer,
                           (args->displayed_verba_linea_pointer->at != 0ULL) ? " " : "");
             mmgr_line_put(args->displayed_verba_linea_pointer, "DOTNET_ROOT=");
             mmgr_line_put(args->displayed_verba_linea_pointer, dotnet_folder);
-            EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command,
+            EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command,
                        .name = "DOTNET_ROOT", .value = dotnet_folder);
         }
     }
-    char relative[CLI_PATH_MAX_LEN];
-    const unsigned long long root_length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES});
+    char relative[PATH_MAX_LEN];
+    const unsigned long long root_length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
     const int under =
-        EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->file, .other_pointer = args->root,
+        EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->file, .other_pointer = args->root,
                    .size = root_length) &&
         ((args->file[root_length] == '/') || (args->file[root_length] == '\\') || (args->file[root_length] == '\0'));
     if (under)
     {
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = args->file,
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->file,
                    .relative_out = relative);
     }
     mmgr_line_put(args->displayed_verba_linea_pointer, (args->displayed_verba_linea_pointer->at != 0ULL) ? " " : "");

@@ -140,7 +140,7 @@ static void panels_seen_noted(PanelsWordsPut *put, const char *label, unsigned l
 }
 
 // one word of the file put after the list's items, where the cell has room and the server gave no item of that label
-static void panels_word_put(const CliEachTextLengthCfg *args)
+static void panels_word_put(const EachTextLengthCfg *args)
 {
     PanelsWordsPut *const put = (PanelsWordsPut *)args->context;
     const char *const label = args->text;
@@ -219,19 +219,19 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
     }
     head->prefix[head->prefix_length] = '\0';
     head->lowered[head->prefix_length] = '\0';
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .size = head->prefix_length, .text_out = head->lowered);
+    EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .size = head->prefix_length, .text_out = head->lowered);
     int room = 1;
     for (unsigned int at = 0u; room && (at < from_server); at += 1u)
     {
-        const CliServerItem *const one = &args->server->item[at];
+        const ServerItem *const one = &args->server->item[at];
         const unsigned long long label_length =
-            cellul.len(&(CatenaFinitaCfg){.src = one->label, .cap = CLI_POOL_BYTES});
+            cellul.len(&(CatenaFinitaCfg){.src = one->label, .cap = POOL_BYTES});
         if (label_length == 0ULL)
         {
             continue;
         }
         const unsigned long long insert_length =
-            cellul.len(&(CatenaFinitaCfg){.src = one->insert, .cap = CLI_POOL_BYTES});
+            cellul.len(&(CatenaFinitaCfg){.src = one->insert, .cap = POOL_BYTES});
         const char *const insert = (insert_length != 0ULL) ? one->insert : one->label;
         const unsigned long long inserted = (insert_length != 0ULL) ? insert_length : label_length;
         // a snippet flattened to what it inserts, in a buffer of the insert's max; one past it inserts its label
@@ -256,21 +256,21 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
     put.ordered = 0u;
     put.run_count = 0u;
     panels_seen_fill(&put);
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if ((args->key != NULL) &&
-        EMBED_CALL(cli_view_path_type.path, CliViewPathTypeCfg, .key = args->key, .path_out = path) &&
+        EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path) &&
         (path[0] != '\0'))
     {
         // in the remote mode the names come from the far imp's tree
-        const CliSymbolsPathEachCfg names = {.path = path, .each = panels_word_put, .context = &put};
-        (void)(cli_command_line_remote()
+        const SymbolsPathEachCfg names = {.path = path, .each = panels_word_put, .context = &put};
+        (void)(command_line_remote()
                    ? cli_remote_symbols_names(&names)
-                   : EMBED_CALL(cli_symbols_path_each.names_each, CliSymbolsPathEachCfg, .path = names.path,
+                   : EMBED_CALL(symbols_path_each.names_each, SymbolsPathEachCfg, .path = names.path,
                                 .each = names.each, .context = names.context));
     }
     if (args->key != NULL)
     {
-        cli_view_words_each(&(CliViewWordsCfg){.key = args->key, .each = panels_word_put, .context = &put});
+        view_words_each(&(ViewWordsCfg){.key = args->key, .each = panels_word_put, .context = &put});
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list, .src = head, .bytes = sizeof(*head)});
 }
@@ -394,11 +394,11 @@ EMBED_INLINE void panels_completion_ask(const PanelsCtx *args)
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
     unsigned long long from = 0ULL;
     char prefix[CLI_PANELS_WORD];
-    CliPosition cursor;
+    Position cursor;
     if ((key == NULL) ||
-        !EMBED_CALL(cli_view_from.prefix, CliViewFromCfg, .key = key, .from = &from, .prefix = prefix,
+        !EMBED_CALL(editor_view_from.prefix, ViewFromCfg, .key = key, .from = &from, .prefix = prefix,
                     .capacity = sizeof(prefix)) ||
-        !EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor))
+        !EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor))
     {
         return;
     }
@@ -429,7 +429,7 @@ EMBED_INLINE void panels_completion_follow(const PanelsCtx *args)
     unsigned long long from = 0ULL;
     char prefix[CLI_PANELS_WORD];
     if ((g_cli_servers_panels.cursor.line != head.line) ||
-        !EMBED_CALL(cli_view_from.prefix, CliViewFromCfg, .key = args->key, .from = &from, .prefix = prefix,
+        !EMBED_CALL(editor_view_from.prefix, ViewFromCfg, .key = args->key, .from = &from, .prefix = prefix,
                     .capacity = sizeof(prefix)) ||
         (from != head.from))
     {
@@ -449,7 +449,7 @@ EMBED_INLINE void panels_completion_follow(const PanelsCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = head.prefix, .src = prefix, .bytes = length + 1ULL});
     memor.cpy(&(MemoriaCfg){.dst = head.lowered, .src = prefix, .bytes = length + 1ULL});
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .size = length, .text_out = head.lowered);
+    EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .size = length, .text_out = head.lowered);
     head.prefix_length = length;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = g_cli_servers_panels.completion, .src = &head, .bytes = sizeof(head)});
@@ -512,21 +512,21 @@ EMBED_INLINE void panels_completion_accept(const PanelsCtx *args)
         ((g_cli_servers_panels.cursor.line == head.line) && (g_cli_servers_panels.cursor.col >= head.from))
             ? (g_cli_servers_panels.cursor.col - head.from)
             : head.prefix_length;
-    const CliViewInput accepted = {
-        .type = CLI_VIEW_COMPLETE, .text = insert, .length = item.insert_length, .column = back};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    const ViewInput accepted = {
+        .type = VIEW_COMPLETE, .text = insert, .length = item.insert_length, .column = back};
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = &accepted, .err_msg = &err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &accepted, .err_msg = &err_msg);
     g_cli_servers_panels.changed = 1;
     EMBED_CALL(panels_completion_close, PanelsCtx, .at = 0u);
 }
 
-void cli_servers_panels_accept(const CliServersPanelsCfg *args)
+void servers_panels_accept(const ServersPanelsCfg *args)
 {
     EMBED_CALL(panels_completion_accept, PanelsCtx, .at = args->at);
 }
 
-void cli_servers_panels_wheel(const CliServersPanelsCfg *args)
+void servers_panels_wheel(const ServersPanelsCfg *args)
 {
     PanelsListHead head = {0};
     const int opened = g_cli_servers_panels.completion_open && (g_cli_servers_panels.completion != NULL);
@@ -535,11 +535,11 @@ void cli_servers_panels_wheel(const CliServersPanelsCfg *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = g_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
     }
-    if (!opened || (head.count <= CLI_COMPLETION_ROWS))
+    if (!opened || (head.count <= COMPLETION_ROWS))
     {
         return;
     }
-    const unsigned int max = head.count - CLI_COMPLETION_ROWS;
+    const unsigned int max = head.count - COMPLETION_ROWS;
     if (args->rows < 0)
     {
         // the args->rows turned up, a count far inside what an unsigned int represents
@@ -582,12 +582,12 @@ EMBED_INLINE int panels_completion_key(const PanelsCtx *args)
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "PageUp", .cap = 64ULL}))
     {
-        head.chosen = (head.chosen > CLI_COMPLETION_ROWS) ? (head.chosen - CLI_COMPLETION_ROWS) : 0u;
+        head.chosen = (head.chosen > COMPLETION_ROWS) ? (head.chosen - COMPLETION_ROWS) : 0u;
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "PageDown", .cap = 64ULL}))
     {
         head.chosen =
-            ((head.chosen + CLI_COMPLETION_ROWS) < count) ? (head.chosen + CLI_COMPLETION_ROWS) : (count - 1u);
+            ((head.chosen + COMPLETION_ROWS) < count) ? (head.chosen + COMPLETION_ROWS) : (count - 1u);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Enter", .cap = 64ULL}) ||
              cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Tab", .cap = 64ULL}))
@@ -610,7 +610,7 @@ EMBED_INLINE int panels_completion_key(const PanelsCtx *args)
     return 1;
 }
 
-int cli_servers_panels_key(const CliServersPanelsCfg *args)
+int servers_panels_key(const ServersPanelsCfg *args)
 {
     if (EMBED_CALL(panels_completion_key, PanelsCtx, .text = args->name))
     {
@@ -619,7 +619,7 @@ int cli_servers_panels_key(const CliServersPanelsCfg *args)
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 64ULL}) &&
         (g_cli_servers_panels.signature_displayed || g_cli_servers_panels.hover_displayed))
     {
-        cli_servers_panels_hide();
+        servers_panels_hide();
         return 1;
     }
     EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
@@ -637,7 +637,7 @@ int cli_servers_panels_key(const CliServersPanelsCfg *args)
     return 0;
 }
 
-void cli_servers_panels_text(const CliServersPanelsCfg *args)
+void servers_panels_text(const ServersPanelsCfg *args)
 {
     g_cli_servers_panels.changed = 1;
     EMBED_CALL(panels_hover_hide, PanelsCtx, .at = 0u);
@@ -650,10 +650,10 @@ void cli_servers_panels_text(const CliServersPanelsCfg *args)
         g_cli_servers_panels.completion_wanted = 0;
         EMBED_CALL(panels_completion_close, PanelsCtx, .at = 0u);
     }
-    if (EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
+    if (EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
                    .size = args->length, .set = "(,") < args->length)
     {
-        g_cli_servers_panels.signature_due_ms = cli_clock_milliseconds() + CLI_PANELS_SIGNATURE_WAIT_MS;
+        g_cli_servers_panels.signature_due_ms = clock_milliseconds() + CLI_PANELS_SIGNATURE_WAIT_MS;
     }
 }
 
@@ -670,14 +670,14 @@ typedef struct
 } PanelsSignatureLines;
 
 // the tree's signature of the call read off the lines the document gives
-static void panels_signature_lines_read(const CliEachTextLengthCfg *args)
+static void panels_signature_lines_read(const EachTextLengthCfg *args)
 {
     PanelsSignatureLines *const lines = (PanelsSignatureLines *)args->context;
     PanelsSignatureAsk *const ask = lines->ask;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea ignored = {why, sizeof(why), 0ULL};
     // in the remote mode the far imp reads the signature off the same lines, from its own tree
-    const CliSymbolsPathTextSizeOutCfg read = {.path = ask->path,
+    const SymbolsPathTextSizeOutCfg read = {.path = ask->path,
                                                .text = args->text,
                                                .size = args->length,
                                                .state = (lines->state[0] != '\0') ? lines->state : "root",
@@ -685,9 +685,9 @@ static void panels_signature_lines_read(const CliEachTextLengthCfg *args)
                                                .col = (unsigned int)ask->cursor.col,
                                                .err_msg = &ignored,
                                                .store = &g_cli_servers_panels.signature};
-    ask->found = cli_command_line_remote()
+    ask->found = command_line_remote()
                      ? cli_remote_symbols_signature(&read)
-                     : EMBED_CALL(cli_symbols_path_text_size_out.signature_read, CliSymbolsPathTextSizeOutCfg,
+                     : EMBED_CALL(symbols_path_text_size_out.signature_read, SymbolsPathTextSizeOutCfg,
                                   .path = read.path, .text = read.text, .size = read.size, .state = read.state,
                                   .line = read.line, .col = read.col, .err_msg = read.err_msg, .store = read.store);
 }
@@ -698,11 +698,11 @@ EMBED_INLINE void panels_signature_ask(const PanelsCtx *args)
 {
     (void)args;
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
-    char path[CLI_PATH_MAX_LEN];
-    CliPosition cursor;
+    char path[PATH_MAX_LEN];
+    Position cursor;
     if ((key == NULL) || g_cli_servers_panels.signature_asking ||
-        !EMBED_CALL(cli_view_path_type.path, CliViewPathTypeCfg, .key = key, .path_out = path) ||
-        !EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor))
+        !EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = path) ||
+        !EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor))
     {
         return;
     }
@@ -713,12 +713,12 @@ EMBED_INLINE void panels_signature_ask(const PanelsCtx *args)
     panels_signature_tree_done(&ask);
 }
 
-void cli_servers_panels_signature_show(void)
+void servers_panels_signature_show(void)
 {
     EMBED_CALL(panels_signature_ask, PanelsCtx, .at = 0u);
 }
 
-void cli_servers_panels_completion_show(void)
+void servers_panels_completion_show(void)
 {
     g_cli_servers_panels.completion_forced = 1;
     EMBED_CALL(panels_completion_ask, PanelsCtx, .at = 0u);
@@ -731,14 +731,14 @@ static void panels_signature_tree_run(void *context)
     PanelsSignatureAsk *const ask = (PanelsSignatureAsk *)context;
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
-    (void)EMBED_CALL(cli_document_key_low.bounds, CliDocumentKeyLowCfg, .key = ask->key, .low = &low, .high = &high);
+    (void)EMBED_CALL(document_key_low.bounds, DocumentKeyLowCfg, .key = ask->key, .low = &low, .high = &high);
     const unsigned long long line = ask->cursor.line;
     const unsigned long long reach =
         (line > (CLI_PANELS_SIGNATURE_LINES - 1ULL)) ? (line - (CLI_PANELS_SIGNATURE_LINES - 1ULL)) : 0ULL;
     const unsigned long long start = (reach > low) ? reach : low;
     const unsigned long long top = (start < line) ? start : line;
     PanelsSignatureLines lines = {ask, {0}, line - top};
-    (void)EMBED_CALL(cli_document_key.lines_each, CliDocumentKeyCfg, .key = ask->key, .first = top, .last = line,
+    (void)EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = ask->key, .first = top, .last = line,
                      .state = lines.state, .capacity = sizeof(lines.state), .each = panels_signature_lines_read,
                      .context = &lines);
 }
@@ -764,59 +764,59 @@ static void panels_signature_tree_done(void *context)
 struct PanelsServeJob
 {
     unsigned int does;
-    char full[CLI_PATH_MAX_LEN];
-    char language[CLI_NAME_MAX_LEN];
-    char key[CLI_NAME_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    char language[NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     unsigned int first;
     unsigned int last;
     unsigned int openers;
     unsigned int opener[CLI_PANELS_OPENERS];
-    CliServersSink sink;
+    ServersSink sink;
 };
 
 // the view's text the document gives sent to the job's server: opened in it, or sent as its changed text
-static void panels_serve_text(const CliEachTextLengthCfg *args)
+static void panels_serve_text(const EachTextLengthCfg *args)
 {
     const PanelsServeJob *const job = (const PanelsServeJob *)args->context;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea ignored = {why, sizeof(why), 0ULL};
     if (job->does == PANELS_SERVE_OPEN)
     {
         int served = 0;
-        (void)EMBED_CALL(cli_servers_root.open, CliServersRootCfg, .root = g_cli_servers_panels.root, .path = job->full,
+        (void)EMBED_CALL(servers_root.open, ServersRootCfg, .root = g_cli_servers_panels.root, .path = job->full,
                          .language = job->language, .text = args->text, .size = args->length, .sink = &job->sink,
                          .served = &served, .err_msg = &ignored);
         return;
     }
-    (void)EMBED_CALL(cli_servers_root.change, CliServersRootCfg, .path = job->full, .text = args->text,
+    (void)EMBED_CALL(servers_root.change, ServersRootCfg, .path = job->full, .text = args->text,
                      .size = args->length, .err_msg = &ignored);
 }
 
 // One serve job on a thread of the servers, lined up by the view thread, which goes on at once. For an open or a
 // change, the document reads the view's text on this thread and gives it to panels_serve_text. The server's open and
 // change cut a slice, and the slice cut walks the file and its includes
-static void panels_serve_job(const CliServersJobCfg *args)
+static void panels_serve_job(const ServersJobCfg *args)
 {
     const PanelsServeJob *const job = (const PanelsServeJob *)args->job;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea ignored = {why, sizeof(why), 0ULL};
     if (job->does == PANELS_SERVE_VIEW)
     {
         char output_text[16];
         VerbaLinea output = {output_text, sizeof(output_text), 0ULL};
-        (void)EMBED_CALL(cli_servers_path_out_err_msg.view, CliServersPathOutErrMsgCfg, .path = job->full,
+        (void)EMBED_CALL(servers_path_out_err_msg.view, ServersPathOutErrMsgCfg, .path = job->full,
                          .first = job->first, .last = job->last, .opener = job->opener, .openers = job->openers,
                          .out = &output, .err_msg = &ignored);
         return;
     }
-    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = job->key, .each = panels_serve_text,
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = job->key, .each = panels_serve_text,
                      .context = (void *)(embed_word)job);
 }
 
 // the serve job `job` passed to a thread of the servers: 1, or 0 where the jobs ring is full
 static int panels_serve_later(const PanelsCtx *args)
 {
-    return EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = panels_serve_job, .job = args->job,
+    return EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = panels_serve_job, .job = args->job,
                       .size = sizeof(*args->job));
 }
 
@@ -825,15 +825,15 @@ static int panels_serve_later(const PanelsCtx *args)
 // tree, in a language the plugins know
 static void panels_open_send(const PanelsCtx *args)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if ((g_cli_servers_panels.root == NULL) ||
-        !EMBED_CALL(cli_view_path_type.path, CliViewPathTypeCfg, .key = args->key, .path_out = path) ||
+        !EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path) ||
         (path[0] == '\0'))
     {
         return;
     }
     PanelsServeJob job = {.does = PANELS_SERVE_OPEN};
-    const int known = EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+    const int known = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
                                  .id_out = job.language);
     if (!known)
     {
@@ -845,14 +845,14 @@ static void panels_open_send(const PanelsCtx *args)
     {
         return;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = g_cli_servers_panels.root, .relative = path,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_cli_servers_panels.root, .relative = path,
                .joined = job.full);
-    job.sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = g_cli_servers_panels.root});
+    job.sink = servers_problems_sink(&(ServersProblemsCfg){.root = g_cli_servers_panels.root});
     const int lined = EMBED_CALL(panels_serve_later, PanelsCtx, .job = &job);
-    if (lined && EMBED_CALL(cli_view_full.served_set, CliViewFullCfg, .key = args->key, .full = job.full))
+    if (lined && EMBED_CALL(view_full.served_set, ViewFullCfg, .key = args->key, .full = job.full))
     {
         g_cli_servers_panels.view_sent = 0;
-        g_cli_servers_panels.view_due_ms = cli_clock_milliseconds();
+        g_cli_servers_panels.view_due_ms = clock_milliseconds();
     }
 }
 
@@ -860,7 +860,7 @@ static void panels_open_send(const PanelsCtx *args)
 // A view opened again under the same key opens in its server again
 static void panels_closing(const char *key)
 {
-    if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = g_cli_servers_panels.open_key, .cap = CLI_NAME_MAX_LEN}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = g_cli_servers_panels.open_key, .cap = NAME_MAX_LEN}))
     {
         g_cli_servers_panels.open_key[0] = '\0';
     }
@@ -871,19 +871,19 @@ static void panels_closing(const char *key)
         g_cli_servers_panels.sent_key[0] = '\0';
         g_cli_servers_panels.view_sent = 0;
     }
-    char full[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_view_full_type.serve, CliViewFullTypeCfg, .key = key, .full_out = full))
+    char full[PATH_MAX_LEN];
+    if (!EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = key, .full_out = full))
     {
         return;
     }
     // the view lets go of its server first. Then a view of the same file that the server still serves saves the
     // server's copy
-    (void)EMBED_CALL(cli_view_full.served_set, CliViewFullCfg, .key = key, .full = "");
-    char why[CLI_ERR_MSG_MAX_LEN];
+    (void)EMBED_CALL(view_full.served_set, ViewFullCfg, .key = key, .full = "");
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea ignored = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_view_full.serving, CliViewFullCfg, .full = full))
+    if (!EMBED_CALL(view_full.serving, ViewFullCfg, .full = full))
     {
-        (void)EMBED_CALL(cli_servers_path_out_err_msg_from_to.close, CliServersPathOutErrMsgFromToCfg, .path = full,
+        (void)EMBED_CALL(servers_path_out_err_msg_from_to.close, ServersPathOutErrMsgFromToCfg, .path = full,
                          .err_msg = &ignored);
     }
 }
@@ -895,11 +895,11 @@ static void panels_sync_post(const PanelsCtx *args)
     (void)args;
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
     PanelsServeJob job = {.does = PANELS_SERVE_CHANGE};
-    if ((key == NULL) || !EMBED_CALL(cli_view_full_type.serve, CliViewFullTypeCfg, .key = key, .full_out = job.full))
+    if ((key == NULL) || !EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = key, .full_out = job.full))
     {
         return;
     }
-    if (!EMBED_CALL(cli_view_table.changed_clear, CliViewCfg, .key = key))
+    if (!EMBED_CALL(view_table.changed_clear, ViewCfg, .key = key))
     {
         return;
     }
@@ -924,15 +924,15 @@ EMBED_INLINE void panels_view_send(const PanelsCtx *args)
         return;
     }
     PanelsServeJob job = {.does = PANELS_SERVE_VIEW};
-    if (!EMBED_CALL(cli_view_full_type.serve, CliViewFullTypeCfg, .key = key, .full_out = job.full))
+    if (!EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = key, .full_out = job.full))
     {
         // a view opens in its server once, the first time it rests
-        if (!cellul.eq(&(CatenaFinitaCfg){.src = key, .other = g_cli_servers_panels.open_key, .cap = CLI_NAME_MAX_LEN}))
+        if (!cellul.eq(&(CatenaFinitaCfg){.src = key, .other = g_cli_servers_panels.open_key, .cap = NAME_MAX_LEN}))
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = g_cli_servers_panels.open_key,
                 .src = key,
-                .bytes = (embed_word)cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_NAME_MAX_LEN - 1u}) + 1u});
+                .bytes = (embed_word)cellul.len(&(CatenaFinitaCfg){.src = key, .cap = NAME_MAX_LEN - 1u}) + 1u});
             EMBED_CALL(panels_open_send, PanelsCtx, .key = key);
         }
         return;
@@ -946,7 +946,7 @@ EMBED_INLINE void panels_view_send(const PanelsCtx *args)
     // a line of a text a view shows is below 2^32
     job.first = (unsigned int)first;
     job.last = (unsigned int)last;
-    job.openers = EMBED_CALL(cli_document_key_line.openers, CliDocumentKeyLineCfg, .key = key, .line = job.first,
+    job.openers = EMBED_CALL(document_key_line.openers, DocumentKeyLineCfg, .key = key, .line = job.first,
                              .opener = job.opener, .max_u32 = CLI_PANELS_OPENERS);
     if (EMBED_CALL(panels_serve_later, PanelsCtx, .job = &job))
     {
@@ -960,10 +960,10 @@ EMBED_INLINE void panels_view_send(const PanelsCtx *args)
 
 // a frame of a view put in place. For the view displayed, the panels follow its cursor, its top line, its lines and
 // its rows. Where the cursor or the view moved, the panels ask the server again
-static void panels_drawn(const CliViewDrawn *args)
+static void panels_drawn(const ViewDrawn *args)
 {
     const char *const key = EMBED_CALL(panels_viewed_key, PanelsCtx, .at = 0u);
-    if ((key == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = args->key, .cap = CLI_NAME_MAX_LEN}))
+    if ((key == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = key, .other = args->key, .cap = NAME_MAX_LEN}))
     {
         return;
     }
@@ -980,7 +980,7 @@ static void panels_drawn(const CliViewDrawn *args)
     if (!rested)
     {
         g_cli_servers_panels.view_sent = 0;
-        g_cli_servers_panels.view_due_ms = cli_clock_milliseconds() + CLI_PANELS_VIEW_REST_MS;
+        g_cli_servers_panels.view_due_ms = clock_milliseconds() + CLI_PANELS_VIEW_REST_MS;
     }
     EMBED_CALL(panels_completion_follow, PanelsCtx, .key = key);
     EMBED_CALL(panels_hints_follow, PanelsCtx, .key = key);
@@ -997,7 +997,7 @@ static void panels_drawn(const CliViewDrawn *args)
     }
 }
 
-unsigned long long cli_servers_panels_due_ms(void)
+unsigned long long servers_panels_due_ms(void)
 {
     const unsigned long long dues[] = {g_cli_servers_panels.hover_due_ms,  g_cli_servers_panels.hover_take_ms,
                                        g_cli_servers_panels.hover_hide_ms, g_cli_servers_panels.signature_due_ms,
@@ -1033,9 +1033,9 @@ EMBED_INLINE PanelsShown panels_shown(const PanelsCtx *args)
                          g_cli_servers_panels.signature_displayed};
 }
 
-int cli_servers_panels_step(void)
+int servers_panels_step(void)
 {
-    const unsigned long long now_ms = cli_clock_milliseconds();
+    const unsigned long long now_ms = clock_milliseconds();
     const PanelsShown before = EMBED_CALL(panels_shown, PanelsCtx, .at = 0u);
     int asked = 0;
     EMBED_CALL(panels_hover_answers_taken, PanelsCtx, .at = 0u);
@@ -1082,9 +1082,9 @@ int cli_servers_panels_step(void)
 
 // the views' moments the panels take: each frame put in place, and each view about to close. A view opens in its
 // server as it first rests, not as it opens
-static const CliViewWatcher s_panels_watcher = {panels_drawn, NULL, panels_closing};
+static const ViewWatcher s_panels_watcher = {panels_drawn, NULL, panels_closing};
 
-void cli_servers_panels_begin(const CliServersPanelsCfg *args)
+void servers_panels_begin(const ServersPanelsCfg *args)
 {
     g_cli_servers_panels.root = args->root;
     panels_hover_ring_positioned();
@@ -1092,43 +1092,43 @@ void cli_servers_panels_begin(const CliServersPanelsCfg *args)
     if (g_cli_servers_panels.completion == NULL)
     {
         g_cli_servers_panels.completion =
-            g_platform_guard->movable_buf_alloc(sizeof(PanelsCompletion), g_cli_servers_owner);
+            g_platform_guard->movable_buf_alloc(sizeof(PanelsCompletion), g_servers_owner);
     }
     if (g_cli_servers_panels.completion_built == NULL)
     {
         g_cli_servers_panels.completion_built =
-            g_platform_guard->movable_buf_alloc(sizeof(PanelsCompletion), g_cli_servers_owner);
+            g_platform_guard->movable_buf_alloc(sizeof(PanelsCompletion), g_servers_owner);
     }
-    cli_view_watch(&(CliViewAtCfg){.watcher = &s_panels_watcher});
+    view_watch(&(ViewAtCfg){.watcher = &s_panels_watcher});
 }
 
-void cli_servers_panels_end(void)
+void servers_panels_end(void)
 {
-    cli_view_watch(&(CliViewAtCfg){.watcher = NULL});
-    cli_servers_panels_hide();
+    view_watch(&(ViewAtCfg){.watcher = NULL});
+    servers_panels_hide();
     // every answer pushed and not taken goes back with the panels
     EMBED_CALL(panels_hover_answers_taken, PanelsCtx, .at = 0u);
     panels_hints_ended();
-    (void)g_platform_guard->movable_buf_release(g_cli_servers_panels.completion, g_cli_servers_owner);
+    (void)g_platform_guard->movable_buf_release(g_cli_servers_panels.completion, g_servers_owner);
     g_cli_servers_panels.completion = NULL;
-    (void)g_platform_guard->movable_buf_release(g_cli_servers_panels.completion_built, g_cli_servers_owner);
+    (void)g_platform_guard->movable_buf_release(g_cli_servers_panels.completion_built, g_servers_owner);
     g_cli_servers_panels.completion_built = NULL;
     g_cli_servers_panels.root = NULL;
 }
 
-int cli_servers_panels_hover(const CliServersPanelsCfg *args)
+int servers_panels_hover(const ServersPanelsCfg *args)
 {
     if (!g_cli_servers_panels.hover_displayed)
     {
         return 0;
     }
-    *args->hover_out = (CliHoverPanel){g_cli_servers_panels.hover_text, g_cli_servers_panels.hover_length,
+    *args->hover_out = (HoverPanel){g_cli_servers_panels.hover_text, g_cli_servers_panels.hover_length,
                                        g_cli_servers_panels.hover_line, g_cli_servers_panels.hover_from,
                                        g_cli_servers_panels.hover_to};
     return 1;
 }
 
-int cli_servers_panels_completion(const CliServersPanelsCfg *args)
+int servers_panels_completion(const ServersPanelsCfg *args)
 {
     // the prefix copied into the panels' own bytes, which the caller reads before the next read
     static char s_prefix[CLI_PANELS_WORD];
@@ -1144,19 +1144,19 @@ int cli_servers_panels_completion(const CliServersPanelsCfg *args)
         return 0;
     }
     const unsigned int rows =
-        ((head.count - head.first) < CLI_COMPLETION_ROWS) ? (head.count - head.first) : CLI_COMPLETION_ROWS;
+        ((head.count - head.first) < COMPLETION_ROWS) ? (head.count - head.first) : COMPLETION_ROWS;
     memor.cpy(&(MemoriaCfg){.dst = s_prefix, .src = head.prefix, .bytes = head.prefix_length + 1ULL});
-    *args->panel = (CliCompletionPanel){head.line, head.from, s_prefix, head.count, head.first, rows, head.chosen};
+    *args->panel = (CompletionPanel){head.line, head.from, s_prefix, head.count, head.first, rows, head.chosen};
     return 1;
 }
 
-int cli_servers_panels_completion_row(const CliServersPanelsCfg *args)
+int servers_panels_completion_row(const ServersPanelsCfg *args)
 {
     // the texts of the row `args->row` copied out of the cell into the rows' own bytes, one set for each row displayed.
     // The caller reads them before the list changes
-    static char s_label[CLI_COMPLETION_ROWS][CLI_PANELS_LABEL_MAX];
-    static char s_type[CLI_COMPLETION_ROWS][CLI_PANELS_TYPE_MAX];
-    static char s_detail[CLI_COMPLETION_ROWS][CLI_PANELS_DETAIL_MAX];
+    static char s_label[COMPLETION_ROWS][CLI_PANELS_LABEL_MAX];
+    static char s_type[COMPLETION_ROWS][CLI_PANELS_TYPE_MAX];
+    static char s_detail[COMPLETION_ROWS][CLI_PANELS_DETAIL_MAX];
     PanelsListHead head = {0};
     const int opened = g_cli_servers_panels.completion_open && (g_cli_servers_panels.completion != NULL);
     if (opened)
@@ -1164,7 +1164,7 @@ int cli_servers_panels_completion_row(const CliServersPanelsCfg *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = g_cli_servers_panels.completion, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
     }
-    if ((args->row >= CLI_COMPLETION_ROWS) || !opened || ((head.first + args->row) >= head.count))
+    if ((args->row >= COMPLETION_ROWS) || !opened || ((head.first + args->row) >= head.count))
     {
         return 0;
     }
@@ -1212,7 +1212,7 @@ int cli_servers_panels_completion_row(const CliServersPanelsCfg *args)
     s_detail[args->row][item.detail_length] = '\0';
     // the prefix marks a label it starts, case aside; a prefix is far inside what an unsigned int represents
     *args->out =
-        (CliCompletionRow){s_label[args->row],
+        (CompletionRow){s_label[args->row],
                            item.label_length,
                            s_type[args->row],
                            s_detail[args->row],
@@ -1221,7 +1221,7 @@ int cli_servers_panels_completion_row(const CliServersPanelsCfg *args)
     return 1;
 }
 
-const CliSignaturePanel *cli_servers_panels_signature(void)
+const SignaturePanel *servers_panels_signature(void)
 {
     return g_cli_servers_panels.signature_displayed ? &g_cli_servers_panels.signature.panel : NULL;
 }

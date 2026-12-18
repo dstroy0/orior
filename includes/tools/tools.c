@@ -52,8 +52,8 @@ typedef struct
 // the base name `name` ends in `.extension`
 EMBED_INLINE int query_extension_is(const ToolsCtx *args)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
-    const size_t required = cellul.len(&(CatenaFinitaCfg){.src = args->extension, .cap = CLI_POOL_BYTES});
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    const size_t required = cellul.len(&(CatenaFinitaCfg){.src = args->extension, .cap = POOL_BYTES});
     return (length > (required + 1u)) && (args->name[length - required - 1u] == '.') &&
            cellul.eq(&(CatenaFinitaCfg){
                .src = args->name + length - required, .other = args->extension, .cap = required + 1u});
@@ -68,7 +68,7 @@ EMBED_INLINE int query_path_after(const ToolsCtx *args)
     return memor.cmp(&(MemoriaCfg){.src = args->one, .other = other, .bytes = bytes}) > 0;
 }
 
-static void query_source_walk(const CliEachNameIsFolderCfg *args)
+static void query_source_walk(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     QuerySourceWalk *const walk = (QuerySourceWalk *)args->context;
@@ -112,8 +112,8 @@ unsigned int query_sources(const QueryToolsRootCtx *args)
     {
         const char *const pattern = args->patterns[at];
         const char *const slash = EMBED_CALL(
-            cli_text_byte.last, CliTextByteCfg, .text = pattern,
-            .length_value = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = CLI_POOL_BYTES}), .byte = '/');
+            text_byte.last, TextByteCfg, .text = pattern,
+            .length_value = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = POOL_BYTES}), .byte = '/');
         if ((slash != NULL) && (slash[1] == '*') && (slash[2] == '.'))
         {
             char folder[QUERY_PATH_MAX_LEN];
@@ -151,7 +151,7 @@ const QueryTool *query_tool_by_name(const QueryToolsCtx *args)
 {
     for (const QueryTool *tool = g_query_tools; tool->name != NULL; tool += 1)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = tool->name, .other = args->name, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = tool->name, .other = args->name, .cap = POOL_BYTES}))
         {
             return tool;
         }
@@ -163,7 +163,7 @@ void query_binary_name(const QueryNameCapacityCtx *args)
 {
     VerbaLinea line = {args->binary, args->capacity, 0ULL};
     mmgr_line_put(&line, args->name);
-    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    mmgr_line_put(&line, g_system_facts.program_end);
     mmgr_line_finish(&line);
 }
 
@@ -171,7 +171,7 @@ void query_binary_name(const QueryNameCapacityCtx *args)
 EMBED_INLINE int query_source_include(const ToolsCtx *args)
 {
     const char *const slash = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->path,
+        text_byte.last, TextByteCfg, .text = args->path,
         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = QUERY_PATH_MAX_LEN}), .byte = '/');
     const char *const name = (slash != NULL) ? (slash + 1) : args->path;
     for (unsigned int at = 0u; args->skip[at] != NULL; at += 1u)
@@ -245,7 +245,7 @@ typedef struct
     unsigned long long newest;
 } QueryHeaderWalk;
 
-static void query_header_walk(const CliEachNameIsFolderCfg *args)
+static void query_header_walk(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     QueryHeaderWalk *const walk = (QueryHeaderWalk *)args->context;
@@ -280,7 +280,7 @@ EMBED_INLINE unsigned long long query_newest_header(const ToolsCtx *args)
 EMBED_INLINE void query_folder_get(const ToolsCtx *args)
 {
     const char *const slash = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->path,
+        text_byte.last, TextByteCfg, .text = args->path,
         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = QUERY_PATH_MAX_LEN}), .byte = '/');
     VerbaLinea line = {args->folder_out, QUERY_PATH_MAX_LEN, 0ULL};
     mmgr_line_put_n(&line, args->path, (slash != NULL) ? (unsigned long long)(slash - args->path) : 0ULL);

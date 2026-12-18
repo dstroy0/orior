@@ -117,7 +117,7 @@ static const QueryTextNsTable s_test_print = {.print = print_given};
 
 // the case's context, and why a call failed
 static QueryContext s_context;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)

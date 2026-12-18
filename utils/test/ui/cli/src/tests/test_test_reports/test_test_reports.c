@@ -26,7 +26,7 @@ static const char s_xml[] =
 
 static CliTestRun s_run;
 
-static CliWake s_wake = CLI_WAKE_INIT;
+static Wake s_wake = WAKE_INIT;
 
 static char s_events[1u << 20u];
 
@@ -34,17 +34,17 @@ static unsigned long long s_events_at;
 
 static char s_seen[1u << 20u];
 
-static const CliJson *s_json;
+static const Json *s_json;
 
 // The lines that a run reports go in, and the check copies them out, one job at a time on a ring of their own. The
 // readers of the run's processes report from threads of their own
-static CliJobRing s_events_jobs = CLI_JOB_RING_INIT(s_events_jobs);
+static JobRing s_events_jobs = JOB_RING_INIT(s_events_jobs);
 
 // the job that records a line that the run reports
 static void event_recorded_job(void *context)
 {
     // Explicit cast reads the context as the line that the job records
-    const CliEachJsonSizeCfg *const args = (const CliEachJsonSizeCfg *)context;
+    const EachJsonSizeCfg *const args = (const EachJsonSizeCfg *)context;
     if (s_events_at + args->size + 1ULL < sizeof(s_events))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_events + s_events_at, .src = args->json, .bytes = args->size});
@@ -54,11 +54,11 @@ static void event_recorded_job(void *context)
 }
 
 // what a run reports recorded, a line each
-static void event_recorded(const CliEachJsonSizeCfg *args)
+static void event_recorded(const EachJsonSizeCfg *args)
 {
     // Explicit cast passes the line as the job's context, which the job reads and does not change
-    cli_job_ring_run(&s_events_jobs, event_recorded_job, (void *)args);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+    job_ring_run(&s_events_jobs, event_recorded_job, (void *)args);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }
 
 // the job that clears the lines reported
@@ -78,29 +78,29 @@ static void events_seen_job(void *context)
 }
 
 // the first line reported of `type` after the `from`th line, and of the result `id` where it is not NULL. The result is
-// its node in the shared tree, CLI_JSON_NONE where none is. The count of lines goes into `lines`
+// its node in the shared tree, JSON_NONE where none is. The count of lines goes into `lines`
 static unsigned int line_found(const char *type, const char *id, unsigned int from, unsigned int *lines)
 {
     unsigned long long size = 0ULL;
-    cli_job_ring_run(&s_events_jobs, events_seen_job, &size);
+    job_ring_run(&s_events_jobs, events_seen_job, &size);
     unsigned int index = 0u;
-    unsigned int found = CLI_JSON_NONE;
+    unsigned int found = JSON_NONE;
     for (unsigned long long at = 0ULL; at < size; index += 1u)
     {
         const char *const end = memor.chr(&(MemoriaCfg){.src = s_seen + at, .val = '\n', .bytes = size - at});
         // a line ends inside the copy, past its start
         const unsigned long long length = (unsigned long long)(end - (s_seen + at));
-        if ((found == CLI_JSON_NONE) && (index >= from))
+        if ((found == JSON_NONE) && (index >= from))
         {
-            unsigned int one = CLI_JSON_NONE;
-            const CliJson *const read = cli_unity_parsed(s_seen + at, length, &one);
-            const unsigned int outcome = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            unsigned int one = JSON_NONE;
+            const Json *const read = cli_unity_parsed(s_seen + at, length, &one);
+            const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                     .json_read = read, .object = one, .name = "outcome");
             const int type_matches = cellul.eq(
-                &(CatenaFinitaCfg){.src = cli_unity_member_text(one, "type"), .other = type, .cap = CLI_POOL_BYTES});
+                &(CatenaFinitaCfg){.src = cli_unity_member_text(one, "type"), .other = type, .cap = POOL_BYTES});
             const int id_matches =
                 (id == NULL) || cellul.eq(&(CatenaFinitaCfg){
-                                    .src = cli_unity_member_text(outcome, "id"), .other = id, .cap = CLI_POOL_BYTES});
+                                    .src = cli_unity_member_text(outcome, "id"), .other = id, .cap = POOL_BYTES});
             if (type_matches && id_matches)
             {
                 s_json = read;
@@ -116,9 +116,9 @@ static unsigned int line_found(const char *type, const char *id, unsigned int fr
 // a whole number member of a node of the shared tree, -1 where it is none
 static long long integer_member(unsigned int node, const char *name)
 {
-    const unsigned int number = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
+    const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                            .object = node, .name = name);
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json, .node = number,
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json, .node = number,
                     .type = CFG_JSON_NUMBER))
     {
         return -1LL;
@@ -138,7 +138,7 @@ static void report_ready(void)
     s_run.sink = (CliJsonSink){event_recorded, NULL};
     memor.cpy(&(MemoriaCfg){.dst = s_run.root, .src = "D:/t", .bytes = 5ULL});
     s_run.workers[0].run = &s_run;
-    cli_job_ring_run(&s_events_jobs, events_cleared_job, NULL);
+    job_ring_run(&s_events_jobs, events_cleared_job, NULL);
 }
 
 void setUp(void)
@@ -157,7 +157,7 @@ void test_a_failure_has_its_message_and_the_line_it_failed_at(void)
     EMBED_CALL(cli_test_runs_worker_internal.test_report_emit, CliTestRunsWorkerCtx, .worker = &s_run.workers[0],
                .xml = s_xml, .size = sizeof(s_xml) - 1u);
     const unsigned int one = line_found("result", "tests/test_a.py::test_one", 0u, &lines);
-    const unsigned int outcome = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
+    const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                             .object = one, .name = "outcome");
     TEST_ASSERT_EQUAL_UINT(3u, lines);
     TEST_ASSERT_EQUAL_STRING("assert 1 == 2", cli_unity_member_text(outcome, "message"));
@@ -172,11 +172,11 @@ void test_a_test_that_passed_has_its_time(void)
     EMBED_CALL(cli_test_runs_worker_internal.test_report_emit, CliTestRunsWorkerCtx, .worker = &s_run.workers[0],
                .xml = s_xml, .size = sizeof(s_xml) - 1u);
     const unsigned int one = line_found("result", "tests/test_a.py::TestX::test_two", 0u, &lines);
-    const unsigned int outcome = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
+    const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                             .object = one, .name = "outcome");
     VerbaLinea line = {seconds, sizeof(seconds), 0ULL};
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = s_json,
-               .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = s_json,
+               .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                   .object = outcome, .name = "seconds"),
                .out = &line, .indent = 0u, .sorted = 0);
     TEST_ASSERT_EQUAL_STRING("passed", cli_unity_member_text(outcome, "outcome"));
@@ -190,7 +190,7 @@ void test_a_test_skipped_has_its_line(void)
     EMBED_CALL(cli_test_runs_worker_internal.test_report_emit, CliTestRunsWorkerCtx, .worker = &s_run.workers[0],
                .xml = s_xml, .size = sizeof(s_xml) - 1u);
     const unsigned int one = line_found("result", "tests/test_a.py::TestX::test_skip", 0u, &lines);
-    const unsigned int outcome = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
+    const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
                                             .object = one, .name = "outcome");
     TEST_ASSERT_EQUAL_STRING("skipped", cli_unity_member_text(outcome, "outcome"));
     TEST_ASSERT_EQUAL_INT64(14LL, integer_member(outcome, "line"));
@@ -201,7 +201,7 @@ void test_a_reports_tags_and_texts_are_in_cells_sized_to_it_and_released(void)
     report_ready();
     EMBED_CALL(cli_test_runs_worker_internal.test_report_emit, CliTestRunsWorkerCtx, .worker = &s_run.workers[0],
                .xml = s_xml, .size = sizeof(s_xml) - 1u);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_test_report_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_test_report_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_xml) * 4u, mmgr_owner_high_water(g_cli_test_report_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_test_report_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_test_report_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_xml) * 4u, mmgr_owner_high_water(g_test_report_owner));
 }

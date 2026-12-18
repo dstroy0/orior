@@ -51,7 +51,7 @@ typedef struct
     unsigned int line;
     unsigned int from;
     unsigned int to;
-    CliSymbolPosition site;
+    SymbolPosition site;
 } CliCallFound;
 
 typedef struct
@@ -62,20 +62,20 @@ typedef struct
     unsigned int at;
     CliCallsFile *file_out;
     const char *path;
-    CliOpenText open_text;
+    OpenText open_text;
     void *open_text_context;
     unsigned int line;
     int body;
     CliCallsFunction one;
-    const CliSymbolPosition *sites;
+    const SymbolPosition *sites;
     unsigned int count;
-    CliCallReached each;
+    CallReached each;
     void *context;
     const CliCallsFound *calls_read;
     CliCallsFound *calls;
     unsigned int from;
     unsigned int to;
-    CliSymbolPosition site;
+    SymbolPosition site;
     unsigned int col;
     const CliCallsFound *usages;
     unsigned int first;
@@ -85,10 +85,10 @@ typedef struct
 EMBED_INLINE unsigned int calls_col(const SymbolsCallsCtx *args)
 {
     unsigned long long start = args->read->leaf[args->leaf].from;
-    start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->read->text,
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->read->text,
                        .at = start, .set = "\n");
     // a line's units are below 2^32
-    return (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg, .text = args->read->text + start,
+    return (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = args->read->text + start,
                                     .size = args->read->leaf[args->leaf].from - start);
 }
 
@@ -119,7 +119,7 @@ EMBED_INLINE void calls_functions_read(const SymbolsCallsCtx *args)
     unsigned int depth = 0u;
     unsigned int statement = 0u;
     unsigned int open = 0u;
-    unsigned int directive_line = CLI_SLICE_NOWHERE;
+    unsigned int directive_line = SLICE_NOWHERE;
     for (unsigned int leaf = 0u; leaf < read->count; leaf += 1u)
     {
         if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
@@ -138,18 +138,18 @@ EMBED_INLINE void calls_functions_read(const SymbolsCallsCtx *args)
             {
                 continue;
             }
-            unsigned int name = CLI_JSON_NONE;
+            unsigned int name = JSON_NONE;
             unsigned int head = statement;
-            while ((name == CLI_JSON_NONE) && (head < open))
+            while ((name == JSON_NONE) && (head < open))
             {
                 name = EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read,
                                   .leaf = head, .roles = CLI_LEAF_DECLARES | CLI_LEAF_FUNCTION)
                            ? head
-                           : CLI_JSON_NONE;
+                           : JSON_NONE;
                 head += 1u;
             }
             const CliCallsFunction one = {statement, open, leaf + 1u, name};
-            if (name != CLI_JSON_NONE)
+            if (name != JSON_NONE)
             {
                 mmgr_line_put_n(&args->file_out->functions.line, (const char *)&one, sizeof(one));
                 args->file_out->count += 1u;
@@ -175,18 +175,18 @@ static int calls_file_read(const SymbolsCallsCtx *args)
     const char *path = args->path;
     *file = (CliCallsFile){NULL, 0ULL, 0, {NULL, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL}, 0, {NULL}, 0u};
     char *const supplied = (args->open_text != NULL)
-                               ? EMBED_CALL(args->open_text, CliOpenTextCfg, .context = args->open_text_context,
+                               ? EMBED_CALL(args->open_text, OpenTextCfg, .context = args->open_text_context,
                                             .path = path, .size = &file->size)
                                : NULL;
     file->mapped = supplied == NULL;
     file->text = supplied;
     if (supplied == NULL)
     {
-        char full[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = g_cli_tree_root, .relative = path, .joined = full);
+        char full[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_cli_tree_root, .relative = path, .joined = full);
         // the code reads a mapped text and never writes it
-        file->text = (char *)EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
-                                        .size_pointer = &file->size, .owner = g_cli_code_owner);
+        file->text = (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
+                                        .size_pointer = &file->size, .owner = g_code_owner);
     }
     if (file->text == NULL)
     {
@@ -198,7 +198,7 @@ static int calls_file_read(const SymbolsCallsCtx *args)
     {
         return 0;
     }
-    platform_text_begun(&file->functions, CLI_CALLS_CAPACITY, platform_place_g_cli_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&file->functions, CLI_CALLS_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     if (file->functions.cell == NULL)
     {
         return -1;
@@ -208,7 +208,7 @@ static int calls_file_read(const SymbolsCallsCtx *args)
 }
 
 // the place among the file's functions of the one whose name is on `line`, else where `body` is 1 whose head or
-// body does: CLI_JSON_NONE where none does
+// body does: JSON_NONE where none does
 EMBED_INLINE unsigned int calls_function_on(const SymbolsCallsCtx *args)
 {
     for (unsigned int at = 0u; at < args->file->count; at += 1u)
@@ -228,7 +228,7 @@ EMBED_INLINE unsigned int calls_function_on(const SymbolsCallsCtx *args)
             return at;
         }
     }
-    return CLI_JSON_NONE;
+    return JSON_NONE;
 }
 
 // the function `one` of the file at `path` passed to `each` with the calls `sites`, `count` of them
@@ -240,8 +240,8 @@ EMBED_INLINE void calls_dispatch(const SymbolsCallsCtx *args)
                    .leaf = args->one.name, .length_pointer = &length);
     const unsigned int from = EMBED_CALL(calls_col, SymbolsCallsCtx, .read = &args->file->read, .leaf = args->one.name);
     const unsigned int width =
-        (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg, .text = name, .size = length);
-    EMBED_CALL(args->each, CliCallReachedCfg, .context = args->context, .path = args->path,
+        (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = name, .size = length);
+    EMBED_CALL(args->each, CallReachedCfg, .context = args->context, .path = args->path,
                .line = args->file->read.leaf[args->one.name].line, .from = from, .to = from + width, .name = name,
                .length = length, .sites = args->sites, .count = args->count);
 }
@@ -253,7 +253,7 @@ EMBED_INLINE void calls_file_released(const SymbolsCallsCtx *args)
     platform_text_ended(&args->file_out->functions);
     if (args->file_out->leaved)
     {
-        g_platform_guard->buf_release(args->file_out->read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(args->file_out->read.leaf, g_leaves_owner);
         args->file_out->read.leaf = NULL;
         args->file_out->read.count = 0u;
         args->file_out->read.capacity = 0u;
@@ -261,23 +261,23 @@ EMBED_INLINE void calls_file_released(const SymbolsCallsCtx *args)
     if (args->file_out->mapped && (args->file_out->text != NULL))
     {
         g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file_out->text),
-                                      g_cli_code_owner);
+                                      g_code_owner);
     }
     else
     {
-        g_platform_guard->buf_release(args->file_out->text, g_cli_code_owner);
+        g_platform_guard->buf_release(args->file_out->text, g_code_owner);
     }
 }
 
-static int cli_symbols_function_at_run(const CliSymbolsPathContextLineCfg *args)
+static int cli_symbols_function_at_run(const SymbolsPathContextLineCfg *args)
 {
     CliCallsFile file;
     int found = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = args->path,
                            .open_text = args->open_text, .open_text_context = args->open_text_context);
     const unsigned int at =
         (found == 1) ? EMBED_CALL(calls_function_on, SymbolsCallsCtx, .file = &file, .line = args->line, .body = 1)
-                     : CLI_JSON_NONE;
-    found = ((found == 1) && (at == CLI_JSON_NONE)) ? 0 : found;
+                     : JSON_NONE;
+    found = ((found == 1) && (at == JSON_NONE)) ? 0 : found;
     if (found == 1)
     {
         EMBED_CALL(calls_dispatch, SymbolsCallsCtx, .file = &file, .path = args->path,
@@ -286,20 +286,20 @@ static int cli_symbols_function_at_run(const CliSymbolsPathContextLineCfg *args)
     }
     if (found < 0)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-calls.not-enough-memory-functions"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-calls.not-enough-memory-functions"));
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
 }
 
-// One call of cli_symbols_function_at as a job of the tree: its arguments, and its result as the job ends
+// One call of symbols_function_at as a job of the tree: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliSymbolsPathContextLineCfg *args;
+    const SymbolsPathContextLineCfg *args;
     int result;
 } CliTreeJobSymbolsFunctionAt;
 
-// the job of cli_symbols_function_at, run by the thread that holds the claim of the tree
+// the job of symbols_function_at, run by the thread that holds the claim of the tree
 static void cli_symbols_function_at_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -307,7 +307,7 @@ static void cli_symbols_function_at_job(void *context)
     call->result = cli_symbols_function_at_run(call->args);
 }
 
-int cli_symbols_function_at(const CliSymbolsPathContextLineCfg *args)
+int symbols_function_at(const SymbolsPathContextLineCfg *args)
 {
     CliTreeJobSymbolsFunctionAt call = {args, 0};
     cli_tree_run(cli_symbols_function_at_job, &call);
@@ -334,22 +334,22 @@ EMBED_INLINE void calls_found_append(const SymbolsCallsCtx *args)
 }
 
 // a usage of the function's name put among those found as its path, its line and its span
-static void calls_usage_append(const CliUsageCfg *args)
+static void calls_usage_append(const UsageCfg *args)
 {
     const char *path = args->path;
     unsigned int line = args->line;
     unsigned int from = args->from;
     unsigned int to = args->to;
     EMBED_CALL(calls_found_append, SymbolsCallsCtx, .calls = (CliCallsFound *)args->context, .path = path, .line = line,
-               .from = from, .to = to, .site = (CliSymbolPosition){line, from});
+               .from = from, .to = to, .site = (SymbolPosition){line, from});
 }
 
 // the calls found begun, 1, or 0 where the cells cannot meet them; and given back
 EMBED_INLINE int calls_found_begin(const SymbolsCallsCtx *args)
 {
     CliCallsFound *calls = args->calls;
-    platform_text_begun(&calls->found, CLI_CALLS_CAPACITY, platform_place_g_cli_code_owner, PLATFORM_TIER_TEMPORARY);
-    platform_text_begun(&calls->paths, CLI_CALLS_CAPACITY, platform_place_g_cli_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&calls->found, CLI_CALLS_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&calls->paths, CLI_CALLS_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     calls->count = 0u;
     return (calls->found.cell != NULL) && (calls->paths.cell != NULL);
 }
@@ -378,13 +378,13 @@ EMBED_INLINE int calls_callers_get(const SymbolsCallsCtx *args)
     CliCallsFile file;
     const int read = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = path,
                                 .open_text = args->open_text, .open_text_context = args->open_text_context);
-    CliSymbolPosition sites[CLI_SYMBOLS_PARAMS];
+    SymbolPosition sites[CLI_SYMBOLS_PARAMS];
     unsigned int count = 0u;
-    unsigned int current = CLI_JSON_NONE;
+    unsigned int current = JSON_NONE;
     for (unsigned int at = args->first; (read == 1) && (at <= args->end); at += 1u)
     {
-        unsigned int function = CLI_JSON_NONE;
-        CliSymbolPosition site = {0u, 0u};
+        unsigned int function = JSON_NONE;
+        SymbolPosition site = {0u, 0u};
         if (at < args->end)
         {
             site = EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = args->usages, .at = at).site;
@@ -393,13 +393,13 @@ EMBED_INLINE int calls_callers_get(const SymbolsCallsCtx *args)
             function = ((leaf < file.read.count) &&
                         EMBED_CALL(calls_is_call, SymbolsCallsCtx, .read = &file.read, .leaf = leaf))
                            ? EMBED_CALL(calls_function_on, SymbolsCallsCtx, .file = &file, .line = site.line, .body = 1)
-                           : CLI_JSON_NONE;
-            if (function == CLI_JSON_NONE)
+                           : JSON_NONE;
+            if (function == JSON_NONE)
             {
                 continue;
             }
         }
-        if ((current != CLI_JSON_NONE) && ((function != current) || (count == CLI_SYMBOLS_PARAMS)))
+        if ((current != JSON_NONE) && ((function != current) || (count == CLI_SYMBOLS_PARAMS)))
         {
             EMBED_CALL(calls_dispatch, SymbolsCallsCtx, .file = &file, .path = path,
                        .one = EMBED_CALL(calls_function_at, SymbolsCallsCtx, .file = &file, .at = current),
@@ -417,15 +417,15 @@ EMBED_INLINE int calls_callers_get(const SymbolsCallsCtx *args)
     return read >= 0;
 }
 
-static int cli_symbols_callers_run(const CliSymbolsPathContextLineCfg *args)
+static int cli_symbols_callers_run(const SymbolsPathContextLineCfg *args)
 {
     CliCallsFile file;
     int found = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = args->path,
                            .open_text = args->open_text, .open_text_context = args->open_text_context);
     const unsigned int at =
         (found == 1) ? EMBED_CALL(calls_function_on, SymbolsCallsCtx, .file = &file, .line = args->line, .body = 0)
-                     : CLI_JSON_NONE;
-    found = ((found == 1) && (at == CLI_JSON_NONE)) ? 0 : found;
+                     : JSON_NONE;
+    found = ((found == 1) && (at == JSON_NONE)) ? 0 : found;
     CliCallsFound usages;
     if ((found == 1) && !EMBED_CALL(calls_found_begin, SymbolsCallsCtx, .calls = &usages))
     {
@@ -436,7 +436,7 @@ static int cli_symbols_callers_run(const CliSymbolsPathContextLineCfg *args)
         const CliCallsFunction one = EMBED_CALL(calls_function_at, SymbolsCallsCtx, .file = &file, .at = at);
         const unsigned int name_line = file.read.leaf[one.name].line;
         const unsigned int name_col = EMBED_CALL(calls_col, SymbolsCallsCtx, .read = &file.read, .leaf = one.name);
-        found = (EMBED_CALL(cli_symbols_path_context.usages, CliSymbolsPathContextCfg, .path = args->path,
+        found = (EMBED_CALL(symbols_path_context.usages, SymbolsPathContextCfg, .path = args->path,
                             .line = name_line, .col = name_col, .across = 1, .open_text = args->open_text,
                             .open_text_context = args->open_text_context, .each_usage = calls_usage_append,
                             .context = &usages, .err_msg = args->err_msg) < 0)
@@ -454,7 +454,7 @@ static int cli_symbols_callers_run(const CliSymbolsPathContextLineCfg *args)
                            EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = &usages, .at = next).path,
                     .other = usages.paths.cell +
                              EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = &usages, .at = first).path,
-                    .cap = CLI_POOL_BYTES});
+                    .cap = POOL_BYTES});
             if (!same)
             {
                 found = EMBED_CALL(calls_callers_get, SymbolsCallsCtx, .usages = &usages, .first = first, .end = next,
@@ -470,20 +470,20 @@ static int cli_symbols_callers_run(const CliSymbolsPathContextLineCfg *args)
     }
     if (found < 0)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-calls.not-enough-memory-callers"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-calls.not-enough-memory-callers"));
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
 }
 
-// One call of cli_symbols_callers as a job of the tree: its arguments, and its result as the job ends
+// One call of symbols_callers as a job of the tree: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliSymbolsPathContextLineCfg *args;
+    const SymbolsPathContextLineCfg *args;
     int result;
 } CliTreeJobSymbolsCallers;
 
-// the job of cli_symbols_callers, run by the thread that holds the claim of the tree
+// the job of symbols_callers, run by the thread that holds the claim of the tree
 static void cli_symbols_callers_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -491,7 +491,7 @@ static void cli_symbols_callers_job(void *context)
     call->result = cli_symbols_callers_run(call->args);
 }
 
-int cli_symbols_callers(const CliSymbolsPathContextLineCfg *args)
+int symbols_callers(const SymbolsPathContextLineCfg *args)
 {
     CliTreeJobSymbolsCallers call = {args, 0};
     cli_tree_run(cli_symbols_callers_job, &call);
@@ -502,11 +502,11 @@ int cli_symbols_callers(const CliSymbolsPathContextLineCfg *args)
 typedef struct
 {
     CliCallsFound *calls;
-    CliSymbolPosition site;
+    SymbolPosition site;
 } CliCallsDefined;
 
 // a call's definition in effect put among the calls found, keyed by its file and line
-static void calls_defined_append(const CliUsageCfg *args)
+static void calls_defined_append(const UsageCfg *args)
 {
     const char *path = args->path;
     unsigned int line = args->line;
@@ -526,7 +526,7 @@ EMBED_INLINE void calls_callees_dispatch(const SymbolsCallsCtx *args)
         const CliCallFound one = EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = args->calls_read, .at = at);
         const char *const path = args->calls_read->paths.cell + one.path;
         int earlier = 0;
-        CliSymbolPosition sites[CLI_SYMBOLS_PARAMS];
+        SymbolPosition sites[CLI_SYMBOLS_PARAMS];
         unsigned int count = 0u;
         for (unsigned int other = 0u; other < args->calls_read->count; other += 1u)
         {
@@ -535,7 +535,7 @@ EMBED_INLINE void calls_callees_dispatch(const SymbolsCallsCtx *args)
             const int matches =
                 (same.line == one.line) &&
                 cellul.eq(&(CatenaFinitaCfg){
-                    .src = args->calls_read->paths.cell + same.path, .other = path, .cap = CLI_POOL_BYTES});
+                    .src = args->calls_read->paths.cell + same.path, .other = path, .cap = POOL_BYTES});
             earlier |= matches && (other < at);
             if (matches && (count < CLI_SYMBOLS_PARAMS))
             {
@@ -553,21 +553,21 @@ EMBED_INLINE void calls_callees_dispatch(const SymbolsCallsCtx *args)
                     ? EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
                                  .read_read = &args->file->read, .leaf = leaf, .length_pointer = &length)
                     : "";
-            EMBED_CALL(args->each, CliCallReachedCfg, .context = args->context, .path = path, .line = one.line,
+            EMBED_CALL(args->each, CallReachedCfg, .context = args->context, .path = path, .line = one.line,
                        .from = one.from, .to = one.to, .name = name, .length = length, .sites = sites, .count = count);
         }
     }
 }
 
-static int cli_symbols_callees_run(const CliSymbolsPathContextLineCfg *args)
+static int cli_symbols_callees_run(const SymbolsPathContextLineCfg *args)
 {
     CliCallsFile file;
     int found = EMBED_CALL(calls_file_read, SymbolsCallsCtx, .file_out = &file, .path = args->path,
                            .open_text = args->open_text, .open_text_context = args->open_text_context);
     const unsigned int at =
         (found == 1) ? EMBED_CALL(calls_function_on, SymbolsCallsCtx, .file = &file, .line = args->line, .body = 0)
-                     : CLI_JSON_NONE;
-    found = ((found == 1) && (at == CLI_JSON_NONE)) ? 0 : found;
+                     : JSON_NONE;
+    found = ((found == 1) && (at == JSON_NONE)) ? 0 : found;
     CliCallsFound calls;
     if ((found == 1) && !EMBED_CALL(calls_found_begin, SymbolsCallsCtx, .calls = &calls))
     {
@@ -585,7 +585,7 @@ static int cli_symbols_callees_run(const CliSymbolsPathContextLineCfg *args)
             CliCallsDefined defined = {
                 &calls,
                 {file.read.leaf[leaf].line, EMBED_CALL(calls_col, SymbolsCallsCtx, .read = &file.read, .leaf = leaf)}};
-            found = (EMBED_CALL(cli_symbols_path_context.definition, CliSymbolsPathContextCfg, .path = args->path,
+            found = (EMBED_CALL(symbols_path_context.definition, SymbolsPathContextCfg, .path = args->path,
                                 .line = defined.site.line, .col = defined.site.col, .open_text = args->open_text,
                                 .open_text_context = args->open_text_context, .each_usage = calls_defined_append,
                                 .context = &defined, .err_msg = args->err_msg) < 0)
@@ -602,20 +602,20 @@ static int cli_symbols_callees_run(const CliSymbolsPathContextLineCfg *args)
     }
     if (found < 0)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-calls.not-enough-memory-callees"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-calls.not-enough-memory-callees"));
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
 }
 
-// One call of cli_symbols_callees as a job of the tree: its arguments, and its result as the job ends
+// One call of symbols_callees as a job of the tree: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliSymbolsPathContextLineCfg *args;
+    const SymbolsPathContextLineCfg *args;
     int result;
 } CliTreeJobSymbolsCallees;
 
-// the job of cli_symbols_callees, run by the thread that holds the claim of the tree
+// the job of symbols_callees, run by the thread that holds the claim of the tree
 static void cli_symbols_callees_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -623,7 +623,7 @@ static void cli_symbols_callees_job(void *context)
     call->result = cli_symbols_callees_run(call->args);
 }
 
-int cli_symbols_callees(const CliSymbolsPathContextLineCfg *args)
+int symbols_callees(const SymbolsPathContextLineCfg *args)
 {
     CliTreeJobSymbolsCallees call = {args, 0};
     cli_tree_run(cli_symbols_callees_job, &call);

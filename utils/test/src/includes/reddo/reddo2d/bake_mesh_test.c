@@ -17,7 +17,7 @@ static double s_cell[CHECK_CELL_DOUBLES];
 static Reddo2dSkeleton s_skeleton;
 static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
 static Reddo2dAtlas s_atlas;
-static GuiColor s_page[CHECK_PAGE_PIXELS];
+static Color s_page[CHECK_PAGE_PIXELS];
 static unsigned int s_page_width;
 
 // the head of a skeleton of one mesh of 8 by 8 at the middle of a frame of 16 by 16
@@ -50,11 +50,11 @@ static const char s_art[] = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"3
                             "</svg>";
 
 // the parts of the check, in the order of their names: a blue part and a red part
-static GuiColor s_blue[4] = {0xff0000ffu, 0xff0000ffu, 0xff0000ffu, 0xff0000ffu};
-static GuiColor s_red[4] = {0xffff0000u, 0xffff0000u, 0xffff0000u, 0xffff0000u};
-static const GuiRaster s_blue_raster = {.width = 2u, .height = 2u, .pixels = s_blue};
-static const GuiRaster s_red_raster = {.width = 2u, .height = 2u, .pixels = s_red};
-static const GuiRaster *const s_rasters[2] = {&s_blue_raster, &s_red_raster};
+static Color s_blue[4] = {0xff0000ffu, 0xff0000ffu, 0xff0000ffu, 0xff0000ffu};
+static Color s_red[4] = {0xffff0000u, 0xffff0000u, 0xffff0000u, 0xffff0000u};
+static const Raster s_blue_raster = {.width = 2u, .height = 2u, .pixels = s_blue};
+static const Raster s_red_raster = {.width = 2u, .height = 2u, .pixels = s_red};
+static const Raster *const s_rasters[2] = {&s_blue_raster, &s_red_raster};
 static const Reddo2dPngPart s_parts[2] = {{.name = "face", .index = -1, .file = 0u},
                                           {.name = "red", .index = -1, .file = 1u}};
 
@@ -81,11 +81,11 @@ static unsigned int read_of(const char *text)
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length_of(text),
-                      .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line);
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line);
 }
 
 // the page that the bake gives, kept where it fits the check
-static void page_kept(void *context, unsigned int page, const GuiRaster *raster)
+static void page_kept(void *context, unsigned int page, const Raster *raster)
 {
     (void)context;
     (void)page;
@@ -94,7 +94,7 @@ static void page_kept(void *context, unsigned int page, const GuiRaster *raster)
     if (pixels <= CHECK_PAGE_PIXELS)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_page, .src = raster->pixels,
-                   .bytes = (size_t)pixels * sizeof(GuiColor));
+                   .bytes = (size_t)pixels * sizeof(Color));
     }
 }
 
@@ -111,11 +111,11 @@ static unsigned int baked(const char *text, const Reddo2dSvgDocument *art, unsig
     return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .art_read = art,
                       .parts_read = (art == NULL) ? s_parts : NULL, .parts_count = (art == NULL) ? 2u : 0u,
                       .rasters = s_rasters, .skin = REDDO2D_NONE, .page_side = 64u, .atlas = &s_atlas,
-                      .page_put = page_kept, .owner = g_cli_view_owner, .refused_out = refused);
+                      .page_put = page_kept, .owner = g_view_owner, .refused_out = refused);
 }
 
 // whether each pixel of the first region is `color`
-static int region_is(GuiColor color)
+static int region_is(Color color)
 {
     const Reddo2dAtlasRegion *const region = &s_regions[0];
     int same = (region->width > 0u) && (region->height > 0u);
@@ -152,10 +152,10 @@ static void art_checked(void)
     unsigned int refused = 0u;
     Reddo2dSvgFile file;
     cli_check(EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = s_art, .length = length_of(s_art),
-                         .file = &file, .owner = g_cli_view_owner, .line_out = &refused) == REDDO2D_READ,
+                         .file = &file, .owner = g_view_owner, .line_out = &refused) == REDDO2D_READ,
               "the file of the art reads");
     const unsigned int answer = baked(s_part, &file.document, &refused);
-    EMBED_CALL(reddo2d_svg_file.ended, Reddo2dSvgFileCfg, .file = &file, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_svg_file.ended, Reddo2dSvgFileCfg, .file = &file, .owner = g_view_owner);
     cli_check(answer == REDDO2D_READ, "a mesh of a group of the art bakes");
     cli_check((s_regions[0].width == 8u) && region_is(0xff00ff00u),
               "the mesh draws the covered box of the group over its triangles");
@@ -165,7 +165,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     parts_checked();
     art_checked();
     return cli_on_check();

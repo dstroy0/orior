@@ -35,19 +35,19 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
     if (dotted_end > (open + 2ULL))
     {
         dotted_end =
-            (open + 2ULL) + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+            (open + 2ULL) + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                        .text = args->block + open + 2ULL, .at = dotted_end - (open + 2ULL), .set = ")");
     }
-    char id[CLI_PATH_MAX_LEN * 2u];
+    char id[PATH_MAX_LEN * 2u];
     if (!EMBED_CALL(cli_test_runs_length_internal.test_unittest_id, CliTestRunsLengthCtx,
                     .dotted = args->block + open + 2ULL, .length = dotted_end - open - 2ULL, .id_out = id,
                     .capacity = sizeof(id)))
     {
         return;
     }
-    char required[CLI_PATH_MAX_LEN];
+    char required[PATH_MAX_LEN];
     const char *const path =
-        cellul.find(&(CatenaFinitaCfg){.src = id, .cap = CLI_POOL_BYTES, .other = "::", .other_cap = CLI_POOL_BYTES});
+        cellul.find(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
     // The id's file is its part before "::", and the id holds twice the room of a path. A file past that room names
     // none of the tree, and the failure goes out with no place
     const embed_word part =
@@ -85,7 +85,7 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
                       .size = body_end, .at = &at, .start = &start, .end = &end))
     {
         while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                     .src = " \t", .cap = CLI_POOL_BYTES, .byte = args->block[start]}) != NULL))
+                                     .src = " \t", .cap = POOL_BYTES, .byte = args->block[start]}) != NULL))
         {
             start += 1ULL;
         }

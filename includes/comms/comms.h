@@ -18,60 +18,60 @@
 #ifndef COMMS_H
 #define COMMS_H
 #include "../callback_cfg/callback_cfg.h"
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliCommsNameCfg CliCommsNameCfg;
-typedef struct CliCommsChannelCfg CliCommsChannelCfg;
-typedef struct CliCommsChannelErrMsgCfg CliCommsChannelErrMsgCfg;
-typedef struct CliCommsProcessCfg CliCommsProcessCfg;
-typedef struct CliCommsGrantCfg CliCommsGrantCfg;
-typedef struct CliCommsKeyCfg CliCommsKeyCfg;
-typedef struct CliCommsKeyProcessCfg CliCommsKeyProcessCfg;
-typedef struct CliCommsChannelBytesCfg CliCommsChannelBytesCfg;
-typedef struct CliCommsInnerCfg CliCommsInnerCfg;
-typedef struct CliCommsPaneCfg CliCommsPaneCfg;
-typedef struct CliCommsCommandCfg CliCommsCommandCfg;
-typedef struct CliCommsListenerCfg CliCommsListenerCfg;
+typedef struct CommsNameCfg CommsNameCfg;
+typedef struct CommsChannelCfg CommsChannelCfg;
+typedef struct CommsChannelErrMsgCfg CommsChannelErrMsgCfg;
+typedef struct CommsProcessCfg CommsProcessCfg;
+typedef struct CommsGrantCfg CommsGrantCfg;
+typedef struct CommsKeyCfg CommsKeyCfg;
+typedef struct CommsKeyProcessCfg CommsKeyProcessCfg;
+typedef struct CommsChannelBytesCfg CommsChannelBytesCfg;
+typedef struct CommsInnerCfg CommsInnerCfg;
+typedef struct CommsPaneCfg CommsPaneCfg;
+typedef struct CommsCommandCfg CommsCommandCfg;
+typedef struct CommsListenerCfg CommsListenerCfg;
 
 // the bytes of a key written, its 32 bytes in hex and a 0 after; the max grants a part has to listen and to send
-#define CLI_COMMS_KEY 65u
-#define CLI_COMMS_GRANTS 16u
+#define COMMS_KEY 65u
+#define COMMS_GRANTS 16u
 
 // A message received on `channel`, from the part named `from`, `size` bytes of its body. Returns 1 where the listener
 // received it, or 0 where the listener no longer exists, which lets it go. Returns -1 where the listener's queue had no
 // capacity for it, and then the layer does not count it received
-typedef int (*CliCommsRecvFn)(const CliCommsRecvCfg *args);
+typedef int (*CommsRecvFn)(const CommsRecvCfg *args);
 
 // whether the grant `grant` names the channel `channel` (comms_grants.c)
-int cli_comms_grants(const CliCommsGrantCfg *args);
+int comms_grants(const CommsGrantCfg *args);
 // whether the grant `inner` names only channels that the grant `outer` names (comms_grants.c)
-int cli_comms_within(const CliCommsInnerCfg *args);
+int comms_within(const CommsInnerCfg *args);
 
 // a part named `name`, registered by the container and granted the channels `listen`, `listens` of them, and
-// `send_grant`, `send_grants` of them. Its key goes into `key`, sized for CLI_COMMS_KEY. The container gives it to the
+// `send_grant`, `send_grants` of them. Its key goes into `key`, sized for COMMS_KEY. The container gives it to the
 // process `process` where `has_process`. Else it is one of the container's own, whose key the interface never takes. 1,
 // or 0 with why given (cli_comms.c)
-int cli_comms_register(const CliCommsNameCfg *args);
+int comms_comms_register(const CommsNameCfg *args);
 // the same, but the interface takes its key from any process that owns it. The code stores that key where only the
 // reader can read it. 1, or 0 with why given (cli_comms.c)
-int cli_comms_register_persistent(const CliCommsNameCfg *args);
+int comms_register_persistent(const CommsNameCfg *args);
 // a part that the part of `parent` starts, granted channels of the parent's own alone. 1, or 0 with why given
 // (cli_comms.c)
-int cli_comms_register_under(const CliCommsNameCfg *args);
+int comms_register_under(const CommsNameCfg *args);
 
 // whether the interface takes the key of `key`'s part from any process that owns it (cli_comms.c)
-int cli_comms_is_persistent(const CliCommsProcessCfg *args);
+int comms_is_persistent(const CommsProcessCfg *args);
 // the part of `key`, given the process `process` once it started (cli_comms.c)
-void cli_comms_bind(const CliCommsProcessCfg *args);
+void comms_bind(const CommsProcessCfg *args);
 // the part of `key` taken away, with every channel that it listened on (cli_comms.c)
-void cli_comms_leave(const CliCommsProcessCfg *args);
+void comms_leave(const CommsProcessCfg *args);
 // the process that the code registered the part of `key` for, into `process`. Returns 1, or 0 where the key is no
 // part's or it has no process (cli_comms.c)
-int cli_comms_process_get(const CliCommsKeyProcessCfg *args);
-// the name of the part of `key`, into `name`, sized for CLI_NAME_MAX_LEN. Returns 1, or 0 where the key is no part's
+int comms_process_get(const CommsKeyProcessCfg *args);
+// the name of the part of `key`, into `name`, sized for NAME_MAX_LEN. Returns 1, or 0 where the key is no part's
 // (cli_comms.c)
-int cli_comms_name_get(const CliCommsKeyCfg *args);
+int comms_name_get(const CommsKeyCfg *args);
 
 // the part of `key`, made a listener on `channel`, a channel or a grant that its key must name. The code passes each
 // message sent there from now on to `recv`. Where `queued`, the call comes during the sender's walk over the listeners.
@@ -80,17 +80,17 @@ int cli_comms_name_get(const CliCommsKeyCfg *args);
 // `listener`.
 //
 // 1, or 0 with why given (cli_comms.c)
-int cli_comms_listen(const CliCommsChannelCfg *args);
+int comms_listen(const CommsChannelCfg *args);
 // the listener let go (cli_comms.c)
-void cli_comms_unlisten(const CliCommsListenerCfg *args);
+void comms_unlisten(const CommsListenerCfg *args);
 
 // the `size` bytes of `body` sent on `channel` as the part of `key`. How many listeners received it goes into
 // `delivered`. 1, or 0 with why given (cli_comms.c)
-int cli_comms_send(const CliCommsChannelErrMsgCfg *args);
+int comms_send(const CommsChannelErrMsgCfg *args);
 // the `bytes` of a body on `channel`, counted as bytes that went through the transfer layer (cli_comms.c)
-void cli_comms_transfer(const CliCommsChannelBytesCfg *args);
+void comms_transfer(const CommsChannelBytesCfg *args);
 
-struct CliCommsNameCfg
+struct CommsNameCfg
 {
     const char *name;
     int has_process;
@@ -104,18 +104,18 @@ struct CliCommsNameCfg
     const char *parent;
 };
 
-struct CliCommsChannelCfg
+struct CommsChannelCfg
 {
     const char *channel;
     VerbaLinea *err_msg;
     const char *key;
     int queued;
-    CliCommsRecvFn recv;
+    CommsRecvFn recv;
     void *context;
     unsigned int *listener;
 };
 
-struct CliCommsChannelErrMsgCfg
+struct CommsChannelErrMsgCfg
 {
     const char *channel;
     VerbaLinea *err_msg;
@@ -125,37 +125,37 @@ struct CliCommsChannelErrMsgCfg
     unsigned long long *delivered;
 };
 
-struct CliCommsProcessCfg
+struct CommsProcessCfg
 {
     unsigned int process;
     const char *key;
 };
 
-struct CliCommsGrantCfg
+struct CommsGrantCfg
 {
     const char *grant;
     const char *channel;
 };
 
-struct CliCommsKeyCfg
+struct CommsKeyCfg
 {
     const char *key;
     char *name_out;
 };
 
-struct CliCommsKeyProcessCfg
+struct CommsKeyProcessCfg
 {
     const char *key;
     unsigned int *process_pointer;
 };
 
-struct CliCommsChannelBytesCfg
+struct CommsChannelBytesCfg
 {
     const char *channel;
     unsigned long long bytes;
 };
 
-struct CliCommsInnerCfg
+struct CommsInnerCfg
 {
     const char *inner;
     const char *outer;
@@ -176,25 +176,25 @@ struct CliCommsInnerCfg
 //
 // Every text is a pointer into the pane's one text cell and a length. The code lists the rows again only where the
 // comms layer's stamp moved since the last listing, or where the caller reads them with `force`
-#define CLI_COMMS_VIEW_CHANNELS 0u
-#define CLI_COMMS_VIEW_REQUESTS 1u
-#define CLI_COMMS_VIEW_NETWORK 2u
-#define CLI_COMMS_VIEW_REPORT 3u
-#define CLI_COMMS_VIEWS 4u
-// the head's actions: the view `at` chosen, CLI_COMMS_CHOOSE and on, and the layer listed again. Also an action of the
-// view displayed, CLI_COMMS_FORWARD and on. Also the milliseconds between two listings while the Channels view is in
+#define COMMS_VIEW_CHANNELS 0u
+#define COMMS_VIEW_REQUESTS 1u
+#define COMMS_VIEW_NETWORK 2u
+#define COMMS_VIEW_REPORT 3u
+#define COMMS_VIEWS 4u
+// the head's actions: the view `at` chosen, COMMS_CHOOSE and on, and the layer listed again. Also an action of the
+// view displayed, COMMS_FORWARD and on. Also the milliseconds between two listings while the Channels view is in
 // sight
-#define CLI_COMMS_CHOOSE 1u
-#define CLI_COMMS_READ 5u
-#define CLI_COMMS_FORWARD 64u
-#define CLI_COMMS_REFRESH_MS 1000ULL
+#define COMMS_CHOOSE 1u
+#define COMMS_READ 5u
+#define COMMS_FORWARD 64u
+#define COMMS_REFRESH_MS 1000ULL
 // a row's type: a group's, a part's, a channel's, a stored message's
-#define CLI_COMMS_ROW_GROUP 0u
-#define CLI_COMMS_ROW_PART 1u
-#define CLI_COMMS_ROW_CHANNEL 2u
-#define CLI_COMMS_ROW_MESSAGE 3u
+#define COMMS_ROW_GROUP 0u
+#define COMMS_ROW_PART 1u
+#define COMMS_ROW_CHANNEL 2u
+#define COMMS_ROW_MESSAGE 3u
 // the max bytes of a row's text with its end
-#define CLI_COMMS_ROW_TEXT 4096u
+#define COMMS_ROW_TEXT 4096u
 // A row: its type, and its name, status and detail with their bytes, each copied into the row's own bytes. Also whether
 // the layer refused it, whether a channel's row is open, and whether it is the current one
 typedef struct
@@ -209,41 +209,41 @@ typedef struct
     int refused;
     int open;
     int current;
-    char name_copied[CLI_COMMS_ROW_TEXT];
-    char status_copied[CLI_COMMS_ROW_TEXT];
-    char detail_copied[CLI_COMMS_ROW_TEXT];
-} CliCommsRow;
+    char name_copied[COMMS_ROW_TEXT];
+    char status_copied[COMMS_ROW_TEXT];
+    char detail_copied[COMMS_ROW_TEXT];
+} CommsRow;
 
 // the pane begun, with `woken` to wake the view's thread when the Requests view's answer comes in (comms_view.c)
-void cli_comms_pane_begin(const CliCommsPaneCfg *args);
+void comms_pane_begin(const CommsPaneCfg *args);
 // while the pane is `displayed`, the Channels view listed again where the layer's stamp moved or where `force`. Also
 // the view displayed, stepped on at `now_ms`. Returns 1 where either changed what the pane draws (comms_view.c)
-int cli_comms_pane_step(const CliCommsPaneCfg *args);
+int comms_pane_step(const CommsPaneCfg *args);
 // the millisecond that the Channels view next looks at the layer while `displayed`, 0 for none (comms_view.c)
-unsigned long long cli_comms_pane_deadline_ms(const CliCommsPaneCfg *args);
+unsigned long long comms_pane_deadline_ms(const CommsPaneCfg *args);
 // how many rows the Channels view has (comms_view.c)
-unsigned int cli_comms_pane_rows(const CliCommsPaneCfg *args);
+unsigned int comms_pane_rows(const CommsPaneCfg *args);
 // the row `at` into `row`: 1, or 0 past the last (comms_view.c)
-int cli_comms_pane_row(const CliCommsPaneCfg *args);
+int comms_pane_row(const CommsPaneCfg *args);
 // the channel of the row `at`, opened under it, or closed where it is open (comms_view.c)
-void cli_comms_pane_toggle(const CliCommsPaneCfg *args);
+void comms_pane_toggle(const CommsPaneCfg *args);
 // the row of the channel last opened or closed, -1 for none (comms_view.c)
-int cli_comms_pane_current(const CliCommsPaneCfg *args);
+int comms_pane_current(const CommsPaneCfg *args);
 // the view displayed (comms_view.c)
-unsigned int cli_comms_pane_view(const CliCommsPaneCfg *args);
+unsigned int comms_pane_view(const CommsPaneCfg *args);
 // the view `view` chosen (comms_view.c)
-void cli_comms_pane_choose(const CliCommsPaneCfg *args);
+void comms_pane_choose(const CommsPaneCfg *args);
 // the count of parts and channels as a sentence, with its bytes into `length_out` (comms_view.c)
-const char *cli_comms_pane_summary(const CliCommsPaneCfg *args);
+const char *comms_pane_summary(const CommsPaneCfg *args);
 // the text of the head's action `at`, a view's choice or the layer's read again, with its bytes into `length_out`
 // (comms_view.c)
-const char *cli_comms_pane_label(const CliCommsPaneCfg *args);
-struct CliCommsPaneCfg
+const char *comms_pane_label(const CommsPaneCfg *args);
+struct CommsPaneCfg
 {
     void (*woken)(void);
     const char *root;
     unsigned int at;
-    CliCommsRow *row;
+    CommsRow *row;
     int displayed;
     int force;
     unsigned long long now_ms;
@@ -258,14 +258,14 @@ struct CliCommsPaneCfg
 // into `open_out`.
 //
 // The return is 1 where `name` is one of them. Else it is 0, and the run writes nothing
-int cli_comms_command_run(const CliCommsCommandCfg *args);
+int comms_command_run(const CommsCommandCfg *args);
 
 // the layer's cells let go at the end: every part's grants, every channel's stored messages, the stored rings and the
 // tables (cli_comms.c)
-void cli_comms_end(void);
+void comms_end(void);
 // the pane's own cell, let go at the end (comms_view.c)
-void cli_comms_pane_end(void);
-struct CliCommsCommandCfg
+void comms_pane_end(void);
+struct CommsCommandCfg
 {
     const char *name;
     const char *const *words;
@@ -275,145 +275,145 @@ struct CliCommsCommandCfg
     int *displayed_out;
 };
 
-struct CliCommsListenerCfg
+struct CommsListenerCfg
 {
     unsigned int listener_value;
 };
 
 typedef struct
 {
-    int (*grants)(const CliCommsGrantCfg *args);
-} CliCommsGrantNs;
-EMBED_TABLE_LAYOUT(CliCommsGrantNs, grants);
-EMBED_TABLE_STORAGE CliCommsGrantNs cli_comms_grant EMBED_UNUSED = {
-    .grants = cli_comms_grants,
+    int (*grants)(const CommsGrantCfg *args);
+} CommsGrantNs;
+EMBED_TABLE_LAYOUT(CommsGrantNs, grants);
+EMBED_TABLE_STORAGE CommsGrantNs comms_grant EMBED_UNUSED = {
+    .grants = comms_grants,
 };
 
 typedef struct
 {
-    int (*within)(const CliCommsInnerCfg *args);
-} CliCommsInnerNs;
-EMBED_TABLE_LAYOUT(CliCommsInnerNs, within);
-EMBED_TABLE_STORAGE CliCommsInnerNs cli_comms_inner EMBED_UNUSED = {
-    .within = cli_comms_within,
+    int (*within)(const CommsInnerCfg *args);
+} CommsInnerNs;
+EMBED_TABLE_LAYOUT(CommsInnerNs, within);
+EMBED_TABLE_STORAGE CommsInnerNs comms_inner EMBED_UNUSED = {
+    .within = comms_within,
 };
 
 typedef struct
 {
-    int (*comms_register)(const CliCommsNameCfg *args);
-    int (*register_persistent)(const CliCommsNameCfg *args);
-    int (*register_under)(const CliCommsNameCfg *args);
-} CliCommsNameNs;
-EMBED_TABLE_LAYOUT(CliCommsNameNs, comms_register, register_persistent, register_under);
-EMBED_TABLE_STORAGE CliCommsNameNs cli_comms_name EMBED_UNUSED = {
-    .comms_register = cli_comms_register,
-    .register_persistent = cli_comms_register_persistent,
-    .register_under = cli_comms_register_under,
+    int (*comms_register)(const CommsNameCfg *args);
+    int (*register_persistent)(const CommsNameCfg *args);
+    int (*register_under)(const CommsNameCfg *args);
+} CommsNameNs;
+EMBED_TABLE_LAYOUT(CommsNameNs, comms_register, register_persistent, register_under);
+EMBED_TABLE_STORAGE CommsNameNs comms_name EMBED_UNUSED = {
+    .comms_register = comms_comms_register,
+    .register_persistent = comms_register_persistent,
+    .register_under = comms_register_under,
 };
 
 typedef struct
 {
-    int (*is_persistent)(const CliCommsProcessCfg *args);
-    void (*bind)(const CliCommsProcessCfg *args);
-    void (*leave)(const CliCommsProcessCfg *args);
-} CliCommsProcessNs;
-EMBED_TABLE_LAYOUT(CliCommsProcessNs, is_persistent, bind, leave);
-EMBED_TABLE_STORAGE CliCommsProcessNs cli_comms_process EMBED_UNUSED = {
-    .is_persistent = cli_comms_is_persistent,
-    .bind = cli_comms_bind,
-    .leave = cli_comms_leave,
+    int (*is_persistent)(const CommsProcessCfg *args);
+    void (*bind)(const CommsProcessCfg *args);
+    void (*leave)(const CommsProcessCfg *args);
+} CommsProcessNs;
+EMBED_TABLE_LAYOUT(CommsProcessNs, is_persistent, bind, leave);
+EMBED_TABLE_STORAGE CommsProcessNs comms_process EMBED_UNUSED = {
+    .is_persistent = comms_is_persistent,
+    .bind = comms_bind,
+    .leave = comms_leave,
 };
 
 typedef struct
 {
-    int (*process_get)(const CliCommsKeyProcessCfg *args);
-} CliCommsKeyProcessNs;
-EMBED_TABLE_LAYOUT(CliCommsKeyProcessNs, process_get);
-EMBED_TABLE_STORAGE CliCommsKeyProcessNs cli_comms_key_process EMBED_UNUSED = {
-    .process_get = cli_comms_process_get,
+    int (*process_get)(const CommsKeyProcessCfg *args);
+} CommsKeyProcessNs;
+EMBED_TABLE_LAYOUT(CommsKeyProcessNs, process_get);
+EMBED_TABLE_STORAGE CommsKeyProcessNs comms_key_process EMBED_UNUSED = {
+    .process_get = comms_process_get,
 };
 
 typedef struct
 {
-    int (*name_get)(const CliCommsKeyCfg *args);
-} CliCommsKeyNs;
-EMBED_TABLE_LAYOUT(CliCommsKeyNs, name_get);
-EMBED_TABLE_STORAGE CliCommsKeyNs cli_comms_key EMBED_UNUSED = {
-    .name_get = cli_comms_name_get,
+    int (*name_get)(const CommsKeyCfg *args);
+} CommsKeyNs;
+EMBED_TABLE_LAYOUT(CommsKeyNs, name_get);
+EMBED_TABLE_STORAGE CommsKeyNs comms_key EMBED_UNUSED = {
+    .name_get = comms_name_get,
 };
 
 typedef struct
 {
-    int (*listen)(const CliCommsChannelCfg *args);
-} CliCommsChannelNs;
-EMBED_TABLE_LAYOUT(CliCommsChannelNs, listen);
-EMBED_TABLE_STORAGE CliCommsChannelNs cli_comms_channel EMBED_UNUSED = {
-    .listen = cli_comms_listen,
+    int (*listen)(const CommsChannelCfg *args);
+} CommsChannelNs;
+EMBED_TABLE_LAYOUT(CommsChannelNs, listen);
+EMBED_TABLE_STORAGE CommsChannelNs comms_channel EMBED_UNUSED = {
+    .listen = comms_listen,
 };
 
 typedef struct
 {
-    void (*unlisten)(const CliCommsListenerCfg *args);
-} CliCommsListenerNs;
-EMBED_TABLE_LAYOUT(CliCommsListenerNs, unlisten);
-EMBED_TABLE_STORAGE CliCommsListenerNs cli_comms_listener EMBED_UNUSED = {
-    .unlisten = cli_comms_unlisten,
+    void (*unlisten)(const CommsListenerCfg *args);
+} CommsListenerNs;
+EMBED_TABLE_LAYOUT(CommsListenerNs, unlisten);
+EMBED_TABLE_STORAGE CommsListenerNs comms_listener EMBED_UNUSED = {
+    .unlisten = comms_unlisten,
 };
 
 typedef struct
 {
-    int (*send)(const CliCommsChannelErrMsgCfg *args);
-} CliCommsChannelErrMsgNs;
-EMBED_TABLE_LAYOUT(CliCommsChannelErrMsgNs, send);
-EMBED_TABLE_STORAGE CliCommsChannelErrMsgNs cli_comms_channel_err_msg EMBED_UNUSED = {
-    .send = cli_comms_send,
+    int (*send)(const CommsChannelErrMsgCfg *args);
+} CommsChannelErrMsgNs;
+EMBED_TABLE_LAYOUT(CommsChannelErrMsgNs, send);
+EMBED_TABLE_STORAGE CommsChannelErrMsgNs comms_channel_err_msg EMBED_UNUSED = {
+    .send = comms_send,
 };
 
 typedef struct
 {
-    void (*transfer)(const CliCommsChannelBytesCfg *args);
-} CliCommsChannelBytesNs;
-EMBED_TABLE_LAYOUT(CliCommsChannelBytesNs, transfer);
-EMBED_TABLE_STORAGE CliCommsChannelBytesNs cli_comms_channel_bytes EMBED_UNUSED = {
-    .transfer = cli_comms_transfer,
+    void (*transfer)(const CommsChannelBytesCfg *args);
+} CommsChannelBytesNs;
+EMBED_TABLE_LAYOUT(CommsChannelBytesNs, transfer);
+EMBED_TABLE_STORAGE CommsChannelBytesNs comms_channel_bytes EMBED_UNUSED = {
+    .transfer = comms_transfer,
 };
 
 typedef struct
 {
-    void (*begin)(const CliCommsPaneCfg *args);
-    int (*step)(const CliCommsPaneCfg *args);
-    unsigned long long (*deadline_ms)(const CliCommsPaneCfg *args);
-    unsigned int (*rows)(const CliCommsPaneCfg *args);
-    int (*row)(const CliCommsPaneCfg *args);
-    void (*toggle)(const CliCommsPaneCfg *args);
-    int (*current)(const CliCommsPaneCfg *args);
-    unsigned int (*view)(const CliCommsPaneCfg *args);
-    void (*choose)(const CliCommsPaneCfg *args);
-    const char *(*summary)(const CliCommsPaneCfg *args);
-    const char *(*label)(const CliCommsPaneCfg *args);
-} CliCommsPaneNs;
-EMBED_TABLE_LAYOUT(CliCommsPaneNs, begin, step, deadline_ms, rows, row, toggle, current, view, choose, summary, label);
-EMBED_TABLE_STORAGE CliCommsPaneNs cli_comms_pane EMBED_UNUSED = {
-    .begin = cli_comms_pane_begin,
-    .step = cli_comms_pane_step,
-    .deadline_ms = cli_comms_pane_deadline_ms,
-    .rows = cli_comms_pane_rows,
-    .row = cli_comms_pane_row,
-    .toggle = cli_comms_pane_toggle,
-    .current = cli_comms_pane_current,
-    .view = cli_comms_pane_view,
-    .choose = cli_comms_pane_choose,
-    .summary = cli_comms_pane_summary,
-    .label = cli_comms_pane_label,
+    void (*begin)(const CommsPaneCfg *args);
+    int (*step)(const CommsPaneCfg *args);
+    unsigned long long (*deadline_ms)(const CommsPaneCfg *args);
+    unsigned int (*rows)(const CommsPaneCfg *args);
+    int (*row)(const CommsPaneCfg *args);
+    void (*toggle)(const CommsPaneCfg *args);
+    int (*current)(const CommsPaneCfg *args);
+    unsigned int (*view)(const CommsPaneCfg *args);
+    void (*choose)(const CommsPaneCfg *args);
+    const char *(*summary)(const CommsPaneCfg *args);
+    const char *(*label)(const CommsPaneCfg *args);
+} CommsPaneNs;
+EMBED_TABLE_LAYOUT(CommsPaneNs, begin, step, deadline_ms, rows, row, toggle, current, view, choose, summary, label);
+EMBED_TABLE_STORAGE CommsPaneNs comms_pane EMBED_UNUSED = {
+    .begin = comms_pane_begin,
+    .step = comms_pane_step,
+    .deadline_ms = comms_pane_deadline_ms,
+    .rows = comms_pane_rows,
+    .row = comms_pane_row,
+    .toggle = comms_pane_toggle,
+    .current = comms_pane_current,
+    .view = comms_pane_view,
+    .choose = comms_pane_choose,
+    .summary = comms_pane_summary,
+    .label = comms_pane_label,
 };
 
 typedef struct
 {
-    int (*run)(const CliCommsCommandCfg *args);
-} CliCommsCommandNs;
-EMBED_TABLE_LAYOUT(CliCommsCommandNs, run);
-EMBED_TABLE_STORAGE CliCommsCommandNs cli_comms_command EMBED_UNUSED = {
-    .run = cli_comms_command_run,
+    int (*run)(const CommsCommandCfg *args);
+} CommsCommandNs;
+EMBED_TABLE_LAYOUT(CommsCommandNs, run);
+EMBED_TABLE_STORAGE CommsCommandNs comms_command EMBED_UNUSED = {
+    .run = comms_command_run,
 };
 
 #endif

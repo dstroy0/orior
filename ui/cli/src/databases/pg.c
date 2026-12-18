@@ -3,7 +3,7 @@
 // pg.c: a PostgreSQL connection's messages, read off the socket through a capacity of their own, and sent whole. Also a
 // statement started by the simple query protocol, with its rows read a page at a time. Last, a running statement
 // stopped by a cancel request
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
@@ -39,7 +39,7 @@ EMBED_INLINE int pg_read(const PgCtx *args)
         if (args->pg->start == args->pg->end)
         {
             const long long got =
-                EMBED_CALL(cli_capacity_internal.socket_some, CliCapacityCtx, .sock = &args->pg->socket,
+                EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &args->pg->socket,
                            .bytes_out = args->pg->in, .capacity = sizeof(args->pg->in));
             if (got <= 0LL)
             {
@@ -69,7 +69,7 @@ int cli_pg_message(const CliPgTypeCtx *args)
     if (!EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = head, .size = sizeof(head)))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
-                   .message = cli_message("mysql.connection-broke-server-closed"));
+                   .message = command_line_message("mysql.connection-broke-server-closed"));
         return 0;
     }
     const unsigned long long length = ((unsigned long long)head[1] << 24u) | ((unsigned long long)head[2] << 16u) |
@@ -81,7 +81,7 @@ int cli_pg_message(const CliPgTypeCtx *args)
         (void)EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = NULL, .size = size);
         char msg_buf[160];
         VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = "pg.message-bytes-past-capacity",
+        command_line_message_put(&(MessageCfg){.id = "pg.message-bytes-past-capacity",
                                          .out = &line,
                                          .number_names = (const char *const[]){"size"},
                                          .numbers = (const unsigned long long[]){(unsigned long long)(size)},
@@ -93,7 +93,7 @@ int cli_pg_message(const CliPgTypeCtx *args)
     if (!EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = args->pg->message, .size = size))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
-                   .message = cli_message("mysql.connection-broke-server-closed"));
+                   .message = command_line_message("mysql.connection-broke-server-closed"));
         return 0;
     }
     *type = head[0];
@@ -112,17 +112,17 @@ int cli_pg_send(const CliPgFailureTypeCtx *args)
     const unsigned char head[5] = {args->type_value, (unsigned char)((length >> 24u) & 0xffu),
                                    (unsigned char)((length >> 16u) & 0xffu), (unsigned char)((length >> 8u) & 0xffu),
                                    (unsigned char)(length & 0xffu)};
-    int sent = EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->pg->socket,
+    int sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->pg->socket,
                           .bytes = head, .size = sizeof(head));
     for (unsigned int at = 0u; sent && (at < args->count); at += 1u)
     {
-        sent = EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->pg->socket,
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->pg->socket,
                           .bytes = args->parts[at], .size = args->sizes[at]);
     }
     if (!sent)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
-                   .message = cli_message("mysql.connection-broke-server-closed-2"));
+                   .message = command_line_message("mysql.connection-broke-server-closed-2"));
     }
     return sent;
 }
@@ -174,7 +174,7 @@ void cli_pg_failure_get(const CliPgCtx *args)
         if (field != NULL)
         {
             VerbaLinea line = {field, capacity, 0ULL};
-            EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &line,
+            EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line,
                        .text_bytes = args->body + type + 1u, .length = end - type - 1u);
             mmgr_line_finish(&line);
         }
@@ -214,17 +214,17 @@ void cli_pg_parameter_store(const CliPgBodyCtx *args)
     for (unsigned int at = 0u; at < args->pg->parameters; at += 1u)
     {
         place =
-            ((cellul.len(&(CatenaFinitaCfg){.src = args->pg->names[at], .cap = CLI_POOL_BYTES}) == key) &&
+            ((cellul.len(&(CatenaFinitaCfg){.src = args->pg->names[at], .cap = POOL_BYTES}) == key) &&
              (memor.cmp(&(MemoriaCfg){.src = args->pg->names[at], .other = args->body, .bytes = (embed_word)key}) == 0))
                 ? at
                 : place;
     }
     VerbaLinea name = {args->pg->names[place], CLI_PG_PARAMETER, 0ULL};
-    EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &name, .text_bytes = args->body,
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name, .text_bytes = args->body,
                .length = key);
     mmgr_line_finish(&name);
     VerbaLinea value_line = {args->pg->values[place], CLI_PG_PARAMETER, 0ULL};
-    EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &value_line, .text_bytes = value,
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &value_line, .text_bytes = value,
                .length = value_size);
     mmgr_line_finish(&value_line);
     args->pg->parameters += (place == args->pg->parameters) ? 1u : 0u;
@@ -247,15 +247,15 @@ void cli_pg_notice_store(const CliPgFailurePasswordCtx *args)
 CliPg *cli_pg_connect(const CliPgHostCfg *args)
 {
     CliDbFailure *failure = args->failure;
-    char address[CLI_NAME_MAX_LEN + 16u];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char address[NAME_MAX_LEN + 16u];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     VerbaLinea named = {address, sizeof(address), 0ULL};
     mmgr_line_put(&named, args->host);
     mmgr_line_ch(&named, ':');
     mmgr_line_decimal(&named, args->port, 1u);
     mmgr_line_finish(&named);
-    if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = address, .purpose = cli_message("pg.purpose"),
+    if (!EMBED_CALL(net_address.reach, NetAddressCfg, .address = address, .purpose = command_line_message("pg.purpose"),
                     .err_msg = &err_msg))
     {
         mmgr_line_finish(&err_msg);
@@ -264,7 +264,7 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     }
     CliPg *pg = NULL;
     embed_word stamp = 0u;
-    const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+    const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
                                                       (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
     pg = (place < CLI_PG_LINKS) ? &s_places[place] : NULL;
     if (pg != NULL)
@@ -276,7 +276,7 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     if (pg == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = cli_message("pg.impero-many-postgresql-connections"));
+                   .message = command_line_message("pg.impero-many-postgresql-connections"));
         return NULL;
     }
     pg->start = 0ULL;
@@ -289,28 +289,28 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     pg->has_failed = 0;
     // the wait is at max what a socket's wait counts, in milliseconds
     const unsigned int within = (args->wait > 0xffffffffULL) ? 0xffffffffu : (unsigned int)args->wait;
-    if (!EMBED_CALL(cli_err_msg_internal.socket_connected_within, CliErrMsgCtx, .sock_out = &pg->socket,
+    if (!EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &pg->socket,
                     .host = args->host, .port = args->port, .milliseconds = within, .err_msg = &err_msg))
     {
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
         mmgr_buf_zero(pg, sizeof(*pg));
-        cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
+        ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
-    EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &pg->socket, .milliseconds = within);
+    EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &pg->socket, .milliseconds = within);
     if (!EMBED_CALL(cli_pg_failure_password_internal.signed_in, CliPgFailurePasswordCtx, .pg = pg, .host = args->host,
                     .port = args->port, .user = args->user, .password = args->password, .database = args->database,
                     .failure = failure))
     {
-        EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &pg->socket);
+        EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &pg->socket);
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
         mmgr_buf_zero(pg, sizeof(*pg));
-        cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
+        ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
-    EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &pg->socket, .milliseconds = 0u);
+    EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &pg->socket, .milliseconds = 0u);
     return pg;
 }
 
@@ -319,9 +319,9 @@ void cli_pg_close(const CliPgFailureSqlCfg *args)
     CliDbFailure failure;
     (void)EMBED_CALL(cli_pg_failure_type_internal.send, CliPgFailureTypeCtx, .pg = args->pg, .type_value = 'X',
                      .parts = NULL, .sizes = NULL, .count = 0u, .failure = &failure);
-    EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &args->pg->socket);
+    EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &args->pg->socket);
     // the password lies in the link's record, zeroed as it closes. Then its place goes free
     const unsigned int place = args->pg->place;
     mmgr_buf_zero(args->pg, sizeof(*args->pg));
-    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
+    ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }

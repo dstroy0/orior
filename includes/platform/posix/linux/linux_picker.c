@@ -23,7 +23,7 @@ typedef struct
     unsigned long long at;
     unsigned long long capacity;
     int fits;
-} CliDbusWritten;
+} DbusWritten;
 // A message read: its type, the serial it answers, its object path, its member and its body
 typedef struct
 {
@@ -33,14 +33,14 @@ typedef struct
     char member[64];
     const unsigned char *body;
     unsigned long long body_size;
-} CliDbusMessage;
+} DbusMessage;
 typedef struct
 {
     int socket;
     const void *bytes_bytess;
     unsigned long long size;
     void *bytes_bytess_other;
-    CliDbusWritten *message;
+    DbusWritten *message;
     unsigned long long alignment;
     unsigned int value;
     unsigned long long at;
@@ -64,8 +64,8 @@ typedef struct
     const char **type;
     unsigned long long *at_pointer;
     unsigned int depth;
-    CliDbusMessage *message_dbus_message_pointer;
-    const CliDbusMessage *message_dbus_message_pointer_other;
+    DbusMessage *message_dbus_message_pointer;
+    const DbusMessage *message_dbus_message_pointer_other;
     char *text_out;
     embed_word capacity_bytes;
     const char *uri;
@@ -73,22 +73,22 @@ typedef struct
 } PosixPickerCtx;
 
 // the types of a D-Bus message, the fields of its header this file writes and reads, and its version
-#define CLI_DBUS_CALL 1u
-#define CLI_DBUS_RETURN 2u
-#define CLI_DBUS_ERROR 3u
-#define CLI_DBUS_SIGNAL 4u
-#define CLI_DBUS_PATH 1u
-#define CLI_DBUS_INTERFACE 2u
-#define CLI_DBUS_MEMBER 3u
-#define CLI_DBUS_REPLY_SERIAL 5u
-#define CLI_DBUS_DESTINATION 6u
-#define CLI_DBUS_SIGNATURE 8u
+#define DBUS_CALL 1u
+#define DBUS_RETURN 2u
+#define DBUS_ERROR 3u
+#define DBUS_SIGNAL 4u
+#define DBUS_PATH 1u
+#define DBUS_INTERFACE 2u
+#define DBUS_MEMBER 3u
+#define DBUS_REPLY_SERIAL 5u
+#define DBUS_DESTINATION 6u
+#define DBUS_SIGNATURE 8u
 
 // the max bytes of a message written or read
-#define CLI_DBUS_MESSAGE_MAX (64u << 10u)
+#define DBUS_MESSAGE_MAX (64u << 10u)
 
 // how deep a value's types nest that this file passes over
-#define CLI_DBUS_DEPTH 32u
+#define DBUS_DEPTH 32u
 
 // `size` bytes written whole to the bus: 1, or 0 where the connection no longer exists
 EMBED_INLINE int dbus_send(const PosixPickerCtx *args)
@@ -184,7 +184,7 @@ EMBED_INLINE void dbus_u32_at(const PosixPickerCtx *args)
 // a string or an object path put: its length, its bytes, and a 0
 EMBED_INLINE void dbus_string(const PosixPickerCtx *args)
 {
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_DBUS_MESSAGE_MAX});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = DBUS_MESSAGE_MAX});
     // a string a message holds is below its capacity, which 32 bits count
     EMBED_CALL(dbus_u32, PosixPickerCtx, .message = args->message, .value = (unsigned int)length);
     EMBED_CALL(dbus_append, PosixPickerCtx, .message = args->message, .bytes_bytess = args->text, .size = length + 1u);
@@ -224,10 +224,10 @@ EMBED_INLINE void dbus_field(const PosixPickerCtx *args)
 // where the length of the body goes, after the call knows it, goes into `body_length_at`
 EMBED_INLINE void dbus_call_begin(const PosixPickerCtx *args)
 {
-    CliDbusWritten *message = args->message;
+    DbusWritten *message = args->message;
     unsigned long long *body_length_at = args->body_length_at;
-    *message = (CliDbusWritten){args->bytes, 0ULL, args->capacity, 1};
-    static const unsigned char s_head[4] = {'l', CLI_DBUS_CALL, 0u, 1u};
+    *message = (DbusWritten){args->bytes, 0ULL, args->capacity, 1};
+    static const unsigned char s_head[4] = {'l', DBUS_CALL, 0u, 1u};
     EMBED_CALL(dbus_append, PosixPickerCtx, .message = message, .bytes_bytess = s_head, .size = sizeof(s_head));
     *body_length_at = message->at;
     EMBED_CALL(dbus_u32, PosixPickerCtx, .message = message, .value = 0u);
@@ -235,17 +235,17 @@ EMBED_INLINE void dbus_call_begin(const PosixPickerCtx *args)
     const unsigned long long fields_at = message->at;
     EMBED_CALL(dbus_u32, PosixPickerCtx, .message = message, .value = 0u);
     const unsigned long long fields_start = message->at + 4ULL;
-    EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = CLI_DBUS_PATH, .type_value = 'o',
+    EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = DBUS_PATH, .type_value = 'o',
                .value_text = args->object);
-    EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = CLI_DBUS_INTERFACE, .type_value = 's',
+    EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = DBUS_INTERFACE, .type_value = 's',
                .value_text = args->interface);
-    EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = CLI_DBUS_MEMBER, .type_value = 's',
+    EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = DBUS_MEMBER, .type_value = 's',
                .value_text = args->member);
-    EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = CLI_DBUS_DESTINATION, .type_value = 's',
+    EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = DBUS_DESTINATION, .type_value = 's',
                .value_text = args->destination);
     if (args->signature[0] != '\0')
     {
-        EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = CLI_DBUS_SIGNATURE, .type_value = 'g',
+        EMBED_CALL(dbus_field, PosixPickerCtx, .message = message, .code = DBUS_SIGNATURE, .type_value = 'g',
                    .value_text = args->signature);
     }
     // the count of the array of fields starts where its items begin, aligned to 8 after the count
@@ -325,7 +325,7 @@ static int dbus_value_pass(const PosixPickerCtx *args)
     const char code = **type;
     *at = (*at + EMBED_CALL(dbus_alignment_get, PosixPickerCtx, .code_character = code) - 1ULL) &
           ~(EMBED_CALL(dbus_alignment_get, PosixPickerCtx, .code_character = code) - 1ULL);
-    if ((args->depth > CLI_DBUS_DEPTH) || (*at > args->size))
+    if ((args->depth > DBUS_DEPTH) || (*at > args->size))
     {
         return 0;
     }
@@ -409,7 +409,7 @@ static int dbus_value_pass(const PosixPickerCtx *args)
 // reads go into `message`. The return is 1, or 0 where the connection no longer exists or the message does not fit
 static int dbus_message_read(const PosixPickerCtx *args)
 {
-    CliDbusMessage *message = args->message_dbus_message_pointer;
+    DbusMessage *message = args->message_dbus_message_pointer;
     if (!EMBED_CALL(dbus_receive, PosixPickerCtx, .socket = args->socket, .bytes_bytess_other = args->bytes,
                     .size = 16ULL) ||
         (args->bytes[0] != 'l'))
@@ -425,7 +425,7 @@ static int dbus_message_read(const PosixPickerCtx *args)
     {
         return 0;
     }
-    *message = (CliDbusMessage){args->bytes[1], 0u, "", "", args->bytes + head, body};
+    *message = (DbusMessage){args->bytes[1], 0u, "", "", args->bytes + head, body};
     for (unsigned long long at = 16ULL; at + 4ULL < 16ULL + fields;)
     {
         at = (at + 7ULL) & ~7ULL;
@@ -433,15 +433,15 @@ static int dbus_message_read(const PosixPickerCtx *args)
         const char *type = (const char *)args->bytes + at + 2ULL;
         const unsigned long long value = at + 2ULL + args->bytes[at + 1ULL] + 1ULL;
         const unsigned long long string_at = (value + 3ULL) & ~3ULL;
-        if ((code == CLI_DBUS_REPLY_SERIAL) && (type[0] == 'u'))
+        if ((code == DBUS_REPLY_SERIAL) && (type[0] == 'u'))
         {
             message->reply_serial =
                 EMBED_CALL(dbus_u32_get, PosixPickerCtx, .bytes_read = args->bytes, .at = string_at);
         }
-        if (((code == CLI_DBUS_PATH) || (code == CLI_DBUS_MEMBER)) && ((type[0] == 'o') || (type[0] == 's')))
+        if (((code == DBUS_PATH) || (code == DBUS_MEMBER)) && ((type[0] == 'o') || (type[0] == 's')))
         {
-            char *const into = (code == CLI_DBUS_PATH) ? message->path : message->member;
-            const embed_word into_capacity = (code == CLI_DBUS_PATH) ? sizeof(message->path) : sizeof(message->member);
+            char *const into = (code == DBUS_PATH) ? message->path : message->member;
+            const embed_word into_capacity = (code == DBUS_PATH) ? sizeof(message->path) : sizeof(message->member);
             VerbaLinea copied = {into, into_capacity, 0ULL};
             mmgr_line_put_n(&copied, (const char *)args->bytes + string_at + 4ULL,
                             EMBED_CALL(dbus_u32_get, PosixPickerCtx, .bytes_read = args->bytes, .at = string_at));
@@ -468,11 +468,11 @@ EMBED_INLINE int dbus_reply(const PosixPickerCtx *args)
         {
             return 0;
         }
-        if (((args->message_dbus_message_pointer->type == CLI_DBUS_RETURN) ||
-             (args->message_dbus_message_pointer->type == CLI_DBUS_ERROR)) &&
+        if (((args->message_dbus_message_pointer->type == DBUS_RETURN) ||
+             (args->message_dbus_message_pointer->type == DBUS_ERROR)) &&
             (args->message_dbus_message_pointer->reply_serial == args->serial))
         {
-            return args->message_dbus_message_pointer->type == CLI_DBUS_RETURN;
+            return args->message_dbus_message_pointer->type == DBUS_RETURN;
         }
     }
 }
@@ -533,8 +533,8 @@ static int dbus_connect(void)
         {
             mmgr_line_put_n(&named, from,
                             (embed_word)EMBED_CALL(
-                                cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = from, .at = 0ULL,
-                                .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES}),
+                                text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
+                                .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES}),
                                 .set = ",;"));
         }
     }
@@ -608,16 +608,16 @@ static int dbus_connect(void)
 // read. The return is 1, or 0 where it is no file URI or does not fit
 EMBED_INLINE int dbus_uri_path(const PosixPickerCtx *args)
 {
-    if (!cellul.starts(&(CatenaFinitaCfg){.src = args->uri, .other = "file://", .cap = CLI_PATH_MAX_LEN}))
+    if (!cellul.starts(&(CatenaFinitaCfg){.src = args->uri, .other = "file://", .cap = PATH_MAX_LEN}))
     {
         return 0;
     }
-    const char *at = cellul.chr(&(CatenaFinitaCfg){.src = args->uri + 7, .cap = CLI_PATH_MAX_LEN, .byte = '/'});
+    const char *at = cellul.chr(&(CatenaFinitaCfg){.src = args->uri + 7, .cap = PATH_MAX_LEN, .byte = '/'});
     VerbaLinea decoded = {args->path, args->capacity_bytes, 0ULL};
     if (at != NULL)
     {
-        EMBED_CALL(cli_text_size_set.append_unescaped, CliTextSizeSetCfg, .out = &decoded, .text = at,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(text_size_set.append_unescaped, TextSizeSetCfg, .out = &decoded, .text = at,
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}));
     }
     return mmgr_line_finish(&decoded) != 0ULL;
 }
@@ -653,7 +653,7 @@ EMBED_INLINE int dbus_response_read(const PosixPickerCtx *args)
         if (uris)
         {
             unsigned long long first = ((at + 3ULL) & ~3ULL) + 4ULL;
-            char uri[CLI_PATH_MAX_LEN * 3u];
+            char uri[PATH_MAX_LEN * 3u];
             return (EMBED_CALL(dbus_u32_get, PosixPickerCtx,
                                .bytes_read = args->message_dbus_message_pointer_other->body,
                                .at = (at + 3ULL) & ~3ULL) > 0u) &&
@@ -673,13 +673,13 @@ EMBED_INLINE int dbus_response_read(const PosixPickerCtx *args)
     return 0;
 }
 
-int cli_file_pick(const CliPathCapacityCtx *args)
+int platform_file_pick(const PathCapacityCtx *args)
 {
-    static unsigned char s_message[CLI_DBUS_MESSAGE_MAX];
+    static unsigned char s_message[DBUS_MESSAGE_MAX];
     args->path_out[0] = '\0';
     const int bus = dbus_connect();
-    CliDbusWritten message;
-    CliDbusMessage read;
+    DbusWritten message;
+    DbusMessage read;
     unsigned long long body_at = 0ULL;
     int chosen = bus >= 0;
     // the connection named to the bus
@@ -707,13 +707,13 @@ int cli_file_pick(const CliPathCapacityCtx *args)
     EMBED_CALL(dbus_call_begin, PosixPickerCtx, .message = &message, .bytes = s_message, .capacity = sizeof(s_message),
                .serial = 3u, .destination = "org.freedesktop.portal.Desktop",
                .object = "/org/freedesktop/portal/desktop", .interface = "org.freedesktop.portal.FileChooser",
-               .member = (args->type == CLI_PICK_SAVE) ? "SaveFile" : "OpenFile", .signature = "ssa{sv}",
+               .member = (args->type == PICK_SAVE) ? "SaveFile" : "OpenFile", .signature = "ssa{sv}",
                .body_length_at = &body_at);
     head = message.at;
     EMBED_CALL(dbus_string, PosixPickerCtx, .message = &message, .text = "");
-    const char *const file_title = (args->type == CLI_PICK_SAVE) ? "Save" : "Open";
+    const char *const file_title = (args->type == PICK_SAVE) ? "Save" : "Open";
     EMBED_CALL(dbus_string, PosixPickerCtx, .message = &message,
-               .text = (args->type == CLI_PICK_FOLDER) ? "Choose a folder" : file_title);
+               .text = (args->type == PICK_FOLDER) ? "Choose a folder" : file_title);
     const unsigned long long options_at = message.at;
     EMBED_CALL(dbus_u32, PosixPickerCtx, .message = &message, .value = 0u);
     EMBED_CALL(dbus_align, PosixPickerCtx, .message = &message, .alignment = 8ULL);
@@ -721,7 +721,7 @@ int cli_file_pick(const CliPathCapacityCtx *args)
     EMBED_CALL(dbus_string, PosixPickerCtx, .message = &message, .text = "modal");
     EMBED_CALL(dbus_signature, PosixPickerCtx, .message = &message, .signature = "b");
     EMBED_CALL(dbus_u32, PosixPickerCtx, .message = &message, .value = 1u);
-    if (args->type == CLI_PICK_FOLDER)
+    if (args->type == PICK_FOLDER)
     {
         EMBED_CALL(dbus_align, PosixPickerCtx, .message = &message, .alignment = 8ULL);
         EMBED_CALL(dbus_string, PosixPickerCtx, .message = &message, .text = "directory");
@@ -745,7 +745,7 @@ int cli_file_pick(const CliPathCapacityCtx *args)
     {
         chosen = EMBED_CALL(dbus_message_read, PosixPickerCtx, .socket = bus, .bytes = s_message,
                             .capacity = sizeof(s_message), .message_dbus_message_pointer = &read);
-        const int answered = chosen && (read.type == CLI_DBUS_SIGNAL) &&
+        const int answered = chosen && (read.type == DBUS_SIGNAL) &&
                              cellul.eq(&(CatenaFinitaCfg){.src = read.member, .other = "Response", .cap = 64u}) &&
                              cellul.eq(&(CatenaFinitaCfg){.src = read.path, .other = handle, .cap = sizeof(handle)});
         if (answered)

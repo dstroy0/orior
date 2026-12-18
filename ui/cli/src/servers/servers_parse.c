@@ -44,17 +44,17 @@ typedef struct
     const char *path;
     const char *name;
     unsigned long long size_u64;
-    CliLsp *server;
+    Lsp *server;
     const char *method;
     const char *uri;
     unsigned long long wait;
-    CliLspAnswer *answer;
+    LspAnswer *answer;
     VerbaLinea *err_msg;
     const unsigned char *legend;
     unsigned int legends;
     VerbaLinea *out;
 } ServersParseCtx;
-unsigned long long cli_servers_hash_get(const CliServersReadStateCtx *args)
+unsigned long long servers_hash_get(const ServersReadStateCtx *args)
 {
     unsigned long long hash = 14695981039346656037ULL;
     for (unsigned long long at = 0ULL; at < args->size; at += 1ULL)
@@ -66,12 +66,12 @@ unsigned long long cli_servers_hash_get(const CliServersReadStateCtx *args)
 
 static void cli_servers_forget_tokens_run(void)
 {
-    for (unsigned int at = 0u; at < g_cli_servers_parses.entries; at += 1u)
+    for (unsigned int at = 0u; at < g_servers_parses.entries; at += 1u)
     {
-        CliKeyedEntry one = {0};
+        KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_cli_servers_parses.page[at / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
+            &(CarcerMovableCfg){.cell = g_servers_parses.page[at / KEYED_PAGE],
+                                .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         CliServersParseHead head = {0ULL, 1u, 0u, 0u, 0u, 0u};
@@ -82,18 +82,18 @@ static void cli_servers_forget_tokens_run(void)
         }
         if (one.used && !head.integer)
         {
-            EMBED_CALL(cli_keyed_table.remove_at, CliKeyedCfg, .keyed_out = &g_cli_servers_parses, .at = at);
+            EMBED_CALL(keyed_table.remove_at, KeyedCfg, .keyed_out = &g_servers_parses, .at = at);
         }
     }
 }
 
-// One call of cli_servers_forget_tokens as a job of the stores: its arguments, and its result as the job ends
+// One call of servers_forget_tokens as a job of the stores: its arguments, and its result as the job ends
 typedef struct
 {
     int ran;
 } CliStoresJobServersForgetTokens;
 
-// the job of cli_servers_forget_tokens, run by the thread that holds the claim of the stores
+// the job of servers_forget_tokens, run by the thread that holds the claim of the stores
 static void cli_servers_forget_tokens_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -102,8 +102,8 @@ static void cli_servers_forget_tokens_job(void *context)
     cli_servers_forget_tokens_run();
 }
 
-void cli_servers_forget_tokens(void)
+void servers_forget_tokens(void)
 {
     CliStoresJobServersForgetTokens call = {0};
-    cli_servers_stores_run(cli_servers_forget_tokens_job, &call);
+    servers_stores_run(cli_servers_forget_tokens_job, &call);
 }

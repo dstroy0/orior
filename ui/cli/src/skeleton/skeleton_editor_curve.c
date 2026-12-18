@@ -16,7 +16,7 @@
 // or at its place against the body
 #include "skeleton_editor_internal.h"
 
-#include "../editor/view.h"
+#include "../../../../includes/editor/view.h"
 #include "memoria_operor/memoria_operor.h"
 
 // A curve of a drag: the place of its key in the take and the place of the curve in the key. Then the first byte, the
@@ -133,9 +133,9 @@ static void curve_drag_begun(const SkeletonKeysTake *take, const CliSkeletonEdit
     drag->shift = 0.0;
     drag->rise = 0.0f;
     drag->written = 0;
-    CliPosition cursor = {0ULL, 0ULL};
+    Position cursor = {0ULL, 0ULL};
     drag->placed =
-        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor);
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor);
     const unsigned long long end = (unsigned long long)take->body.line - 1ULL + take->lines;
     // a line of a text that reads as a skeleton is far inside an unsigned int
     drag->cursor_entry = curve_entry_found(take, (unsigned int)(cursor.line + 1ULL));
@@ -220,10 +220,10 @@ void skeleton_editor_curve_cursor_kept(void)
     const unsigned long long row = on_key        ? (first + take->entries[drag->cursor_entry].line)
                                    : drag->after ? (first + take->lines + drag->cursor_line)
                                                  : drag->cursor_line;
-    const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = row, .column = drag->cursor_column};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    const ViewInput placed = {.type = VIEW_POSITION, .row = row, .column = drag->cursor_column};
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = g_skeleton_editor.key, .input = &placed,
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = g_skeleton_editor.key, .input = &placed,
                      .err_msg = &err_msg);
 }
 
@@ -339,7 +339,7 @@ int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
     }
     const int put = handles ? curve_handle_put(take, shift, rise) : curve_values_put(take, rise);
     const int written = put && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, handles ? 0.0 : shift,
-                                                            drag->written ? CLI_VIEW_DRAG_MOVED : CLI_VIEW_DRAG_BEGUN);
+                                                            drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
     drag->shift = written ? shift : drag->shift;
     drag->rise = written ? rise : drag->rise;
     drag->written = drag->written || written;

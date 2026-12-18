@@ -51,7 +51,7 @@ static void adopted(const char *statement)
 // a SQLite database of a table of 500 rows opened once for the process, the case ignored with no Python
 static void lite_ready(void)
 {
-    char python[CLI_PATH_MAX_LEN];
+    char python[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
         TEST_IGNORE_MESSAGE("no Python on this machine: SQLite is not opened");
@@ -59,13 +59,13 @@ static void lite_ready(void)
     if (!s_lite_tried)
     {
         s_lite_tried = 1;
-        char root[CLI_PATH_MAX_LEN];
+        char root[PATH_MAX_LEN];
         cli_unity_folder("db_grid_tree", root);
         CliDbConnection connection;
         memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = sizeof(connection)});
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.name, .src = "lite", .cap = CLI_NAME_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.name, .src = "lite", .cap = NAME_MAX_LEN});
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.type, .src = "sqlite", .cap = 16ULL});
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.file, .src = "grid.db", .cap = CLI_PATH_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.file, .src = "grid.db", .cap = PATH_MAX_LEN});
         s_lite = EMBED_CALL(cli_db_root.connect, CliDbRootCfg, .root = root, .config = &connection, .password = NULL,
                             .failure = &s_failure);
         if (s_lite != NULL)
@@ -165,9 +165,9 @@ void test_the_reach_stores_two_numbers_and_takes_no_cell(void)
 {
     lite_ready();
     adopted("SELECT n, word, note FROM t ORDER BY n");
-    const unsigned long long before = mmgr_owner_in_use(g_cli_db_pane_owner);
+    const unsigned long long before = mmgr_owner_in_use(g_db_pane_owner);
     EMBED_CALL(cli_db_grid.reach, CliDbGridCfg, .first = 450ULL, .last = 470ULL);
-    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_cli_db_pane_owner));
+    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_db_pane_owner));
 }
 
 void test_a_null_cell_has_its_flag_and_a_numbers_column_its_own(void)

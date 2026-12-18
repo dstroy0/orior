@@ -143,13 +143,13 @@ EMBED_INLINE void query_folder_level(const RetentionCtx *args);
 
 // an entry of a folder that the call walks. A folder under it gets its walk in turn, and the walk prunes .git and every
 // `restored`. A run's .qry marks the folder as one that contains runs
-static void query_folder_walk(const CliEachNameIsFolderCfg *args)
+static void query_folder_walk(const EachNameIsFolderCfg *args)
 {
     QueryFoldersLevel *const level = (QueryFoldersLevel *)args->context;
     if (args->is_folder)
     {
-        if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = ".git", .cap = CLI_POOL_BYTES})) &&
-            (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "restored", .cap = CLI_POOL_BYTES})))
+        if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = ".git", .cap = POOL_BYTES})) &&
+            (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "restored", .cap = POOL_BYTES})))
         {
             char path[QUERY_PATH_MAX_LEN];
             VerbaLinea line = {path, sizeof(path), 0ULL};
@@ -163,15 +163,15 @@ static void query_folder_walk(const CliEachNameIsFolderCfg *args)
         }
         return;
     }
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     // Explicit cast reads the byte as its code point
     level->has_run =
         level->has_run ||
-        ((cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "query", .cap = CLI_POOL_BYTES})) &&
+        ((cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "query", .cap = POOL_BYTES})) &&
          (length > 9u) &&
-         (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4u, .other = ".qry", .cap = CLI_POOL_BYTES})) &&
+         (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4u, .other = ".qry", .cap = POOL_BYTES})) &&
          ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->name[5]}) &&
-         (cellul.chr(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES, .byte = '-'}) != NULL));
+         (cellul.chr(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES, .byte = '-'}) != NULL));
 }
 
 // the folder `folder` and every folder under it walked, each that contains a run counted or stored in its sorted place
@@ -194,7 +194,7 @@ EMBED_INLINE void query_folder_level(const RetentionCtx *args)
         return;
     }
     unsigned int at = args->all->founds;
-    while ((at > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->all->found[at - 1u],
+    while ((at > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = args->all->found[at - 1u],
                                     .other_pointer = args->folder) > 0))
     {
         memor.cpy(
@@ -203,7 +203,7 @@ EMBED_INLINE void query_folder_level(const RetentionCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = args->all->found[at],
                             .src = args->folder,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = POOL_BYTES}) + 1u});
     args->all->founds += 1u;
 }
 
@@ -225,7 +225,7 @@ void query_writer_get(const QueryRetentionOwnCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = writer->qry,
                                 .src = args->qry,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->qry, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->qry, .cap = POOL_BYTES}) + 1u});
     }
 }
 
@@ -252,11 +252,11 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
     for (unsigned int at = 0u; (rates_of != NULL) && (at < runs); at += 1u)
     {
         const char *const path = list_entries.path[at];
-        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES});
+        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
         // A path of the list is the folder, a slash and a run's name, which starts `query`, a digit and a dash. Thus
         // it takes 8 bytes at least, and it holds a slash
         if ((length < 4u) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
-            (!cellul.eq(&(CatenaFinitaCfg){.src = path + length - 4u, .other = ".qry", .cap = CLI_POOL_BYTES})))
+            (!cellul.eq(&(CatenaFinitaCfg){.src = path + length - 4u, .other = ".qry", .cap = POOL_BYTES})))
         {
             continue;
         }
@@ -274,10 +274,10 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
             continue;
         }
         const char *const name =
-            EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}), .byte = '/')
-                ? (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path,
-                              .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}),
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = path, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}), .byte = '/')
+                ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = path,
+                              .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}),
                               .byte = '/') +
                    1)
                 : path; // GCOVR_EXCL_LINE
@@ -303,7 +303,7 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
         EMBED_CALL(query_retention_print, RetentionCtx, .context = args->context, .line = &line);
         memor.cpy(&(MemoriaCfg){.dst = names[rates],
                                 .src = name,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
         rates_of[rates] =
             EMBED_CALL(query_retention_internal.account_rate, QueryRetentionCtx, .account_read = &account);
         rates += 1u;
@@ -335,7 +335,7 @@ void query_retention_folder(const QueryRetentionContextOwnCtx *args)
         .dst = newest_path,
         .src = (list_entries.count != 0u) ? list_entries.path[0] : "",
         .bytes = cellul.len(&(CatenaFinitaCfg){.src = (list_entries.count != 0u) ? list_entries.path[0] : "",
-                                               .cap = CLI_POOL_BYTES}) +
+                                               .cap = POOL_BYTES}) +
                  1u});
     g_platform_guard->buf_release(list_entries.number, g_query_owner);
     g_platform_guard->buf_release(list_entries.path, g_query_owner);
@@ -344,13 +344,13 @@ void query_retention_folder(const QueryRetentionContextOwnCtx *args)
     VerbaLinea line = {text, sizeof(text), 0ULL};
     if (newest_path[0] != '\0')
     {
-        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = newest_path, .cap = CLI_POOL_BYTES});
+        const size_t length = cellul.len(&(CatenaFinitaCfg){.src = newest_path, .cap = POOL_BYTES});
         QueryWriter newest;
         EMBED_CALL(query_retention_own_internal.writer_get, QueryRetentionOwnCtx, .own = args->own, .qry = newest_path,
                    .writer = &newest);
         // the newest path is the folder, a slash and a run's name, and it takes 8 bytes at least
         if ((length > 4u) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
-            (cellul.eq(&(CatenaFinitaCfg){.src = newest_path + length - 4u, .other = ".qry", .cap = CLI_POOL_BYTES})) &&
+            (cellul.eq(&(CatenaFinitaCfg){.src = newest_path + length - 4u, .other = ".qry", .cap = POOL_BYTES})) &&
             EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &newest))
         {
             mmgr_line_put(&line, "  ");
@@ -410,7 +410,7 @@ int query_retention_run(const QueryLoopCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     if (args->count != 0u)
     {
-        mmgr_line_put(err_msg, cli_message("retention.retention-takes-no-words"));
+        mmgr_line_put(err_msg, command_line_message("retention.retention-takes-no-words"));
         return -1;
     }
     EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "QRY", .value = "");

@@ -189,7 +189,7 @@ EMBED_INLINE long long query_build_read(const ToolsBuildCtx *args)
     // what the compiler printed, with its blank lines at the end dropped
     if (mmgr_line_ok(output))
     {
-        output->at = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = output->out,
+        output->at = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = output->out,
                                 .at = output->at, .set = "\n\r");
     }
     (void)mmgr_line_finish(output);
@@ -200,7 +200,7 @@ EMBED_INLINE long long query_build_read(const ToolsBuildCtx *args)
 // `err_msg`. The call gives back the cell of `output`
 EMBED_INLINE void query_build_fail(const ToolsBuildCtx *args)
 {
-    cli_message_put(&(CliMessageCfg){.id = args->what,
+    command_line_message_put(&(MessageCfg){.id = args->what,
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"name"},
                                      .values = (const char *const[]){args->name},
@@ -223,7 +223,7 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
         (embed_word)args->count * (embed_word)sizeof(PlatformProgram), g_query_owner);
     if (running == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("tools-build.build-failed-no-memory"));
+        mmgr_line_put(args->err_msg, command_line_message("tools-build.build-failed-no-memory"));
         return 0;
     }
     int whole = 1;
@@ -233,7 +233,7 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
         if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &running[started],
                         .words = args->compiles[started].words, .folder = NULL, .output = QUERY_OUTPUT_PIPED))
         {
-            cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+            command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"words"},
                                              .values = (const char *const[]){args->compiles[started].words[0]},
@@ -250,8 +250,8 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
         if (whole && (code != 0LL))
         {
             const char *const slash = EMBED_CALL(
-                cli_text_byte.last, CliTextByteCfg, .text = args->compiles[at].source,
-                .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->compiles[at].source, .cap = CLI_POOL_BYTES}),
+                text_byte.last, TextByteCfg, .text = args->compiles[at].source,
+                .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->compiles[at].source, .cap = POOL_BYTES}),
                 .byte = '/');
             EMBED_CALL(query_build_fail, ToolsBuildCtx,
                        .name = (slash != NULL) ? (slash + 1) : args->compiles[at].source,
@@ -493,7 +493,7 @@ EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
         g_platform_guard->temporary_buf_alloc(compile_bytes + (link_words * sizeof(const char *)), g_query_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("tools-build.build-failed-no-memory"));
+        mmgr_line_put(args->err_msg, command_line_message("tools-build.build-failed-no-memory"));
         return 0;
     }
     QueryCompile *const compile_list = (QueryCompile *)(void *)cell;
@@ -567,7 +567,7 @@ EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
                            .folder = NULL, .output = QUERY_OUTPUT_PIPED);
     if (!built)
     {
-        cli_message_put(&(CliMessageCfg){.id = "tools-build.could-not-started",
+        command_line_message_put(&(MessageCfg){.id = "tools-build.could-not-started",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"link"},
                                          .values = (const char *const[]){link[0]},
@@ -598,7 +598,7 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     const QueryTool *const tool = EMBED_CALL(query_tools_internal.tool_by_name, QueryToolsCtx, .name = args->name);
     if (tool == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "tools-build.no-tool",
+        command_line_message_put(&(MessageCfg){.id = "tools-build.no-tool",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
@@ -716,7 +716,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     if ((mmgr_line_finish(&objects_line) == 0ULL) ||
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = objects))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tools-build.could-not-made",
+        command_line_message_put(&(MessageCfg){.id = "tools-build.could-not-made",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"objects"},
                                          .values = (const char *const[]){objects},
@@ -748,7 +748,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     if (!EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &g_query_objects,
                     .count = c + cxx + tools))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tools-build.objects-could-not-given",
+        command_line_message_put(&(MessageCfg){.id = "tools-build.objects-could-not-given",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
@@ -773,7 +773,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     if ((tool->device != NULL) && !EMBED_CALL(query_device_listed, ToolsBuildCtx, .root = root, .tool = tool))
     {
         query_device_released();
-        cli_message_put(&(CliMessageCfg){.id = "tools-build.objects-could-not-given",
+        command_line_message_put(&(MessageCfg){.id = "tools-build.objects-could-not-given",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
@@ -786,7 +786,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
         compile_bytes + ((c + cxx + tools + link_words + 4ULL) * sizeof(const char *)), g_query_owner);
     if (cell == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "tools-build.compiles-could-not-given",
+        command_line_message_put(&(MessageCfg){.id = "tools-build.compiles-could-not-given",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
@@ -870,7 +870,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
                            .folder = NULL, .output = QUERY_OUTPUT_PIPED);
     if (!built)
     {
-        cli_message_put(&(CliMessageCfg){.id = "tools-build.could-not-started",
+        command_line_message_put(&(MessageCfg){.id = "tools-build.could-not-started",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"link"},
                                          .values = (const char *const[]){link[0]},

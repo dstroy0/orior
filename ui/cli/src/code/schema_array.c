@@ -29,7 +29,7 @@ EMBED_INLINE void array_finding_append(const SchemaArrayCtx *args)
     unsigned long long from = args->from;
     const char *code = args->code;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    cli_message_put(&(CliMessageCfg){.id = args->message,
+    command_line_message_put(&(MessageCfg){.id = args->message,
                                      .out = &msg,
                                      .number_names = (const char *const[]){"count", "bound"},
                                      .numbers = (const unsigned long long[]){args->count, args->bound},
@@ -52,7 +52,7 @@ EMBED_INLINE void array_unique(const SchemaArrayCtx *args)
             {
                 VerbaLinea msg =
                     EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-                mmgr_line_put(&msg, cli_message("schema-array.item-array-above-where"));
+                mmgr_line_put(&msg, command_line_message("schema-array.item-array-above-where"));
                 (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                                  .message = &msg, .lines = args->check->lines, .from = read->node[item].from,
                                  .to = read->node[item].to, .severity = CLI_BUILD_WARNING, .code = "schema-unique");
@@ -70,43 +70,43 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
     unsigned int map = args->map;
     const char *base = args->base;
     unsigned int depth = args->depth;
-    const CliJson *const json = &check->store->json;
+    const Json *const json = &check->store->json;
     const CliSchemaRead *const read = check->read;
     const unsigned int prefix = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                            .json = json, .map = map, .name = "prefixItems");
     const unsigned int items = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                           .json = json, .map = map, .name = "items");
-    unsigned int tuple = CLI_JSON_NONE;
-    if ((prefix != CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+    unsigned int tuple = JSON_NONE;
+    if ((prefix != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                 .json_read = json, .node = prefix, .type = CFG_JSON_ARRAY))
     {
         tuple = prefix;
     }
-    else if ((prefix == CLI_JSON_NONE) && (items != CLI_JSON_NONE) &&
-             EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = items,
+    else if ((prefix == JSON_NONE) && (items != JSON_NONE) &&
+             EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = items,
                         .type = CFG_JSON_ARRAY))
     {
         tuple = items;
     }
     unsigned int rest = items;
-    if (prefix == CLI_JSON_NONE)
+    if (prefix == JSON_NONE)
     {
-        rest = (tuple != CLI_JSON_NONE) ? EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
+        rest = (tuple != JSON_NONE) ? EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                                      .json = json, .map = map, .name = "additionalItems")
                                         : items;
     }
-    unsigned int place = (tuple != CLI_JSON_NONE) ? json->node[tuple].first : CLI_JSON_NONE;
+    unsigned int place = (tuple != JSON_NONE) ? json->node[tuple].first : JSON_NONE;
     const CliSchemaKey none = {0, 0ULL, 0ULL};
     for (unsigned int item = read->node[node].first; item != CLI_SCHEMA_NONE; item = read->node[item].next)
     {
-        if (place != CLI_JSON_NONE)
+        if (place != JSON_NONE)
         {
             EMBED_CALL(cli_schema_base_internal.node, CliSchemaBaseCtx, .work = args->work, .check = check,
                        .node = item, .schema = place, .base = base, .key_schema_key = none, .depth = depth + 1u);
             place = json->node[place].next;
             continue;
         }
-        if (rest == CLI_JSON_NONE)
+        if (rest == JSON_NONE)
         {
             continue;
         }
@@ -114,12 +114,12 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
                        .json = json, .node = rest))
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            cli_message_put(
-                &(CliMessageCfg){.id = "schema-array.schema-allows-items-here",
+            command_line_message_put(
+                &(MessageCfg){.id = "schema-array.schema-allows-items-here",
                                  .out = &msg,
                                  .number_names = (const char *const[]){"u"},
                                  .numbers = (const unsigned long long[]){(
-                                     unsigned long long)((tuple != CLI_JSON_NONE) ? json->node[tuple].count : 0u)},
+                                     unsigned long long)((tuple != JSON_NONE) ? json->node[tuple].count : 0u)},
                                  .number_count = 1u});
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                              .lines = check->lines, .from = read->node[item].from, .to = read->node[item].to,
@@ -133,7 +133,7 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
 
 void cli_schema_array_check(const CliSchemaBaseMapCtx *args)
 {
-    const CliJson *const json = &args->check->store->json;
+    const Json *const json = &args->check->store->json;
     const CliSchemaRead *const read = args->check->read;
     const unsigned long long from = read->node[args->node].from;
     const unsigned long long count = read->node[args->node].count;
@@ -166,7 +166,7 @@ void cli_schema_array_check(const CliSchemaBaseMapCtx *args)
                .map = args->map, .base = args->base, .depth = args->depth);
     const unsigned int contains = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                              .json = json, .map = args->map, .name = "contains");
-    if (contains == CLI_JSON_NONE)
+    if (contains == JSON_NONE)
     {
         return;
     }

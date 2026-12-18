@@ -69,7 +69,7 @@ unsigned long long cli_archive_grow(const CliArchiveBytesSizeAtCtx *args);
 int cli_members_get(const CliArchiveBytesSizeErrMsgCtx *args);
 // a member's bytes, by the archive's type, into `out`, with the capacity that the member takes. 1, or 0 with why given
 int cli_data_get(const CliArchiveBytesCtx *args);
-// the name a gzipped file's one member goes by, the file's own less its .gz, into `out`, sized for CLI_NAME_MAX_LEN
+// the name a gzipped file's one member goes by, the file's own less its .gz, into `out`, sized for NAME_MAX_LEN
 void cli_gz_inner(const CliArchiveNameOutCtx *args);
 
 // the max archives deep that the code saves a file within
@@ -80,7 +80,7 @@ void cli_gz_inner(const CliArchiveNameOutCtx *args);
 // A path's parts within an archive
 typedef struct
 {
-    char part[CLI_ARCHIVE_PARTS][CLI_NAME_MAX_LEN];
+    char part[CLI_ARCHIVE_PARTS][NAME_MAX_LEN];
     unsigned int count;
 } CliParts;
 
@@ -113,14 +113,14 @@ typedef struct
     const unsigned char *bytes;
     unsigned long long size;
     unsigned int type;
-    char name[CLI_PATH_MAX_LEN];
+    char name[PATH_MAX_LEN];
     unsigned int left;
     unsigned int page;
 } CliDescent;
 
 // a path's parts, with its slashes between them and its empty ones left out, put into `parts` (archive_path.c)
 void cli_archive_parts_get(const CliArchiveErrMsgCtx *args);
-// parts `from` to `to` joined by `/` into `out`, sized for CLI_PATH_MAX_LEN
+// parts `from` to `to` joined by `/` into `out`, sized for PATH_MAX_LEN
 void cli_archive_join(const CliArchiveOutCtx *args);
 // the file member named `name` of the members, or NULL where none is
 const CliMember *cli_archive_file_by_name(const CliArchiveCtx *args);

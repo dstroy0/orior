@@ -12,29 +12,29 @@
 #include "includes/machine/settings.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
-static CliChain s_chain;
+static MachineChain s_chain;
 
 // the tree's chain read into s_chain, the one before given back
 static void chain_read(void)
 {
-    EMBED_CALL(cli_settings_path_table.tree, CliSettingsPathCfg, .root = s_root, .chain = &s_chain);
+    EMBED_CALL(settings_path_table.tree, SettingsPathCfg, .root = s_root, .chain = &s_chain);
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    char settings[CLI_PATH_MAX_LEN];
+    char settings[PATH_MAX_LEN];
     cli_unity_folder("settings_chain", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = ".orior", .joined = settings);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = ".orior", .joined = settings);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = settings));
 }
 
 void tearDown(void)
 {
     g_platform_guard->buf_release(s_chain.json.node, mmgr_owner_of_buf(platform_pool_series(), s_chain.json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_chain.json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_chain.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     s_chain.files = 0u;
     s_chain.problems = 0u;
@@ -81,7 +81,7 @@ void test_a_file_that_is_no_object_and_a_takes_that_is_no_path_are_problems(void
     TEST_ASSERT_EQUAL_UINT(1u, s_chain.problems);
     CLI_TEST_ASSERT_CONTAINS("is not an object of settings", s_chain.problem[0]);
     g_platform_guard->buf_release(s_chain.json.node, mmgr_owner_of_buf(platform_pool_series(), s_chain.json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_chain.json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_chain.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     s_chain.files = 0u;
     s_chain.problems = 0u;
@@ -101,9 +101,9 @@ void test_a_tree_with_no_settings_has_an_empty_chain_and_no_problem(void)
 
 void test_a_settings_files_own_keys_are_no_settings(void)
 {
-    TEST_ASSERT_NOT_NULL(cli_settings_system());
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_key.is_file_key, CliSettingsKeyCfg, .key = "takes"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_key.is_file_key, CliSettingsKeyCfg, .key = "machine"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_key.is_file_key, CliSettingsKeyCfg, .key = cli_settings_system()));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_settings_key.is_file_key, CliSettingsKeyCfg, .key = "editor.fontSize"));
+    TEST_ASSERT_NOT_NULL(settings_system());
+    TEST_ASSERT_TRUE(EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = "takes"));
+    TEST_ASSERT_TRUE(EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = "machine"));
+    TEST_ASSERT_TRUE(EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = settings_system()));
+    TEST_ASSERT_FALSE(EMBED_CALL(settings_key.is_file_key, SettingsKeyCfg, .key = "editor.fontSize"));
 }

@@ -10,12 +10,12 @@
 struct ViewPairRead
 {
     unsigned int asked;
-    char key[CLI_NAME_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long serial;
     unsigned int states;
-    CliPosition cursor;
-    CliPosition pair[2];
+    Position cursor;
+    Position pair[2];
     int found;
 };
 
@@ -31,7 +31,7 @@ static embed_atomic_u32 s_pair_ticket;
 // waits on
 static embed_u32 s_pair_taken;
 // the wake a worker sleeps on while every entry of the ring is in flight, raised as the view thread releases one
-static CliWake s_pair_room = CLI_WAKE_INIT;
+static Wake s_pair_room = WAKE_INIT;
 static int s_pair_ring_positioned;
 static ViewPairRead s_pair_answer;
 static ViewPairRead s_pair_request;
@@ -44,19 +44,19 @@ typedef struct
     const char *state;
     unsigned long long first;
     unsigned long long line;
-    CliSymbolPosition found[2];
+    SymbolPosition found[2];
     int bracket;
 } ViewPairLines;
 
 // the bracket pair at the cursor read off the lines the document gives
-static void view_pair_lines(const CliEachTextLengthCfg *args)
+static void view_pair_lines(const EachTextLengthCfg *args)
 {
     ViewPairLines *const lines = (ViewPairLines *)args->context;
     // a place in a text a view shows is below 2^32 lines and columns
     lines->read->found =
-        EMBED_CALL(cli_symbols_path_text_size_state.pair, CliSymbolsPathTextSizeStateCfg, .path = lines->read->path,
+        EMBED_CALL(symbols_path_text_size_state.pair, SymbolsPathTextSizeStateCfg, .path = lines->read->path,
                    .state = (lines->state[0] != '\0') ? lines->state : "root", .text = args->text, .size = args->length,
-                   .at_symbol_position = (CliSymbolPosition){(unsigned int)(lines->line - lines->first),
+                   .at_symbol_position = (SymbolPosition){(unsigned int)(lines->line - lines->first),
                                                              (unsigned int)lines->read->cursor.col},
                    .pair = lines->found, .bracket_pointer = &lines->bracket);
 }
@@ -70,7 +70,7 @@ static int view_pair_within(const ViewCtx *args)
     args->read->found = 0;
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
-    (void)EMBED_CALL(cli_document_key_low.bounds, CliDocumentKeyLowCfg, .key = args->read->key, .low = &low,
+    (void)EMBED_CALL(document_key_low.bounds, DocumentKeyLowCfg, .key = args->read->key, .low = &low,
                      .high = &high);
     const unsigned long long line = args->read->cursor.line;
     const unsigned long long reach = (line > args->reach) ? (line - args->reach) : 0ULL;
@@ -82,7 +82,7 @@ static int view_pair_within(const ViewCtx *args)
     char state[CLI_VIEW_STATE];
     state[0] = '\0';
     ViewPairLines lines = {args->read, state, first, line, {{0u, 0u}, {0u, 0u}}, 0};
-    if (!EMBED_CALL(cli_document_key.lines_each, CliDocumentKeyCfg, .key = args->read->key, .first = first,
+    if (!EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->read->key, .first = first,
                     .last = last, .state = state, .capacity = sizeof(state), .each = view_pair_lines,
                     .context = &lines))
     {
@@ -130,7 +130,7 @@ static int view_pair_same(const ViewCtx *args)
            (args->pair_one->cursor.line == args->pair_other->cursor.line) &&
            (args->pair_one->cursor.col == args->pair_other->cursor.col) &&
            cellul.eq(
-               &(CatenaFinitaCfg){.src = args->pair_one->key, .other = args->pair_other->key, .cap = CLI_NAME_MAX_LEN});
+               &(CatenaFinitaCfg){.src = args->pair_one->key, .other = args->pair_other->key, .cap = NAME_MAX_LEN});
 }
 
 // the bracket pair at the cursor, into `pair`, as view_pair_read reads it on the caller's thread: 1, or 0 where none
@@ -147,13 +147,13 @@ int view_pair(const ViewCtx *args)
 // A worker reads the pair a request asks for. It skips a request that a later one replaces. The answer goes into a
 // movable cell of its own. The worker pushes the cell's entry on the answers' ring under a ticket of its own. A cell
 // the ring has no entry for goes back. The view thread wakes as when the walk colors lines
-static void view_pair_job(const CliServersJobCfg *args)
+static void view_pair_job(const ServersJobCfg *args)
 {
     if (args->size < sizeof(ViewPairRead))
     {
         return;
     }
-    ViewPairRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(ViewPairRead), g_cli_views_owner);
+    ViewPairRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(ViewPairRead), g_views_owner);
     if (read == NULL)
     {
         return;
@@ -161,18 +161,18 @@ static void view_pair_job(const CliServersJobCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = read, .src = args->job, .bytes = sizeof(*read)});
     if (read->asked != EMBED_ATOMIC_LOAD(&s_pair_asked))
     {
-        g_platform_guard->buf_release(read, g_cli_views_owner);
+        g_platform_guard->buf_release(read, g_views_owner);
         return;
     }
     EMBED_CALL(view_pair_read, ViewCtx, .read = read);
     // the answer written to a movable cell of its own, whose entry the view thread takes
-    const CarcerMovableEntry *const landed = g_platform_guard->movable_buf_alloc(sizeof(*read), g_cli_views_owner);
+    const CarcerMovableEntry *const landed = g_platform_guard->movable_buf_alloc(sizeof(*read), g_views_owner);
     if (landed != NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = landed, .src = read, .bytes = sizeof(*read)});
     }
-    g_platform_guard->buf_release(read, g_cli_views_owner);
+    g_platform_guard->buf_release(read, g_views_owner);
     if (landed == NULL)
     {
         return;
@@ -186,14 +186,14 @@ static void view_pair_job(const CliServersJobCfg *args)
     // the room's wake until then, and the view thread's pops stay in the order of the tickets
     for (;;)
     {
-        const unsigned int room = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_pair_room);
+        const unsigned int room = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_pair_room);
         if (ticket_order_room(&s_pair_ring, ticket) &&
             EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_pair_turnstiles, address,
                        &s_pair_ring, stamp, &seen))
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_pair_room, .seen = room);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_pair_room, .seen = room);
     }
     // Explicit cast carries the entry, read only, as the ring's job
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_pair_turnstiles, address, &s_pair_ring,
@@ -209,8 +209,8 @@ void view_pair_answers_taken(void)
     {
         EMBED_CALL(
             embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &s_pair_ring,
-            (EmbedTicketRingSlot *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_VIEW_PAIRS),
-            CLI_VIEW_PAIR_SHIFT);
+            (EmbedTicketRingSlot *)(void *)EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_VIEW_PAIRS),
+            VIEW_PAIR_SHIFT);
         s_pair_ring_positioned = 1;
     }
     // Explicit cast carries the ring's address as the pass's entry
@@ -229,7 +229,7 @@ void view_pair_answers_taken(void)
         ViewPairRead answer;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = landed, .dst = &answer, .bytes = sizeof(answer)});
-        (void)g_platform_guard->movable_buf_release(landed, g_cli_views_owner);
+        (void)g_platform_guard->movable_buf_release(landed, g_views_owner);
         if (answer.asked >= s_pair_answer.asked)
         {
             s_pair_answer = answer;
@@ -238,7 +238,7 @@ void view_pair_answers_taken(void)
                          &s_pair_ring, stamp, &seen);
         s_pair_taken += 1u;
         // a worker asleep for the entry's room wakes to it
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_pair_room);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_pair_room);
     }
 }
 
@@ -248,8 +248,8 @@ void view_pair_answers_taken(void)
 EMBED_INLINE int view_pair_retained(const ViewCtx *args)
 {
     CliView *const view = args->view;
-    CliDocumentMarks marks;
-    (void)cli_document_marks(view->key, &marks);
+    DocumentMarks marks;
+    (void)document_marks(view->key, &marks);
     const unsigned long long serial = marks.serial;
     const unsigned int states = marks.states;
     const int same = view->pair_known && (view->pair_serial == serial) && (view->pair_states == states) &&
@@ -274,7 +274,7 @@ EMBED_INLINE int view_pair_retained(const ViewCtx *args)
         {
             // the add returns the count before it, and this request takes the count after it
             wanted.asked = (unsigned int)EMBED_ATOMIC_ADD_32(&s_pair_asked, 1u) + 1u;
-            if (EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = view_pair_job, .job = &wanted,
+            if (EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = view_pair_job, .job = &wanted,
                            .size = sizeof(wanted)))
             {
                 s_pair_request = wanted;
@@ -308,7 +308,7 @@ EMBED_INLINE unsigned long long view_rows_find(const ViewCtx *args)
 
 // A fold of the text kept among those seen where it opens on one of the frame's rows. The call comes here in a job of
 // the documents, and reads no line there
-static void view_fold_visit(const CliFoldEachCfg *args)
+static void view_fold_visit(const FoldEachCfg *args)
 {
     CliViewFoldsSeen *const folds = args->context;
     const unsigned long long low =
@@ -359,7 +359,7 @@ EMBED_INLINE void view_rows_fill(const ViewCtx *args)
 EMBED_INLINE void view_frame_paged(const ViewCtx *args)
 {
     const CliViewRows *const displayed = args->displayed;
-    CliViewFrame *const frame = args->frame;
+    ViewFrame *const frame = args->frame;
     VerbaLinea *const bytes = args->out;
     for (unsigned long long at = 0ULL; at < displayed->count;)
     {
@@ -371,19 +371,19 @@ EMBED_INLINE void view_frame_paged(const ViewCtx *args)
         unsigned long long count = 0ULL;
         char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = args->key,
                                       .from = displayed->number[at], .to = displayed->number[end] + 1ULL,
-                                      .line = displayed->text + at, .count = &count, .owner = g_cli_views_owner);
+                                      .line = displayed->text + at, .count = &count, .owner = g_views_owner);
         for (unsigned long long each = at; each <= end; each += 1ULL)
         {
             const char *const row_text = ((cell != NULL) && ((each - at) < count)) ? displayed->text[each] : "";
-            const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = row_text, .cap = CLI_POOL_BYTES});
+            const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = row_text, .cap = POOL_BYTES});
             // the columns a view shows are below 2^32
-            const unsigned long long cut = EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = row_text,
+            const unsigned long long cut = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = row_text,
                                                       .size = whole, .col = (unsigned int)args->width);
-            frame->row[each] = (CliViewFrameRow){displayed->number[each], bytes->at, cut};
+            frame->row[each] = (ViewFrameRow){displayed->number[each], bytes->at, cut};
             memor.cpy(&(MemoriaCfg){.dst = frame->bytes + bytes->at, .src = row_text, .bytes = cut});
             bytes->at += cut;
         }
-        g_platform_guard->buf_release(cell, g_cli_views_owner);
+        g_platform_guard->buf_release(cell, g_views_owner);
         at = end + 1ULL;
     }
 }
@@ -393,7 +393,7 @@ EMBED_INLINE void view_frame_paged(const ViewCtx *args)
 EMBED_INLINE void view_frame_stored_read(const ViewCtx *args)
 {
     const CliViewRows *const displayed = args->displayed;
-    CliViewFrame *const frame = args->frame;
+    ViewFrame *const frame = args->frame;
     VerbaLinea *const bytes = args->out;
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     for (unsigned long long at = 0ULL; at < displayed->count; at += 1ULL)
@@ -409,12 +409,12 @@ EMBED_INLINE void view_frame_stored_read(const ViewCtx *args)
         const unsigned long long reach = (displayed->to != NULL) ? displayed->to[at] : args->width;
         const unsigned long long units = (whole < reach) ? whole : reach;
         // the rows go in from the frame's row `at`, the rows displayed or the sticky rows after them
-        CliViewFrameRow *const row = &frame->row[args->at + at];
-        *row = (CliViewFrameRow){line, bytes->at, 0ULL, (displayed->from != NULL) ? displayed->from[at] : 0ULL,
+        ViewFrameRow *const row = &frame->row[args->at + at];
+        *row = (ViewFrameRow){line, bytes->at, 0ULL, (displayed->from != NULL) ? displayed->from[at] : 0ULL,
                                  (displayed->skip != NULL) ? displayed->skip[at] : 0ULL};
         // the row's units copied out into a cell of the temporary tier and written as UTF-8
         unsigned short *const copied =
-            (units != 0ULL) ? g_platform_guard->temporary_buf_alloc(units * sizeof(*copied), g_cli_views_owner) : NULL;
+            (units != 0ULL) ? g_platform_guard->temporary_buf_alloc(units * sizeof(*copied), g_views_owner) : NULL;
         if (copied != NULL)
         {
             const unsigned long long began = bytes->at;
@@ -430,10 +430,10 @@ EMBED_INLINE void view_frame_stored_read(const ViewCtx *args)
                                         .dst = copied,
                                         .bytes = units * sizeof(unsigned short)});
             }
-            EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = bytes, .units = copied,
+            EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = bytes, .units = copied,
                        .count = units);
             row->length = bytes->at - began;
-            g_platform_guard->buf_release(copied, g_cli_views_owner);
+            g_platform_guard->buf_release(copied, g_views_owner);
         }
     }
 }
@@ -458,7 +458,7 @@ EMBED_INLINE void view_frame_stored(const ViewCtx *args)
 EMBED_INLINE void view_frame_folds(const ViewCtx *args)
 {
     CliView *const view = args->view;
-    CliViewFrame *const frame = args->frame;
+    ViewFrame *const frame = args->frame;
     VerbaLinea *const bytes = args->out;
     for (unsigned long long at = 0ULL; at < args->folds->count; at += 1ULL)
     {
@@ -474,7 +474,7 @@ EMBED_INLINE void view_frame_folds(const ViewCtx *args)
                                     .bytes = sizeof(each_fold)});
             closed = closed || (each_fold.first == one_fold->first);
         }
-        frame->fold[at] = (CliViewFrameFold){
+        frame->fold[at] = (ViewFrameFold){
             one_fold->first, one_fold->last, one_fold->displayed, closed, bytes->at - frame->closers, 0ULL};
         if (!one_fold->displayed)
         {
@@ -498,9 +498,9 @@ EMBED_INLINE void view_frame_folds(const ViewCtx *args)
         }
         const unsigned long long displayed = ((end - start) < args->width) ? (end - start) : args->width;
         const unsigned long long began = bytes->at;
-        EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = bytes, .units = units + start,
+        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = bytes, .units = units + start,
                    .count = displayed);
-        g_platform_guard->buf_release(units, g_cli_views_owner);
+        g_platform_guard->buf_release(units, g_views_owner);
         frame->fold[at].closer_length = bytes->at - began;
     }
 }
@@ -510,14 +510,14 @@ EMBED_INLINE void view_frame_folds(const ViewCtx *args)
 EMBED_INLINE void view_frame_find(const ViewCtx *args)
 {
     const CliView *const view = args->view_read;
-    CliViewFrame *const frame = args->frame;
+    ViewFrame *const frame = args->frame;
     VerbaLinea query_line = {frame->find.query, args->count, 0ULL};
     unsigned short *const units = EMBED_CALL(view_query_copy, ViewCtx, .view_read = view);
     if (units != NULL)
     {
-        EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &query_line, .units = units,
+        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &query_line, .units = units,
                    .count = view->find_length);
-        g_platform_guard->buf_release(units, g_cli_views_owner);
+        g_platform_guard->buf_release(units, g_views_owner);
     }
     frame->find.query_length = query_line.at;
     // the replace text as UTF-8, `replace_bytes` bytes at max, where its field shows
@@ -526,9 +526,9 @@ EMBED_INLINE void view_frame_find(const ViewCtx *args)
         view->replace_open ? EMBED_CALL(view_query_copy, ViewCtx, .view_read = view, .replace = 1) : NULL;
     if (replace_units != NULL)
     {
-        EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &replace_line,
+        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &replace_line,
                    .units = replace_units, .count = view->replace_length);
-        g_platform_guard->buf_release(replace_units, g_cli_views_owner);
+        g_platform_guard->buf_release(replace_units, g_views_owner);
     }
     frame->find.replace_open = view->replace_open;
     frame->find.replace_length = replace_line.at;
@@ -553,7 +553,7 @@ EMBED_INLINE void view_frame_find(const ViewCtx *args)
             frame->matches += 1ULL;
         }
     }
-    g_platform_guard->buf_release(match, g_cli_views_owner);
+    g_platform_guard->buf_release(match, g_views_owner);
 }
 
 // whether the line's text is its brace alone, blanks either side left off
@@ -581,7 +581,7 @@ EMBED_INLINE int view_brace_line(const ViewCtx *args)
     return braces == 1u;
 }
 
-// The sticky rows' lines into `sticky`, CLI_VIEW_STICKY_MAX at max. They are the head lines of the regions the first
+// The sticky rows' lines into `sticky`, VIEW_STICKY_MAX at max. They are the head lines of the regions the first
 // row under the sticky rows is inside, outermost first. A region that opens on a line of its brace alone takes the line
 // before it as its head. The rows pinned hide as many rows, and the first row under them moves down as the search
 // finds them, until the count rests. A paged text carries none. Returns how many
@@ -593,18 +593,18 @@ EMBED_INLINE unsigned int view_stickies(const ViewCtx *args)
     {
         return 0u;
     }
-    for (unsigned int pass = 0u; pass < CLI_VIEW_STICKY_MAX; pass += 1u)
+    for (unsigned int pass = 0u; pass < VIEW_STICKY_MAX; pass += 1u)
     {
         if (count >= displayed->count)
         {
             break;
         }
         const unsigned long long under = displayed->number[count];
-        unsigned int opener[CLI_VIEW_STICKY_MAX];
+        unsigned int opener[VIEW_STICKY_MAX];
         // a line number the window shows is far inside what an unsigned int holds
         const unsigned int opened =
-            EMBED_CALL(cli_document_key_line.openers, CliDocumentKeyLineCfg, .key = args->view->key,
-                       .line = (unsigned int)under, .opener = opener, .max_u32 = CLI_VIEW_STICKY_MAX);
+            EMBED_CALL(document_key_line.openers, DocumentKeyLineCfg, .key = args->view->key,
+                       .line = (unsigned int)under, .opener = opener, .max_u32 = VIEW_STICKY_MAX);
         unsigned int found = 0u;
         for (unsigned int at = 0u; at < opened; at += 1u)
         {
@@ -630,13 +630,13 @@ EMBED_INLINE unsigned int view_stickies(const ViewCtx *args)
     return count;
 }
 
-static int cli_view_input_run(const CliViewInputCfg *args)
+static int cli_view_input_run(const ViewInputCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     if (view == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("view-frame.no-view-open-under"));
+        mmgr_line_put(args->err_msg, command_line_message("view-frame.no-view-open-under"));
         return 0;
     }
     const int reserved = EMBED_CALL(view_input_taken, ViewCtx, .view = view, .key = args->key, .input = args->input,
@@ -647,21 +647,21 @@ static int cli_view_input_run(const CliViewInputCfg *args)
                             .src = view,
                             .bytes = sizeof(CliView)});
     // In the remote mode the far imp applies the same input to its own view of the file
-    if (cli_command_line_remote())
+    if (command_line_remote())
     {
         cli_remote_view_input(args->key, args->input);
     }
     return reserved;
 }
 
-// One call of cli_view_input as a job of the views: its arguments, and its result as the job ends
+// One call of editor_view_input as a job of the views: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliViewInputCfg *args;
+    const ViewInputCfg *args;
     int result;
 } CliViewsJobViewInput;
 
-// the job of cli_view_input, run by the thread that holds the claim of the views
+// the job of editor_view_input, run by the thread that holds the claim of the views
 static void cli_view_input_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -669,7 +669,7 @@ static void cli_view_input_job(void *context)
     call->result = cli_view_input_run(call->args);
 }
 
-int cli_view_input(const CliViewInputCfg *args)
+int editor_view_input(const ViewInputCfg *args)
 {
     CliViewsJobViewInput call = {args, 0};
     cli_view_run(cli_view_input_job, &call);
@@ -682,11 +682,11 @@ int cli_view_input(const CliViewInputCfg *args)
 EMBED_INLINE int view_frame_cell_written(const ViewCtx *args)
 {
     CliView *const view = args->view;
-    const CliViewFrame *const frame = args->frame_read;
+    const ViewFrame *const frame = args->frame_read;
     if ((view->frame == NULL) || (view->frame_capacity < args->bytes))
     {
-        (void)g_platform_guard->movable_buf_release(view->frame, g_cli_views_owner);
-        view->frame = g_platform_guard->movable_buf_alloc(args->bytes, g_cli_views_owner);
+        (void)g_platform_guard->movable_buf_release(view->frame, g_views_owner);
+        view->frame = g_platform_guard->movable_buf_alloc(args->bytes, g_views_owner);
         view->frame_capacity = (view->frame != NULL) ? args->bytes : 0ULL;
     }
     view->frame_bytes = (view->frame != NULL) ? args->bytes : 0ULL;
@@ -722,7 +722,7 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
         EMBED_CALL(view_displayed_up, ViewCtx, .view_read = view, .line = (view->top < lines) ? view->top : last_line);
     const unsigned long long from = view->top;
     // the rows the view shows whole, and the rows a scroll part of a line down shows past them
-    const unsigned long long rows = ((view->rows != 0u) ? view->rows : 1u) + CLI_VIEW_ROWS_PAST;
+    const unsigned long long rows = ((view->rows != 0u) ? view->rows : 1u) + VIEW_ROWS_PAST;
     if (view->find_open)
     {
         EMBED_CALL(view_search, ViewCtx, .view = view);
@@ -731,12 +731,12 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     // frame takes its layout. They lie in a cell of the temporary tier, given back before the frame goes out. There
     // are the rows, and the sticky rows after them.
     // Where the view wraps its lines, each row's start, the cells before it and its end come after those
-    const unsigned long long capacity = rows + CLI_VIEW_STICKY_MAX;
+    const unsigned long long capacity = rows + VIEW_STICKY_MAX;
     const int wrapping = EMBED_CALL(view_wrapping, ViewCtx, .view_read = view);
     const unsigned long long wrap_bytes = wrapping ? capacity * 3ULL * sizeof(unsigned long long) : 0ULL;
     unsigned long long *const number = g_platform_guard->temporary_buf_alloc(
         (capacity * (sizeof(unsigned long long) + sizeof(const char *) + sizeof(CliViewFoldSeen))) + wrap_bytes,
-        g_cli_views_owner);
+        g_views_owner);
     if (number == NULL)
     {
         return 0ULL;
@@ -753,16 +753,16 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     EMBED_CALL(view_rows_fill, ViewCtx, .view = view, .view_read = view, .rows_out = &displayed, .line = from,
                .count = rows, .max = lines);
     const unsigned long long to = (displayed.count != 0ULL) ? displayed.number[displayed.count - 1ULL] + 1ULL : from;
-    unsigned long long sticky[CLI_VIEW_STICKY_MAX];
+    unsigned long long sticky[VIEW_STICKY_MAX];
     const unsigned int stickies =
         EMBED_CALL(view_stickies, ViewCtx, .view = view, .displayed = &displayed, .sticky = sticky);
     // the text's colors serial, read before the rows' runs are, as the pair reads the text's serial
-    CliDocumentMarks marks;
-    (void)cli_document_marks(view->key, &marks);
+    DocumentMarks marks;
+    (void)document_marks(view->key, &marks);
     const unsigned int colors_serial = marks.colors;
     // the folds that open on the rows
     CliViewFoldsSeen folds = {&displayed, seen, 0ULL};
-    (void)EMBED_CALL(cli_document_context.folds_each, CliDocumentContextCfg, .key = view->key,
+    (void)EMBED_CALL(document_context.folds_each, DocumentContextCfg, .key = view->key,
                      .each_fold_each = view_fold_visit, .context = &folds);
     // The frame in one cell: the rows, the folds, the matches among the rows, find's query, and the rows' text and the
     // closers. A row holds its line from its start to the view's last column: the first column and the view's columns
@@ -795,22 +795,22 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     // The view builds the frame in a cell of this call, and then keeps it in its movable cell. It reuses that cell
     // where the frame fits, and takes a larger one where it does not
     const unsigned long long frame_bytes =
-        sizeof(CliViewFrame) + ((displayed.count + stickies) * sizeof(CliViewFrameRow)) +
-        (folds.count * sizeof(CliViewFrameFold)) + (matches_max * 3ULL * sizeof(unsigned long long)) +
-        (column_count * sizeof(unsigned long long)) + (others * sizeof(CliViewFrameCursor)) + query_bytes +
+        sizeof(ViewFrame) + ((displayed.count + stickies) * sizeof(ViewFrameRow)) +
+        (folds.count * sizeof(ViewFrameFold)) + (matches_max * 3ULL * sizeof(unsigned long long)) +
+        (column_count * sizeof(unsigned long long)) + (others * sizeof(ViewFrameCursor)) + query_bytes +
         replace_bytes + text_bytes;
-    CliViewFrame *const frame = g_platform_guard->temporary_buf_alloc(frame_bytes, g_cli_views_owner);
+    ViewFrame *const frame = g_platform_guard->temporary_buf_alloc(frame_bytes, g_views_owner);
     if (frame == NULL)
     {
-        g_platform_guard->buf_release(number, g_cli_views_owner);
+        g_platform_guard->buf_release(number, g_views_owner);
         return 0ULL;
     }
     memor.set(&(MemoriaCfg){.dst = frame, .val = 0, .bytes = sizeof(*frame)});
-    frame->row = (CliViewFrameRow *)(void *)(frame + 1);
-    frame->fold = (CliViewFrameFold *)(void *)(frame->row + displayed.count + stickies);
+    frame->row = (ViewFrameRow *)(void *)(frame + 1);
+    frame->fold = (ViewFrameFold *)(void *)(frame->row + displayed.count + stickies);
     frame->match = (unsigned long long (*)[3])(void *)(frame->fold + folds.count);
     frame->column_offset = (unsigned long long *)(void *)(frame->match + matches_max);
-    frame->other = (CliViewFrameCursor *)(void *)(frame->column_offset + column_count);
+    frame->other = (ViewFrameCursor *)(void *)(frame->column_offset + column_count);
     frame->others =
         EMBED_CALL(view_cursors_frame, ViewCtx, .view_read = view, .first = from, .last = to, .frame = frame);
     frame->find.query = (char *)(void *)(frame->other + others);
@@ -897,37 +897,37 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     // rows at a time
     if (view->paged)
     {
-        (void)EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = view->key, .from = from, .to = to);
+        (void)EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = view->key, .from = from, .to = to);
     }
     else
     {
-        (void)EMBED_CALL(cli_document_key_from.cache, CliDocumentKeyFromCfg, .key = view->key, .from = from, .to = to);
+        (void)EMBED_CALL(document_key_from.cache, DocumentKeyFromCfg, .key = view->key, .from = from, .to = to);
     }
     // the rows' lines walked where they save no runs yet; the window reads each row's runs from the document by its
     // line
-    const int walked = EMBED_CALL(cli_document_runs.runs_walk, CliDocumentRunsCfg, .key = view->key,
+    const int walked = EMBED_CALL(document_runs.runs_walk, DocumentRunsCfg, .key = view->key,
                                   .number = displayed.number, .count = displayed.count, .mirrored = 1);
-    g_platform_guard->buf_release(number, g_cli_views_owner);
+    g_platform_guard->buf_release(number, g_views_owner);
     memor.cpy(
         &(MemoriaCfg){.dst = frame->key,
                       .src = view->key,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = view->key, .cap = CLI_NAME_MAX_LEN - 1u}) + 1u});
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = view->key, .cap = NAME_MAX_LEN - 1u}) + 1u});
     const int retained =
         walked && EMBED_CALL(view_frame_cell_written, ViewCtx, .view = view, .frame_read = frame, .bytes = frame_bytes);
-    g_platform_guard->buf_release(frame, g_cli_views_owner);
+    g_platform_guard->buf_release(frame, g_views_owner);
     if (!retained)
     {
         return 0ULL;
     }
     if ((g_view_watcher != NULL) && (g_view_watcher->drawn != NULL))
     {
-        const CliViewDrawn drawn = {view->key, view->cursor, view->top, lines, view->rows};
+        const ViewDrawn drawn = {view->key, view->cursor, view->top, lines, view->rows};
         g_view_watcher->drawn(&drawn);
     }
     return frame_bytes;
 }
 
-static unsigned long long cli_view_frame_build_run(const CliViewAtCfg *args)
+static unsigned long long cli_view_frame_build_run(const ViewAtCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -944,14 +944,14 @@ static unsigned long long cli_view_frame_build_run(const CliViewAtCfg *args)
     return bytes;
 }
 
-// One call of cli_view_frame_build as a job of the views: its arguments, and its result as the job ends
+// One call of view_frame_build as a job of the views: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliViewAtCfg *args;
+    const ViewAtCfg *args;
     unsigned long long result;
 } CliViewsJobViewFrameBuild;
 
-// the job of cli_view_frame_build, run by the thread that holds the claim of the views
+// the job of view_frame_build, run by the thread that holds the claim of the views
 static void cli_view_frame_build_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -959,28 +959,28 @@ static void cli_view_frame_build_job(void *context)
     call->result = cli_view_frame_build_run(call->args);
 }
 
-unsigned long long cli_view_frame_build(const CliViewAtCfg *args)
+unsigned long long view_frame_build(const ViewAtCfg *args)
 {
     CliViewsJobViewFrameBuild call = {args, 0};
     cli_view_run(cli_view_frame_build_job, &call);
     return call.result;
 }
 
-static unsigned long long cli_view_frame_bytes_run(const CliViewAtCfg *args)
+static unsigned long long cli_view_frame_bytes_run(const ViewAtCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     return ((view != NULL) && (view->frame != NULL)) ? view->frame_bytes : 0ULL;
 }
 
-// One call of cli_view_frame_bytes as a job of the views: its arguments, and its result as the job ends
+// One call of view_frame_bytes as a job of the views: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliViewAtCfg *args;
+    const ViewAtCfg *args;
     unsigned long long result;
 } CliViewsJobViewFrameBytes;
 
-// the job of cli_view_frame_bytes, run by the thread that holds the claim of the views
+// the job of view_frame_bytes, run by the thread that holds the claim of the views
 static void cli_view_frame_bytes_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -988,14 +988,14 @@ static void cli_view_frame_bytes_job(void *context)
     call->result = cli_view_frame_bytes_run(call->args);
 }
 
-unsigned long long cli_view_frame_bytes(const CliViewAtCfg *args)
+unsigned long long view_frame_bytes(const ViewAtCfg *args)
 {
     CliViewsJobViewFrameBytes call = {args, 0};
     cli_view_run(cli_view_frame_bytes_job, &call);
     return call.result;
 }
 
-static const CliViewFrame *cli_view_frame_read_run(const CliViewAtCfg *args)
+static const ViewFrame *cli_view_frame_read_run(const ViewAtCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
@@ -1007,27 +1007,27 @@ static const CliViewFrame *cli_view_frame_read_run(const CliViewAtCfg *args)
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = view->frame, .offset = 0ULL, .dst = base, .bytes = view->frame_bytes});
     // the frame's lists point into the caller's buffer at the places the view kept
-    CliViewFrame *const frame = (CliViewFrame *)(void *)base;
+    ViewFrame *const frame = (ViewFrame *)(void *)base;
     const ViewFrameLayout *const layout = &view->frame_layout;
-    frame->row = (CliViewFrameRow *)(void *)(base + layout->row);
-    frame->fold = (CliViewFrameFold *)(void *)(base + layout->fold);
+    frame->row = (ViewFrameRow *)(void *)(base + layout->row);
+    frame->fold = (ViewFrameFold *)(void *)(base + layout->fold);
     frame->match = (unsigned long long (*)[3])(void *)(base + layout->match);
     frame->column_offset = (unsigned long long *)(void *)(base + layout->column_offset);
     frame->find.query = (char *)(base + layout->query);
     frame->find.replace = (char *)(base + layout->replace);
     frame->bytes = (char *)(base + layout->bytes);
-    frame->other = (CliViewFrameCursor *)(void *)(base + layout->other);
+    frame->other = (ViewFrameCursor *)(void *)(base + layout->other);
     return frame;
 }
 
-// One call of cli_view_frame_read as a job of the views: its arguments, and its result as the job ends
+// One call of view_frame_read as a job of the views: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliViewAtCfg *args;
-    const CliViewFrame *result;
+    const ViewAtCfg *args;
+    const ViewFrame *result;
 } CliViewsJobViewFrameRead;
 
-// the job of cli_view_frame_read, run by the thread that holds the claim of the views
+// the job of view_frame_read, run by the thread that holds the claim of the views
 static void cli_view_frame_read_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -1035,28 +1035,28 @@ static void cli_view_frame_read_job(void *context)
     call->result = cli_view_frame_read_run(call->args);
 }
 
-const CliViewFrame *cli_view_frame_read(const CliViewAtCfg *args)
+const ViewFrame *view_frame_read(const ViewAtCfg *args)
 {
     CliViewsJobViewFrameRead call = {args, NULL};
     cli_view_run(cli_view_frame_read_job, &call);
     return call.result;
 }
 
-static unsigned long long cli_view_top_run(const CliViewAtCfg *args)
+static unsigned long long cli_view_top_run(const ViewAtCfg *args)
 {
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     return (view != NULL) ? view->top : 0ULL;
 }
 
-// One call of cli_view_top as a job of the views: its arguments, and its result as the job ends
+// One call of editor_view_top as a job of the views: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliViewAtCfg *args;
+    const ViewAtCfg *args;
     unsigned long long result;
 } CliViewsJobViewTop;
 
-// the job of cli_view_top, run by the thread that holds the claim of the views
+// the job of editor_view_top, run by the thread that holds the claim of the views
 static void cli_view_top_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -1064,17 +1064,17 @@ static void cli_view_top_job(void *context)
     call->result = cli_view_top_run(call->args);
 }
 
-unsigned long long cli_view_top(const CliViewAtCfg *args)
+unsigned long long editor_view_top(const ViewAtCfg *args)
 {
     CliViewsJobViewTop call = {args, 0};
     cli_view_run(cli_view_top_job, &call);
     return call.result;
 }
 
-static int cli_view_cursor_run(const CliViewCursorCfg *args)
+static int cli_view_cursor_run(const ViewCursorCfg *args)
 {
-    CliPosition *cursor = args->cursor;
-    CliPosition *anchor = args->anchor;
+    Position *cursor = args->cursor;
+    Position *anchor = args->anchor;
     CliView copy;
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     if (view == NULL)
@@ -1092,14 +1092,14 @@ static int cli_view_cursor_run(const CliViewCursorCfg *args)
     return 1;
 }
 
-// One call of cli_view_cursor as a job of the views: its arguments, and its result as the job ends
+// One call of view_cursor as a job of the views: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliViewCursorCfg *args;
+    const ViewCursorCfg *args;
     int result;
 } CliViewsJobViewCursor;
 
-// the job of cli_view_cursor, run by the thread that holds the claim of the views
+// the job of view_cursor, run by the thread that holds the claim of the views
 static void cli_view_cursor_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -1107,7 +1107,7 @@ static void cli_view_cursor_job(void *context)
     call->result = cli_view_cursor_run(call->args);
 }
 
-int cli_view_cursor(const CliViewCursorCfg *args)
+int view_cursor(const ViewCursorCfg *args)
 {
     CliViewsJobViewCursor call = {args, 0};
     cli_view_run(cli_view_cursor_job, &call);
@@ -1118,34 +1118,34 @@ int cli_view_cursor(const CliViewCursorCfg *args)
 // cell's start. A map built again goes into the same cell while the lines fit it
 static const CarcerMovableEntry *s_view_map;
 static unsigned long long s_view_map_capacity;
-static CliDocumentMapHead s_view_map_head;
+static DocumentMapHead s_view_map_head;
 
-void cli_view_map_release(const CliViewMapCfg *args)
+void view_map_release(const ViewMapCfg *args)
 {
     (void)args;
-    (void)g_platform_guard->movable_buf_release(s_view_map, g_cli_views_owner);
+    (void)g_platform_guard->movable_buf_release(s_view_map, g_views_owner);
     s_view_map = NULL;
     s_view_map_capacity = 0ULL;
-    s_view_map_head = (CliDocumentMapHead){0ULL, 0u, 0u};
+    s_view_map_head = (DocumentMapHead){0ULL, 0u, 0u};
 }
 
-static int cli_view_map_place_run(const CliViewMapCfg *args)
+static int cli_view_map_place_run(const ViewMapCfg *args)
 {
     CliView copy;
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     if (view == NULL)
     {
-        cli_view_map_release(args);
+        view_map_release(args);
         return 0;
     }
     const unsigned int tab = (view->indent.tabs == 1) ? EMBED_CALL(view_tab, ViewCtx, .view_read = view) : 1u;
     s_view_map = (view->table != 0u)
                      ? EMBED_CALL(view_table_map_alloc, ViewCtx, .view = view, .first = args->first, .last = args->last,
                                   .entry = s_view_map, .capacity_pointer = &s_view_map_capacity)
-                     : EMBED_CALL(cli_document_map.map_alloc, CliDocumentMapCfg, .key = args->key, .first = args->first,
-                                  .last = args->last, .tab = tab, .owner = g_cli_views_owner, .map = s_view_map,
+                     : EMBED_CALL(document_map.map_alloc, DocumentMapCfg, .key = args->key, .first = args->first,
+                                  .last = args->last, .tab = tab, .owner = g_views_owner, .map = s_view_map,
                                   .capacity = &s_view_map_capacity);
-    s_view_map_head = (CliDocumentMapHead){0ULL, 0u, 0u};
+    s_view_map_head = (DocumentMapHead){0ULL, 0u, 0u};
     if (s_view_map != NULL)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -1154,14 +1154,14 @@ static int cli_view_map_place_run(const CliViewMapCfg *args)
     return s_view_map != NULL;
 }
 
-// One call of cli_view_map_place as a job of the views: its arguments, and its result as the job ends
+// One call of view_map_place as a job of the views: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliViewMapCfg *args;
+    const ViewMapCfg *args;
     int result;
 } CliViewsJobViewMapPlace;
 
-// the job of cli_view_map_place, run by the thread that holds the claim of the views
+// the job of view_map_place, run by the thread that holds the claim of the views
 static void cli_view_map_place_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -1169,7 +1169,7 @@ static void cli_view_map_place_job(void *context)
     call->result = cli_view_map_place_run(call->args);
 }
 
-int cli_view_map_place(const CliViewMapCfg *args)
+int view_map_place(const ViewMapCfg *args)
 {
     CliViewsJobViewMapPlace call = {args, 0};
     cli_view_run(cli_view_map_place_job, &call);
@@ -1187,13 +1187,13 @@ static int view_map_line_places(unsigned long long line, unsigned int pair[2])
     }
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = s_view_map,
-                            .offset = CLI_DOCUMENT_MAP_LINE_AT(line - s_view_map_head.from),
+                            .offset = DOCUMENT_MAP_LINE_AT(line - s_view_map_head.from),
                             .dst = pair,
                             .bytes = 2u * sizeof(unsigned int)});
     return 1;
 }
 
-unsigned int cli_view_map_line_bars(const CliViewMapCfg *args)
+unsigned int view_map_line_bars(const ViewMapCfg *args)
 {
     unsigned int pair[2] = {0u, 0u};
     if (!view_map_line_places(args->line, pair))
@@ -1205,13 +1205,13 @@ unsigned int cli_view_map_line_bars(const CliViewMapCfg *args)
     // the line's bars lie together in the map, and one read takes them all
     const int read = (count != 0u) && g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                                           .cell = s_view_map,
-                                          .offset = CLI_DOCUMENT_MAP_BAR_AT(s_view_map_head.count, pair[0]),
+                                          .offset = DOCUMENT_MAP_BAR_AT(s_view_map_head.count, pair[0]),
                                           .dst = args->bars_out,
-                                          .bytes = (unsigned long long)count * sizeof(CliDocumentMapBar)});
+                                          .bytes = (unsigned long long)count * sizeof(DocumentMapBar)});
     return read ? count : 0u;
 }
 
-int cli_view_map_lines(const CliViewMapCfg *args)
+int view_map_lines(const ViewMapCfg *args)
 {
     *args->from_out = s_view_map_head.from;
     *args->count_out = s_view_map_head.count;

@@ -26,7 +26,7 @@ static int s_own;
 static const char *s_pythons[3];
 static unsigned int s_python_count;
 static int s_has_environment;
-static char s_data[2][CLI_PATH_MAX_LEN];
+static char s_data[2][PATH_MAX_LEN];
 static unsigned int s_data_count;
 // where 1, the walk of a kernels folder adds the names past an entry's room and the entries' count
 static int s_names_added;
@@ -42,58 +42,58 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static unsigned int pythons_given(const CliJupyterPythonsCtx *args)
+static unsigned int pythons_given(const JupyterPythonsCtx *args)
 {
     if (!s_own)
     {
-        return cli_jupyter_pythons_internal.kernel_pythons(args);
+        return jupyter_pythons_internal.kernel_pythons(args);
     }
     for (unsigned int at = 0u; at < s_python_count; at += 1u)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->pythons[at], .src = s_pythons[at], .cap = CLI_PATH_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->pythons[at], .src = s_pythons[at], .cap = PATH_MAX_LEN});
     }
     *args->has_environment = s_has_environment;
     return s_python_count;
 }
 
-static const CliJupyterPythonsNs s_test_pythons = {.kernel_pythons = pythons_given};
+static const JupyterPythonsNs s_test_pythons = {.kernel_pythons = pythons_given};
 
-static unsigned int data_given(const CliJupyterPythonsPythonCountCtx *args)
+static unsigned int data_given(const JupyterPythonsPythonCountCtx *args)
 {
     if (!s_own)
     {
-        return cli_jupyter_pythons_python_count_internal.kernel_data_folders(args);
+        return jupyter_pythons_python_count_internal.kernel_data_folders(args);
     }
     for (unsigned int at = 0u; at < s_data_count; at += 1u)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folders[at], .src = s_data[at], .cap = CLI_PATH_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folders[at], .src = s_data[at], .cap = PATH_MAX_LEN});
     }
     return s_data_count;
 }
 
-static const CliJupyterPythonsPythonCountNs s_test_data = {.kernel_data_folders = data_given};
+static const JupyterPythonsPythonCountNs s_test_data = {.kernel_data_folders = data_given};
 
 // of the case's own Pythons, /py/b alone has ipykernel
-static int ipykernel_given(const CliJupyterCtx *args)
+static int ipykernel_given(const JupyterJupyterCtx *args)
 {
     if (!s_own)
     {
-        return cli_jupyter_internal.kernel_has_ipykernel(args);
+        return jupyter_internal.kernel_has_ipykernel(args);
     }
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->python, .other = "/py/b", .cap = CLI_POOL_BYTES});
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->python, .other = "/py/b", .cap = POOL_BYTES});
 }
 
-static const CliJupyterNsTable s_test_ipykernel = {.kernel_has_ipykernel = ipykernel_given};
+static const JupyterNsTable s_test_ipykernel = {.kernel_has_ipykernel = ipykernel_given};
 
 static int folder_each_given(const QueryFolderEachCtx *args)
 {
     const int walked = query_folder_each_internal.folder_each(args);
     if (s_names_added)
     {
-        static char s_long[CLI_PATH_MAX_LEN];
+        static char s_long[PATH_MAX_LEN];
         memor.set(&(MemoriaCfg){.dst = s_long, .val = 'n', .bytes = 300u});
         s_long[300] = '\0';
-        EMBED_CALL(args->each, CliEachNameIsFolderCfg, .context = args->context_bytess, .name = s_long, .is_folder = 1);
+        EMBED_CALL(args->each, EachNameIsFolderCfg, .context = args->context_bytess, .name = s_long, .is_folder = 1);
         for (unsigned int at = 0u; at < 1100u; at += 1u)
         {
             char name[16];
@@ -101,7 +101,7 @@ static int folder_each_given(const QueryFolderEachCtx *args)
             mmgr_line_put(&line, "z");
             mmgr_line_decimal(&line, at, 4u);
             (void)mmgr_line_finish(&line);
-            EMBED_CALL(args->each, CliEachNameIsFolderCfg, .context = args->context_bytess, .name = name,
+            EMBED_CALL(args->each, EachNameIsFolderCfg, .context = args->context_bytess, .name = name,
                        .is_folder = 1);
         }
     }
@@ -111,15 +111,15 @@ static int folder_each_given(const QueryFolderEachCtx *args)
 static const QueryFolderEachNs s_test_folder_each = {.folder_each = folder_each_given};
 
 #define g_platform_guard s_test_guard
-#define cli_jupyter_pythons_internal s_test_pythons
-#define cli_jupyter_pythons_python_count_internal s_test_data
-#define cli_jupyter_internal s_test_ipykernel
+#define jupyter_pythons_internal s_test_pythons
+#define jupyter_pythons_python_count_internal s_test_data
+#define jupyter_internal s_test_ipykernel
 #define query_folder_each_internal s_test_folder_each
 #include "ui/cli/src/notebooks/jupyter_specs.c"
 #undef g_platform_guard
-#undef cli_jupyter_pythons_internal
-#undef cli_jupyter_pythons_python_count_internal
-#undef cli_jupyter_internal
+#undef jupyter_pythons_internal
+#undef jupyter_pythons_python_count_internal
+#undef jupyter_internal
 #undef query_folder_each_internal
 
 // how long a kernel is waited for, in milliseconds
@@ -127,9 +127,9 @@ static const QueryFolderEachNs s_test_folder_each = {.folder_each = folder_each_
 
 static const char s_file_code[] = "import sys\nsys._getframe().f_code.co_filename";
 
-static CliKernelSpec s_spec;
+static KernelSpec s_spec;
 
-static CliWake s_wake = CLI_WAKE_INIT;
+static Wake s_wake = WAKE_INIT;
 
 static char s_messages[1u << 23u];
 
@@ -139,7 +139,7 @@ static char s_seen[1u << 23u];
 
 static char s_result[1u << 12u];
 
-static const CliJson *s_json;
+static const Json *s_json;
 
 static int s_python_known;
 
@@ -184,7 +184,7 @@ static int s_debug_prepared_again;
 static unsigned int s_debug_port_again;
 
 // a message a kernel sent recorded, a line each
-static void message_recorded(const CliKernelRecvCfg *args)
+static void message_recorded(const KernelRecvCfg *args)
 {
     if (s_messages_at + args->size + 1ULL < sizeof(s_messages))
     {
@@ -192,12 +192,12 @@ static void message_recorded(const CliKernelRecvCfg *args)
         s_messages[s_messages_at + args->size] = '\n';
         s_messages_at += args->size + 1ULL;
     }
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }
 
 // the first message received whose parent is `id` and whose type is `type` or `other`, and, where `member` is not NULL,
 // whose content's `member`, or its `inner` where that is not NULL, is `required`: its node in the shared tree,
-// CLI_JSON_NONE where none is
+// JSON_NONE where none is
 static unsigned int message_found(const char *id, const char *type, const char *other, const char *member,
                                   const char *inner, const char *required)
 {
@@ -208,44 +208,44 @@ static unsigned int message_found(const char *id, const char *type, const char *
         const char *const end = memor.chr(&(MemoriaCfg){.src = s_seen + at, .val = '\n', .bytes = size - at});
         // a line ends inside what was seen, past its start
         const unsigned long long length = (unsigned long long)(end - (s_seen + at));
-        unsigned int one = CLI_JSON_NONE;
-        const CliJson *const json = cli_unity_parsed(s_seen + at, length, &one);
+        unsigned int one = JSON_NONE;
+        const Json *const json = cli_unity_parsed(s_seen + at, length, &one);
         s_json = json;
         at += length + 1ULL;
         const char *const msg_type = cli_unity_member_text(one, "msg_type");
         const int parent_matches = cellul.eq(
-            &(CatenaFinitaCfg){.src = cli_unity_member_text(one, "parent"), .other = id, .cap = CLI_POOL_BYTES});
+            &(CatenaFinitaCfg){.src = cli_unity_member_text(one, "parent"), .other = id, .cap = POOL_BYTES});
         const int type_matches =
-            cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = type, .cap = CLI_POOL_BYTES}) ||
-            ((other != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = other, .cap = CLI_POOL_BYTES}));
+            cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = type, .cap = POOL_BYTES}) ||
+            ((other != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = msg_type, .other = other, .cap = POOL_BYTES}));
         if (!parent_matches || !type_matches)
         {
             continue;
         }
-        const unsigned int content = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int content = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                 .json_read = json, .object = one, .name = "content");
-        const unsigned int holder = (inner != NULL) ? EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int holder = (inner != NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                  .json_read = json, .object = content, .name = member)
                                                     : content;
         if ((member == NULL) ||
             cellul.eq(&(CatenaFinitaCfg){.src = cli_unity_member_text(holder, (inner != NULL) ? inner : member),
                                          .other = required,
-                                         .cap = CLI_POOL_BYTES}))
+                                         .cap = POOL_BYTES}))
         {
             return one;
         }
     }
-    return CLI_JSON_NONE;
+    return JSON_NONE;
 }
 
 // the run `id` waited for until its kernel is idle again, up to JUPYTER_PATIENCE
 static void idle_waited(const char *id)
 {
-    const unsigned long long until = cli_clock_milliseconds() + JUPYTER_PATIENCE;
-    while ((message_found(id, "status", NULL, "execution_state", NULL, "idle") == CLI_JSON_NONE) &&
-           (cli_clock_milliseconds() < until))
+    const unsigned long long until = clock_milliseconds() + JUPYTER_PATIENCE;
+    while ((message_found(id, "status", NULL, "execution_state", NULL, "idle") == JSON_NONE) &&
+           (clock_milliseconds() < until))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ULL);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ULL);
     }
 }
 
@@ -259,24 +259,24 @@ static int python_found(void)
     }
     s_python_known = 1;
     VerbaLinea out = {s_specs, sizeof(s_specs), 0ULL};
-    EMBED_CALL(cli_jupyter_out.specs_write, CliJupyterOutCfg, .out = &out);
-    unsigned int specs = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_specs, out.at, &specs);
-    for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = specs, .index = at) != CLI_JSON_NONE;
+    EMBED_CALL(jupyter_out.specs_write, JupyterOutCfg, .out = &out);
+    unsigned int specs = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_specs, out.at, &specs);
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                          .json_read = json, .array = specs, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = json, .array = specs, .index = at);
-        const unsigned int install = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int install = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                 .json_read = json, .object = one, .name = "install");
         const int python = cellul.eq(&(CatenaFinitaCfg){
-            .src = cli_unity_member_text(one, "language"), .other = "python", .cap = CLI_POOL_BYTES});
+            .src = cli_unity_member_text(one, "language"), .other = "python", .cap = POOL_BYTES});
         if (python &&
-            ((install == CLI_JSON_NONE) || EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+            ((install == JSON_NONE) || EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                       .json_read = json, .node = install, .type = CFG_JSON_NULL)))
         {
-            s_python_found = EMBED_CALL(cli_jupyter_name.spec_by_name, CliJupyterNameCfg,
+            s_python_found = EMBED_CALL(jupyter_name.spec_by_name, JupyterNameCfg,
                                         .name = cli_unity_member_text(one, "name"), .spec = &s_spec);
             return s_python_found;
         }
@@ -284,13 +284,13 @@ static int python_found(void)
     return 0;
 }
 
-// `code` run on the kernel: its id into `id`, which is sized for CLI_KERNEL_ID
-static void code_run(CliKernel *kernel, const char *code, char *id)
+// `code` run on the kernel: its id into `id`, which is sized for KERNEL_ID
+static void code_run(JupyterKernel *kernel, const char *code, char *id)
 {
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     id[0] = '\0';
-    (void)EMBED_CALL(cli_jupyter_err_msg_kernel_length.execute, CliJupyterErrMsgKernelLengthCfg, .kernel = kernel,
+    (void)EMBED_CALL(jupyter_err_msg_kernel_length.execute, JupyterErrMsgKernelLengthCfg, .kernel = kernel,
                      .code = code, .length = CLI_UNITY_LENGTH(code), .id = id, .err_msg = &err_msg);
 }
 
@@ -302,58 +302,58 @@ static void cells_run_result(void)
         return;
     }
     s_cells_run_result = 1;
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("jupyter_cells", folder);
-    CliKernel *const kernel =
-        EMBED_CALL(cli_jupyter_spec.start, CliJupyterSpecCfg, .spec_read = &s_spec, .folder = folder,
+    JupyterKernel *const kernel =
+        EMBED_CALL(jupyter_spec.start, JupyterSpecCfg, .spec_read = &s_spec, .folder = folder,
                    .recv = message_recorded, .context = NULL, .err_msg = &err_msg);
     s_cells_started = kernel != NULL;
     if (kernel == NULL)
     {
         return;
     }
-    char first[CLI_KERNEL_ID];
+    char first[KERNEL_ID];
     code_run(kernel, "print('hi')\n1 + 1", first);
     idle_waited(first);
-    s_print_received = message_found(first, "stream", NULL, "text", NULL, "hi\n") != CLI_JSON_NONE;
-    s_value_received = message_found(first, "execute_result", NULL, "data", "text/plain", "2") != CLI_JSON_NONE;
-    char failing[CLI_KERNEL_ID];
+    s_print_received = message_found(first, "stream", NULL, "text", NULL, "hi\n") != JSON_NONE;
+    s_value_received = message_found(first, "execute_result", NULL, "data", "text/plain", "2") != JSON_NONE;
+    char failing[KERNEL_ID];
     code_run(kernel, "1 / 0", failing);
     idle_waited(failing);
-    s_error_received = message_found(failing, "error", NULL, "ename", NULL, "ZeroDivisionError") != CLI_JSON_NONE;
-    char looping[CLI_KERNEL_ID];
+    s_error_received = message_found(failing, "error", NULL, "ename", NULL, "ZeroDivisionError") != JSON_NONE;
+    char looping[KERNEL_ID];
     code_run(kernel, "import time\nwhile True:\n    time.sleep(0.05)", looping);
     EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 800u);
-    s_interrupted = EMBED_CALL(cli_jupyter_err_msg_kernel_file.interrupt, CliJupyterErrMsgKernelFileCfg,
+    s_interrupted = EMBED_CALL(jupyter_err_msg_kernel_file.interrupt, JupyterErrMsgKernelFileCfg,
                                .kernel = kernel, .err_msg = &err_msg);
     idle_waited(looping);
-    s_interrupt_stopped = message_found(looping, "error", NULL, "ename", NULL, "KeyboardInterrupt") != CLI_JSON_NONE;
-    s_kernel_stopped = !EMBED_CALL(cli_jupyter_err_msg.stop, CliJupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
-    EMBED_CALL(cli_jupyter_err_msg_kernel_file.free, CliJupyterErrMsgKernelFileCfg, .kernel = kernel);
+    s_interrupt_stopped = message_found(looping, "error", NULL, "ename", NULL, "KeyboardInterrupt") != JSON_NONE;
+    s_kernel_stopped = !EMBED_CALL(jupyter_err_msg.stop, JupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
+    EMBED_CALL(jupyter_err_msg_kernel_file.free, JupyterErrMsgKernelFileCfg, .kernel = kernel);
 }
 
 // what the run `id` returned, its value as text or else its content written, waited for up to JUPYTER_PATIENCE: empty
 // where nothing came
 static const char *run_result(const char *id)
 {
-    const unsigned long long until = cli_clock_milliseconds() + JUPYTER_PATIENCE;
+    const unsigned long long until = clock_milliseconds() + JUPYTER_PATIENCE;
     unsigned int found = message_found(id, "execute_result", "error", NULL, NULL, NULL);
-    while ((found == CLI_JSON_NONE) && (cli_clock_milliseconds() < until))
+    while ((found == JSON_NONE) && (clock_milliseconds() < until))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ULL);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_wake, .milliseconds_u64 = 20ULL);
         found = message_found(id, "execute_result", "error", NULL, NULL, NULL);
     }
     VerbaLinea result = {s_result, sizeof(s_result), 0ULL};
-    if (found != CLI_JSON_NONE)
+    if (found != JSON_NONE)
     {
-        const unsigned int content = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int content = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                 .json_read = s_json, .object = found, .name = "content");
         const char *const plain =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = s_json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
-                                          .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = s_json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                          .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                .json_read = s_json, .object = content, .name = "data"),
                                           .name = "text/plain"),
                        .length_pointer = NULL);
@@ -363,7 +363,7 @@ static const char *run_result(const char *id)
         }
         else
         {
-            EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = s_json, .node = content,
+            EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = s_json, .node = content,
                        .out = &result, .indent = 0u, .sorted = 0);
         }
     }
@@ -380,15 +380,15 @@ static void debug_run_result(void)
         return;
     }
     s_debug_run_result = 1;
-    char folder[CLI_PATH_MAX_LEN];
-    char file[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     VerbaLinea err_msg = {s_debug_error, sizeof(s_debug_error), 0ULL};
     cli_unity_folder("jupyter_debug_cell", folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "cell.py", .joined = file);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "cell.py", .joined = file);
     (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
                      .bytes = s_file_code, .size = sizeof(s_file_code) - 1u);
-    CliKernel *const kernel =
-        EMBED_CALL(cli_jupyter_spec.start, CliJupyterSpecCfg, .spec_read = &s_spec, .folder = folder,
+    JupyterKernel *const kernel =
+        EMBED_CALL(jupyter_spec.start, JupyterSpecCfg, .spec_read = &s_spec, .folder = folder,
                    .recv = message_recorded, .context = NULL, .err_msg = &err_msg);
     s_debug_started = kernel != NULL;
     if (kernel == NULL)
@@ -396,20 +396,20 @@ static void debug_run_result(void)
         return;
     }
     err_msg.at = 0ULL;
-    if (!EMBED_CALL(cli_jupyter_err_msg_kernel_file.debug_next, CliJupyterErrMsgKernelFileCfg, .kernel = kernel,
+    if (!EMBED_CALL(jupyter_err_msg_kernel_file.debug_next, JupyterErrMsgKernelFileCfg, .kernel = kernel,
                     .file = file, .port = &s_debug_port, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
         s_debugpy_absent = 1;
-        (void)EMBED_CALL(cli_jupyter_err_msg.stop, CliJupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
-        EMBED_CALL(cli_jupyter_err_msg_kernel_file.free, CliJupyterErrMsgKernelFileCfg, .kernel = kernel);
+        (void)EMBED_CALL(jupyter_err_msg.stop, JupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
+        EMBED_CALL(jupyter_err_msg_kernel_file.free, JupyterErrMsgKernelFileCfg, .kernel = kernel);
         return;
     }
-    char id[CLI_KERNEL_ID];
+    char id[KERNEL_ID];
     code_run(kernel, "import sys\nsys._getframe().f_code.co_filename + ''", id);
     s_other_code_named_by_file =
         cellul.find(&(CatenaFinitaCfg){
-            .src = run_result(id), .cap = CLI_POOL_BYTES, .other = "cell.py", .other_cap = CLI_POOL_BYTES}) != NULL;
+            .src = run_result(id), .cap = POOL_BYTES, .other = "cell.py", .other_cap = POOL_BYTES}) != NULL;
     code_run(kernel, s_file_code, id);
     VerbaLinea named = {s_debug_named, sizeof(s_debug_named), 0ULL};
     mmgr_line_put(&named, run_result(id));
@@ -417,13 +417,13 @@ static void debug_run_result(void)
     code_run(kernel, s_file_code, id);
     s_later_run_named_by_file =
         cellul.find(&(CatenaFinitaCfg){
-            .src = run_result(id), .cap = CLI_POOL_BYTES, .other = "cell.py", .other_cap = CLI_POOL_BYTES}) != NULL;
+            .src = run_result(id), .cap = POOL_BYTES, .other = "cell.py", .other_cap = POOL_BYTES}) != NULL;
     err_msg.at = 0ULL;
     s_debug_prepared_again =
-        EMBED_CALL(cli_jupyter_err_msg_kernel_file.debug_next, CliJupyterErrMsgKernelFileCfg, .kernel = kernel,
+        EMBED_CALL(jupyter_err_msg_kernel_file.debug_next, JupyterErrMsgKernelFileCfg, .kernel = kernel,
                    .file = file, .port = &s_debug_port_again, .err_msg = &err_msg);
-    (void)EMBED_CALL(cli_jupyter_err_msg.stop, CliJupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
-    EMBED_CALL(cli_jupyter_err_msg_kernel_file.free, CliJupyterErrMsgKernelFileCfg, .kernel = kernel);
+    (void)EMBED_CALL(jupyter_err_msg.stop, JupyterErrMsgCfg, .kernel = kernel, .wait = 10000ULL);
+    EMBED_CALL(jupyter_err_msg_kernel_file.free, JupyterErrMsgKernelFileCfg, .kernel = kernel);
 }
 
 // the debug sequence run, the case ignored on a machine with no debugpy
@@ -559,18 +559,18 @@ void test_debugpy_listens_at_the_same_port_again(void)
 // the spec `text` of `size` bytes written as the kernel `name` of the data folder `data`
 static void spec_sized(const char *data, const char *name, const char *text, unsigned long long size)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char relative[CLI_PATH_MAX_LEN];
-    char file[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char relative[PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     VerbaLinea line = {relative, sizeof(relative), 0ULL};
     mmgr_line_put(&line, "kernels/");
     mmgr_line_put(&line, name);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = data, .relative = relative, .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = data, .relative = relative, .joined = folder);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     if (text != NULL)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "kernel.json", .joined = file);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "kernel.json", .joined = file);
         TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
                                     .bytes = text, .size = size));
     }
@@ -623,20 +623,20 @@ static void machine_made(void)
     spec_written(one, "e", "{\"display_name\":\"E\",\"language\":1,\"argv\":[]}");
     spec_written(one, "f", "{\"display_name\":\"F\",\"language\":\"x\",\"argv\":{}}");
     spec_written(one, "g", "{\"display_name\":\"G\",\"language\":\"x\",\"argv\":[1]}");
-    spec_of_many(one, "h", "{\"display_name\":\"H\",\"language\":\"x\",\"argv\":[", CLI_KERNEL_WORDS + 1u, "\"", "]}");
+    spec_of_many(one, "h", "{\"display_name\":\"H\",\"language\":\"x\",\"argv\":[", KERNEL_WORDS + 1u, "\"", "]}");
     spec_written(one, "i", "{\"display_name\":\"I\",\"language\":\"x\",\"argv\":[],\"env\":\"x\"}");
     spec_written(one, "j", "{\"display_name\":\"J\",\"language\":\"x\",\"argv\":[],\"env\":{\"K\":1}}");
-    spec_of_many(one, "k", "{\"display_name\":\"K\",\"language\":\"x\",\"argv\":[],\"env\":{", CLI_KERNEL_SETTINGS + 1u,
+    spec_of_many(one, "k", "{\"display_name\":\"K\",\"language\":\"x\",\"argv\":[],\"env\":{", KERNEL_SETTINGS + 1u,
                  "\":\"v\"", "}}");
     spec_written(one, "l", "{\"display_name\":\"L\",\"language\":\"x\",\"argv\":[],\"install\":5}");
     spec_written(one, "m", "{\"display_name\":\"M\",\"language\":\"x\",\"argv\":[],\"install\":null}");
     spec_written(one, "n", "{\"display_name\":\"a\\u0000b\",\"language\":\"x\",\"argv\":[]}");
     spec_written(one, "o", NULL);
     // a display name past the room of a spec's texts
-    static char s_large[CLI_KERNEL_TEXT + 128u];
+    static char s_large[KERNEL_TEXT + 128u];
     VerbaLinea line = {s_large, sizeof(s_large), 0ULL};
     mmgr_line_put(&line, "{\"display_name\":\"");
-    for (unsigned int at = 0u; at < CLI_KERNEL_TEXT; at += 1u)
+    for (unsigned int at = 0u; at < KERNEL_TEXT; at += 1u)
     {
         mmgr_line_ch(&line, 'p');
     }
@@ -652,7 +652,7 @@ static char s_listed[1u << 16u];
 static void specs_listed(void)
 {
     VerbaLinea out = {s_listed, sizeof(s_listed), 0ULL};
-    EMBED_CALL(cli_jupyter_out.specs_write, CliJupyterOutCfg, .out = &out);
+    EMBED_CALL(jupyter_out.specs_write, JupyterOutCfg, .out = &out);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&out));
 }
 
@@ -672,7 +672,7 @@ void test_the_specs_that_read_whole_are_listed_and_then_the_pythons_that_none_ru
     unsigned int names = 0u;
     for (const char *at = s_listed;
          (at = cellul.find(&(CatenaFinitaCfg){
-              .src = at, .cap = CLI_POOL_BYTES, .other = "{\"name\":", .other_cap = CLI_POOL_BYTES})) != NULL;
+              .src = at, .cap = POOL_BYTES, .other = "{\"name\":", .other_cap = POOL_BYTES})) != NULL;
          at += 1)
     {
         names += 1u;
@@ -683,12 +683,12 @@ void test_the_specs_that_read_whole_are_listed_and_then_the_pythons_that_none_ru
 void test_a_spec_found_by_name_ends_the_walk(void)
 {
     machine_made();
-    static CliKernelSpec s_found;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_jupyter_name.spec_by_name, CliJupyterNameCfg, .name = "m", .spec = &s_found));
+    static KernelSpec s_found;
+    TEST_ASSERT_TRUE(EMBED_CALL(jupyter_name.spec_by_name, JupyterNameCfg, .name = "m", .spec = &s_found));
     TEST_ASSERT_EQUAL_STRING("M", s_found.text + s_found.display_name);
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_jupyter_name.spec_by_name, CliJupyterNameCfg, .name = "python3-3", .spec = &s_found));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_jupyter_name.spec_by_name, CliJupyterNameCfg, .name = "none", .spec = &s_found));
+        EMBED_CALL(jupyter_name.spec_by_name, JupyterNameCfg, .name = "python3-3", .spec = &s_found));
+    TEST_ASSERT_FALSE(EMBED_CALL(jupyter_name.spec_by_name, JupyterNameCfg, .name = "none", .spec = &s_found));
 }
 
 void test_the_names_past_an_entrys_room_or_the_entries_count_are_left_out(void)
@@ -711,16 +711,16 @@ void test_with_no_cell_for_the_listing_no_spec_is_listed(void)
 static int spec_reads(const char *text)
 {
     static CliKernelListing s_listing;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_listing.json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_listing.json,
                .node_json_node_pointer = s_listing.nodes, .nodes_max = CLI_KERNEL_SPEC_NODES,
                .text_out = s_listing.text, .text_max = CLI_KERNEL_SPEC_TEXT);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = &s_listing.json,
+        EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_listing.json,
                    .text = text, .size = CLI_UNITY_LENGTH(text), .tokens = s_listing.tokens,
                    .tokens_max = CLI_KERNEL_SPEC_NODES, .err_msg = &unread);
-    TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(CLI_JSON_NONE, root, text);
+    TEST_ASSERT_NOT_EQUAL_UINT_MESSAGE(JSON_NONE, root, text);
     return EMBED_CALL(jupyter_spec_read, JupyterSpecsCtx, .listing = &s_listing, .root = root, .name = "x",
                       .folder = "/k/x");
 }
@@ -740,8 +740,8 @@ void test_specs_past_the_listings_room_are_passed_on_and_not_recorded(void)
         (void)mmgr_line_finish(&line);
         spec_written(s_data[0], name, "{\"display_name\":\"S\",\"language\":\"x\",\"argv\":[]}");
     }
-    static CliKernelSpec s_found;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_jupyter_name.spec_by_name, CliJupyterNameCfg, .name = "s256", .spec = &s_found));
+    static KernelSpec s_found;
+    TEST_ASSERT_TRUE(EMBED_CALL(jupyter_name.spec_by_name, JupyterNameCfg, .name = "s256", .spec = &s_found));
 }
 
 void test_a_spec_that_is_no_object_or_whose_interrupt_mode_or_folder_is_no_string_is_none(void)
@@ -754,13 +754,13 @@ void test_a_spec_that_is_no_object_or_whose_interrupt_mode_or_folder_is_no_strin
 
 void test_a_text_at_no_place_is_empty_and_a_listing_with_no_room_still_closes(void)
 {
-    static CliKernelSpec s_none;
-    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx, .spec = &s_none,
-                                            .at = CLI_KERNEL_NONE));
+    static KernelSpec s_none;
+    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = &s_none,
+                                            .at = KERNEL_NONE));
     // an output with no room for its first bracket: the call writes each spec as the first
     machine_made();
     char none[1];
     VerbaLinea out = {none, 0ULL, 0ULL};
-    EMBED_CALL(cli_jupyter_out.specs_write, CliJupyterOutCfg, .out = &out);
+    EMBED_CALL(jupyter_out.specs_write, JupyterOutCfg, .out = &out);
     TEST_ASSERT_FALSE(mmgr_line_ok(&out));
 }

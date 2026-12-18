@@ -5,7 +5,7 @@
 // first time a caller asks. It writes it back there as a push changes it, a line an entry
 #include "recent.h"
 
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/machine/state.h"
@@ -59,19 +59,19 @@ EMBED_INLINE void recent_positioned(const RecentCtx *args)
     for (unsigned long long at = 0ULL; (at < args->length) && (count < CLI_RECENT_MAX);)
     {
         // the entry's newline found a word at a time
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = args->text, .at = at, .size = args->length, .set = "\n");
         bytes += (end > at) ? (end - at) + 1ULL : 0ULL;
         count += (end > at) ? 1u : 0u;
         at = end + 1ULL;
     }
     // the entries positioned in a temporary cell, then written whole into a movable cell of the list's own
-    char *const cell = (bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(bytes, g_cli_machine_owner) : NULL;
+    char *const cell = (bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(bytes, g_machine_owner) : NULL;
     const CarcerMovableEntry *const retained =
-        (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_machine_owner) : NULL;
+        (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_machine_owner) : NULL;
     if ((bytes != 0ULL) && (retained == NULL))
     {
-        g_platform_guard->buf_release(cell, g_cli_machine_owner);
+        g_platform_guard->buf_release(cell, g_machine_owner);
         return;
     }
     unsigned int positioned = 0u;
@@ -79,7 +79,7 @@ EMBED_INLINE void recent_positioned(const RecentCtx *args)
     for (unsigned long long at = 0ULL; (at < args->length) && (positioned < count);)
     {
         // the entry's newline found a word at a time
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = args->text, .at = at, .size = args->length, .set = "\n");
         if (end > at)
         {
@@ -97,8 +97,8 @@ EMBED_INLINE void recent_positioned(const RecentCtx *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = retained, .offset = 0ULL, .src = cell, .bytes = bytes});
     }
-    g_platform_guard->buf_release(cell, g_cli_machine_owner);
-    (void)g_platform_guard->movable_buf_release(list->text, g_cli_machine_owner);
+    g_platform_guard->buf_release(cell, g_machine_owner);
+    (void)g_platform_guard->movable_buf_release(list->text, g_machine_owner);
     list->text = retained;
     list->bytes = bytes;
     list->count = positioned;
@@ -113,26 +113,26 @@ EMBED_INLINE void recent_read(const RecentCtx *args)
         return;
     }
     list->read = 1;
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         return;
     }
-    CliStateEntries entries =
-        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_machine_owner});
+    StateEntries entries =
+        state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_machine_owner});
     // the list's text read out of the entries' cell into a cell of this call
     const unsigned long long size =
-        cli_state_entry_size(&(CliStateEntryCfg){.entries = &entries, .key = s_recent_keys[args->list]});
+        state_entry_size(&(StateEntryCfg){.entries = &entries, .key = s_recent_keys[args->list]});
     char *const value =
-        (size != CLI_STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_machine_owner) : NULL;
+        (size != STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_machine_owner) : NULL;
     if ((value != NULL) &&
-        (cli_state_entry_value(&(CliStateEntryCfg){
+        (state_entry_value(&(StateEntryCfg){
              .entries = &entries, .key = s_recent_keys[args->list], .out = value, .capacity = size + 1ULL}) != NULL))
     {
         EMBED_CALL(recent_positioned, RecentCtx, .list = args->list, .text = value, .length = size);
     }
-    g_platform_guard->buf_release(value, g_cli_machine_owner);
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    g_platform_guard->buf_release(value, g_machine_owner);
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
 void cli_recent_push(const CliRecentCfg *args)
@@ -141,7 +141,7 @@ void cli_recent_push(const CliRecentCfg *args)
     {
         return;
     }
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->entry, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->entry, .cap = PATH_MAX_LEN});
     const int broken =
         cellul.find(&(CatenaFinitaCfg){.src = args->entry, .cap = length, .other = "\n", .other_cap = 1ULL}) != NULL;
     if ((length == 0ULL) || broken)
@@ -152,17 +152,17 @@ void cli_recent_push(const CliRecentCfg *args)
     const RecentList *const list = &s_recent[args->list];
     // the entries read out, then the entry first and every other entry of the list in its order, a line each, for
     // this push alone
-    char *const text = EMBED_CALL(recent_text_copy, RecentCtx, .list = args->list, .owner = g_cli_machine_owner);
+    char *const text = EMBED_CALL(recent_text_copy, RecentCtx, .list = args->list, .owner = g_machine_owner);
     const unsigned int count = (text != NULL) ? list->count : 0u;
     unsigned long long bytes = length + 1ULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        bytes += cellul.len(&(CatenaFinitaCfg){.src = text + list->start[at], .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+        bytes += cellul.len(&(CatenaFinitaCfg){.src = text + list->start[at], .cap = PATH_MAX_LEN}) + 1ULL;
     }
-    char *const joined = g_platform_guard->temporary_buf_alloc(bytes + CLI_ERR_MSG_MAX_LEN, g_cli_machine_owner);
+    char *const joined = g_platform_guard->temporary_buf_alloc(bytes + ERR_MSG_MAX_LEN, g_machine_owner);
     if (joined == NULL)
     {
-        g_platform_guard->buf_release(text, g_cli_machine_owner);
+        g_platform_guard->buf_release(text, g_machine_owner);
         return;
     }
     VerbaLinea line = {joined, bytes, 0ULL};
@@ -170,7 +170,7 @@ void cli_recent_push(const CliRecentCfg *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const char *const one = text + list->start[at];
-        if (!cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->entry, .cap = CLI_PATH_MAX_LEN}))
+        if (!cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->entry, .cap = PATH_MAX_LEN}))
         {
             mmgr_line_ch(&line, '\n');
             mmgr_line_put(&line, one);
@@ -178,15 +178,15 @@ void cli_recent_push(const CliRecentCfg *args)
     }
     const unsigned long long written = mmgr_line_finish(&line);
     EMBED_CALL(recent_positioned, RecentCtx, .list = args->list, .text = joined, .length = written);
-    char folder[CLI_PATH_MAX_LEN];
-    VerbaLinea err_msg = {joined + bytes, CLI_ERR_MSG_MAX_LEN, 0ULL};
-    if ((written != 0ULL) && EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    char folder[PATH_MAX_LEN];
+    VerbaLinea err_msg = {joined + bytes, ERR_MSG_MAX_LEN, 0ULL};
+    if ((written != 0ULL) && EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        (void)cli_state_value_save(&(CliStateValueCfg){
+        (void)state_value_save(&(StateValueCfg){
             .folder = folder, .key = s_recent_keys[args->list], .value = joined, .err_msg = &err_msg});
     }
-    g_platform_guard->buf_release(joined, g_cli_machine_owner);
-    g_platform_guard->buf_release(text, g_cli_machine_owner);
+    g_platform_guard->buf_release(joined, g_machine_owner);
+    g_platform_guard->buf_release(text, g_machine_owner);
 }
 
 unsigned long long cli_recent_bytes(const CliRecentCfg *args)

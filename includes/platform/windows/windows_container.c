@@ -27,7 +27,7 @@
 // ends every member. It is NULL where the process made no job
 static HANDLE s_job;
 
-int cli_container_init(void)
+int container_init(void)
 {
     if (s_job != NULL)
     {
@@ -51,7 +51,7 @@ int cli_container_init(void)
     return 1;
 }
 
-unsigned int cli_container_members(const CliIdsCtx *args)
+unsigned int platform_container_members(const IdsCtx *args)
 {
     if (s_job == NULL)
     {
@@ -80,7 +80,7 @@ unsigned int cli_container_members(const CliIdsCtx *args)
     return count;
 }
 
-unsigned int cli_processes_list(const CliCapacityProcessesCtx *args)
+unsigned int platform_processes_list(const CapacityProcessesCtx *args)
 {
     const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0u);
     if (snapshot == INVALID_HANDLE_VALUE)
@@ -103,11 +103,11 @@ unsigned int cli_processes_list(const CliCapacityProcessesCtx *args)
     return count;
 }
 
-void cli_container_members_end(void)
+void container_members_end(void)
 {
     static unsigned int s_ids[4096];
     const unsigned int count =
-        EMBED_CALL(cli_ids_internal.container_members, CliIdsCtx, .ids = s_ids, .capacity_u32 = 4096u);
+        EMBED_CALL(ids_internal.container_members, IdsCtx, .ids = s_ids, .capacity_u32 = 4096u);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, s_ids[at]);
@@ -120,7 +120,7 @@ void cli_container_members_end(void)
 }
 
 // the program's own path, which the system gives as UTF-16, written as UTF-8 (platform_windows.h)
-int cli_program_own(const CliPathCapacityCtx *args)
+int platform_program_own(const PathCapacityCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     const DWORD length = GetModuleFileNameW(NULL, wide, PLATFORM_WIDE_PATH);
@@ -129,12 +129,12 @@ int cli_program_own(const CliPathCapacityCtx *args)
            platform_narrow(wide, args->path_out, (unsigned int)args->capacity_bytes);
 }
 
-int cli_errors_terminal(void)
+int errors_terminal(void)
 {
     return GetFileType(GetStdHandle(STD_ERROR_HANDLE)) == FILE_TYPE_CHAR;
 }
 
-int cli_output_terminal(void)
+int output_terminal(void)
 {
     return GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) == FILE_TYPE_CHAR;
 }
@@ -151,13 +151,13 @@ EMBED_INLINE unsigned long long windows_standard_handle(DWORD which)
     return (unsigned long long)(embed_word)handle;
 }
 
-unsigned long long cli_standard_input(void)
+unsigned long long standard_input(void)
 {
     return windows_standard_handle(STD_INPUT_HANDLE);
 }
 
 // the machine's name, which the system gives as UTF-16, put after `out` as UTF-8 (platform_windows.h)
-int cli_machine_name(VerbaLinea *out)
+int platform_machine_name(VerbaLinea *out)
 {
     wchar_t wide[MAX_COMPUTERNAME_LENGTH + 1u];
     // each UTF-16 unit is at max three bytes of UTF-8
@@ -171,12 +171,12 @@ int cli_machine_name(VerbaLinea *out)
     return mmgr_line_ok(out);
 }
 
-unsigned long long cli_standard_output(void)
+unsigned long long standard_output(void)
 {
     return windows_standard_handle(STD_OUTPUT_HANDLE);
 }
 
-unsigned int cli_arguments(const CliCapacityCountCtx *args)
+unsigned int command_line_arguments(const CapacityCountCtx *args)
 {
     static char s_text[1u << 16u];
     int wide_count = 0;
@@ -203,7 +203,7 @@ unsigned int cli_arguments(const CliCapacityCountCtx *args)
     return reserved;
 }
 
-void cli_console_let_go(void)
+void console_let_go(void)
 {
     DWORD list[2] = {0u, 0u};
     if (GetConsoleProcessList(list, 2u) == 1u)
@@ -213,7 +213,7 @@ void cli_console_let_go(void)
 }
 
 // the process's folder, which the system gives as UTF-16, written as UTF-8 (platform_windows.h)
-int cli_folder_current(const CliPathCapacityCtx *args)
+int platform_folder_current(const PathCapacityCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     const DWORD length = GetCurrentDirectoryW(PLATFORM_WIDE_PATH, wide);
@@ -222,18 +222,18 @@ int cli_folder_current(const CliPathCapacityCtx *args)
            platform_narrow(wide, args->path_out, (unsigned int)args->capacity_bytes);
 }
 
-int cli_file_runnable(const CliPathFileCtx *args)
+int platform_file_runnable(const PathFileCtx *args)
 {
     return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->path);
 }
 
-int cli_file_runs(const CliPathFileCtx *args)
+int platform_file_runs(const PathFileCtx *args)
 {
     (void)args;
     return 0;
 }
 
-int cli_is_link(const CliPathFileCtx *args)
+int platform_is_link(const PathFileCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH))
@@ -244,13 +244,13 @@ int cli_is_link(const CliPathFileCtx *args)
     return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0u);
 }
 
-int cli_raised_run(const CliRaisedRunCtx *args)
+int raised_run(const RaisedRunCtx *args)
 {
     // the program, then each word after it in quotes. No path of Windows holds a quote
-    static char s_parameters_text[(CLI_RAISED_WORDS * (CLI_PATH_MAX_LEN + 3u)) + 1u];
+    static char s_parameters_text[(RAISED_WORDS * (PATH_MAX_LEN + 3u)) + 1u];
     VerbaLinea line = {s_parameters_text, sizeof(s_parameters_text), 0ULL};
     unsigned int count = 1u;
-    while ((args->words[0] != NULL) && (count < CLI_RAISED_WORDS) && (args->words[count] != NULL))
+    while ((args->words[0] != NULL) && (count < RAISED_WORDS) && (args->words[count] != NULL))
     {
         mmgr_line_put(&line, (count == 1u) ? "\"" : " \"");
         mmgr_line_put(&line, args->words[count]);
@@ -259,11 +259,11 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     }
     if ((args->words[0] == NULL) || (args->words[count] != NULL) || (mmgr_line_finish(&line) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, cli_message("elevate.command-too-long"));
+        mmgr_line_put(args->err_msg, command_line_message("elevate.command-too-long"));
         return 0;
     }
-    static wchar_t s_program[CLI_PATH_MAX_LEN];
-    static wchar_t s_parameters[(CLI_RAISED_WORDS * (CLI_PATH_MAX_LEN + 3u)) + 1u];
+    static wchar_t s_program[PATH_MAX_LEN];
+    static wchar_t s_parameters[(RAISED_WORDS * (PATH_MAX_LEN + 3u)) + 1u];
     MultiByteToWideChar(CP_UTF8, 0u, args->words[0], -1, s_program, (int)(sizeof(s_program) / sizeof(s_program[0])));
     MultiByteToWideChar(CP_UTF8, 0u, s_parameters_text, -1, s_parameters,
                         (int)(sizeof(s_parameters) / sizeof(s_parameters[0])));
@@ -280,12 +280,12 @@ int cli_raised_run(const CliRaisedRunCtx *args)
         const DWORD error = GetLastError();
         if (error == ERROR_CANCELLED)
         {
-            mmgr_line_put(args->err_msg, cli_message("elevate.cancelled"));
+            mmgr_line_put(args->err_msg, command_line_message("elevate.cancelled"));
         }
         else
         {
             const unsigned long long code = error;
-            cli_message_put(&(CliMessageCfg){.id = "elevate.prompt-failed",
+            command_line_message_put(&(MessageCfg){.id = "elevate.prompt-failed",
                                              .out = args->err_msg,
                                              .number_names = (const char *const[]){"code"},
                                              .numbers = &code,
@@ -301,7 +301,7 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     return 1;
 }
 
-int cli_raised_held(void)
+int raised_held(void)
 {
     HANDLE token = NULL;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
@@ -316,18 +316,18 @@ int cli_raised_held(void)
     return raised;
 }
 
-int cli_raised_platform(const CliErrMsgFromCtx *args)
+int command_line_raised_platform(const ErrMsgFromCtx *args)
 {
-    char program[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
+    char program[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        mmgr_line_put(args->err_msg, cli_message("elevate.program-unknown"));
+        mmgr_line_put(args->err_msg, command_line_message("elevate.program-unknown"));
         return 0;
     }
     const char *const words[5] = {program, "write-raised", args->from_text, args->to, NULL};
     long long code = 1LL;
-    if (!cli_raised_run(&(CliRaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
+    if (!raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
     {
         return 0;
     }
@@ -335,7 +335,7 @@ int cli_raised_platform(const CliErrMsgFromCtx *args)
     {
         // the exit code of a program that failed is above 0 here
         const unsigned long long exit_code = (unsigned long long)code;
-        cli_message_put(&(CliMessageCfg){.id = "elevate.write-failed",
+        command_line_message_put(&(MessageCfg){.id = "elevate.write-failed",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &args->to,
@@ -349,7 +349,7 @@ int cli_raised_platform(const CliErrMsgFromCtx *args)
 }
 
 // the system's sockets started once
-static int cli_sockets_start(void)
+static int sockets_start(void)
 {
     static int s_started;
     if (!s_started)
@@ -360,7 +360,7 @@ static int cli_sockets_start(void)
     return s_started;
 }
 
-int cli_socket_connect(const CliErrMsgCtx *args)
+int platform_socket_connect(const ErrMsgCtx *args)
 {
     args->sock_out->handle = 0ULL;
     char service[16];
@@ -372,10 +372,10 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
     ADDRINFOA *found = NULL;
-    if (!cli_sockets_start() || (getaddrinfo(args->host, service, &hints, &found) != 0))
+    if (!sockets_start() || (getaddrinfo(args->host, service, &hints, &found) != 0))
     {
         const char *const where[2] = {args->host, service};
-        cli_message_put(&(CliMessageCfg){.id = "connect.name-not-found",
+        command_line_message_put(&(MessageCfg){.id = "connect.name-not-found",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"host", "port"},
                                          .values = where,
@@ -396,7 +396,7 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     if (made == INVALID_SOCKET)
     {
         const char *const where[2] = {args->host, service};
-        cli_message_put(&(CliMessageCfg){.id = "connect.refused",
+        command_line_message_put(&(MessageCfg){.id = "connect.refused",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"host", "port"},
                                          .values = where,
@@ -410,7 +410,7 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     return 1;
 }
 
-int cli_socket_write(const CliBytesSizeCtx *args)
+int platform_socket_write(const BytesSizeCtx *args)
 {
     const SOCKET handle_at = (SOCKET)(args->sock->handle - 1ULL);
     unsigned long long put = 0ULL;
@@ -428,7 +428,7 @@ int cli_socket_write(const CliBytesSizeCtx *args)
     return 1;
 }
 
-int cli_socket_read(const CliSizeBytesCtx *args)
+int platform_socket_read(const SizeBytesCtx *args)
 {
     const SOCKET handle_at = (SOCKET)(args->sock->handle - 1ULL);
     unsigned long long got = 0ULL;
@@ -445,7 +445,7 @@ int cli_socket_read(const CliSizeBytesCtx *args)
     return 1;
 }
 
-long long cli_socket_some(const CliCapacityCtx *args)
+long long platform_socket_some(const CapacityCtx *args)
 {
     // a piece is at max a gibibyte, which an int counts
     const int piece = (int)((args->capacity < (1ULL << 30u)) ? args->capacity : (1ULL << 30u));
@@ -456,24 +456,24 @@ long long cli_socket_some(const CliCapacityCtx *args)
     }
     if (read == 0)
     {
-        return CLI_SOCKET_CLOSED;
+        return SOCKET_CLOSED;
     }
-    return (WSAGetLastError() == WSAETIMEDOUT) ? CLI_SOCKET_WAITED : CLI_SOCKET_FAILED;
+    return (WSAGetLastError() == WSAETIMEDOUT) ? SOCKET_WAITED : SOCKET_FAILED;
 }
 
-void cli_socket_wait(const CliSockCtx *args)
+void command_line_socket_wait(const SockCtx *args)
 {
     const DWORD wait = args->milliseconds;
     setsockopt((SOCKET)(args->sock->handle - 1ULL), SOL_SOCKET, SO_RCVTIMEO, (const char *)&wait, sizeof(wait));
 }
 
-void cli_socket_write_wait(const CliSockCtx *args)
+void command_line_socket_write_wait(const SockCtx *args)
 {
     const DWORD wait = args->milliseconds;
     setsockopt((SOCKET)(args->sock->handle - 1ULL), SOL_SOCKET, SO_SNDTIMEO, (const char *)&wait, sizeof(wait));
 }
 
-void cli_socket_end(const CliSockCtx *args)
+void command_line_socket_end(const SockCtx *args)
 {
     if (args->sock->handle != 0ULL)
     {
@@ -481,7 +481,7 @@ void cli_socket_end(const CliSockCtx *args)
     }
 }
 
-void cli_socket_close(const CliErrMsgCtx *args)
+void platform_socket_close(const ErrMsgCtx *args)
 {
     if (args->sock_out->handle != 0ULL)
     {
@@ -490,10 +490,10 @@ void cli_socket_close(const CliErrMsgCtx *args)
     args->sock_out->handle = 0ULL;
 }
 
-int cli_port_free(const CliErrMsgPortCtx *args)
+int command_line_port_free(const ErrMsgPortCtx *args)
 {
     unsigned int *port = args->port_pointer;
-    SOCKET made = cli_sockets_start() ? socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) : INVALID_SOCKET;
+    SOCKET made = sockets_start() ? socket(AF_INET, SOCK_STREAM, IPPROTO_TCP) : INVALID_SOCKET;
     struct sockaddr_in address;
     memor.set(&(MemoriaCfg){.dst = &address, .val = 0, .bytes = sizeof(address)});
     address.sin_family = AF_INET;
@@ -507,7 +507,7 @@ int cli_port_free(const CliErrMsgPortCtx *args)
     }
     if (!bound)
     {
-        mmgr_line_put(args->err_msg, cli_message("connect.no-port-bound"));
+        mmgr_line_put(args->err_msg, command_line_message("connect.no-port-bound"));
         return 0;
     }
     *port = ntohs(address.sin_port);

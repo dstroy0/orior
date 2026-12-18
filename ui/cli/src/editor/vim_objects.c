@@ -20,7 +20,7 @@ static const struct
 // whether a unit is a blank
 EMBED_INLINE int objects_blank(const CliVimCtx *args)
 {
-    return EMBED_CALL(cli_text_table.white, CliTextCfg, .character = args->character);
+    return EMBED_CALL(text_table.white, TextCfg, .character = args->character);
 }
 
 // the word at `from`, a `big` one with every character but a blank, on its line, into `span`
@@ -125,7 +125,7 @@ EMBED_INLINE void objects_quoted(const CliVimCtx *args)
 // itself counted out where `on` is 0: 1 with it into `place_out`, or 0
 EMBED_INLINE int objects_opener(const CliVimCtx *args)
 {
-    CliPosition back = args->place;
+    Position back = args->place;
     int more = 1;
     if (!(args->on && (EMBED_CALL(cli_vim_motions_internal.character_at, CliVimCtx, .key = args->key,
                                   .place = args->place) == args->character)))
@@ -176,8 +176,8 @@ EMBED_INLINE void objects_bracketed(const CliVimCtx *args)
         return;
     }
     const unsigned long long levels = args->counted ? args->count : 1ULL;
-    CliPosition at = args->from;
-    CliPosition open = args->from;
+    Position at = args->from;
+    Position open = args->from;
     for (unsigned long long level = 0ULL; level < levels; level += 1ULL)
     {
         if (!EMBED_CALL(objects_opener, CliVimCtx, .key = args->key, .place = at, .from = args->from,
@@ -193,7 +193,7 @@ EMBED_INLINE void objects_bracketed(const CliVimCtx *args)
         }
     }
     unsigned long long depth = 0ULL;
-    CliPosition ahead = open;
+    Position ahead = open;
     int more =
         EMBED_CALL(cli_vim_motions_internal.forward, CliVimCtx, .key = args->key, .place = open, .place_out = &ahead);
     while (more)
@@ -219,10 +219,10 @@ EMBED_INLINE void objects_bracketed(const CliVimCtx *args)
     {
         return;
     }
-    CliPosition inside = open;
+    Position inside = open;
     (void)EMBED_CALL(cli_vim_motions_internal.forward, CliVimCtx, .key = args->key, .place = open,
                      .place_out = &inside);
-    CliPosition past = ahead;
+    Position past = ahead;
     (void)EMBED_CALL(cli_vim_motions_internal.forward, CliVimCtx, .key = args->key, .place = ahead, .place_out = &past);
     *args->span = (args->how == 'i') ? (CliVimSpan){1, inside, ahead, 0} : (CliVimSpan){1, open, past, 0};
 }

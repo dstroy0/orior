@@ -7,7 +7,7 @@
 // sees them before a commit, and takes them out in one step (prints.c)
 #ifndef PRINTS_H
 #define PRINTS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPrintsOutCfg CliPrintsOutCfg;

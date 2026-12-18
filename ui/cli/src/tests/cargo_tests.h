@@ -88,7 +88,7 @@ void cli_cargo_find(const CliCargoTestsCfg *args);
 // how many cargo tests a run of `supplied`, `count` tests by their names or files by their paths, starts (cargo_run.c)
 unsigned int cli_cargo_targets_free(const CliCargoTestsInputCfg *args);
 // the program that runs the test `id`, and the name that the harness gives it, built as cargo test builds it. Also the
-// package's folder for it to run in, for a debugger to start it. Each goes into a field sized for CLI_PATH_MAX_LEN: 1,
+// package's folder for it to run in, for a debugger to start it. Each goes into a field sized for PATH_MAX_LEN: 1,
 // or 0 with why given, as where the name or the program passes that room (cargo_binary.c)
 int cli_cargo_binary(const CliCargoTestsIdCfg *args);
 

@@ -78,7 +78,7 @@ EMBED_INLINE unsigned int cli_characters_append(const PythonPathsParseCtx *args)
     VerbaLinea line = cli_text_line(args->py);
     for (unsigned int at = args->from; at < args->to; at += 1u)
     {
-        EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line,
+        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
                    .character = args->py->character[at]);
     }
     return EMBED_CALL(cli_text_line_append, PythonPathsParseCtx, .py = args->py, .line = &line);
@@ -233,12 +233,12 @@ EMBED_INLINE unsigned int cli_string(const PythonPathsParseCtx *args)
                 const unsigned int escaped = args->py->character[args->py->at];
                 args->py->at += 1u;
                 const int unescaped = (escaped == 't') ? '\t' : escaped;
-                EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line,
+                EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
                            .character = (escaped == 'n') ? '\n' : unescaped);
             }
             continue;
         }
-        EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line, .character = next);
+        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line, .character = next);
     }
     return CLI_PY_NONE;
 }

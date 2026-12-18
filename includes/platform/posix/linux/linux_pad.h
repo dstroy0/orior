@@ -8,7 +8,7 @@
 #include "../posix_kernel.h"
 
 // the descriptors that the pads add to a wait at most: the inotify on the folder and one for each pad
-#define LINUX_PADS_WAITS (GUI_GAMEPADS + 1u)
+#define LINUX_PADS_WAITS (GAMEPADS + 1u)
 
 typedef struct LinuxPadsCfg LinuxPadsCfg;
 
@@ -25,9 +25,9 @@ void linux_pads_ready(const LinuxPadsCfg *args);
 
 struct LinuxPadsCfg
 {
-    void (*each)(void *context, const GuiInput *input);
+    void (*each)(void *context, const Input *input);
     void *context;
-    const GuiSystemPadsCfg *pads;
+    const SystemPadsCfg *pads;
     KernelWait *waits;
     const KernelWait *waits_read;
     unsigned int count;

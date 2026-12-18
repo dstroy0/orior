@@ -9,7 +9,7 @@
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "sessions.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // A macro: whether its record is in use, its name, and the steps and where each starts in the bytes. Also the bytes in
 // use, and the bytes
@@ -40,7 +40,7 @@ typedef struct
     unsigned long long ran;
     int pending;
     int done;
-    char text[CLI_ERR_MSG_MAX_LEN];
+    char text[ERR_MSG_MAX_LEN];
     VerbaLinea line;
 } DoorMacroCtx;
 
@@ -60,7 +60,7 @@ typedef struct
 static DoorMacroCtx s_macros;
 
 // The jobs of the macros, on a claim and job ring of their own. Only a job reads and writes them
-static CliJobRing s_macros_jobs = CLI_JOB_RING_INIT(s_macros_jobs);
+static JobRing s_macros_jobs = JOB_RING_INIT(s_macros_jobs);
 
 // the record at `at` read into `macro`, and `macro_read` written at `at`
 EMBED_INLINE void macro_read(const DoorMacroOpCtx *args)
@@ -93,7 +93,7 @@ EMBED_INLINE int macros_cell_ready_with(CliMacrosCellReadyCell *cell)
         return 1;
     }
     s_macros.cell =
-        g_platform_guard->movable_buf_alloc((unsigned long long)CLI_DOOR_MACROS * sizeof(DoorMacro), g_cli_comms_owner);
+        g_platform_guard->movable_buf_alloc((unsigned long long)CLI_DOOR_MACROS * sizeof(DoorMacro), g_comms_owner);
     if (s_macros.cell == NULL)
     {
         return 0;
@@ -109,7 +109,7 @@ EMBED_INLINE int macros_cell_ready_with(CliMacrosCellReadyCell *cell)
 // the cell of records taken where none is, each record free: 1, or 0 where no cell is free
 EMBED_INLINE int macros_cell_ready(void)
 {
-    CliMacrosCellReadyCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_comms_owner);
+    CliMacrosCellReadyCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_comms_owner);
     if (cell == NULL)
     {
         return 0;
@@ -117,7 +117,7 @@ EMBED_INLINE int macros_cell_ready(void)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = macros_cell_ready_with(cell);
-    g_platform_guard->buf_release(cell, g_cli_comms_owner);
+    g_platform_guard->buf_release(cell, g_comms_owner);
     return done;
 }
 
@@ -156,13 +156,13 @@ EMBED_INLINE int macro_named(const DoorMacroOpCtx *args)
 // the menu word of the menu whose item has the command `command`, into `word_out`: 1, or 0 where no menu has it
 EMBED_INLINE int macro_menu_word(const DoorMacroOpCtx *args)
 {
-    const unsigned int menus = cli_menus();
+    const unsigned int menus = command_line_menus();
     for (unsigned int menu = 0u; menu < menus; menu += 1u)
     {
-        CliItem item;
-        if (cli_menu_command(&(CliCommandsMenuCfg){.menu = menu, .word_text = args->command, .item = &item}))
+        CommandLineItem item;
+        if (command_line_menu_command(&(CommandsMenuCfg){.menu = menu, .word_text = args->command, .item = &item}))
         {
-            EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = menu,
+            EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = menu,
                        .word_out = args->word_out);
             return 1;
         }
@@ -182,26 +182,26 @@ static int cli_door_macro_record_run(const CliDoorMacroCfg *args)
 {
     if (s_macros.recording)
     {
-        mmgr_line_put(args->err_msg, cli_message("macro.window-already-records-macro"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.window-already-records-macro"));
         return 0;
     }
     if ((args->name == NULL) || (args->name[0] == '\0'))
     {
-        mmgr_line_put(args->err_msg, cli_message("macro.type-name"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.type-name"));
         return 0;
     }
     DoorMacro macro;
     unsigned int at = 0u;
     if (!EMBED_CALL(macro_named, DoorMacroOpCtx, .name = args->name, .macro = &macro, .at_out = &at, .make = 1))
     {
-        mmgr_line_put(args->err_msg, cli_message("macro.no-record-free-another"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.no-record-free-another"));
         return 0;
     }
     VerbaLinea name = {macro.name, sizeof(macro.name), 0ULL};
     mmgr_line_put(&name, args->name);
     if (mmgr_line_finish(&name) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("macro.name-does-not-fit"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.name-does-not-fit"));
         return 0;
     }
     macro.used = 1;
@@ -229,7 +229,7 @@ static void cli_door_macro_record_job(void *context)
 int cli_door_macro_record(const CliDoorMacroCfg *args)
 {
     CliDoorMacroRecordJob job = {args, 0};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_record_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_record_job, &job);
     return job.out;
 }
 
@@ -237,7 +237,7 @@ static int cli_door_macro_stop_run(const CliDoorMacroCfg *args)
 {
     if (!s_macros.recording)
     {
-        mmgr_line_put(args->err_msg, cli_message("macro.no-macro-records"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.no-macro-records"));
         return 0;
     }
     s_macros.recording = 0;
@@ -266,7 +266,7 @@ static void cli_door_macro_stop_job(void *context)
 int cli_door_macro_stop(const CliDoorMacroCfg *args)
 {
     CliDoorMacroStopJob job = {args, 0};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_stop_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_stop_job, &job);
     return job.out;
 }
 
@@ -290,7 +290,7 @@ static void cli_door_macro_recording_job(void *context)
 int cli_door_macro_recording(void)
 {
     CliDoorMacroRecordingJob job = {0};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_recording_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_recording_job, &job);
     return job.out;
 }
 
@@ -300,7 +300,7 @@ static int cli_door_macro_recorded_run(const CliDoorMacroCfg *args)
     {
         return 0;
     }
-    char menu[CLI_LABEL_MAX_LEN];
+    char menu[LABEL_MAX_LEN];
     if (!EMBED_CALL(macro_menu_word, DoorMacroOpCtx, .command = args->command, .word_out = menu))
     {
         return 0;
@@ -349,7 +349,7 @@ static void cli_door_macro_recorded_job(void *context)
 int cli_door_macro_recorded(const CliDoorMacroCfg *args)
 {
     CliDoorMacroRecordedJob job = {args, 0};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_recorded_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_recorded_job, &job);
     return job.out;
 }
 
@@ -381,7 +381,7 @@ static void cli_door_macro_list_run(const CliDoorMacroCfg *args)
     }
     if (listed == 0u)
     {
-        mmgr_line_put(out, cli_message("macro.no-macros"));
+        mmgr_line_put(out, command_line_message("macro.no-macros"));
     }
 }
 
@@ -400,7 +400,7 @@ static void cli_door_macro_list_job(void *context)
 void cli_door_macro_list(const CliDoorMacroCfg *args)
 {
     CliDoorMacroListJob job = {args};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_list_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_list_job, &job);
 }
 
 static int cli_door_macro_forget_run(const CliDoorMacroCfg *args)
@@ -410,7 +410,7 @@ static int cli_door_macro_forget_run(const CliDoorMacroCfg *args)
     if ((args->name == NULL) ||
         !EMBED_CALL(macro_named, DoorMacroOpCtx, .name = args->name, .macro = &macro, .at_out = &at, .make = 0))
     {
-        cli_message_put(&(CliMessageCfg){.id = "macro.no-macro-named",
+        command_line_message_put(&(MessageCfg){.id = "macro.no-macro-named",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){(args->name != NULL) ? args->name : ""},
@@ -442,7 +442,7 @@ static void cli_door_macro_forget_job(void *context)
 int cli_door_macro_forget(const CliDoorMacroCfg *args)
 {
     CliDoorMacroForgetJob job = {args, 0};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_forget_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_forget_job, &job);
     return job.out;
 }
 
@@ -453,11 +453,11 @@ EMBED_INLINE int macro_step_sent(const DoorMacroOpCtx *args)
 {
     DoorMacro macro;
     EMBED_CALL(macro_read, DoorMacroOpCtx, .at = s_macros.sent, .macro = &macro);
-    const char *field[CLI_WORDS_MAX + 4u];
+    const char *field[WORDS_MAX + 4u];
     unsigned int fields = 0u;
     unsigned int at = macro.start[s_macros.step];
     const unsigned int end = (s_macros.step + 1u < macro.steps) ? macro.start[s_macros.step + 1u] : macro.length;
-    while ((at < end) && (fields < CLI_WORDS_MAX + 2u))
+    while ((at < end) && (fields < WORDS_MAX + 2u))
     {
         field[fields] = macro.bytes + at;
         fields += 1u;
@@ -466,15 +466,15 @@ EMBED_INLINE int macro_step_sent(const DoorMacroOpCtx *args)
     (void)args;
     if (fields < 2u)
     {
-        mmgr_line_put(&s_macros.line, cli_message("macro.step-no-command"));
+        mmgr_line_put(&s_macros.line, command_line_message("macro.step-no-command"));
         s_macros.done = 0;
         return 0;
     }
-    const char *words[CLI_WORDS_MAX + 2u];
+    const char *words[WORDS_MAX + 2u];
     unsigned int count = 0u;
-    const int pointer_step = cellul.eq(&(CatenaFinitaCfg){.src = field[1], .other = "pointer", .cap = CLI_POOL_BYTES});
+    const int pointer_step = cellul.eq(&(CatenaFinitaCfg){.src = field[1], .other = "pointer", .cap = POOL_BYTES});
     const int named =
-        (fields > 2u) && cellul.eq(&(CatenaFinitaCfg){.src = field[2], .other = "--as", .cap = CLI_POOL_BYTES});
+        (fields > 2u) && cellul.eq(&(CatenaFinitaCfg){.src = field[2], .other = "--as", .cap = POOL_BYTES});
     if (pointer_step && !named)
     {
         words[count] = "--as";
@@ -486,14 +486,14 @@ EMBED_INLINE int macro_step_sent(const DoorMacroOpCtx *args)
         words[count] = field[field_at];
         count += 1u;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_sessions.send, CliSessionsCfg, .menu = field[0], .command = field[1], .request = words,
                     .count = count, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
-        cli_message_put(
-            &(CliMessageCfg){.id = "macro.step-not-sent",
+        command_line_message_put(
+            &(MessageCfg){.id = "macro.step-not-sent",
                              .out = &s_macros.line,
                              .names = (const char *const[]){"why"},
                              .values = (const char *const[]){why},
@@ -511,7 +511,7 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
 {
     if (s_macros.sending || s_macros.pending)
     {
-        mmgr_line_put(args->err_msg, cli_message("macro.macro-sent-already"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.macro-sent-already"));
         return 0;
     }
     DoorMacro macro;
@@ -519,7 +519,7 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
     if ((args->name == NULL) ||
         !EMBED_CALL(macro_named, DoorMacroOpCtx, .name = args->name, .macro = &macro, .at_out = &at, .make = 0))
     {
-        cli_message_put(&(CliMessageCfg){.id = "macro.no-macro-named",
+        command_line_message_put(&(MessageCfg){.id = "macro.no-macro-named",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){(args->name != NULL) ? args->name : ""},
@@ -528,12 +528,12 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
     }
     if (macro.steps == 0u)
     {
-        mmgr_line_put(args->err_msg, cli_message("macro.macro-no-steps"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.macro-no-steps"));
         return 0;
     }
     if (s_macros.recording && (s_macros.recorded == at))
     {
-        mmgr_line_put(args->err_msg, cli_message("macro.macro-recording-did-not"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.macro-recording-did-not"));
         return 0;
     }
     VerbaLinea sender = {s_macros.sender, sizeof(s_macros.sender), 0ULL};
@@ -541,13 +541,13 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
     {
         mmgr_line_put(&sender, args->sender);
     }
-    else if (!cli_machine_name(&sender))
+    else if (!platform_machine_name(&sender))
     {
         mmgr_line_put(&sender, "sender");
     }
     if (mmgr_line_finish(&sender) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("macro.sender-s-name-passes"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.sender-s-name-passes"));
         return 0;
     }
     EMBED_CALL(macro_answer_begin, DoorMacroOpCtx, .done = 1);
@@ -561,7 +561,7 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
     {
         s_macros.sending = 0;
         s_macros.pending = 0;
-        mmgr_line_put(args->err_msg, cli_message("macro.sessions-took-no-request"));
+        mmgr_line_put(args->err_msg, command_line_message("macro.sessions-took-no-request"));
         return 0;
     }
     return 1;
@@ -583,7 +583,7 @@ static void cli_door_macro_send_job(void *context)
 int cli_door_macro_send(const CliDoorMacroCfg *args)
 {
     CliDoorMacroSendJob job = {args, 0};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_send_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_send_job, &job);
     return job.out;
 }
 
@@ -607,7 +607,7 @@ static void cli_door_macro_pending_job(void *context)
 int cli_door_macro_pending(void)
 {
     CliDoorMacroPendingJob job = {0};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_pending_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_pending_job, &job);
     return job.out;
 }
 
@@ -619,7 +619,7 @@ static int cli_door_macro_step_run(const CliDoorMacroCfg *args)
     }
     if (s_macros.sending)
     {
-        char text[CLI_ERR_MSG_MAX_LEN];
+        char text[ERR_MSG_MAX_LEN];
         VerbaLinea line = {text, sizeof(text), 0ULL};
         int done = 0;
         if (!EMBED_CALL(cli_sessions.step, CliSessionsCfg, .out = &line, .done = &done))
@@ -653,14 +653,14 @@ static int cli_door_macro_step_run(const CliDoorMacroCfg *args)
         // the count goes before the gathered lines: the call moves the text up by the count's length
         char head[64];
         VerbaLinea count = {head, sizeof(head), 0ULL};
-        cli_message_put(
-            &(CliMessageCfg){.id = (s_macros.ran == 1ULL) ? "macro.step-every-host" : "macro.steps-every-host",
+        command_line_message_put(
+            &(MessageCfg){.id = (s_macros.ran == 1ULL) ? "macro.step-every-host" : "macro.steps-every-host",
                              .out = &count,
                              .number_names = (const char *const[]){"ran"},
                              .numbers = (const unsigned long long[]){(unsigned long long)(s_macros.ran)},
                              .number_count = 1u});
         (void)mmgr_line_finish(&count);
-        char gathered[CLI_ERR_MSG_MAX_LEN];
+        char gathered[ERR_MSG_MAX_LEN];
         VerbaLinea rest = {gathered, sizeof(gathered), 0ULL};
         mmgr_line_put_n(&rest, s_macros.text, s_macros.line.at);
         (void)mmgr_line_finish(&rest);
@@ -691,7 +691,7 @@ static void cli_door_macro_step_job(void *context)
 int cli_door_macro_step(const CliDoorMacroCfg *args)
 {
     CliDoorMacroStepJob job = {args, 0};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_step_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_step_job, &job);
     return job.out;
 }
 
@@ -716,14 +716,14 @@ static void cli_door_macro_answered_job(void *context)
 void cli_door_macro_answered(const CliDoorMacroCfg *args)
 {
     CliDoorMacroAnsweredJob job = {args};
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_answered_job, &job);
+    job_ring_run(&s_macros_jobs, cli_door_macro_answered_job, &job);
 }
 
 static void cli_door_macro_close_run(void)
 {
     if (s_macros.cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_macros.cell, g_cli_comms_owner);
+        (void)g_platform_guard->movable_buf_release(s_macros.cell, g_comms_owner);
     }
     s_macros.cell = NULL;
     s_macros.recording = 0;
@@ -740,5 +740,5 @@ static void cli_door_macro_close_job(void *context)
 
 void cli_door_macro_close(void)
 {
-    cli_job_ring_run(&s_macros_jobs, cli_door_macro_close_job, NULL);
+    job_ring_run(&s_macros_jobs, cli_door_macro_close_job, NULL);
 }

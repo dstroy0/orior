@@ -16,7 +16,7 @@
 typedef struct
 {
     const CliCargoTarget *target;
-    const CliJson *json;
+    const Json *json;
     unsigned int types;
     const char *name;
     const CliCargoFound *one;
@@ -31,30 +31,30 @@ typedef struct
 // whether Cargo's word of an artifact, its target's types and name, is of the target
 EMBED_INLINE int binary_is(const CargoBinaryCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     int is_lib = 0;
     int is_bin = 0;
     int is_test = 0;
-    for (unsigned int index = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = args->types, .index = index) != CLI_JSON_NONE;
+    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                             .json_read = json, .array = args->types, .index = index) != JSON_NONE;
          index += 1u)
     {
         const char *const type =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                           .json_read = json, .array = args->types, .index = index),
                        .length_pointer = NULL);
         if (type == NULL)
         {
             continue;
         }
-        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = CLI_POOL_BYTES});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = POOL_BYTES});
         is_lib = is_lib ||
                  ((length >= 3u) &&
-                  (cellul.eq(&(CatenaFinitaCfg){.src = type + length - 3u, .other = "lib", .cap = CLI_POOL_BYTES}))) ||
-                 (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "proc-macro", .cap = CLI_POOL_BYTES}));
-        is_bin = is_bin || (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "bin", .cap = CLI_POOL_BYTES}));
-        is_test = is_test || (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "test", .cap = CLI_POOL_BYTES}));
+                  (cellul.eq(&(CatenaFinitaCfg){.src = type + length - 3u, .other = "lib", .cap = POOL_BYTES}))) ||
+                 (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "proc-macro", .cap = POOL_BYTES}));
+        is_bin = is_bin || (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "bin", .cap = POOL_BYTES}));
+        is_test = is_test || (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "test", .cap = POOL_BYTES}));
     }
     if (args->target->type == CLI_CARGO_LIB)
     {
@@ -63,70 +63,70 @@ EMBED_INLINE int binary_is(const CargoBinaryCtx *args)
     if (args->target->type == CLI_CARGO_BIN)
     {
         return is_bin &&
-               (cellul.eq(&(CatenaFinitaCfg){.src = args->target->name, .other = args->name, .cap = CLI_POOL_BYTES}));
+               (cellul.eq(&(CatenaFinitaCfg){.src = args->target->name, .other = args->name, .cap = POOL_BYTES}));
     }
     return is_test &&
-           (cellul.eq(&(CatenaFinitaCfg){.src = args->target->name, .other = args->name, .cap = CLI_POOL_BYTES}));
+           (cellul.eq(&(CatenaFinitaCfg){.src = args->target->name, .other = args->name, .cap = POOL_BYTES}));
 }
 
 // the program that one line of Cargo's words, `size` bytes of `line`, names for the test, into `program`, sized for
-// CLI_PATH_MAX_LEN. The call reads the line into a tree with its size, and gives the tree back. 1, 0 where it names
+// PATH_MAX_LEN. The call reads the line into a tree with its size, and gives the tree back. 1, 0 where it names
 // none, or -1 where the program's path passes the room
 EMBED_INLINE int binary_line(const CargoBinaryCtx *args)
 {
     unsigned long long size = args->size;
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
     const unsigned int message =
         (size <= CLI_CARGO_LINE_TEXT)
-            ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
+            ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                          .text = args->line, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &unread,
-                         .owner = g_cli_tests_owner)
-            : CLI_JSON_NONE;
+                         .owner = g_tests_owner)
+            : JSON_NONE;
     const char *const reason =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                       .object = message, .name = "reason"),
                    .length_pointer = NULL);
-    const unsigned int test = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
-                                         .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int test = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                         .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                               .json_read = &json, .object = message, .name = "profile"),
                                          .name = "test");
-    const unsigned int target = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+    const unsigned int target = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                            .object = message, .name = "target");
     const char *const name =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                       .object = target, .name = "name"),
                    .length_pointer = NULL);
     const char *const executable =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                       .object = message, .name = "executable"),
                    .length_pointer = NULL);
     const int named =
         (reason != NULL) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "compiler-artifact", .cap = CLI_POOL_BYTES})) &&
-        EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json, .node = test,
+        (cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "compiler-artifact", .cap = POOL_BYTES})) &&
+        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = test,
                    .type = CFG_JSON_TRUE) &&
         (executable != NULL) &&
         EMBED_CALL(binary_is, CargoBinaryCtx, .target = &args->one->target, .json = &json,
-                   .types = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+                   .types = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                        .object = target, .name = "type"),
                    .name = (name != NULL) ? name : "");
     // the room of the program is a path's, and Cargo writes the path of a deep tree past it
     const unsigned long long length =
-        named ? cellul.len(&(CatenaFinitaCfg){.src = executable, .cap = CLI_PATH_MAX_LEN}) : 0ULL;
-    const int fits = named && (length < CLI_PATH_MAX_LEN);
+        named ? cellul.len(&(CatenaFinitaCfg){.src = executable, .cap = PATH_MAX_LEN}) : 0ULL;
+    const int fits = named && (length < PATH_MAX_LEN);
     if (fits)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->program, .src = executable, .bytes = length + 1u});
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return fits ? 1 : (named ? -1 : 0);
 }
@@ -139,8 +139,8 @@ EMBED_INLINE int binary_read(const CargoBinaryCtx *args)
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        const CliTextLine bounds =
-            EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = args->out, .at = at, .size = size);
+        const TextLine bounds =
+            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = args->out, .at = at, .size = size);
         const unsigned long long end = bounds.stop;
         const unsigned long long start = at;
         at = bounds.next;
@@ -157,7 +157,7 @@ EMBED_INLINE int binary_read(const CargoBinaryCtx *args)
 // What one call of binary_build works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    char path[CLI_PATH_TEXT];
+    char path[PATH_TEXT];
 } CliBinaryBuildCell;
 
 // binary_build, working in `cell`
@@ -165,14 +165,14 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
 {
     const char *root = args->root;
     VerbaLinea *err_msg = args->err_msg;
-    char cargo[CLI_PATH_MAX_LEN];
-    char manifest[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "rust", .name = "cargo", .path = cargo,
+    char cargo[PATH_MAX_LEN];
+    char manifest[PATH_MAX_LEN];
+    if (!EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "rust", .name = "cargo", .path = cargo,
                     .err_msg = err_msg))
     {
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = args->one->manifest, .joined = manifest);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = args->one->manifest, .joined = manifest);
     const char *words[12] = {cargo, "test", "--no-run", "--message-format=json", "--package", args->one->package};
     unsigned int count = 6u;
     if (args->one->target.type == CLI_CARGO_LIB)
@@ -196,14 +196,14 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
     words[count] = "--manifest-path";
     words[count + 1u] = manifest;
     words[count + 2u] = NULL;
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->path,
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
                .size = sizeof(cell->path));
     const PlatformSetting settings[1] = {{"PATH", cell->path}};
-    CliRunResult *const run_result = cli_run_result_alloc();
-    if (!EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = args->package, .settings = settings,
+    RunResult *const run_result = run_result_alloc();
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->package, .settings = settings,
                     .count = 1u, .run_result = run_result, .err_msg = err_msg))
     {
-        EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+        EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         return 0;
     }
     const int read = EMBED_CALL(binary_read, CargoBinaryCtx, .one = args->one, .out = run_result->out,
@@ -211,7 +211,7 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
     const int built = read > 0;
     if (read < 0)
     {
-        cli_message_put(&(CliMessageCfg){.id = "cargo-binary.program-path-too-long",
+        command_line_message_put(&(MessageCfg){.id = "cargo-binary.program-path-too-long",
                                          .out = err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->one->test.id},
@@ -220,33 +220,33 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
     else if (!built)
     {
         char error[4096];
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         long long line = 0LL;
         unsigned long long length = 0ULL;
         if (EMBED_CALL(cli_cargo_report_size.cargo_build_error, CliCargoReportSizeCfg, .output = run_result->err,
                        .size = run_result->err_size, .error = error, .capacity = sizeof(error), .length = &length,
                        .path = path, .line = &line))
         {
-            mmgr_line_put(err_msg, cli_message("cargo-binary.test-s-build-failed"));
+            mmgr_line_put(err_msg, command_line_message("cargo-binary.test-s-build-failed"));
             mmgr_line_put_n(err_msg, error, length);
         }
         else
         {
-            cli_message_put(&(CliMessageCfg){.id = "cargo-binary.cargo-test-built-no",
+            command_line_message_put(&(MessageCfg){.id = "cargo-binary.cargo-test-built-no",
                                              .out = err_msg,
                                              .names = (const char *const[]){"id"},
                                              .values = (const char *const[]){args->one->test.id},
                                              .count = 1u});
         }
     }
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return built;
 }
 
 // the program for the test found `one` built, read and written into `program`: 1, or 0 with why given
 EMBED_INLINE int binary_build(const CargoBinaryCtx *args)
 {
-    CliBinaryBuildCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_tests_owner);
+    CliBinaryBuildCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_tests_owner);
     if (cell == NULL)
     {
         return 0;
@@ -254,7 +254,7 @@ EMBED_INLINE int binary_build(const CargoBinaryCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = binary_build_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_tests_owner);
+    g_platform_guard->buf_release(cell, g_tests_owner);
     return done;
 }
 
@@ -273,25 +273,25 @@ static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryC
          at += 1u)
     {
         one = (cellul.eq(&(CatenaFinitaCfg){
-                  .src = cell->binary_tests.found[at].test.id, .other = args->id, .cap = CLI_POOL_BYTES}))
+                  .src = cell->binary_tests.found[at].test.id, .other = args->id, .cap = POOL_BYTES}))
                   ? &cell->binary_tests.found[at]
                   : NULL;
     }
     int built = 0;
     // the name that the harness gives a test joins its modules, and the caller's room for it is a path's
     const unsigned long long full_length =
-        (one != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = one->full, .cap = CLI_PATH_MAX_LEN}) : 0ULL;
+        (one != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = one->full, .cap = PATH_MAX_LEN}) : 0ULL;
     if (one == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "cargo-binary.not-rust-test-project",
+        command_line_message_put(&(MessageCfg){.id = "cargo-binary.not-rust-test-project",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->id},
                                          .count = 1u});
     }
-    else if (full_length == CLI_PATH_MAX_LEN)
+    else if (full_length == PATH_MAX_LEN)
     {
-        cli_message_put(&(CliMessageCfg){.id = "cargo-binary.test-name-too-long",
+        command_line_message_put(&(MessageCfg){.id = "cargo-binary.test-name-too-long",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->id},
@@ -299,12 +299,12 @@ static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryC
     }
     else
     {
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
         mmgr_line_put_n(&folder_line, one->manifest,
-                        cellul.len(&(CatenaFinitaCfg){.src = one->manifest, .cap = CLI_POOL_BYTES}) - 10u);
+                        cellul.len(&(CatenaFinitaCfg){.src = one->manifest, .cap = POOL_BYTES}) - 10u);
         mmgr_line_finish(&folder_line);
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = folder, .joined = args->package);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = folder, .joined = args->package);
         built = EMBED_CALL(binary_build, CargoBinaryCtx, .root = args->root, .one = one, .package = args->package,
                            .program = args->program, .err_msg = args->err_msg);
         if (built)
@@ -316,17 +316,17 @@ static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryC
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
-    g_platform_guard->buf_release(cell->binary_tests.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(cell->binary_tests.found, g_cargo_owner);
     cell->binary_tests = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
     return built;
 }
 
 int cli_cargo_binary(const CliCargoTestsIdCfg *args)
 {
-    CliCargoBinaryCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_tests_owner);
+    CliCargoBinaryCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_tests_owner);
     if (cell == NULL)
     {
         return 0;
@@ -334,6 +334,6 @@ int cli_cargo_binary(const CliCargoTestsIdCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_cargo_binary_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_tests_owner);
+    g_platform_guard->buf_release(cell, g_tests_owner);
     return done;
 }

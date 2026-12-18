@@ -13,7 +13,7 @@ until a fix lands and a test shows the fix works.
 `requests_send_run` at `ui/cli/src/requests/requests_pane.c:1127`, and the next commands run on the main thread while
 it works. In 3 of about 14 runs under `harness.py window check comms` the job faults in `mmgr_memor_cmp`, called from
 `parse_begins` at `ui/cli/src/requests/requests_parse.c:55`. At that time the main thread is in `cli_requests_nearest`
-at `requests_values.c:58`, under `cli_requests_pane_curl`. Each thread reads the file through `cli_document_text_each`
+at `requests_values.c:58`, under `cli_requests_pane_curl`. Each thread reads the file through `document_text_each`
 and parses its own copy.
 
 The fault did not come in 10 runs of the program alone, nor in 8 under gdb. The cause is still to find.
@@ -69,9 +69,9 @@ No code uses these types now.
 
 ### Two functions with one name
 
-- `ui/cli/src/command_line/command_line.c:60` defines `void cli_cut(const CliCommandLineTextSizeCtx *args)`, which
+- `ui/cli/src/command_line/command_line.c:60` defines `void command_line_cut(const CommandLineTextSizeCtx *args)`, which
   `command_line_internal.h` declares for the whole program. `ui/cli/src/editor/pages_edit.c:81` defines
-  `EMBED_INLINE CliPagePiece cli_cut(const PagesEditCtx *args)`, a different function with the same name. The build
+  `EMBED_INLINE CliPagePiece command_line_cut(const PagesEditCtx *args)`, a different function with the same name. The build
   compiles now, because `pages_edit.c` does not include `command_line_internal.h`. Where a file includes both
   declarations, the build stops with a conflict of types. The library keeps one global namespace, and each name stands
   for one function.
@@ -79,7 +79,7 @@ No code uses these types now.
 ## Comments still to correct
 
 - About 240 comments in `ui/` name a lock. Commit 76c9f3583 took out every mutex, but some locks are real:
-  `checkers_lock`, `cli_lsp_writer_lock`, `cli_archive_lock` and `cli_validate_lock`. The pass checks each comment
+  `checkers_lock`, `lsp_writer_lock`, `cli_archive_lock` and `cli_validate_lock`. The pass checks each comment
   against the code of its file when it gets to that file.
 - `includes/toolchains/toolchains_chosen.c` says "Under the cache's lock" at lines 375, 398, 454 and 518, and line 31
   says each tool locks the cache. Commit 76c9f3583 took the cache's lock out of that file, and it has no lock now.
@@ -94,8 +94,8 @@ No code uses these types now.
 
 ## Checked, not a fault
 
-- clangd marks `GUI_BLOCK_TAB_BEADS` as undeclared at `ui/gui/src/preferences.c:1795` and `ui/gui/src/tabs.c:273`. The
-  build defines it through `-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)` in `ui/cli/build.sh:117` and
+- clangd marks `BLOCK_TAB_BEADS` as undeclared at `ui/gui/src/preferences.c:1795` and `ui/gui/src/tabs.c:273`. The
+  build defines it through `-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)` in `ui/cli/build.sh:117` and
   `utils/test/src/ui/gui/gui_test.sh:44`. The editor's compile flags do not have that definition.
 - clangd marks the member `export` at `ui/cli/src/databases/db.h:352` as an error. Thus clangd reads the header as
   C++, where `export` is a keyword. In C it is a plain name, and the C build compiles it.

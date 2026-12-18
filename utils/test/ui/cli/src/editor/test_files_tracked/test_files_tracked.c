@@ -23,15 +23,15 @@ static const char *const s_init[2] = {"init", "-q"};
 
 static char s_out[1u << 16u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_error[1024];
 
 // a file of the tree `root` written at `name`, `size` bytes of `bytes`
 static void bytes_written(const char *root, const char *name, const void *bytes, unsigned long long size)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                         .bytes = bytes, .size = size),
                              name);
@@ -40,7 +40,7 @@ static void bytes_written(const char *root, const char *name, const void *bytes,
 // the folder `name` of the tree `root` made with every folder above it, its path in `path`
 static void folder_created(const char *root, const char *name, char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(root) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -56,7 +56,7 @@ static void folder_created(const char *root, const char *name, char *path)
 // a repository with an ignored folder, and folders made after git reads its view, at s_root
 static void tracked_tree_written(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     cli_unity_folder("files_tracked", s_root);
@@ -65,8 +65,8 @@ static void tracked_tree_written(void)
     bytes_written(s_root, "a.txt", "one", 3ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = s_root,
                                 .request = s_init, .count = 2u, .out = &out, .err_msg = &err_msg));
-    cli_tree_forgotten();
-    (void)EMBED_CALL(cli_files_root_path.track, CliFilesRootPathCfg, .root = s_root, .path = "a.txt");
+    tree_forgotten();
+    (void)EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_root, .path = "a.txt");
     bytes_written(s_root, "made/new.txt", "two", 3ULL);
     folder_created(s_root, "made/deeper", path);
     bytes_written(s_root, "made/deeper/more.txt", "three", 5ULL);
@@ -81,32 +81,32 @@ void setUp(void)
 
 void tearDown(void)
 {
-    cli_tree_forgotten();
+    tree_forgotten();
 }
 
 void test_a_file_git_would_track_is_tracked(void)
 {
     tracked_tree_written();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_path.track, CliFilesRootPathCfg, .root = s_root, .path = "a.txt"));
+    TEST_ASSERT_TRUE(EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_root, .path = "a.txt"));
 }
 
 void test_a_file_in_a_folder_created_since_is_tracked(void)
 {
     tracked_tree_written();
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_files_root_path.track, CliFilesRootPathCfg, .root = s_root, .path = "made/new.txt"));
+        EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_root, .path = "made/new.txt"));
 }
 
 void test_a_file_a_folder_further_down_is_tracked(void)
 {
     tracked_tree_written();
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_files_root_path.track, CliFilesRootPathCfg, .root = s_root, .path = "made/deeper/more.txt"));
+        EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_root, .path = "made/deeper/more.txt"));
 }
 
 void test_a_file_under_a_folder_git_ignores_is_not_tracked(void)
 {
     tracked_tree_written();
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_files_root_path.track, CliFilesRootPathCfg, .root = s_root, .path = "out/deep/x.o"));
+        EMBED_CALL(files_root_path.track, FilesRootPathCfg, .root = s_root, .path = "out/deep/x.o"));
 }

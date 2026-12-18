@@ -20,9 +20,9 @@
 #include "symbols_tree.h"
 
 // One leaf of the name that a walk noted: its line, its span in UTF-16 units, and its line's text. Also a place among
-// the texts, and how many bytes. Also the definition in effect there, its path a place among the paths, CLI_JSON_NONE
+// the texts, and how many bytes. Also the definition in effect there, its path a place among the paths, JSON_NONE
 // for none, and its line. Then whether the function region it is in declares the name a local or a parameter. Last,
-// that region's first leaf, CLI_JSON_NONE where it is in none
+// that region's first leaf, JSON_NONE where it is in none
 typedef struct
 {
     unsigned int line;
@@ -81,9 +81,9 @@ typedef struct
     const char *defined;
     unsigned int line;
     unsigned int region;
-    CliUsage each;
+    CodeUsage each;
     void *context;
-    CliOpenText open_text;
+    OpenText open_text;
     void *open_text_context;
     unsigned long long *size_pointer;
     int *mapped;
@@ -123,7 +123,7 @@ EMBED_INLINE void usages_regions_read(const SymbolsUsagesCtx *args)
     unsigned int depth = 0u;
     unsigned int statement = 0u;
     unsigned int open = 0u;
-    unsigned int directive_line = CLI_SLICE_NOWHERE;
+    unsigned int directive_line = SLICE_NOWHERE;
     for (unsigned int leaf = 0u; leaf < read->count; leaf += 1u)
     {
         if (EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = read, .leaf = leaf,
@@ -167,7 +167,7 @@ EMBED_INLINE void usages_regions_read(const SymbolsUsagesCtx *args)
     args->usages_out->refused |= !mmgr_line_ok(&args->usages_out->regions.line);
 }
 
-// the place among the regions of the one the leaf `leaf` is in, CLI_JSON_NONE where it is in none
+// the place among the regions of the one the leaf `leaf` is in, JSON_NONE where it is in none
 EMBED_INLINE unsigned int usages_region_get(const SymbolsUsagesCtx *args)
 {
     unsigned int low = 0u;
@@ -187,7 +187,7 @@ EMBED_INLINE unsigned int usages_region_get(const SymbolsUsagesCtx *args)
     return ((low < args->usages->region_count) &&
             (EMBED_CALL(usages_region_at, SymbolsUsagesCtx, .usages = args->usages, .at = low)->head <= args->leaf))
                ? low
-               : CLI_JSON_NONE;
+               : JSON_NONE;
 }
 
 // whether the function region at `at` declares the name a local or a parameter, read once
@@ -207,7 +207,7 @@ EMBED_INLINE int usages_region_declares(const SymbolsUsagesCtx *args)
                                                 .read_read = read, .leaf = leaf, .length_pointer = &length);
             region->declares = ((read->leaf[leaf].is & (CLI_LEAF_LOCAL | CLI_LEAF_PARAMETER)) != 0u) &&
                                ((read->leaf[leaf].is & CLI_LEAF_NAME) != 0u) && (length == args->usages_out->length) &&
-                               EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = text,
+                               EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text,
                                           .other_pointer = args->usages_out->name, .size = length);
         }
     }
@@ -226,7 +226,7 @@ static void usages_note(const CliEffectNotedCfg *args)
         EMBED_CALL(usages_regions_read, SymbolsUsagesCtx, .usages_out = usages, .read = read);
     }
     const unsigned int region = EMBED_CALL(usages_region_get, SymbolsUsagesCtx, .usages = usages, .leaf = leaf);
-    const int local = (region != CLI_JSON_NONE) && EMBED_CALL(usages_region_declares, SymbolsUsagesCtx,
+    const int local = (region != JSON_NONE) && EMBED_CALL(usages_region_declares, SymbolsUsagesCtx,
                                                               .usages_out = usages, .read = read, .at = region);
     // the line runs from its first leaf to its last, its "\r" left off
     const unsigned long long from = read->leaf[leaf].from;
@@ -244,19 +244,19 @@ static void usages_note(const CliEffectNotedCfg *args)
     unsigned long long end = read->leaf[last].to;
     end -= ((end > start) && (read->text[end - 1ULL] == '\r')) ? 1ULL : 0ULL;
     // a line's units are below 2^32
-    const unsigned int units = (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg,
+    const unsigned int units = (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg,
                                                         .text = read->text + start, .size = from - start);
-    const unsigned int width = (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg,
+    const unsigned int width = (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg,
                                                         .text = read->text + from, .size = read->leaf[leaf].to - from);
     const CliUsageNoted one = {
         read->leaf[leaf].line,
         units,
         units + width,
-        (region != CLI_JSON_NONE) ? EMBED_CALL(usages_region_at, SymbolsUsagesCtx, .usages = usages, .at = region)->head
-                                  : CLI_JSON_NONE,
+        (region != JSON_NONE) ? EMBED_CALL(usages_region_at, SymbolsUsagesCtx, .usages = usages, .at = region)->head
+                                  : JSON_NONE,
         platform_text_size(&usages->texts),
         end - start,
-        (args->path != NULL) ? (unsigned int)platform_text_size(&usages->paths) : CLI_JSON_NONE,
+        (args->path != NULL) ? (unsigned int)platform_text_size(&usages->paths) : JSON_NONE,
         args->line,
         local};
     mmgr_line_put_n(&usages->texts.line, read->text + start, (embed_word)(end - start));
@@ -310,7 +310,7 @@ EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
     }
     if (refused)
     {
-        mmgr_line_put(err_msg, cli_message("symbols-usages.not-enough-memory-usages"));
+        mmgr_line_put(err_msg, command_line_message("symbols-usages.not-enough-memory-usages"));
     }
     return !refused;
 }
@@ -318,13 +318,13 @@ EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
 // whether the note `one` has the definition `defined`, a path, NULL for none, at `line`
 EMBED_INLINE int usages_same(const SymbolsUsagesCtx *args)
 {
-    if ((args->one->defined == CLI_JSON_NONE) || (args->defined == NULL))
+    if ((args->one->defined == JSON_NONE) || (args->defined == NULL))
     {
         return 0;
     }
     return (args->one->defined_line == args->line) &&
            cellul.eq(&(CatenaFinitaCfg){
-               .src = args->usages->paths.cell + args->one->defined, .other = args->defined, .cap = CLI_POOL_BYTES});
+               .src = args->usages->paths.cell + args->one->defined, .other = args->defined, .cap = POOL_BYTES});
 }
 
 // each note of the branch at `path` passed on as a usage where it is in the region `region` of a local. Else the call
@@ -334,13 +334,13 @@ EMBED_INLINE void usages_dispatch(const SymbolsUsagesCtx *args)
     for (unsigned int at = 0u; at < args->usages->noted; at += 1u)
     {
         const CliUsageNoted one = EMBED_CALL(usages_note_at, SymbolsUsagesCtx, .usages = args->usages, .at = at);
-        const int used = (args->region != CLI_JSON_NONE)
+        const int used = (args->region != JSON_NONE)
                              ? (one.local && (one.region == args->region))
                              : (!one.local && EMBED_CALL(usages_same, SymbolsUsagesCtx, .usages = args->usages,
                                                          .one = &one, .defined = args->defined, .line = args->line));
         if (used)
         {
-            EMBED_CALL(args->each, CliUsageCfg, .context = args->context, .path = args->path, .line = one.line,
+            EMBED_CALL(args->each, UsageCfg, .context = args->context, .path = args->path, .line = one.line,
                        .from = one.from, .to = one.to, .text = args->usages->texts.cell + one.text,
                        .length = one.length);
         }
@@ -355,14 +355,14 @@ EMBED_INLINE int usages_first_dispatch(const SymbolsUsagesCtx *args)
     for (unsigned int at = 0u; at < args->usages->noted; at += 1u)
     {
         const CliUsageNoted one = EMBED_CALL(usages_note_at, SymbolsUsagesCtx, .usages = args->usages, .at = at);
-        const int used = (args->region != CLI_JSON_NONE)
+        const int used = (args->region != JSON_NONE)
                              ? (one.local && (one.region == args->region))
                              : (!one.local && (one.line == args->line) &&
                                 EMBED_CALL(usages_same, SymbolsUsagesCtx, .usages = args->usages, .one = &one,
                                            .defined = args->defined, .line = args->line));
         if (used)
         {
-            EMBED_CALL(args->each, CliUsageCfg, .context = args->context, .path = args->path, .line = one.line,
+            EMBED_CALL(args->each, UsageCfg, .context = args->context, .path = args->path, .line = one.line,
                        .from = one.from, .to = one.to, .text = args->usages->texts.cell + one.text,
                        .length = one.length);
             return 1;
@@ -379,7 +379,7 @@ EMBED_INLINE char *usages_text(const SymbolsUsagesCtx *args)
     unsigned long long *size = args->size_pointer;
     int *mapped = args->mapped;
     char *const supplied = (args->open_text != NULL)
-                               ? EMBED_CALL(args->open_text, CliOpenTextCfg, .context = args->open_text_context,
+                               ? EMBED_CALL(args->open_text, OpenTextCfg, .context = args->open_text_context,
                                             .path = path, .size = size)
                                : NULL;
     *mapped = supplied == NULL;
@@ -387,15 +387,15 @@ EMBED_INLINE char *usages_text(const SymbolsUsagesCtx *args)
     {
         return supplied;
     }
-    char full[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = g_cli_tree_root, .relative = path, .joined = full);
+    char full[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = g_cli_tree_root, .relative = path, .joined = full);
     // the call maps the text for a read, and never writes it
-    return (char *)EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full, .size_pointer = size,
-                              .owner = g_cli_code_owner);
+    return (char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full, .size_pointer = size,
+                              .owner = g_code_owner);
 }
 
 // the name that the leaf at `line`, `col` names in `size` bytes of `text`, read in the language of the file at `path`.
-// It goes into `name`, sized for CLI_NAME_MAX_LEN. The call returns its length, 0 where the place names no name
+// It goes into `name`, sized for NAME_MAX_LEN. The call returns its length, 0 where the place names no name
 EMBED_INLINE unsigned long long usages_name_at(const SymbolsUsagesCtx *args)
 {
     const char *path = args->path;
@@ -416,7 +416,7 @@ EMBED_INLINE unsigned long long usages_name_at(const SymbolsUsagesCtx *args)
     {
         const unsigned long long start = read.leaf[leaf].from;
         unsigned long long end = start;
-        end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = end,
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end,
                          .size = size, .set = "\n");
         unsigned long long byte = 0ULL;
         unsigned int units = 0u;
@@ -441,14 +441,14 @@ EMBED_INLINE unsigned long long usages_name_at(const SymbolsUsagesCtx *args)
                                           ? EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
                                                        .read_read = &read, .leaf = leaf, .length_pointer = &length)
                                           : "";
-        length = (length < CLI_NAME_MAX_LEN) ? length : 0ULL;
-        // a name below CLI_NAME_MAX_LEN bytes
+        length = (length < NAME_MAX_LEN) ? length : 0ULL;
+        // a name below NAME_MAX_LEN bytes
         memor.cpy(&(MemoriaCfg){.dst = args->name, .src = word_text, .bytes = (embed_word)length});
     }
     args->name[length] = '\0';
     if (leaved)
     {
-        g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(read.leaf, g_leaves_owner);
         read.leaf = NULL;
         read.count = 0u;
         read.capacity = 0u;
@@ -462,7 +462,7 @@ static void usages_tree_paths_run(const SymbolsUsagesCtx *args)
     const char *path = args->path;
     for (unsigned int at = 0u; at < g_cli_branch_count; at += 1u)
     {
-        char one[CLI_PATH_MAX_LEN];
+        char one[PATH_MAX_LEN];
         CliTreeBranch branch;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = at, .branch_out = &branch);
         if (branch.used)
@@ -471,7 +471,7 @@ static void usages_tree_paths_run(const SymbolsUsagesCtx *args)
                        .path_out = one);
         }
         if (branch.used && (one[0] != '@') &&
-            !cellul.eq(&(CatenaFinitaCfg){.src = one, .other = path, .cap = CLI_POOL_BYTES}))
+            !cellul.eq(&(CatenaFinitaCfg){.src = one, .other = path, .cap = POOL_BYTES}))
         {
             mmgr_line_put(&args->paths->line, one);
             mmgr_line_ch(&args->paths->line, '\0');
@@ -502,16 +502,16 @@ EMBED_INLINE void usages_tree_paths(const SymbolsUsagesCtx *args)
 EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
 {
     PlatformText paths;
-    platform_text_begun(&paths, CLI_USAGES_CAPACITY, platform_place_g_cli_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     if (paths.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-usages.not-enough-memory-usages"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-usages.not-enough-memory-usages"));
         return 0;
     }
     EMBED_CALL(usages_tree_paths, SymbolsUsagesCtx, .path = args->path, .paths = &paths);
     int walked = mmgr_line_ok(&paths.line);
     for (unsigned long long at = 0ULL; walked && (at < platform_text_size(&paths));
-         at += cellul.len(&(CatenaFinitaCfg){.src = paths.cell + at, .cap = CLI_POOL_BYTES}) + 1ULL)
+         at += cellul.len(&(CatenaFinitaCfg){.src = paths.cell + at, .cap = POOL_BYTES}) + 1ULL)
     {
         const char *const one = paths.cell + at;
         unsigned long long size = 0ULL;
@@ -522,22 +522,22 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
         unsigned long long found = 0ULL;
         // a file whose bytes hold the name nowhere holds no leaf of it, and the call does not walk it
         if ((text != NULL) &&
-            EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text, .length_value = size,
+            EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text, .length_value = size,
                        .required = args->usages_out->name, .size = args->usages_out->length, .at_pointer = &found))
         {
             walked = EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = args->usages_out, .path = one,
                                 .text = text, .size = size, .err_msg = args->err_msg);
             EMBED_CALL(usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = one,
-                       .region = CLI_JSON_NONE, .defined = args->defined, .line = args->line, .each = args->each,
+                       .region = JSON_NONE, .defined = args->defined, .line = args->line, .each = args->each,
                        .context = args->context);
         }
         if (mapped && (text != NULL))
         {
-            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_cli_code_owner);
+            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_code_owner);
         }
         else
         {
-            g_platform_guard->buf_release(text, g_cli_code_owner);
+            g_platform_guard->buf_release(text, g_code_owner);
         }
     }
     platform_text_ended(&paths);
@@ -549,7 +549,7 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
 // none there, as for a define that the compile database gives, or -1 with why
 EMBED_INLINE int usages_definition_dispatch(const SymbolsUsagesCtx *args)
 {
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = args->defined, .cap = CLI_POOL_BYTES}))
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->path, .other = args->defined, .cap = POOL_BYTES}))
     {
         unsigned long long size = 0ULL;
         int mapped = 0;
@@ -564,11 +564,11 @@ EMBED_INLINE int usages_definition_dispatch(const SymbolsUsagesCtx *args)
                                       .path = args->defined, .text = text, .size = size, .err_msg = args->err_msg);
         if (mapped && (text != NULL))
         {
-            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_cli_code_owner);
+            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_code_owner);
         }
         else
         {
-            g_platform_guard->buf_release(text, g_cli_code_owner);
+            g_platform_guard->buf_release(text, g_code_owner);
         }
         if (!walked)
         {
@@ -576,7 +576,7 @@ EMBED_INLINE int usages_definition_dispatch(const SymbolsUsagesCtx *args)
         }
     }
     return EMBED_CALL(usages_first_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->defined,
-                      .region = CLI_JSON_NONE, .defined = args->defined, .line = args->line, .each = args->each,
+                      .region = JSON_NONE, .defined = args->defined, .line = args->line, .each = args->each,
                       .context = args->context);
 }
 
@@ -590,7 +590,7 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
         return -1;
     }
     unsigned int place = 0u;
-    CliUsageNoted at = {0u, 0u, 0u, CLI_JSON_NONE, 0ULL, 0ULL, CLI_JSON_NONE, 0u, 0};
+    CliUsageNoted at = {0u, 0u, 0u, JSON_NONE, 0ULL, 0ULL, JSON_NONE, 0u, 0};
     while (place < args->usages_out->noted)
     {
         at = EMBED_CALL(usages_note_at, SymbolsUsagesCtx, .usages = args->usages_out, .at = place);
@@ -616,12 +616,12 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
                    .region = at.region, .defined = NULL, .line = 0u, .each = args->each, .context = args->context);
         return 1;
     }
-    if (at.defined == CLI_JSON_NONE)
+    if (at.defined == JSON_NONE)
     {
         return 0;
     }
     // the call copies the definition out of the notes, which the walks across the tree write over
-    char defined[CLI_PATH_MAX_LEN];
+    char defined[PATH_MAX_LEN];
     VerbaLinea defined_line = {defined, sizeof(defined), 0ULL};
     mmgr_line_put(&defined_line, args->usages_out->paths.cell + at.defined);
     (void)mmgr_line_finish(&defined_line);
@@ -633,7 +633,7 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
                           .err_msg = args->err_msg);
     }
     EMBED_CALL(usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->path,
-               .region = CLI_JSON_NONE, .defined = defined, .line = at.defined_line, .each = args->each,
+               .region = JSON_NONE, .defined = defined, .line = at.defined_line, .each = args->each,
                .context = args->context);
     if (args->across && !EMBED_CALL(usages_across, SymbolsUsagesCtx, .usages_out = args->usages_out, .path = args->path,
                                     .defined = defined, .line = at.defined_line, .open_text = args->open_text,
@@ -646,7 +646,7 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
 }
 
 // the usages of the name at `line`, `col` of the tree's file at `path`, or its definition in effect alone where
-// `definition` is 1, as cli_symbols_usages and cli_symbols_definition answer
+// `definition` is 1, as symbols_usages and symbols_definition answer
 static int usages_request(const SymbolsUsagesCtx *args)
 {
     unsigned long long size = 0ULL;
@@ -654,7 +654,7 @@ static int usages_request(const SymbolsUsagesCtx *args)
     char *const text =
         EMBED_CALL(usages_text, SymbolsUsagesCtx, .path = args->path, .open_text = args->open_text,
                    .open_text_context = args->open_text_context, .size_pointer = &size, .mapped = &mapped);
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     const unsigned long long length =
         (text != NULL) ? EMBED_CALL(usages_name_at, SymbolsUsagesCtx, .path = args->path, .text = text, .size = size,
                                     .line = args->line, .col = args->col, .name = name)
@@ -666,13 +666,13 @@ static int usages_request(const SymbolsUsagesCtx *args)
     usages.length = length;
     if (length != 0ULL)
     {
-        platform_text_begun(&usages.notes, CLI_USAGES_CAPACITY, platform_place_g_cli_code_owner,
+        platform_text_begun(&usages.notes, CLI_USAGES_CAPACITY, platform_place_g_code_owner,
                             PLATFORM_TIER_TEMPORARY);
-        platform_text_begun(&usages.texts, CLI_USAGES_CAPACITY, platform_place_g_cli_code_owner,
+        platform_text_begun(&usages.texts, CLI_USAGES_CAPACITY, platform_place_g_code_owner,
                             PLATFORM_TIER_TEMPORARY);
-        platform_text_begun(&usages.paths, CLI_USAGES_CAPACITY, platform_place_g_cli_code_owner,
+        platform_text_begun(&usages.paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner,
                             PLATFORM_TIER_TEMPORARY);
-        platform_text_begun(&usages.regions, CLI_USAGES_CAPACITY, platform_place_g_cli_code_owner,
+        platform_text_begun(&usages.regions, CLI_USAGES_CAPACITY, platform_place_g_code_owner,
                             PLATFORM_TIER_TEMPORARY);
     }
     const int made = (length != 0ULL) && (usages.notes.cell != NULL) && (usages.texts.cell != NULL) &&
@@ -688,7 +688,7 @@ static int usages_request(const SymbolsUsagesCtx *args)
     }
     else if (length != 0ULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-usages.not-enough-memory-usages"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-usages.not-enough-memory-usages"));
         read = -1;
     }
     platform_text_ended(&usages.notes);
@@ -697,16 +697,16 @@ static int usages_request(const SymbolsUsagesCtx *args)
     platform_text_ended(&usages.regions);
     if (mapped && (text != NULL))
     {
-        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_cli_code_owner);
+        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_code_owner);
     }
     else
     {
-        g_platform_guard->buf_release(text, g_cli_code_owner);
+        g_platform_guard->buf_release(text, g_code_owner);
     }
     return read;
 }
 
-int cli_symbols_usages(const CliSymbolsPathContextCfg *args)
+int symbols_usages(const SymbolsPathContextCfg *args)
 {
     return EMBED_CALL(usages_request, SymbolsUsagesCtx, .path = args->path, .line = args->line, .col = args->col,
                       .across = args->across, .definition = 0, .open_text = args->open_text,
@@ -714,7 +714,7 @@ int cli_symbols_usages(const CliSymbolsPathContextCfg *args)
                       .err_msg = args->err_msg);
 }
 
-int cli_symbols_definition(const CliSymbolsPathContextCfg *args)
+int symbols_definition(const SymbolsPathContextCfg *args)
 {
     return EMBED_CALL(usages_request, SymbolsUsagesCtx, .path = args->path, .line = args->line, .col = args->col,
                       .across = 0, .definition = 1, .open_text = args->open_text,

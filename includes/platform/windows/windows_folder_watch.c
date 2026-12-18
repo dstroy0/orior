@@ -24,25 +24,25 @@ static HANDLE folder_watch_handle(unsigned long long retained)
     return (HANDLE)(uintptr_t)retained;
 }
 
-void folder_watch_folder_put(CliFolderWatch *watch, const char *path)
+void folder_watch_folder_put(FolderWatch *watch, const char *path)
 {
     // the change notice of the top folder reports every folder under it
     (void)watch;
     (void)path;
 }
 
-// Each notice waited for, then each notice after it until CLI_FOLDER_WATCH_QUIET_MS pass with none, then the call.
+// Each notice waited for, then each notice after it until FOLDER_WATCH_QUIET_MS pass with none, then the call.
 // The stop ends the thread
 void folder_watch_run(void *context)
 {
-    CliFolderWatch *const watch = (CliFolderWatch *)context;
+    FolderWatch *const watch = (FolderWatch *)context;
     const HANDLE waits[2] = {folder_watch_handle(watch->notified), folder_watch_handle(watch->stopped)};
     while (WaitForMultipleObjects(2u, waits, FALSE, INFINITE) == WAIT_OBJECT_0)
     {
         DWORD waited = WAIT_OBJECT_0;
         while ((waited == WAIT_OBJECT_0) && FindNextChangeNotification(waits[0]))
         {
-            waited = WaitForMultipleObjects(2u, waits, FALSE, CLI_FOLDER_WATCH_QUIET_MS);
+            waited = WaitForMultipleObjects(2u, waits, FALSE, FOLDER_WATCH_QUIET_MS);
         }
         if (waited != WAIT_TIMEOUT)
         {
@@ -55,7 +55,7 @@ void folder_watch_run(void *context)
 }
 
 // the system's notice on the folder of `watch` and the stop's event made: 1, or 0 where the system refuses
-int folder_watch_opened(CliFolderWatch *watch)
+int folder_watch_opened(FolderWatch *watch)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     if (!platform_wide(watch->folder, wide, PLATFORM_WIDE_PATH))
@@ -80,12 +80,12 @@ int folder_watch_opened(CliFolderWatch *watch)
     return 1;
 }
 
-void folder_watch_stop_sent(CliFolderWatch *watch)
+void folder_watch_stop_sent(FolderWatch *watch)
 {
     SetEvent(folder_watch_handle(watch->stopped));
 }
 
-void folder_watch_closed(CliFolderWatch *watch)
+void folder_watch_closed(FolderWatch *watch)
 {
     CloseHandle(folder_watch_handle(watch->stopped));
 }

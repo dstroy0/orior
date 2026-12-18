@@ -44,22 +44,22 @@ static void recorded(char *into, unsigned long long capacity, unsigned long long
     }
 }
 
-static void out_given(const CliCommandLineCtx *args)
+static void out_given(const CommandLineCommandLineCtx *args)
 {
     recorded(s_written, sizeof(s_written), &s_written_at, args->text, CLI_UNITY_LENGTH(args->text));
 }
 
-static void err_given(const CliCommandLineCtx *args)
+static void err_given(const CommandLineCommandLineCtx *args)
 {
     recorded(s_errored, sizeof(s_errored), &s_errored_at, args->text, CLI_UNITY_LENGTH(args->text));
 }
 
-static void out_line_given(const CliCommandLineTextSizeCtx *args)
+static void out_line_given(const CommandLineTextSizeCtx *args)
 {
     recorded(s_written, sizeof(s_written), &s_written_at, args->text, args->size);
 }
 
-static void err_line_given(const CliCommandLineTextSizeCtx *args)
+static void err_line_given(const CommandLineTextSizeCtx *args)
 {
     recorded(s_errored, sizeof(s_errored), &s_errored_at, args->text, args->size);
 }
@@ -69,8 +69,8 @@ static void terminal_write_given(const QueryErrorsCtx *args)
     recorded(s_written, sizeof(s_written), &s_written_at, args->text, args->length);
 }
 
-static const CliCommandLineNsTable s_test_out = {.out = out_given, .err = err_given};
-static const CliCommandLineTextSizeNs s_test_lines = {.out_line = out_line_given, .err_line = err_line_given};
+static const CommandLineNsTable s_test_out = {.out = out_given, .err = err_given};
+static const CommandLineTextSizeNs s_test_lines = {.out_line = out_line_given, .err_line = err_line_given};
 static const QueryErrorsNs s_test_terminal = {.terminal_write = terminal_write_given};
 
 static unsigned int s_refused;
@@ -84,13 +84,13 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-#define cli_command_line_internal s_test_out
-#define cli_command_line_text_size_internal s_test_lines
+#define command_line_internal s_test_out
+#define command_line_text_size_internal s_test_lines
 #define query_errors_internal s_test_terminal
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/command_line/command_line_run.c"
-#undef cli_command_line_internal
-#undef cli_command_line_text_size_internal
+#undef command_line_internal
+#undef command_line_text_size_internal
 #undef query_errors_internal
 #undef g_platform_guard
 
@@ -98,19 +98,19 @@ static char s_out[1u << 16u];
 
 static char s_err_buf[1u << 16u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // git run in s_root with its words, ended by NULL. The test asserts that it ended well
 static void git_run_result(const char *const *words)
 {
-    CliRunResult *const run_result = cli_run_result_alloc();
+    RunResult *const run_result = run_result_alloc();
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = s_root,
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = s_root,
                                         .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg),
                              words[1]);
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, run_result->code, words[1]);
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
 }
 
 // a repository `name` at s_root with one commit of a.txt, a commit here not signed whatever the machine's configuration
@@ -151,7 +151,7 @@ static int branches_contain(const char *text)
 {
     TEST_ASSERT_TRUE(command_run_result("branches", NULL, 0u));
     return cellul.find(&(CatenaFinitaCfg){
-               .src = s_out, .cap = CLI_POOL_BYTES, .other = text, .other_cap = CLI_POOL_BYTES}) != NULL;
+               .src = s_out, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) != NULL;
 }
 
 static void at_terminal_set_up(void)
@@ -165,10 +165,10 @@ static void at_terminal_tear_down(void)
 
 void test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch(void)
 {
-    static CliOutcome s_outcome;
+    static Outcome s_outcome;
     repository_created("at_terminal_command_line");
     const char *const branch[5] = {"--root", s_root, "git", "new-branch", "from-the-terminal"};
-    EMBED_CALL(cli_command_line_input.run, CliCommandLineInputCfg, .supplied = branch, .count = 5u,
+    EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = branch, .count = 5u,
                .outcome = &s_outcome);
     TEST_ASSERT_FALSE(s_outcome.window);
     TEST_ASSERT_EQUAL_INT(0, s_outcome.code);
@@ -177,10 +177,10 @@ void test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch
 
 void test_a_window_command_with_no_window_opens_a_window(void)
 {
-    static CliOutcome s_outcome;
+    static Outcome s_outcome;
     repository_created("at_terminal_command_line");
     const char *const wrap[5] = {"--root", s_root, "view", "word-wrap", "on"};
-    EMBED_CALL(cli_command_line_input.run, CliCommandLineInputCfg, .supplied = wrap, .count = 5u,
+    EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = wrap, .count = 5u,
                .outcome = &s_outcome);
     TEST_ASSERT_TRUE(s_outcome.window);
 }
@@ -215,8 +215,8 @@ void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_roote
     // them
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
-    CliOutcome outcome;
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
+    Outcome outcome;
     memor.set(&(MemoriaCfg){.dst = &outcome, .val = 0, .bytes = sizeof(outcome)});
     outcome.window = 1;
     memor.cpy(&(MemoriaCfg){.dst = outcome.menu, .src = "help", .bytes = 5u});
@@ -231,16 +231,16 @@ void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_roote
     outcome.used = 6u;
     char text[128];
     VerbaLinea out = mmgr_line_over(text, sizeof(text));
-    EMBED_CALL(cli_command_line_launch_out.launch_words, CliCommandLineLaunchOutCfg, .launch = &outcome, .out = &out);
+    EMBED_CALL(command_line_launch_out.launch_words, CommandLineLaunchOutCfg, .launch = &outcome, .out = &out);
     (void)mmgr_line_finish(&out);
     CLI_TEST_ASSERT_TEXT("help pointer 10 20", text, out.at);
     TEST_ASSERT_EQUAL_STRING(
-        "10", EMBED_CALL(cli_command_line_table.launch_arg, CliCommandLineCfg, .launch = &outcome, .at = 0u));
+        "10", EMBED_CALL(command_line_table.launch_arg, CommandLineCfg, .launch = &outcome, .at = 0u));
     TEST_ASSERT_EQUAL_STRING(
-        "20", EMBED_CALL(cli_command_line_table.launch_arg, CliCommandLineCfg, .launch = &outcome, .at = 1u));
-    TEST_ASSERT_EQUAL_STRING("", cli_command_line_tree_name());
-    TEST_ASSERT_NOT_NULL(cli_command_line_launched());
-    TEST_ASSERT_NOT_EQUAL(0u, cli_line_list());
+        "20", EMBED_CALL(command_line_table.launch_arg, CommandLineCfg, .launch = &outcome, .at = 1u));
+    TEST_ASSERT_EQUAL_STRING("", command_line_tree_name());
+    TEST_ASSERT_NOT_NULL(command_line_launched());
+    TEST_ASSERT_NOT_EQUAL(0u, line_list());
 }
 
 // ---- each first suite's fixture, by the cases that came from it ----
@@ -256,7 +256,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -303,15 +303,15 @@ void tearDown(void)
 // ---- the words of the command line ----
 
 // the words run, their outcome in a static outcome
-static const CliOutcome *ran(const char *const *words, unsigned int count)
+static const Outcome *ran(const char *const *words, unsigned int count)
 {
-    static CliOutcome s_ran;
+    static Outcome s_ran;
     memor.set(&(MemoriaCfg){.dst = &s_ran, .val = 0, .bytes = sizeof(s_ran)});
     s_written_at = 0ULL;
     s_written[0] = '\0';
     s_errored_at = 0ULL;
     s_errored[0] = '\0';
-    EMBED_CALL(cli_command_line_input.run, CliCommandLineInputCfg, .supplied = words, .count = count,
+    EMBED_CALL(command_line_input.run, CommandLineInputCfg, .supplied = words, .count = count,
                .outcome = &s_ran);
     return &s_ran;
 }
@@ -342,7 +342,7 @@ void test_the_version_and_the_completions_are_written_and_a_shell_unknown_is_ref
     TEST_ASSERT_EQUAL_INT(0, ran(zsh, 2u)->code);
     CLI_TEST_ASSERT_CONTAINS("bashcompinit", s_written);
     const char *const none[1] = {"--completions"};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, ran(none, 1u)->code);
+    TEST_ASSERT_EQUAL_INT(WRONG, ran(none, 1u)->code);
     TEST_ASSERT_NOT_EQUAL_UINT8('\0', s_errored[0]);
     const char *const words[2] = {"__words", "git"};
     TEST_ASSERT_EQUAL_INT(0, ran(words, 2u)->code);
@@ -353,7 +353,7 @@ void test_the_version_and_the_completions_are_written_and_a_shell_unknown_is_ref
 void test_root_with_no_folder_or_a_word_that_names_nothing_is_refused(void)
 {
     const char *const root[1] = {"--root"};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, ran(root, 1u)->code);
+    TEST_ASSERT_EQUAL_INT(WRONG, ran(root, 1u)->code);
     TEST_ASSERT_NOT_EQUAL_UINT8('\0', s_errored[0]);
     const char *const nothing[1] = {"no-such-word-anywhere"};
     TEST_ASSERT_NOT_EQUAL_INT(0, ran(nothing, 1u)->code);
@@ -365,15 +365,15 @@ void test_root_with_no_folder_or_a_word_that_names_nothing_is_refused(void)
 
 void test_a_menu_alone_lists_its_commands_and_a_word_it_does_not_know_is_refused(void)
 {
-    char word[CLI_LABEL_MAX_LEN];
+    char word[LABEL_MAX_LEN];
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     unsigned int refused = 0u;
-    for (unsigned int menu = 0u; menu < cli_menus(); menu += 1u)
+    for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
     {
-        EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = menu, .word_out = word);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = word, .other = "run", .cap = CLI_POOL_BYTES}))
+        EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = menu, .word_out = word);
+        if (cellul.eq(&(CatenaFinitaCfg){.src = word, .other = "run", .cap = POOL_BYTES}))
         {
             continue;
         }
@@ -387,17 +387,17 @@ void test_a_menu_alone_lists_its_commands_and_a_word_it_does_not_know_is_refused
 
 void test_a_file_of_the_tree_named_by_its_path_opens_in_the_window(void)
 {
-    char tree[CLI_PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     cli_unity_folder("command_line_run_file", tree);
     cli_unity_file(tree, "a.txt", "one\n");
     // the word is a path from the folder the command line runs in
-    char a[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .relative = "a.txt", .joined = a);
+    char a[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .relative = "a.txt", .joined = a);
     const char *const file[3] = {"--root", tree, a};
     TEST_ASSERT_TRUE_MESSAGE(ran(file, 3u)->window, s_errored);
     // the tree alone opens its window
     const char *const alone[1] = {tree};
-    char root[CLI_PATH_MAX_LEN + 8u];
+    char root[PATH_MAX_LEN + 8u];
     VerbaLinea line = {root, sizeof(root), 0ULL};
     mmgr_line_put(&line, "--root=");
     mmgr_line_put(&line, alone[0]);
@@ -411,47 +411,47 @@ void test_with_no_cell_the_run_ends_as_a_step_that_could_not_start(void)
     const char *const version[1] = {"--version"};
     s_refused = 1u;
     s_taken = 0u;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, ran(version, 1u)->code);
+    TEST_ASSERT_EQUAL_INT(NO_CODE, ran(version, 1u)->code);
 }
 
 // the items of `menu` into s_menu_items, how many
-static CliItem s_menu_items[CLI_ITEMS_MAX];
+static CommandLineItem s_menu_items[ITEMS_MAX];
 
 static unsigned int menu_items(unsigned int menu)
 {
-    return EMBED_CALL(cli_commands_menu_capacity.menu_items, CliCommandsMenuCapacityCfg, .menu = menu,
-                      .items = s_menu_items, .capacity = CLI_ITEMS_MAX);
+    return EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg, .menu = menu,
+                      .items = s_menu_items, .capacity = ITEMS_MAX);
 }
 
 void test_a_chain_that_ends_on_rows_or_a_window_command_short_of_its_words_is_refused(void)
 {
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
-    char word[CLI_LABEL_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
+    char word[LABEL_MAX_LEN];
     unsigned int nodes = 0u;
     unsigned int short_of_words = 0u;
-    for (unsigned int menu = 0u; menu < cli_menus(); menu += 1u)
+    for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
     {
-        EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = menu, .word_out = word);
+        EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = menu, .word_out = word);
         const unsigned int items = menu_items(menu);
         for (unsigned int at = 0u; at < items; at += 1u)
         {
-            const CliItem *const item = &s_menu_items[at];
+            const CommandLineItem *const item = &s_menu_items[at];
             if (item->list != 0u)
             {
                 // the rows under it named, and a word that is none of them refused
                 const char *const node[2] = {word, item->command};
-                TEST_ASSERT_EQUAL_INT(CLI_WRONG, ran(node, 2u)->code);
+                TEST_ASSERT_EQUAL_INT(WRONG, ran(node, 2u)->code);
                 const char *const none[3] = {word, item->command, "no-such-row"};
-                TEST_ASSERT_EQUAL_INT(CLI_WRONG, ran(none, 3u)->code);
+                TEST_ASSERT_EQUAL_INT(WRONG, ran(none, 3u)->code);
                 nodes += 1u;
             }
             else if (!item->console && !item->setting &&
-                     (EMBED_CALL(cli_commands_item.item_words_need, CliCommandsItemCfg, .item_read = item) > 0u))
+                     (EMBED_CALL(commands_item.item_words_need, CommandsItemCfg, .item_read = item) > 0u))
             {
                 const char *const bare[2] = {word, item->command};
-                TEST_ASSERT_EQUAL_INT(CLI_WRONG, ran(bare, 2u)->code);
+                TEST_ASSERT_EQUAL_INT(WRONG, ran(bare, 2u)->code);
                 CLI_TEST_ASSERT_CONTAINS(" takes ", s_errored);
                 short_of_words += 1u;
             }

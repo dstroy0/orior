@@ -12,7 +12,7 @@
 #include "ui/cli/src/debug/breakpoints.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 
 static char s_json[1u << 14u];
 

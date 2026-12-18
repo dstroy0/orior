@@ -65,7 +65,7 @@ EMBED_INLINE int answer_body(const RequestsAnswerCtx *args)
     {
         unsigned int character = 0u;
         const unsigned long long reserved =
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = args->answer->body,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = args->answer->body,
                        .length = args->answer->size, .at = bytes, .character = &character);
         if (text + EMBED_CALL(answer_character_size, RequestsAnswerCtx, .character = character) > args->max)
         {
@@ -74,7 +74,7 @@ EMBED_INLINE int answer_body(const RequestsAnswerCtx *args)
         text += EMBED_CALL(answer_character_size, RequestsAnswerCtx, .character = character);
         bytes += reserved;
     }
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                .text_bytes = args->answer->body, .length = bytes);
     return bytes < args->answer->size;
 }
@@ -88,14 +88,14 @@ EMBED_INLINE void answer_sent_headers(const RequestsAnswerCtx *args)
     for (unsigned int at = 0u; at < args->sent->headers; at += 1u)
     {
         mmgr_line_put(out, (at > 0u) ? ",[" : "[");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                    .text = args->sent->header_name[at],
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->header_name[at], .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->header_name[at], .cap = POOL_BYTES}));
         mmgr_line_ch(out, ',');
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                    .text = args->sent->header_value[at],
                    .length =
-                       cellul.len(&(CatenaFinitaCfg){.src = args->sent->header_value[at], .cap = CLI_POOL_BYTES}));
+                       cellul.len(&(CatenaFinitaCfg){.src = args->sent->header_value[at], .cap = POOL_BYTES}));
         mmgr_line_ch(out, ']');
     }
     mmgr_line_ch(out, ']');
@@ -110,10 +110,10 @@ EMBED_INLINE void answer_headers(const RequestsAnswerCtx *args)
         mmgr_line_put(out, (at > 0u) ? ",[" : "[");
         const CliRequestsText name = args->answer->header_name[at];
         const CliRequestsText value = args->answer->header_value[at];
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                    .text_bytes = (const unsigned char *)args->answer->head + name.at, .length = name.size);
         mmgr_line_ch(out, ',');
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                    .text_bytes = (const unsigned char *)args->answer->head + value.at, .length = value.size);
         mmgr_line_ch(out, ']');
     }
@@ -131,7 +131,7 @@ EMBED_INLINE void answer_times(const RequestsAnswerCtx *args)
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         mmgr_line_put(out, names[at]);
-        EMBED_CALL(cli_json_tree_out_value.json_double, CliJsonTreeOutValueCfg, .out = out, .value_f64 = values[at]);
+        EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = out, .value_f64 = values[at]);
     }
     mmgr_line_ch(out, '}');
 }
@@ -141,31 +141,31 @@ void cli_requests_answer_write(const CliRequestsOutCtx *args)
     mmgr_line_put(args->out, "{\"at\":");
     mmgr_line_decimal(args->out, args->answer->at, 1u);
     mmgr_line_put(args->out, ",\"sent\":{\"method\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                .text = args->sent->method,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->method, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->method, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"url\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                .text = args->sent->url,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->url, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->url, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"headers\":");
     EMBED_CALL(answer_sent_headers, RequestsAnswerCtx, .sent = args->sent, .out = args->out);
     mmgr_line_put(args->out, ",\"body\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                .text = args->sent->body, .length = args->sent->body_size);
     mmgr_line_put(args->out, args->sent->redirect ? ",\"redirect\":true}" : ",\"redirect\":false}");
     mmgr_line_put(args->out, ",\"url\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                .text = args->answer->url,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->answer->url, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->answer->url, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"status\":");
     mmgr_line_decimal(args->out, args->answer->status, 1u);
     mmgr_line_put(args->out, ",\"reason\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)args->answer->head + args->answer->reason.at,
                .length = args->answer->reason.size);
     mmgr_line_put(args->out, ",\"version\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)args->answer->head + args->answer->version.at,
                .length = args->answer->version.size);
     mmgr_line_put(args->out, ",\"headers\":");
@@ -183,18 +183,18 @@ void cli_requests_answer_write(const CliRequestsOutCtx *args)
         mmgr_line_put(args->out, (at > 0u) ? ",[" : "[");
         mmgr_line_decimal(args->out, args->answer->redirect_status[at], 1u);
         mmgr_line_ch(args->out, ',');
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                    .text = args->answer->redirect_url[at],
                    .length =
-                       cellul.len(&(CatenaFinitaCfg){.src = args->answer->redirect_url[at], .cap = CLI_POOL_BYTES}));
+                       cellul.len(&(CatenaFinitaCfg){.src = args->answer->redirect_url[at], .cap = POOL_BYTES}));
         mmgr_line_ch(args->out, ']');
     }
     mmgr_line_put(args->out, "],\"failed\":");
     if (args->answer->has_failed)
     {
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                    .text = args->answer->failed,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->answer->failed, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->answer->failed, .cap = POOL_BYTES}));
     }
     else
     {

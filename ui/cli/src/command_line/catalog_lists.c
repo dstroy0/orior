@@ -11,7 +11,7 @@ typedef struct
 {
     CliEntries *entries;
     int folders;
-    int (*filter)(const CliNameCfg *args);
+    int (*filter)(const NameCfg *args);
     unsigned int seen;
 } CliEntryWalk;
 
@@ -26,11 +26,11 @@ EMBED_INLINE int cli_entry_include(const CatalogListsCtx *args)
 {
     const int included = args->walk->folders ? args->is_folder
                                              : (!args->is_folder && (args->walk->filter != NULL) &&
-                                                EMBED_CALL(args->walk->filter, CliNameCfg, .name = args->name));
-    return included && (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) < CLI_NAME_MAX_LEN);
+                                                EMBED_CALL(args->walk->filter, NameCfg, .name = args->name));
+    return included && (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) < NAME_MAX_LEN);
 }
 
-static void cli_entry_count(const CliEachNameIsFolderCfg *args)
+static void cli_entry_count(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     int is_folder = args->is_folder;
@@ -39,7 +39,7 @@ static void cli_entry_count(const CliEachNameIsFolderCfg *args)
         EMBED_CALL(cli_entry_include, CatalogListsCtx, .walk = walk, .name = name, .is_folder = is_folder) ? 1u : 0u;
 }
 
-static void cli_entry_each(const CliEachNameIsFolderCfg *args)
+static void cli_entry_each(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     int is_folder = args->is_folder;
@@ -51,23 +51,23 @@ static void cli_entry_each(const CliEachNameIsFolderCfg *args)
         return;
     }
     unsigned int place = entries->count;
-    while ((place > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = entries->name[place - 1u],
+    while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = entries->name[place - 1u],
                                        .other_pointer = name) > 0))
     {
         memor.cpy(
-            &(MemoriaCfg){.dst = entries->name[place], .bytes = CLI_NAME_MAX_LEN, .src = entries->name[place - 1u]});
+            &(MemoriaCfg){.dst = entries->name[place], .bytes = NAME_MAX_LEN, .src = entries->name[place - 1u]});
         place -= 1u;
     }
     memor.cpy(&(MemoriaCfg){.dst = entries->name[place],
                             .src = name,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
     entries->count += 1u;
 }
 
 void cli_catalog_entries(const CliCatalogFolderCtx *args)
 {
     CliEntries *entries = args->entries;
-    g_platform_guard->buf_release(entries->name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(entries->name, g_catalog_owner);
     entries->name = NULL;
     entries->count = 0u;
     entries->capacity = 0u;
@@ -87,7 +87,7 @@ int cli_catalog_names_capacity(const CliCatalogNamesCtx *args)
     if ((args->names->name == NULL) && (args->max <= CLI_CATALOG_ENTRIES_MAX))
     {
         args->names->name = g_platform_guard->temporary_buf_alloc(
-            (unsigned long long)CLI_CATALOG_ENTRIES_MAX * CLI_NAME_MAX_LEN, g_cli_catalog_owner);
+            (unsigned long long)CLI_CATALOG_ENTRIES_MAX * NAME_MAX_LEN, g_catalog_owner);
         args->names->capacity = (args->names->name != NULL) ? CLI_CATALOG_ENTRIES_MAX : 0u;
     }
     return args->max <= args->names->capacity;
@@ -98,7 +98,7 @@ int cli_catalog_paths_capacity(const CliCatalogMaxCtx *args)
     if ((args->paths->path == NULL) && (args->max <= CLI_CATALOG_ENTRIES_MAX))
     {
         args->paths->path = g_platform_guard->temporary_buf_alloc(
-            (unsigned long long)CLI_CATALOG_ENTRIES_MAX * CLI_PATH_MAX_LEN, g_cli_catalog_owner);
+            (unsigned long long)CLI_CATALOG_ENTRIES_MAX * PATH_MAX_LEN, g_catalog_owner);
         args->paths->capacity = (args->paths->path != NULL) ? CLI_CATALOG_ENTRIES_MAX : 0u;
     }
     return args->max <= args->paths->capacity;

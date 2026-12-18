@@ -7,7 +7,7 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -19,7 +19,7 @@
 // call that reads them, which gives both back before it returns
 typedef struct
 {
-    CliJson json;
+    Json json;
     CliRequestsValues names;
 } CliRequestsEnvironments;
 
@@ -33,7 +33,7 @@ typedef struct
     const char *file;
     VerbaLinea *err_msg;
     const char *root;
-    char (*relative)[CLI_PATH_MAX_LEN];
+    char (*relative)[PATH_MAX_LEN];
     int *has;
     CliRequestsValues *values;
     unsigned int member;
@@ -44,27 +44,27 @@ typedef struct
 // 1 where `path` is `base` or is under it
 EMBED_INLINE int values_under(const RequestsValuesCtx *args)
 {
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = CLI_POOL_BYTES});
-    return EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->path, .other_pointer = args->base,
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES});
+    return EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->path, .other_pointer = args->base,
                       .size = length) &&
            ((args->path[length] == '\0') || (args->path[length] == '/') || (args->path[length] == '\\'));
 }
 
 int cli_requests_nearest(const CliRequestsRootCtx *args)
 {
-    char file[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = args->root, .relative = args->path, .joined = file,
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->root, .relative = args->path, .joined = file,
                     .err_msg = &err_msg) ||
-        !EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = file, .out = folder))
+        !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = file, .out = folder))
     {
         return 0;
     }
     while (EMBED_CALL(values_under, RequestsValuesCtx, .path = folder, .base = args->root))
     {
-        VerbaLinea line = {args->found, CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea line = {args->found, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, folder);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, args->name);
@@ -73,8 +73,8 @@ int cli_requests_nearest(const CliRequestsRootCtx *args)
         {
             return 1;
         }
-        char above[CLI_PATH_MAX_LEN];
-        if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = folder, .out = above))
+        char above[PATH_MAX_LEN];
+        if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = folder, .out = above))
         {
             return 0;
         }
@@ -83,51 +83,51 @@ int cli_requests_nearest(const CliRequestsRootCtx *args)
     return 0;
 }
 
-// the environment file at `file` read into the tree of the call: its object, or CLI_JSON_NONE with why given
+// the environment file at `file` read into the tree of the call: its object, or JSON_NONE with why given
 EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->file,
-                                                  .size_pointer = &size, .owner = g_cli_requests_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->file,
+                                                  .size_pointer = &size, .owner = g_requests_owner);
     if ((bytes == NULL) ||
-        !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
+        !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
     {
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_requests_owner);
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->file},
                                          .count = 1u});
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea read_err_msg = {why, sizeof(why), 0ULL};
     g_platform_guard->buf_release(args->environments->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), args->environments->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->environments->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&args->environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int object =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                    .json = &args->environments->json, .text = (const char *)bytes, .size = size, .nodes_more = 0u,
-                   .text_more = 0ULL, .err_msg = &read_err_msg, .owner = g_cli_requests_owner);
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
-    if (object == CLI_JSON_NONE)
+                   .text_more = 0ULL, .err_msg = &read_err_msg, .owner = g_requests_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_requests_owner);
+    if (object == JSON_NONE)
     {
         mmgr_line_put(err_msg, args->file);
         mmgr_line_put(err_msg, ": ");
         mmgr_line_put_n(err_msg, why, read_err_msg.at);
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->environments->json,
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->environments->json,
                     .node = object, .type = CFG_JSON_OBJECT))
     {
-        cli_message_put(&(CliMessageCfg){.id = "requests-values.contains-no-object-environments",
+        command_line_message_put(&(MessageCfg){.id = "requests-values.contains-no-object-environments",
                                          .out = err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->file},
                                          .count = 1u});
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
     return object;
 }
@@ -148,7 +148,7 @@ int cli_requests_value_append(const CliRequestsNameCtx *args)
     if (args->values->text == NULL)
     {
         // the pool is the call's own, taken once at its max
-        args->values->text = g_platform_guard->temporary_buf_alloc(CLI_REQUESTS_TEXT, g_cli_requests_owner);
+        args->values->text = g_platform_guard->temporary_buf_alloc(CLI_REQUESTS_TEXT, g_requests_owner);
         args->values->capacity = (args->values->text != NULL) ? CLI_REQUESTS_TEXT : 0ULL;
     }
     if ((args->values->text == NULL) || (args->values->used + needed > args->values->capacity) ||
@@ -193,7 +193,7 @@ const CliRequestsText *cli_requests_value(const CliRequestsSizeNameCtx *args)
 // the reason the values of an environment did not fit
 EMBED_INLINE void values_full_err(const RequestsValuesCtx *args)
 {
-    mmgr_line_put(args->err_msg, cli_message("requests-values.values-environment-larger-than"));
+    mmgr_line_put(args->err_msg, command_line_message("requests-values.values-environment-larger-than"));
 }
 
 // the names of the environments of the file at `path`, put in the names of the call. Also the tree's paths of
@@ -202,10 +202,10 @@ EMBED_INLINE int values_list(const RequestsValuesCtx *args)
 {
     const char *root = args->root;
     const char *path = args->path;
-    char (*relative)[CLI_PATH_MAX_LEN] = args->relative;
+    char (*relative)[PATH_MAX_LEN] = args->relative;
     int read = 1;
     int fits = 1;
-    g_platform_guard->buf_release(args->environments->names.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(args->environments->names.text, g_requests_owner);
     args->environments->names.text = NULL;
     args->environments->names.capacity = 0ULL;
     args->environments->names.used = 0ULL;
@@ -213,7 +213,7 @@ EMBED_INLINE int values_list(const RequestsValuesCtx *args)
     unsigned int at = 0u;
     while (read && fits && (at < 2u))
     {
-        char file[CLI_PATH_MAX_LEN];
+        char file[PATH_MAX_LEN];
         args->has[at] = EMBED_CALL(cli_requests_root_internal.nearest, CliRequestsRootCtx, .root = root, .path = path,
                                    .name = s_files[at], .found = file);
         if (!args->has[at])
@@ -223,18 +223,18 @@ EMBED_INLINE int values_list(const RequestsValuesCtx *args)
         }
         const unsigned int object = EMBED_CALL(values_read, RequestsValuesCtx, .environments = args->environments,
                                                .file = file, .err_msg = args->err_msg);
-        read = (object != CLI_JSON_NONE);
-        for (unsigned int member = read ? args->environments->json.node[object].first : CLI_JSON_NONE;
-             fits && (member != CLI_JSON_NONE); member = args->environments->json.node[member].next)
+        read = (object != JSON_NONE);
+        for (unsigned int member = read ? args->environments->json.node[object].first : JSON_NONE;
+             fits && (member != JSON_NONE); member = args->environments->json.node[member].next)
         {
             const char *const key = args->environments->json.text + args->environments->json.node[member].key;
-            fits = (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "$shared", .cap = CLI_POOL_BYTES})) ||
+            fits = (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "$shared", .cap = POOL_BYTES})) ||
                    EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx,
                               .values = &args->environments->names, .name = key,
-                              .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}),
+                              .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}),
                               .value = "", .value_size = 0ULL);
         }
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = file,
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = file,
                    .relative_out = relative[at]);
         at += 1u;
     }
@@ -251,7 +251,7 @@ int cli_requests_environments(const CliRequestsTextCfg *args)
     CliRequestsEnvironments environments_read;
     memor.set(&(MemoriaCfg){.dst = &environments_read, .val = 0, .bytes = sizeof(environments_read)});
     CliRequestsEnvironments *const environments = &environments_read;
-    char relative[2][CLI_PATH_MAX_LEN];
+    char relative[2][PATH_MAX_LEN];
     int has[2] = {0, 0};
     const int list_entries =
         EMBED_CALL(values_list, RequestsValuesCtx, .environments = environments, .root = args->root, .path = args->path,
@@ -262,7 +262,7 @@ int cli_requests_environments(const CliRequestsTextCfg *args)
         for (unsigned int at = 0u; at < environments->names.count; at += 1u)
         {
             mmgr_line_put(args->out, (at > 0u) ? "," : "");
-            EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+            EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                        .text = environments->names.text + environments->names.name[at].at,
                        .length = environments->names.name[at].size);
         }
@@ -272,9 +272,9 @@ int cli_requests_environments(const CliRequestsTextCfg *args)
             mmgr_line_put(args->out, keys[index]);
             if (has[index])
             {
-                EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+                EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                            .text = relative[index],
-                           .length = cellul.len(&(CatenaFinitaCfg){.src = relative[index], .cap = CLI_POOL_BYTES}));
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = relative[index], .cap = POOL_BYTES}));
             }
             else
             {
@@ -283,14 +283,14 @@ int cli_requests_environments(const CliRequestsTextCfg *args)
         }
         mmgr_line_ch(args->out, '}');
     }
-    g_platform_guard->buf_release(environments->names.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(environments->names.text, g_requests_owner);
     environments->names.text = NULL;
     environments->names.capacity = 0ULL;
     environments->names.used = 0ULL;
     environments->names.count = 0u;
     g_platform_guard->buf_release(environments->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return list_entries;
 }
@@ -303,27 +303,27 @@ EMBED_INLINE int values_member_append(const RequestsValuesCtx *args)
     const char *const key = args->environments->json.text + args->environments->json.node[args->member].key;
     unsigned long long length = 0ULL;
     const char *const text =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                    .json_read = &args->environments->json, .node = args->member, .length_pointer = &length);
     if (text != NULL)
     {
         return EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = values, .name = key,
-                          .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}), .value = text,
+                          .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}), .value = text,
                           .value_size = length);
     }
     PlatformText written;
-    platform_text_begun(&written, CLI_REQUESTS_OBJECT_CAPACITY, platform_place_g_cli_requests_owner,
+    platform_text_begun(&written, CLI_REQUESTS_OBJECT_CAPACITY, platform_place_g_requests_owner,
                         PLATFORM_TIER_TEMPORARY);
     if (written.cell == NULL)
     {
         return 0;
     }
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &args->environments->json,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &args->environments->json,
                .node = args->member, .out = &written.line, .indent = 0u, .sorted = 0);
     const int put =
         mmgr_line_ok(&written.line) &&
         EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = values, .name = key,
-                   .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}),
+                   .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}),
                    .value = written.cell, .value_size = platform_text_size(&written));
     platform_text_ended(&written);
     return put;
@@ -335,7 +335,7 @@ int cli_requests_values(const CliRequestsErrMsgRootCtx *args)
     CliRequestsEnvironments environments_read;
     memor.set(&(MemoriaCfg){.dst = &environments_read, .val = 0, .bytes = sizeof(environments_read)});
     CliRequestsEnvironments *const environments = &environments_read;
-    g_platform_guard->buf_release(args->values->text, g_cli_requests_owner);
+    g_platform_guard->buf_release(args->values->text, g_requests_owner);
     args->values->text = NULL;
     args->values->capacity = 0ULL;
     args->values->used = 0ULL;
@@ -345,7 +345,7 @@ int cli_requests_values(const CliRequestsErrMsgRootCtx *args)
     unsigned int at = 0u;
     while (read && fits && (at < 2u))
     {
-        char file[CLI_PATH_MAX_LEN];
+        char file[PATH_MAX_LEN];
         if (!EMBED_CALL(cli_requests_root_internal.nearest, CliRequestsRootCtx, .root = args->root, .path = args->path,
                         .name = s_files[at], .found = file))
         {
@@ -354,18 +354,18 @@ int cli_requests_values(const CliRequestsErrMsgRootCtx *args)
         }
         const unsigned int object = EMBED_CALL(values_read, RequestsValuesCtx, .environments = environments,
                                                .file = file, .err_msg = args->err_msg);
-        read = (object != CLI_JSON_NONE);
+        read = (object != JSON_NONE);
         for (unsigned int group = 0u; read && fits && (group < ((args->env != NULL) ? 2u : 1u)); group += 1u)
         {
             const unsigned int set =
-                EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &environments->json,
+                EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &environments->json,
                            .object = object, .name = (group == 0u) ? "$shared" : args->env);
             for (unsigned int member =
-                     EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+                     EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                 .json_read = &environments->json, .node = set, .type = CFG_JSON_OBJECT)
                          ? environments->json.node[set].first
-                         : CLI_JSON_NONE;
-                 fits && (member != CLI_JSON_NONE); member = environments->json.node[member].next)
+                         : JSON_NONE;
+                 fits && (member != JSON_NONE); member = environments->json.node[member].next)
             {
                 fits = EMBED_CALL(values_member_append, RequestsValuesCtx, .environments = environments,
                                   .values = args->values, .member = member);
@@ -375,7 +375,7 @@ int cli_requests_values(const CliRequestsErrMsgRootCtx *args)
     }
     g_platform_guard->buf_release(environments->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!fits)
     {
@@ -398,30 +398,30 @@ int cli_requests_verifies(const CliRequestsErrMsgRootCtx *args)
     unsigned int at = 0u;
     while (verifies && (at < 2u))
     {
-        char file[CLI_PATH_MAX_LEN];
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char file[PATH_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const unsigned int object =
             EMBED_CALL(cli_requests_root_internal.nearest, CliRequestsRootCtx, .root = args->root, .path = args->path,
                        .name = s_files[at], .found = file)
                 ? EMBED_CALL(values_read, RequestsValuesCtx, .environments = environments, .file = file,
                              .err_msg = &err_msg)
-                : CLI_JSON_NONE;
-        const unsigned int set = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                : JSON_NONE;
+        const unsigned int set = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                             .json_read = &environments->json, .object = object, .name = args->env);
         const unsigned int ssl =
-            EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &environments->json,
+            EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &environments->json,
                        .object = set, .name = "SSLConfiguration");
         verifies = !EMBED_CALL(
-            cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &environments->json,
-            .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &environments->json,
+            json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &environments->json,
+            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &environments->json,
                                .object = ssl, .name = "verifyHostCertificate"),
             .type = CFG_JSON_FALSE);
         at += 1u;
     }
     g_platform_guard->buf_release(environments->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return verifies;
 }
@@ -432,16 +432,16 @@ EMBED_INLINE int values_ignore(const RequestsValuesCtx *args)
 {
     int *joined = args->joined;
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->ignore,
-                                                  .size_pointer = &size, .owner = g_cli_requests_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->ignore,
+                                                  .size_pointer = &size, .owner = g_requests_owner);
     const char *const list_entries = (const char *)bytes;
     const unsigned long long length = (bytes != NULL) ? size : 0ULL;
     *joined = (length == 0ULL) || (list_entries[length - 1u] == '\n');
     int named = 0;
     for (unsigned long long at = 0ULL; !named && (at < length);)
     {
-        const CliTextLine bounds =
-            EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = list_entries, .at = at, .size = length);
+        const TextLine bounds =
+            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = list_entries, .at = at, .size = length);
         unsigned long long end = bounds.stop;
         unsigned long long start = at;
         at = bounds.next;
@@ -452,12 +452,12 @@ EMBED_INLINE int values_ignore(const RequestsValuesCtx *args)
         {
             named =
                 named ||
-                ((cellul.len(&(CatenaFinitaCfg){.src = names[name], .cap = CLI_POOL_BYTES}) == end - start) &&
+                ((cellul.len(&(CatenaFinitaCfg){.src = names[name], .cap = POOL_BYTES}) == end - start) &&
                  (memor.cmp(&(MemoriaCfg){
                       .src = list_entries + start, .other = names[name], .bytes = (embed_word)(end - start)}) == 0));
         }
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_requests_owner);
     return named;
 }
 
@@ -467,7 +467,7 @@ EMBED_INLINE int values_ignore(const RequestsValuesCtx *args)
 EMBED_INLINE int values_private_write(const RequestsValuesCtx *args)
 {
     PlatformText object_grown;
-    platform_text_begun(&object_grown, CLI_REQUESTS_OBJECT_CAPACITY, platform_place_g_cli_requests_owner,
+    platform_text_begun(&object_grown, CLI_REQUESTS_OBJECT_CAPACITY, platform_place_g_requests_owner,
                         PLATFORM_TIER_TEMPORARY);
     VerbaLinea *const object_line = &object_grown.line;
     if (object_grown.cell == NULL)
@@ -478,7 +478,7 @@ EMBED_INLINE int values_private_write(const RequestsValuesCtx *args)
     for (unsigned int at = 0u; at < args->environments->names.count; at += 1u)
     {
         mmgr_line_put(object_line, (at > 0u) ? ",\n  " : "\n  ");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = object_line,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = object_line,
                    .text = args->environments->names.text + args->environments->names.name[at].at,
                    .length = args->environments->names.name[at].size);
         mmgr_line_put(object_line, ": {}");
@@ -501,40 +501,40 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     CliRequestsEnvironments environments_read;
     memor.set(&(MemoriaCfg){.dst = &environments_read, .val = 0, .bytes = sizeof(environments_read)});
     CliRequestsEnvironments *const environments = &environments_read;
-    char file[CLI_PATH_MAX_LEN];
-    char relative[2][CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
+    char relative[2][PATH_MAX_LEN];
     if (EMBED_CALL(cli_requests_root_internal.nearest, CliRequestsRootCtx, .root = args->root, .path = args->path,
                    .name = CLI_REQUESTS_PRIVATE, .found = file))
     {
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = file,
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = file,
                    .relative_out = relative[0]);
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                    .text = relative[0],
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = relative[0], .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = relative[0], .cap = POOL_BYTES}));
         return 1;
     }
-    char inside[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = args->root, .relative = args->path, .joined = inside,
+    char inside[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->root, .relative = args->path, .joined = inside,
                     .err_msg = args->err_msg))
     {
         return 0;
     }
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = inside, .out = folder))
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = inside, .out = folder))
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-ready.file-no-folder"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-ready.file-no-folder"));
         return 0;
     }
     VerbaLinea made = {file, sizeof(file), 0ULL};
     mmgr_line_put(&made, folder);
     mmgr_line_put(&made, "/" CLI_REQUESTS_PRIVATE);
-    char ignore[CLI_PATH_MAX_LEN];
+    char ignore[PATH_MAX_LEN];
     VerbaLinea ignore_line = {ignore, sizeof(ignore), 0ULL};
     mmgr_line_put(&ignore_line, args->root);
     mmgr_line_put(&ignore_line, "/.gitignore");
     if ((mmgr_line_finish(&made) == 0ULL) || (mmgr_line_finish(&ignore_line) == 0ULL))
     {
-        cli_message_put(&(CliMessageCfg){.id = "requests-values.path-too-long",
+        command_line_message_put(&(MessageCfg){.id = "requests-values.path-too-long",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){args->path},
@@ -552,9 +552,9 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
         // the call gives a tree with no .gitignore one, which an empty file's `joined` leaves to the second write to
         // make
         const int fresh = !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = ignore);
-        done = (joined || EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = ignore,
+        done = (joined || EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = ignore,
                                      .bytes = "\n", .size = 1ULL, .fresh = 0)) &&
-               EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = ignore,
+               EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = ignore,
                           .bytes = CLI_REQUESTS_PRIVATE "\n", .size = sizeof(CLI_REQUESTS_PRIVATE), .fresh = fresh);
         failed = done ? NULL : ignore;
     }
@@ -563,18 +563,18 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
         done = EMBED_CALL(values_private_write, RequestsValuesCtx, .environments = environments, .file = file);
         failed = done ? NULL : file;
     }
-    g_platform_guard->buf_release(environments->names.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(environments->names.text, g_requests_owner);
     environments->names.text = NULL;
     environments->names.capacity = 0ULL;
     environments->names.used = 0ULL;
     environments->names.count = 0u;
     g_platform_guard->buf_release(environments->json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (failed != NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "requests-values.cannot-write",
+        command_line_message_put(&(MessageCfg){.id = "requests-values.cannot-write",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"failed"},
                                          .values = (const char *const[]){failed},
@@ -582,11 +582,11 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     }
     if (done)
     {
-        EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = args->root, .path = file,
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = file,
                    .relative_out = relative[0]);
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                    .text = relative[0],
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = relative[0], .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = relative[0], .cap = POOL_BYTES}));
     }
     return done;
 }

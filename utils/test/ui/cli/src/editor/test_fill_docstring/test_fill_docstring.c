@@ -32,7 +32,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 static char s_out_buf[1024];
 static VerbaLinea s_out;
 static CliFilled s_filled;
-static CliTextEdit s_edit;
+static TextEdit s_edit;
 
 // the paragraph around line `at` of `text` filled to `width`, its lines into an out of `capacity` bytes: what the call
 // answers. The edit's text ends with a 0

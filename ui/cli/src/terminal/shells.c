@@ -4,7 +4,7 @@
 #include "../../../../includes/terminal/shells.h"
 #include "../../../../includes/runner/runner.h"
 #include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max settings that the reader's shell starts with, and the bytes that the call reads from a shell's pipe at once.
 // Also the max reads of one drain. Thus a shell that writes without rest does not hold its owner's thread
@@ -14,8 +14,8 @@
 
 typedef struct
 {
-    CliTerminalShell *shell;
-    CliTerminalXterm *xterm;
+    TerminalShell *shell;
+    TerminalXterm *xterm;
     const unsigned char *bytes;
     unsigned long long size;
     long long code;
@@ -27,9 +27,9 @@ typedef struct
 typedef struct
 {
     const char *words[4];
-    char program[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_TEXT];
-    char own[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
+    char path[PATH_TEXT];
+    char own[PATH_MAX_LEN];
     PlatformSetting settings[SHELLS_SETTINGS];
     unsigned int setting_count;
 } ShellsStart;
@@ -39,9 +39,9 @@ static ShellsStart s_start;
 // the PATH a run takes into s_start.path, with the folder orior is in after it where it fits
 EMBED_INLINE void shells_path(void)
 {
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = s_start.path,
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_start.path,
                .size = sizeof(s_start.path));
-    if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = s_start.own,
+    if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = s_start.own,
                     .capacity_bytes = sizeof(s_start.own)))
     {
         return;
@@ -63,7 +63,7 @@ EMBED_INLINE void shells_path(void)
     const unsigned long long path_length =
         cellul.len(&(CatenaFinitaCfg){.src = s_start.path, .cap = sizeof(s_start.path)});
     VerbaLinea line = {s_start.path, sizeof(s_start.path), path_length};
-    mmgr_line_ch(&line, g_cli_system_facts.list_separator);
+    mmgr_line_ch(&line, g_system_facts.list_separator);
     mmgr_line_put(&line, s_start.own);
     if ((cut == 0ULL) || (mmgr_line_finish(&line) == 0ULL))
     {
@@ -102,7 +102,7 @@ EMBED_INLINE void shells_reader_shell(void)
     {
         return;
     }
-    EMBED_CALL(cli_terminal_shell_system_table.system, CliTerminalShellSystemCtx, .words = s_start.words,
+    EMBED_CALL(terminal_shell_system_table.system, TerminalShellSystemCtx, .words = s_start.words,
                .program = s_start.program, .settings = s_start.settings, .setting_count = &s_start.setting_count);
 }
 
@@ -111,14 +111,14 @@ EMBED_INLINE void shells_send(const ShellsCtx *args)
 {
     if (args->size != 0ULL)
     {
-        (void)EMBED_CALL(cli_pipe_handle_internal.spawn_write, CliPipeHandleCtx, .pipe_handle = args->shell->spawned.in,
+        (void)EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = args->shell->spawned.in,
                          .bytes = args->bytes, .size = args->size);
     }
 }
 
-int cli_terminal_shell_start(const CliTerminalShellCfg *args)
+int terminal_shell_start(const TerminalShellCfg *args)
 {
-    CliTerminalShell *const shell = args->shell;
+    TerminalShell *const shell = args->shell;
     const PlatformSetting *settings = NULL;
     unsigned int setting_count = 0u;
     const char *const *words = args->words;
@@ -130,7 +130,7 @@ int cli_terminal_shell_start(const CliTerminalShellCfg *args)
         setting_count = s_start.setting_count;
     }
     PlatformProgram spawned;
-    if (!EMBED_CALL(cli_words_err_msg_spawned_internal.spawn_terminal, CliWordsErrMsgSpawnedCtx, .words = words,
+    if (!EMBED_CALL(words_err_msg_spawned_internal.spawn_terminal, WordsErrMsgSpawnedCtx, .words = words,
                     .err_msg = args->err_msg, .spawned = &spawned, .folder = args->folder, .settings = settings,
                     .count = setting_count, .cols = args->xterm->columns, .rows = args->xterm->rows))
     {
@@ -138,14 +138,14 @@ int cli_terminal_shell_start(const CliTerminalShellCfg *args)
     }
     memor.set(&(MemoriaCfg){.dst = shell, .val = 0, .bytes = sizeof(*shell)});
     shell->spawned = spawned;
-    shell->state = CLI_TERMINAL_SHELL_RUNNING;
+    shell->state = TERMINAL_SHELL_RUNNING;
     return 1;
 }
 
-void cli_terminal_shell_write(const CliTerminalShellCfg *args)
+void terminal_shell_write(const TerminalShellCfg *args)
 {
-    CliTerminalShell *const shell = args->shell;
-    if ((shell->state != CLI_TERMINAL_SHELL_RUNNING) || shell->hung_up)
+    TerminalShell *const shell = args->shell;
+    if ((shell->state != TERMINAL_SHELL_RUNNING) || shell->hung_up)
     {
         return;
     }
@@ -154,31 +154,31 @@ void cli_terminal_shell_write(const CliTerminalShellCfg *args)
         EMBED_CALL(shells_send, ShellsCtx, .shell = shell, .bytes = args->bytes, .size = args->size);
         return;
     }
-    const unsigned long long left = (unsigned long long)CLI_TERMINAL_WAITING_MAX - shell->waiting_size;
+    const unsigned long long left = (unsigned long long)TERMINAL_WAITING_MAX - shell->waiting_size;
     const unsigned long long taken = (args->size < left) ? args->size : left;
     memor.cpy(&(MemoriaCfg){.dst = shell->waiting + shell->waiting_size, .src = args->bytes, .bytes = taken});
-    // the call takes at max CLI_TERMINAL_WAITING_MAX, which an unsigned int counts
+    // the call takes at max TERMINAL_WAITING_MAX, which an unsigned int counts
     shell->waiting_size += (unsigned int)taken;
 }
 
-void cli_terminal_shell_resize(const CliTerminalShellCfg *args)
+void terminal_shell_resize(const TerminalShellCfg *args)
 {
-    const CliTerminalShell *const shell = args->shell;
-    if (shell->state == CLI_TERMINAL_SHELL_RUNNING)
+    const TerminalShell *const shell = args->shell;
+    if (shell->state == TERMINAL_SHELL_RUNNING)
     {
-        (void)EMBED_CALL(cli_cols_internal.spawn_terminal_resize, CliColsCtx, .cols = args->xterm->columns,
+        (void)EMBED_CALL(cols_internal.spawn_terminal_resize, ColsCtx, .cols = args->xterm->columns,
                          .rows = args->xterm->rows, .spawned_read = &shell->spawned);
     }
 }
 
-void cli_terminal_shell_end(const CliTerminalShellCfg *args)
+void terminal_shell_end(const TerminalShellCfg *args)
 {
-    CliTerminalShell *const shell = args->shell;
-    if ((shell->state != CLI_TERMINAL_SHELL_RUNNING) || shell->hung_up)
+    TerminalShell *const shell = args->shell;
+    if ((shell->state != TERMINAL_SHELL_RUNNING) || shell->hung_up)
     {
         return;
     }
-    EMBED_CALL(cli_cols_internal.spawn_terminal_hung_up, CliColsCtx, .spawned_read = &shell->spawned);
+    EMBED_CALL(cols_internal.spawn_terminal_hung_up, ColsCtx, .spawned_read = &shell->spawned);
     shell->hung_up = 1;
     shell->hung_up_ms = args->now_ms;
     shell->waiting_size = 0u;
@@ -188,20 +188,20 @@ void cli_terminal_shell_end(const CliTerminalShellCfg *args)
 // waits. The call sends each answer that the xterm has for the shell back after the bytes that asked. 1 where any came
 EMBED_INLINE int shells_pipe_read(const ShellsCtx *args)
 {
-    CliTerminalShell *const shell = args->shell;
-    CliTerminalXterm *const xterm = args->xterm;
+    TerminalShell *const shell = args->shell;
+    TerminalXterm *const xterm = args->xterm;
     int received = 0;
     for (unsigned int pieces = 0u; pieces < SHELLS_PIECES; pieces += 1u)
     {
-        const unsigned long long waiting = EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_waiting,
-                                                      CliCapacityPipeHandleCtx, .pipe_handle = shell->spawned.out);
+        const unsigned long long waiting = EMBED_CALL(capacity_pipe_handle_internal.spawn_waiting,
+                                                      CapacityPipeHandleCtx, .pipe_handle = shell->spawned.out);
         if (waiting == 0ULL)
         {
             break;
         }
         unsigned char piece[SHELLS_PIECE];
         const unsigned long long size = EMBED_CALL(
-            cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx, .pipe_handle = shell->spawned.out,
+            capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = shell->spawned.out,
             .piece = (char *)piece, .capacity = (waiting < sizeof(piece)) ? waiting : sizeof(piece));
         if (size == 0ULL)
         {
@@ -210,7 +210,7 @@ EMBED_INLINE int shells_pipe_read(const ShellsCtx *args)
         received = 1;
         if (xterm != NULL)
         {
-            EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = xterm, .bytes = piece,
+            EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = xterm, .bytes = piece,
                        .size = size);
             EMBED_CALL(shells_send, ShellsCtx, .shell = shell, .bytes = xterm->answer, .size = xterm->answer_size);
             xterm->answer_size = 0u;
@@ -223,14 +223,14 @@ EMBED_INLINE int shells_pipe_read(const ShellsCtx *args)
 // let go
 EMBED_INLINE void shells_exited(const ShellsCtx *args)
 {
-    CliTerminalShell *const shell = args->shell;
+    TerminalShell *const shell = args->shell;
     if (args->xterm != NULL)
     {
         char text[48];
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_put(&line, "\r\n[exited ");
         // a code below 0 is a signal where the system ends a process by one
-        const int signalled = g_cli_system_facts.signals && (args->code < 0LL);
+        const int signalled = g_system_facts.signals && (args->code < 0LL);
         if (!signalled)
         {
             mmgr_line_put(&line, (args->code < 0LL) ? "-" : "");
@@ -240,19 +240,19 @@ EMBED_INLINE void shells_exited(const ShellsCtx *args)
                 1u);
         }
         mmgr_line_put(&line, "]\r\n");
-        EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = args->xterm,
+        EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = args->xterm,
                    .bytes = (const unsigned char *)text, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }
-    EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &shell->spawned);
+    EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &shell->spawned);
     shell->waiting_size = 0u;
     shell->ready = 0;
-    shell->state = CLI_TERMINAL_SHELL_EXITED;
+    shell->state = TERMINAL_SHELL_EXITED;
 }
 
-int cli_terminal_shell_drain(const CliTerminalShellCfg *args)
+int terminal_shell_drain(const TerminalShellCfg *args)
 {
-    CliTerminalShell *const shell = args->shell;
-    if (shell->state != CLI_TERMINAL_SHELL_RUNNING)
+    TerminalShell *const shell = args->shell;
+    if (shell->state != TERMINAL_SHELL_RUNNING)
     {
         return 0;
     }
@@ -262,20 +262,20 @@ int cli_terminal_shell_drain(const CliTerminalShellCfg *args)
         shell->written = 1;
         shell->written_ms = args->now_ms;
     }
-    if (!shell->ready && shell->written && (args->now_ms >= (shell->written_ms + CLI_TERMINAL_SETTLE_MS)))
+    if (!shell->ready && shell->written && (args->now_ms >= (shell->written_ms + TERMINAL_SETTLE_MS)))
     {
         shell->ready = 1;
         EMBED_CALL(shells_send, ShellsCtx, .shell = shell, .bytes = shell->waiting, .size = shell->waiting_size);
         shell->waiting_size = 0u;
     }
-    if (shell->hung_up && !shell->killed && (args->now_ms >= (shell->hung_up_ms + CLI_TERMINAL_HANG_UP_MS)))
+    if (shell->hung_up && !shell->killed && (args->now_ms >= (shell->hung_up_ms + TERMINAL_HANG_UP_MS)))
     {
-        EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &shell->spawned);
+        EMBED_CALL(cols_internal.spawn_kill, ColsCtx, .spawned_read = &shell->spawned);
         shell->killed = 1;
     }
     long long code = 0LL;
     if (!shell->ended &&
-        EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx, .spawned = &shell->spawned, .code = &code))
+        EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &shell->spawned, .code = &code))
     {
         // the process ended, and the pseudo-console sends its last output once the call lets it go. The call reads the
         // pipe on until it is quiet
@@ -283,14 +283,14 @@ int cli_terminal_shell_drain(const CliTerminalShellCfg *args)
         shell->code = code;
         shell->ended_ms = args->now_ms;
         shell->quiet_ms = args->now_ms;
-        EMBED_CALL(cli_spawned_internal.spawn_terminal_close, CliSpawnedCtx, .spawned = &shell->spawned);
+        EMBED_CALL(spawned_internal.spawn_terminal_close, SpawnedCtx, .spawned = &shell->spawned);
         return 1;
     }
     if (shell->ended)
     {
         shell->quiet_ms = received ? args->now_ms : shell->quiet_ms;
-        if ((args->now_ms >= (shell->quiet_ms + CLI_TERMINAL_EXIT_QUIET_MS)) ||
-            (args->now_ms >= (shell->ended_ms + CLI_TERMINAL_EXIT_MAX_MS)))
+        if ((args->now_ms >= (shell->quiet_ms + TERMINAL_EXIT_QUIET_MS)) ||
+            (args->now_ms >= (shell->ended_ms + TERMINAL_EXIT_MAX_MS)))
         {
             EMBED_CALL(shells_exited, ShellsCtx, .shell = shell, .xterm = args->xterm, .code = shell->code);
             return 1;
@@ -299,7 +299,7 @@ int cli_terminal_shell_drain(const CliTerminalShellCfg *args)
     return received;
 }
 
-unsigned long long cli_terminal_shell_next_ms(const CliTerminalShellCfg *args)
+unsigned long long terminal_shell_next_ms(const TerminalShellCfg *args)
 {
-    return (args->shell->state == CLI_TERMINAL_SHELL_RUNNING) ? (args->now_ms + CLI_TERMINAL_LOOK_MS) : 0ULL;
+    return (args->shell->state == TERMINAL_SHELL_RUNNING) ? (args->now_ms + TERMINAL_LOOK_MS) : 0ULL;
 }

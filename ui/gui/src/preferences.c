@@ -10,7 +10,7 @@
 #include "embed_types.h"
 #include "tabs.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
@@ -40,29 +40,29 @@ typedef struct
     const GuiPreferences *preferences;
     GuiPreferences *preferences_out;
     unsigned int section;
-    const GuiPalette *palette;
+    const Palette *palette;
     GuiPreferenceChange *change;
-    GuiGlyphs *glyphs;
+    Glyphs *glyphs;
     unsigned int face;
     unsigned int size;
-    GuiRect rect;
-    GuiRaster *raster;
+    Rect rect;
+    Raster *raster;
     const GuiPreferenceValues *values;
     unsigned int row;
-    GuiRect clip;
+    Rect clip;
     unsigned int at;
-    GuiColor color;
-    GuiColor ground;
+    Color color;
+    Color ground;
     unsigned int edge;
     unsigned int corners;
-    GuiMask *disc;
+    RasterMask *disc;
     unsigned char *cover;
     char *name_out;
     unsigned int *top_pointer;
     unsigned int total;
     unsigned int in_view;
     int rows;
-    GuiButtons *buttons;
+    Buttons *buttons;
     unsigned long long time_ms;
     int chosen;
     int scale;
@@ -88,7 +88,7 @@ void gui_preferences_init(const GuiPreferencesSizeCfg *args)
     memor.set(&(MemoriaCfg){.dst = args->preferences, .val = 0, .bytes = sizeof(*args->preferences)});
     args->preferences->pointer_x = -1;
     args->preferences->pointer_y = -1;
-    EMBED_CALL(gui_buttons.init, GuiButtonsCfg, .buttons = &args->preferences->buttons);
+    EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &args->preferences->buttons);
 }
 
 void gui_preferences_palettes_clear(const GuiPreferencesSizeCfg *args)
@@ -153,7 +153,7 @@ void gui_preferences_shown(const GuiPreferencesSizeCfg *args)
 // the colors the grid shows: the palette's from the first displayed
 EMBED_INLINE unsigned int preferences_color_count(const PreferencesCtx *args)
 {
-    const unsigned int count = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = args->palette);
+    const unsigned int count = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = args->palette);
     return (count > args->preferences->color_first) ? count - args->preferences->color_first : 0u;
 }
 
@@ -162,12 +162,12 @@ EMBED_INLINE unsigned int preferences_color_count(const PreferencesCtx *args)
 EMBED_INLINE void preferences_color_name(const PreferencesCtx *args)
 {
     char name[GUI_PREFERENCES_TEXT];
-    EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = args->palette,
+    EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = args->palette,
                .at = args->preferences->color_first + args->at, .name = name, .size = sizeof(name));
     unsigned long long from = 0ULL;
     if (args->preferences->color_first != 0u)
     {
-        from += cellul.span_not(&(CatenaFinitaCfg){.src = &name[from], .cap = CLI_POOL_BYTES, .other = "."});
+        from += cellul.span_not(&(CatenaFinitaCfg){.src = &name[from], .cap = POOL_BYTES, .other = "."});
         from += (name[from] == '.') ? 1ULL : 0ULL;
     }
     VerbaLinea line = {args->name_out, args->size, 0ULL};
@@ -228,12 +228,12 @@ void gui_preference_sentence(const GuiPreferencesValuesCfg *args)
     {
         // the row's label and its value as the window wrote it; a row that nothing sets says so
         const GuiPreferenceRow *const row = &args->values->row[args->row];
-        cli_message_put(&(CliMessageCfg){.id = "preferences.row-value-lead",
+        command_line_message_put(&(MessageCfg){.id = "preferences.row-value-lead",
                                          .out = &words,
                                          .names = (const char *const[]){"label"},
                                          .values = (const char *const[]){row->label},
                                          .count = 1u});
-        mmgr_line_put(&line, (row->value[0] != '\0') ? row->value : cli_message("preferences.not-set"));
+        mmgr_line_put(&line, (row->value[0] != '\0') ? row->value : command_line_message("preferences.not-set"));
     }
     (void)mmgr_line_finish(&words);
     (void)mmgr_line_finish(&line);
@@ -244,51 +244,51 @@ void gui_preference_sentence(const GuiPreferencesValuesCfg *args)
 EMBED_INLINE int preferences_tab_width(const PreferencesCtx *args)
 {
     const int scale = args->scale;
-    const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                .pixels = GUI_TAB_PAD_LEFT + GUI_TAB_PAD_RIGHT, .scale = scale) +
-                    EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
+                    EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
     // a text's width in pixels is far inside what an int represents
-    return pad + (int)EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                                 .face = GUI_FACE_CODE,
+    return pad + (int)EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                                 .face = FACE_CODE,
                                  // a size in pixels is not negative
-                                 .size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                 .size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                   .pixels = (int)GUI_TAB_SIZE, .scale = scale),
-                                 .text = cli_message(s_sections[args->section]),
+                                 .text = command_line_message(s_sections[args->section]),
                                  .length = EMBED_CALL(preferences_length, PreferencesCtx,
-                                                      .text = cli_message(s_sections[args->section])));
+                                                      .text = command_line_message(s_sections[args->section])));
 }
 
 void gui_preferences_want(const GuiPreferencesScaleCfg *args)
 {
-    const GuiPalette *palette = args->palette;
+    const Palette *palette = args->palette;
     int scale = args->scale;
     unsigned int *width = args->width_pointer;
     unsigned int *height = args->height_pointer;
     const int edge =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE, .scale = scale);
     // the colors' rows in two columns, and the row over them; a count of colors is far inside what an int represents
     const int rows =
-        (int)((EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette) + 1u) / 2u) + 1;
+        (int)((EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette) + 1u) / 2u) + 1;
     // the tabs' row along the top and the edge under it
     const int tabs =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_ROW, .scale = scale) +
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_ROW, .scale = scale) +
         (edge / 2);
     // sizes at a scale are not negative; the palettes' list's column and its inset are before the two columns
     *width =
         (unsigned int)((2 * edge) +
-                       EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                       EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                   .pixels = GUI_PREFERENCES_LIST_WIDTH + GUI_PREFERENCES_FIELD_INSET, .scale = scale) +
-                       (2 * EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CELL_WIDTH,
+                       (2 * EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CELL_WIDTH,
                                        .scale = scale)));
     *height = (unsigned int)((2 * edge) + tabs +
-                             (rows * EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                             (rows * EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                 .pixels = GUI_PREFERENCES_CELL, .scale = scale)));
     if (args->glyphs == NULL)
     {
         return;
     }
     // the edge, every tab, the close mark and the edge after it, where that is wider than the two columns
-    int across = (2 * edge) + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    int across = (2 * edge) + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                          .pixels = GUI_PREFERENCES_CLOSE_WIDTH, .scale = scale);
     for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
     {
@@ -299,30 +299,30 @@ void gui_preferences_want(const GuiPreferencesScaleCfg *args)
     *width = ((unsigned int)across > *width) ? (unsigned int)across : *width;
 }
 
-GuiRect gui_preferences_rect(const GuiPreferencesPaletteValuesCfg *args)
+Rect gui_preferences_rect(const GuiPreferencesPaletteValuesCfg *args)
 {
     // a client's sides are far inside what an int represents
-    return (GuiRect){0, 0, (int)args->preferences_read->width, (int)args->preferences_read->height};
+    return (Rect){0, 0, (int)args->preferences_read->width, (int)args->preferences_read->height};
 }
 
-GuiRect gui_preferences_close_rect(const GuiPreferencesRowCfg *args)
+Rect gui_preferences_close_rect(const GuiPreferencesRowCfg *args)
 {
     // the close mark is at the right end of the tabs' row, the edge in from the window's right side
     const int scale = args->preferences_read->scale;
     const int pixel_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CLOSE_WIDTH, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CLOSE_WIDTH, .scale = scale);
     const int edge =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE, .scale = scale);
     // a client's side is far inside what an int represents
-    return (GuiRect){
+    return (Rect){
         (int)args->preferences_read->width - edge - pixel_width, edge, pixel_width,
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_ROW, .scale = scale)};
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_ROW, .scale = scale)};
 }
 
-GuiRect gui_preferences_section_rect(const GuiPreferencesPaletteValuesCfg *args)
+Rect gui_preferences_section_rect(const GuiPreferencesPaletteValuesCfg *args)
 {
-    const GuiRect rect = gui_preferences_palette_values.rect(args);
-    const int row = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_ROW,
+    const Rect rect = gui_preferences_palette_values.rect(args);
+    const int row = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_ROW,
                                .scale = args->preferences_read->scale);
     // a section's tab is along the top after the tabs before it, each as wide as its name makes it
     int before = 0;
@@ -330,27 +330,27 @@ GuiRect gui_preferences_section_rect(const GuiPreferencesPaletteValuesCfg *args)
     {
         before += args->preferences_read->tab_width[section];
     }
-    return (GuiRect){rect.x +
-                         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE,
+    return (Rect){rect.x +
+                         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE,
                                     .scale = args->preferences_read->scale) +
                          before,
-                     rect.y + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE,
+                     rect.y + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE,
                                          .scale = args->preferences_read->scale),
                      args->preferences_read->tab_width[args->at], row};
 }
 
 // what a section shows is in: under the tabs' row, the edge all round and half an edge under the tabs
-EMBED_INLINE GuiRect preferences_content(const PreferencesCtx *args)
+EMBED_INLINE Rect preferences_content(const PreferencesCtx *args)
 {
     const GuiPreferences *preferences = args->preferences;
-    const GuiRect rect = EMBED_CALL(gui_preferences_palette_values.rect, GuiPreferencesPaletteValuesCfg,
+    const Rect rect = EMBED_CALL(gui_preferences_palette_values.rect, GuiPreferencesPaletteValuesCfg,
                                     .preferences_read = preferences);
-    const int edge = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE,
+    const int edge = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_EDGE,
                                 .scale = preferences->scale);
-    const int tabs = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_ROW,
+    const int tabs = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_ROW,
                                 .scale = preferences->scale) +
                      (edge / 2);
-    return (GuiRect){rect.x + edge, rect.y + edge + tabs, rect.width - (2 * edge), rect.height - (2 * edge) - tabs};
+    return (Rect){rect.x + edge, rect.y + edge + tabs, rect.width - (2 * edge), rect.height - (2 * edge) - tabs};
 }
 
 // the rows of a section in view, one at the least
@@ -363,12 +363,12 @@ EMBED_INLINE unsigned int preferences_lines_in_view(const PreferencesCtx *args)
 }
 
 // the scrollbar beside a section's rows, the rows' side of what a section shows less its width
-EMBED_INLINE GuiRect preferences_scrollbar(const PreferencesCtx *args)
+EMBED_INLINE Rect preferences_scrollbar(const PreferencesCtx *args)
 {
-    const GuiRect content = preferences_content(args);
-    const int width = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SCROLLBAR_WIDTH,
+    const Rect content = preferences_content(args);
+    const int width = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SCROLLBAR_WIDTH,
                                  .scale = args->preferences->scale);
-    return (GuiRect){content.x + content.width - width, content.y, width, content.height};
+    return (Rect){content.x + content.width - width, content.y, width, content.height};
 }
 
 // the plugins' list's column at the left of what Plugins shows: its width and the inset after it. It is none in another
@@ -379,56 +379,56 @@ EMBED_INLINE int preferences_plugins_width(const PreferencesCtx *args)
     {
         return 0;
     }
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
                       .scale = args->preferences->scale) +
            args->preferences->pixels.inset;
 }
 
-GuiRect gui_preferences_row_rect(const GuiPreferencesRowCfg *args)
+Rect gui_preferences_row_rect(const GuiPreferencesRowCfg *args)
 {
     const GuiPreferences *const preferences = args->preferences_read;
-    const GuiRect content = EMBED_CALL(preferences_content, PreferencesCtx, .preferences = preferences);
+    const Rect content = EMBED_CALL(preferences_content, PreferencesCtx, .preferences = preferences);
     const unsigned int lines = EMBED_CALL(preferences_lines_in_view, PreferencesCtx, .preferences = preferences);
     if ((args->row < preferences->top) || (args->row >= preferences->top + lines))
     {
-        return (GuiRect){0, 0, 0, 0};
+        return (Rect){0, 0, 0, 0};
     }
     // the scrollbar is beside the rows only where they are more than the section shows
     const int gutter =
         (preferences->rows > lines) ? (preferences->scrollbar.rect.width + preferences->pixels.inset) : 0;
     const int list = EMBED_CALL(preferences_plugins_width, PreferencesCtx, .preferences = preferences);
     // a row's place is far inside what an int represents
-    return (GuiRect){content.x + list, content.y + ((int)(args->row - preferences->top) * preferences->pixels.row),
+    return (Rect){content.x + list, content.y + ((int)(args->row - preferences->top) * preferences->pixels.row),
                      content.width - list - gutter, preferences->pixels.row};
 }
 
-GuiRect gui_preferences_plugin_rect(const GuiPreferencesPaletteValuesCfg *args)
+Rect gui_preferences_plugin_rect(const GuiPreferencesPaletteValuesCfg *args)
 {
     const GuiPreferences *const preferences = args->preferences_read;
     const unsigned int lines = EMBED_CALL(preferences_lines_in_view, PreferencesCtx, .preferences = preferences);
     if ((preferences->section != GUI_PREFERENCES_PLUGINS) || (args->at >= preferences->plugins) ||
         (args->at < preferences->plugin_top) || (args->at >= preferences->plugin_top + lines))
     {
-        return (GuiRect){0, 0, 0, 0};
+        return (Rect){0, 0, 0, 0};
     }
-    const GuiRect content = EMBED_CALL(preferences_content, PreferencesCtx, .preferences = preferences);
+    const Rect content = EMBED_CALL(preferences_content, PreferencesCtx, .preferences = preferences);
     // a row's place is far inside what an int represents
-    return (GuiRect){content.x, content.y + ((int)(args->at - preferences->plugin_top) * preferences->pixels.row),
-                     EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
+    return (Rect){content.x, content.y + ((int)(args->at - preferences->plugin_top) * preferences->pixels.row),
+                     EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
                                 .scale = preferences->scale),
                      preferences->pixels.row};
 }
 
-GuiRect gui_preferences_control_rect(const GuiPreferencesRowCfg *args)
+Rect gui_preferences_control_rect(const GuiPreferencesRowCfg *args)
 {
     const GuiPreferencesPixels *const pixels = &args->preferences_read->pixels;
-    const GuiRect row = gui_preferences_row_rect(args);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = row))
+    const Rect row = gui_preferences_row_rect(args);
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = row))
     {
         return row;
     }
     const int room = row.width - pixels->label;
-    return (GuiRect){row.x + pixels->label, row.y + pixels->inset, (room < pixels->control) ? room : pixels->control,
+    return (Rect){row.x + pixels->label, row.y + pixels->inset, (room < pixels->control) ? room : pixels->control,
                      row.height - (2 * pixels->inset)};
 }
 
@@ -440,7 +440,7 @@ EMBED_INLINE int preferences_list_width(const PreferencesCtx *args)
     {
         return 0;
     }
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
                       .scale = args->preferences->scale) +
            args->preferences->pixels.inset;
 }
@@ -448,22 +448,22 @@ EMBED_INLINE int preferences_list_width(const PreferencesCtx *args)
 // what the colors' grid is in: what a section shows, less the row over it that says which colors are under the least
 // contrast. Also less the palettes' list's column at its left, and the scrollbar's gutter at its right whether
 // the bar shows or not. Thus the cells keep their places as the grid grows past the display
-EMBED_INLINE GuiRect preferences_grid(const PreferencesCtx *args)
+EMBED_INLINE Rect preferences_grid(const PreferencesCtx *args)
 {
-    const GuiRect content = preferences_content(args);
-    const int row = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CELL,
+    const Rect content = preferences_content(args);
+    const int row = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CELL,
                                .scale = args->preferences->scale);
     const int list = preferences_list_width(args);
-    const int gutter = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SCROLLBAR_WIDTH,
+    const int gutter = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SCROLLBAR_WIDTH,
                                   .scale = args->preferences->scale) +
                        args->preferences->pixels.inset;
-    return (GuiRect){content.x + list, content.y + row, content.width - list - gutter, content.height - row};
+    return (Rect){content.x + list, content.y + row, content.width - list - gutter, content.height - row};
 }
 
 unsigned int gui_preferences_cells_across(const GuiPreferencesPaletteValuesCfg *args)
 {
     const int across = EMBED_CALL(preferences_grid, PreferencesCtx, .preferences = args->preferences_read).width /
-                       EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CELL_WIDTH,
+                       EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CELL_WIDTH,
                                   .scale = args->preferences_read->scale);
     // the count is not negative past the test
     return (across < 1) ? 1u : (unsigned int)across;
@@ -473,13 +473,13 @@ unsigned int gui_preferences_cells_across(const GuiPreferencesPaletteValuesCfg *
 EMBED_INLINE unsigned int preferences_rows_in_view(const PreferencesCtx *args)
 {
     const int rows =
-        preferences_grid(args).height / EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+        preferences_grid(args).height / EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                    .pixels = GUI_PREFERENCES_CELL, .scale = args->preferences->scale);
     // the count is not negative past the test
     return (rows < 1) ? 1u : (unsigned int)rows;
 }
 
-GuiRect gui_preferences_cell_rect(const GuiPreferencesPaletteValuesCfg *args)
+Rect gui_preferences_cell_rect(const GuiPreferencesPaletteValuesCfg *args)
 {
     const unsigned int across = gui_preferences_palette_values.cells_across(args);
     const unsigned int row = args->at / across;
@@ -487,15 +487,15 @@ GuiRect gui_preferences_cell_rect(const GuiPreferencesPaletteValuesCfg *args)
         (row >= args->preferences_read->top +
                     EMBED_CALL(preferences_rows_in_view, PreferencesCtx, .preferences = args->preferences_read)))
     {
-        return (GuiRect){0, 0, 0, 0};
+        return (Rect){0, 0, 0, 0};
     }
-    const GuiRect grid = EMBED_CALL(preferences_grid, PreferencesCtx, .preferences = args->preferences_read);
-    const int pixel_width = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CELL_WIDTH,
+    const Rect grid = EMBED_CALL(preferences_grid, PreferencesCtx, .preferences = args->preferences_read);
+    const int pixel_width = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CELL_WIDTH,
                                        .scale = args->preferences_read->scale);
-    const int pixel_height = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CELL,
+    const int pixel_height = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CELL,
                                         .scale = args->preferences_read->scale);
     // a cell's place is far inside what an int represents
-    return (GuiRect){grid.x + ((int)(args->at % across) * pixel_width),
+    return (Rect){grid.x + ((int)(args->at % across) * pixel_width),
                      grid.y + ((int)(row - args->preferences_read->top) * pixel_height), pixel_width, pixel_height};
 }
 
@@ -524,22 +524,22 @@ EMBED_INLINE unsigned int preferences_scroll_displayed(const PreferencesCtx *arg
                                                                   : preferences_lines_in_view(args);
 }
 
-GuiRect gui_preferences_list_rect(const GuiPreferencesPaletteValuesCfg *args)
+Rect gui_preferences_list_rect(const GuiPreferencesPaletteValuesCfg *args)
 {
     const GuiPreferences *const preferences = args->preferences_read;
     if ((preferences->palettes == 0u) || (args->at >= preferences->palettes) || (args->at < preferences->palette_top) ||
         (args->at >=
          preferences->palette_top + EMBED_CALL(preferences_list_in_view, PreferencesCtx, .preferences = preferences)))
     {
-        return (GuiRect){0, 0, 0, 0};
+        return (Rect){0, 0, 0, 0};
     }
-    const GuiRect grid = EMBED_CALL(preferences_grid, PreferencesCtx, .preferences = preferences);
-    const int pixel_height = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CELL,
+    const Rect grid = EMBED_CALL(preferences_grid, PreferencesCtx, .preferences = preferences);
+    const int pixel_height = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CELL,
                                         .scale = preferences->scale);
     // a row's place is far inside what an int represents
-    return (GuiRect){grid.x - EMBED_CALL(preferences_list_width, PreferencesCtx, .preferences = preferences),
+    return (Rect){grid.x - EMBED_CALL(preferences_list_width, PreferencesCtx, .preferences = preferences),
                      grid.y + ((int)(args->at - preferences->palette_top) * pixel_height),
-                     EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
+                     EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
                                 .scale = preferences->scale),
                      pixel_height};
 }
@@ -562,11 +562,11 @@ EMBED_INLINE void preferences_mark_in_view(const PreferencesCtx *args)
     }
 }
 
-// The mask `disc` made a disc of the side `at`, no more than GUI_SCROLLBAR_SIDE_MAX, with its coverage in `cover`. The
+// The mask `disc` made a disc of the side `at`, no more than SCROLLBAR_SIDE_MAX, with its coverage in `cover`. The
 // code counts each pixel's coverage from 4 by 4 points inside it
 EMBED_INLINE void preferences_disc_make(const PreferencesCtx *args)
 {
-    GuiMask *const disc = args->disc;
+    RasterMask *const disc = args->disc;
     const unsigned int side = args->at;
     const double reach = (double)side / 2.0;
     disc->width = side;
@@ -604,7 +604,7 @@ EMBED_INLINE void preferences_pixels_scale(const PreferencesCtx *args)
     int scaled[10];
     for (unsigned int at = 0u; at < 10u; at += 1u)
     {
-        scaled[at] = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = sizes[at], .scale = scale);
+        scaled[at] = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = sizes[at], .scale = scale);
     }
     pixels->edge = scaled[0];
     pixels->row = scaled[1];
@@ -613,16 +613,16 @@ EMBED_INLINE void preferences_pixels_scale(const PreferencesCtx *args)
     pixels->inset = scaled[4];
     pixels->button = scaled[5];
     pixels->track = scaled[6];
-    pixels->thumb = (scaled[7] > (int)GUI_SCROLLBAR_SIDE_MAX) ? (int)GUI_SCROLLBAR_SIDE_MAX : scaled[7];
+    pixels->thumb = (scaled[7] > (int)SCROLLBAR_SIDE_MAX) ? (int)SCROLLBAR_SIDE_MAX : scaled[7];
     pixels->box = scaled[8];
     // a rounding and a text's size in pixels are not negative
     pixels->radius = (unsigned int)scaled[9];
-    pixels->text = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    pixels->text = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                             .pixels = (int)GUI_PREFERENCES_SIZE, .scale = scale);
     // the thumb a disc of its side, and the ring of ground about it a disc wider by the ring each side
     const int ring =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_THUMB_RING, .scale = scale);
-    const int max_side = (int)GUI_SCROLLBAR_SIDE_MAX;
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_THUMB_RING, .scale = scale);
+    const int max_side = (int)SCROLLBAR_SIDE_MAX;
     const int ring_side = (pixels->thumb + (2 * ring) > max_side) ? max_side : pixels->thumb + (2 * ring);
     EMBED_CALL(preferences_disc_make, PreferencesCtx, .disc = &preferences->thumb, .cover = preferences->thumb_cover,
                .at = (unsigned int)pixels->thumb);
@@ -643,7 +643,7 @@ EMBED_INLINE void preferences_pixels_scale(const PreferencesCtx *args)
         const double reach_sq = (double)corner_side * (double)corner_side;
         for (unsigned int corner = 0u; corner < 4u; corner += 1u)
         {
-            GuiMask *const corner_mask = &preferences->corner[edge][corner];
+            RasterMask *const corner_mask = &preferences->corner[edge][corner];
             // a corner's side is no more than GUI_PREFERENCES_CORNER_MAX
             corner_mask->width = (unsigned int)corner_side;
             corner_mask->height = (unsigned int)corner_side;
@@ -695,7 +695,7 @@ void gui_preferences_resize(const GuiPreferencesWidthCfg *args)
         preferences->tab_width[section] = EMBED_CALL(preferences_tab_width, PreferencesCtx, .glyphs = args->glyphs,
                                                      .scale = scale, .section = section);
     }
-    EMBED_CALL(gui_scrollbar.layout, GuiScrollbarCfg, .bar = &preferences->scrollbar,
+    EMBED_CALL(window_scrollbar.layout, ScrollbarCfg, .bar = &preferences->scrollbar,
                .rect = EMBED_CALL(preferences_scrollbar, PreferencesCtx, .preferences = preferences), .across = 0,
                .scale = scale);
     EMBED_CALL(preferences_mark_in_view, PreferencesCtx, .preferences_out = preferences);
@@ -718,7 +718,7 @@ EMBED_INLINE void preferences_section_show(const PreferencesCtx *args)
 // the keys while the reader types a value: a row's text, or a color's value
 EMBED_INLINE void preferences_entering_key(const PreferencesCtx *args)
 {
-    const GuiPalette *palette = args->palette;
+    const Palette *palette = args->palette;
     GuiPreferences *const preferences = args->preferences_out;
     if (EMBED_CALL(preferences_key, PreferencesCtx, .name = args->name, .key = "Escape"))
     {
@@ -743,9 +743,9 @@ EMBED_INLINE void preferences_entering_key(const PreferencesCtx *args)
         preferences->entering = 0;
     }
     else if (EMBED_CALL(preferences_key, PreferencesCtx, .name = args->name, .key = "Enter") &&
-             EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = args->preferences_out->entered,
+             EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = args->preferences_out->entered,
                         .length = args->preferences_out->entered_length,
-                        .current = EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = palette,
+                        .current = EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = palette,
                                               .at = preferences->color_first + preferences->marked),
                         .color_pointer = &args->change->color))
     {
@@ -994,7 +994,7 @@ int gui_preferences_type(const GuiPreferencesSizeCfg *args)
 EMBED_INLINE int preferences_scrollbar_press(const GuiPreferencesPaletteChangeCfg *args)
 {
     GuiPreferences *const preferences = args->preferences;
-    const GuiScrollbarCfg bar = {
+    const ScrollbarCfg bar = {
         .bar_read = &preferences->scrollbar,
         .total =
             EMBED_CALL(preferences_scroll_total, PreferencesCtx, .preferences = preferences, .palette = args->palette),
@@ -1006,14 +1006,14 @@ EMBED_INLINE int preferences_scrollbar_press(const GuiPreferencesPaletteChangeCf
     {
         return 0;
     }
-    const unsigned int on_bar = gui_scrollbar.hit(&bar);
-    if (on_bar == GUI_SCROLLBAR_NONE)
+    const unsigned int on_bar = window_scrollbar.hit(&bar);
+    if (on_bar == SCROLLBAR_NONE)
     {
         return 0;
     }
     const int lines = (int)bar.displayed;
     const int moves[6] = {0, -1, 1, 0, -lines, lines};
-    if (on_bar == GUI_SCROLLBAR_THUMB)
+    if (on_bar == SCROLLBAR_THUMB)
     {
         preferences->scrolling = 1;
         return 1;
@@ -1025,9 +1025,9 @@ EMBED_INLINE int preferences_scrollbar_press(const GuiPreferencesPaletteChangeCf
 
 int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
 {
-    const GuiPalette *palette = args->palette;
+    const Palette *palette = args->palette;
     *args->change = (GuiPreferenceChange){GUI_PREFERENCE_NOTHING, 0u, 0, 0, 0u};
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(gui_preferences_row.close_rect, GuiPreferencesRowCfg,
                                       .preferences_read = args->preferences),
                    .x = args->x, .y = args->y))
@@ -1038,7 +1038,7 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
     }
     for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
     {
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                        .rect = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
                                           .preferences_read = args->preferences, .at = section),
                        .x = args->x, .y = args->y))
@@ -1048,7 +1048,7 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
                 EMBED_CALL(preferences_section_show, PreferencesCtx, .preferences_out = args->preferences,
                            .section = section);
             }
-            EMBED_CALL(gui_buttons_move.press, GuiButtonsMoveCfg, .buttons = &args->preferences->buttons,
+            EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &args->preferences->buttons,
                        .tool = section, .time_ms = args->time_ms);
             return 1;
         }
@@ -1057,7 +1057,7 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
     {
         for (unsigned int at = 0u; at < args->preferences->palettes; at += 1u)
         {
-            if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+            if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                            .rect = EMBED_CALL(gui_preferences_palette_values.list_rect, GuiPreferencesPaletteValuesCfg,
                                               .preferences_read = args->preferences, .at = at),
                            .x = args->x, .y = args->y))
@@ -1071,7 +1071,7 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
             EMBED_CALL(preferences_color_count, PreferencesCtx, .preferences = args->preferences, .palette = palette);
         for (unsigned int at = 0u; at < count; at += 1u)
         {
-            if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+            if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                            .rect = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                               .preferences_read = args->preferences, .at = at),
                            .x = args->x, .y = args->y))
@@ -1087,7 +1087,7 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
     GuiPreferences *const preferences = args->preferences;
     for (unsigned int at = 0u; at < preferences->plugins; at += 1u)
     {
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                        .rect = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
                                           .preferences_read = preferences, .at = at),
                        .x = args->x, .y = args->y))
@@ -1102,9 +1102,9 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
     }
     for (unsigned int row = preferences->top; row < preferences->rows; row += 1u)
     {
-        const GuiRect rect =
+        const Rect rect =
             EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = preferences, .row = row);
-        if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = rect, .x = args->x, .y = args->y))
+        if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = rect, .x = args->x, .y = args->y))
         {
             continue;
         }
@@ -1138,13 +1138,13 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
 }
 
 // a slider's track inside a row's control: the control less the room on the right that shows its percent
-EMBED_INLINE GuiRect preferences_track(const PreferencesCtx *args)
+EMBED_INLINE Rect preferences_track(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
-    const GuiRect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
+    const Rect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
                                        .preferences_read = preferences, .row = args->row);
     const int said = preferences->pixels.label / 4;
-    return (GuiRect){control.x + (preferences->pixels.thumb / 2), control.y,
+    return (Rect){control.x + (preferences->pixels.thumb / 2), control.y,
                      control.width - said - preferences->pixels.thumb, control.height};
 }
 
@@ -1154,7 +1154,7 @@ int gui_preferences_slide(const GuiPreferencesPaletteChangeCfg *args)
     if (preferences->scrolling)
     {
         unsigned long long first = 0ULL;
-        gui_scrollbar.first_at(&(GuiScrollbarCfg){
+        window_scrollbar.first_at(&(ScrollbarCfg){
             .bar_read = &preferences->scrollbar,
             .total = EMBED_CALL(preferences_scroll_total, PreferencesCtx, .preferences = preferences,
                                 .palette = args->palette),
@@ -1171,7 +1171,7 @@ int gui_preferences_slide(const GuiPreferencesPaletteChangeCfg *args)
     {
         return 0;
     }
-    const GuiRect track =
+    const Rect track =
         EMBED_CALL(preferences_track, PreferencesCtx, .preferences = preferences, .row = preferences->marked);
     const int along = args->x - track.x;
     const int below_width = (along > track.width) ? track.width : along;
@@ -1188,14 +1188,14 @@ int gui_preferences_release(const GuiPreferencesPaletteChangeCfg *args)
     const int held = args->preferences->sliding || args->preferences->scrolling;
     args->preferences->sliding = 0;
     args->preferences->scrolling = 0;
-    EMBED_CALL(gui_buttons_move.release, GuiButtonsMoveCfg, .buttons = &args->preferences->buttons,
+    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &args->preferences->buttons,
                .time_ms = args->time_ms);
     return held;
 }
 
 int gui_preferences_move(const GuiPreferencesPaletteChangeCfg *args)
 {
-    const GuiPalette *palette = args->palette;
+    const Palette *palette = args->palette;
     // The system sends a move with no change of place after a frame shows. Such a move marks nothing. Thus the mark of
     // the keys stays
     if ((args->x == args->preferences->pointer_x) && (args->y == args->preferences->pointer_y))
@@ -1205,7 +1205,7 @@ int gui_preferences_move(const GuiPreferencesPaletteChangeCfg *args)
     args->preferences->pointer_x = args->x;
     args->preferences->pointer_y = args->y;
     const int close_pointed = EMBED_CALL(
-        gui_raster_rect.rect_holds, GuiRasterRectCfg,
+        glass_raster_rect.rect_holds, RasterRectCfg,
         .rect = EMBED_CALL(gui_preferences_row.close_rect, GuiPreferencesRowCfg, .preferences_read = args->preferences),
         .x = args->x, .y = args->y);
     const int close_moved = close_pointed != args->preferences->close_pointed;
@@ -1220,12 +1220,12 @@ int gui_preferences_move(const GuiPreferencesPaletteChangeCfg *args)
                                       : args->preferences->rows;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const GuiRect rect = colors
+        const Rect rect = colors
                                  ? EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                               .preferences_read = args->preferences, .at = at)
                                  : EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg,
                                               .preferences_read = args->preferences, .row = at);
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = rect, .x = args->x, .y = args->y))
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = rect, .x = args->x, .y = args->y))
         {
             const int moved = args->preferences->marked != at;
             args->preferences->marked = at;
@@ -1264,17 +1264,17 @@ EMBED_INLINE int preferences_top_move(const PreferencesCtx *args)
 // whether the pointer is on the palettes' list's column
 EMBED_INLINE int preferences_on_list(const PreferencesCtx *args)
 {
-    const GuiRect grid = preferences_grid(args);
+    const Rect grid = preferences_grid(args);
     const int width = preferences_list_width(args);
     return (width != 0) && (args->preferences->section == GUI_PREFERENCES_COLORS) &&
-           EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
-                      .rect = (GuiRect){grid.x - width, grid.y, width, grid.height}, .x = args->preferences->pointer_x,
+           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                      .rect = (Rect){grid.x - width, grid.y, width, grid.height}, .x = args->preferences->pointer_x,
                       .y = args->preferences->pointer_y);
 }
 
 int gui_preferences_wheel(const GuiPreferencesPaletteCfg *args)
 {
-    const GuiPalette *palette = args->palette;
+    const Palette *palette = args->palette;
     // the palettes' list or the plugins' list under the pointer, else the grid's rows of colors, or a section's own
     // rows
     if (EMBED_CALL(preferences_on_list, PreferencesCtx, .preferences = args->preferences))
@@ -1286,9 +1286,9 @@ int gui_preferences_wheel(const GuiPreferencesPaletteCfg *args)
                           .rows = args->rows);
     }
     const int plugins = EMBED_CALL(preferences_plugins_width, PreferencesCtx, .preferences = args->preferences);
-    const GuiRect content = EMBED_CALL(preferences_content, PreferencesCtx, .preferences = args->preferences);
-    if ((plugins != 0) && EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
-                                     .rect = (GuiRect){content.x, content.y, plugins, content.height},
+    const Rect content = EMBED_CALL(preferences_content, PreferencesCtx, .preferences = args->preferences);
+    if ((plugins != 0) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                                     .rect = (Rect){content.x, content.y, plugins, content.height},
                                      .x = args->preferences->pointer_x, .y = args->preferences->pointer_y))
     {
         return EMBED_CALL(preferences_top_move, PreferencesCtx, .top_pointer = &args->preferences->plugin_top,
@@ -1311,24 +1311,24 @@ int gui_preferences_wheel(const GuiPreferencesPaletteCfg *args)
 EMBED_INLINE void preferences_round_fill(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
-    const GuiRect rect = args->rect;
+    const Rect rect = args->rect;
     // a corner's side is no more than GUI_PREFERENCES_CORNER_MAX
     const int side = (int)preferences->corner[args->edge][0].width;
     if ((side == 0) || (rect.width < (2 * side)) || (rect.height < (2 * side)))
     {
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = rect, .other = args->clip),
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect, .other = args->clip),
                    .color = args->color);
         return;
     }
-    const GuiRect bands[3] = {{rect.x + side, rect.y, rect.width - (2 * side), side},
+    const Rect bands[3] = {{rect.x + side, rect.y, rect.width - (2 * side), side},
                               {rect.x, rect.y + side, rect.width, rect.height - (2 * side)},
                               {rect.x + side, rect.y + rect.height - side, rect.width - (2 * side), side}};
     for (unsigned int band = 0u; band < 3u; band += 1u)
     {
         EMBED_CALL(
-            gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-            .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = bands[band], .other = args->clip),
+            raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+            .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = bands[band], .other = args->clip),
             .color = args->color);
     }
     const int corner_x[4] = {rect.x, rect.x + rect.width - side, rect.x, rect.x + rect.width - side};
@@ -1337,15 +1337,15 @@ EMBED_INLINE void preferences_round_fill(const PreferencesCtx *args)
     {
         if ((args->corners & (1u << corner)) != 0u)
         {
-            EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = args->raster,
+            EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster,
                        .x = corner_x[corner], .y = corner_y[corner],
                        .mask_bits = &preferences->corner[args->edge][corner], .color = args->color, .clip = args->clip);
         }
         else
         {
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                       .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                          .one = (GuiRect){corner_x[corner], corner_y[corner], side, side},
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                          .one = (Rect){corner_x[corner], corner_y[corner], side, side},
                                           .other = args->clip),
                        .color = args->color);
         }
@@ -1362,7 +1362,7 @@ EMBED_INLINE void preferences_box_draw(const PreferencesCtx *args)
     EMBED_CALL(preferences_round_fill, PreferencesCtx, .preferences = args->preferences, .raster = args->raster,
                .rect = args->rect, .clip = args->clip, .color = args->color, .edge = args->edge, .corners = corners);
     EMBED_CALL(preferences_round_fill, PreferencesCtx, .preferences = args->preferences, .raster = args->raster,
-               .rect = (GuiRect){args->rect.x + 1, args->rect.y + 1, args->rect.width - 2, args->rect.height - 2},
+               .rect = (Rect){args->rect.x + 1, args->rect.y + 1, args->rect.width - 2, args->rect.height - 2},
                .clip = args->clip, .color = args->ground, .edge = args->edge + 1u, .corners = corners);
 }
 
@@ -1372,15 +1372,15 @@ EMBED_INLINE float preferences_text_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
     const unsigned int size =
-        (args->face == GUI_FACE_CODE)
+        (args->face == FACE_CODE)
             // a size in pixels is not negative
-            ? (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = (int)GUI_PREFERENCES_CODE,
+            ? (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = (int)GUI_PREFERENCES_CODE,
                                        .scale = preferences->scale)
             : preferences->pixels.text;
     return EMBED_CALL(
-        gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
         .face = args->face, .size = size, .x_f32 = (float)args->rect.x,
-        .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = args->face,
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = args->face,
                         .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
         .text = args->text,
         .length = (args->size != 0u) ? args->size : EMBED_CALL(preferences_length, PreferencesCtx, .text = args->text),
@@ -1392,13 +1392,13 @@ EMBED_INLINE int preferences_text_width(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
     const unsigned int size =
-        (args->face == GUI_FACE_CODE)
+        (args->face == FACE_CODE)
             // a size in pixels is not negative
-            ? (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = (int)GUI_PREFERENCES_CODE,
+            ? (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = (int)GUI_PREFERENCES_CODE,
                                        .scale = preferences->scale)
             : preferences->pixels.text;
     // a text's width in pixels is far inside what an int represents
-    return (int)EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
+    return (int)EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
                            .face = args->face, .size = size, .text = args->text,
                            .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = args->text));
 }
@@ -1410,8 +1410,8 @@ EMBED_INLINE void preferences_slider_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
     const GuiPreferenceRow *const row = &args->values->row[preferences->first + args->row];
-    const GuiRect track = EMBED_CALL(preferences_track, PreferencesCtx, .preferences = preferences, .row = args->row);
-    const GuiRect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
+    const Rect track = EMBED_CALL(preferences_track, PreferencesCtx, .preferences = preferences, .row = args->row);
+    const Rect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
                                        .preferences_read = preferences, .row = args->row);
     unsigned int percent = 0u;
     // Explicit cast reads the byte as its code point
@@ -1434,7 +1434,7 @@ EMBED_INLINE void preferences_slider_draw(const PreferencesCtx *args)
     // Each part stops the ring's width short of the thumb. Thus the glass shows about the thumb between the two
     const int thick = preferences->pixels.track;
     const int line_top = track.y + ((track.height - thick) / 2);
-    // a mask's side is no more than GUI_SCROLLBAR_SIDE_MAX
+    // a mask's side is no more than SCROLLBAR_SIDE_MAX
     const int thumb = (int)preferences->thumb.width;
     const int reach = (int)preferences->thumb_ring.width / 2;
     const int before = along - reach;
@@ -1442,24 +1442,24 @@ EMBED_INLINE void preferences_slider_draw(const PreferencesCtx *args)
     if (before > 0)
     {
         EMBED_CALL(preferences_round_fill, PreferencesCtx, .preferences = preferences, .raster = args->raster,
-                   .rect = (GuiRect){track.x, line_top, before, thick}, .clip = args->clip,
+                   .rect = (Rect){track.x, line_top, before, thick}, .clip = args->clip,
                    .color = args->palette->signal, .edge = GUI_PREFERENCES_CORNER_TRACK_OUTER,
                    .corners = PREFERENCES_CORNERS_ALL);
     }
     if (after < track.width)
     {
         EMBED_CALL(preferences_round_fill, PreferencesCtx, .preferences = preferences, .raster = args->raster,
-                   .rect = (GuiRect){track.x + after, line_top, track.width - after, thick}, .clip = args->clip,
+                   .rect = (Rect){track.x + after, line_top, track.width - after, thick}, .clip = args->clip,
                    .color = args->palette->line, .edge = GUI_PREFERENCES_CORNER_TRACK_OUTER,
                    .corners = PREFERENCES_CORNERS_ALL);
     }
-    EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = args->raster,
+    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster,
                .x = track.x + along - (thumb / 2), .y = track.y + ((track.height - thumb) / 2),
                .mask_bits = &preferences->thumb, .color = args->palette->signal, .clip = args->clip);
     const int said_left = track.x + track.width + preferences->pixels.thumb;
     (void)EMBED_CALL(preferences_text_draw, PreferencesCtx, .preferences = preferences, .raster = args->raster,
-                     .glyphs = args->glyphs, .face = GUI_FACE_HEAD, .text = row->value,
-                     .rect = (GuiRect){said_left, control.y, control.x + control.width - said_left, control.height},
+                     .glyphs = args->glyphs, .face = FACE_HEAD, .text = row->value,
+                     .rect = (Rect){said_left, control.y, control.x + control.width - said_left, control.height},
                      .color = args->color, .clip = args->clip);
 }
 
@@ -1469,10 +1469,10 @@ EMBED_INLINE void preferences_switch_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
     const GuiPreferenceRow *const row = &args->values->row[preferences->first + args->row];
-    const GuiRect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
+    const Rect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
                                        .preferences_read = preferences, .row = args->row);
     const int box = preferences->pixels.box;
-    const GuiRect square = {control.x, control.y + ((control.height - box) / 2), box, box};
+    const Rect square = {control.x, control.y + ((control.height - box) / 2), box, box};
     const int on = (row->value[0] == 'o') && (row->value[1] == 'n');
     if (!on)
     {
@@ -1491,9 +1491,9 @@ EMBED_INLINE void preferences_switch_draw(const PreferencesCtx *args)
     const int y1 = square.y + ((box * 3) / 4);
     const int x2 = square.x + ((box * 3) / 4);
     const int y2 = square.y + (box / 4);
-    EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = args->raster, .x0 = x0, .y0 = y0, .x1 = x1,
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = args->raster, .x0 = x0, .y0 = y0, .x1 = x1,
                .y1 = y1, .color = args->palette->surface);
-    EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = args->raster, .x0 = x1, .y0 = y1, .x1 = x2,
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = args->raster, .x0 = x1, .y0 = y1, .x1 = x2,
                .y1 = y2, .color = args->palette->surface);
 }
 
@@ -1503,7 +1503,7 @@ EMBED_INLINE void preferences_field_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
     const GuiPreferenceRow *const row = &args->values->row[preferences->first + args->row];
-    const GuiRect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
+    const Rect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
                                        .preferences_read = preferences, .row = args->row);
     const int marked = preferences->marked == args->row;
     const int typing = marked && preferences->entering;
@@ -1512,26 +1512,26 @@ EMBED_INLINE void preferences_field_draw(const PreferencesCtx *args)
                .color = typing ? args->palette->signal : (marked ? args->palette->hover : args->palette->widget_line),
                .ground = args->palette->background_fill);
     const int inset = preferences->pixels.inset * 2;
-    const GuiRect inside = {control.x + inset, control.y, control.width - (2 * inset), control.height};
-    const GuiRect inside_clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = inside, .other = args->clip);
+    const Rect inside = {control.x + inset, control.y, control.width - (2 * inset), control.height};
+    const Rect inside_clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = inside, .other = args->clip);
     if (!typing)
     {
         (void)EMBED_CALL(preferences_text_draw, PreferencesCtx, .preferences = preferences, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_HEAD,
-                         .text = (row->value[0] != '\0') ? row->value : cli_message("preferences.not-set"),
+                         .glyphs = args->glyphs, .face = FACE_HEAD,
+                         .text = (row->value[0] != '\0') ? row->value : command_line_message("preferences.not-set"),
                          .rect = inside, .color = (row->value[0] != '\0') ? args->color : args->palette->text_3,
                          .clip = inside_clip);
         return;
     }
     const float end = EMBED_CALL(preferences_text_draw, PreferencesCtx, .preferences = preferences,
-                                 .raster = args->raster, .glyphs = args->glyphs, .face = GUI_FACE_HEAD,
+                                 .raster = args->raster, .glyphs = args->glyphs, .face = FACE_HEAD,
                                  .text = preferences->entered, .size = preferences->entered_length, .rect = inside,
                                  .color = args->palette->text, .clip = inside_clip);
     // a place in pixels is far inside what an int represents
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){(int)end, control.y + preferences->pixels.inset, 1,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){(int)end, control.y + preferences->pixels.inset, 1,
                                                    control.height - (2 * preferences->pixels.inset)},
                                   .other = inside_clip),
                .color = args->palette->caret);
@@ -1539,45 +1539,45 @@ EMBED_INLINE void preferences_field_draw(const PreferencesCtx *args)
 
 // A button in the row `row`: its text in a box with a line about it, as wide as the text and its insets. A row of keys
 // is such a button with the keys in the code's face. It says "Set" where it has none, and
-// cli_message("preferences.press-keys") while it takes them
+// command_line_message("preferences.press-keys") while it takes them
 EMBED_INLINE void preferences_button_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
     const GuiPreferenceRow *const row = &args->values->row[preferences->first + args->row];
-    const GuiRect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
+    const Rect control = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
                                        .preferences_read = preferences, .row = args->row);
     const int marked = preferences->marked == args->row;
     const int keys = row->type == GUI_PREFERENCE_TYPE_KEY;
     const char *text = row->value;
-    unsigned int face = keys ? GUI_FACE_CODE : GUI_FACE_HEAD;
+    unsigned int face = keys ? FACE_CODE : FACE_HEAD;
     if (keys && marked && preferences->capturing)
     {
-        text = cli_message("preferences.press-keys");
-        face = GUI_FACE_HEAD;
+        text = command_line_message("preferences.press-keys");
+        face = FACE_HEAD;
     }
     else if (row->value[0] == '\0')
     {
         text = keys ? "Set" : row->label;
-        face = GUI_FACE_HEAD;
+        face = FACE_HEAD;
     }
     const int inset = preferences->pixels.button;
     const int wide = EMBED_CALL(preferences_text_width, PreferencesCtx, .preferences = preferences,
                                 .glyphs = args->glyphs, .face = face, .text = text) +
                      (2 * inset);
-    const GuiRect button = {control.x, control.y, (wide < control.width) ? wide : control.width, control.height};
+    const Rect button = {control.x, control.y, (wide < control.width) ? wide : control.width, control.height};
     // the button a pane of glass, and its lip the widget's line, the hover's while marked and the signal while it takes
     // the keys. The corner's side is no more than GUI_PREFERENCES_CORNER_MAX
-    EMBED_CALL(gui_glass_button.draw, GuiGlassButtonCfg, .raster = args->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = button, .other = args->clip),
+    EMBED_CALL(glass_button.draw, GlassButtonCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = button, .other = args->clip),
                .radius = preferences->corner[0][0].width, .tint = args->palette->button, .grain = args->palette->grain,
                .lip = (marked && preferences->capturing) ? args->palette->signal
                                                          : (marked ? args->palette->hover : args->palette->widget_line),
                .lip_width = 1);
-    const GuiRect inside = {button.x + inset, button.y, button.width - (2 * inset), button.height};
+    const Rect inside = {button.x + inset, button.y, button.width - (2 * inset), button.height};
     (void)EMBED_CALL(
         preferences_text_draw, PreferencesCtx, .preferences = preferences, .raster = args->raster,
         .glyphs = args->glyphs, .face = face, .text = text, .rect = inside, .color = args->color,
-        .clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = inside, .other = args->clip));
+        .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = inside, .other = args->clip));
 }
 
 // A line in the row `row`, which changes nothing: its value in the code's face and, after it, where the value comes
@@ -1586,14 +1586,14 @@ EMBED_INLINE void preferences_line_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
     const GuiPreferenceRow *const row = &args->values->row[preferences->first + args->row];
-    const GuiRect rect = EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = preferences,
+    const Rect rect = EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = preferences,
                                     .row = args->row);
     const int left = rect.x + preferences->pixels.label;
-    const GuiRect value = {left, rect.y, rect.x + rect.width - left, rect.height};
-    const GuiRect value_clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = value, .other = args->clip);
+    const Rect value = {left, rect.y, rect.x + rect.width - left, rect.height};
+    const Rect value_clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = value, .other = args->clip);
     const float end = EMBED_CALL(preferences_text_draw, PreferencesCtx, .preferences = preferences,
-                                 .raster = args->raster, .glyphs = args->glyphs, .face = GUI_FACE_CODE,
+                                 .raster = args->raster, .glyphs = args->glyphs, .face = FACE_CODE,
                                  .text = row->value, .rect = value, .color = args->color, .clip = value_clip);
     if (row->note[0] == '\0')
     {
@@ -1602,8 +1602,8 @@ EMBED_INLINE void preferences_line_draw(const PreferencesCtx *args)
     // a place in pixels is far inside what an int represents
     const int note_left = (int)end + preferences->pixels.button;
     (void)EMBED_CALL(preferences_text_draw, PreferencesCtx, .preferences = preferences, .raster = args->raster,
-                     .glyphs = args->glyphs, .face = GUI_FACE_HEAD, .text = row->note,
-                     .rect = (GuiRect){note_left, rect.y, rect.x + rect.width - note_left, rect.height},
+                     .glyphs = args->glyphs, .face = FACE_HEAD, .text = row->note,
+                     .rect = (Rect){note_left, rect.y, rect.x + rect.width - note_left, rect.height},
                      .color = args->palette->text_3, .clip = value_clip);
 }
 
@@ -1618,22 +1618,22 @@ EMBED_INLINE void preferences_row_draw(const PreferencesCtx *args)
         return;
     }
     const GuiPreferenceRow *const row = &args->values->row[at];
-    const GuiRect rect = EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = preferences,
+    const Rect rect = EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = preferences,
                                     .row = args->row);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = rect))
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = rect))
     {
         return;
     }
     const int marked = preferences->marked == args->row;
-    const GuiRect row_clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = rect, .other = args->clip);
-    const GuiRect label = {rect.x, rect.y, preferences->pixels.label - preferences->pixels.button, rect.height};
+    const Rect row_clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect, .other = args->clip);
+    const Rect label = {rect.x, rect.y, preferences->pixels.label - preferences->pixels.button, rect.height};
     (void)EMBED_CALL(preferences_text_draw, PreferencesCtx, .preferences = preferences, .raster = args->raster,
-                     .glyphs = args->glyphs, .face = GUI_FACE_HEAD, .text = row->label, .rect = label,
+                     .glyphs = args->glyphs, .face = FACE_HEAD, .text = row->label, .rect = label,
                      .color = marked ? args->palette->text : args->palette->text_3,
                      .clip =
-                         EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = label, .other = row_clip));
-    const GuiColor said = marked ? args->palette->text : args->palette->text_2;
+                         EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = label, .other = row_clip));
+    const Color said = marked ? args->palette->text : args->palette->text_2;
     if ((row->type == GUI_PREFERENCE_TYPE_ZOOM) || (row->type == GUI_PREFERENCE_TYPE_PERCENT))
     {
         EMBED_CALL(preferences_slider_draw, PreferencesCtx, .preferences = preferences, .raster = args->raster,
@@ -1671,96 +1671,96 @@ EMBED_INLINE void preferences_row_draw(const PreferencesCtx *args)
 EMBED_INLINE void preferences_cell_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *preferences = args->preferences;
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
-    const GuiPalette *palette = args->palette;
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
+    const Palette *palette = args->palette;
     unsigned int at = args->at;
-    GuiRect clip = args->clip;
-    const GuiRect cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
+    Rect clip = args->clip;
+    const Rect cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                     .preferences_read = preferences, .at = at);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = cell))
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = cell))
     {
         return;
     }
     const int scale = preferences->scale;
     const int side =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_SWATCH, .scale = scale);
-    const GuiColor color =
-        EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = palette, .at = preferences->color_first + at);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_SWATCH, .scale = scale);
+    const Color color =
+        EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = palette, .at = preferences->color_first + at);
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
                .rect =
-                   EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                              .one = (GuiRect){cell.x, cell.y + ((cell.height - side) / 2), side, side}, .other = clip),
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                              .one = (Rect){cell.x, cell.y + ((cell.height - side) / 2), side, side}, .other = clip),
                .color = color);
     char name[GUI_PREFERENCES_TEXT];
     char value[GUI_PREFERENCES_TEXT];
     EMBED_CALL(preferences_color_name, PreferencesCtx, .preferences = preferences, .palette = palette, .at = at,
                .name_out = name, .size = sizeof(name));
-    EMBED_CALL(gui_palette_size_color.value_text, GuiPaletteSizeColorCfg, .color = color, .text = value,
+    EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = color, .text = value,
                .size = sizeof(value));
     // a size in pixels is not negative
-    const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)GUI_PREFERENCES_CODE, .scale = scale);
-    const int baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                    .face = GUI_FACE_CODE, .size = size, .top = cell.y, .pixel_height = cell.height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
+                                    .face = FACE_CODE, .size = size, .top = cell.y, .pixel_height = cell.height);
     const int marked = preferences->marked == at;
-    const int left = cell.x + side + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 8, .scale = scale);
-    const GuiRect name_clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                   .one = (GuiRect){left, cell.y,
-                                    EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const int left = cell.x + side + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 8, .scale = scale);
+    const Rect name_clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                   .one = (Rect){left, cell.y,
+                                    EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                .pixels = GUI_PREFERENCES_NAME_WIDTH, .scale = scale),
                                     cell.height},
                    .other = clip);
-    (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = GUI_FACE_CODE, .size = size, .x_f32 = (float)left, .y = baseline, .text = name,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                     .face = FACE_CODE, .size = size, .x_f32 = (float)left, .y = baseline, .text = name,
                      .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = name),
                      .color = marked ? palette->text : palette->text_2, .clip = name_clip);
-    const float value_left = (float)(left + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const float value_left = (float)(left + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_PREFERENCES_NAME_WIDTH + 5, .scale = scale));
-    const GuiRect value_clip = EMBED_CALL(
-        gui_raster_one.rect_intersect, GuiRasterOneCfg,
-        .one = (GuiRect){(int)value_left, cell.y, cell.x + cell.width - (int)value_left, cell.height}, .other = clip);
+    const Rect value_clip = EMBED_CALL(
+        raster_one.rect_intersect, RasterOneCfg,
+        .one = (Rect){(int)value_left, cell.y, cell.x + cell.width - (int)value_left, cell.height}, .other = clip);
     if (marked && preferences->entering)
     {
-        const float end = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster,
-                                     .glyphs = glyphs, .face = GUI_FACE_CODE, .size = size, .x_f32 = value_left,
+        const float end = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster,
+                                     .glyphs = glyphs, .face = FACE_CODE, .size = size, .x_f32 = value_left,
                                      .y = baseline, .text = preferences->entered, .length = preferences->entered_length,
                                      .color = palette->text, .clip = value_clip);
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
                    .rect =
-                       EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){(int)end,
-                                                   cell.y + (EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                       EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){(int)end,
+                                                   cell.y + (EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                         .pixels = 4, .scale = scale)),
                                                    1,
-                                                   cell.height - EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                                   cell.height - EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                             .pixels = 8, .scale = scale)},
                                   .other = value_clip),
                    .color = palette->caret);
     }
     else
     {
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = GUI_FACE_CODE, .size = size, .x_f32 = value_left, .y = baseline, .text = value,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                         .face = FACE_CODE, .size = size, .x_f32 = value_left, .y = baseline, .text = value,
                          .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = value),
                          .color = marked ? palette->text_2 : palette->text_3, .clip = value_clip);
     }
     unsigned int tenths = 0u;
     char under[GUI_PREFERENCES_TEXT];
-    if (EMBED_CALL(gui_palette_at_size.name_low, GuiPaletteAtSizeCfg, .palette = palette,
+    if (EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = palette,
                    .at = preferences->color_first + at, .tenths = &tenths, .under = under, .size = sizeof(under)))
     {
         char ratio[GUI_PREFERENCES_TEXT];
-        EMBED_CALL(gui_palette_size.contrast_text, GuiPaletteSizeCfg, .tenths_value = tenths, .text = ratio,
+        EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = tenths, .text = ratio,
                    .size = sizeof(ratio));
-        const int mark_left = (int)value_left + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+        const int mark_left = (int)value_left + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                            .pixels = GUI_PREFERENCES_VALUE_WIDTH, .scale = scale);
-        const GuiRect mark_clip = EMBED_CALL(
-            gui_raster_one.rect_intersect, GuiRasterOneCfg,
-            .one = (GuiRect){mark_left, cell.y, cell.x + cell.width - mark_left, cell.height}, .other = clip);
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = GUI_FACE_CODE, .size = size, .x_f32 = (float)mark_left, .y = baseline, .text = ratio,
+        const Rect mark_clip = EMBED_CALL(
+            raster_one.rect_intersect, RasterOneCfg,
+            .one = (Rect){mark_left, cell.y, cell.x + cell.width - mark_left, cell.height}, .other = clip);
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                         .face = FACE_CODE, .size = size, .x_f32 = (float)mark_left, .y = baseline, .text = ratio,
                          .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = ratio),
                          .color = palette->fail, .clip = mark_clip);
     }
@@ -1772,11 +1772,11 @@ EMBED_INLINE void preferences_cell_draw(const PreferencesCtx *args)
 EMBED_INLINE void preferences_list_row_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *preferences = args->preferences;
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
-    const GuiPalette *palette = args->palette;
-    const GuiRect row = args->rect;
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = row))
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
+    const Palette *palette = args->palette;
+    const Rect row = args->rect;
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = row))
     {
         return;
     }
@@ -1789,16 +1789,16 @@ EMBED_INLINE void preferences_list_row_draw(const PreferencesCtx *args)
                    .edge = GUI_PREFERENCES_CORNER_SMALL_OUTER);
     }
     // a size in pixels is not negative
-    const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)GUI_PREFERENCES_SIZE, .scale = scale);
     const int left = row.x + preferences->pixels.button;
-    const GuiRect name_clip = EMBED_CALL(
-        gui_raster_one.rect_intersect, GuiRasterOneCfg,
-        .one = (GuiRect){left, row.y, row.width - preferences->pixels.button, row.height}, .other = args->clip);
-    (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                     .face = GUI_FACE_HEAD, .size = size, .x_f32 = (float)left,
-                     .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                     .face = GUI_FACE_HEAD, .size = size, .top = row.y, .pixel_height = row.height),
+    const Rect name_clip = EMBED_CALL(
+        raster_one.rect_intersect, RasterOneCfg,
+        .one = (Rect){left, row.y, row.width - preferences->pixels.button, row.height}, .other = args->clip);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                     .face = FACE_HEAD, .size = size, .x_f32 = (float)left,
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
+                                     .face = FACE_HEAD, .size = size, .top = row.y, .pixel_height = row.height),
                      .text = args->text, .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = args->text),
                      .color = chosen ? palette->text : palette->text_3, .clip = name_clip);
 }
@@ -1807,24 +1807,24 @@ EMBED_INLINE void preferences_list_row_draw(const PreferencesCtx *args)
 // its contrast, as many whole as the row's width takes. The row is empty where no color is under it
 EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
-    const GuiPalette *palette = args->palette;
-    GuiRect clip = args->clip;
-    const GuiRect content = preferences_content(args);
-    const GuiRect row = {content.x, content.y, content.width,
-                         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CELL,
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
+    const Palette *palette = args->palette;
+    Rect clip = args->clip;
+    const Rect content = preferences_content(args);
+    const Rect row = {content.x, content.y, content.width,
+                         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CELL,
                                     .scale = args->preferences->scale)};
     // a size in pixels is not negative
     const unsigned int size =
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = (int)GUI_PREFERENCES_CODE,
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = (int)GUI_PREFERENCES_CODE,
                                  .scale = args->preferences->scale);
     char min[GUI_PREFERENCES_TEXT];
-    EMBED_CALL(gui_palette_size.contrast_text, GuiPaletteSizeCfg, .tenths_value = GUI_PALETTE_CONTRAST_MIN, .text = min,
+    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = PALETTE_CONTRAST_MIN, .text = min,
                .size = sizeof(min));
     char output[GUI_PREFERENCES_CONTRASTS];
     VerbaLinea line = {output, sizeof(output), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "preferences.under-contrast-wcag-2",
+    command_line_message_put(&(MessageCfg){.id = "preferences.under-contrast-wcag-2",
                                      .out = &line,
                                      .names = (const char *const[]){"min"},
                                      .values = (const char *const[]){min},
@@ -1836,7 +1836,7 @@ EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
     {
         unsigned int tenths = 0u;
         char under[GUI_PREFERENCES_TEXT];
-        if (EMBED_CALL(gui_palette_at_size.name_low, GuiPaletteAtSizeCfg, .palette = palette,
+        if (EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = palette,
                        .at = args->preferences->color_first + at, .tenths = &tenths, .under = under,
                        .size = sizeof(under)))
         {
@@ -1844,7 +1844,7 @@ EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
             char ratio[GUI_PREFERENCES_TEXT];
             EMBED_CALL(preferences_color_name, PreferencesCtx, .preferences = args->preferences, .palette = palette,
                        .at = at, .name_out = name, .size = sizeof(name));
-            EMBED_CALL(gui_palette_size.contrast_text, GuiPaletteSizeCfg, .tenths_value = tenths, .text = ratio,
+            EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = tenths, .text = ratio,
                        .size = sizeof(ratio));
             const unsigned long long before = line.at;
             mmgr_line_put(&line, (before == head) ? "" : "; ");
@@ -1853,8 +1853,8 @@ EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
             mmgr_line_put(&line, under);
             mmgr_line_put(&line, ", ");
             mmgr_line_put(&line, ratio);
-            if (EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs,
-                           .face = GUI_FACE_HEAD, .size = size, .text = output, .length = line.at) > (float)row.width)
+            if (EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
+                           .face = FACE_HEAD, .size = size, .text = output, .length = line.at) > (float)row.width)
             {
                 line.at = before;
                 break;
@@ -1865,12 +1865,12 @@ EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
     {
         const unsigned long long length = line.at;
         (void)mmgr_line_finish(&line);
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = GUI_FACE_HEAD, .size = size, .x_f32 = (float)row.x,
-                         .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                         .face = GUI_FACE_HEAD, .size = size, .top = row.y, .pixel_height = row.height),
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                         .face = FACE_HEAD, .size = size, .x_f32 = (float)row.x,
+                         .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
+                                         .face = FACE_HEAD, .size = size, .top = row.y, .pixel_height = row.height),
                          .text = output, .length = length, .color = palette->fail,
-                         .clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = row, .other = clip));
+                         .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = row, .other = clip));
     }
 }
 
@@ -1878,17 +1878,17 @@ EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
 EMBED_INLINE void preferences_close_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *preferences = args->preferences;
-    GuiRaster *raster = args->raster;
-    const GuiRect rect =
+    Raster *raster = args->raster;
+    const Rect rect =
         EMBED_CALL(gui_preferences_row.close_rect, GuiPreferencesRowCfg, .preferences_read = preferences);
-    const int side = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CLOSE_SIDE,
+    const int side = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CLOSE_SIDE,
                                 .scale = preferences->scale);
     const int left = rect.x + ((rect.width - side) / 2);
     const int top = rect.y + ((rect.height - side) / 2);
-    const GuiColor color = preferences->close_pointed ? args->palette->hover : args->palette->text_2;
-    EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = raster, .x0 = left, .y0 = top,
+    const Color color = preferences->close_pointed ? args->palette->hover : args->palette->text_2;
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = left, .y0 = top,
                .x1 = left + side, .y1 = top + side, .color = color);
-    EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = raster, .x0 = left + side, .y0 = top,
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = left + side, .y0 = top,
                .x1 = left, .y1 = top + side, .color = color);
 }
 
@@ -1904,43 +1904,43 @@ EMBED_INLINE void preferences_tabs_beads_draw(const PreferencesCtx *args)
         return;
     }
     const int scale = tabs->scale;
-    const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_BEAD_PAD, .scale = scale);
-    const int reach = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_BEAD_REACH, .scale = scale);
-    const int space = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
-    const int radius = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_RADIUS, .scale = scale);
-    GuiRect cells[GUI_PREFERENCES_SECTIONS];
+    const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BEAD_PAD, .scale = scale);
+    const int reach = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BEAD_REACH, .scale = scale);
+    const int space = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
+    const int radius = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_RADIUS, .scale = scale);
+    Rect cells[GUI_PREFERENCES_SECTIONS];
     int widest = 0;
     int tall = 0;
     for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
     {
-        const GuiRect box = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
+        const Rect box = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
                                        .preferences_read = tabs, .at = section);
-        cells[section] = (GuiRect){box.x - pad, box.y - pad, box.width - space, box.height};
+        cells[section] = (Rect){box.x - pad, box.y - pad, box.width - space, box.height};
         widest = (cells[section].width > widest) ? cells[section].width : widest;
         tall = box.height;
     }
-    GuiLight lights[GUI_LIGHTS_MAX];
-    const unsigned int light_count = EMBED_CALL(gui_lights_table.placed, GuiLightsCfg, .lights = lights,
+    Light lights[LIGHTS_MAX];
+    const unsigned int light_count = EMBED_CALL(lights_table.placed, LightsCfg, .lights = lights,
                                                 .key_x = (double)tabs->pixels.edge, .key_y = (double)tabs->pixels.edge);
     // the sides are a few pixels, which an unsigned int holds. The atlas's pixels go over the first segment of the
     // block's tab beads part, the program's own
-    const GuiButtonsBakeCfg sizes = {.width = (unsigned int)widest,
+    const ButtonsBakeCfg sizes = {.width = (unsigned int)widest,
                                      .height = (unsigned int)tall,
                                      .pad = (unsigned int)pad,
                                      .reach = (reach < 3) ? 3u : (unsigned int)reach,
                                      .tools = GUI_PREFERENCES_SECTIONS};
-    unsigned char *const span = EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_TAB_BEADS,
-                                           .segment = 0u, .bytes = gui_buttons_bake_table.bytes(&sizes));
-    if (!EMBED_CALL(gui_buttons_bake_table.bake, GuiButtonsBakeCfg, .buttons = args->buttons, .palette = args->palette,
+    unsigned char *const span = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_TAB_BEADS,
+                                           .segment = 0u, .bytes = buttons_bake_table.bytes(&sizes));
+    if (!EMBED_CALL(buttons_bake_table.bake, ButtonsBakeCfg, .buttons = args->buttons, .palette = args->palette,
                     .width = sizes.width, .height = sizes.height, .pad = sizes.pad, .reach = sizes.reach,
-                    .shape = GUI_BEAD_SHAPE_TAB, .radius = (unsigned int)radius, .cells = cells, .tools = sizes.tools,
-                    .lights = lights, .light_count = light_count, .pixels = (GuiColor *)(void *)span))
+                    .shape = BEAD_SHAPE_TAB, .radius = (unsigned int)radius, .cells = cells, .tools = sizes.tools,
+                    .lights = lights, .light_count = light_count, .pixels = (Color *)(void *)span))
     {
         return;
     }
     for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
     {
-        EMBED_CALL(gui_buttons_draw_table.draw, GuiButtonsDrawCfg, .buttons = args->buttons, .raster = args->raster,
+        EMBED_CALL(buttons_draw_table.draw, ButtonsDrawCfg, .buttons = args->buttons, .raster = args->raster,
                    .tool = section, .x = cells[section].x, .y = cells[section].y, .time_ms = args->time_ms,
                    .clip = args->clip);
     }
@@ -1948,21 +1948,21 @@ EMBED_INLINE void preferences_tabs_beads_draw(const PreferencesCtx *args)
 
 void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
-    const GuiPalette *palette = args->palette;
-    const GuiRect clip = gui_preferences_palette_values.rect(args);
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
+    const Palette *palette = args->palette;
+    const Rect clip = gui_preferences_palette_values.rect(args);
     const GuiPreferences *const tabs = args->preferences_read;
     // The lattice that every pane lies on: Preferences' own, or the deep color where it lays none. The glass covers the
     // whole window with the sheet's tint and grain, as the main window's glass lies about its work. The clear ground is
     // the same lattice with no tint and no grain
-    const GuiUnder table = EMBED_CALL(gui_glass.table, GuiGlassCfg, .background_fill = args->ground,
+    const Under table = EMBED_CALL(glass_glass.table, GlassCfg, .background_fill = args->ground,
                                       .color = palette->deep, .glass = palette->glass, .grain = palette->grain);
-    const GuiUnder clear = {args->ground, 0u, NULL, 0u, palette->deep};
+    const Under clear = {args->ground, 0u, NULL, 0u, palette->deep};
     // a rounding in pixels is not negative
-    const unsigned int pane_radius = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                              .pixels = GUI_WORK_RADIUS, .scale = tabs->scale);
-    EMBED_CALL(gui_raster_rect_radius_background.pane, GuiRasterRectRadiusBackgroundCfg, .raster = raster,
+    const unsigned int pane_radius = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
+                                                              .pixels = WORK_RADIUS, .scale = tabs->scale);
+    EMBED_CALL(raster_rect_radius_background.pane, RasterRectRadiusBackgroundCfg, .raster = raster,
                .background_fill = table, .rect = clip, .radius = 0u, .inner = palette->glass);
     // The sheet: one pane in the editor's ground at the editor's opacity on the clear lattice. Thus the controls are on
     // it as the code is in the editor. It floats in from the window's sides over the glass, as the main window's work
@@ -1970,72 +1970,72 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
     // work's left line goes down its left. That is how the main window's work shows the focus. The window's own border
     // is the compositor's, in the system's color
     const int margin = tabs->pixels.edge / 2;
-    const GuiRect sheet = {clip.x + margin, clip.y + margin, clip.width - (2 * margin), clip.height - (2 * margin)};
-    EMBED_CALL(gui_raster_rect_radius_background.pane, GuiRasterRectRadiusBackgroundCfg, .raster = raster,
+    const Rect sheet = {clip.x + margin, clip.y + margin, clip.width - (2 * margin), clip.height - (2 * margin)};
+    EMBED_CALL(raster_rect_radius_background.pane, RasterRectRadiusBackgroundCfg, .raster = raster,
                .background_fill = clear, .rect = sheet, .radius = pane_radius, .inner = palette->editor_background);
-    const GuiColor work_line = palette->work_line;
-    const GuiOutline outline = {
+    const Color work_line = palette->work_line;
+    const RasterOutline outline = {
         tabs->focused ? palette->signal : work_line,
         work_line,
         work_line,
         tabs->focused ? palette->work_left : work_line,
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_PAD_TOP, .scale = tabs->scale),
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_PAD_RIGHT, .scale = tabs->scale),
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_PAD_BOTTOM, .scale = tabs->scale),
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_WORK_PAD_LEFT, .scale = tabs->scale)};
-    const GuiRect inside = {sheet.x + outline.left_width, sheet.y + outline.top_width,
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_TOP, .scale = tabs->scale),
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_RIGHT, .scale = tabs->scale),
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_BOTTOM, .scale = tabs->scale),
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_LEFT, .scale = tabs->scale)};
+    const Rect inside = {sheet.x + outline.left_width, sheet.y + outline.top_width,
                             sheet.width - outline.left_width - outline.right_width,
                             sheet.height - outline.top_width - outline.bottom_width};
-    EMBED_CALL(gui_raster_radius_work.outline, GuiRasterRadiusWorkCfg, .raster = raster, .work = sheet,
+    EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = raster, .work = sheet,
                .inside = inside, .radius = pane_radius, .lines = &outline, .holes = NULL, .count = 0u, .table = table,
                .clear = clear);
     // a size in pixels is not negative; the names in the editor's tabs' face and size
-    const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)GUI_TAB_SIZE, .scale = tabs->scale);
     // The tabs, as the editor's tabs are in the main window's work: a line along the row's foot and one at each tab's
     // right. The tab displayed is on the tab's ground, with its corners rounded, and the tab's line along its top and
     // down its left
-    const int one = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = tabs->scale);
+    const int one = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = tabs->scale);
     const int space =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = tabs->scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = tabs->scale);
     // a rounding in pixels is not negative
-    const unsigned int tab_radius = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const unsigned int tab_radius = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                              .pixels = GUI_TAB_RADIUS, .scale = tabs->scale);
-    const GuiRect first_tab = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect first_tab = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
                                          .preferences_read = tabs, .at = 0u);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = (GuiRect){inside.x, first_tab.y + first_tab.height - one, inside.width, one},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+               .rect = (Rect){inside.x, first_tab.y + first_tab.height - one, inside.width, one},
                .color = palette->line);
     // the name's room each side in its tab: half the editor's tab's padding, left and right together
-    const int name_room = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    const int name_room = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                      .pixels = GUI_TAB_PAD_LEFT + GUI_TAB_PAD_RIGHT, .scale = tabs->scale) /
                           2;
     for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
     {
-        const GuiRect box = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
+        const Rect box = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
                                        .preferences_read = tabs, .at = section);
         const int displayed = section == tabs->section;
         // each tab a box as the editor's tabs are: its top corners rounded, and its foot open on the row's line. A line
         // one pixel wide goes up its sides and over its top, and a gap comes before the next
-        const GuiRect tab = {box.x, box.y, box.width - space, box.height};
-        const unsigned int top = GUI_RASTER_CORNER_TOP_LEFT | GUI_RASTER_CORNER_TOP_RIGHT;
+        const Rect tab = {box.x, box.y, box.width - space, box.height};
+        const unsigned int top = RASTER_CORNER_TOP_LEFT | RASTER_CORNER_TOP_RIGHT;
         if (displayed)
         {
-            EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster, .rect = tab,
+            EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster, .rect = tab,
                        .radius = tab_radius, .color = palette->tab_background, .corners = top);
         }
-        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster, .rect = tab,
+        EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster, .rect = tab,
                    .radius = tab_radius, .color = displayed ? palette->tab_line : palette->widget_line, .corners = top,
                    .stroke = one);
         // the name centered in its tab, the same room each side
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = GUI_FACE_CODE, .size = size, .x_f32 = (float)(tab.x + name_room),
-                         .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                         .face = GUI_FACE_CODE, .size = size, .top = box.y, .pixel_height = box.height),
-                         .text = cli_message(s_sections[section]),
-                         .length =
-                             EMBED_CALL(preferences_length, PreferencesCtx, .text = cli_message(s_sections[section])),
-                         .color = displayed ? palette->text : palette->text_2, .clip = clip);
+        (void)EMBED_CALL(
+            glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_CODE,
+            .size = size, .x_f32 = (float)(tab.x + name_room),
+            .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_CODE, .size = size,
+                            .top = box.y, .pixel_height = box.height),
+            .text = command_line_message(s_sections[section]),
+            .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = command_line_message(s_sections[section])),
+            .color = displayed ? palette->text : palette->text_2, .clip = clip);
     }
     EMBED_CALL(preferences_tabs_beads_draw, PreferencesCtx, .preferences = tabs, .buttons = args->buttons,
                .raster = raster, .palette = palette, .clip = clip, .time_ms = args->time_ms);
@@ -2067,7 +2067,7 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
             EMBED_CALL(preferences_scroll_displayed, PreferencesCtx, .preferences = args->preferences_read);
         if (grid_rows > grid_displayed)
         {
-            EMBED_CALL(gui_scrollbar.draw, GuiScrollbarCfg, .bar_read = &args->preferences_read->scrollbar,
+            EMBED_CALL(window_scrollbar.draw, ScrollbarCfg, .bar_read = &args->preferences_read->scrollbar,
                        .raster = raster, .palette = palette, .total = grid_rows, .displayed = grid_displayed,
                        .first = args->preferences_read->top, .pointed = args->preferences_read->scrolling);
         }
@@ -2091,7 +2091,7 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
     // the scrollbar beside the rows only where they are more than the section shows
     if (preferences->rows > lines)
     {
-        EMBED_CALL(gui_scrollbar.draw, GuiScrollbarCfg, .bar_read = &preferences->scrollbar, .raster = raster,
+        EMBED_CALL(window_scrollbar.draw, ScrollbarCfg, .bar_read = &preferences->scrollbar, .raster = raster,
                    .palette = palette, .total = preferences->rows, .displayed = lines, .first = preferences->top,
                    .pointed = preferences->scrolling);
     }

@@ -136,30 +136,30 @@ typedef struct
     int completion_open;
     int completion_wanted;
     int completion_forced;
-    CliSignatureStore signature;
+    SignatureStore signature;
     int signature_displayed;
     unsigned long long signature_due_ms;
-    CliPosition signature_position;
+    Position signature_position;
     int signature_asking;
-    CliPosition cursor;
+    Position cursor;
     int changed;
     unsigned long long view_due_ms;
     int view_sent;
     unsigned long long view_top;
     unsigned int view_rows;
     unsigned long long view_lines;
-    char open_key[CLI_NAME_MAX_LEN];
-    char sent_key[CLI_NAME_MAX_LEN];
+    char open_key[NAME_MAX_LEN];
+    char sent_key[NAME_MAX_LEN];
     const char *root;
     unsigned int rows;
-    // The hints that the window asks for, as CLI_HINTS_TYPES and CLI_HINTS_PARAMETERS set them. The time of the ask
+    // The hints that the window asks for, as HINTS_TYPES and HINTS_PARAMETERS set them. The time of the ask
     // once the view rests, 0 for none, and the number of the ask. Then the text's serial, the view's key and the lines
     // of the last ask. Last, whether the hints shown changed since the last step
     unsigned int hints_wanted;
     unsigned long long hints_due_ms;
     unsigned long long hints_ask;
     unsigned long long hints_serial;
-    char hints_key[CLI_NAME_MAX_LEN];
+    char hints_key[NAME_MAX_LEN];
     unsigned long long hints_first;
     unsigned long long hints_last;
     int hints_changed;
@@ -182,8 +182,8 @@ typedef struct
     unsigned long long length;
     int reading;
     const char *key;
-    char path[CLI_PATH_MAX_LEN];
-    char defined[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char defined[PATH_MAX_LEN];
     unsigned long long defined_line;
     unsigned long long defined_col;
     int defined_found;
@@ -194,7 +194,7 @@ typedef struct
 {
     const char *key;
     const char *path;
-    CliPosition cursor;
+    Position cursor;
     int found;
 } PanelsSignatureAsk;
 typedef struct PanelsServeJob PanelsServeJob;
@@ -213,13 +213,13 @@ typedef struct
     const char *insert;
     unsigned long long insert_length;
     VerbaLinea *out;
-    CliServerItems *server;
+    ServerItems *server;
     unsigned long long line;
     unsigned long long from;
     int on_server;
     unsigned int at;
-    const CliSignaturePanel *own;
-    const CliSignaturePanel *panel;
+    const SignaturePanel *own;
+    const SignaturePanel *panel;
     PanelsHoverAsk *hover_ask;
     unsigned long long size;
     const char *word;

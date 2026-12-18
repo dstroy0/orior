@@ -8,7 +8,7 @@
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/ground.h"
-#include "../../../../../includes/command_line/cli_internal.h"
+#include "../../../../../includes/command_line/command_line_base.h"
 #include "embed_types.h"
 #include "test_clock.h"
 
@@ -20,16 +20,16 @@
 // the max pixels a row of the reference raster holds, past any pitch of the bench's width
 #define BENCH_PITCH_MAX 2048u
 
-static GuiColor s_reference[BENCH_PITCH_MAX * BENCH_HEIGHT];
+static Color s_reference[BENCH_PITCH_MAX * BENCH_HEIGHT];
 // the pixels whose largest channel gap is each count of levels, from 0 to 255
 static unsigned long long s_gaps[256];
 
 // The FNV-1a hash of the raster's pixels, row by row inside the width, folded into `hash`
-static unsigned long long raster_hashed(const GuiRaster *raster, unsigned int width, unsigned long long hash)
+static unsigned long long raster_hashed(const Raster *raster, unsigned int width, unsigned long long hash)
 {
     for (unsigned int row = 0u; row < raster->height; row += 1u)
     {
-        const GuiColor *const pixels = &raster->pixels[(unsigned long long)row * raster->width];
+        const Color *const pixels = &raster->pixels[(unsigned long long)row * raster->width];
         for (unsigned int column = 0u; column < width; column += 1u)
         {
             hash = (hash ^ (unsigned long long)pixels[column]) * 0x100000001b3ULL;
@@ -48,9 +48,9 @@ static unsigned int reference_channel(float color, unsigned int background, floa
 }
 
 // The float dot, the reference the fixed-point dot is checked against
-static void reference_dot(GuiColor *pixels, unsigned int pitch, float x, float y, float radius, GuiColor color)
+static void reference_dot(Color *pixels, unsigned int pitch, float x, float y, float radius, Color color)
 {
-    const float ink = (float)GUI_ALPHA_OF(color) / 255.0f;
+    const float ink = (float)ALPHA_OF(color) / 255.0f;
     const float reach = radius + 1.0f;
     const int left = (int)arith_floor_f32(x - reach);
     const int top = (int)arith_floor_f32(y - reach);
@@ -73,34 +73,34 @@ static void reference_dot(GuiColor *pixels, unsigned int pitch, float x, float y
             const float threshold = ((float)order - 7.5f) / 16.0f;
             const float alpha = (share * 255.0f) + threshold;
             const float rest = (alpha < 0.0f) ? 1.0f : ((alpha > 255.0f) ? 0.0f : (1.0f - (alpha / 255.0f)));
-            GuiColor *const at = &pixels[((unsigned int)row * pitch) + (unsigned int)column];
-            const GuiColor ground = *at;
-            *at = GUI_RGB(reference_channel((float)GUI_RED_OF(color), GUI_RED_OF(ground), share, threshold, rest),
-                          reference_channel((float)GUI_GREEN_OF(color), GUI_GREEN_OF(ground), share, threshold, rest),
-                          reference_channel((float)GUI_BLUE_OF(color), GUI_BLUE_OF(ground), share, threshold, rest));
+            Color *const at = &pixels[((unsigned int)row * pitch) + (unsigned int)column];
+            const Color ground = *at;
+            *at = FORMATS_RGB(reference_channel((float)RED_OF(color), RED_OF(ground), share, threshold, rest),
+                          reference_channel((float)GREEN_OF(color), GREEN_OF(ground), share, threshold, rest),
+                          reference_channel((float)BLUE_OF(color), BLUE_OF(ground), share, threshold, rest));
         }
     }
 }
 
 // The pixels of the drawn raster against the reference: the count that differ, and the max levels by which a
 // channel differs, folded into `differ` and `max`
-static void rasters_compared(const GuiRaster *raster, unsigned long long *differ, unsigned int *max)
+static void rasters_compared(const Raster *raster, unsigned long long *differ, unsigned int *max)
 {
     for (unsigned int row = 0u; row < BENCH_HEIGHT; row += 1u)
     {
         for (unsigned int column = 0u; column < BENCH_WIDTH; column += 1u)
         {
-            const GuiColor drawn = raster->pixels[(row * raster->width) + column];
-            const GuiColor retained = s_reference[(row * raster->width) + column];
+            const Color drawn = raster->pixels[(row * raster->width) + column];
+            const Color retained = s_reference[(row * raster->width) + column];
             if (drawn == retained)
             {
                 continue;
             }
             *differ += 1ULL;
             unsigned int widest = 0u;
-            const int gaps[3] = {(int)GUI_RED_OF(drawn) - (int)GUI_RED_OF(retained),
-                                 (int)GUI_GREEN_OF(drawn) - (int)GUI_GREEN_OF(retained),
-                                 (int)GUI_BLUE_OF(drawn) - (int)GUI_BLUE_OF(retained)};
+            const int gaps[3] = {(int)RED_OF(drawn) - (int)RED_OF(retained),
+                                 (int)GREEN_OF(drawn) - (int)GREEN_OF(retained),
+                                 (int)BLUE_OF(drawn) - (int)BLUE_OF(retained)};
             for (unsigned int channel = 0u; channel < 3u; channel += 1u)
             {
                 const unsigned int gap = (unsigned int)((gaps[channel] < 0) ? -gaps[channel] : gaps[channel]);
@@ -116,19 +116,19 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiBackground background_fill;
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    Background background_fill;
     g_test_clock_ms = 1000ULL;
-    GuiRaster raster;
-    if (!EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &background_fill,
-                    .now_ms = cli_clock_milliseconds()) ||
-        !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster,
-                    .width = EMBED_CALL(gui_raster_width.pitch, GuiRasterWidthCfg, .width = BENCH_WIDTH),
+    Raster raster;
+    if (!EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &background_fill,
+                    .now_ms = clock_milliseconds()) ||
+        !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster,
+                    .width = EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = BENCH_WIDTH),
                     .height = BENCH_HEIGHT) ||
         (raster.width > BENCH_PITCH_MAX) ||
-        !EMBED_CALL(gui_background_raster.layout, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
+        !EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                     .background_fill = &background_fill, .raster = &raster, .width = BENCH_WIDTH,
-                    .height = BENCH_HEIGHT, .scale = GUI_SCALE_ONE, .palette = palette))
+                    .height = BENCH_HEIGHT, .scale = SCALE_ONE, .palette = palette))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -148,10 +148,10 @@ int program_main(int word_count, char **words)
     for (unsigned long long at = 0ULL; at < BENCH_LOOP_MS; at += BENCH_STEP_MS)
     {
         g_test_clock_ms = 1000ULL + at;
-        const unsigned long long before = cli_clock_microseconds();
-        gui_background_raster.draw(&(GuiBackgroundRasterCfg){
-            .now_ms = cli_clock_milliseconds(), .background_fill = &background_fill, .palette = palette});
-        const unsigned long long spent = cli_clock_microseconds() - before;
+        const unsigned long long before = clock_microseconds();
+        window_background_raster.draw(&(BackgroundRasterCfg){
+            .now_ms = clock_milliseconds(), .background_fill = &background_fill, .palette = palette});
+        const unsigned long long spent = clock_microseconds() - before;
         total_us += spent;
         max_us = (spent > max_us) ? spent : max_us;
         draws += 1u;
@@ -172,7 +172,7 @@ int program_main(int word_count, char **words)
         {
             const LatticeDot *const dot = &lattice->dots[point];
             reference_dot(s_reference, pitch, dot->across, dot->down, dot->radius,
-                          GUI_RGBA(dot->color & 0xffu, (dot->color >> 8u) & 0xffu, (dot->color >> 16u) & 0xffu,
+                          RGBA(dot->color & 0xffu, (dot->color >> 8u) & 0xffu, (dot->color >> 16u) & 0xffu,
                                    (dot->color >> 24u) & 0xffu));
         }
         if (dotted != 0u)

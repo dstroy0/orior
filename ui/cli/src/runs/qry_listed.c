@@ -107,7 +107,7 @@ typedef struct
 typedef struct
 {
     int used;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     int live;
     unsigned long long next;
     unsigned long long rest;
@@ -132,7 +132,7 @@ typedef struct
 // live and how many of those panicked. Last, the runs open, and the panics on the notices
 typedef struct
 {
-    char root[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     int walked;
     int listed;
     unsigned long long listed_ms;
@@ -158,7 +158,7 @@ static Runs *s_runs;
 static void (*s_woken)(void);
 // The watch's thread writes the ring at `put` and the window's thread reads it at `took`. Each reads the other's
 // count through the atomics. A ring with no free place marks the changes lost
-static char s_pending[RUNS_PENDING][CLI_PATH_MAX_LEN];
+static char s_pending[RUNS_PENDING][PATH_MAX_LEN];
 static embed_atomic_u32 s_pending_put;
 static embed_atomic_u32 s_pending_took;
 static embed_atomic_u32 s_stale;
@@ -214,7 +214,7 @@ EMBED_INLINE unsigned int pool_append(const QryListedCtx *args)
 // the place past the last `/` of `length` bytes of `path`, 0 where it has none: the folder is the bytes before it
 EMBED_INLINE unsigned long long runs_folder_cut(const QryListedCtx *args)
 {
-    return EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
+    return EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
                       .at = args->length, .set = "/");
 }
 
@@ -262,7 +262,7 @@ EMBED_INLINE void runs_folder_append(const QryListedCtx *args)
         return;
     }
     unsigned int place = runs->folders;
-    while ((place > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
+    while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
                                        .one = runs->folder_text + runs->folder[place - 1u].path,
                                        .other_pointer = runs->folder_text + path) > 0))
     {
@@ -283,7 +283,7 @@ EMBED_INLINE void runs_folder_of_append(const QryListedCtx *args)
 
 void cli_qry_run_write(const CliQryPathRootCfg *args)
 {
-    if ((args->length >= CLI_PATH_MAX_LEN) ||
+    if ((args->length >= PATH_MAX_LEN) ||
         (!EMBED_CALL(runs_path_is_run, QryListedCtx, .path = args->path, .length = args->length) &&
          !EMBED_CALL(runs_path_is_overseer, QryListedCtx, .path = args->path, .length = args->length)))
     {
@@ -332,21 +332,21 @@ EMBED_INLINE void runs_pending_take(const QryListedCtx *args)
     {
         const char *const folder = s_pending[took % RUNS_PENDING];
         EMBED_CALL(runs_folder_append, QryListedCtx, .path = folder,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_PATH_MAX_LEN}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = PATH_MAX_LEN}));
         EMBED_ATOMIC_STORE(&s_pending_took, took + 1u);
     }
 }
 
 // each of the tree's files that is a run or an overseer's: its folder put among the runs' folders
-static void runs_files_walked(const CliFilesEachCfg *view)
+static void runs_files_walked(const FilesEachCfg *view)
 {
-    const CliPicked *const files = view->files;
+    const Picked *const files = view->files;
     for (unsigned int at = 0u; at < files->count; at += 1u)
     {
-        char path_read[CLI_PATH_MAX_LEN];
+        char path_read[PATH_MAX_LEN];
         const char *const path =
-            EMBED_CALL(cli_files_view_read.at, CliFilesViewCfg, .view = files, .index = at, .path_out = path_read);
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+            EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = files, .index = at, .path_out = path_read);
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
         if (EMBED_CALL(runs_path_is_run, QryListedCtx, .path = path, .length = length) ||
             EMBED_CALL(runs_path_is_overseer, QryListedCtx, .path = path, .length = length))
         {
@@ -361,15 +361,15 @@ EMBED_INLINE void runs_walk(const QryListedCtx *args)
     Runs *const runs = s_runs;
     runs->folders = 0u;
     runs->folder_used = 0u;
-    (void)EMBED_CALL(cli_files_root_paths.each, CliFilesRootPathsCfg, .root = args->root, .each = runs_files_walked,
+    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root, .each = runs_files_walked,
                      .context = NULL);
     runs->walked = 1;
 }
 
-// the full path of `path`, from the top of the tree at `root`, into `text`, sized CLI_PATH_MAX_LEN
+// the full path of `path`, from the top of the tree at `root`, into `text`, sized PATH_MAX_LEN
 EMBED_INLINE void runs_full(const QryListedCtx *args)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->path,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = args->path,
                .joined = (char *)args->text);
 }
 
@@ -378,15 +378,15 @@ EMBED_INLINE void runs_full(const QryListedCtx *args)
 EMBED_INLINE unsigned int runs_lessons_read(const QryListedCtx *args)
 {
     Runs *const runs = s_runs;
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     EMBED_CALL(runs_full, QryListedCtx, .root = args->root, .path = args->path, .text = full);
     unsigned long long size = 0ULL;
-    const char *const text = (const char *)EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
-                                                      .size_pointer = &size, .owner = g_cli_qry_listing_owner);
+    const char *const text = (const char *)EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
+                                                      .size_pointer = &size, .owner = g_qry_listing_owner);
     unsigned int count = 0u;
     for (unsigned long long at = 0ULL; (text != NULL) && (at < size) && (runs->lessons < RUNS_LESSONS);)
     {
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = text, .at = at, .size = size, .set = "\n");
         const unsigned long long line_end = ((end > at) && (text[end - 1ULL] == '\r')) ? end - 1ULL : end;
         if ((line_end - at > RUNS_LESSON_LENGTH) &&
@@ -396,10 +396,10 @@ EMBED_INLINE unsigned int runs_lessons_read(const QryListedCtx *args)
             unsigned long long from = at + RUNS_LESSON_LENGTH;
             for (unsigned int each = 0u; each < 3u; each += 1u)
             {
-                from = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = from,
+                from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = from,
                                   .size = line_end, .set = " \t");
                 const unsigned long long word_end =
-                    EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = from,
+                    EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = from,
                                .size = line_end, .set = " \t");
                 if (word_end > from)
                 {
@@ -417,7 +417,7 @@ EMBED_INLINE unsigned int runs_lessons_read(const QryListedCtx *args)
         }
         at = end + 1ULL;
     }
-    g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_cli_qry_listing_owner);
+    g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_qry_listing_owner);
     return count;
 }
 
@@ -440,7 +440,7 @@ EMBED_INLINE RunsOpened *runs_opened_of(const QryListedCtx *args)
     for (unsigned int at = 0u; at < RUNS_OPENED; at += 1u)
     {
         if (runs->opened[at].used &&
-            cellul.eq(&(CatenaFinitaCfg){.src = runs->opened[at].path, .other = args->path, .cap = CLI_PATH_MAX_LEN}))
+            cellul.eq(&(CatenaFinitaCfg){.src = runs->opened[at].path, .other = args->path, .cap = PATH_MAX_LEN}))
         {
             return &runs->opened[at];
         }
@@ -450,13 +450,13 @@ EMBED_INLINE RunsOpened *runs_opened_of(const QryListedCtx *args)
 
 // An entry of the folder `folder` of runs, read. A .qry is a run, listed under the folder with its size and whether
 // its writer runs. An overseer.txt holds the folder's lessons
-static void runs_entry(const CliEachNameIsFolderCfg *args)
+static void runs_entry(const EachNameIsFolderCfg *args)
 {
     Runs *const runs = s_runs;
     const QryListedCtx *const listing = (const QryListedCtx *)args->context;
     RunsFolder *const folder = &runs->folder[listing->folder];
     const char *const folder_path = runs->folder_text + folder->path;
-    char relative[CLI_PATH_MAX_LEN];
+    char relative[PATH_MAX_LEN];
     VerbaLinea line = {relative, sizeof(relative), 0ULL};
     if (folder_path[0] != '\0')
     {
@@ -485,14 +485,14 @@ static void runs_entry(const CliEachNameIsFolderCfg *args)
     {
         return;
     }
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     EMBED_CALL(runs_full, QryListedCtx, .root = listing->root, .path = relative, .text = full);
     RunsRun *const run = &runs->run[runs->runs];
     *run = (RunsRun){path, 0u, 0ULL, 0ULL, 0, 0ULL, listing->folder};
     // the name starts inside the path, which an unsigned int counts
     run->name = path + (unsigned int)name_at;
     run->name_length = length - name_at - RUNS_ENDING_LENGTH;
-    (void)EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = full, .size_pointer = &run->size);
+    (void)EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = full, .size_pointer = &run->size);
     run->live =
         EMBED_CALL(cli_qry_path_panicked.existing, CliQryPathPanickedCfg, .path = full, .panicked = &run->panicked);
     runs->runs += 1u;
@@ -503,7 +503,7 @@ static void runs_entry(const CliEachNameIsFolderCfg *args)
 static int runs_order(const void *one, const void *other)
 {
     const Runs *const runs = s_runs;
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = runs->text + ((const RunsRun *)one)->path,
+    return EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = runs->text + ((const RunsRun *)one)->path,
                       .other_pointer = runs->text + ((const RunsRun *)other)->path);
 }
 
@@ -533,9 +533,9 @@ EMBED_INLINE void runs_panic_notice(const QryListedCtx *args)
         noticed->hash = hash;
     }
     noticed->panicked = run->panicked;
-    char text[CLI_ERR_MSG_MAX_LEN];
+    char text[ERR_MSG_MAX_LEN];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "qry-listed.panicked-blob",
+    command_line_message_put(&(MessageCfg){.id = "qry-listed.panicked-blob",
                                      .out = &line,
                                      .names = (const char *const[]){"name"},
                                      .values = (const char *const[]){runs->text + run->name},
@@ -546,7 +546,7 @@ EMBED_INLINE void runs_panic_notice(const QryListedCtx *args)
                                      .number_count = 1u});
     if (mmgr_line_finish(&line) != 0ULL)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = text, .failed = 1});
+        notice_post(&(NoticesCfg){.text = text, .failed = 1});
     }
 }
 
@@ -571,7 +571,7 @@ EMBED_INLINE void runs_list(const QryListedCtx *args)
         folder->count = 0u;
         folder->lesson_first = runs->lessons;
         folder->lessons = 0u;
-        char full[CLI_PATH_MAX_LEN];
+        char full[PATH_MAX_LEN];
         EMBED_CALL(runs_full, QryListedCtx, .root = args->root, .path = runs->folder_text + folder->path, .text = full);
         QryListedCtx listing = {.root = args->root, .folder = at};
         (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = full, .each = runs_entry,
@@ -602,9 +602,9 @@ EMBED_INLINE unsigned int runs_lines(const QryListedCtx *args)
     unsigned int lines = 0u;
     for (unsigned long long at = 0ULL; at < args->size;)
     {
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = args->text, .at = at, .size = args->size, .set = "\n");
-        const unsigned long long first = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+        const unsigned long long first = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                     .text = args->text, .at = at, .size = end, .set = " \t\r");
         lines += (args->whole || (first < end)) ? 1u : 0u;
         at = end + 1ULL;
@@ -621,9 +621,9 @@ EMBED_INLINE int runs_line(const QryListedCtx *args)
     unsigned int lines = 0u;
     for (unsigned long long from = 0ULL; from < args->size;)
     {
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = args->text, .at = from, .size = args->size, .set = "\n");
-        const unsigned long long first = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+        const unsigned long long first = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                     .text = args->text, .at = from, .size = end, .set = " \t\r");
         if (args->whole || (first < end))
         {
@@ -723,7 +723,7 @@ EMBED_INLINE void opened_read(const QryListedCtx *args)
         opened->next = 0ULL;
         opened->rest = 0ULL;
     }
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     EMBED_CALL(runs_full, QryListedCtx, .root = args->root, .path = opened->path, .text = full);
     const int was_live = opened->live;
     opened->live = EMBED_CALL(cli_qry_path_from_each.records, CliQryPathFromEachCfg, .path = full, .from = opened->next,
@@ -767,9 +767,9 @@ EMBED_INLINE Runs *runs_of(const QryListedCtx *args)
         memor.set(&(MemoriaCfg){.dst = s_runs, .val = 0, .bytes = sizeof(Runs)});
     }
     Runs *const runs = s_runs;
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = runs->root, .other = args->root, .cap = CLI_PATH_MAX_LEN}))
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = runs->root, .other = args->root, .cap = PATH_MAX_LEN}))
     {
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_PATH_MAX_LEN});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = PATH_MAX_LEN});
         runs->walked = 0;
         runs->listed = 0;
         runs->runs = 0u;
@@ -783,8 +783,8 @@ EMBED_INLINE Runs *runs_of(const QryListedCtx *args)
             runs->opened[at].used = 0;
         }
         memor.cpy(
-            &(MemoriaCfg){.dst = runs->root, .src = args->root, .bytes = (length < CLI_PATH_MAX_LEN) ? length : 0ULL});
-        runs->root[(length < CLI_PATH_MAX_LEN) ? length : 0ULL] = '\0';
+            &(MemoriaCfg){.dst = runs->root, .src = args->root, .bytes = (length < PATH_MAX_LEN) ? length : 0ULL});
+        runs->root[(length < PATH_MAX_LEN) ? length : 0ULL] = '\0';
     }
     return runs;
 }
@@ -939,7 +939,7 @@ EMBED_INLINE int rows_detail(const QryListedCtx *args)
                                      .size = blob->text_length, .at = line, .whole = 0, .row = &row);
                     // the expert before the first colon, the account after it, and the overseer's verdict
                     const unsigned long long cut =
-                        EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = row.text,
+                        EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = row.text,
                                    .at = 0ULL, .size = row.text_length, .set = ":");
                     if ((cut > 0ULL) && (cut < row.text_length))
                     {
@@ -950,7 +950,7 @@ EMBED_INLINE int rows_detail(const QryListedCtx *args)
                             row.second_length -= 1ULL;
                         }
                         const unsigned long long account_at =
-                            EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = row.text,
+                            EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = row.text,
                                        .at = cut + 1ULL, .size = row.text_length, .set = " \t");
                         row.text_length -= account_at;
                         row.text += account_at;

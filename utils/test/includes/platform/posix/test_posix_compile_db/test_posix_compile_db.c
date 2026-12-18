@@ -13,7 +13,7 @@
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliWords s_words;
+static Words s_words;
 
 void setUp(void)
 {
@@ -30,7 +30,7 @@ void tearDown(void)
 // INCLUDE, the same environment each read
 void test_visual_studios_environment_is_read_once_and_names_its_include_folders(void)
 {
-    const CliVsEnvironment *const environment = cli_compile_db_vs_environment();
+    const VsEnvironment *const environment = compile_db_vs_environment();
 #if defined(_WIN32)
     if (environment == NULL)
     {
@@ -39,11 +39,11 @@ void test_visual_studios_environment_is_read_once_and_names_its_include_folders(
     int include = 0;
     for (unsigned int at = 0u; at < environment->count; at += 1u)
     {
-        include |= EMBED_CALL(cli_text_size_one.same_folded, CliTextSizeOneCfg, .one = environment->name[at],
+        include |= EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .one = environment->name[at],
                               .size = CLI_UNITY_LENGTH(environment->name[at]), .other_pointer = "INCLUDE");
     }
     TEST_ASSERT_TRUE(include);
-    TEST_ASSERT_EQUAL_PTR(environment, cli_compile_db_vs_environment());
+    TEST_ASSERT_EQUAL_PTR(environment, compile_db_vs_environment());
 #else
     TEST_ASSERT_NULL(environment);
 #endif

@@ -33,7 +33,7 @@ int query_writer_start(const QueryWriterCtx *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &started, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_NONE))
     {
-        cli_message_put(&(CliMessageCfg){.id = "writer.run-s-writer-did",
+        command_line_message_put(&(MessageCfg){.id = "writer.run-s-writer-did",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"binary"},
                                          .values = (const char *const[]){args->writer->binary},
@@ -86,7 +86,7 @@ EMBED_INLINE int query_writer_member_now(const WriterCtx *args)
 {
     const char *const path = qry_member_path();
     return (path != NULL) &&
-           (cellul.eq(&(CatenaFinitaCfg){.src = path, .other = args->writer->qry, .cap = CLI_POOL_BYTES}));
+           (cellul.eq(&(CatenaFinitaCfg){.src = path, .other = args->writer->qry, .cap = POOL_BYTES}));
 }
 
 int query_writer_is_member(const QueryCountNameCtx *args)
@@ -115,7 +115,7 @@ int query_writer_stop(const QueryErrMsgWriterCtx *args)
     }
     if (qry_member_joined(args->writer_out->qry) == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "run.no-writer-runs",
+        command_line_message_put(&(MessageCfg){.id = "run.no-writer-runs",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"qry"},
                                          .values = (const char *const[]){args->writer_out->qry},
@@ -134,7 +134,7 @@ EMBED_INLINE int query_writer_member(const WriterCtx *args)
     const int is_member = EMBED_CALL(query_count_name_internal.writer_is_member, QueryCountNameCtx, .writer = writer);
     if (!is_member)
     {
-        cli_message_put(&(CliMessageCfg){.id = "writer.process-member-no-run",
+        command_line_message_put(&(MessageCfg){.id = "writer.process-member-no-run",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"what"},
                                          .values = (const char *const[]){args->what},
@@ -152,7 +152,7 @@ int query_writer_append(const QueryNameBytesCtx *args)
     }
     if (qry_member_append(args->name, args->bytes, args->size, args->priority) == 0ULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "writer.not-appended-run",
+        command_line_message_put(&(MessageCfg){.id = "writer.not-appended-run",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
@@ -174,7 +174,7 @@ int query_writer_file(const QueryPathBytesSizeCtx *args)
     }
     if (qry_member_filed(args->path, args->bytes, args->size) == 0ULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "writer.not-written-through-run",
+        command_line_message_put(&(MessageCfg){.id = "writer.not-written-through-run",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){args->path},
@@ -194,7 +194,7 @@ int query_writer_let_go(const QueryPathBytesSizeCtx *args)
     }
     if (qry_member_let_go(args->path) == 0ULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "writer.not-written-through-run",
+        command_line_message_put(&(MessageCfg){.id = "writer.not-written-through-run",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){args->path},
@@ -218,7 +218,7 @@ int query_writer_leave(const QueryPathBytesSizeCtx *args)
     const unsigned char *const bytes = platform_file_mapped(args->path, &size);
     if (bytes == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "writer.could-not-read",
+        command_line_message_put(&(MessageCfg){.id = "writer.could-not-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){args->path},
@@ -249,7 +249,7 @@ int query_writer_tee(const QueryWordsNameCtx *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = args->words,
                     .folder = args->context->root, .output = QUERY_OUTPUT_PIPED))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"words"},
                                          .values = (const char *const[]){args->words[0]},

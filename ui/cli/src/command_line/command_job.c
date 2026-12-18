@@ -17,9 +17,9 @@
 // of the terminal or of the console. Last, 1 while the job runs, and whether a job started that no wait took yet
 static struct
 {
-    CliThread thread;
-    char root[CLI_PATH_MAX_LEN];
-    char command[CLI_LABEL_MAX_LEN];
+    Thread thread;
+    char root[PATH_MAX_LEN];
+    char command[LABEL_MAX_LEN];
     char text[CLI_COMMAND_JOB_BYTES];
     const char *words[CLI_COMMAND_JOB_WORDS + 1u];
     unsigned int count;
@@ -41,7 +41,7 @@ static int command_job_served(const char *name)
     for (unsigned int at = 0u; (at < 3u) && !served; at += 1u)
     {
         served =
-            cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_command_job_served[at], .cap = CLI_LABEL_MAX_LEN});
+            cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_command_job_served[at], .cap = LABEL_MAX_LEN});
     }
     return served;
 }
@@ -50,7 +50,7 @@ static int command_job_served(const char *name)
 static int command_job_flushed(void *context, const char *bytes, size_t size)
 {
     (void)context;
-    cli_terminal_tabs_print(&(CliTerminalTabsCfg){.number = s_command_job.number, .bytes = bytes, .length = size});
+    terminal_tabs_print(&(TerminalTabsCfg){.number = s_command_job.number, .bytes = bytes, .length = size});
     return 1;
 }
 
@@ -67,7 +67,7 @@ static void command_job_run(void *context)
     const char *const root = (s_command_job.root[0] != '\0') ? s_command_job.root : NULL;
     if (s_command_job.terminal)
     {
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const int ran = EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg,
                                    .command = s_command_job.command, .root = root, .request = s_command_job.words,
@@ -77,37 +77,37 @@ static void command_job_run(void *context)
             (void)mmgr_line_put_n(&line, why, mmgr_line_finish(&err_msg));
             mmgr_line_ch(&line, '\n');
         }
-        code = ran ? 0 : CLI_WRONG;
+        code = ran ? 0 : WRONG;
     }
     else
     {
-        code = EMBED_CALL(cli_command_line_words_count_internal.console, CliCommandLineWordsCountCtx,
+        code = EMBED_CALL(command_line_words_count_internal.console, CommandLineWordsCountCtx,
                           .words = s_command_job.words, .count = s_command_job.count, .named = root,
                           .command = s_command_job.command);
     }
     (void)mmgr_line_flush(&line);
     EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = NULL);
-    cli_terminal_tabs_print(&(CliTerminalTabsCfg){.number = s_command_job.number, .ended = 1, .code = code});
+    terminal_tabs_print(&(TerminalTabsCfg){.number = s_command_job.number, .ended = 1, .code = code});
     EMBED_ATOMIC_STORE(&s_command_job.running, 0u);
 }
 
 // The item of the command of `args` into `item`: the catalog's row that `args` carries, else the first item of its
 // name. A row that a part builds has an input of NULL and no flags of its own. Its name then reads the catalog. 1, or 0
 // where the menus have no such command
-static int command_job_item(const CliCommandJobCfg *args, CliItem *item)
+static int command_job_item(const CliCommandJobCfg *args, CommandLineItem *item)
 {
     if ((args->item != NULL) && (args->item->input != NULL))
     {
         *item = *args->item;
         return 1;
     }
-    return cli_menus_named(&(CliMenusCfg){.name = args->name, .item = item}) ||
-           cli_chain_item(&(CliCommandsMenuCfg){.word_text = args->name, .item = item});
+    return menus_named(&(MenusCfg){.name = args->name, .item = item}) ||
+           chain_item(&(CommandsMenuCfg){.word_text = args->name, .item = item});
 }
 
 int cli_command_job_is(const CliCommandJobCfg *args)
 {
-    CliItem item;
+    CommandLineItem item;
     return command_job_item(args, &item) && (item.terminal || item.console);
 }
 
@@ -115,7 +115,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
 {
     if (EMBED_ATOMIC_LOAD(&s_command_job.running) != 0u)
     {
-        cli_message_put(&(CliMessageCfg){.id = "command-job.command-runs-already",
+        command_line_message_put(&(MessageCfg){.id = "command-job.command-runs-already",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"command"},
                                          .values = (const char *const[]){s_command_job.command},
@@ -124,7 +124,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
     }
     if (command_job_served(args->name))
     {
-        cli_message_put(&(CliMessageCfg){.id = "command-job.command-serves-another-process",
+        command_line_message_put(&(MessageCfg){.id = "command-job.command-serves-another-process",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
@@ -132,7 +132,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
         return 0;
     }
     cli_command_job_waited();
-    CliItem item;
+    CommandLineItem item;
     const unsigned long long name_length =
         cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(s_command_job.command)});
     const unsigned long long root_length =
@@ -148,7 +148,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
         (root_length >= sizeof(s_command_job.root)) || (args->count > CLI_COMMAND_JOB_WORDS) ||
         (bytes > CLI_COMMAND_JOB_BYTES))
     {
-        cli_message_put(&(CliMessageCfg){.id = "command-job.command-no-room-words",
+        command_line_message_put(&(MessageCfg){.id = "command-job.command-no-room-words",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
@@ -170,22 +170,22 @@ int cli_command_job_start(const CliCommandJobCfg *args)
     s_command_job.words[args->count] = NULL;
     s_command_job.count = args->count;
     s_command_job.terminal = item.terminal;
-    if (!cli_terminal_tabs_printed(&(CliTerminalTabsCfg){.name = args->name, .number_out = &s_command_job.number}))
+    if (!terminal_tabs_printed(&(TerminalTabsCfg){.name = args->name, .number_out = &s_command_job.number}))
     {
-        mmgr_line_put(args->err_msg, cli_message("command-job.terminal-no-room-command"));
+        mmgr_line_put(args->err_msg, command_line_message("command-job.terminal-no-room-command"));
         return 0;
     }
     EMBED_ATOMIC_STORE(&s_command_job.running, 1u);
-    s_command_job.thread = (CliThread){command_job_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_command_job.thread = (Thread){command_job_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
     s_command_job.started = 1;
     // the job never runs on the window's thread, which alone takes its prints. A full ring of prints would wait there
     // for that thread for good
-    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &s_command_job.thread))
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &s_command_job.thread))
     {
         s_command_job.started = 0;
         EMBED_ATOMIC_STORE(&s_command_job.running, 0u);
-        cli_terminal_tabs_print(&(CliTerminalTabsCfg){.number = s_command_job.number, .ended = 1, .code = CLI_NO_CODE});
-        mmgr_line_put(args->err_msg, cli_message("command-job.no-thread-free-command"));
+        terminal_tabs_print(&(TerminalTabsCfg){.number = s_command_job.number, .ended = 1, .code = NO_CODE});
+        mmgr_line_put(args->err_msg, command_line_message("command-job.no-thread-free-command"));
         return 0;
     }
     return 1;
@@ -201,7 +201,7 @@ void cli_command_job_waited(void)
 {
     if (s_command_job.started)
     {
-        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_command_job.thread);
+        EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_command_job.thread);
         s_command_job.started = 0;
     }
 }

@@ -8,9 +8,9 @@
 #include "embed_dispatch_layout.h"
 
 // the boundary each part starts on, and `bytes` rounded up to it
-#define CLI_RINGS_ALIGN 64ULL
-#define CLI_RINGS_ALIGNED(bytes_)                                                                                      \
-    ((((unsigned long long)(bytes_)) + CLI_RINGS_ALIGN - 1ULL) & ~(CLI_RINGS_ALIGN - 1ULL))
+#define RINGS_ALIGN 64ULL
+#define RINGS_ALIGNED(bytes_)                                                                                      \
+    ((((unsigned long long)(bytes_)) + RINGS_ALIGN - 1ULL) & ~(RINGS_ALIGN - 1ULL))
 
 // the parts:
 //
@@ -20,15 +20,15 @@
 // - the reach interface's places, and the check's two rings' places.
 // - the pair answers' places, the hover answers' places, and the view's events, orders, maps and map places.
 // - the places of the text that the terminal prints.
-#define CLI_RINGS_PARTS(part_)                                                                                         \
+#define RINGS_PARTS(part_)                                                                                         \
     part_(NOTICES) part_(COMMS) part_(DEBUG_CONSOLE) part_(REPORT_ERRORS) part_(JOB_RUNS) part_(JOB_RUNS_REPORTS)      \
         part_(RUNNER_LINES) part_(SERVERS_JOBS) part_(INTERFACE_CLIENTS) part_(INTERFACE_JOINED) part_(DAP)            \
             part_(REACH) part_(SERVERS_CHECK) part_(VIEW_PAIRS) part_(HOVER_ANSWERS) part_(VIEW)                       \
                 part_(TERMINAL_PRINTED)
-#define CLI_RINGS_PART_NAMED(name_) CLI_RINGS_##name_,
+#define RINGS_PART_NAMED(name_) RINGS_##name_,
 enum
 {
-    CLI_RINGS_PARTS(CLI_RINGS_PART_NAMED) CLI_RINGS_COUNT
+    RINGS_PARTS(RINGS_PART_NAMED) RINGS_COUNT
 };
 
 #endif

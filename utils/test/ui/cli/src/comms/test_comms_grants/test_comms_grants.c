@@ -28,30 +28,30 @@ void tearDown(void)
 
 void test_a_grant_names_its_channel_and_every_channel_under_it(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_grant.grants, CliCommsGrantCfg, .grant = "*", .channel = "lsp/rust"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_grant.grants, CliCommsGrantCfg, .grant = "lsp/rust", .channel = "lsp/rust"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_grant.grants, CliCommsGrantCfg, .grant = "lsp/*", .channel = "lsp/rust"));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "*", .channel = "lsp/rust"));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/rust", .channel = "lsp/rust"));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/*", .channel = "lsp/rust"));
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_comms_grant.grants, CliCommsGrantCfg, .grant = "lsp/*", .channel = "lsp/rust/diagnostics"));
+        EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/*", .channel = "lsp/rust/diagnostics"));
 }
 
 void test_a_grant_names_no_other_channel(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_comms_grant.grants, CliCommsGrantCfg, .grant = "lsp/*", .channel = "lsp"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_comms_grant.grants, CliCommsGrantCfg, .grant = "lsp/*", .channel = "lspx/rust"));
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/*", .channel = "lsp"));
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/*", .channel = "lspx/rust"));
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_comms_grant.grants, CliCommsGrantCfg, .grant = "lsp/rust", .channel = "lsp/python"));
+        EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = "lsp/rust", .channel = "lsp/python"));
 }
 
 void test_a_grant_is_within_one_that_names_every_channel_it_names(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_inner.within, CliCommsInnerCfg, .inner = "lsp/rust", .outer = "lsp/*"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_inner.within, CliCommsInnerCfg, .inner = "lsp/rust/*", .outer = "lsp/*"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_inner.within, CliCommsInnerCfg, .inner = "anything/at/all", .outer = "*"));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_inner.within, CommsInnerCfg, .inner = "lsp/rust", .outer = "lsp/*"));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_inner.within, CommsInnerCfg, .inner = "lsp/rust/*", .outer = "lsp/*"));
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_inner.within, CommsInnerCfg, .inner = "anything/at/all", .outer = "*"));
 }
 
 void test_a_grant_is_not_within_a_narrower_one(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_comms_inner.within, CliCommsInnerCfg, .inner = "lsp/*", .outer = "lsp/rust"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_comms_inner.within, CliCommsInnerCfg, .inner = "*", .outer = "lsp/*"));
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_inner.within, CommsInnerCfg, .inner = "lsp/*", .outer = "lsp/rust"));
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_inner.within, CommsInnerCfg, .inner = "*", .outer = "lsp/*"));
 }

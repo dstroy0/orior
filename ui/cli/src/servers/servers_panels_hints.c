@@ -17,9 +17,9 @@ typedef struct
 {
     unsigned long long ask;
     unsigned int wanted;
-    char key[CLI_NAME_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char full[CLI_PATH_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     unsigned int first;
     unsigned int last;
 } PanelsHintsJob;
@@ -29,7 +29,7 @@ typedef struct
 typedef struct
 {
     const PanelsHintsJob *job;
-    CliHint *hint;
+    Hint *hint;
     unsigned int count;
     int tree;
 } PanelsHintsFound;
@@ -42,7 +42,7 @@ typedef struct
 } PanelsHintsCtx;
 
 // the hints shown, on the view thread only
-static CliHintsShown s_hints_shown;
+static HintsShown s_hints_shown;
 
 // The hints that a worker found last: the ask they answer, 0 for none, their count and the hints. Only a job of
 // s_hints_jobs reads and writes them
@@ -50,12 +50,12 @@ typedef struct
 {
     unsigned long long ask;
     unsigned int count;
-    CliHint hint[CLI_HINTS_MAX];
+    Hint hint[HINTS_MAX];
 } PanelsHintsLanded;
 static PanelsHintsLanded s_hints_landed;
 
 // The jobs of the landed hints, on a claim and job ring of their own
-static CliJobRing s_hints_jobs = CLI_JOB_RING_INIT(s_hints_jobs);
+static JobRing s_hints_jobs = JOB_RING_INIT(s_hints_jobs);
 
 // One land or one take as a job. A land gives the ask, the hints and their count. A take gives the ask and the hints
 // shown, and gets whether it took the landed hints into them
@@ -63,8 +63,8 @@ typedef struct
 {
     unsigned long long ask;
     unsigned int count;
-    const CliHint *hint;
-    CliHintsShown *shown;
+    const Hint *hint;
+    HintsShown *shown;
     int taken;
 } PanelsHintsHandoff;
 
@@ -81,7 +81,7 @@ static void panels_hints_land_job(void *context)
     if (land->count != 0u)
     {
         memor.cpy(&(MemoriaCfg){
-            .dst = s_hints_landed.hint, .src = land->hint, .bytes = (unsigned long long)land->count * sizeof(CliHint)});
+            .dst = s_hints_landed.hint, .src = land->hint, .bytes = (unsigned long long)land->count * sizeof(Hint)});
     }
 }
 
@@ -99,25 +99,25 @@ static void panels_hints_take_job(void *context)
     {
         memor.cpy(&(MemoriaCfg){.dst = take->shown->hint,
                                 .src = s_hints_landed.hint,
-                                .bytes = (unsigned long long)s_hints_landed.count * sizeof(CliHint)});
+                                .bytes = (unsigned long long)s_hints_landed.count * sizeof(Hint)});
     }
     s_hints_landed.ask = 0ULL;
 }
 
 // One hint found, kept where the ask wants its type and its line is among the lines asked for. A text past the bound
 // of a hint's text is not kept. The tree's name of a parameter gets a colon and a space after it
-static void panels_hint_put(const CliHintedCfg *args)
+static void panels_hint_put(const HintedCfg *args)
 {
     PanelsHintsFound *const found = (PanelsHintsFound *)args->context;
     const PanelsHintsJob *const job = found->job;
-    const unsigned int type = found->tree ? CLI_HINT_PARAMETER : args->type;
-    const unsigned int asked = (type == CLI_HINT_PARAMETER) ? CLI_HINTS_PARAMETERS : CLI_HINTS_TYPES;
-    if (((job->wanted & asked) == 0u) || (found->count >= CLI_HINTS_MAX) || (args->line < job->first) ||
+    const unsigned int type = found->tree ? HINT_PARAMETER : args->type;
+    const unsigned int asked = (type == HINT_PARAMETER) ? HINTS_PARAMETERS : HINTS_TYPES;
+    if (((job->wanted & asked) == 0u) || (found->count >= HINTS_MAX) || (args->line < job->first) ||
         (args->line > job->last))
     {
         return;
     }
-    CliHint *const hint = &found->hint[found->count];
+    Hint *const hint = &found->hint[found->count];
     memor.set(&(MemoriaCfg){.dst = hint, .val = 0, .bytes = sizeof(*hint)});
     VerbaLinea text = {hint->text, sizeof(hint->text), 0ULL};
     mmgr_line_put_n(&text, args->name, args->length);
@@ -135,22 +135,22 @@ static void panels_hint_put(const CliHintedCfg *args)
     hint->col = args->col;
     hint->type = type;
     hint->before = args->before;
-    // the text's length is below CLI_HINT_TEXT, and so are its units
+    // the text's length is below HINT_TEXT, and so are its units
     hint->length = (unsigned int)length;
     hint->cells =
-        (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg, .text = hint->text, .size = length) +
+        (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = hint->text, .size = length) +
         (args->before ? 1u : 0u) + (after ? 1u : 0u);
     found->count += 1u;
 }
 
 // the tree's names of the parameters, read off the view's text that the document gives
-static void panels_hints_tree_text(const CliEachTextLengthCfg *args)
+static void panels_hints_tree_text(const EachTextLengthCfg *args)
 {
     PanelsHintsFound *const found = (PanelsHintsFound *)args->context;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea ignored = {why, sizeof(why), 0ULL};
     found->tree = 1;
-    (void)EMBED_CALL(cli_symbols_path_text_size_context.hints, CliSymbolsPathTextSizeContextCfg,
+    (void)EMBED_CALL(symbols_path_text_size_context.hints, SymbolsPathTextSizeContextCfg,
                      .path = found->job->path, .text = args->text, .size = args->length, .context = found,
                      .err_msg = &ignored, .from = found->job->first, .to = found->job->last,
                      .each_hinted = panels_hint_put);
@@ -161,9 +161,9 @@ static void panels_hints_tree_text(const CliEachTextLengthCfg *args)
 static int panels_hint_order(const void *left, const void *right)
 {
     // Explicit cast reads each element of the sort as a hint
-    const CliHint *const one = (const CliHint *)left;
+    const Hint *const one = (const Hint *)left;
     // Explicit cast reads each element of the sort as a hint
-    const CliHint *const other = (const CliHint *)right;
+    const Hint *const other = (const Hint *)right;
     if (one->line != other->line)
     {
         return (one->line < other->line) ? -1 : 1;
@@ -178,8 +178,8 @@ EMBED_INLINE unsigned int panels_hints_ordered(const PanelsHintsCtx *args)
 {
     PanelsHintsFound *const found = args->found;
     if ((found->count < 2u) || !memor.sort(&(MemoriaCfg){.dst = found->hint,
-                                                         .scratch = found->hint + CLI_HINTS_MAX,
-                                                         .bytes = sizeof(CliHint),
+                                                         .scratch = found->hint + HINTS_MAX,
+                                                         .bytes = sizeof(Hint),
                                                          .count = found->count,
                                                          .order = panels_hint_order}))
     {
@@ -188,8 +188,8 @@ EMBED_INLINE unsigned int panels_hints_ordered(const PanelsHintsCtx *args)
     unsigned int kept = 1u;
     for (unsigned int at = 1u; at < found->count; at += 1u)
     {
-        const CliHint *const before = &found->hint[kept - 1u];
-        const CliHint *const hint = &found->hint[at];
+        const Hint *const before = &found->hint[kept - 1u];
+        const Hint *const hint = &found->hint[at];
         if ((hint->line == before->line) && (hint->col == before->col) && (hint->type == before->type))
         {
             continue;
@@ -205,7 +205,7 @@ EMBED_INLINE unsigned int panels_hints_ordered(const PanelsHintsCtx *args)
 
 // A worker reads the hints that an ask wants. The server's come first, and then the tree's. A job of s_hints_jobs puts
 // the answer in the landed hints. Then the worker wakes the view thread, which takes the answer as it next steps
-static void panels_hints_job(const CliServersJobCfg *args)
+static void panels_hints_job(const ServersJobCfg *args)
 {
     if (args->size < sizeof(PanelsHintsJob))
     {
@@ -214,8 +214,8 @@ static void panels_hints_job(const CliServersJobCfg *args)
     // the call reads the job's bytes where the jobs ring hands them, for as long as it runs
     const PanelsHintsJob *const job = (const PanelsHintsJob *)args->job;
     // the hints found, and the scratch of their sort after them, in a cell of this call
-    CliHint *const hint =
-        g_platform_guard->temporary_buf_alloc(2ULL * CLI_HINTS_MAX * sizeof(CliHint), g_cli_servers_owner);
+    Hint *const hint =
+        g_platform_guard->temporary_buf_alloc(2ULL * HINTS_MAX * sizeof(Hint), g_servers_owner);
     if (hint == NULL)
     {
         return;
@@ -223,23 +223,23 @@ static void panels_hints_job(const CliServersJobCfg *args)
     PanelsHintsFound found = {job, hint, 0u, 0};
     if (job->full[0] != '\0')
     {
-        (void)cli_servers_hints(&(CliServersHintsCfg){
+        (void)servers_hints(&(ServersHintsCfg){
             .path = job->full, .from = job->first, .to = job->last, .each_hinted = panels_hint_put, .context = &found});
     }
-    if (((job->wanted & CLI_HINTS_PARAMETERS) != 0u) && (job->path[0] != '\0') && !cli_command_line_remote() &&
+    if (((job->wanted & HINTS_PARAMETERS) != 0u) && (job->path[0] != '\0') && !command_line_remote() &&
         (g_cli_servers_panels.root != NULL))
     {
         // The walk reads the tree's declarations before the hints search them, as for the hover. The worker waits on
         // the tree's first reading, no longer than CLI_PANELS_DEFINITION_WAIT_MS
-        EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = g_cli_servers_panels.root);
-        (void)cli_tree_unwalked_within(CLI_PANELS_DEFINITION_WAIT_MS);
-        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = job->key, .each = panels_hints_tree_text,
+        EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = g_cli_servers_panels.root);
+        (void)tree_unwalked_within(CLI_PANELS_DEFINITION_WAIT_MS);
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = job->key, .each = panels_hints_tree_text,
                          .context = &found);
     }
     found.count = EMBED_CALL(panels_hints_ordered, PanelsHintsCtx, .found = &found);
     PanelsHintsHandoff land = {job->ask, found.count, hint, NULL, 0};
-    cli_job_ring_run(&s_hints_jobs, panels_hints_land_job, &land);
-    g_platform_guard->buf_release(hint, g_cli_servers_owner);
+    job_ring_run(&s_hints_jobs, panels_hints_land_job, &land);
+    g_platform_guard->buf_release(hint, g_servers_owner);
     // the view thread wakes and takes the answer at its next step
     cli_document_colored_wake();
 }
@@ -250,7 +250,7 @@ void panels_hints_answers_taken(const PanelsCtx *args)
     (void)args;
     const unsigned int shown_before = s_hints_shown.count;
     PanelsHintsHandoff take = {g_cli_servers_panels.hints_ask, 0u, NULL, &s_hints_shown, 0};
-    cli_job_ring_run(&s_hints_jobs, panels_hints_take_job, &take);
+    job_ring_run(&s_hints_jobs, panels_hints_take_job, &take);
     if (take.taken)
     {
         g_cli_servers_panels.hints_changed = (shown_before != 0u) || (s_hints_shown.count != 0u);
@@ -280,8 +280,8 @@ void panels_hints_follow(const PanelsCtx *args)
     {
         return;
     }
-    CliDocumentMarks marks;
-    (void)cli_document_marks(args->key, &marks);
+    DocumentMarks marks;
+    (void)document_marks(args->key, &marks);
     const unsigned long long rows = (g_cli_servers_panels.rows != 0u) ? g_cli_servers_panels.rows : 1ULL;
     const unsigned long long top = g_cli_servers_panels.view_top;
     const unsigned long long lines = g_cli_servers_panels.view_lines;
@@ -293,7 +293,7 @@ void panels_hints_follow(const PanelsCtx *args)
             .src = args->key, .other = g_cli_servers_panels.hints_key, .cap = sizeof(g_cli_servers_panels.hints_key)});
     if (!covered)
     {
-        g_cli_servers_panels.hints_due_ms = cli_clock_milliseconds() + CLI_PANELS_VIEW_REST_MS;
+        g_cli_servers_panels.hints_due_ms = clock_milliseconds() + CLI_PANELS_VIEW_REST_MS;
     }
 }
 
@@ -317,11 +317,11 @@ void panels_hints_ask(const PanelsCtx *args)
     {
         return;
     }
-    if (!EMBED_CALL(cli_view_path_type.path, CliViewPathTypeCfg, .key = key, .path_out = job.path))
+    if (!EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = key, .path_out = job.path))
     {
         job.path[0] = '\0';
     }
-    if (!EMBED_CALL(cli_view_full_type.serve, CliViewFullTypeCfg, .key = key, .full_out = job.full))
+    if (!EMBED_CALL(view_full_type.serve, ViewFullTypeCfg, .key = key, .full_out = job.full))
     {
         job.full[0] = '\0';
     }
@@ -330,15 +330,15 @@ void panels_hints_ask(const PanelsCtx *args)
     // a line of a text a view shows is below 2^32
     job.first = (unsigned int)range[0];
     job.last = (unsigned int)range[1];
-    CliDocumentMarks marks;
-    (void)cli_document_marks(key, &marks);
+    DocumentMarks marks;
+    (void)document_marks(key, &marks);
     g_cli_servers_panels.hints_ask += 1ULL;
     job.ask = g_cli_servers_panels.hints_ask;
     g_cli_servers_panels.hints_serial = marks.serial;
     g_cli_servers_panels.hints_first = range[0];
     g_cli_servers_panels.hints_last = range[1];
     memor.cpy(&(MemoriaCfg){.dst = g_cli_servers_panels.hints_key, .src = job.key, .bytes = sizeof(job.key)});
-    if (!EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = panels_hints_job, .job = &job,
+    if (!EMBED_CALL(servers_run_internal.later, ServersRunCtx, .run = panels_hints_job, .job = &job,
                     .size = sizeof(job)))
     {
         // the jobs ring is full, and the next frame asks again
@@ -351,7 +351,7 @@ void panels_hints_ask(const PanelsCtx *args)
 int panels_hints_step(const PanelsCtx *args)
 {
     (void)args;
-    const unsigned long long now_ms = cli_clock_milliseconds();
+    const unsigned long long now_ms = clock_milliseconds();
     EMBED_CALL(panels_hints_answers_taken, PanelsCtx, .at = 0u);
     if ((g_cli_servers_panels.hints_due_ms != 0ULL) && (now_ms >= g_cli_servers_panels.hints_due_ms))
     {
@@ -362,7 +362,7 @@ int panels_hints_step(const PanelsCtx *args)
     return changed;
 }
 
-void cli_servers_panels_hints_want(const CliServersPanelsCfg *args)
+void servers_panels_hints_want(const ServersPanelsCfg *args)
 {
     if (args->hints == g_cli_servers_panels.hints_wanted)
     {
@@ -374,7 +374,7 @@ void cli_servers_panels_hints_want(const CliServersPanelsCfg *args)
     g_cli_servers_panels.hints_key[0] = '\0';
     g_cli_servers_panels.hints_changed = (s_hints_shown.count != 0u) || g_cli_servers_panels.hints_changed;
     s_hints_shown.count = 0u;
-    g_cli_servers_panels.hints_due_ms = (args->hints != 0u) ? cli_clock_milliseconds() : 0ULL;
+    g_cli_servers_panels.hints_due_ms = (args->hints != 0u) ? clock_milliseconds() : 0ULL;
 }
 
 // The hints as the panels end: the view thread takes no answer still to come, and no hint shows
@@ -386,7 +386,7 @@ void panels_hints_ended(void)
     s_hints_shown.count = 0u;
 }
 
-const CliHintsShown *cli_servers_panels_hints(void)
+const HintsShown *servers_panels_hints(void)
 {
     return &s_hints_shown;
 }

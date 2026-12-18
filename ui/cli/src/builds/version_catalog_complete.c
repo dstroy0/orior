@@ -15,23 +15,23 @@ static const char *const s_plugin_keys[3] = {"id", "version", "version.ref"};
 static const char *const s_version_keys[5] = {"strictly", "require", "prefer", "reject", "rejectAll"};
 
 // whether a character is of a section's name, of an alias, and of a table's key
-static int complete_alphanumeric(const CliEachLetterCfg *args)
+static int complete_alphanumeric(const EachLetterCfg *args)
 {
     unsigned int character = args->character;
-    return EMBED_CALL(cli_text_table.alphanumeric, CliTextCfg, .character = character);
+    return EMBED_CALL(text_table.alphanumeric, TextCfg, .character = character);
 }
 
-static int complete_alias_character(const CliEachLetterCfg *args)
+static int complete_alias_character(const EachLetterCfg *args)
 {
     unsigned int character = args->character;
-    return EMBED_CALL(cli_text_table.alphanumeric, CliTextCfg, .character = character) || (character == '_') ||
+    return EMBED_CALL(text_table.alphanumeric, TextCfg, .character = character) || (character == '_') ||
            (character == '.') || (character == '-');
 }
 
-static int complete_key_character(const CliEachLetterCfg *args)
+static int complete_key_character(const EachLetterCfg *args)
 {
     unsigned int character = args->character;
-    return EMBED_CALL(cli_text_table.alphanumeric, CliTextCfg, .character = character) || (character == '.');
+    return EMBED_CALL(text_table.alphanumeric, TextCfg, .character = character) || (character == '.');
 }
 
 typedef struct
@@ -43,7 +43,7 @@ typedef struct
     const char *chosen;
     const char *token;
     unsigned long long token_size;
-    CliCompletions *items;
+    Completions *items;
     CliVersionsRead *versions;
 } VersionCatalogCompleteCtx;
 // the section that the line at `line_start` is under, the last line above it that starts with `[`, into `name`, `*size`
@@ -57,7 +57,7 @@ EMBED_INLINE const char *complete_section(const VersionCatalogCompleteCtx *args)
     {
         const unsigned long long line_end = (end > 0u) ? end - 1u : 0u;
         unsigned long long start = line_end;
-        start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = text, .at = start,
+        start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = start,
                            .set = "\n");
         if ((start < line_end) && (text[start] == '['))
         {
@@ -67,7 +67,7 @@ EMBED_INLINE const char *complete_section(const VersionCatalogCompleteCtx *args)
             stop = ((stop > start + 1u) && (close == NULL) && (text[stop - 1u] == '\r')) ? stop - 1u : stop;
             unsigned long long from = 0ULL;
             unsigned long long to = 0ULL;
-            EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = text + start + 1u,
+            EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + start + 1u,
                        .size = stop - start - 1u, .from_u64s = &from, .to_u64s = &to);
             *size = to - from;
             return text + start + 1u + from;
@@ -85,12 +85,12 @@ EMBED_INLINE void complete_names(const VersionCatalogCompleteCtx *args)
     unsigned long long size = args->size_value;
     const char *token = args->token;
     unsigned long long token_size = args->token_size;
-    CliCompletions *items = args->items;
+    Completions *items = args->items;
     // a description names texts of the catalog's, with a few bytes between them and two a string of a list
     const int read = EMBED_CALL(cli_version_catalog_text_internal.versions_parse, CliVersionCatalogTextCtx,
                                 .versions = args->versions, .text = text, .size = size);
     const unsigned long long capacity = args->versions->parsed.used + 16ULL + (2ULL * args->versions->parsed.items);
-    char *const about_text = read ? g_platform_guard->temporary_buf_alloc(capacity, g_cli_versions_owner) : NULL;
+    char *const about_text = read ? g_platform_guard->temporary_buf_alloc(capacity, g_versions_owner) : NULL;
     for (unsigned int at = 0u; (about_text != NULL) && (at < args->versions->parsed.sections); at += 1u)
     {
         const CliVersionsSection *const section = &args->versions->parsed.section[at];
@@ -98,7 +98,7 @@ EMBED_INLINE void complete_names(const VersionCatalogCompleteCtx *args)
                 &(CatenaFinitaCfg){.src = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                                      .versions = args->versions, .at = section->name_at),
                                    .other = args->chosen,
-                                   .cap = CLI_POOL_BYTES}))
+                                   .cap = POOL_BYTES}))
         {
             continue;
         }
@@ -117,16 +117,16 @@ EMBED_INLINE void complete_names(const VersionCatalogCompleteCtx *args)
                        .detail_size = about.at);
         }
     }
-    g_platform_guard->buf_release(about_text, g_cli_versions_owner);
+    g_platform_guard->buf_release(about_text, g_versions_owner);
     cli_versions_free(args->versions);
 }
 
 // cli_versions_complete, its context names the call's catalog
 static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *args)
 {
-    CliCompletions *items = args->items;
+    Completions *items = args->items;
     unsigned long long line_start = args->at_u64;
-    line_start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->text,
+    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->text,
                             .at = line_start, .set = "\n");
     const char *const before = args->text + line_start;
     const unsigned long long before_size = args->at_u64 - line_start;
@@ -134,7 +134,7 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
     const char *const section = EMBED_CALL(complete_section, VersionCatalogCompleteCtx, .versions = args->versions,
                                            .text = args->text, .line_start = line_start, .size = &section_size);
     const unsigned long long lead =
-        EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg, .text = before, .size = before_size);
+        EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = before, .size = before_size);
     if ((lead < before_size) && (before[lead] == '[') &&
         (memor.chr(&(MemoriaCfg){.src = before, .val = ']', .bytes = (embed_word)before_size}) == NULL))
     {
@@ -145,7 +145,7 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
         {
             EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = args->text + start,
                        .token_size = args->at_u64 - start, .value = s_sections[one],
-                       .value_size = cellul.len(&(CatenaFinitaCfg){.src = s_sections[one], .cap = CLI_POOL_BYTES}),
+                       .value_size = cellul.len(&(CatenaFinitaCfg){.src = s_sections[one], .cap = POOL_BYTES}),
                        .type = "module", .detail = "section", .detail_size = 7u);
         }
         return;
@@ -160,16 +160,16 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
     if ((quotes % 2u) == 1u)
     {
         unsigned long long opened = token - line_start;
-        opened = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = before, .at = opened,
+        opened = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = before, .at = opened,
                             .set = "\"'");
-        opened = EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = before, .size = opened);
+        opened = EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = before, .size = opened);
         if ((opened > 0u) && (before[opened - 1u] == '='))
         {
             unsigned long long named = opened;
-            named = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = before, .at = named,
+            named = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = before, .at = named,
                                .set = "=");
-            named = EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = before, .size = named);
-            if (EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = before, .size = named,
+            named = EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = before, .size = named);
+            if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = before, .size = named,
                            .suffix = "ref"))
             {
                 EMBED_CALL(complete_names, VersionCatalogCompleteCtx, .versions = args->versions, .text = args->text,
@@ -234,7 +234,7 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
     }
     char detail_text[1u << 12u];
     VerbaLinea detail = {detail_text, sizeof(detail_text), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "version-catalog-complete.key-of-section",
+    command_line_message_put(&(MessageCfg){.id = "version-catalog-complete.key-of-section",
                                      .out = &detail,
                                      .names = (const char *const[]){"section"},
                                      .values = (const char *const[]){section},
@@ -246,14 +246,14 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = args->text + start,
                    .token_size = args->at_u64 - start, .value = keys[one],
-                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = keys[one], .cap = CLI_POOL_BYTES}),
+                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = keys[one], .cap = POOL_BYTES}),
                    .type = "field", .detail = detail_text, .detail_size = detail.at);
     }
 }
 
 void cli_versions_complete(const CliVersionCatalogTextSizeAtCtx *args)
 {
-    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(sizeof(*versions), g_cli_versions_owner);
+    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(sizeof(*versions), g_versions_owner);
     if (versions == NULL)
     {
         return;
@@ -263,5 +263,5 @@ void cli_versions_complete(const CliVersionCatalogTextSizeAtCtx *args)
     CliVersionCatalogTextSizeAtCtx named = *args;
     named.versions = versions;
     cli_versions_complete_read(&named);
-    g_platform_guard->buf_release(versions, g_cli_versions_owner);
+    g_platform_guard->buf_release(versions, g_versions_owner);
 }

@@ -203,7 +203,7 @@ static const QueryPairsContextNs s_test_host = {.host_answer = host_given};
 static char s_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryPairsMode s_mode;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)
@@ -260,7 +260,7 @@ static void tree_file(const char *relative)
     char folder[QUERY_PATH_MAX_LEN];
     (void)in_tree(relative, path);
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder));
+        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "x", .size = 1ULL));

@@ -10,11 +10,11 @@
 
 typedef struct
 {
-    GuiSides *sides;
-    const GuiSides *sides_read;
-    GuiSideMenu *side_menu;
-    const GuiSideMenu *side_menu_read;
-    const GuiFrame *frame;
+    Sides *sides;
+    const Sides *sides_read;
+    SideMenu *side_menu;
+    const SideMenu *side_menu_read;
+    const WindowFrame *frame;
     int collapsed;
     int still;
     unsigned long long time_ms;
@@ -23,33 +23,33 @@ typedef struct
 // the share of its way that the pane went at `time_ms` on its slide
 EMBED_INLINE int sides_away_at(const SidesCtx *args)
 {
-    return EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = &args->sides_read->slide,
-                      .time_ms = args->time_ms, .lasts_ms = GUI_SIDES_SLIDE_MS);
+    return EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &args->sides_read->slide,
+                      .time_ms = args->time_ms, .lasts_ms = SIDES_SLIDE_MS);
 }
 
 // the collapse of the pane set to `collapsed` at `time_ms`. Its slide begins from where it is, toward the way that it
 // goes. Where motion is still, the pane goes there at once
 EMBED_INLINE void sides_collapsed_set(const SidesCtx *args)
 {
-    GuiSides *const sides = args->sides;
-    const int to = args->collapsed ? GUI_FIXED_ONE : 0;
+    Sides *const sides = args->sides;
+    const int to = args->collapsed ? FIXED_ONE : 0;
     if (args->still)
     {
-        sides->slide = (GuiSlide){.from = to, .to = to, .curve = GUI_CURVE_BEAD};
+        sides->slide = (Slide){.from = to, .to = to, .curve = CURVE_BEAD};
     }
     else
     {
         // the slide of the pane goes on from where it is, and keeps the speed of a bead
-        sides->slide.curve = GUI_CURVE_BEAD;
-        EMBED_CALL(gui_autohide_target.slide_to, GuiAutohideTargetCfg, .slide_out = &sides->slide, .to = to,
-                   .time_ms = args->time_ms, .lasts_ms = GUI_SIDES_SLIDE_MS);
+        sides->slide.curve = CURVE_BEAD;
+        EMBED_CALL(autohide_target.slide_to, AutohideTargetCfg, .slide_out = &sides->slide, .to = to,
+                   .time_ms = args->time_ms, .lasts_ms = SIDES_SLIDE_MS);
     }
     args->side_menu->collapsed = args->collapsed;
 }
 
-void gui_sides_init(const GuiSidesCfg *args)
+void sides_init(const SidesCfg *args)
 {
-    GuiSides *const sides = args->sides;
+    Sides *const sides = args->sides;
     sides->held = 0;
     sides->over_pane = 0;
     sides->over_strip = 0;
@@ -57,18 +57,18 @@ void gui_sides_init(const GuiSidesCfg *args)
     sides->collapse_ms = 0ULL;
     sides->edge_ms = 0ULL;
     sides->edge_off_ms = 0ULL;
-    sides->icon = GUI_SIDE_MENU_NONE;
+    sides->icon = SIDE_MENU_NONE;
     sides->icon_ms = 0ULL;
     sides->previewing = 0;
-    sides->previewed = GUI_SIDE_MENU_NONE;
-    sides->before_displayed = GUI_SIDE_MENU_NONE;
+    sides->previewed = SIDE_MENU_NONE;
+    sides->before_displayed = SIDE_MENU_NONE;
     sides->before_collapsed = 0;
-    sides->slide = (GuiSlide){.curve = GUI_CURVE_BEAD};
+    sides->slide = (Slide){.curve = CURVE_BEAD};
 }
 
-void gui_sides_settle(const GuiSidesCfg *args)
+void sides_settle(const SidesCfg *args)
 {
-    args->sides->collapse_ms = args->time_ms + GUI_SIDES_REST_MS;
+    args->sides->collapse_ms = args->time_ms + SIDES_REST_MS;
 }
 
 // whether the side_menu's tool displayed has a side pane
@@ -77,27 +77,27 @@ EMBED_INLINE int sides_has_pane(const SidesCtx *args)
     const int at = args->side_menu_read->displayed;
     // the tool displayed is among the tools
     return (at >= 0) &&
-           (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)at) == GUI_TOOL_DOCK_LEFT);
+           (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = (unsigned int)at) == TOOL_DOCK_LEFT);
 }
 
-// the edge that a collapsed pane comes back from: the left of the view, GUI_SIDES_EDGE pixels wide. It goes from the
+// the edge that a collapsed pane comes back from: the left of the view, SIDES_EDGE pixels wide. It goes from the
 // head of the inside to the panel of the terminal, or to the foot of the inside where none is open
-EMBED_INLINE GuiRect sides_edge(const SidesCtx *args)
+EMBED_INLINE Rect sides_edge(const SidesCtx *args)
 {
-    const GuiFrame *const frame = args->frame;
-    const int foot = EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame->terminal)
+    const WindowFrame *const frame = args->frame;
+    const int foot = EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->terminal)
                          ? frame->inside.y + frame->inside.height
                          : frame->terminal.y;
-    return (GuiRect){
+    return (Rect){
         frame->inside.x, frame->inside.y,
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SIDES_EDGE, .scale = frame->scale),
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SIDES_EDGE, .scale = frame->scale),
         foot - frame->inside.y};
 }
 
-void gui_sides_toggle(const GuiSidesCfg *args)
+void sides_toggle(const SidesCfg *args)
 {
-    GuiSides *const sides = args->sides;
-    GuiSideMenu *const side_menu = args->side_menu;
+    Sides *const sides = args->sides;
+    SideMenu *const side_menu = args->side_menu;
     sides->previewing = 0;
     // the tools are fewer than an int counts
     if ((side_menu->displayed == (int)args->at) && !side_menu->collapsed)
@@ -110,7 +110,7 @@ void gui_sides_toggle(const GuiSidesCfg *args)
     // a pane where none showed comes in from where a collapsed one is
     if (!EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = side_menu))
     {
-        sides->slide = (GuiSlide){.from = GUI_FIXED_ONE, .to = GUI_FIXED_ONE, .curve = GUI_CURVE_BEAD};
+        sides->slide = (Slide){.from = FIXED_ONE, .to = FIXED_ONE, .curve = CURVE_BEAD};
     }
     side_menu->displayed = (int)args->at;
     EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 0,
@@ -119,20 +119,20 @@ void gui_sides_toggle(const GuiSidesCfg *args)
     sides->collapse_ms = 0ULL;
 }
 
-int gui_sides_move(const GuiSidesCfg *args)
+int sides_move(const SidesCfg *args)
 {
-    GuiSides *const sides = args->sides;
-    const GuiSideMenu *const side_menu = args->side_menu;
-    const GuiFrame *const frame = args->frame;
+    Sides *const sides = args->sides;
+    const SideMenu *const side_menu = args->side_menu;
+    const WindowFrame *const frame = args->frame;
     const int has_pane = EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = side_menu);
     const int over_pane =
         has_pane && !side_menu->collapsed &&
-        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = frame->side, .x = args->x, .y = args->y);
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = frame->side, .x = args->x, .y = args->y);
     const int over_strip =
-        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = frame->side_menu, .x = args->x, .y = args->y);
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = frame->side_menu, .x = args->x, .y = args->y);
     const int over_edge =
         has_pane && side_menu->collapsed &&
-        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(sides_edge, SidesCtx, .frame = frame), .x = args->x, .y = args->y);
     // the pane: no wait while the pointer is on it. While the pane shows, the wait begins as the pointer leaves the
     // pane, or the side_menu, for neither
@@ -143,7 +143,7 @@ int gui_sides_move(const GuiSidesCfg *args)
     else if ((!over_pane && sides->over_pane) ||
              (!over_strip && sides->over_strip && !over_pane && has_pane && !side_menu->collapsed))
     {
-        sides->collapse_ms = args->time_ms + GUI_SIDES_REST_MS;
+        sides->collapse_ms = args->time_ms + SIDES_REST_MS;
     }
     // the edge: a rest begins as the pointer comes onto it. A pointer back within the grace keeps its rest. The grace
     // begins as it leaves
@@ -151,25 +151,25 @@ int gui_sides_move(const GuiSidesCfg *args)
     {
         if ((sides->edge_off_ms == 0ULL) || (args->time_ms >= sides->edge_off_ms))
         {
-            sides->edge_ms = args->time_ms + GUI_SIDES_EDGE_REST_MS;
+            sides->edge_ms = args->time_ms + SIDES_EDGE_REST_MS;
         }
         sides->edge_off_ms = 0ULL;
     }
     else if (!over_edge && sides->over_edge)
     {
-        sides->edge_off_ms = args->time_ms + GUI_SIDES_EDGE_GRACE_MS;
+        sides->edge_off_ms = args->time_ms + SIDES_EDGE_GRACE_MS;
     }
     // the icon of a side tool the pointer is on: its rest begun as the pointer comes onto it and ended as it leaves.
     // The tool pointed is among the tools
     const int icon = (over_strip && (side_menu->pointed >= 0) &&
-                      (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)side_menu->pointed) ==
-                       GUI_TOOL_DOCK_LEFT))
+                      (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = (unsigned int)side_menu->pointed) ==
+                       TOOL_DOCK_LEFT))
                          ? side_menu->pointed
-                         : GUI_SIDE_MENU_NONE;
+                         : SIDE_MENU_NONE;
     if (icon != sides->icon)
     {
         sides->icon = icon;
-        sides->icon_ms = (icon != GUI_SIDE_MENU_NONE) ? args->time_ms + GUI_SIDES_ICON_REST_MS : 0ULL;
+        sides->icon_ms = (icon != SIDE_MENU_NONE) ? args->time_ms + SIDES_ICON_REST_MS : 0ULL;
     }
     // a preview that the pointer leaves for neither the side_menu nor the pane ends through a rest, as a pane that a
     // press showed does. The rest begins as it leaves. Where the pointer is still off both when the rest ends, the
@@ -180,41 +180,41 @@ int gui_sides_move(const GuiSidesCfg *args)
     sides->over_edge = over_edge;
     if (left_preview)
     {
-        sides->collapse_ms = args->time_ms + GUI_SIDES_REST_MS;
+        sides->collapse_ms = args->time_ms + SIDES_REST_MS;
     }
     return 0;
 }
 
-void gui_sides_leave(const GuiSidesCfg *args)
+void sides_leave(const SidesCfg *args)
 {
-    GuiSides *const sides = args->sides;
+    Sides *const sides = args->sides;
     // the pane or the side_menu left: the pane's rest begins
     if (sides->over_pane || sides->over_strip)
     {
-        sides->collapse_ms = args->time_ms + GUI_SIDES_REST_MS;
+        sides->collapse_ms = args->time_ms + SIDES_REST_MS;
     }
     if (sides->over_edge)
     {
-        sides->edge_off_ms = args->time_ms + GUI_SIDES_EDGE_GRACE_MS;
+        sides->edge_off_ms = args->time_ms + SIDES_EDGE_GRACE_MS;
     }
     sides->over_pane = 0;
     sides->over_strip = 0;
     sides->over_edge = 0;
-    sides->icon = GUI_SIDE_MENU_NONE;
+    sides->icon = SIDE_MENU_NONE;
     sides->icon_ms = 0ULL;
 }
 
-int gui_sides_press(const GuiSidesCfg *args)
+int sides_press(const SidesCfg *args)
 {
-    GuiSides *const sides = args->sides;
-    const GuiSideMenu *const side_menu = args->side_menu;
+    Sides *const sides = args->sides;
+    const SideMenu *const side_menu = args->side_menu;
     if (!sides->previewing)
     {
         return 0;
     }
-    const int on_strip = EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->frame->side_menu,
+    const int on_strip = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->frame->side_menu,
                                     .x = args->x, .y = args->y);
-    const int on_pane = !side_menu->collapsed && EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+    const int on_pane = !side_menu->collapsed && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                                                             .rect = args->frame->side, .x = args->x, .y = args->y);
     if (on_strip || on_pane)
     {
@@ -223,10 +223,10 @@ int gui_sides_press(const GuiSidesCfg *args)
     return on_strip && (side_menu->pointed == sides->previewed);
 }
 
-int gui_sides_tick(const GuiSidesCfg *args)
+int sides_tick(const SidesCfg *args)
 {
-    GuiSides *const sides = args->sides;
-    GuiSideMenu *const side_menu = args->side_menu;
+    Sides *const sides = args->sides;
+    SideMenu *const side_menu = args->side_menu;
     const unsigned long long now_ms = args->time_ms;
     const int has_pane = EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = side_menu);
     int changed = 0;
@@ -267,7 +267,7 @@ int gui_sides_tick(const GuiSidesCfg *args)
         // a pane where none showed comes in from where a collapsed one is
         if (!has_pane)
         {
-            sides->slide = (GuiSlide){.from = GUI_FIXED_ONE, .to = GUI_FIXED_ONE, .curve = GUI_CURVE_BEAD};
+            sides->slide = (Slide){.from = FIXED_ONE, .to = FIXED_ONE, .curve = CURVE_BEAD};
         }
         side_menu->displayed = sides->icon;
         EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu, .collapsed = 0,
@@ -288,7 +288,7 @@ int gui_sides_tick(const GuiSidesCfg *args)
         {
             if (sides->over_pane || sides->over_strip || args->menu_open)
             {
-                sides->collapse_ms = now_ms + GUI_SIDES_REST_MS;
+                sides->collapse_ms = now_ms + SIDES_REST_MS;
             }
             else if (sides->previewing)
             {
@@ -297,7 +297,7 @@ int gui_sides_tick(const GuiSidesCfg *args)
                 side_menu->displayed = sides->before_displayed;
                 EMBED_CALL(sides_collapsed_set, SidesCtx, .sides = sides, .side_menu = side_menu,
                            .collapsed = sides->before_collapsed, .still = args->still, .time_ms = now_ms);
-                sides->collapse_ms = now_ms + GUI_SIDES_REST_MS;
+                sides->collapse_ms = now_ms + SIDES_REST_MS;
                 changed = 1;
             }
             else
@@ -311,9 +311,9 @@ int gui_sides_tick(const GuiSidesCfg *args)
     return changed;
 }
 
-unsigned long long gui_sides_next_deadline_ms(const GuiSidesCfg *args)
+unsigned long long sides_next_deadline_ms(const SidesCfg *args)
 {
-    const GuiSides *const sides = args->sides_read;
+    const Sides *const sides = args->sides_read;
     const unsigned long long waits[4] = {sides->collapse_ms, sides->edge_ms, sides->edge_off_ms, sides->icon_ms};
     unsigned long long earliest = 0ULL;
     for (unsigned int at = 0u; at < 4u; at += 1u)
@@ -326,21 +326,21 @@ unsigned long long gui_sides_next_deadline_ms(const GuiSidesCfg *args)
     return earliest;
 }
 
-int gui_sides_away(const GuiSidesCfg *args)
+int sides_away(const SidesCfg *args)
 {
     return EMBED_CALL(sides_away_at, SidesCtx, .sides_read = args->sides_read, .time_ms = args->time_ms);
 }
 
-unsigned long long gui_sides_slide_end_ms(const GuiSidesCfg *args)
+unsigned long long sides_slide_end_ms(const SidesCfg *args)
 {
-    return EMBED_CALL(gui_autohide_slide.slide_end_ms, GuiAutohideSlideCfg, .slide = &args->sides_read->slide,
-                      .time_ms = args->time_ms, .lasts_ms = GUI_SIDES_SLIDE_MS);
+    return EMBED_CALL(autohide_slide.slide_end_ms, AutohideSlideCfg, .slide = &args->sides_read->slide,
+                      .time_ms = args->time_ms, .lasts_ms = SIDES_SLIDE_MS);
 }
 
-int gui_sides_is(const GuiSidesCfg *args)
+int sides_is(const SidesCfg *args)
 {
     return EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = args->side_menu_read) &&
            (!args->side_menu_read->collapsed ||
-            (EMBED_CALL(gui_sides.slide_end_ms, GuiSidesCfg, .sides_read = args->sides_read,
+            (EMBED_CALL(window_sides.slide_end_ms, SidesCfg, .sides_read = args->sides_read,
                         .time_ms = args->time_ms) != 0ULL));
 }

@@ -7,7 +7,7 @@
 
 #include "../../../includes/window/block.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 
 // the slats' shares and their reveals as last read, which the numbers run on from
 typedef struct
@@ -18,21 +18,21 @@ typedef struct
 
 typedef struct
 {
-    const GuiAutohide *autohide_read;
-    GuiAutohide *claim;
-    const GuiSides *sides_read;
-    const GuiSideMenu *side_menu_read;
-    const GuiDocks *docks_read;
+    const Autohide *autohide_read;
+    Autohide *claim;
+    const Sides *sides_read;
+    const SideMenu *side_menu_read;
+    const Docks *docks_read;
     const StagesSlats *panel_bands;
     unsigned int at;
     unsigned int count;
     unsigned long long time_ms;
     unsigned long long end_ms;
-    GuiFrame *positioned;
-    GuiBase *base;
-    const GuiPalette *palette;
+    WindowFrame *positioned;
+    Base *base;
+    const Palette *palette;
     GuiMenubar *menubar;
-    GuiGlyphs *glyphs;
+    Glyphs *glyphs;
     unsigned long long moment;
 } StagesCtx;
 EMBED_INLINE StagesSlats stages_bands_read(const StagesCtx *args)
@@ -64,45 +64,45 @@ EMBED_INLINE unsigned long long stages_moment(const StagesCtx *args)
 // bar positioned for it
 EMBED_INLINE void stages_one_layout(const StagesCtx *args)
 {
-    GuiAutohide *claim = args->claim;
-    GuiBase *base = args->base;
-    const GuiPalette *palette = args->palette;
+    Autohide *claim = args->claim;
+    Base *base = args->base;
+    const Palette *palette = args->palette;
     GuiMenubar *menubar = args->menubar;
-    GuiGlyphs *glyphs = args->glyphs;
-    GuiAutohideNumbers numbers;
-    EMBED_CALL(gui_autohide_state.numbers, GuiAutohideStateCfg, .claim = claim, .time_ms = args->moment,
+    Glyphs *glyphs = args->glyphs;
+    AutohideNumbers numbers;
+    EMBED_CALL(autohide_state.numbers, AutohideStateCfg, .claim = claim, .time_ms = args->moment,
                .numbers = &numbers);
-    args->positioned->side_displayed = EMBED_CALL(gui_sides.is, GuiSidesCfg, .sides_read = args->sides_read,
+    args->positioned->side_displayed = EMBED_CALL(window_sides.is, SidesCfg, .sides_read = args->sides_read,
                                                   .side_menu_read = args->side_menu_read, .time_ms = args->moment);
     args->positioned->side_away =
-        EMBED_CALL(gui_sides.away, GuiSidesCfg, .sides_read = args->sides_read, .time_ms = args->moment);
+        EMBED_CALL(window_sides.away, SidesCfg, .sides_read = args->sides_read, .time_ms = args->moment);
     args->positioned->terminal_away =
-        EMBED_CALL(gui_docks.away, GuiDocksCfg, .docks_read = args->docks_read, .time_ms = args->moment);
-    EMBED_CALL(gui_frame.claim, GuiFrameCfg, .frame = args->positioned, .numbers = &numbers);
-    (void)EMBED_CALL(gui_base_frame.layout, GuiBaseFrameCfg, .base = base, .frame = args->positioned,
-                     .palette = palette, .controls_steady = args->positioned->controls_pane_share >= GUI_FIXED_ONE);
+        EMBED_CALL(window_docks.away, DocksCfg, .docks_read = args->docks_read, .time_ms = args->moment);
+    EMBED_CALL(window_frame.claim, FrameCfg, .frame = args->positioned, .numbers = &numbers);
+    (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = base, .frame = args->positioned,
+                     .palette = palette, .controls_steady = args->positioned->controls_pane_share >= FIXED_ONE);
     EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = menubar, .glyphs = glyphs,
                .frame = args->positioned);
 }
 
 int gui_stages_init(const GuiStagesAutohideCfg *args)
 {
-    GuiAutohide *claim = args->claim;
-    const GuiFrame *frame = args->frame;
+    Autohide *claim = args->claim;
+    const WindowFrame *frame = args->frame;
     args->stages->stage = NULL;
     args->stages->count = 0u;
     const unsigned long long claim_end_ms =
-        EMBED_CALL(gui_autohide.animation_end_ms, GuiAutohideCfg, .autohide_read = claim, .time_ms = args->time_ms);
+        EMBED_CALL(autohide.animation_end_ms, AutohideCfg, .autohide_read = claim, .time_ms = args->time_ms);
     const unsigned long long side_end_ms =
-        EMBED_CALL(gui_sides.slide_end_ms, GuiSidesCfg, .sides_read = args->sides_read, .time_ms = args->time_ms);
+        EMBED_CALL(window_sides.slide_end_ms, SidesCfg, .sides_read = args->sides_read, .time_ms = args->time_ms);
     const unsigned long long docks_end_ms =
-        EMBED_CALL(gui_docks.arrive_end_ms, GuiDocksCfg, .docks_read = args->docks_read, .time_ms = args->time_ms);
+        EMBED_CALL(window_docks.arrive_end_ms, DocksCfg, .docks_read = args->docks_read, .time_ms = args->time_ms);
     const unsigned long long later_ms = (side_end_ms > claim_end_ms) ? side_end_ms : claim_end_ms;
     const unsigned long long end_ms = (docks_end_ms > later_ms) ? docks_end_ms : later_ms;
     // the stages are the slide's time over a stage's, and one for the end: far fewer than an int counts
     const unsigned int count = (unsigned int)((end_ms - args->time_ms + GUI_STAGE_MS - 1ULL) / GUI_STAGE_MS) + 1u;
     const StagesSlats from = EMBED_CALL(stages_bands_read, StagesCtx, .autohide_read = claim);
-    GuiFrame positioned = *frame;
+    WindowFrame positioned = *frame;
     unsigned long long words = 0ULL;
     unsigned long long runs = 0ULL;
     unsigned long long titles = 0ULL;
@@ -120,12 +120,12 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
     }
     const unsigned long long stage_bytes = (unsigned long long)count * sizeof(GuiStage);
     const unsigned long long word_bytes = words * sizeof(unsigned int);
-    const unsigned long long run_bytes = runs * sizeof(GuiBaseRun);
+    const unsigned long long run_bytes = runs * sizeof(BaseRun);
     const unsigned long long title_bytes = titles * sizeof(GuiTitle);
     // the runs and the titles lie on the stages' alignment, and the call pads the words up to it
     const unsigned long long word_capacity = (word_bytes + 7ULL) & ~7ULL;
     // the stages, the words, the runs and the titles lie in the stages part of the block, positioned anew each time
-    unsigned char *const cell = EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_STAGES,
+    unsigned char *const cell = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_STAGES,
                                            .bytes = stage_bytes + word_capacity + run_bytes + title_bytes);
     EMBED_CALL(stages_bands_append, StagesCtx, .claim = claim, .panel_bands = &from);
     if (cell == NULL)
@@ -134,7 +134,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
     }
     GuiStage *const stage = (GuiStage *)cell;
     unsigned int *word_text = (unsigned int *)(cell + stage_bytes);
-    GuiBaseRun *run = (GuiBaseRun *)(cell + stage_bytes + word_capacity);
+    BaseRun *run = (BaseRun *)(cell + stage_bytes + word_capacity);
     GuiTitle *title = (GuiTitle *)(cell + stage_bytes + word_capacity + run_bytes);
     positioned = *frame;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -148,7 +148,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
         GuiStage *const one = &stage[at];
         one->frame = positioned;
         one->hole_count =
-            EMBED_CALL(gui_frame_holes_table.holes, GuiFrameHolesCfg, .frame_read = &positioned, .holes = one->holes);
+            EMBED_CALL(frame_holes_table.holes, FrameHolesCfg, .frame_read = &positioned, .holes = one->holes);
         const unsigned int bands = args->base->bands;
         const unsigned int band_runs = args->base->run_first[bands];
         memor.cpy(&(MemoriaCfg){.dst = word_text,
@@ -158,11 +158,11 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
                                 .src = args->base->run_first,
                                 .bytes = ((unsigned long long)bands + 1ULL) * sizeof(unsigned int)});
         memor.cpy(&(MemoriaCfg){
-            .dst = run, .src = args->base->run, .bytes = (unsigned long long)band_runs * sizeof(GuiBaseRun)});
+            .dst = run, .src = args->base->run, .bytes = (unsigned long long)band_runs * sizeof(BaseRun)});
         memor.cpy(&(MemoriaCfg){.dst = title,
                                 .src = args->menubar->title,
                                 .bytes = (unsigned long long)args->menubar->titles * sizeof(GuiTitle)});
-        one->map = (GuiBaseMap){bands, word_text, word_text + bands + 1u, run};
+        one->map = (BaseMap){bands, word_text, word_text + bands + 1u, run};
         one->title = title;
         one->titles = args->menubar->titles;
         one->folded_from = args->menubar->folded_from;
@@ -196,7 +196,7 @@ const GuiStage *gui_stages_at(const GuiStagesReadCfg *args)
 
 void gui_stage_autohide_alloc(const GuiStagesCfg *args)
 {
-    const GuiAutohideNumbers *const numbers = &args->stage->frame.claim;
+    const AutohideNumbers *const numbers = &args->stage->frame.claim;
     const StagesSlats panel_bands = {{numbers->grown_top, numbers->grown_left, numbers->grown_bottom},
                                      {numbers->reveal_top, numbers->reveal_left, numbers->reveal_bottom}};
     EMBED_CALL(stages_bands_append, StagesCtx, .claim = args->claim, .panel_bands = &panel_bands);

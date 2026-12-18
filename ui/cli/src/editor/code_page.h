@@ -7,7 +7,7 @@
 // (code_page.c, archive_names.c)
 #ifndef CODE_PAGE_H
 #define CODE_PAGE_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // A page in memory is blocks of 256 entries, one entry for each byte. Block 0 reads the first byte. An entry holds a
 // character, or the block that reads the next byte, or nothing

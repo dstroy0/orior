@@ -18,7 +18,7 @@ void setUp(void)
     cli_unity_begun();
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
 }
 
 void tearDown(void)
@@ -29,15 +29,15 @@ void tearDown(void)
 static unsigned int title_at(const char *name)
 {
     unsigned int at = 0u;
-    while ((at < cli_menu_titles()) &&
+    while ((at < menu_titles()) &&
            !cellul.eq(&(CatenaFinitaCfg){
-               .src = cli_menu_title_text(&(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = at})}),
+               .src = menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = at})}),
                .other = name,
-               .cap = CLI_LABEL_MAX_LEN}))
+               .cap = LABEL_MAX_LEN}))
     {
         at += 1u;
     }
-    TEST_ASSERT_LESS_THAN_UINT_MESSAGE(cli_menu_titles(), at, name);
+    TEST_ASSERT_LESS_THAN_UINT_MESSAGE(menu_titles(), at, name);
     return at;
 }
 
@@ -47,208 +47,208 @@ static char s_filled[32];
 static void tool_windows_filled(const char *name)
 {
     memor.cpy(&(MemoriaCfg){.dst = s_filled, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1ULL});
-    cli_menus_own_row(&(CliMenusCfg){
-        .item = &(CliItem){
+    menus_own_row(&(MenusCfg){
+        .item = &(CommandLineItem){
             .label = "First", .command = "pane-open", .keys = "", .args = "run", .needs = "", .checks = ""}});
-    cli_menus_own_row(&(CliMenusCfg){
-        .item = &(CliItem){
+    menus_own_row(&(MenusCfg){
+        .item = &(CommandLineItem){
             .label = "Second", .command = "pane-open", .keys = "", .args = "git", .needs = "", .checks = ""}});
 }
 
 void test_a_menu_opened_anew_takes_a_new_serial_and_retains_it_while_it_is_open(void)
 {
-    cli_menus_bar(&(CliMenusCfg){.displayed = cli_menu_titles(), .folded = 0});
-    cli_menus_title_press(&(CliMenusCfg){.at = title_at("View")});
-    TEST_ASSERT_EQUAL_UINT(1u, cli_menus_levels());
-    const unsigned int serial = cli_menus_level_serial(&(CliMenusCfg){.level = 0});
+    menus_bar(&(MenusCfg){.displayed = menu_titles(), .folded = 0});
+    menus_title_press(&(MenusCfg){.at = title_at("View")});
+    TEST_ASSERT_EQUAL_UINT(1u, menus_levels());
+    const unsigned int serial = menus_level_serial(&(MenusCfg){.level = 0});
     // the second row of the View menu is a line, which no pointer marks. The pointer marks its third row
-    cli_menus_row_move(&(CliMenusCfg){.level = 0u, .at = 1u});
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(1, cli_menus_level_pointed(&(CliMenusCfg){.level = 0}), "a line is never marked");
-    cli_menus_row_move(&(CliMenusCfg){.level = 0u, .at = 2u});
-    TEST_ASSERT_EQUAL_INT(2, cli_menus_level_pointed(&(CliMenusCfg){.level = 0}));
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(serial, cli_menus_level_serial(&(CliMenusCfg){.level = 0}),
+    menus_row_move(&(MenusCfg){.level = 0u, .at = 1u});
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(1, menus_level_pointed(&(MenusCfg){.level = 0}), "a line is never marked");
+    menus_row_move(&(MenusCfg){.level = 0u, .at = 2u});
+    TEST_ASSERT_EQUAL_INT(2, menus_level_pointed(&(MenusCfg){.level = 0}));
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(serial, menus_level_serial(&(MenusCfg){.level = 0}),
                                    "a row marked leaves the menu the one opened");
-    cli_menus_close(&(CliMenusCfg){.level = 0u});
-    TEST_ASSERT_EQUAL_UINT(0u, cli_menus_levels());
-    cli_menus_title_press(&(CliMenusCfg){.at = title_at("View")});
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(serial, cli_menus_level_serial(&(CliMenusCfg){.level = 0}),
+    menus_close(&(MenusCfg){.level = 0u});
+    TEST_ASSERT_EQUAL_UINT(0u, menus_levels());
+    menus_title_press(&(MenusCfg){.at = title_at("View")});
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(serial, menus_level_serial(&(MenusCfg){.level = 0}),
                                   "the menu closed and opened again is opened anew");
-    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    menus_close(&(MenusCfg){.level = 0u});
 }
 
 void test_a_title_opened_marks_its_first_row_and_a_row_pressed_is_chosen_with_every_menu_closed(void)
 {
-    CliItem chosen;
-    cli_menus_bar(&(CliMenusCfg){.displayed = cli_menu_titles(), .folded = 0});
-    cli_menus_title_open(&(CliMenusCfg){.at = title_at("Help"), .marked = 1});
-    TEST_ASSERT_EQUAL_UINT(1u, cli_menus_levels());
-    TEST_ASSERT_EQUAL_INT(0, cli_menus_level_pointed(&(CliMenusCfg){.level = 0}));
-    TEST_ASSERT_TRUE(cli_menus_row_press(&(CliMenusCfg){.level = 0u, .at = 0u, .chosen = &chosen}));
+    CommandLineItem chosen;
+    menus_bar(&(MenusCfg){.displayed = menu_titles(), .folded = 0});
+    menus_title_open(&(MenusCfg){.at = title_at("Help"), .marked = 1});
+    TEST_ASSERT_EQUAL_UINT(1u, menus_levels());
+    TEST_ASSERT_EQUAL_INT(0, menus_level_pointed(&(MenusCfg){.level = 0}));
+    TEST_ASSERT_TRUE(menus_row_press(&(MenusCfg){.level = 0u, .at = 0u, .chosen = &chosen}));
     TEST_ASSERT_EQUAL_STRING("keys", chosen.command);
-    TEST_ASSERT_EQUAL_UINT(0u, cli_menus_levels());
+    TEST_ASSERT_EQUAL_UINT(0u, menus_levels());
     // the pointer moved onto another title while a menu is open opens that title's
-    cli_menus_title_press(&(CliMenusCfg){.at = title_at("View")});
-    cli_menus_title_move(&(CliMenusCfg){.at = title_at("Help")});
-    TEST_ASSERT_EQUAL_INT((int)title_at("Help"), cli_menus_open_title());
-    cli_menus_close(&(CliMenusCfg){.level = 0u});
-    TEST_ASSERT_FALSE(cli_menus_rest());
+    menus_title_press(&(MenusCfg){.at = title_at("View")});
+    menus_title_move(&(MenusCfg){.at = title_at("Help")});
+    TEST_ASSERT_EQUAL_INT((int)title_at("Help"), menus_open_title());
+    menus_close(&(MenusCfg){.level = 0u});
+    TEST_ASSERT_FALSE(menus_rest());
 }
 
 void test_a_row_with_items_opens_them_beside_it(void)
 {
     // the first title on the bar whose menu has a row with items under it, that menu opened
-    CliItem row;
+    CommandLineItem row;
     int with_items = -1;
-    cli_menus_bar(&(CliMenusCfg){.displayed = cli_menu_titles(), .folded = 0});
-    for (unsigned int title = 0u; (with_items < 0) && (title < cli_menu_titles()); title += 1u)
+    menus_bar(&(MenusCfg){.displayed = menu_titles(), .folded = 0});
+    for (unsigned int title = 0u; (with_items < 0) && (title < menu_titles()); title += 1u)
     {
-        cli_menus_title_open(&(CliMenusCfg){.at = title, .marked = 0});
+        menus_title_open(&(MenusCfg){.at = title, .marked = 0});
         for (unsigned int at = 0u;
-             (with_items < 0) && cli_menus_row(&(CliMenusCfg){.level = 0u, .at = at, .item = &row}); at += 1u)
+             (with_items < 0) && menus_row(&(MenusCfg){.level = 0u, .at = at, .item = &row}); at += 1u)
         {
             // a row's place is far inside what an int represents
             with_items = (row.list != 0u) ? (int)at : -1;
         }
         if (with_items < 0)
         {
-            cli_menus_close(&(CliMenusCfg){.level = 0u});
+            menus_close(&(MenusCfg){.level = 0u});
         }
     }
     TEST_ASSERT_TRUE(with_items >= 0);
-    TEST_ASSERT_EQUAL_UINT(1u, cli_menus_levels());
-    cli_menus_row_open(&(CliMenusCfg){.level = 0u, .at = (unsigned int)with_items, .marked = 1});
-    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_levels());
-    TEST_ASSERT_EQUAL_INT(with_items, cli_menus_level_opened(&(CliMenusCfg){.level = 0}));
-    cli_menus_close(&(CliMenusCfg){.level = 0u});
-    TEST_ASSERT_EQUAL_UINT(0u, cli_menus_levels());
+    TEST_ASSERT_EQUAL_UINT(1u, menus_levels());
+    menus_row_open(&(MenusCfg){.level = 0u, .at = (unsigned int)with_items, .marked = 1});
+    TEST_ASSERT_EQUAL_UINT(2u, menus_levels());
+    TEST_ASSERT_EQUAL_INT(with_items, menus_level_opened(&(MenusCfg){.level = 0}));
+    menus_close(&(MenusCfg){.level = 0u});
+    TEST_ASSERT_EQUAL_UINT(0u, menus_levels());
 }
 
 void test_a_list_with_a_fill_row_shows_the_rows_the_window_fills_after_its_own(void)
 {
-    unsigned int view = cli_menu_titles();
-    for (unsigned int at = 0u; at < cli_menu_titles(); at += 1u)
+    unsigned int view = menu_titles();
+    for (unsigned int at = 0u; at < menu_titles(); at += 1u)
     {
         const char *const title =
-            cli_menu_title_text(&(CliMenusCfg){.menu = cli_menu_title_menu(&(CliMenusCfg){.at = at})});
+            menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = at})});
         view = cellul.eq(&(CatenaFinitaCfg){.src = title, .other = "View", .cap = 16ULL}) ? at : view;
     }
-    TEST_ASSERT_TRUE(view < cli_menu_titles());
-    cli_menus_title_open(&(CliMenusCfg){.at = view, .marked = 0});
+    TEST_ASSERT_TRUE(view < menu_titles());
+    menus_title_open(&(MenusCfg){.at = view, .marked = 0});
     int tools = -1;
-    CliItem row;
-    for (unsigned int at = 0u; (tools < 0) && cli_menus_row(&(CliMenusCfg){.level = 0u, .at = at, .item = &row});
+    CommandLineItem row;
+    for (unsigned int at = 0u; (tools < 0) && menus_row(&(MenusCfg){.level = 0u, .at = at, .item = &row});
          at += 1u)
     {
         // a row's place is far inside what an int represents
         tools = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Tool Windows", .cap = 32ULL}) ? (int)at : -1;
     }
     TEST_ASSERT_TRUE(tools >= 0);
-    cli_menus_answers(&(CliMenusOpenCfg){.fill = tool_windows_filled});
-    cli_menus_row_open(&(CliMenusCfg){.level = 0u, .at = (unsigned int)tools, .marked = 1});
-    cli_menus_answers(&(CliMenusOpenCfg){.fill = NULL});
+    menus_answers(&(MenusOpenCfg){.fill = tool_windows_filled});
+    menus_row_open(&(MenusCfg){.level = 0u, .at = (unsigned int)tools, .marked = 1});
+    menus_answers(&(MenusOpenCfg){.fill = NULL});
     TEST_ASSERT_EQUAL_STRING("tool-windows", s_filled);
-    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_level_rows(&(CliMenusCfg){.level = 1}));
-    TEST_ASSERT_TRUE(cli_menus_row(&(CliMenusCfg){.level = 1u, .at = 1u, .item = &row}));
+    TEST_ASSERT_EQUAL_UINT(2u, menus_level_rows(&(MenusCfg){.level = 1}));
+    TEST_ASSERT_TRUE(menus_row(&(MenusCfg){.level = 1u, .at = 1u, .item = &row}));
     TEST_ASSERT_EQUAL_STRING("Second", row.label);
     TEST_ASSERT_EQUAL_STRING("git", row.args);
-    TEST_ASSERT_FALSE(cli_menus_row(&(CliMenusCfg){.level = 1u, .at = 2u, .item = &row}));
-    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    TEST_ASSERT_FALSE(menus_row(&(MenusCfg){.level = 1u, .at = 2u, .item = &row}));
+    menus_close(&(MenusCfg){.level = 0u});
 }
 
 void test_keys_are_named_with_modifiers_in_any_order_and_an_item_is_found_by_its_keys(void)
 {
-    CliItem item;
-    TEST_ASSERT_TRUE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+Shift+P", .name = "Shift+Mod+P"}));
-    TEST_ASSERT_FALSE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+P", .name = "P"}));
-    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Ctrl+O", .item = &item}));
+    CommandLineItem item;
+    TEST_ASSERT_TRUE(menus_keys_name(&(MenusCfg){.keys = "Ctrl+Shift+P", .name = "Shift+Mod+P"}));
+    TEST_ASSERT_FALSE(menus_keys_name(&(MenusCfg){.keys = "Ctrl+P", .name = "P"}));
+    TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "Ctrl+O", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("open-file", item.command);
-    TEST_ASSERT_FALSE(cli_menus_keyed(&(CliMenusCfg){.name = "Ctrl+Shift+Alt+F12", .item = &item}));
+    TEST_ASSERT_FALSE(menus_keyed(&(MenusCfg){.name = "Ctrl+Shift+Alt+F12", .item = &item}));
 }
 
 void test_a_chord_names_its_strokes_one_by_one_and_its_first_stroke_starts_it(void)
 {
-    CliItem item;
-    TEST_ASSERT_TRUE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K V", .name = "Mod+K V"}));
-    TEST_ASSERT_TRUE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K Ctrl+0", .name = "Mod+K Mod+0"}));
-    TEST_ASSERT_FALSE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K Ctrl+0", .name = "Mod+K 0"}));
-    TEST_ASSERT_FALSE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K V", .name = "Mod+K"}));
-    TEST_ASSERT_FALSE(cli_menus_keys_name(&(CliMenusCfg){.keys = "Ctrl+K", .name = "Mod+K V"}));
-    TEST_ASSERT_TRUE(cli_menus_chord_first(&(CliMenusCfg){.name = "Mod+K"}));
-    TEST_ASSERT_FALSE(cli_menus_chord_first(&(CliMenusCfg){.name = "Mod+K V"}));
-    TEST_ASSERT_FALSE(cli_menus_chord_first(&(CliMenusCfg){.name = "Mod+Shift+Alt+F12"}));
-    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Mod+K V", .item = &item}));
+    CommandLineItem item;
+    TEST_ASSERT_TRUE(menus_keys_name(&(MenusCfg){.keys = "Ctrl+K V", .name = "Mod+K V"}));
+    TEST_ASSERT_TRUE(menus_keys_name(&(MenusCfg){.keys = "Ctrl+K Ctrl+0", .name = "Mod+K Mod+0"}));
+    TEST_ASSERT_FALSE(menus_keys_name(&(MenusCfg){.keys = "Ctrl+K Ctrl+0", .name = "Mod+K 0"}));
+    TEST_ASSERT_FALSE(menus_keys_name(&(MenusCfg){.keys = "Ctrl+K V", .name = "Mod+K"}));
+    TEST_ASSERT_FALSE(menus_keys_name(&(MenusCfg){.keys = "Ctrl+K", .name = "Mod+K V"}));
+    TEST_ASSERT_TRUE(menus_chord_first(&(MenusCfg){.name = "Mod+K"}));
+    TEST_ASSERT_FALSE(menus_chord_first(&(MenusCfg){.name = "Mod+K V"}));
+    TEST_ASSERT_FALSE(menus_chord_first(&(MenusCfg){.name = "Mod+Shift+Alt+F12"}));
+    TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "Mod+K V", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("open-preview-to-the-side", item.command);
-    TEST_ASSERT_TRUE(cli_menus_chord_first(&(CliMenusCfg){.name = "Shift"}));
-    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift Shift", .item = &item}));
+    TEST_ASSERT_TRUE(menus_chord_first(&(MenusCfg){.name = "Shift"}));
+    TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "Shift Shift", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("quick-open", item.command);
-    TEST_ASSERT_FALSE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift End", .item = &item}));
+    TEST_ASSERT_FALSE(menus_keyed(&(MenusCfg){.name = "Shift End", .item = &item}));
 }
 
 void test_a_rows_second_keys_find_it_as_its_keys_do_until_the_reader_sets_keys_of_their_own(void)
 {
-    CliItem item;
-    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift+Mod+Z", .item = &item}));
+    CommandLineItem item;
+    TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "Shift+Mod+Z", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("redo", item.command);
     TEST_ASSERT_EQUAL_STRING("Ctrl+Shift+Z", item.also);
-    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift+F6", .item = &item}));
+    TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "Shift+F6", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("rename", item.command);
-    cli_commands_keys_own(&(CliMenusCfg){.command = "rename", .keys = "Ctrl+Alt+R"});
-    TEST_ASSERT_FALSE(cli_menus_keyed(&(CliMenusCfg){.name = "Shift+F6", .item = &item}));
-    TEST_ASSERT_TRUE(cli_menus_named(&(CliMenusCfg){.name = "rename", .item = &item}));
+    commands_keys_own(&(MenusCfg){.command = "rename", .keys = "Ctrl+Alt+R"});
+    TEST_ASSERT_FALSE(menus_keyed(&(MenusCfg){.name = "Shift+F6", .item = &item}));
+    TEST_ASSERT_TRUE(menus_named(&(MenusCfg){.name = "rename", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("", item.also);
-    cli_commands_keys_own(&(CliMenusCfg){.command = "rename", .keys = "F2"});
+    commands_keys_own(&(MenusCfg){.command = "rename", .keys = "F2"});
 }
 
 // whether a diff view or a merge view is over the editor, as the check sets it
 static int s_compares;
 
 // the window's answer to whether an item is off, of the need of a compare alone: off where no compare is open
-static int compare_disabled(const CliItem *item)
+static int compare_disabled(const CommandLineItem *item)
 {
     return cellul.eq(&(CatenaFinitaCfg){.src = item->needs, .other = "compares", .cap = 16ULL}) && !s_compares;
 }
 
 void test_a_rows_second_keys_find_it_only_where_what_they_need_on_top_is_there(void)
 {
-    CliItem item;
-    cli_menus_answers(&(CliMenusOpenCfg){.disabled = compare_disabled});
+    CommandLineItem item;
+    menus_answers(&(MenusOpenCfg){.disabled = compare_disabled});
     s_compares = 0;
-    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "F7", .item = &item}));
+    TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "F7", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("step-into", item.command);
-    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Alt+F5", .item = &item}));
+    TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "Alt+F5", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("next-change", item.command);
     s_compares = 1;
-    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "F7", .item = &item}));
+    TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "F7", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("next-change", item.command);
     TEST_ASSERT_EQUAL_STRING("compares", item.also_needs);
-    cli_menus_answers(&(CliMenusOpenCfg){.disabled = NULL});
+    menus_answers(&(MenusOpenCfg){.disabled = NULL});
 }
 
 void test_the_readers_own_keys_stand_over_the_lists_in_every_read_of_the_item(void)
 {
-    CliItem item;
-    TEST_ASSERT_TRUE(cli_menus_named(&(CliMenusCfg){.name = "keys", .item = &item}));
-    static char s_listed_keys[CLI_LABEL_MAX_LEN];
+    CommandLineItem item;
+    TEST_ASSERT_TRUE(menus_named(&(MenusCfg){.name = "keys", .item = &item}));
+    static char s_listed_keys[LABEL_MAX_LEN];
     VerbaLinea listed = {s_listed_keys, sizeof(s_listed_keys), 0ULL};
     mmgr_line_put(&listed, (item.keys != NULL) ? item.keys : "");
     (void)mmgr_line_finish(&listed);
-    cli_commands_keys_own(&(CliMenusCfg){.command = "keys", .keys = "Ctrl+Alt+K"});
-    TEST_ASSERT_TRUE(cli_menus_named(&(CliMenusCfg){.name = "keys", .item = &item}));
+    commands_keys_own(&(MenusCfg){.command = "keys", .keys = "Ctrl+Alt+K"});
+    TEST_ASSERT_TRUE(menus_named(&(MenusCfg){.name = "keys", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("Ctrl+Alt+K", item.keys);
-    TEST_ASSERT_TRUE(cli_menus_keyed(&(CliMenusCfg){.name = "Ctrl+Alt+K", .item = &item}));
+    TEST_ASSERT_TRUE(menus_keyed(&(MenusCfg){.name = "Ctrl+Alt+K", .item = &item}));
     TEST_ASSERT_EQUAL_STRING("keys", item.command);
-    cli_commands_keys_own(&(CliMenusCfg){.command = "keys", .keys = s_listed_keys});
+    commands_keys_own(&(MenusCfg){.command = "keys", .keys = s_listed_keys});
 }
 
 void test_a_parts_own_rows_take_a_popup_and_a_row_relabeled(void)
 {
-    CliItem row;
-    cli_menus_own_begin();
-    TEST_ASSERT_TRUE(cli_menus_popup(&(CliMenusCfg){.word = "files", .item_args = ""}));
-    TEST_ASSERT_GREATER_THAN_UINT(0u, cli_menus_own_count());
-    TEST_ASSERT_FALSE(cli_menus_popup(&(CliMenusCfg){.word = "nonesuch", .item_args = ""}));
-    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 0u, .item = &row}));
-    cli_menus_own_relabel(&(CliMenusCfg){.at = 0u, .label = "Renamed"});
-    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 0u, .item = &row}));
+    CommandLineItem row;
+    menus_own_begin();
+    TEST_ASSERT_TRUE(menus_popup(&(MenusCfg){.word = "files", .item_args = ""}));
+    TEST_ASSERT_GREATER_THAN_UINT(0u, menus_own_count());
+    TEST_ASSERT_FALSE(menus_popup(&(MenusCfg){.word = "nonesuch", .item_args = ""}));
+    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = 0u, .item = &row}));
+    menus_own_relabel(&(MenusCfg){.at = 0u, .label = "Renamed"});
+    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = 0u, .item = &row}));
     TEST_ASSERT_EQUAL_STRING("Renamed", row.label);
 }

@@ -18,17 +18,17 @@ static CliTransferred s_there;
 
 static char s_out[1u << 20u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
-static char s_one[CLI_PATH_MAX_LEN];
+static char s_one[PATH_MAX_LEN];
 
-static char s_two[CLI_PATH_MAX_LEN];
+static char s_two[PATH_MAX_LEN];
 
-static char s_file[CLI_PATH_MAX_LEN];
+static char s_file[PATH_MAX_LEN];
 
-static char s_home[CLI_PATH_MAX_LEN];
+static char s_home[PATH_MAX_LEN];
 
-static char s_repo[CLI_PATH_MAX_LEN];
+static char s_repo[PATH_MAX_LEN];
 
 static char s_error[1024];
 
@@ -37,10 +37,10 @@ static VerbaLinea s_err_msg;
 // `text` written to the file `name` under the root, its folder made
 static void file_written(const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
     {
         TEST_ASSERT_TRUE(
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
@@ -52,8 +52,8 @@ static void file_written(const char *name, const char *text)
 static void first_home_packed(void)
 {
     cli_unity_folder("settings_sync", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "one", .joined = s_one);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "two", .joined = s_two);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "one", .joined = s_one);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "two", .joined = s_two);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_two));
     file_written("one/settings.json",
                  "{\"zoom\": 1.25, \"vim\": true, \"memory-budget\": 900, \"machine\": {\"fonts\": {}}}");
@@ -71,7 +71,7 @@ static void first_home_packed(void)
 static void file_read_back(void)
 {
     first_home_packed();
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "synced.json", .joined = s_file);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "synced.json", .joined = s_file);
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = s_one, .to = s_file,
                                 .out = &out, .err_msg = &s_err_msg));
@@ -95,8 +95,8 @@ static void repository_created(void)
     static const char *const s_email[3] = {"config", "user.email", "orior@example.com"};
     static const char *const s_name[3] = {"config", "user.name", "orior"};
     cli_unity_folder("settings_sync_repo", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "home", .joined = s_home);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "repo", .joined = s_repo);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "home", .joined = s_home);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "repo", .joined = s_repo);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_repo));
     file_written("home/settings.json", "{\"zoom\": 1.1}");
     file_written("home/themes/Day.json", "{\"name\": \"Day\"}");
@@ -178,7 +178,7 @@ void test_a_file_that_transfers_no_settings_is_refused(void)
 {
     cli_unity_folder("settings_sync", s_root);
     file_written("other.json", "{\"files\": {}}");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "other.json", .joined = s_file);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "other.json", .joined = s_file);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_settings_sync_from.read, CliSettingsSyncFromCfg, .from = s_file,
                                  .there_out = &s_there, .err_msg = &s_err_msg));
     (void)mmgr_line_finish(&s_err_msg);

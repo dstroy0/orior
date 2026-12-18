@@ -13,9 +13,9 @@
 #include "includes/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliWords s_words;
+static Words s_words;
 
-static char s_flags_dir[CLI_PATH_MAX_LEN];
+static char s_flags_dir[PATH_MAX_LEN];
 
 static int s_flags_run_result;
 
@@ -23,7 +23,7 @@ static char s_listed[1u << 12u];
 
 static VerbaLinea s_listing;
 
-// a path with each `\` a `/` into `out`, CLI_PATH_MAX_LEN bytes
+// a path with each `\` a `/` into `out`, PATH_MAX_LEN bytes
 static void forward_slashed(const char *path, char *out)
 {
     memor.cpy(&(MemoriaCfg){.dst = out, .src = path, .bytes = CLI_UNITY_LENGTH(path) + 1ULL});
@@ -41,14 +41,14 @@ static void flags_written(void)
         return;
     }
     s_flags_run_result = 1;
-    char out[CLI_PATH_MAX_LEN];
+    char out[PATH_MAX_LEN];
     cli_unity_folder("compile_db_flags", s_flags_dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_flags_dir, .relative = "out", .joined = out);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_flags_dir, .relative = "out", .joined = out);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out));
     cli_unity_file(s_flags_dir, ".clangd", "CompileFlags:\n  CompilationDatabase: out\n");
     // the entries' files stand under the tree's top, each named from its folder, the tree's top, written with forward
     // slashes as JSON takes them
-    char slashed[CLI_PATH_MAX_LEN];
+    char slashed[PATH_MAX_LEN];
     forward_slashed(s_flags_dir, slashed);
     VerbaLinea database = {s_listed, sizeof(s_listed), 0ULL};
     mmgr_line_put(&database, "[{\"directory\": \"");
@@ -76,7 +76,7 @@ static void define_recorded(const CliDefineEachCfg *args)
 }
 
 // an include folder or file written on a line of s_listing
-static void include_recorded(const CliEachPathTypeCfg *args)
+static void include_recorded(const EachPathTypeCfg *args)
 {
     mmgr_line_put(&s_listing, args->path);
     mmgr_line_ch(&s_listing, '\n');

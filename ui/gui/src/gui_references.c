@@ -4,7 +4,7 @@
 #include "references.h"
 
 #include "../../cli/src/code/references.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "explorer.h"
 
 static const char *references_title(const GuiPaneCfg *args)
@@ -30,7 +30,7 @@ static int references_head(const GuiPaneCfg *args)
 static void references_head_draw(const GuiPaneCfg *args)
 {
     unsigned long long reported = 0ULL;
-    char copied[CLI_ERR_MSG_MAX_LEN];
+    char copied[ERR_MSG_MAX_LEN];
     const char *const report =
         cli_references_report(&(CliReferencesLengthCfg){.length_out = &reported, .text_out = copied});
     if (reported == 0ULL)
@@ -38,7 +38,7 @@ static void references_head_draw(const GuiPaneCfg *args)
         return;
     }
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_REFERENCES_REPORT_SIZE, .x_f32 = (float)(args->rect.x + pad), .text = report,
                      .length = reported, .color = args->palette->text_3, .clip = args->rect);
 }
@@ -47,10 +47,10 @@ static void references_head_draw(const GuiPaneCfg *args)
 // its guide and its place at the right. Also its line's text from a little before the name, with the name in signal
 static void references_row_draw(const GuiPaneCfg *args)
 {
-    GuiRaster *raster = args->raster;
-    const GuiFrame *const frame = args->frame;
-    const GuiPalette *const palette = args->palette;
-    const GuiRect rect = args->rect;
+    Raster *raster = args->raster;
+    const WindowFrame *const frame = args->frame;
+    const Palette *const palette = args->palette;
+    const Rect rect = args->rect;
     CliReferenceRow row;
     if (!cli_references_row(&(CliReferencesAtRowCfg){.at = args->row, .row = &row}))
     {
@@ -59,7 +59,7 @@ static void references_row_draw(const GuiPaneCfg *args)
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     // the rows are fewer than an int counts
     const int pointed = args->pane_read->pointed == (int)args->row;
-    const GuiColor text_color = pointed ? palette->text : palette->text_2;
+    const Color text_color = pointed ? palette->text : palette->text_2;
     if (row.type == CLI_REFERENCES_ROW_FILE)
     {
         int x = rect.x + pad;
@@ -67,14 +67,14 @@ static void references_row_draw(const GuiPaneCfg *args)
         const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_ARROW);
         EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = raster, .x = x + ((twisty - arrow) / 2),
                    .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = row.open,
-                   .color = GUI_FRAME_FADED(palette->text_2, frame->side_share), .clip = args->clip);
+                   .color = FRAME_FADED(palette->text_2, frame->side_share), .clip = args->clip);
         x += twisty;
         const int pill_x =
             EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT, .clip = rect,
                        .count = row.count, .color = pointed ? palette->hover : palette->line);
-        const GuiRect text_clip =
-            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                       .one = (GuiRect){rect.x, rect.y, pill_x - pad - rect.x, rect.height}, .other = args->clip);
+        const Rect text_clip =
+            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                       .one = (Rect){rect.x, rect.y, pill_x - pad - rect.x, rect.height}, .other = args->clip);
         (void)EMBED_CALL(gui_explorer_file.file_draw, GuiExplorerFileCfg, .pane = args, .x = x, .name = row.name,
                          .length = row.name_length, .folder = row.path, .folder_length = row.folder_length,
                          .color = text_color, .clip = text_clip);
@@ -88,15 +88,15 @@ static void references_row_draw(const GuiPaneCfg *args)
     mmgr_line_decimal(&place, row.line + 1ULL, 1u);
     mmgr_line_ch(&place, ':');
     mmgr_line_decimal(&place, row.col + 1ULL, 1u);
-    const float place_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+    const float place_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                                          .size = GUI_REFERENCES_PLACE_SIZE, .text = place_text, .length = place.at);
     const float place_x = (float)(rect.x + rect.width - pad) - place_width;
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_CODE,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_CODE,
                      .size = GUI_REFERENCES_PLACE_SIZE, .x_f32 = place_x, .text = place_text, .length = place.at,
                      .color = palette->text_3, .clip = rect);
-    const GuiRect text_clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                   .one = (GuiRect){rect.x, rect.y, (int)place_x - pad - rect.x, rect.height}, .other = args->clip);
+    const Rect text_clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                   .one = (Rect){rect.x, rect.y, (int)place_x - pad - rect.x, rect.height}, .other = args->clip);
     // the line from a little before the name, where the name is past the lead. The call passes over its blanks before
     // the lead. The name is in signal, then what follows the name
     unsigned long long from = (row.match_at > GUI_REFERENCES_LEAD_PAST) ? row.match_at - GUI_REFERENCES_LEAD : 0ULL;
@@ -108,18 +108,18 @@ static void references_row_draw(const GuiPaneCfg *args)
     float at = (float)x;
     if (from > 0ULL)
     {
-        at = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_CODE,
+        at = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_CODE,
                         .size = GUI_REFERENCES_TEXT_SIZE, .x_f32 = at, .text = "\xE2\x80\xA6", .length = 3ULL,
                         .color = palette->text_3, .clip = text_clip);
     }
-    at = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_CODE,
+    at = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_CODE,
                     .size = GUI_REFERENCES_TEXT_SIZE, .x_f32 = at, .text = row.text + from,
                     .length = (row.match_at > from) ? row.match_at - from : 0ULL, .color = text_color,
                     .clip = text_clip);
-    at = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_CODE_BOLD,
+    at = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_CODE_BOLD,
                     .size = GUI_REFERENCES_TEXT_SIZE, .x_f32 = at, .text = row.text + row.match_at,
                     .length = match_end - row.match_at, .color = palette->signal, .clip = text_clip);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_CODE,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_CODE,
                      .size = GUI_REFERENCES_TEXT_SIZE, .x_f32 = at, .text = row.text + match_end,
                      .length = row.text_length - match_end, .color = text_color, .clip = text_clip);
 }

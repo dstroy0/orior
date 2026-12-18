@@ -4,7 +4,7 @@
 // columns of a result. Also the start of a statement, and the values of each row as the server writes them (db_wire.c)
 #ifndef DB_WIRE_H
 #define DB_WIRE_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDbWireCfg CliDbWireCfg;
@@ -32,7 +32,7 @@ typedef struct
 // A column of a result: its name, its type's name, and whether its values are numbers, drawn to the right
 typedef struct
 {
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     char type[CLI_DB_TYPE];
     int numeric;
 } CliDbColumn;

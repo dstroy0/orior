@@ -26,67 +26,67 @@
 
 // The pair answers on their way from the workers to the view thread, a ticket ring's entries as a power of two. Then
 // the bytes they take, the pairs' part of the rings block
-#define CLI_VIEW_PAIR_SHIFT 3u
-#define CLI_VIEW_PAIR_SLOTS (1u << CLI_VIEW_PAIR_SHIFT)
-#define CLI_VIEW_PAIR_RING_BYTES ((unsigned long long)CLI_VIEW_PAIR_SLOTS * sizeof(EmbedTicketRingSlot))
+#define VIEW_PAIR_SHIFT 3u
+#define VIEW_PAIR_SLOTS (1u << VIEW_PAIR_SHIFT)
+#define VIEW_PAIR_RING_BYTES ((unsigned long long)VIEW_PAIR_SLOTS * sizeof(EmbedTicketRingSlot))
 
-typedef struct CliViewLineCfg CliViewLineCfg;
-typedef struct CliViewRowCfg CliViewRowCfg;
-typedef struct CliViewOutCfg CliViewOutCfg;
-typedef struct CliViewFromCfg CliViewFromCfg;
-typedef struct CliViewCursorCfg CliViewCursorCfg;
-typedef struct CliViewInputCfg CliViewInputCfg;
-typedef struct CliViewCfg CliViewCfg;
-typedef struct CliViewWatcher CliViewWatcher;
-typedef struct CliViewPathTypeCfg CliViewPathTypeCfg;
-typedef struct CliViewFullTypeCfg CliViewFullTypeCfg;
-typedef struct CliViewFullCfg CliViewFullCfg;
-typedef struct CliViewSaveCfg CliViewSaveCfg;
+typedef struct ViewLineCfg ViewLineCfg;
+typedef struct ViewRowCfg ViewRowCfg;
+typedef struct ViewOutCfg ViewOutCfg;
+typedef struct ViewFromCfg ViewFromCfg;
+typedef struct ViewCursorCfg ViewCursorCfg;
+typedef struct ViewInputCfg ViewInputCfg;
+typedef struct ViewCfg ViewCfg;
+typedef struct ViewWatcher ViewWatcher;
+typedef struct ViewPathTypeCfg ViewPathTypeCfg;
+typedef struct ViewFullTypeCfg ViewFullTypeCfg;
+typedef struct ViewFullCfg ViewFullCfg;
+typedef struct ViewSaveCfg ViewSaveCfg;
 
 // the head of the key that a file's text and view go under, with the file's path from the tree's top after it
-#define CLI_VIEW_KEY_HEAD "window:"
+#define VIEW_KEY_HEAD "window:"
 
 // What the window sends: a key, text typed, the pointer, a scroll, the view's size, and a completion accepted. Its
 // `text` replaces the `column` units before the cursor. A place puts the cursor at the line `row` and the unit
 // `column`. A wheel turned moves the top by its rows from where it is. Then the pointer's events, and the tab's width
 // in cells where nothing sets the indentation. Last, the milliseconds within which edits of one type undo as one step
-#define CLI_VIEW_KEY 0u
-#define CLI_VIEW_TEXT 1u
-#define CLI_VIEW_POINTER 2u
-#define CLI_VIEW_SCROLL 3u
-#define CLI_VIEW_SIZE 4u
-#define CLI_VIEW_COMPLETE 5u
-#define CLI_VIEW_POSITION 6u
-#define CLI_VIEW_WHEEL 7u
+#define EDITOR_VIEW_KEY 0u
+#define VIEW_TEXT 1u
+#define VIEW_POINTER 2u
+#define VIEW_SCROLL 3u
+#define VIEW_SIZE 4u
+#define VIEW_COMPLETE 5u
+#define VIEW_POSITION 6u
+#define VIEW_WHEEL 7u
 // the view slid across the file's grid, its first cell column `column`, no further than the widest line lets it
-#define CLI_VIEW_SLIDE 8u
+#define VIEW_SLIDE 8u
 // a table column's width set: the column at index `column` is `columns` cells wide, whatever its fields measure, and
 // 0 cells gives the width back to its fields
-#define CLI_VIEW_COLUMN 9u
+#define VIEW_COLUMN 9u
 // `length` bytes of `text` written over the span from `from` to `to`, in lines and UTF-16 units, as one step
-#define CLI_VIEW_REPLACE 10u
+#define VIEW_REPLACE 10u
 // The cursor number `row` put with its anchor at `from` and its place at `to`, in lines and UTF-16 units. Cursor 0 is
 // the view's own, and the others follow in the order they came. A number one past the last adds a cursor
-#define CLI_VIEW_CURSOR 11u
+#define VIEW_CURSOR 11u
 // The cursors a view holds beside its own at max, as many as VS Code's editor.multiCursorLimit gives
-#define CLI_VIEW_CURSORS 10000u
+#define VIEW_CURSORS 10000u
 // The rows a frame holds past the rows the view shows whole. A window that scrolls by pixels shows a part of a row at
 // its top and its foot. Its rows thus run up to two past the whole ones
-#define CLI_VIEW_ROWS_PAST 2u
+#define VIEW_ROWS_PAST 2u
 // the sticky rows a frame carries at max
-#define CLI_VIEW_STICKY_MAX 5u
-#define CLI_VIEW_POINTER_DOWN 0u
-#define CLI_VIEW_POINTER_MOVED 1u
-#define CLI_VIEW_POINTER_UP 2u
-#define CLI_VIEW_TAB 4u
-#define CLI_VIEW_JOINED 1200ULL
+#define VIEW_STICKY_MAX 5u
+#define VIEW_POINTER_DOWN 0u
+#define VIEW_POINTER_MOVED 1u
+#define VIEW_POINTER_UP 2u
+#define VIEW_TAB 4u
+#define VIEW_JOINED 1200ULL
 // the lines either side of the cursor that give the file's own words for a completion: the edited line alone. The
 // rest of the file's names come off its branch in the tree
-#define CLI_VIEW_WORD_LINES 0ULL
+#define VIEW_WORD_LINES 0ULL
 
 // One input. It holds its type, a key's name and `length` bytes of text typed. Then the pointer's event, its row from
 // the view's top, its column in cells, its count of presses in a row, and Shift. Then a scroll's top line, and the
-// furthest line down a wheel takes the top to, CLI_VIEW_WHEEL_UNBOUND where the text's last line alone bounds it.
+// furthest line down a wheel takes the top to, VIEW_WHEEL_UNBOUND where the text's last line alone bounds it.
 //
 // Then a size's rows and columns, and whether the pointer is in the gutter, where a press toggles the fold at its row.
 // Then a wheel's rows, positive down the text from the top. Then whether Alt is down with a press, which adds a cursor
@@ -94,10 +94,10 @@ typedef struct CliViewSaveCfg CliViewSaveCfg;
 //
 // Last, the place of a replace in a drag. The first write of a drag begins a step, and each later write joins it.
 // Thus one undo takes back the whole drag
-#define CLI_VIEW_WHEEL_UNBOUND (~0ULL)
-#define CLI_VIEW_DRAG_NONE 0u
-#define CLI_VIEW_DRAG_BEGUN 1u
-#define CLI_VIEW_DRAG_MOVED 2u
+#define VIEW_WHEEL_UNBOUND (~0ULL)
+#define VIEW_DRAG_NONE 0u
+#define VIEW_DRAG_BEGUN 1u
+#define VIEW_DRAG_MOVED 2u
 typedef struct
 {
     unsigned int type;
@@ -114,11 +114,11 @@ typedef struct
     unsigned int columns;
     int gutter;
     long long wheel_rows;
-    CliPosition from;
-    CliPosition to;
+    Position from;
+    Position to;
     int alt;
     unsigned int drag;
-} CliViewInput;
+} ViewInput;
 
 // A row of a frame: its line's number in the file, and where its UTF-8 starts among the frame's bytes. Then its
 // length, cut at the view's columns. Last, where the view wraps its lines, come the unit column where the row starts
@@ -130,7 +130,7 @@ typedef struct
     unsigned long long length;
     unsigned long long from;
     unsigned long long skip;
-} CliViewFrameRow;
+} ViewFrameRow;
 
 // A fold that opens on a row: that line, the last it hides, and whether it shows the line it closes on. Then whether
 // the view keeps it closed. Last, the text of the line it closes on, without its blanks, with where it starts among
@@ -143,19 +143,19 @@ typedef struct
     int closed;
     unsigned long long closer;
     unsigned long long closer_length;
-} CliViewFrameFold;
+} ViewFrameFold;
 
 // A cursor of the view beside its own, as a frame shows it: its place and its anchor
 typedef struct
 {
-    CliPosition cursor;
-    CliPosition anchor;
-} CliViewFrameCursor;
+    Position cursor;
+    Position anchor;
+} ViewFrameCursor;
 
 // The field of find's bar that has the keys: none, the query, or the replace text
-#define CLI_VIEW_FIND_NONE 0
-#define CLI_VIEW_FIND_QUERY 1
-#define CLI_VIEW_FIND_REPLACE 2
+#define VIEW_FIND_NONE 0
+#define VIEW_FIND_QUERY 1
+#define VIEW_FIND_REPLACE 2
 
 // Find as a frame shows it: whether its bar is open, and the field of the bar that has the keys. Then its query,
 // `query_length` bytes, and where its cursor is in it, in units. Then whether it seeks a pattern, with case and whole
@@ -177,7 +177,7 @@ typedef struct
     unsigned long long replace_length;
     unsigned long long replace_at;
     char *replace;
-} CliViewFind;
+} ViewFind;
 
 // A view's frame: every count and pointer the window draws from, which stays as it is once read. The rows are the
 // lines on display from `from`, without the lines a closed fold hides. Each row's runs come from the document under
@@ -203,7 +203,7 @@ typedef struct
 // `column_offset[k]`. That is the sum of the previous offset, the previous column's width and one cell for the
 // delimiter. `column_offset[column_count]` is the cell after the last column.
 //
-// A column's width is the max width of its fields, or the width a CLI_VIEW_COLUMN input set. A file that is not a
+// A column's width is the max width of its fields, or the width a VIEW_COLUMN input set. A file that is not a
 // table has `table` 0 and a column count of 0. `colors_serial` is the text's colors serial, read before the rows'
 // runs. A frame with the same serial as an earlier one has the same colors. `cursor_past` is the cells that the cursor
 // stands past its line's end, 0 where it stands in the text.
@@ -224,26 +224,26 @@ typedef struct
     unsigned int count;
     unsigned int stickies;
     unsigned int folds;
-    CliPosition cursor;
+    Position cursor;
     unsigned long long cursor_past;
-    CliPosition anchor;
+    Position anchor;
     int has_pair;
-    CliPosition pair[2];
-    CliViewFind find;
+    Position pair[2];
+    ViewFind find;
     int indent_tabs;
     unsigned int indent_size;
     unsigned int table;
     unsigned int table_quote;
     unsigned int column_count;
     unsigned int others;
-    CliViewFrameCursor *other;
-    CliViewFrameRow *row;
-    CliViewFrameFold *fold;
+    ViewFrameCursor *other;
+    ViewFrameRow *row;
+    ViewFrameFold *fold;
     unsigned long long (*match)[3];
     unsigned long long *column_offset;
     char *bytes;
-    char key[CLI_NAME_MAX_LEN];
-} CliViewFrame;
+    char key[NAME_MAX_LEN];
+} ViewFrame;
 
 // The view under `key` builds its frame, sized to its rows and columns, and keeps it in a movable cell of its own. The
 // frame stays until the view builds its next frame or closes. Returns the frame's bytes, or 0 where no view is open
@@ -260,7 +260,7 @@ typedef struct
     const char *key;
     unsigned long long first;
     unsigned long long last;
-    const CliViewWatcher *watcher;
+    const ViewWatcher *watcher;
     unsigned int at;
     char *key_out;
     char *path_out;
@@ -273,13 +273,13 @@ typedef struct
     const char *group;
     char *group_out;
     unsigned int to;
-} CliViewAtCfg;
-unsigned long long cli_view_frame_build(const CliViewAtCfg *args);
-unsigned long long cli_view_frame_bytes(const CliViewAtCfg *args);
-const CliViewFrame *cli_view_frame_read(const CliViewAtCfg *args);
+} ViewAtCfg;
+unsigned long long view_frame_build(const ViewAtCfg *args);
+unsigned long long view_frame_bytes(const ViewAtCfg *args);
+const ViewFrame *view_frame_read(const ViewAtCfg *args);
 
 // The minimap's map the views keep. The place puts the lines from `first` to `last` of the view under `key` as bars,
-// as cli_document_map_alloc puts them, in place of the map before. A text that indents by tabs takes a tab's step of
+// as document_map_alloc puts them, in place of the map before. A text that indents by tabs takes a tab's step of
 // cells a unit of the gap that opens a line. The place returns 1, or 0 where no view is open under the key or the
 // cells cannot meet the map.
 //
@@ -293,113 +293,113 @@ typedef struct
     unsigned long long last;
     unsigned long long line;
     unsigned int capacity;
-    CliDocumentMapBar *bars_out;
+    DocumentMapBar *bars_out;
     unsigned long long *from_out;
     unsigned int *count_out;
-} CliViewMapCfg;
-int cli_view_map_place(const CliViewMapCfg *args);
-unsigned int cli_view_map_line_bars(const CliViewMapCfg *args);
-int cli_view_map_lines(const CliViewMapCfg *args);
-void cli_view_map_release(const CliViewMapCfg *args);
+} ViewMapCfg;
+int view_map_place(const ViewMapCfg *args);
+unsigned int view_map_line_bars(const ViewMapCfg *args);
+int view_map_lines(const ViewMapCfg *args);
+void view_map_release(const ViewMapCfg *args);
 
-// The names the walk found within CLI_VIEW_WORD_LINES of the cursor of the view under `key`. Each goes to `each` with
-// `context` as cli_document_words_each passes them, before the call returns. No view open under the key passes none
+// The names the walk found within VIEW_WORD_LINES of the cursor of the view under `key`. Each goes to `each` with
+// `context` as document_words_each passes them, before the call returns. No view open under the key passes none
 typedef struct
 {
     const char *key;
-    void (*each)(const CliEachTextLengthCfg *args);
+    void (*each)(const EachTextLengthCfg *args);
     void *context;
-} CliViewWordsCfg;
-void cli_view_words_each(const CliViewWordsCfg *args);
+} ViewWordsCfg;
+void view_words_each(const ViewWordsCfg *args);
 
 // A view opened on the text in the store under `key`, in place of a view open on the key. Its indentation is what the
 // `.editorconfig` files above the file at `path` give it. Returns 1, or 0 where the store has no text under the key or
 // the views table is full. Then the view closed, its steps freed
-int cli_view_open(const CliViewCfg *args);
-void cli_view_close(const CliViewCfg *args);
+int view_open(const ViewCfg *args);
+void view_close(const ViewCfg *args);
 
 // A frame positioned of the view under `key`: its cursor, its top line, its lines and its rows
 typedef struct
 {
     const char *key;
-    CliPosition cursor;
+    Position cursor;
     unsigned long long top;
     unsigned long long lines;
     unsigned int rows;
-} CliViewDrawn;
+} ViewDrawn;
 
 // What watches the views. It gets each frame a view lays out, and each view opened under `key` on the file at `path`
 // from the tree's top, empty for none. It also gets each view about to close, while it still is open
-typedef struct CliViewWatcher
+typedef struct ViewWatcher
 {
-    void (*drawn)(const CliViewDrawn *drawn);
+    void (*drawn)(const ViewDrawn *drawn);
     void (*opened)(const char *key, const char *path);
     void (*closing)(const char *key);
-} CliViewWatcher;
+} ViewWatcher;
 
-// The groups of the tabs. A tab's group is a name of CLI_VIEW_GROUP bytes at most with its end, empty for none
-#define CLI_VIEW_GROUP 64u
+// The groups of the tabs. A tab's group is a name of VIEW_GROUP bytes at most with its end, empty for none
+#define VIEW_GROUP 64u
 
-// The group of the tab at `at` into `group_out`, sized CLI_VIEW_GROUP: 1, or 0 past the views
-int cli_view_group_at(const CliViewAtCfg *args);
+// The group of the tab at `at` into `group_out`, sized VIEW_GROUP: 1, or 0 past the views
+int view_group_at(const ViewAtCfg *args);
 
 // Whether the group of the tab at `at` folds
-int cli_view_folded(const CliViewAtCfg *args);
+int view_folded(const ViewAtCfg *args);
 
 // The tab at `at` put in the group `group`, folded as `on` asks
-void cli_view_group_set(const CliViewAtCfg *args);
+void view_group_set(const ViewAtCfg *args);
 
 // The tab at `at` moved to the place `to`, and the tabs between moved one place. The tab on display, the one before
 // it and the one beside it stay the same tabs
-void cli_view_move(const CliViewAtCfg *args);
+void editor_view_move(const ViewAtCfg *args);
 
 // the views watched by `watcher` from here on, NULL for none
-void cli_view_watch(const CliViewAtCfg *args);
+void view_watch(const ViewAtCfg *args);
 // The views open in the order they opened, which are the files open as the window's tabs. A view opened with no path
 // is a pane's own and in no tab. First, how many there are. Then the key of the one at `at` into `key_out`, sized for
-// CLI_NAME_MAX_LEN. Its file's path from the tree's top goes into `path_out`, sized for CLI_PATH_MAX_LEN. Each returns
+// NAME_MAX_LEN. Its file's path from the tree's top goes into `path_out`, sized for PATH_MAX_LEN. Each returns
 // 1, or 0 past the views.
 //
 // Then its file's name, the last part of that path, inside `path_out` once the path is there, NULL past the views.
 // Then the place of the one on display and of the one on display before it, each -1 for none. Then the one at `at` on
 // display, with the one on display before it kept. Last, whether the close of the one at `at` waits on a second
 // press, set as `closing` asks
-unsigned int cli_view_count(void);
-int cli_view_key(const CliViewAtCfg *args);
-int cli_view_path_at(const CliViewAtCfg *args);
-const char *cli_view_name_at(const CliViewAtCfg *args);
-int cli_view_displayed(void);
-int cli_view_last(void);
-void cli_view_show(const CliViewAtCfg *args);
-int cli_view_closing(const CliViewAtCfg *args);
-void cli_view_closing_set(const CliViewAtCfg *args);
+unsigned int editor_view_count(void);
+int editor_view_key(const ViewAtCfg *args);
+int view_path_at(const ViewAtCfg *args);
+const char *view_name_at(const ViewAtCfg *args);
+int editor_view_displayed(void);
+int editor_view_last(void);
+void view_show(const ViewAtCfg *args);
+int view_closing(const ViewAtCfg *args);
+void view_closing_set(const ViewAtCfg *args);
 // The view in the editor's second split, beside the one on display, -1 for none. It can be the one on display. Then
 // the one at `at` put beside it, and then the split shut. Last, the two views trade places, and the keys go to the
 // other split
-int cli_view_beside(void);
-void cli_view_beside_show(const CliViewAtCfg *args);
-void cli_view_beside_close(void);
-void cli_view_beside_swap(void);
+int view_beside(void);
+void view_beside_show(const ViewAtCfg *args);
+void view_beside_close(void);
+void view_beside_swap(void);
 // whether the command of the menus that `key` names is one that a view runs by its name
-int cli_view_command_known(const CliViewAtCfg *args);
+int view_command_known(const ViewAtCfg *args);
 // whether the frames carry sticky rows, 1 as the views start; and that switched `on` or off for every view
-int cli_view_sticky(void);
-void cli_view_sticky_set(const CliViewAtCfg *args);
+int view_sticky(void);
+void view_sticky_set(const ViewAtCfg *args);
 // Whether the cursor goes past its line's end, 0 as the views start. Then that switched `on` or off for every view.
 // A cursor past the end stands in cells of no text, and text typed there comes after spaces that fill those cells
-int cli_view_past_ends(void);
-void cli_view_past_ends_set(const CliViewAtCfg *args);
+int view_past_ends(void);
+void view_past_ends_set(const ViewAtCfg *args);
 // Whether Hide Comments is on, 0 as the views start. Then that switched `on` or off for every view. While it is on, a
 // line of a comment and blanks alone leaves the view, as the lines of a closed fold do. The cursor's line stays
-int cli_view_comments_hidden(void);
-void cli_view_comments_hidden_set(const CliViewAtCfg *args);
+int view_comments_hidden(void);
+void view_comments_hidden_set(const ViewAtCfg *args);
 // Whether Word Wrap is on, 0 as the views start. Then that switched `on` or off for every view. While it is on, a line
 // wider than the view's columns takes more than one row, and the view does not slide across. A paged text does not wrap
-int cli_view_word_wrap(void);
-void cli_view_word_wrap_set(const CliViewAtCfg *args);
+int view_word_wrap(void);
+void view_word_wrap_set(const ViewAtCfg *args);
 // the width Fill Paragraph positions words within, in cells, 0 for the view's own columns; and that width set
-unsigned long long cli_view_fill(void);
-void cli_view_fill_set(const CliViewAtCfg *args);
+unsigned long long view_fill(void);
+void view_fill_set(const ViewAtCfg *args);
 // The files open as views (view_files.c). The file at `path`, a whole path inside the tree `root` or one from its top,
 // opens as a view where none is open on it. Its text reads whole or paged under the key `window:` and its path from
 // the tree's top. Its grammar applies, and the view opens at `rows` and `columns`.
@@ -407,52 +407,52 @@ void cli_view_fill_set(const CliViewAtCfg *args);
 // The view goes on display, and the one on display before it stays kept. Its cursor goes to `place` where it is not
 // NULL. Else it goes to the line and the column the path ends in, each a colon and digits counted from 1. A line alone
 // goes to its start. Returns the view's place, or -1 where the window refused the file, why written into `err_msg`. In
-// the remote mode it returns CLI_VIEW_FILE_WAITS while the far imp sends the text, and an open again after the text
+// the remote mode it returns VIEW_FILE_WAITS while the far imp sends the text, and an open again after the text
 // came opens the view.
 //
 // Then the view at `at` closed and its text let go. Last, the session: the views' paths in order, a line each, the
 // one on display first. It goes into orior's folder under a key of the tree `root`'s own. The views it names open
 // again from `entries`
-#define CLI_VIEW_FILE_WAITS (-2)
-int cli_view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns,
-                       const CliPosition *place, VerbaLinea *err_msg);
-void cli_view_file_close(const CliViewAtCfg *args);
-void cli_view_session_save(const CliViewAtCfg *args);
-void cli_view_session_restore(const char *root, const CliStateEntries *entries, unsigned int rows,
+#define VIEW_FILE_WAITS (-2)
+int view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns,
+                       const Position *place, VerbaLinea *err_msg);
+void view_file_close(const ViewAtCfg *args);
+void view_session_save(const ViewAtCfg *args);
+void view_session_restore(const char *root, const StateEntries *entries, unsigned int rows,
                               unsigned int columns);
 // `input` taken by the view under `key`: 1, or 0 with why given where no view is open under the key or an edit fails
-int cli_view_input(const CliViewInputCfg *args);
+int editor_view_input(const ViewInputCfg *args);
 // the line at the top of the view under `key`, 0 where no view is open under it
-unsigned long long cli_view_top(const CliViewAtCfg *args);
+unsigned long long editor_view_top(const ViewAtCfg *args);
 // the cursor and the anchor of the view under `key`, each where the call gives a place: 1, or 0 where no view is open
 // under it
-int cli_view_cursor(const CliViewCursorCfg *args);
-// the file's path of the view under `key` into `path`, sized for CLI_PATH_MAX_LEN: 1, or 0 where no view is open
+int view_cursor(const ViewCursorCfg *args);
+// the file's path of the view under `key` into `path`, sized for PATH_MAX_LEN: 1, or 0 where no view is open
 // under it
-int cli_view_path(const CliViewPathTypeCfg *args);
+int view_path(const ViewPathTypeCfg *args);
 // The view under `key` marked as one its language server serves at the whole path `full`, or no more where `full` is
 // empty. Returns 1, or 0 where no view is open under it. Then the whole path into `full`, sized for
-// CLI_PATH_MAX_LEN: 1 where a server serves the view, else 0. Then whether a server serves any open view at the whole
+// PATH_MAX_LEN: 1 where a server serves the view, else 0. Then whether a server serves any open view at the whole
 // path `full`. Last, whether the view's text changed since the last ask, 1 once for each change
-int cli_view_served_set(const CliViewFullCfg *args);
-int cli_view_serve(const CliViewFullTypeCfg *args);
-int cli_view_serving(const CliViewFullCfg *args);
-int cli_view_changed_clear(const CliViewCfg *args);
+int view_served_set(const ViewFullCfg *args);
+int view_serve(const ViewFullTypeCfg *args);
+int view_serving(const ViewFullCfg *args);
+int view_changed_clear(const ViewCfg *args);
 // The save point of the view under `key`, the place in its steps of the last write of its file, as Scintilla keeps
 // one. It goes where the view is now. Or it goes away, and the text reads as changed until it comes back. Then
 // whether the text changed: the view is anywhere but its save point, or the steps it marked went. Returns 1, else 0,
 // and 0 where no view is open under the key. A view opens at its save point
-void cli_view_saved(const CliViewCfg *args);
-void cli_view_unsaved(const CliViewCfg *args);
-int cli_view_modified(const CliViewCfg *args);
+void view_saved(const ViewCfg *args);
+void view_unsaved(const ViewCfg *args);
+int view_modified(const ViewCfg *args);
 // The text of the view under `key` written to its file, the whole path `full`, as the tree writes every file. A paged
 // text goes through its pages. Returns 1 with the view's save point where it is, or 0 with no save point and why
 // written into `err_msg`
-int cli_view_save(const CliViewSaveCfg *args);
+int view_save(const ViewSaveCfg *args);
 // The place of the cell `column` of the row `row` from the top of the view under `key`. Its line goes into `line`,
 // past the lines a closed fold hides. Its column in units goes into `col`, the line's end where the cell is past it.
 // Returns 1, or 0 where no view is open under the key
-int cli_view_position_at(const CliViewRowCfg *args);
+int view_position_at(const ViewRowCfg *args);
 // The word at `line`, `col` of the view under `key`, in units: the word the place touches, inside it or at either
 // end. Its first unit goes into `from`, the unit after it into `to`, and its UTF-8 into `word`, sized for `capacity`.
 // Returns 1, or 0 where no word is there or no view is open under the key.
@@ -460,14 +460,14 @@ int cli_view_position_at(const CliViewRowCfg *args);
 // Then the word before the cursor, the prefix a completion answers. Its first unit goes into `from`, and its text
 // into `prefix`. Returns 1 with an empty prefix where no word is before the cursor, or 0 where no view is open under
 // the key
-int cli_view_word_at(const CliViewLineCfg *args);
-int cli_view_prefix(const CliViewFromCfg *args);
+int view_word_at(const ViewLineCfg *args);
+int view_prefix(const ViewFromCfg *args);
 // The minimap's lines from `first` to `last` of the view under `key` written into `out` as `{"from", "bars"}`. Each
 // line gets the bars its words make, each `[start, width, name]` in cells. A tab is as many cells as the indentation's
 // step leaves to its stop. Every run of characters that are not blanks is one bar, named for the run it is in. A line
 // the text does not hold is empty. Returns 1, or 0 where no view is open under
 // the key
-struct CliViewLineCfg
+struct ViewLineCfg
 {
     const char *key;
     unsigned long long line_value;
@@ -478,7 +478,7 @@ struct CliViewLineCfg
     unsigned long long capacity;
 };
 
-struct CliViewRowCfg
+struct ViewRowCfg
 {
     const char *key;
     unsigned long long row;
@@ -487,7 +487,7 @@ struct CliViewRowCfg
     unsigned long long *col;
 };
 
-struct CliViewOutCfg
+struct ViewOutCfg
 {
     const char *key;
     VerbaLinea *out;
@@ -495,7 +495,7 @@ struct CliViewOutCfg
     unsigned long long last;
 };
 
-struct CliViewFromCfg
+struct ViewFromCfg
 {
     const char *key;
     unsigned long long *from;
@@ -503,45 +503,45 @@ struct CliViewFromCfg
     char *prefix;
 };
 
-struct CliViewCursorCfg
+struct ViewCursorCfg
 {
     const char *key;
-    CliPosition *cursor;
-    CliPosition *anchor;
+    Position *cursor;
+    Position *anchor;
 };
 
-struct CliViewInputCfg
+struct ViewInputCfg
 {
     const char *key;
-    const CliViewInput *input;
+    const ViewInput *input;
     VerbaLinea *err_msg;
 };
 
-struct CliViewCfg
+struct ViewCfg
 {
     const char *key;
     const char *path;
 };
 
-struct CliViewPathTypeCfg
+struct ViewPathTypeCfg
 {
     const char *key;
     char *path_out;
 };
 
-struct CliViewFullTypeCfg
+struct ViewFullTypeCfg
 {
     const char *key;
     char *full_out;
 };
 
-struct CliViewFullCfg
+struct ViewFullCfg
 {
     const char *key;
     const char *full;
 };
 
-struct CliViewSaveCfg
+struct ViewSaveCfg
 {
     const char *key;
     const char *full;
@@ -550,104 +550,104 @@ struct CliViewSaveCfg
 
 typedef struct
 {
-    int (*save)(const CliViewSaveCfg *args);
-} CliViewSaveNs;
-EMBED_TABLE_LAYOUT(CliViewSaveNs, save);
-EMBED_TABLE_STORAGE CliViewSaveNs cli_view_save_table EMBED_UNUSED = {
-    .save = cli_view_save,
+    int (*save)(const ViewSaveCfg *args);
+} ViewSaveNs;
+EMBED_TABLE_LAYOUT(ViewSaveNs, save);
+EMBED_TABLE_STORAGE ViewSaveNs view_save_table EMBED_UNUSED = {
+    .save = view_save,
 };
 
 typedef struct
 {
-    int (*open)(const CliViewCfg *args);
-    void (*close)(const CliViewCfg *args);
-    int (*changed_clear)(const CliViewCfg *args);
-    void (*saved)(const CliViewCfg *args);
-    void (*unsaved)(const CliViewCfg *args);
-    int (*modified)(const CliViewCfg *args);
-} CliViewNs;
-EMBED_TABLE_LAYOUT(CliViewNs, open, close, changed_clear, saved, unsaved, modified);
-EMBED_TABLE_STORAGE CliViewNs cli_view_table EMBED_UNUSED = {
-    .open = cli_view_open,
-    .close = cli_view_close,
-    .changed_clear = cli_view_changed_clear,
-    .saved = cli_view_saved,
-    .unsaved = cli_view_unsaved,
-    .modified = cli_view_modified,
+    int (*open)(const ViewCfg *args);
+    void (*close)(const ViewCfg *args);
+    int (*changed_clear)(const ViewCfg *args);
+    void (*saved)(const ViewCfg *args);
+    void (*unsaved)(const ViewCfg *args);
+    int (*modified)(const ViewCfg *args);
+} ViewNs;
+EMBED_TABLE_LAYOUT(ViewNs, open, close, changed_clear, saved, unsaved, modified);
+EMBED_TABLE_STORAGE ViewNs view_table EMBED_UNUSED = {
+    .open = view_open,
+    .close = view_close,
+    .changed_clear = view_changed_clear,
+    .saved = view_saved,
+    .unsaved = view_unsaved,
+    .modified = view_modified,
 };
 
 typedef struct
 {
-    int (*input)(const CliViewInputCfg *args);
-} CliViewInputNs;
-EMBED_TABLE_LAYOUT(CliViewInputNs, input);
-EMBED_TABLE_STORAGE CliViewInputNs cli_view_input_table EMBED_UNUSED = {
-    .input = cli_view_input,
+    int (*input)(const ViewInputCfg *args);
+} ViewInputNs;
+EMBED_TABLE_LAYOUT(ViewInputNs, input);
+EMBED_TABLE_STORAGE ViewInputNs view_input_table EMBED_UNUSED = {
+    .input = editor_view_input,
 };
 
 typedef struct
 {
-    int (*cursor)(const CliViewCursorCfg *args);
-} CliViewCursorNs;
-EMBED_TABLE_LAYOUT(CliViewCursorNs, cursor);
-EMBED_TABLE_STORAGE CliViewCursorNs cli_view_cursor_table EMBED_UNUSED = {
-    .cursor = cli_view_cursor,
+    int (*cursor)(const ViewCursorCfg *args);
+} ViewCursorNs;
+EMBED_TABLE_LAYOUT(ViewCursorNs, cursor);
+EMBED_TABLE_STORAGE ViewCursorNs view_cursor_table EMBED_UNUSED = {
+    .cursor = view_cursor,
 };
 
 typedef struct
 {
-    int (*path)(const CliViewPathTypeCfg *args);
-} CliViewPathTypeNs;
-EMBED_TABLE_LAYOUT(CliViewPathTypeNs, path);
-EMBED_TABLE_STORAGE CliViewPathTypeNs cli_view_path_type EMBED_UNUSED = {
-    .path = cli_view_path,
+    int (*path)(const ViewPathTypeCfg *args);
+} ViewPathTypeNs;
+EMBED_TABLE_LAYOUT(ViewPathTypeNs, path);
+EMBED_TABLE_STORAGE ViewPathTypeNs view_path_type EMBED_UNUSED = {
+    .path = view_path,
 };
 
 typedef struct
 {
-    int (*served_set)(const CliViewFullCfg *args);
-    int (*serving)(const CliViewFullCfg *args);
-} CliViewFullNs;
-EMBED_TABLE_LAYOUT(CliViewFullNs, served_set, serving);
-EMBED_TABLE_STORAGE CliViewFullNs cli_view_full EMBED_UNUSED = {
-    .served_set = cli_view_served_set,
-    .serving = cli_view_serving,
+    int (*served_set)(const ViewFullCfg *args);
+    int (*serving)(const ViewFullCfg *args);
+} ViewFullNs;
+EMBED_TABLE_LAYOUT(ViewFullNs, served_set, serving);
+EMBED_TABLE_STORAGE ViewFullNs view_full EMBED_UNUSED = {
+    .served_set = view_served_set,
+    .serving = view_serving,
 };
 
 typedef struct
 {
-    int (*serve)(const CliViewFullTypeCfg *args);
-} CliViewFullTypeNs;
-EMBED_TABLE_LAYOUT(CliViewFullTypeNs, serve);
-EMBED_TABLE_STORAGE CliViewFullTypeNs cli_view_full_type EMBED_UNUSED = {
-    .serve = cli_view_serve,
+    int (*serve)(const ViewFullTypeCfg *args);
+} ViewFullTypeNs;
+EMBED_TABLE_LAYOUT(ViewFullTypeNs, serve);
+EMBED_TABLE_STORAGE ViewFullTypeNs view_full_type EMBED_UNUSED = {
+    .serve = view_serve,
 };
 
 typedef struct
 {
-    int (*position_at)(const CliViewRowCfg *args);
-} CliViewRowNs;
-EMBED_TABLE_LAYOUT(CliViewRowNs, position_at);
-EMBED_TABLE_STORAGE CliViewRowNs cli_view_row EMBED_UNUSED = {
-    .position_at = cli_view_position_at,
+    int (*position_at)(const ViewRowCfg *args);
+} ViewRowNs;
+EMBED_TABLE_LAYOUT(ViewRowNs, position_at);
+EMBED_TABLE_STORAGE ViewRowNs view_row EMBED_UNUSED = {
+    .position_at = view_position_at,
 };
 
 typedef struct
 {
-    int (*word_at)(const CliViewLineCfg *args);
-} CliViewLineNs;
-EMBED_TABLE_LAYOUT(CliViewLineNs, word_at);
-EMBED_TABLE_STORAGE CliViewLineNs cli_view_line EMBED_UNUSED = {
-    .word_at = cli_view_word_at,
+    int (*word_at)(const ViewLineCfg *args);
+} ViewLineNs;
+EMBED_TABLE_LAYOUT(ViewLineNs, word_at);
+EMBED_TABLE_STORAGE ViewLineNs editor_view_line EMBED_UNUSED = {
+    .word_at = view_word_at,
 };
 
 typedef struct
 {
-    int (*prefix)(const CliViewFromCfg *args);
-} CliViewFromNs;
-EMBED_TABLE_LAYOUT(CliViewFromNs, prefix);
-EMBED_TABLE_STORAGE CliViewFromNs cli_view_from EMBED_UNUSED = {
-    .prefix = cli_view_prefix,
+    int (*prefix)(const ViewFromCfg *args);
+} ViewFromNs;
+EMBED_TABLE_LAYOUT(ViewFromNs, prefix);
+EMBED_TABLE_STORAGE ViewFromNs editor_view_from EMBED_UNUSED = {
+    .prefix = view_prefix,
 };
 
 #endif

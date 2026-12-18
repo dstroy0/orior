@@ -18,7 +18,7 @@
 static int git_ran(const char *root, const char *const *request, unsigned int count)
 {
     char out_text[4096];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root, .out = &out,
@@ -28,23 +28,23 @@ static int git_ran(const char *root, const char *const *request, unsigned int co
 // the file `relative` of the tree at `root` written with `text`
 static void file_written(const char *root, const char *relative, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = path);
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
-                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})),
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})),
               relative);
 }
 
 // whether the file `relative` of the tree at `root` reads `required` whole
 static int file_reads(const char *root, const char *relative, const char *required)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = path);
     unsigned long long size = 0ULL;
-    unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+    unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
                                             .size_pointer = &size, .owner = g_checks_owner);
     const int same = (bytes != NULL) &&
-                     (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = CLI_POOL_BYTES})) &&
+                     (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = POOL_BYTES})) &&
                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = required, .bytes = size}) == 0);
     g_platform_guard->buf_release(bytes, g_checks_owner);
     return same;
@@ -53,7 +53,7 @@ static int file_reads(const char *root, const char *relative, const char *requir
 // whether `length` bytes of `text` are `required`
 static int text_is(const char *text, unsigned long long length, const char *required)
 {
-    return (length == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = CLI_POOL_BYTES})) &&
+    return (length == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = POOL_BYTES})) &&
            (memor.cmp(&(MemoriaCfg){.src = text, .other = required, .bytes = length}) == 0);
 }
 
@@ -70,7 +70,7 @@ static void repository_merged(const char *root)
     static const char *const s_back[3] = {"checkout", "-q", "-"};
     static const char *const s_first[4] = {"commit", "-qam", "first"};
     static const char *const s_merge[5] = {"-c", "merge.conflictStyle=merge", "merge", "-q", "other"};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     char out_text[1024];
     VerbaLinea out = {out_text, sizeof(out_text), 0ULL};
@@ -91,23 +91,23 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    static char s_root[CLI_PATH_MAX_LEN];
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    static char s_root[PATH_MAX_LEN];
     cli_check_folder("merge_tree", s_root);
     repository_merged(s_root);
 
@@ -116,7 +116,7 @@ int program_main(int word_count, char **words)
     unsigned int conflicted_row = 0u;
     CliChangedRow changed;
     while (EMBED_CALL(cli_changes.row, CliGitChangesCfg, .at = conflicted_row, .row = &changed) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = changed.path, .other = "notes.txt", .cap = CLI_PATH_MAX_LEN}))
+           !cellul.eq(&(CatenaFinitaCfg){.src = changed.path, .other = "notes.txt", .cap = PATH_MAX_LEN}))
     {
         conflicted_row += 1u;
     }
@@ -129,10 +129,10 @@ int program_main(int word_count, char **words)
     cli_check(!EMBED_CALL(cli_merge.open, CliMergeCfg, .root = s_root, .path = "absent.txt", .err_msg = &why),
               "a file that is not there does not open");
     why.at = 0ULL;
-    char path[CLI_PATH_MAX_LEN] = "";
+    char path[PATH_MAX_LEN] = "";
     cli_check(EMBED_CALL(cli_merge.open, CliMergeCfg, .root = s_root, .path = NULL, .err_msg = &why) &&
                   EMBED_CALL(cli_merge.path, CliMergeCfg, .path_out = path) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = CLI_PATH_MAX_LEN}),
+                  cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = PATH_MAX_LEN}),
               "with no file named, the view opens on the first file that git holds in conflict");
     cli_check((EMBED_CALL(cli_merge.conflicts, CliMergeCfg, .at = 0u) == 2u) &&
                   (EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u) == 2u),
@@ -154,47 +154,47 @@ int program_main(int word_count, char **words)
               "the conflict's line holds Yours and Theirs, and the open result holds none");
     cli_check(EMBED_CALL(cli_merge.head, CliMergeCfg, .at = 1u) > 2u, "the second conflict's head is further down");
 
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    GuiWork work = {.open = &gui_mergeview_table, .scroll = 0u};
-    const GuiRect rect = {0, 0, 1200, 600};
-    const GuiWorkCfg drawn = {.work = &work, .work_read = &work, .frame = &frame, .raster = &raster,
+    Work work = {.open = &gui_mergeview_table, .scroll = 0u};
+    const Rect rect = {0, 0, 1200, 600};
+    const WorkCfg drawn = {.work = &work, .work_read = &work, .frame = &frame, .raster = &raster,
                               .glyphs = &glyphs, .palette = palette, .rect = rect};
     gui_mergeview_table.draw(&drawn);
     // the body starts under the bar; each row has its height, and the middle column is the second third
     const int body = GUI_MERGEVIEW_BAR;
     const int middle = 400 + 300;
-    const GuiColor stripes_row = raster.pixels[((unsigned int)(body + (2 * GUI_MERGEVIEW_ROW) + 6) * raster.width) +
+    const Color stripes_row = raster.pixels[((unsigned int)(body + (2 * GUI_MERGEVIEW_ROW) + 6) * raster.width) +
                                                (unsigned int)middle];
-    const GuiColor shared_row = raster.pixels[((unsigned int)(body + 6) * raster.width) + (unsigned int)middle];
+    const Color shared_row = raster.pixels[((unsigned int)(body + 6) * raster.width) + (unsigned int)middle];
     cli_check(stripes_row != shared_row, "the open result's row is drawn otherwise than a shared row");
     unsigned int index = 0u;
     // the head's buttons sit in the middle column's center; "Both" is the second of four
-    const GuiWorkCfg pointed = {.work = &work, .work_read = &work, .frame = &frame, .raster = &raster,
+    const WorkCfg pointed = {.work = &work, .work_read = &work, .frame = &frame, .raster = &raster,
                                 .glyphs = &glyphs, .palette = palette, .rect = rect, .x = middle,
                                 .y = body + GUI_MERGEVIEW_ROW + (GUI_MERGEVIEW_ROW / 2), .index_out = &index};
     cli_check(gui_mergeview_table.hit(&pointed) && (index >= GUI_MERGEVIEW_TAKES) && (index < GUI_MERGEVIEW_ROWS) &&
                   (((index - GUI_MERGEVIEW_TAKES) / GUI_MERGEVIEW_ACTIONS) == 0u),
               "a point in the middle of the first head is on one of its buttons");
-    const GuiWorkCfg pressed = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect,
+    const WorkCfg pressed = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect,
                                 .index = GUI_MERGEVIEW_TAKES + 0u};
-    cli_check((gui_mergeview_table.press(&pressed) == GUI_WORK_TAKEN) &&
+    cli_check((gui_mergeview_table.press(&pressed) == WORK_TAKEN) &&
                   (EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u) == 1u) &&
                   EMBED_CALL(cli_merge.row, CliMergeCfg, .at = 2u, .row_out = &line) &&
                   text_is(line.text[1], line.length[1], "two main"),
               "Yours settles the first conflict, and its result is the first branch's line");
-    const GuiWorkCfg resolve = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect,
+    const WorkCfg resolve = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect,
                                 .index = GUI_MERGEVIEW_RESOLVE};
-    cli_check((gui_mergeview_table.press(&resolve) == GUI_WORK_TAKEN) && !gui_mergeview_resolved(path),
+    cli_check((gui_mergeview_table.press(&resolve) == WORK_TAKEN) && !gui_mergeview_resolved(path),
               "Mark Resolved does nothing while a conflict stays open");
 
     EMBED_CALL(cli_merge.take, CliMergeCfg, .at = 1u, .choice = CLI_MERGE_WRITTEN);
     cli_check(EMBED_CALL(cli_merge.writing, CliMergeCfg, .at = 0u) == 1u,
               "Edit begins the reader's text of the second conflict");
-    const GuiWorkCfg backspace = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .name = "Backspace"};
-    const GuiWorkCfg enter = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .name = "Enter"};
-    const GuiWorkCfg typed = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .text = "ine both",
+    const WorkCfg backspace = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .name = "Backspace"};
+    const WorkCfg enter = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .name = "Enter"};
+    const WorkCfg typed = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .text = "ine both",
                               .length = 8ULL};
     // The text begins as both sides, "nine main", a line's end and "NINE", 14 bytes. Thirteen Backspaces leave "n",
     // and the typed text then gives "nine both"
@@ -204,7 +204,7 @@ int program_main(int word_count, char **words)
     }
     (void)gui_mergeview_table.text(&typed);
     (void)gui_mergeview_table.key(&enter);
-    const GuiWorkCfg typed_more = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .text = "and more",
+    const WorkCfg typed_more = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .text = "and more",
                                    .length = 8ULL};
     (void)gui_mergeview_table.text(&typed_more);
     const unsigned int second = EMBED_CALL(cli_merge.head, CliMergeCfg, .at = 1u);
@@ -215,13 +215,13 @@ int program_main(int word_count, char **words)
                   text_is(written.text[1], written.length[1], "nine both") &&
                   text_is(more.text[1], more.length[1], "and more"),
               "Backspace takes characters and the line's end, and typed text and Enter write the result");
-    const GuiWorkCfg escape = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .name = "Escape"};
-    cli_check((gui_mergeview_table.key(&escape) == GUI_WORK_TAKEN) &&
+    const WorkCfg escape = {.work = &work, .work_read = &work, .frame = &frame, .rect = rect, .name = "Escape"};
+    cli_check((gui_mergeview_table.key(&escape) == WORK_TAKEN) &&
                   (EMBED_CALL(cli_merge.writing, CliMergeCfg, .at = 0u) == CLI_MERGE_NONE) &&
                   (EMBED_CALL(cli_merge.open_count, CliMergeCfg, .at = 0u) == 0u),
               "Escape ends the reader's text, which the conflict keeps, and none stays open");
-    cli_check((gui_mergeview_table.press(&resolve) == GUI_WORK_CLOSES) && gui_mergeview_resolved(path) &&
-                  cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = CLI_PATH_MAX_LEN}),
+    cli_check((gui_mergeview_table.press(&resolve) == WORK_CLOSES) && gui_mergeview_resolved(path) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = path, .other = "notes.txt", .cap = PATH_MAX_LEN}),
               "Mark Resolved writes the file and closes the view");
     gui_mergeview_table.close(&drawn);
     cli_check(file_reads(s_root, "notes.txt",

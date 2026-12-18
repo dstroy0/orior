@@ -33,7 +33,7 @@ void tearDown(void)
 void test_a_wrapper_is_a_shell_script(void)
 {
     (void)wrapper_of("cargo");
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_text, .other = "#!/bin/sh\n", .cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_text, .other = "#!/bin/sh\n", .cap = POOL_BYTES}));
 }
 
 void test_a_wrapper_passes_its_program_and_arguments(void)
@@ -64,23 +64,23 @@ void test_a_quote_in_a_program_name_is_escaped(void)
 
 void test_writing_wrappers_skips_the_sandbox_tools_and_bad_names(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("host_wrappers", folder);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
     char why[1024];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_EQUAL_INT64(1LL, EMBED_CALL(cli_host_into.are_ins_write, CliHostIntoCfg, .into = folder,
                                             .names = "git\nflatpak-spawn\norior\n../x\n\n", .err_msg = &err_msg));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "git", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "git", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "flatpak-spawn", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "flatpak-spawn", .joined = path);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
 }
 
 void test_outside_a_sandbox_no_stand_ins_are_made(void)
 {
-    char into[CLI_PATH_MAX_LEN];
+    char into[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_FALSE(cli_sandbox());

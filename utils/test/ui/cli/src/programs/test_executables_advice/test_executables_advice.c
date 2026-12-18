@@ -19,14 +19,14 @@ static const char *s_python;
 static const char *s_unstarted;
 
 // the output of dotnet as the test gives it, in a cell of the runs' owner, as a run puts it
-static int output_given(const CliExecutablesNameCtx *args)
+static int output_given(const ExecutablesNameCtx *args)
 {
     if (!s_dotnet_ran)
     {
         return 0;
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_dotnet_out);
-    char *const out = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_runs_owner);
+    char *const out = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_runs_owner);
     TEST_ASSERT_NOT_NULL(out);
     memor.cpy(&(MemoriaCfg){.dst = out, .src = s_dotnet_out, .bytes = size + 1ULL});
     args->run_result->out = out;
@@ -35,7 +35,7 @@ static int output_given(const CliExecutablesNameCtx *args)
 }
 
 // python where the test finds it, 0 where it does not
-static int program_given(const CliExecutablesToolCfg *args)
+static int program_given(const ExecutablesToolCfg *args)
 {
     if (s_python == NULL)
     {
@@ -46,22 +46,22 @@ static int program_given(const CliExecutablesToolCfg *args)
 }
 
 // why the program did not start, as the test gives it
-static const char *unstarted_given(const CliExecutablesRootCfg *args)
+static const char *unstarted_given(const ExecutablesRootCfg *args)
 {
     (void)args;
     return s_unstarted;
 }
 
 // a text read as the tree reads it, NULL for a file that ends in refused.py, as where the read fails
-static char *text_given(const CliExecutablesWalkCtx *args)
+static char *text_given(const ExecutablesWalkCtx *args)
 {
     const unsigned long long length = CLI_UNITY_LENGTH(args->path);
     if ((length >= 10ULL) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 10ULL, .other = "refused.py", .cap = CLI_POOL_BYTES}))
+        cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 10ULL, .other = "refused.py", .cap = POOL_BYTES}))
     {
         return NULL;
     }
-    return cli_text_alloc(args);
+    return executables_text_alloc(args);
 }
 
 // whether the test's walk gives a name of a file past the length of a path after the folder's own names
@@ -72,10 +72,10 @@ static int folder_each_given(const QueryFolderEachCtx *args)
     const int walked = query_folder_each(args);
     if (s_name_past_a_path)
     {
-        static char s_name[CLI_PATH_MAX_LEN];
-        memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = CLI_PATH_MAX_LEN - 4u});
-        memor.cpy(&(MemoriaCfg){.dst = s_name + CLI_PATH_MAX_LEN - 4u, .src = ".py", .bytes = 4u});
-        args->each(&(CliEachNameIsFolderCfg){.context = args->context_bytess, .name = s_name, .is_folder = 0});
+        static char s_name[PATH_MAX_LEN];
+        memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = PATH_MAX_LEN - 4u});
+        memor.cpy(&(MemoriaCfg){.dst = s_name + PATH_MAX_LEN - 4u, .src = ".py", .bytes = 4u});
+        args->each(&(EachNameIsFolderCfg){.context = args->context_bytess, .name = s_name, .is_folder = 0});
     }
     return walked;
 }
@@ -85,47 +85,47 @@ static const QueryFolderEachNs s_test_folder_each = {.folder_each = folder_each_
 // whether the test's search gives the start of a text as its last colon, before the job's word ends
 static int s_colon_first;
 
-static const char *last_given(const CliTextByteCfg *args)
+static const char *last_given(const TextByteCfg *args)
 {
-    return (s_colon_first && (args->byte == ':')) ? args->text : cli_text_last(args);
+    return (s_colon_first && (args->byte == ':')) ? args->text : text_last(args);
 }
 
-static const CliTextByteNs s_test_text_byte = {.last = last_given, .hex_digit = cli_text_hex_digit};
-static const CliExecutablesNameNs s_test_name = {.output = output_given};
-static const CliExecutablesWalkNs s_test_walk = {.pending_append = cli_executables_pending_append,
-                                                 .found_append = cli_executables_found_append,
-                                                 .walk_alloc = cli_executables_walk_alloc,
+static const TextByteNs s_test_text_byte = {.last = last_given, .hex_digit = text_hex_digit};
+static const ExecutablesNameNs s_test_name = {.output = output_given};
+static const ExecutablesWalkNs s_test_walk = {.pending_append = executables_pending_append,
+                                                 .found_append = executables_found_append,
+                                                 .walk_alloc = executables_walk_alloc,
                                                  .text_alloc = text_given};
-static const CliExecutablesToolNs s_test_tool = {.program = program_given};
-static const CliExecutablesHostNs s_test_host = {
-    .vsenv = cli_executables_vsenv, .dotnet_installed = cli_executables_dotnet_installed, .unstarted = unstarted_given};
+static const ExecutablesToolNs s_test_tool = {.program = program_given};
+static const ExecutablesHostNs s_test_host = {
+    .vsenv = executables_vsenv, .dotnet_installed = executables_dotnet_installed, .unstarted = unstarted_given};
 
 // the source compiled here, with the test's calls of dotnet, of python and of the host
-#define cli_executables_name_internal s_test_name
-#define cli_executables_tool s_test_tool
-#define cli_executables_host s_test_host
-#define cli_executables_walk_internal s_test_walk
+#define executables_name_internal s_test_name
+#define executables_tool s_test_tool
+#define executables_host s_test_host
+#define executables_walk_internal s_test_walk
 #define query_folder_each_internal s_test_folder_each
-#define cli_text_byte s_test_text_byte
+#define text_byte s_test_text_byte
 #include "ui/cli/src/programs/executables_advice.c"
-#undef cli_text_byte
-#undef cli_executables_walk_internal
+#undef text_byte
+#undef executables_walk_internal
 #undef query_folder_each_internal
-#undef cli_executables_name_internal
-#undef cli_executables_tool
-#undef cli_executables_host
+#undef executables_name_internal
+#undef executables_tool
+#undef executables_host
 
 // the lines of the build, over bytes of the suite's own
-static CliRunLines s_lines;
-static embed_u8 s_lines_text[CLI_LINES_TEXT];
-static CliRunnerLine s_lines_records[CLI_LINES_MAX];
+static RunLines s_lines;
+static embed_u8 s_lines_text[LINES_TEXT];
+static RunnerLine s_lines_records[LINES_MAX];
 // what the advice printed, each line after a `|`
 static char s_printed[4096];
 static VerbaLinea s_print = {s_printed, sizeof(s_printed), 0ULL};
 // the folder of a case's files
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
-static void line_printed(const CliEachLineSizeCfg *args)
+static void line_printed(const EachLineSizeCfg *args)
 {
     VerbaLinea *const out = args->context;
     mmgr_line_ch(out, '|');
@@ -135,14 +135,14 @@ static void line_printed(const CliEachLineSizeCfg *args)
 // a line of the build
 static void line_built(const char *text)
 {
-    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_lines, .text = text,
+    EMBED_CALL(runner_lines.lines_append, RunnerLinesCfg, .lines = &s_lines, .text = text,
                .length = CLI_UNITY_LENGTH(text));
 }
 
 // the advice of a failed build of the job `id`
 static void advised(const char *id)
 {
-    cli_executables_advice(&(CliExecutablesRootCfg){
+    executables_advice(&(ExecutablesRootCfg){
         .root = s_dir, .id = id, .lines = &s_lines, .sink = {.print = line_printed, .context = &s_print}});
     TEST_ASSERT_TRUE(mmgr_line_finish(&s_print) != 0ULL || (s_print.at == 0ULL));
 }
@@ -150,7 +150,7 @@ static void advised(const char *id)
 // the advice of a run of the job `id`
 static void run_advised(const char *id)
 {
-    cli_executables_run_result_advice(&(CliExecutablesRootCfg){
+    executables_run_result_advice(&(ExecutablesRootCfg){
         .root = s_dir, .id = id, .lines = &s_lines, .sink = {.print = line_printed, .context = &s_print}});
     (void)mmgr_line_finish(&s_print);
 }
@@ -161,13 +161,13 @@ static void assert_printed_message(const char *id)
     char required[1024];
     VerbaLinea line = {required, sizeof(required), 0ULL};
     mmgr_line_ch(&line, '|');
-    mmgr_line_put(&line, cli_message(id));
+    mmgr_line_put(&line, command_line_message(id));
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING(required, s_printed);
 }
 
 // the modules that a warn file names and their importers, `module<importers>` joined by `|`
-static void module_listed(const CliEachModuleImportersCfg *args)
+static void module_listed(const EachModuleImportersCfg *args)
 {
     VerbaLinea *const out = args->context;
     mmgr_line_ch(out, '|');
@@ -182,7 +182,7 @@ static void assert_missing(const char *text, const char *required)
 {
     char out[1024];
     VerbaLinea line = {out, sizeof(out), 0ULL};
-    EMBED_CALL(cli_executables_text_each_internal.pyinstaller_missing, CliExecutablesTextEachCtx, .text = text,
+    EMBED_CALL(executables_text_each_internal.pyinstaller_missing, ExecutablesTextEachCtx, .text = text,
                .each_callback = module_listed, .context = &line);
     CLI_TEST_ASSERT_TEXT(required, out, line.at);
 }
@@ -190,8 +190,8 @@ static void assert_missing(const char *text, const char *required)
 // the folder `name` under the case's folder, made
 static void folder_made(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
 }
 
@@ -369,35 +369,35 @@ void test_a_build_of_a_spec_that_failed_another_way_gets_no_advice(void)
 
 void test_a_spec_has_its_warn_file_beside_it_under_build(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char spec[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char spec[PATH_MAX_LEN];
     VerbaLinea line = {spec, sizeof(spec), 0ULL};
     cli_unity_file(s_dir, "build/app/warn-app.txt", "missing module named x - imported by y\n");
     mmgr_line_put(&line, s_dir);
     mmgr_line_put(&line, "/app.spec");
     (void)mmgr_line_finish(&line);
-    char *const warned = EMBED_CALL(cli_executables_spec_internal.pyinstaller_warn, CliExecutablesSpecCtx, .spec = spec,
+    char *const warned = EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = spec,
                                     .folder_out = folder);
     TEST_ASSERT_NOT_NULL(warned);
     TEST_ASSERT_EQUAL_STRING("missing module named x - imported by y\n", warned);
     TEST_ASSERT_EQUAL_STRING(s_dir, folder);
-    g_platform_guard->buf_release(warned, g_cli_executables_owner);
+    g_platform_guard->buf_release(warned, g_executables_owner);
 }
 
 void test_a_spec_named_alone_has_its_warn_file_under_the_folder_of_the_moment(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    TEST_ASSERT_NULL(EMBED_CALL(cli_executables_spec_internal.pyinstaller_warn, CliExecutablesSpecCtx,
+    char folder[PATH_MAX_LEN];
+    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx,
                                 .spec = "no_such_app.spec", .folder_out = folder));
     TEST_ASSERT_EQUAL_STRING(".", folder);
 }
 
 void test_a_spec_named_with_a_backslash_or_no_extension_reads_its_stem(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    TEST_ASSERT_NULL(EMBED_CALL(cli_executables_spec_internal.pyinstaller_warn, CliExecutablesSpecCtx,
+    char folder[PATH_MAX_LEN];
+    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx,
                                 .spec = "sub\\.hidden", .folder_out = folder));
-    TEST_ASSERT_NULL(EMBED_CALL(cli_executables_spec_internal.pyinstaller_warn, CliExecutablesSpecCtx, .spec = "",
+    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = "",
                                 .folder_out = folder));
 }
 
@@ -410,21 +410,21 @@ void test_a_warn_file_lists_each_missing_module_with_its_importers(void)
 
 void test_a_spec_past_the_length_of_a_path_has_no_warn_file(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char spec[CLI_PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = spec, .val = 'a', .bytes = CLI_PATH_MAX_LEN - 6u});
-    memor.cpy(&(MemoriaCfg){.dst = spec + CLI_PATH_MAX_LEN - 6u, .src = ".spec", .bytes = 6u});
-    TEST_ASSERT_NULL(EMBED_CALL(cli_executables_spec_internal.pyinstaller_warn, CliExecutablesSpecCtx, .spec = spec,
+    char folder[PATH_MAX_LEN];
+    char spec[PATH_MAX_LEN];
+    memor.set(&(MemoriaCfg){.dst = spec, .val = 'a', .bytes = PATH_MAX_LEN - 6u});
+    memor.cpy(&(MemoriaCfg){.dst = spec + PATH_MAX_LEN - 6u, .src = ".spec", .bytes = 6u});
+    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = spec,
                                 .folder_out = folder));
 }
 
 void test_a_spec_in_a_folder_past_the_length_of_a_path_has_no_warn_file(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char spec[CLI_PATH_MAX_LEN];
-    memor.set(&(MemoriaCfg){.dst = spec, .val = 'd', .bytes = CLI_PATH_MAX_LEN - 12u});
-    memor.cpy(&(MemoriaCfg){.dst = spec + CLI_PATH_MAX_LEN - 12u, .src = "/a.spec", .bytes = 8u});
-    TEST_ASSERT_NULL(EMBED_CALL(cli_executables_spec_internal.pyinstaller_warn, CliExecutablesSpecCtx, .spec = spec,
+    char folder[PATH_MAX_LEN];
+    char spec[PATH_MAX_LEN];
+    memor.set(&(MemoriaCfg){.dst = spec, .val = 'd', .bytes = PATH_MAX_LEN - 12u});
+    memor.cpy(&(MemoriaCfg){.dst = spec + PATH_MAX_LEN - 12u, .src = "/a.spec", .bytes = 8u});
+    TEST_ASSERT_NULL(EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = spec,
                                 .folder_out = folder));
 }
 
@@ -526,7 +526,7 @@ void test_a_run_of_a_spec_with_no_lines_or_no_warn_file_gets_no_advice(void)
 void test_a_run_advice_whose_cell_the_pool_refuses_says_nothing(void)
 {
     s_unstarted = "the program is not there";
-    cli_unity_pool_filled(g_cli_executables_owner);
+    cli_unity_pool_filled(g_executables_owner);
     run_advised("executable/CMakeLists.txt:app");
     cli_unity_pool_emptied();
     TEST_ASSERT_EQUAL_STRING("", s_printed);
@@ -536,7 +536,7 @@ void test_a_build_advice_whose_cells_the_pool_refuses_reads_no_line(void)
 {
     line_built("error NU1101: Unable to find package Foo");
     line_built("the `x86_64-unknown-none` target may not be installed");
-    cli_unity_pool_filled(g_cli_executables_owner);
+    cli_unity_pool_filled(g_executables_owner);
     advised("executable/app.csproj:app");
     advised("executable/Cargo.toml:app");
     cli_unity_pool_emptied();

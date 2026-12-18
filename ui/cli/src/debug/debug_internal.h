@@ -34,7 +34,7 @@ typedef struct CliDebugCtx CliDebugCtx;
 // the max sessions at once, one adapter each, and the exceptions that one adapter can stop on. Also the max breakpoints
 // that the reader placed that a session stores, its data breakpoints, and the size that the code takes each list with.
 // Also the nodes and bytes over an event's own that the code reads its tree with, for what a stop rewritten adds
-#define CLI_DEBUG_SESSIONS CLI_DAPS_MAX
+#define CLI_DEBUG_SESSIONS DAPS_MAX
 #define CLI_DEBUG_FILTERS 32u
 #define CLI_DEBUG_POSITIONED 4096u
 #define CLI_DEBUG_DATA 256u
@@ -59,8 +59,8 @@ typedef struct CliDebugCtx CliDebugCtx;
 // An exception the adapter can stop on: its name to the adapter, its label, and whether it is on
 typedef struct
 {
-    char filter[CLI_NAME_MAX_LEN];
-    char label[CLI_NAME_MAX_LEN];
+    char filter[NAME_MAX_LEN];
+    char label[NAME_MAX_LEN];
     int on;
 } CliDebugFilter;
 
@@ -70,9 +70,9 @@ typedef struct
 typedef struct
 {
     unsigned long long id;
-    char name[CLI_PATH_MAX_LEN];
-    char tool[CLI_NAME_MAX_LEN];
-    char language[CLI_NAME_MAX_LEN];
+    char name[PATH_MAX_LEN];
+    char tool[NAME_MAX_LEN];
+    char language[NAME_MAX_LEN];
     int has_parent;
     unsigned long long parent;
     CliDebugFilter filters[CLI_DEBUG_FILTERS];
@@ -100,7 +100,7 @@ typedef struct
 //
 // Also where its events go. Also the threads that let the adapter go and take a step across's breakpoints away, and the
 // session whose breakpoints they take. Also the tree that the code makes the session's start in. The two lists are
-// movable cells at their max: a data breakpoint is CLI_NAME_MAX_LEN bytes, and a placed breakpoint is a number. The
+// movable cells at their max: a data breakpoint is NAME_MAX_LEN bytes, and a placed breakpoint is a number. The
 // code reads them out by copy, and gives them and the tree back with the place
 typedef struct
 {
@@ -109,8 +109,8 @@ typedef struct
     int adapter_ended;
     unsigned int users;
     CliDebugInfo info;
-    CliDap *dap;
-    char program[CLI_PATH_MAX_LEN];
+    Dap *dap;
+    char program[PATH_MAX_LEN];
     const CarcerMovableEntry *data_cell;
     unsigned int data_count;
     unsigned int data_capacity;
@@ -123,13 +123,13 @@ typedef struct
     unsigned long long across;
     embed_atomic_u64 pid;
     embed_atomic_u32 initialized;
-    CliDebugSink sink;
-    CliThread provider;
+    DebugSink sink;
+    Thread provider;
     int releasing;
-    CliThread clearer;
+    Thread clearer;
     int clearing;
     unsigned long long cleared;
-    CliJsonStored start;
+    JsonStored start;
 } CliDebugSession;
 
 // The sessions, the number that the next takes, and the wake for a session's adapter that reports its initialization.
@@ -138,7 +138,7 @@ typedef struct
 {
     CliDebugSession sessions[CLI_DEBUG_SESSIONS];
     unsigned long long next;
-    CliWake wake;
+    Wake wake;
 } CliDebugWorkState;
 
 extern CliDebugWorkState g_cli_debug;
@@ -151,7 +151,7 @@ void cli_debug_run(void (*run)(void *context), void *context);
 typedef struct
 {
     PlatformText args;
-    CliJson json;
+    Json json;
     unsigned int root;
 } CliDebugAnswer;
 
@@ -210,7 +210,7 @@ void cli_debug_frame_write(const CliDebugOutCtx *args);
 
 // the adapter for `language` that the code finds, with the toolchain that `ahead` names tried first. Its spec goes into
 // `json` from the manifest. Its node goes into `spec`, the toolchain's name and id each into a place of
-// CLI_NAME_MAX_LEN, and the program's path into one of CLI_PATH_MAX_LEN. A toolchain whose name or id passes its place
+// NAME_MAX_LEN, and the program's path into one of PATH_MAX_LEN. A toolchain whose name or id passes its place
 // is no candidate. 1, or 0 with why given (debug_find.c)
 int cli_debug_adapter(const CliDebugErrMsgCtx *args);
 // the program that a CMake or Meson build makes from `made`, built as that build builds it, into `program`
@@ -239,7 +239,7 @@ struct CliDebugErrMsgCtx
     VerbaLinea *err_msg;
     const char *language;
     const char *ahead;
-    CliJson *json_out;
+    Json *json_out;
     unsigned int *spec;
     char *tool;
     char *tool_id;
@@ -259,8 +259,8 @@ struct CliDebugErrMsgLanguageCtx
 
 struct CliDebugJsonCtx
 {
-    const CliJson *json;
-    CliJson *to;
+    const Json *json;
+    Json *to;
     unsigned int from;
     const char *const *names;
     const char *const *withs;
@@ -274,16 +274,16 @@ struct CliDebugSessionCtx
     VerbaLinea *err_msg;
     VerbaLinea *out;
     const char *file;
-    const CliJson *json;
+    const Json *json;
     unsigned int breakpoints;
 };
 
 struct CliDebugOutCtx
 {
     VerbaLinea *out;
-    const CliJson *json;
+    const Json *json;
     unsigned int frame;
-    CliDebugPathWritten named;
+    DebugPathWritten named;
     void *context;
 };
 
@@ -298,9 +298,9 @@ struct CliDebugSessionCommandCtx
 
 struct CliDebugJsonLanguageCtx
 {
-    const CliJson *json;
+    const Json *json;
     const char *language;
-    CliJson *to;
+    Json *to;
     unsigned int stepping;
     unsigned int arguments;
 };
@@ -330,21 +330,21 @@ struct CliDebugErrMsgProgramCtx
 
 struct CliDebugJsonNodeCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     long long *value;
 };
 
 struct CliDebugJsonNodeFallbackCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     const char *fallback;
 };
 
 struct CliDebugJsonNodeValueU64sCtx
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     unsigned long long *value_u64s;
 };

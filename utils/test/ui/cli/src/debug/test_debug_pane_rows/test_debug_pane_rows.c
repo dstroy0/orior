@@ -41,40 +41,40 @@ static int s_refused;
 
 static char s_lines[1u << 16u];
 
-static void sessions_written(const CliDebugOutErrMsgIdStepCfg *args)
+static void sessions_written(const DebugOutErrMsgIdStepCfg *args)
 {
     mmgr_line_put(args->out,
                   "[{\"id\":1,\"name\":\"prog.py\",\"tool\":\"debugpy\",\"language\":\"python\",\"step_back\":");
     mmgr_line_put(args->out, s_step_back ? "true}]" : "false}]");
 }
 
-static int threads_written(const CliDebugOutErrMsgIdStepCfg *args)
+static int threads_written(const DebugOutErrMsgIdStepCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":7,\"name\":\"main\"}]");
     return 1;
 }
 
 // three frames: one in the tree, one outside it, and one with no file
-static int stack_written(const CliDebugOutErrMsgIdThreadCfg *args)
+static int stack_written(const DebugOutErrMsgIdThreadCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":100,\"name\":\"inner\",\"path\":");
     args->named(
-        &(CliDebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
+        &(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":11,\"col\":0,\"ip\":null},{\"id\":101,\"name\":\"outer\",\"path\":");
-    args->named(&(CliDebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
+    args->named(&(DebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":3,\"col\":0,\"ip\":null},{\"id\":102,\"name\":\"<module>\",\"path\":null,"
                              "\"line\":0,\"col\":0,\"ip\":null}]");
     return 1;
 }
 
-static int scopes_written(const CliDebugOutErrMsgCfg *args)
+static int scopes_written(const DebugOutErrMsgCfg *args)
 {
     mmgr_line_put(args->out, "[{\"name\":\"Locals\",\"reference\":10,\"expensive\":false},"
                              "{\"name\":\"Globals\",\"reference\":20,\"expensive\":false}]");
     return 1;
 }
 
-static int variables_written(const CliDebugOutCfg *args)
+static int variables_written(const DebugOutCfg *args)
 {
     switch (args->reference)
     {
@@ -94,7 +94,7 @@ static int variables_written(const CliDebugOutCfg *args)
     }
 }
 
-static int evaluated(const CliDebugOutErrMsgCfg *args)
+static int evaluated(const DebugOutErrMsgCfg *args)
 {
     if (!cellul.eq(&(CatenaFinitaCfg){.src = args->expression, .other = "count", .cap = 64ULL}))
     {
@@ -105,7 +105,7 @@ static int evaluated(const CliDebugOutErrMsgCfg *args)
     return 1;
 }
 
-static int stepped(const CliDebugOutErrMsgIdThreadHowCfg *args)
+static int stepped(const DebugOutErrMsgIdThreadHowCfg *args)
 {
     if (s_refused)
     {
@@ -118,7 +118,7 @@ static int stepped(const CliDebugOutErrMsgIdThreadHowCfg *args)
     return 1;
 }
 
-static int stepped_across(const CliDebugRootOutErrMsgCfg *args)
+static int stepped_across(const DebugRootOutErrMsgCfg *args)
 {
     (void)args;
     VerbaLinea how = {s_how, sizeof(s_how), 0ULL};
@@ -127,7 +127,7 @@ static int stepped_across(const CliDebugRootOutErrMsgCfg *args)
     return 1;
 }
 
-static void stopped(const CliDebugCfg *args)
+static void stopped(const DebugCfg *args)
 {
     (void)args;
     s_stops += 1u;
@@ -147,16 +147,16 @@ static char s_bytecode_path[128];
 
 static unsigned int s_bytecode_line;
 
-static int exceptions_sent(const CliDebugJsonCfg *args)
+static int exceptions_sent(const DebugJsonCfg *args)
 {
     VerbaLinea sent = {s_sent, sizeof(s_sent), 0ULL};
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = args->json, .node = args->on,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = args->json, .node = args->on,
                .out = &sent, .indent = 0u, .sorted = 0);
     (void)mmgr_line_finish(&sent);
     return 1;
 }
 
-static int data_watched(const CliDebugOutCfg *args)
+static int data_watched(const DebugOutCfg *args)
 {
     VerbaLinea watched = {s_watched, sizeof(s_watched), 0ULL};
     mmgr_line_put(&watched, args->name);
@@ -168,7 +168,7 @@ static int data_watched(const CliDebugOutCfg *args)
 }
 
 // eighteen bytes from 0x1000, 0 to 17
-static int memory_read(const CliDebugOutErrMsgIdReferenceOffsetCfg *args)
+static int memory_read(const DebugOutErrMsgIdReferenceOffsetCfg *args)
 {
     if (!cellul.eq(&(CatenaFinitaCfg){.src = args->reference_text, .other = "0x1000", .cap = 16ULL}))
     {
@@ -185,14 +185,14 @@ static int memory_read(const CliDebugOutErrMsgIdReferenceOffsetCfg *args)
     return 1;
 }
 
-static int instructions_read(const CliDebugOutErrMsgIdReferenceCfg *args)
+static int instructions_read(const DebugOutErrMsgIdReferenceCfg *args)
 {
     (void)args;
     mmgr_line_put(args->out, "[{\"address\":\"0x10\",\"text\":\"mov eax, 1\",\"bytes\":\"\",\"symbol\":null}]");
     return 1;
 }
 
-static int history_read(const CliDebugOutErrMsgIdCfg *args)
+static int history_read(const DebugOutErrMsgIdCfg *args)
 {
     (void)args;
     mmgr_line_put(args->out, "[{\"step\":4,\"line\":11,\"path\":\"src/prog.py\",\"value\":\"1\",\"before\":false},"
@@ -200,7 +200,7 @@ static int history_read(const CliDebugOutErrMsgIdCfg *args)
     return 1;
 }
 
-static int bytecode_read(const CliDebugRootOutCfg *args)
+static int bytecode_read(const DebugRootOutCfg *args)
 {
     VerbaLinea path = {s_bytecode_path, sizeof(s_bytecode_path), 0ULL};
     mmgr_line_put(&path, args->path);
@@ -210,7 +210,7 @@ static int bytecode_read(const CliDebugRootOutCfg *args)
     return 1;
 }
 
-static const CliDebugPaneRequestsNs s_requests = {
+static const DebugPaneRequestsNs s_requests = {
     .sessions = sessions_written,
     .threads = threads_written,
     .stack = stack_written,
@@ -241,7 +241,7 @@ void setUp(void)
     s_watched_bytes = 0ULL;
     s_bytecode_path[0] = '\0';
     s_bytecode_line = 0u;
-    EMBED_CALL(cli_debug_pane_view.begin, CliDebugPaneViewCfg, .root = CHECK_ROOT, .requests = &s_requests);
+    EMBED_CALL(debug_pane_view.begin, DebugPaneViewCfg, .root = CHECK_ROOT, .requests = &s_requests);
 }
 
 void tearDown(void)
@@ -251,13 +251,13 @@ void tearDown(void)
 // the event `event` with the body `body` of the suite's session passed to the sink, then the step run
 static int event_read(const char *event, const char *body)
 {
-    const CliDebugSink sink = EMBED_CALL(cli_debug_pane_view.sink, CliDebugPaneViewCfg, .root = CHECK_ROOT);
-    sink.emit(&(CliDebugEventCfg){.context = sink.context,
+    const DebugSink sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = CHECK_ROOT);
+    sink.emit(&(DebugEventCfg){.context = sink.context,
                                   .session = CHECK_SESSION,
                                   .event = event,
                                   .body = body,
                                   .size = CLI_UNITY_LENGTH(body)});
-    return EMBED_CALL(cli_debug_pane_view.step, CliDebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+    return EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
 }
 
 static int stop_read(void)
@@ -266,16 +266,16 @@ static int stop_read(void)
 }
 
 // the row `at` of `view` read into `row`, whose texts are in the row's own bytes
-static void row_of(unsigned int view, unsigned int at, CliDebugPaneRow *row)
+static void row_of(unsigned int view, unsigned int at, DebugPaneRow *row)
 {
     TEST_ASSERT_EQUAL_INT(1,
-                          EMBED_CALL(cli_debug_pane_view.row, CliDebugPaneViewCfg, .view = view, .at = at, .row = row));
+                          EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = view, .at = at, .row = row));
 }
 
 // the row `at` of `view` read into the one row retained here, for a member read at once
-static CliDebugPaneRow s_row;
+static DebugPaneRow s_row;
 
-static const CliDebugPaneRow *row_at(unsigned int view, unsigned int at)
+static const DebugPaneRow *row_at(unsigned int view, unsigned int at)
 {
     row_of(view, at, &s_row);
     return &s_row;
@@ -283,60 +283,60 @@ static const CliDebugPaneRow *row_at(unsigned int view, unsigned int at)
 
 static unsigned int rows_of(unsigned int view)
 {
-    return EMBED_CALL(cli_debug_pane_view.rows, CliDebugPaneViewCfg, .view = view);
+    return EMBED_CALL(debug_pane_view.rows, DebugPaneViewCfg, .view = view);
 }
 
 // `text` typed into the field and Enter pressed
 static void entered(const char *text)
 {
-    EMBED_CALL(cli_debug_pane_input.type, CliDebugPaneInputCfg, .text = text, .size = CLI_UNITY_LENGTH(text));
+    EMBED_CALL(debug_pane_input.type, DebugPaneInputCfg, .text = text, .size = CLI_UNITY_LENGTH(text));
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(cli_debug_pane_input.key, CliDebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT));
+        1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT));
 }
 
 void test_a_frame_in_the_tree_opens_at_its_line_and_one_outside_does_not(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
-    CliDebugPaneOpen open = {NULL, 0u, 0};
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_debug_pane_view.press, CliDebugPaneViewCfg, .view = CLI_DEBUG_VIEW_FRAMES,
+    DebugPaneOpen open = {NULL, 0u, 0};
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
                                         .at = 0u, .open_out = &open, .root = CHECK_ROOT));
     TEST_ASSERT_EQUAL_STRING("src/prog.py", open.path);
     TEST_ASSERT_EQUAL_UINT(11u, open.line);
     TEST_ASSERT_EQUAL_INT(1, open.placed);
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_debug_pane_view.press, CliDebugPaneViewCfg, .view = CLI_DEBUG_VIEW_FRAMES,
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
                                         .at = 1u, .open_out = &open, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_INT(1, row_at(CLI_DEBUG_VIEW_FRAMES, 1u)->current);
-    TEST_ASSERT_EQUAL_INT(0, row_at(CLI_DEBUG_VIEW_FRAMES, 0u)->current);
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_debug_pane_view.press, CliDebugPaneViewCfg, .view = CLI_DEBUG_VIEW_FRAMES,
+    TEST_ASSERT_EQUAL_INT(1, row_at(DEBUG_VIEW_FRAMES, 1u)->current);
+    TEST_ASSERT_EQUAL_INT(0, row_at(DEBUG_VIEW_FRAMES, 0u)->current);
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
                                         .at = 2u, .open_out = &open, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_debug_pane_view.press, CliDebugPaneViewCfg, .view = CLI_DEBUG_VIEW_FRAMES,
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
                                         .at = 3u, .open_out = &open, .root = CHECK_ROOT));
 }
 
 void test_the_first_scope_is_open_and_the_rest_closed(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
-    TEST_ASSERT_EQUAL_UINT(4u, rows_of(CLI_DEBUG_VIEW_VARIABLES));
-    CliDebugPaneRow locals;
-    row_of(CLI_DEBUG_VIEW_VARIABLES, 0u, &locals);
-    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_ROW_SCOPE, locals.type);
+    TEST_ASSERT_EQUAL_UINT(4u, rows_of(DEBUG_VIEW_VARIABLES));
+    DebugPaneRow locals;
+    row_of(DEBUG_VIEW_VARIABLES, 0u, &locals);
+    TEST_ASSERT_EQUAL_UINT(DEBUG_ROW_SCOPE, locals.type);
     CLI_TEST_ASSERT_TEXT("Locals", locals.text, locals.text_length);
     TEST_ASSERT_EQUAL_INT(1, locals.opens);
     TEST_ASSERT_EQUAL_INT(1, locals.open);
-    CliDebugPaneRow count;
-    row_of(CLI_DEBUG_VIEW_VARIABLES, 1u, &count);
-    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_ROW_VARIABLE, count.type);
+    DebugPaneRow count;
+    row_of(DEBUG_VIEW_VARIABLES, 1u, &count);
+    TEST_ASSERT_EQUAL_UINT(DEBUG_ROW_VARIABLE, count.type);
     TEST_ASSERT_EQUAL_UINT(1u, count.depth);
     CLI_TEST_ASSERT_TEXT("count", count.text, count.text_length);
     CLI_TEST_ASSERT_TEXT("3", count.second, count.second_length);
     CLI_TEST_ASSERT_TEXT("int", count.third, count.third_length);
     TEST_ASSERT_EQUAL_INT(0, count.opens);
-    CliDebugPaneRow items;
-    row_of(CLI_DEBUG_VIEW_VARIABLES, 2u, &items);
+    DebugPaneRow items;
+    row_of(DEBUG_VIEW_VARIABLES, 2u, &items);
     TEST_ASSERT_EQUAL_INT(1, items.opens);
     TEST_ASSERT_EQUAL_INT(0, items.open);
-    CliDebugPaneRow globals;
-    row_of(CLI_DEBUG_VIEW_VARIABLES, 3u, &globals);
+    DebugPaneRow globals;
+    row_of(DEBUG_VIEW_VARIABLES, 3u, &globals);
     CLI_TEST_ASSERT_TEXT("Globals", globals.text, globals.text_length);
     TEST_ASSERT_EQUAL_INT(0, globals.open);
 }
@@ -344,70 +344,70 @@ void test_the_first_scope_is_open_and_the_rest_closed(void)
 void test_a_variable_opens_closes_and_stays_open_over_a_new_stop(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_debug_pane_view.toggle, CliDebugPaneViewCfg,
-                                        .view = CLI_DEBUG_VIEW_VARIABLES, .at = 2u, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_UINT(6u, rows_of(CLI_DEBUG_VIEW_VARIABLES));
-    TEST_ASSERT_EQUAL_INT(1, row_at(CLI_DEBUG_VIEW_VARIABLES, 2u)->open);
-    CliDebugPaneRow child;
-    row_of(CLI_DEBUG_VIEW_VARIABLES, 4u, &child);
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
+                                        .view = DEBUG_VIEW_VARIABLES, .at = 2u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_UINT(6u, rows_of(DEBUG_VIEW_VARIABLES));
+    TEST_ASSERT_EQUAL_INT(1, row_at(DEBUG_VIEW_VARIABLES, 2u)->open);
+    DebugPaneRow child;
+    row_of(DEBUG_VIEW_VARIABLES, 4u, &child);
     TEST_ASSERT_EQUAL_UINT(2u, child.depth);
     CLI_TEST_ASSERT_TEXT("1", child.text, child.text_length);
     CLI_TEST_ASSERT_TEXT("2", child.second, child.second_length);
     TEST_ASSERT_EQUAL_INT(1, stop_read());
-    TEST_ASSERT_EQUAL_UINT(6u, rows_of(CLI_DEBUG_VIEW_VARIABLES));
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_debug_pane_view.toggle, CliDebugPaneViewCfg,
-                                        .view = CLI_DEBUG_VIEW_VARIABLES, .at = 2u, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_UINT(4u, rows_of(CLI_DEBUG_VIEW_VARIABLES));
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_debug_pane_view.toggle, CliDebugPaneViewCfg,
-                                        .view = CLI_DEBUG_VIEW_VARIABLES, .at = 0u, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_UINT(2u, rows_of(CLI_DEBUG_VIEW_VARIABLES));
-    TEST_ASSERT_EQUAL_INT(0, row_at(CLI_DEBUG_VIEW_VARIABLES, 0u)->open);
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_debug_pane_view.toggle, CliDebugPaneViewCfg,
-                                        .view = CLI_DEBUG_VIEW_VARIABLES, .at = 1u, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_UINT(3u, rows_of(CLI_DEBUG_VIEW_VARIABLES));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_debug_pane_view.toggle, CliDebugPaneViewCfg,
-                                        .view = CLI_DEBUG_VIEW_VARIABLES, .at = 2u, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_debug_pane_view.toggle, CliDebugPaneViewCfg, .view = CLI_DEBUG_VIEW_FRAMES,
+    TEST_ASSERT_EQUAL_UINT(6u, rows_of(DEBUG_VIEW_VARIABLES));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
+                                        .view = DEBUG_VIEW_VARIABLES, .at = 2u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_UINT(4u, rows_of(DEBUG_VIEW_VARIABLES));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
+                                        .view = DEBUG_VIEW_VARIABLES, .at = 0u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_UINT(2u, rows_of(DEBUG_VIEW_VARIABLES));
+    TEST_ASSERT_EQUAL_INT(0, row_at(DEBUG_VIEW_VARIABLES, 0u)->open);
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
+                                        .view = DEBUG_VIEW_VARIABLES, .at = 1u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_UINT(3u, rows_of(DEBUG_VIEW_VARIABLES));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
+                                        .view = DEBUG_VIEW_VARIABLES, .at = 2u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
                                         .at = 0u, .root = CHECK_ROOT));
 }
 
 void test_a_watch_is_evaluated_and_its_box_takes_it_out(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
-    EMBED_CALL(cli_debug_pane_view.view_set, CliDebugPaneViewCfg, .view = CLI_DEBUG_VIEW_VARIABLES);
-    CliDebugPaneField field;
-    EMBED_CALL(cli_debug_pane_input.field, CliDebugPaneInputCfg, .field_out = &field);
+    EMBED_CALL(debug_pane_view.view_set, DebugPaneViewCfg, .view = DEBUG_VIEW_VARIABLES);
+    DebugPaneField field;
+    EMBED_CALL(debug_pane_input.field, DebugPaneInputCfg, .field_out = &field);
     TEST_ASSERT_EQUAL_INT(1, field.displayed);
     CLI_TEST_ASSERT_TEXT("Add a watch: an expression, then Enter", field.placeholder, field.placeholder_length);
-    EMBED_CALL(cli_debug_pane_input.type, CliDebugPaneInputCfg, .text = "  cou", .size = 5ULL);
-    EMBED_CALL(cli_debug_pane_input.type, CliDebugPaneInputCfg, .text = "ntx ", .size = 4ULL);
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_debug_pane_input.key, CliDebugPaneInputCfg, .name = "Backspace"));
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_debug_pane_input.key, CliDebugPaneInputCfg, .name = "Backspace"));
-    EMBED_CALL(cli_debug_pane_input.field, CliDebugPaneInputCfg, .field_out = &field);
+    EMBED_CALL(debug_pane_input.type, DebugPaneInputCfg, .text = "  cou", .size = 5ULL);
+    EMBED_CALL(debug_pane_input.type, DebugPaneInputCfg, .text = "ntx ", .size = 4ULL);
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Backspace"));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Backspace"));
+    EMBED_CALL(debug_pane_input.field, DebugPaneInputCfg, .field_out = &field);
     CLI_TEST_ASSERT_TEXT("  count", field.text, field.length);
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_debug_pane_input.key, CliDebugPaneInputCfg, .name = "Tab"));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Tab"));
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(cli_debug_pane_input.key, CliDebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT));
-    EMBED_CALL(cli_debug_pane_input.field, CliDebugPaneInputCfg, .field_out = &field);
+        1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT));
+    EMBED_CALL(debug_pane_input.field, DebugPaneInputCfg, .field_out = &field);
     TEST_ASSERT_EQUAL_UINT64(0ULL, field.length);
-    TEST_ASSERT_EQUAL_UINT(5u, rows_of(CLI_DEBUG_VIEW_VARIABLES));
-    CliDebugPaneRow watch;
-    row_of(CLI_DEBUG_VIEW_VARIABLES, 0u, &watch);
-    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_ROW_WATCH, watch.type);
+    TEST_ASSERT_EQUAL_UINT(5u, rows_of(DEBUG_VIEW_VARIABLES));
+    DebugPaneRow watch;
+    row_of(DEBUG_VIEW_VARIABLES, 0u, &watch);
+    TEST_ASSERT_EQUAL_UINT(DEBUG_ROW_WATCH, watch.type);
     CLI_TEST_ASSERT_TEXT("count", watch.text, watch.text_length);
     CLI_TEST_ASSERT_TEXT("3", watch.second, watch.second_length);
     TEST_ASSERT_EQUAL_INT(0, watch.failed);
     entered("missing");
-    CliDebugPaneRow refused;
-    row_of(CLI_DEBUG_VIEW_VARIABLES, 1u, &refused);
-    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_ROW_WATCH, refused.type);
+    DebugPaneRow refused;
+    row_of(DEBUG_VIEW_VARIABLES, 1u, &refused);
+    TEST_ASSERT_EQUAL_UINT(DEBUG_ROW_WATCH, refused.type);
     TEST_ASSERT_EQUAL_INT(1, refused.failed);
     CLI_TEST_ASSERT_TEXT("name 'missing' is not defined", refused.second, refused.second_length);
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_debug_pane_view.toggle, CliDebugPaneViewCfg,
-                                        .view = CLI_DEBUG_VIEW_VARIABLES, .at = 0u, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_UINT(5u, rows_of(CLI_DEBUG_VIEW_VARIABLES));
-    CliDebugPaneRow left;
-    row_of(CLI_DEBUG_VIEW_VARIABLES, 0u, &left);
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
+                                        .view = DEBUG_VIEW_VARIABLES, .at = 0u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_UINT(5u, rows_of(DEBUG_VIEW_VARIABLES));
+    DebugPaneRow left;
+    row_of(DEBUG_VIEW_VARIABLES, 0u, &left);
     CLI_TEST_ASSERT_TEXT("missing", left.text, left.text_length);
 }
 
@@ -417,18 +417,18 @@ void test_the_console_runs_a_piece_on_into_its_line(void)
     TEST_ASSERT_EQUAL_INT(1, event_read("output", "{\"output\":\"def\\nnext\"}"));
     TEST_ASSERT_EQUAL_INT(1, event_read("output", "{\"category\":\"stderr\",\"output\":\"oops\\n\"}"));
     TEST_ASSERT_EQUAL_INT(1, event_read("output", "{\"category\":\"telemetry\",\"output\":\"hidden\\n\"}"));
-    TEST_ASSERT_EQUAL_UINT(3u, rows_of(CLI_DEBUG_VIEW_CONSOLE));
-    CliDebugPaneRow first;
-    row_of(CLI_DEBUG_VIEW_CONSOLE, 0u, &first);
-    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_ROW_LINE, first.type);
-    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_LINE_STDOUT, first.line_type);
+    TEST_ASSERT_EQUAL_UINT(3u, rows_of(DEBUG_VIEW_CONSOLE));
+    DebugPaneRow first;
+    row_of(DEBUG_VIEW_CONSOLE, 0u, &first);
+    TEST_ASSERT_EQUAL_UINT(DEBUG_ROW_LINE, first.type);
+    TEST_ASSERT_EQUAL_UINT(DEBUG_LINE_STDOUT, first.line_type);
     CLI_TEST_ASSERT_TEXT("abcdef", first.text, first.text_length);
-    CliDebugPaneRow next;
-    row_of(CLI_DEBUG_VIEW_CONSOLE, 1u, &next);
+    DebugPaneRow next;
+    row_of(DEBUG_VIEW_CONSOLE, 1u, &next);
     CLI_TEST_ASSERT_TEXT("next", next.text, next.text_length);
-    CliDebugPaneRow error;
-    row_of(CLI_DEBUG_VIEW_CONSOLE, 2u, &error);
-    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_LINE_STDERR, error.line_type);
+    DebugPaneRow error;
+    row_of(DEBUG_VIEW_CONSOLE, 2u, &error);
+    TEST_ASSERT_EQUAL_UINT(DEBUG_LINE_STDERR, error.line_type);
     TEST_ASSERT_EQUAL_INT(1, error.failed);
     CLI_TEST_ASSERT_TEXT("oops", error.text, error.text_length);
 }
@@ -437,7 +437,7 @@ void test_the_console_drops_its_oldest_line_past_its_max(void)
 {
     VerbaLinea lines = {s_lines, sizeof(s_lines), 0ULL};
     mmgr_line_put(&lines, "{\"output\":\"");
-    for (unsigned int at = 0u; at <= CLI_DEBUG_CONSOLE_LINES; at += 1u)
+    for (unsigned int at = 0u; at <= DEBUG_CONSOLE_LINES; at += 1u)
     {
         mmgr_line_put(&lines, "line ");
         mmgr_line_decimal(&lines, at, 1u);
@@ -447,18 +447,18 @@ void test_the_console_drops_its_oldest_line_past_its_max(void)
     TEST_ASSERT_TRUE(mmgr_line_ok(&lines));
     (void)mmgr_line_finish(&lines);
     TEST_ASSERT_EQUAL_INT(1, event_read("output", s_lines));
-    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_CONSOLE_LINES, rows_of(CLI_DEBUG_VIEW_CONSOLE));
-    CliDebugPaneRow oldest;
-    row_of(CLI_DEBUG_VIEW_CONSOLE, 0u, &oldest);
+    TEST_ASSERT_EQUAL_UINT(DEBUG_CONSOLE_LINES, rows_of(DEBUG_VIEW_CONSOLE));
+    DebugPaneRow oldest;
+    row_of(DEBUG_VIEW_CONSOLE, 0u, &oldest);
     CLI_TEST_ASSERT_TEXT("line 1", oldest.text, oldest.text_length);
-    CliDebugPaneRow newest;
-    row_of(CLI_DEBUG_VIEW_CONSOLE, CLI_DEBUG_CONSOLE_LINES - 1u, &newest);
+    DebugPaneRow newest;
+    row_of(DEBUG_VIEW_CONSOLE, DEBUG_CONSOLE_LINES - 1u, &newest);
     CLI_TEST_ASSERT_TEXT("line 5000", newest.text, newest.text_length);
     TEST_ASSERT_EQUAL_INT(1, event_read("output", "{\"output\":\"last\\n\"}"));
-    CliDebugPaneRow moved;
-    row_of(CLI_DEBUG_VIEW_CONSOLE, 0u, &moved);
+    DebugPaneRow moved;
+    row_of(DEBUG_VIEW_CONSOLE, 0u, &moved);
     CLI_TEST_ASSERT_TEXT("line 2", moved.text, moved.text_length);
-    CliDebugPaneRow last;
-    row_of(CLI_DEBUG_VIEW_CONSOLE, CLI_DEBUG_CONSOLE_LINES - 1u, &last);
+    DebugPaneRow last;
+    row_of(DEBUG_VIEW_CONSOLE, DEBUG_CONSOLE_LINES - 1u, &last);
     CLI_TEST_ASSERT_TEXT("last", last.text, last.text_length);
 }

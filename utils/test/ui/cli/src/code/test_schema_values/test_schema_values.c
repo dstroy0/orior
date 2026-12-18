@@ -32,20 +32,20 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 
 static CliSchemaWork *s_work;
 static CliSchemaRead s_read;
-static CliJson s_json;
+static Json s_json;
 static char s_out_text[1024];
 static VerbaLinea s_out;
 
 static void read_let_go(void)
 {
-    g_platform_guard->buf_release(s_read.node, g_cli_schema_owner);
+    g_platform_guard->buf_release(s_read.node, g_schema_owner);
     s_read = (CliSchemaRead){0};
 }
 
 static void json_let_go(void)
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
@@ -76,10 +76,10 @@ static unsigned int json_read(const char *text)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &s_json,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_json,
                    .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u, .text_more = 0ULL,
-                   .err_msg = &err_msg, .owner = g_cli_schema_owner);
-    TEST_ASSERT_NOT_EQUAL_UINT(CLI_JSON_NONE, root);
+                   .err_msg = &err_msg, .owner = g_schema_owner);
+    TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, root);
     return root;
 }
 
@@ -162,11 +162,11 @@ void test_a_schemas_member_is_one_of_an_object(void)
     const unsigned int root = json_read("{\"a\": \"x\", \"list\": [1], \"t\": true, \"f\": false, \"n\": 5}");
     const unsigned int list =
         EMBED_CALL(cli_schema_get, CliSchemaJsonCtx, .work = s_work, .json = &s_json, .map = root, .name = "list");
-    TEST_ASSERT_NOT_EQUAL_UINT(CLI_JSON_NONE, list);
-    TEST_ASSERT_EQUAL_UINT(CLI_JSON_NONE, EMBED_CALL(cli_schema_get, CliSchemaJsonCtx, .work = s_work, .json = &s_json,
+    TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, list);
+    TEST_ASSERT_EQUAL_UINT(JSON_NONE, EMBED_CALL(cli_schema_get, CliSchemaJsonCtx, .work = s_work, .json = &s_json,
                                                      .map = list, .name = "a"));
-    TEST_ASSERT_EQUAL_UINT(CLI_JSON_NONE, EMBED_CALL(cli_schema_get, CliSchemaJsonCtx, .work = s_work, .json = &s_json,
-                                                     .map = CLI_JSON_NONE, .name = "a"));
+    TEST_ASSERT_EQUAL_UINT(JSON_NONE, EMBED_CALL(cli_schema_get, CliSchemaJsonCtx, .work = s_work, .json = &s_json,
+                                                     .map = JSON_NONE, .name = "a"));
     unsigned long long size = 0ULL;
     TEST_ASSERT_EQUAL_STRING("x", EMBED_CALL(cli_schema_string, CliSchemaJsonCtx, .work = s_work, .json = &s_json,
                                              .map = root, .name = "a", .size_pointer = &size));
@@ -178,11 +178,11 @@ void test_a_schemas_member_is_one_of_an_object(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_schema_true, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json, .node = t));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_schema_true, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json, .node = f));
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_schema_true, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json, .node = CLI_JSON_NONE));
+        EMBED_CALL(cli_schema_true, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json, .node = JSON_NONE));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_schema_false, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json, .node = f));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_schema_false, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json, .node = t));
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_schema_false, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json, .node = CLI_JSON_NONE));
+        EMBED_CALL(cli_schema_false, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json, .node = JSON_NONE));
 }
 
 void test_a_schemas_number_reads_as_a_double_and_a_whole_one_as_a_count(void)
@@ -200,7 +200,7 @@ void test_a_schemas_number_reads_as_a_double_and_a_whole_one_as_a_count(void)
     unsigned int items[7];
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
-        items[at] = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &s_json,
+        items[at] = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
                                .array = root, .index = at);
     }
     double value = 0.0;
@@ -210,7 +210,7 @@ void test_a_schemas_number_reads_as_a_double_and_a_whole_one_as_a_count(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_schema_number, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json,
                                  .node = items[2], .value_f64s = &value));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_schema_number, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json,
-                                 .node = CLI_JSON_NONE, .value_f64s = &value));
+                                 .node = JSON_NONE, .value_f64s = &value));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_schema_number, CliSchemaJsonNodeCtx, .work = s_work, .json = &s_json,
                                 .node = items[6], .value_f64s = &value));
     TEST_ASSERT_TRUE((value > 0.11) && (value < 0.12));
@@ -224,7 +224,7 @@ void test_a_schemas_number_reads_as_a_double_and_a_whole_one_as_a_count(void)
                                      .node = items[at], .value_u64s = &count));
     }
     TEST_ASSERT_FALSE(EMBED_CALL(cli_schema_u64, CliSchemaJsonNodeValueU64sCtx, .work = s_work, .json = &s_json,
-                                 .node = CLI_JSON_NONE, .value_u64s = &count));
+                                 .node = JSON_NONE, .value_u64s = &count));
 }
 
 // ---- cli_schema_same ----

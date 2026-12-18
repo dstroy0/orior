@@ -17,7 +17,7 @@
 #ifndef GIT_H
 #define GIT_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
@@ -253,7 +253,7 @@ typedef struct
 typedef struct
 {
     unsigned int type;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int file;
     const char *name;
     unsigned long long folder_length;
@@ -478,7 +478,7 @@ typedef struct
     const char *id;
     const char *day;
     char text_copied[CLI_GIT_LOG_TEXT];
-    char second_copied[CLI_NAME_MAX_LEN];
+    char second_copied[NAME_MAX_LEN];
     char id_copied[CLI_GIT_LOG_ID];
     char day_copied[CLI_GIT_LOG_DAY];
     int open;
@@ -503,7 +503,7 @@ typedef struct
     unsigned long long length;
     int head;
     int tag;
-    char copied[CLI_NAME_MAX_LEN];
+    char copied[NAME_MAX_LEN];
 } CliGitLogRef;
 typedef struct CliGitLogCfg CliGitLogCfg;
 // the pane begun. `woken` wakes the thread of the view as the watch marks the graph stale, and `entries` restore the
@@ -553,7 +553,7 @@ int cli_git_log_menu(const CliGitLogCfg *args);
 struct CliGitLogCfg
 {
     void (*woken)(void);
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     const char *text;
     unsigned long long size;
     const char *name;
@@ -616,14 +616,14 @@ EMBED_TABLE_STORAGE CliGitLogNs cli_git_log EMBED_UNUSED = {
     .menu = cli_git_log_menu,
 };
 
-// the commit that the tree at `root` is at, into `commit`, sized for CLI_NAME_MAX_LEN. With it come its time in seconds
+// the commit that the tree at `root` is at, into `commit`, sized for NAME_MAX_LEN. With it come its time in seconds
 // since 1970, and whether the tree has no change past it. The return is 1, or 0 where the tree is in no repository or
 // has no commit
 int cli_git_head(const CliGitRootCommitCfg *args);
-// the branch that the tree is on, into `name`, sized for CLI_NAME_MAX_LEN. Where it is on none, it is the short id of
+// the branch that the tree is on, into `name`, sized for NAME_MAX_LEN. Where it is on none, it is the short id of
 // the commit that it is at. The return is 1, or 0 where git cannot find it
 int cli_git_branch(const CliGitCfg *args);
-// the name of the repository at `root`, into `name`, sized for CLI_NAME_MAX_LEN. That is the last part of the address
+// the name of the repository at `root`, into `name`, sized for NAME_MAX_LEN. That is the last part of the address
 // of its `origin` remote, with no `.git` ending, or the name of the folder where it has no `origin`
 void cli_git_name(const CliGitCfg *args);
 // the repositories of the tree, by path. First comes the repository that the tree is in, where it is in one. Then come
@@ -829,7 +829,7 @@ typedef struct
 int cli_git_line_history(const CliGitLengthCfg *args);
 
 // the folder that a clone goes in where the reader names none: the home of the reader. It goes into `folder`, sized for
-// CLI_PATH_MAX_LEN. The return is 1, or 0 where there is none (git_clone.c)
+// PATH_MAX_LEN. The return is 1, or 0 where there is none (git_clone.c)
 int cli_git_clone_parent(const CliGitErrMsgFolderCfg *args);
 // the folder that File, Open, Repository clones into: an own folder of orior, apart from that of the reader. It goes
 // into `folder` in the same way, with the same return
@@ -912,7 +912,7 @@ struct CliGitErrMsgCfg
     VerbaLinea *err_msg;
     const char *url;
     const char *target;
-    void (*progress_line)(const CliEachLineEndedCfg *args);
+    void (*progress_line)(const EachLineEndedCfg *args);
     void *context;
 };
 

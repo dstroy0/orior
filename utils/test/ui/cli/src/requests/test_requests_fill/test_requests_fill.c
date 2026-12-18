@@ -25,7 +25,7 @@ static int s_parsed_live;
 
 void setUp(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_begun();
     if (!s_home_set)
     {
@@ -40,8 +40,8 @@ void tearDown(void)
     if (s_parsed_live)
     {
         s_parsed_live = 0;
-        g_platform_guard->buf_release(s_parsed.requests, g_cli_requests_owner);
-        g_platform_guard->buf_release(s_parsed.text, g_cli_requests_owner);
+        g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
+        g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
         s_parsed.requests = NULL;
         s_parsed.requests_capacity = 0u;
         s_parsed.text = NULL;

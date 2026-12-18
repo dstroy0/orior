@@ -173,17 +173,17 @@ EMBED_INLINE int query_part_write(const WriteCtx *args)
 int query_write_words(const QueryLoopsErrMsgWordsCfg *args)
 {
     if ((args->count >= 1u) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "bridge", .cap = CLI_POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "bridge", .cap = POOL_BYTES})))
     {
         return QUERY_WRITE_BRIDGE;
     }
     if ((args->count == 1u) &&
-        ((cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "krs", .cap = CLI_POOL_BYTES})) ||
-         (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "gsm", .cap = CLI_POOL_BYTES}))))
+        ((cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "krs", .cap = POOL_BYTES})) ||
+         (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "gsm", .cap = POOL_BYTES}))))
     {
         return (args->words[0][0] == 'k') ? QUERY_WRITE_KRS : QUERY_WRITE_GSM;
     }
-    mmgr_line_put(args->err_msg, cli_message("write.write-takes-bridge-ruleset"));
+    mmgr_line_put(args->err_msg, command_line_message("write.write-takes-bridge-ruleset"));
     return -1;
 }
 
@@ -242,7 +242,7 @@ EMBED_INLINE int query_flagged_names(const WriteCtx *args)
     {
         unsigned int flag = 0u;
         while ((flag < 3u) &&
-               !cellul.eq(&(CatenaFinitaCfg){.src = args->plain[at], .other = s_flags[flag], .cap = CLI_POOL_BYTES}))
+               !cellul.eq(&(CatenaFinitaCfg){.src = args->plain[at], .other = s_flags[flag], .cap = POOL_BYTES}))
         {
             flag += 1u;
         }
@@ -269,7 +269,7 @@ EMBED_INLINE int query_bare_names(const WriteCtx *args)
 {
     for (unsigned int at = 0u; at < args->plains; at += 1u)
     {
-        if ((!cellul.starts(&(CatenaFinitaCfg){.src = args->plain[at], .other = "--", .cap = CLI_POOL_BYTES})) ||
+        if ((!cellul.starts(&(CatenaFinitaCfg){.src = args->plain[at], .other = "--", .cap = POOL_BYTES})) ||
             (*args->named >= 3u))
         {
             return 0;
@@ -288,7 +288,7 @@ EMBED_INLINE int query_names_usable(const WriteCtx *args)
     for (unsigned int at = 0u; at < named; at += 1u)
     {
         if ((args->names[at][0] == '\0') ||
-            (args->names[at][EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = args->names[at],
+            (args->names[at][EMBED_CALL(text_set_table.upto, TextSetCfg, .text = args->names[at],
                                         .set = "/\\.")] != '\0'))
         {
             return 0;
@@ -320,7 +320,7 @@ EMBED_INLINE int query_missing_reported(const WriteCtx *args)
     {
         return 1;
     }
-    char command[CLI_ERR_MSG_MAX_LEN];
+    char command[ERR_MSG_MAX_LEN];
     VerbaLinea command_line = {command, sizeof(command), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
@@ -328,7 +328,7 @@ EMBED_INLINE int query_missing_reported(const WriteCtx *args)
         mmgr_line_put(&command_line, args->words[at]);
     }
     (void)mmgr_line_finish(&command_line);
-    cli_message_put(&(CliMessageCfg){.id = "write.files-not-in-tree",
+    command_line_message_put(&(MessageCfg){.id = "write.files-not-in-tree",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"command"},
                                      .values = (const char *const[]){command},
@@ -352,7 +352,7 @@ int query_query_words(const QueryLoopsErrMsgContextWordsCfg *args)
     *dry = 0;
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--dry", .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--dry", .cap = POOL_BYTES}))
         {
             *dry = 1;
         }
@@ -364,9 +364,9 @@ int query_query_words(const QueryLoopsErrMsgContextWordsCfg *args)
     }
     *named = 0u;
     const int flagged =
-        (plains != 0u) && ((cellul.eq(&(CatenaFinitaCfg){.src = plain[0], .other = "--from", .cap = CLI_POOL_BYTES})) ||
-                           (cellul.eq(&(CatenaFinitaCfg){.src = plain[0], .other = "--to", .cap = CLI_POOL_BYTES})) ||
-                           (cellul.eq(&(CatenaFinitaCfg){.src = plain[0], .other = "--part", .cap = CLI_POOL_BYTES})));
+        (plains != 0u) && ((cellul.eq(&(CatenaFinitaCfg){.src = plain[0], .other = "--from", .cap = POOL_BYTES})) ||
+                           (cellul.eq(&(CatenaFinitaCfg){.src = plain[0], .other = "--to", .cap = POOL_BYTES})) ||
+                           (cellul.eq(&(CatenaFinitaCfg){.src = plain[0], .other = "--part", .cap = POOL_BYTES})));
     const int read = flagged ? EMBED_CALL(query_flagged_names, WriteCtx, .plain = plain, .plains = plains,
                                           .names = args->names_characters, .named = named)
                              : EMBED_CALL(query_bare_names, WriteCtx, .plain = plain, .plains = plains,

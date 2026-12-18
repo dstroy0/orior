@@ -22,13 +22,13 @@ void tearDown(void)
 
 // the answer of a call, and its arguments as JSON
 static char s_answer[4096];
-static char s_args[CLI_PATH_MAX_LEN * 2u];
+static char s_args[PATH_MAX_LEN * 2u];
 
 // the tree that a call reads into `tree`: 1, or 0 where it has none
 static int tree_read(char *tree)
 {
     ScriptsCallsJob read = {NULL, tree, 0u, NULL, NULL, 0u, 0};
-    cli_job_ring_run(&s_calls_jobs, calls_tree_job, &read);
+    job_ring_run(&s_calls_jobs, calls_tree_job, &read);
     return read.result;
 }
 
@@ -37,9 +37,9 @@ static int tree_read(char *tree)
 static unsigned long long entry_answered(void (*run)(const ScriptsCallsCtx *args), const char *tree,
                                          const char *call_args)
 {
-    unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(call_args, CLI_UNITY_LENGTH(call_args), &root);
-    TEST_ASSERT_NOT_EQUAL_UINT(CLI_JSON_NONE, root);
+    unsigned int root = JSON_NONE;
+    const Json *const json = cli_unity_parsed(call_args, CLI_UNITY_LENGTH(call_args), &root);
+    TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, root);
     VerbaLinea answer = {s_answer, sizeof(s_answer), 0ULL};
     run(&(ScriptsCallsCtx){.id = "counter", .tree = tree, .json = json, .args = root, .answer = &answer});
     TEST_ASSERT_TRUE(mmgr_line_ok(&answer));
@@ -49,13 +49,13 @@ static unsigned long long entry_answered(void (*run)(const ScriptsCallsCtx *args
 // the arguments of a call of one string, the whole path of `name` in the folder `tree`, as JSON into s_args
 static const char *path_args(const char *tree, const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .relative = name, .joined = path);
     VerbaLinea args = {s_args, sizeof(s_args), 0ULL};
     mmgr_line_ch(&args, '[');
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &args,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &args,
                .text_bytes = (const unsigned char *)path,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}));
     mmgr_line_ch(&args, ']');
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&args));
     return s_args;
@@ -63,14 +63,14 @@ static const char *path_args(const char *tree, const char *name)
 
 void test_a_call_runs_on_the_tree_set_and_on_none_where_none_is_set_or_the_root_does_not_fit(void)
 {
-    char tree[CLI_PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     cli_scripts_set_tree(&(CliScriptsTreeCfg){.root = "/srv/tree"});
     TEST_ASSERT_TRUE(tree_read(tree));
     TEST_ASSERT_EQUAL_STRING("/srv/tree", tree);
     cli_scripts_set_tree(&(CliScriptsTreeCfg){.root = NULL});
     TEST_ASSERT_FALSE(tree_read(tree));
     // a root past the room of a path, which a copy would cut to another folder
-    static char s_long[CLI_PATH_MAX_LEN + 8u];
+    static char s_long[PATH_MAX_LEN + 8u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'f', .bytes = sizeof(s_long) - 1u});
     s_long[0] = '/';
     cli_scripts_set_tree(&(CliScriptsTreeCfg){.root = s_long});
@@ -95,7 +95,7 @@ void test_the_file_on_display_and_the_text_of_a_file_that_no_view_holds_are_null
 
 void test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not(void)
 {
-    char tree[CLI_PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     cli_unity_folder("scripts_ignored", tree);
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(tree, init, 2u);
@@ -108,7 +108,7 @@ void test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not(vo
 
 void test_the_window_takes_the_last_open_once_with_its_place(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long line = 9ULL;
     unsigned long long column = 9ULL;
     CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_open, NULL, "[\"src/a.c\",3,7]"));
@@ -392,12 +392,12 @@ void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_n
 // a job of the ring reads and writes the head
 typedef struct
 {
-    CliSocket listener;
+    Socket listener;
     char head[2048];
     unsigned long long head_length;
 } ServedOnce;
 static ServedOnce s_served;
-static CliJobRing s_served_jobs = CLI_JOB_RING_INIT(s_served_jobs);
+static JobRing s_served_jobs = JOB_RING_INIT(s_served_jobs);
 
 // A head of a request that a job copies: from where, into where, and its bytes
 typedef struct
@@ -423,31 +423,31 @@ static void served_head_job(void *context)
 static void served_once(void *context)
 {
     (void)context;
-    CliSocket peer = {0ULL};
+    Socket peer = {0ULL};
     char head[sizeof(s_served.head)];
     unsigned long long length = 0ULL;
     head[0] = '\0';
-    if (EMBED_CALL(cli_listener_internal.socket_accept, CliListenerCtx, .listener_read = &s_served.listener,
+    if (EMBED_CALL(listener_internal.socket_accept, ListenerCtx, .listener_read = &s_served.listener,
                    .peer = &peer))
     {
-        EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &peer, .milliseconds = 10000u);
+        EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &peer, .milliseconds = 10000u);
         long long read = 1LL;
         int whole = 0;
         while ((read > 0LL) && !whole && (length + 1ULL < sizeof(head)))
         {
-            read = EMBED_CALL(cli_capacity_internal.socket_some, CliCapacityCtx, .sock = &peer,
+            read = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &peer,
                               .bytes_out = head + length, .capacity = sizeof(head) - 1ULL - length);
             length += (read > 0LL) ? (unsigned long long)read : 0ULL;
             head[length] = '\0';
             whole = (length >= 4ULL) && cellul.has(&(CatenaFinitaCfg){.src = head, .other = "\r\n\r\n", .cap = length});
         }
         ServedHead kept = {head, s_served.head, length};
-        cli_job_ring_run(&s_served_jobs, served_head_job, &kept);
-        (void)EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &peer, .bytes = SERVED_ANSWER,
+        job_ring_run(&s_served_jobs, served_head_job, &kept);
+        (void)EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &peer, .bytes = SERVED_ANSWER,
                          .size = CLI_UNITY_LENGTH(SERVED_ANSWER));
-        EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &peer);
+        EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &peer);
     }
-    EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &s_served.listener);
+    EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &s_served.listener);
 }
 
 void test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused(void)
@@ -468,10 +468,10 @@ void test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused(void
 
 void test_the_right_of_a_request_names_the_host_of_its_url(void)
 {
-    unsigned int root = CLI_JSON_NONE;
+    unsigned int root = JSON_NONE;
     static const char s_request[] = "[{\"url\":\"https://sonarcloud.io:443/api/x\"}]";
-    const CliJson *json = cli_unity_parsed(s_request, CLI_UNITY_LENGTH(s_request), &root);
-    char host[CLI_PATH_MAX_LEN];
+    const Json *json = cli_unity_parsed(s_request, CLI_UNITY_LENGTH(s_request), &root);
+    char host[PATH_MAX_LEN];
     TEST_ASSERT_EQUAL_STRING("sonarcloud.io", EMBED_CALL(calls_url_host, ScriptsCallsCtx, .json = json, .args = root,
                                                          .index = 0u, .path_out = host));
     json = cli_unity_parsed("[{\"url\":1}]", 11ULL, &root);
@@ -481,10 +481,10 @@ void test_the_right_of_a_request_names_the_host_of_its_url(void)
 
 void test_a_request_off_the_network_is_refused_with_what_it_was_for(void)
 {
-    EMBED_CALL(cli_net.disable, CliNetCfg, .off = 1);
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 1);
     const unsigned long long length =
         entry_answered(calls_net_request, NULL, "[{\"url\":\"http://example.invalid/x\",\"method\":\"POST\"}]");
-    EMBED_CALL(cli_net.disable, CliNetCfg, .off = 0);
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
     CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"impero is blocked from the network, and a POST request did not reach "
                          "http://example.invalid/x: Preferences or Help, Network, lets it on\"}",
                          s_answer, length);
@@ -493,12 +493,12 @@ void test_a_request_off_the_network_is_refused_with_what_it_was_for(void)
 void test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole(void)
 {
     unsigned int port = 0u;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_err_msg_port_internal.socket_listening, CliErrMsgPortCtx, .err_msg = &err_msg,
+    TEST_ASSERT_TRUE(EMBED_CALL(err_msg_port_internal.socket_listening, ErrMsgPortCtx, .err_msg = &err_msg,
                                 .port_pointer = &port, .listener = &s_served.listener));
-    static CliThread s_thread = {served_once, NULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread));
+    static Thread s_thread = {served_once, NULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_thread));
     VerbaLinea call_args = {s_args, sizeof(s_args), 0ULL};
     mmgr_line_put(&call_args, "[{\"url\":\"http://127.0.0.1:");
     mmgr_line_decimal(&call_args, port, 1u);
@@ -510,7 +510,7 @@ void test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole(vo
         cellul.has(&(CatenaFinitaCfg){.src = s_answer, .other = "\"body\":\"{\\\"total\\\":3}\"", .cap = length}));
     char head[sizeof(s_served.head)];
     ServedHead taken = {s_served.head, head, sizeof(head) - 1ULL};
-    cli_job_ring_run(&s_served_jobs, served_head_job, &taken);
+    job_ring_run(&s_served_jobs, served_head_job, &taken);
     static const char s_line[] = "GET /api/x?p=1 HTTP/1.1\r\n";
     TEST_ASSERT_EQUAL_STRING_LEN(s_line, head, sizeof(s_line) - 1u);
     TEST_ASSERT_TRUE(

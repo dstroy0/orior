@@ -68,9 +68,9 @@ static int place_given(const CliDeployTextCtx *args)
     }
     CliDeployPosition *const place = args->position_out;
     memor.set(&(MemoriaCfg){.dst = place, .val = 0, .bytes = sizeof(*place)});
-    place->here = cellul.starts(&(CatenaFinitaCfg){.src = args->text, .other = "here", .cap = CLI_POOL_BYTES});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = place->address.name, .src = args->text, .cap = CLI_PATH_MAX_LEN});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = place->address.folder, .src = "/srv/app", .cap = CLI_PATH_MAX_LEN});
+    place->here = cellul.starts(&(CatenaFinitaCfg){.src = args->text, .other = "here", .cap = POOL_BYTES});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = place->address.name, .src = args->text, .cap = PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = place->address.folder, .src = "/srv/app", .cap = PATH_MAX_LEN});
     return 1;
 }
 
@@ -181,7 +181,7 @@ static int head_given(const CliGitRootCommitCfg *args)
 // whether a send's job starts: the stand-in then runs the send itself before it answers
 static int s_jobs_start;
 
-static int job_start_given(const CliThreadCtx *args)
+static int job_start_given(const ThreadCtx *args)
 {
     if (!s_jobs_start)
     {
@@ -191,7 +191,7 @@ static int job_start_given(const CliThreadCtx *args)
     return 1;
 }
 
-static void job_waited_given(const CliThreadCtx *args)
+static void job_waited_given(const ThreadCtx *args)
 {
     (void)args;
 }
@@ -221,7 +221,7 @@ static const CliDeployOutNs s_test_switch = {.switch_line = switch_given};
 static const CliDeployIndexNs s_test_prune = {.prune = prune_given};
 static const CliDeployOutSecondsNs s_test_release = {.release_name = release_name_given};
 static const CliGitRootCommitNs s_test_head = {.head = head_given};
-static const CliThreadNs s_test_threads = {.job_start = job_start_given, .job_waited = job_waited_given};
+static const ThreadNs s_test_threads = {.job_start = job_start_given, .job_waited = job_waited_given};
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
 static const MinimumSecurityGuard *pool_guard(void)
@@ -252,7 +252,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define cli_deploy_index_internal s_test_prune
 #define cli_deploy_out_seconds_internal s_test_release
 #define cli_git_root_commit s_test_head
-#define cli_thread_internal s_test_threads
+#define thread_internal s_test_threads
 #define cli_deploy_work_taken work_given
 #define cli_deploy_work_released work_released_given
 #include "ui/cli/src/deploy/deploy_run.c"
@@ -266,7 +266,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #undef cli_deploy_index_internal
 #undef cli_deploy_out_seconds_internal
 #undef cli_git_root_commit
-#undef cli_thread_internal
+#undef thread_internal
 #undef cli_deploy_work_taken
 #undef cli_deploy_work_released
 
@@ -274,7 +274,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 static char s_why[4096];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
-static void printed_given(const CliEachLineSizeCfg *args)
+static void printed_given(const EachLineSizeCfg *args)
 {
     appended(s_printed, sizeof(s_printed), "\n");
     VerbaLinea line = {s_printed, sizeof(s_printed), CLI_UNITY_LENGTH(s_printed)};
@@ -300,7 +300,7 @@ static const char *why_read(void)
 static int printed_holds(const char *part)
 {
     return cellul.find(&(CatenaFinitaCfg){.src = s_printed, .cap = sizeof(s_printed), .other = part,
-                                          .other_cap = CLI_POOL_BYTES}) != NULL;
+                                          .other_cap = POOL_BYTES}) != NULL;
 }
 
 void setUp(void)
@@ -423,7 +423,7 @@ void test_a_failed_run_whose_summary_finds_no_cell_still_fails_and_prints_no_sum
     s_deployments[1].tos = 3u;
     s_send_fails = 4u;
     // the summary's cell for three places, as run_fail sizes it
-    s_refused_size = (3u * (CLI_ERR_MSG_MAX_LEN + (2u * CLI_PATH_MAX_LEN) + 8u)) + 128u;
+    s_refused_size = (3u * (ERR_MSG_MAX_LEN + (2u * PATH_MAX_LEN) + 8u)) + 128u;
     TEST_ASSERT_FALSE(ran("prod", CLI_DEPLOY_SEND, 0));
     TEST_ASSERT_EQUAL_STRING("1 of 3 places failed", why_read());
     TEST_ASSERT_EQUAL_STRING("\nrm -rf '/srv/app/releases/r1'", s_remote);
@@ -492,15 +492,15 @@ void test_more_places_than_the_pool_holds_say_so(void)
     s_deployments[1].to = many;
     s_deployments[1].tos = 4096u;
     TEST_ASSERT_FALSE(ran("prod", CLI_DEPLOY_PREVIEW, 0));
-    TEST_ASSERT_EQUAL_STRING(cli_message("deploy-run.deploy-json-more-entries"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("deploy-run.deploy-json-more-entries"), why_read());
 }
 
 void test_a_run_with_no_room_for_its_record_says_so(void)
 {
-    cli_unity_pool_filled(g_cli_deploy_owner);
+    cli_unity_pool_filled(g_deploy_owner);
     TEST_ASSERT_FALSE(ran("prod", CLI_DEPLOY_PREVIEW, 0));
     cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_STRING(cli_message("deploy-run.cells-cannot-meet-run"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("deploy-run.cells-cannot-meet-run"), why_read());
 }
 
 void test_a_deployment_in_place_sends_every_place_its_files_directly(void)

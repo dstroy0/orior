@@ -9,7 +9,7 @@
 #include "ui/cli/src/plugins/validate_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_lean[CLI_NAME_MAX_LEN];
+static char s_lean[NAME_MAX_LEN];
 
 // the work state of the validation that setUp takes and tearDown gives back
 static CliValidateWorkState *s_work;
@@ -37,14 +37,14 @@ void setUp(void)
 void tearDown(void)
 {
     g_platform_guard->buf_release(s_work->json.node, mmgr_owner_of_buf(platform_pool_series(), s_work->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_work->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(s_work->manifest.node,
                                   mmgr_owner_of_buf(platform_pool_series(), s_work->manifest.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_work->manifest),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_work->manifest),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->buf_release(s_work->output, g_cli_plugins_owner);
-    g_platform_guard->buf_release(s_work, g_cli_plugins_owner);
+    g_platform_guard->buf_release(s_work->output, g_plugins_owner);
+    g_platform_guard->buf_release(s_work, g_plugins_owner);
     s_work = NULL;
 }
 
@@ -74,5 +74,5 @@ void test_a_theorems_untrusted_axioms_are_reported_at_its_declaration(void)
     CLI_TEST_ASSERT_TEXT("one", s_untrusted, untrusted.at);
     TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_work->finding_text + s_work->findings[0].message,
                                                       .other = "one rests on sorryAx",
-                                                      .cap = CLI_POOL_BYTES}));
+                                                      .cap = POOL_BYTES}));
 }

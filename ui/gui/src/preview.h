@@ -35,10 +35,10 @@ int gui_preview_wheel(const GuiPreviewCfg *args);
 unsigned int gui_preview_press(const GuiPreviewCfg *args);
 struct GuiPreviewCfg
 {
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
-    const GuiFrame *frame;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
+    const WindowFrame *frame;
     int rows;
     int x;
     int y;
@@ -67,9 +67,9 @@ typedef struct GuiPreviewImageCfg GuiPreviewImageCfg;
 void gui_preview_image_draw(const GuiPreviewImageCfg *args);
 struct GuiPreviewImageCfg
 {
-    GuiRaster *raster;
-    GuiRect place;
-    GuiRect clip;
+    Raster *raster;
+    Rect place;
+    Rect clip;
     CliPreviewImage source;
     int (*row)(const CliPreviewImageCfg *args);
 };

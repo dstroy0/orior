@@ -13,7 +13,7 @@ CliSpan cli_purpose_trimmed_start(const CliPurposeLinesSpanCfg *args)
     while (span.length > 0ULL)
     {
         unsigned int character = 0u;
-        const unsigned long long step = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        const unsigned long long step = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                    .text_bytes = (const unsigned char *)span.at, .length = span.length,
                                                    .at = 0ULL, .character = &character);
         if (!EMBED_CALL(cli_files_character_internal.fuzzy_white, CliFilesLetterCtx, .character = character))
@@ -33,7 +33,7 @@ CliSpan cli_purpose_trim(const CliPurposeLinesSpanCfg *args)
     for (unsigned long long at = 0ULL; at < span.length;)
     {
         unsigned int character = 0u;
-        const unsigned long long step = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        const unsigned long long step = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                    .text_bytes = (const unsigned char *)span.at, .length = span.length,
                                                    .at = at, .character = &character);
         at += step;
@@ -45,7 +45,7 @@ CliSpan cli_purpose_trim(const CliPurposeLinesSpanCfg *args)
 
 int cli_purpose_starts(const CliPurposeLinesSpanCfg *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     return (args->span.length >= length) &&
            (memor.cmp(&(MemoriaCfg){.src = args->span.at, .other = args->text, .bytes = length}) == 0);
 }
@@ -56,7 +56,7 @@ int cli_purpose_license(const CliPurposeLinesCfg *args)
     for (unsigned int word_text = 0u; word_text < 2u; word_text += 1u)
     {
         const unsigned long long size =
-            cellul.len(&(CatenaFinitaCfg){.src = s_words[word_text], .cap = CLI_POOL_BYTES});
+            cellul.len(&(CatenaFinitaCfg){.src = s_words[word_text], .cap = POOL_BYTES});
         for (unsigned long long at = 0ULL; (at + size) <= args->length; at += 1ULL)
         {
             if (cellul.starts(
@@ -77,10 +77,10 @@ void cli_purpose_uncommented(const CliPurposeLinesCountCfg *args)
             EMBED_CALL(cli_purpose_lines_span.purpose_trimmed_start, CliPurposeLinesSpanCfg, .span = args->lines[at]);
         if (EMBED_CALL(cli_purpose_lines_span.purpose_starts, CliPurposeLinesSpanCfg, .span = rest, .text = args->mark))
         {
-            const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->mark, .cap = CLI_POOL_BYTES});
+            const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->mark, .cap = POOL_BYTES});
             rest = (CliSpan){rest.at + size, rest.length - size};
         }
-        const unsigned long long marks = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+        const unsigned long long marks = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                     .text = rest.at, .at = 0ULL, .size = rest.length, .set = "!/*#");
         rest = (CliSpan){rest.at + marks, rest.length - marks};
         rest = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg, .span = rest);

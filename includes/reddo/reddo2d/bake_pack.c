@@ -22,7 +22,7 @@ typedef struct
 {
     BakeOrder *orders;
     BakeOrder *scratch;
-    GuiSkyline skylines[REDDO2D_PAGES];
+    Skyline skylines[REDDO2D_PAGES];
     unsigned int extent[REDDO2D_PAGES][2];
     unsigned int pages;
     void *cell;
@@ -74,7 +74,7 @@ static int pack_same(const BakeOrder *one, const BakeOrder *other)
 static unsigned int pack_taken(Pack *pack, const Bake *bake, unsigned int side)
 {
     const unsigned long long orders = (((unsigned long long)bake->frames_count * sizeof(BakeOrder)) + 7ULL) & ~7ULL;
-    const unsigned long long slots = GUI_SKYLINE_SLOTS(side) * sizeof(embed_u16);
+    const unsigned long long slots = SKYLINE_SLOTS(side) * sizeof(embed_u16);
     pack->cell = g_platform_guard->temporary_buf_alloc((size_t)((2ULL * orders) + (3ULL * slots * REDDO2D_PAGES)),
                                                        bake->args->owner);
     if (pack->cell == NULL)
@@ -87,7 +87,7 @@ static unsigned int pack_taken(Pack *pack, const Bake *bake, unsigned int side)
     place += 2ULL * orders;
     for (unsigned int page = 0u; page < REDDO2D_PAGES; page += 1u)
     {
-        GuiSkyline *const skyline = &pack->skylines[page];
+        Skyline *const skyline = &pack->skylines[page];
         skyline->segment_x = (embed_u16 *)(void *)place;
         skyline->segment_y = (embed_u16 *)(void *)(place + slots);
         skyline->segment_width = (embed_u16 *)(void *)(place + (2ULL * slots));
@@ -121,21 +121,21 @@ static unsigned int pack_frame_placed(Pack *pack, BakeFrame *frame)
         {
             return REDDO2D_TABLE_FULL;
         }
-        GuiSkyline *const skyline = &pack->skylines[page];
+        Skyline *const skyline = &pack->skylines[page];
         if (page == pack->pages)
         {
-            EMBED_CALL(gui_skyline.cleared, GuiSkylineCfg, .skyline = skyline);
+            EMBED_CALL(compositor_skyline.cleared, SkylineCfg, .skyline = skyline);
             pack->extent[page][0] = 0u;
             pack->extent[page][1] = 0u;
         }
         embed_u32 x = 0u;
         embed_u32 y = 0u;
-        const embed_u32 at = EMBED_CALL(gui_skyline.fit, GuiSkylineCfg, .skyline_read = skyline, .width = width,
+        const embed_u32 at = EMBED_CALL(compositor_skyline.fit, SkylineCfg, .skyline_read = skyline, .width = width,
                                         .height = height, .x_out = &x, .y_out = &y);
         if (at < skyline->segments)
         {
-            EMBED_CALL(gui_skyline.taken, GuiSkylineCfg, .skyline = skyline, .width = width, .height = height, .at = at,
-                       .y_out = &y);
+            EMBED_CALL(compositor_skyline.taken, SkylineCfg, .skyline = skyline, .width = width, .height = height,
+                       .at = at, .y_out = &y);
             frame->page = page;
             frame->x = x;
             frame->y = y;
@@ -216,20 +216,20 @@ static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, R
 // The page `page` filled from the text of the pixels into `raster`, and given to the caller. Its frames are the run of
 // the orders from `*at`, which moves past them. The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the text does
 // not read
-static unsigned int pack_page_put(const Bake *bake, const Pack *pack, unsigned int page, GuiRaster *raster,
+static unsigned int pack_page_put(const Bake *bake, const Pack *pack, unsigned int page, Raster *raster,
                                   unsigned int *at)
 {
     raster->width = pack->extent[page][0];
     raster->height = pack->extent[page][1];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = raster->pixels, .val = 0u,
-               .bytes = (size_t)raster->width * raster->height * sizeof(GuiColor));
+               .bytes = (size_t)raster->width * raster->height * sizeof(Color));
     for (; (*at < bake->frames_count) && (pack->orders[*at].page == page); *at += 1u)
     {
         const BakeFrame *const frame = &bake->frames[pack->orders[*at].frame];
-        const unsigned long long row_bytes = (unsigned long long)frame->width * sizeof(GuiColor);
+        const unsigned long long row_bytes = (unsigned long long)frame->width * sizeof(Color);
         for (unsigned int y = 0u; y < frame->height; y += 1u)
         {
-            GuiColor *const row = raster->pixels + ((size_t)(frame->y + y) * raster->width) + frame->x;
+            Color *const row = raster->pixels + ((size_t)(frame->y + y) * raster->width) + frame->x;
             if (platform_text_read(&bake->pixels, frame->pixels + (y * row_bytes), row, row_bytes) == 0)
             {
                 return REDDO2D_NO_CELL;
@@ -273,7 +273,7 @@ static unsigned int pack_atlas_made(Bake *bake, const Pack *pack)
             return REDDO2D_TEXT_LONG;
         }
     }
-    GuiRaster raster = {.pixels = g_platform_guard->temporary_buf_alloc((size_t)widest * tallest * sizeof(GuiColor),
+    Raster raster = {.pixels = g_platform_guard->temporary_buf_alloc((size_t)widest * tallest * sizeof(Color),
                                                                         bake->args->owner)};
     if (raster.pixels == NULL)
     {

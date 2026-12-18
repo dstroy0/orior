@@ -118,7 +118,7 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$EMBEDDED_TYPES/include" -DMMG
     -DMMGR_CARCER_OWNERS=1024u "${MMGR_REGION_WORDS[@]}")
 # the window block's parts of the program's own, after the toolkit's: the tab beads, Preferences' tabs' and the
 # editor's tabs', a segment each. Then the chosen theme's image behind the editor, one segment
-WINDOW_WORDS=('-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)')
+WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)')
 
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc" ;;
@@ -249,7 +249,7 @@ words_of() {
     LIBRARY_WORDS=()
     case "$target" in
         # A program of Windows embeds the manifest that makes it aware of long paths. Without it, Windows refuses a
-        # path of more than MAX_PATH units, and a path of the command line can be CLI_PATH_MAX_LEN bytes
+        # path of more than MAX_PATH units, and a path of the command line can be PATH_MAX_LEN bytes
         *windows*) SUFFIX=".exe"; LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid
                                              -Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(cygpath -m "$TOP/src/cu/long_paths.manifest")") ;;
         # the watch of the tree on macOS reads FSEvents, which CoreServices gives

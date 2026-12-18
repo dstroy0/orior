@@ -13,36 +13,36 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    GuiBase base;
-    cli_check(EMBED_CALL(gui_base_width.init, GuiBaseWidthCfg, .base = &base, .width = 1440u, .height = 920u),
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    Base base;
+    cli_check(EMBED_CALL(base_width.init, BaseWidthCfg, .base = &base, .width = 1440u, .height = 920u),
               "a base for the window is made");
     static GuiMenubar s_menubar;
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &s_menubar);
-    GuiSideMenu side_menu;
-    EMBED_CALL(gui_side_menu_table.init, GuiSideMenuInitCfg, .side_menu = &side_menu);
-    GuiSides sides;
-    EMBED_CALL(gui_sides.init, GuiSidesCfg, .sides = &sides);
-    GuiDocks docks;
-    EMBED_CALL(gui_docks.init, GuiDocksCfg, .docks = &docks);
-    GuiAutohide claim;
-    EMBED_CALL(gui_autohide_still_table.init, GuiAutohideStillCfg, .claim = &claim, .now_ms = 1000ULL);
-    EMBED_CALL(gui_autohide_on.set, GuiAutohideOnCfg, .claim = &claim, .on = 1, .now_ms = 1000ULL);
+    SideMenu side_menu;
+    EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu);
+    Sides sides;
+    EMBED_CALL(window_sides.init, SidesCfg, .sides = &sides);
+    Docks docks;
+    EMBED_CALL(window_docks.init, DocksCfg, .docks = &docks);
+    Autohide claim;
+    EMBED_CALL(autohide_still_table.init, AutohideStillCfg, .claim = &claim, .now_ms = 1000ULL);
+    EMBED_CALL(autohide_on.set, AutohideOnCfg, .claim = &claim, .on = 1, .now_ms = 1000ULL);
     const int grown_top_before = claim.grown_top;
 
     GuiStages stages = {0};
@@ -85,7 +85,7 @@ int program_main(int word_count, char **words)
                   (claim.last_top == first->frame.claim.reveal_top),
               "the claim's slats are put back to where the first stage has them");
 
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

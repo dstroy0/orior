@@ -177,7 +177,7 @@ static unsigned int runs_reading(const CliPreviewItems *items, const char *text,
     return count;
 }
 
-// how many runs of `items` read `text` and no more, each alone, whether or not a run touches it
+// how many runs of `items` read exactly `text`, each alone, whether a run touches it or not
 static unsigned int items_reading(const CliPreviewItems *items, const char *text)
 {
     const unsigned int length = (unsigned int)CLI_UNITY_LENGTH(text);
@@ -219,11 +219,11 @@ static void released(CliPreviewItems *items)
 {
     if (items->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items->cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items->cell, g_preview_owner);
     }
     if (items->text_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(items->text_cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(items->text_cell, g_preview_owner);
     }
     *items = (CliPreviewItems){0};
 }
@@ -367,7 +367,7 @@ void test_a_relation_that_starts_the_right_cell_of_an_align_row_is_spaced_on_bot
                                  "\\end{align*}\n";
     CliPreviewItems items;
     positioned(s_text, &items);
-    // a thick space parts each relation from the cells on both sides, so no run joins them
+    // a thick space parts each relation from the cells on both sides. No run thus joins them
     TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "a=", NULL));
     TEST_ASSERT_EQUAL_UINT(0u, runs_reading(&items, "=b", NULL));
     CliPreviewItem equals = {0};
@@ -591,7 +591,7 @@ static unsigned int line_reading(const CliPreviewItems *items, const char *text)
 
 void test_input_and_include_read_their_files_from_the_folder_at_the_line_of_their_command(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("latex_include", folder);
     cli_unity_file(folder, "part.tex", "Alpha\n\nBeta\n");
     cli_unity_file(folder, "one.tex", "Gamma\n\n\\input{inner}\n");
@@ -646,7 +646,7 @@ static void paper_folder_heard(void *context, const char *name, int folder)
 // The paper in `folder` set out: its signals each printed, and how many there are. The pages print after them
 static unsigned int paper_signals(const char *folder)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_put(&line, "/main.tex");
@@ -655,7 +655,7 @@ static unsigned int paper_signals(const char *folder)
     {
         return 0u;
     }
-    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_preview_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
     TEST_ASSERT_NOT_NULL(text);
     unsigned long long got = 0ULL;
     TEST_ASSERT_TRUE(platform_file_read(path, text, size + 1ULL, &got));
@@ -672,7 +672,7 @@ static unsigned int paper_signals(const char *folder)
         {
             continue;
         }
-        char shown[CLI_PATH_MAX_LEN];
+        char shown[PATH_MAX_LEN];
         VerbaLinea said = {shown, sizeof(shown), 0ULL};
         mmgr_line_put(&said, folder);
         mmgr_line_put(&said, " line ");
@@ -688,7 +688,7 @@ static unsigned int paper_signals(const char *folder)
         }
         signals += 1u;
     }
-    char pages[CLI_PATH_MAX_LEN];
+    char pages[PATH_MAX_LEN];
     VerbaLinea counted = {pages, sizeof(pages), 0ULL};
     mmgr_line_put(&counted, folder);
     mmgr_line_put(&counted, " pages ");
@@ -698,7 +698,7 @@ static unsigned int paper_signals(const char *folder)
         TEST_MESSAGE(pages);
     }
     released(&items);
-    g_platform_guard->buf_release(text, g_cli_preview_owner);
+    g_platform_guard->buf_release(text, g_preview_owner);
     return signals;
 }
 
@@ -713,7 +713,7 @@ void test_each_research_paper_of_the_tree_sets_with_no_command_unknown(void)
     unsigned int papers = 0u;
     for (unsigned int group = 0u; group < s_groups.count; group += 1u)
     {
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         VerbaLinea line = {folder, sizeof(folder), 0ULL};
         mmgr_line_put(&line, "../../theory/");
         mmgr_line_put(&line, s_groups.name[group]);
@@ -722,7 +722,7 @@ void test_each_research_paper_of_the_tree_sets_with_no_command_unknown(void)
         (void)platform_folder_listed(folder, paper_folder_heard, &s_papers);
         for (unsigned int paper = 0u; paper < s_papers.count; paper += 1u)
         {
-            char paper_folder[CLI_PATH_MAX_LEN];
+            char paper_folder[PATH_MAX_LEN];
             VerbaLinea named = {paper_folder, sizeof(paper_folder), 0ULL};
             mmgr_line_put(&named, folder);
             mmgr_line_ch(&named, '/');
@@ -893,7 +893,7 @@ static void booktabs_written(char *text, unsigned int rows)
 
 void test_the_bottom_rule_of_a_long_table_stays_on_the_page_of_its_last_row(void)
 {
-    // Longtable and booktabs put \nobreak before a rule, so the page breaks before the last row and not under it. A
+    // Longtable and booktabs put \nobreak before a rule. The page thus breaks before the last row and not under it. A
     // space above the table from 0pt to 11pt moves its rows through one row's pitch. Some count of rows ends the table
     // at the foot of the first page. For that count, one of the spaces leaves room for the last row and not for the
     // rule
@@ -927,7 +927,7 @@ void test_the_bottom_rule_of_a_long_table_stays_on_the_page_of_its_last_row(void
 
 void test_the_text_after_a_long_table_stands_ltpost_and_a_baseline_under_its_bottom_rule(void)
 {
-    // The head of the table ends in a rule, so the list after the table has a depth of 0. The line after it takes
+    // The head of the table ends in a rule. The list after the table thus has a depth of 0. The line after it takes
     // \LTpost, 12pt, and a whole baselineskip of 12pt
     static char s_text[BOOKTABS_BYTES];
     booktabs_written(s_text, 3u);
@@ -961,8 +961,8 @@ static int display_span(const char *text, const char *first)
 
 void test_a_display_under_a_short_line_takes_the_short_skips(void)
 {
-    // The line above the first display ends far left of the formula, so the display takes 0pt above and 6pt below.
-    // The line above the second reaches past its middle, so the display takes 10pt above and below
+    // The line above the first display ends far left of the formula. That display takes 0pt above and 6pt below.
+    // The line above the second reaches past its middle. That display takes 10pt above and below
     static const char s_short[] = "\\documentclass{article}\n"
                                   "\\begin{document}\n"
                                   "\\noindent Short.\n"
@@ -1040,7 +1040,7 @@ void test_a_top_float_goes_above_the_text_that_came_before_it_on_its_page(void)
     TEST_ASSERT_TRUE(baseline_of(&boxed) < baseline_of(&topped));
     TEST_ASSERT_TRUE(baseline_of(&topped) < baseline_of(&before));
     TEST_ASSERT_TRUE(baseline_of(&before) < baseline_of(&after));
-    // the float goes away from the text, so the paragraph after it takes its indent
+    // the float goes away from the text. The paragraph after it thus takes its indent
     TEST_ASSERT_EQUAL_INT(before.x, after.x);
     released(&items);
 }
@@ -1061,8 +1061,8 @@ void test_a_top_float_past_topnumber_waits_for_the_top_of_the_next_page(void)
                                  "\n" PAGE_TEN PAGE_TEN PAGE_TEN PAGE_TEN PAGE_TEN PAGE_TEN "\\end{document}\n";
     CliPreviewItems items;
     positioned(s_text, &items);
-    // the first float takes the top of the first page. The page takes one top float, so the second goes to the top of
-    // the next page, above the text that the page carries over
+    // the first float takes the top of the first page. The page takes one top float. The second thus goes to the top
+    // of the next page, above the text that the page carries over
     CliPreviewItem first = {0};
     CliPreviewItem one = {0};
     CliPreviewItem two = {0};
@@ -1103,8 +1103,8 @@ void test_a_page_float_and_the_floats_that_a_clearpage_flushes_take_pages_of_the
                                  "\\end{document}\n";
     CliPreviewItems items;
     positioned(s_text, &items);
-    // The page float is too small for \floatpagefraction, so it waits. The page takes no float under totalnumber, so
-    // the table waits too. The command \clearpage puts both on a page of floats. The text after it starts the page
+    // The page float is too small for \floatpagefraction, and it waits. The page takes no float under totalnumber,
+    // and the table waits too. The command \clearpage puts both on a page of floats. The text after it starts the page
     // after that
     CliPreviewItem first = {0};
     CliPreviewItem paged = {0};
@@ -1165,8 +1165,8 @@ void test_a_caption_of_the_caption_package_hangs_its_lines_under_its_text_in_its
                                  "\\end{document}\n";
     CliPreviewItems items;
     positioned(s_text, &items);
-    // The label reads "Figure 1." and the text starts after it. The second line starts under the text, not under the
-    // label. The caption is \small, 9pt in the 10pt class
+    // The label reads "Figure 1." and the text starts after it. The second line starts under the text, and the
+    // label has nothing under it. The caption is \small, 9pt in the 10pt class
     CliPreviewItem label = {0};
     CliPreviewItem number = {0};
     CliPreviewItem alpha = {0};
@@ -1334,7 +1334,7 @@ void test_the_plugin_names_the_faces_and_they_stay_while_it_names_the_same(void)
     released(&items);
     const unsigned int changes = latex_faces_changes();
     const char *const math = latex_file_path(LATEX_FILE_MATH);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = math, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = math, .cap = PATH_MAX_LEN});
     const unsigned long long ending = sizeof(LATEX_MATH_FACE_PATH) - 1ULL;
     TEST_ASSERT_TRUE(length > ending);
     TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = math + (length - ending),

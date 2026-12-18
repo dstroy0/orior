@@ -77,7 +77,7 @@ typedef struct CliStoredText
     // the next text stored
     struct CliStoredText *next;
     // its key
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     // its lines, in movable cells sized to them. A paged text holds no units here. Its words cell holds the two states
     // of each line, its regions and the place of its runs
     CliStoredLines lines;
@@ -95,7 +95,7 @@ typedef struct CliStoredText
     unsigned long long hunks_serial;
     int hunks_known;
     // the key of the grammar that colors the text, empty for none, and how many names the tokens of that grammar take
-    char grammar[CLI_NAME_MAX_LEN];
+    char grammar[NAME_MAX_LEN];
     unsigned int names;
     // the states that its lines start from and end in. The walk writes each state once, with a NUL at its end, in a
     // movable cell of its own sized to its text. A movable cell of CLI_DOC_STATES_MAX places holds the identities of

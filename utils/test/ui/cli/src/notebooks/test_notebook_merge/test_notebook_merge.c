@@ -42,22 +42,22 @@ static const char *const s_deleted[2][2] = {{"code", "a = 1"}, {"code", "b = 2\n
 static const char *const s_changed_c[4][2] = {
     {"code", "a = 1"}, {"code", "b = 2\nprint(b)"}, {"code", "c = 33\nprint(c)"}, {"markdown", "note"}};
 
-static CliJsonNode s_node[1u << 14u];
+static JsonTreeJsonNode s_node[1u << 14u];
 
 static char s_text[1u << 18u];
 
 static CfgJsonToken s_token[1u << 14u];
 
-static CliJson s_json;
+static Json s_json;
 
 static char s_out[1u << 16u];
 
 static char s_error[256];
 
 // the tree emptied
-static CliJson *tree_emptied(void)
+static Json *tree_emptied(void)
 {
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
                .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
                .text_max = sizeof(s_text));
     return &s_json;
@@ -72,16 +72,16 @@ static unsigned int notebook_of(const char *const (*cells)[2], unsigned int coun
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? ",{\"cell_type\":" : "{\"cell_type\":");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line, .text = cells[at][0],
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = cells[at][0],
                    .length = CLI_UNITY_LENGTH(cells[at][0]));
         mmgr_line_put(&line, ",\"source\":");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &line, .text = cells[at][1],
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = cells[at][1],
                    .length = CLI_UNITY_LENGTH(cells[at][1]));
         mmgr_line_put(&line, ",\"metadata\":{}}");
     }
     mmgr_line_put(&line, "]}");
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    return EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = &s_json,
+    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json,
                       .text = text, .size = line.at, .tokens = s_token,
                       .tokens_max = sizeof(s_token) / sizeof(s_token[0]), .err_msg = &err_msg);
 }
@@ -89,27 +89,27 @@ static unsigned int notebook_of(const char *const (*cells)[2], unsigned int coun
 // a cell's source as one string into `line`, a list of lines joined
 static void source_written(unsigned int cell, VerbaLinea *line)
 {
-    const unsigned int source = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
+    const unsigned int source = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                            .object = cell, .name = "source");
-    if (source == CLI_JSON_NONE)
+    if (source == JSON_NONE)
     {
         mmgr_line_put(line, "gone");
         return;
     }
-    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_json, .node = source,
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json, .node = source,
                    .type = CFG_JSON_STRING))
     {
-        mmgr_line_put(line, EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        mmgr_line_put(line, EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                        .json_read = &s_json, .node = source, .length_pointer = NULL));
         return;
     }
-    for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = source, .index = at) != CLI_JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                          .json_read = &s_json, .array = source, .index = at) != JSON_NONE;
          at += 1u)
     {
         mmgr_line_put(line,
-                      EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &s_json,
-                                 .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                      EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                 .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                     .json_read = &s_json, .array = source, .index = at),
                                  .length_pointer = NULL));
     }
@@ -120,30 +120,30 @@ static void assert_merged(const char *required, unsigned int merged)
 {
     char text[1024];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    const unsigned int entries = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int entries = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                             .json_read = &s_json, .object = merged, .name = "entries");
-    for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = entries, .index = at) != CLI_JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                          .json_read = &s_json, .array = entries, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int entry = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int entry = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = &s_json, .array = entries, .index = at);
-        const unsigned int take = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int take = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                              .json_read = &s_json, .object = entry, .name = "take");
         mmgr_line_put(&line, (at > 0u) ? ";" : "");
-        if (take != CLI_JSON_NONE)
+        if (take != JSON_NONE)
         {
             source_written(take, &line);
             continue;
         }
-        const unsigned int conflict = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int conflict = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                  .json_read = &s_json, .object = entry, .name = "conflict");
         mmgr_line_ch(&line, '<');
-        source_written(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
+        source_written(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                   .object = conflict, .name = "ours"),
                        &line);
         mmgr_line_ch(&line, '|');
-        source_written(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
+        source_written(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                   .object = conflict, .name = "theirs"),
                        &line);
         mmgr_line_ch(&line, '>');
@@ -200,9 +200,9 @@ void test_a_merges_memory_is_sized_to_its_notebooks_and_released(void)
     const unsigned int ours = notebook_of(s_ours, 5u);
     const unsigned int theirs = notebook_of(s_theirs, 5u);
     (void)EMBED_CALL(cli_notebook.merge, CliNotebookCfg, .json = &s_json, .base = base, .ours = ours, .theirs = theirs);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_notebook_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_notebook_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(1024ULL, mmgr_owner_high_water(g_cli_notebook_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_notebook_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_notebook_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(1024ULL, mmgr_owner_high_water(g_notebook_owner));
 }
 
 void test_a_diff_reads_sources_and_outputs(void)

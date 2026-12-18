@@ -18,7 +18,7 @@
 
 void cli_schema_store_begin(const CliSchemaStoreCtx *args)
 {
-    EMBED_CALL(cli_json_tree.json_clear, CliJsonTreeCfg, .json = &args->store->json);
+    EMBED_CALL(json_tree.json_clear, JsonTreeCfg, .json = &args->store->json);
     args->store->documents = 0u;
     args->store->missings = 0u;
 }
@@ -41,32 +41,32 @@ typedef struct
 EMBED_INLINE void store_url_key(const SchemaStoreCtx *args)
 {
     const char *const scheme = cellul.find(
-        &(CatenaFinitaCfg){.src = args->url, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = args->url, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES});
     const char *const rest = (scheme != NULL) ? scheme + 3 : args->url;
-    unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES});
+    unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES});
     size =
-        EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = rest, .at = size, .set = "#/");
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = rest, .at = size, .set = "#/");
     mmgr_line_put_n(args->out, rest, size);
 }
 
 int cli_schema_cache_path(const CliSchemaUrlCtx *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char schemas[CLI_PATH_MAX_LEN];
-    char key[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char schemas[PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
     VerbaLinea line = {key, sizeof(key), 0ULL};
     EMBED_CALL(store_url_key, SchemaStoreCtx, .work = args->work, .url = args->url, .out = &line);
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder) || !mmgr_line_ok(&line))
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder) || !mmgr_line_ok(&line))
     {
         return 0;
     }
-    char name[CLI_PATH_MAX_LEN];
+    char name[PATH_MAX_LEN];
     VerbaLinea named = {name, sizeof(name), 0ULL};
     for (unsigned long long at = 0ULL; at < line.at;)
     {
         unsigned long long length = 0ULL;
-        const unsigned int character =
-            EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = key, .size = line.at, .at = at, .length = &length);
+        const unsigned int character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = key, .size = line.at,
+                                                  .at = at, .length = &length);
         // Explicit cast reads the byte as its code point
         const int allowed =
             ((character < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)character})) ||
@@ -80,8 +80,8 @@ int cli_schema_cache_path(const CliSchemaUrlCtx *args)
     {
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "schemas", .joined = schemas);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = schemas, .relative = name, .joined = args->out_capacity);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "schemas", .joined = schemas);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = schemas, .relative = name, .joined = args->out_capacity);
     return 1;
 }
 
@@ -108,10 +108,10 @@ EMBED_INLINE void store_strip(const SchemaStoreCtx *args)
             continue;
         }
         unsigned long long end = 0ULL;
-        if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = text + at, .size = size - at,
+        if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text + at, .size = size - at,
                        .prefix = "//"))
         {
-            end = EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text + at, .length_value = size - at,
+            end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + at, .length_value = size - at,
                              .required = "\n", .size = 1u, .at_pointer = &end)
                       ? at + end
                       : size;
@@ -119,10 +119,10 @@ EMBED_INLINE void store_strip(const SchemaStoreCtx *args)
             at = end;
             continue;
         }
-        if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = text + at, .size = size - at,
+        if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text + at, .size = size - at,
                        .prefix = "/*"))
         {
-            end = EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = text + at + 2u,
+            end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + at + 2u,
                              .length_value = size - at - 2u, .required = "*/", .size = 2u, .at_pointer = &end)
                       ? at + 2u + end + 2u
                       : size;
@@ -145,7 +145,7 @@ EMBED_INLINE int store_missing(const SchemaStoreCtx *args)
     for (unsigned int at = 0u; at < args->store_read->missings; at += 1u)
     {
         if (cellul.eq(
-                &(CatenaFinitaCfg){.src = args->store_read->missing[at], .other = args->key, .cap = CLI_POOL_BYTES}))
+                &(CatenaFinitaCfg){.src = args->store_read->missing[at], .other = args->key, .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -158,7 +158,7 @@ EMBED_INLINE void store_missed(const SchemaStoreCtx *args)
 {
     if (args->store->missings < CLI_SCHEMA_MISSING)
     {
-        VerbaLinea line = {args->store->missing[args->store->missings], CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea line = {args->store->missing[args->store->missings], PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, args->key);
         (void)mmgr_line_finish(&line);
         args->store->missings += 1u;
@@ -173,21 +173,21 @@ EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
     int *mapped = args->mapped;
     *mapped = 0;
     const char *path = args->key;
-    char path_buf[CLI_PATH_MAX_LEN];
+    char path_buf[PATH_MAX_LEN];
     if (cellul.find(&(CatenaFinitaCfg){
-            .src = args->key, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES}) != NULL)
+            .src = args->key, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL)
     {
-        char required[CLI_PATH_MAX_LEN];
+        char required[PATH_MAX_LEN];
         VerbaLinea line = {required, sizeof(required), 0ULL};
         EMBED_CALL(store_url_key, SchemaStoreCtx, .work = args->work, .url = args->key, .out = &line);
         for (unsigned int at = 0u; at < 5u; at += 1u)
         {
-            if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_schema_bundled[at][0], .cap = CLI_POOL_BYTES}) ==
+            if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_schema_bundled[at][0], .cap = POOL_BYTES}) ==
                  line.at) &&
                 (memor.cmp(&(MemoriaCfg){.src = g_cli_schema_bundled[at][0], .other = required, .bytes = line.at}) ==
                  0))
             {
-                *size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_schema_bundled[at][1], .cap = CLI_POOL_BYTES});
+                *size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_schema_bundled[at][1], .cap = POOL_BYTES});
                 return g_cli_schema_bundled[at][1];
             }
         }
@@ -198,11 +198,11 @@ EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
         }
         path = path_buf;
     }
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                  .size_pointer = size, .owner = g_cli_schema_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                  .size_pointer = size, .owner = g_schema_owner);
     if ((bytes != NULL) && (*size > CLI_SCHEMA_DOCUMENT_TEXT))
     {
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_schema_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_schema_owner);
         return NULL;
     }
     *mapped = (bytes != NULL);
@@ -210,37 +210,37 @@ EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
 }
 
 // `size` bytes of a schema's `text` read into the store's tree. The call takes its comments out in a cell of its size,
-// and its tokens in a cell of their count. It gives both back after. Its root, CLI_JSON_NONE where the call could not
+// and its tokens in a cell of their count. It gives both back after. Its root, JSON_NONE where the call could not
 // read it
 EMBED_INLINE unsigned int store_read(const SchemaStoreCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
-    char *const stripped = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_schema_owner);
+    char *const stripped = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_schema_owner);
     if (stripped == NULL)
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
     EMBED_CALL(store_strip, SchemaStoreCtx, .work = args->work, .text = text, .size = size, .stripped = stripped);
     const unsigned int tokens_max =
-        EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = stripped, .size = size) + 1u;
+        EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = stripped, .size = size) + 1u;
     CfgJsonToken *const tokens = (tokens_max <= CLI_SCHEMA_TOKENS)
                                      ? g_platform_guard->temporary_buf_alloc(
-                                           (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_cli_schema_owner)
+                                           (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_schema_owner)
                                      : NULL;
-    unsigned int root = CLI_JSON_NONE;
-    if ((tokens != NULL) && EMBED_CALL(cli_json_tree_nodes.json_capacity, CliJsonTreeNodesCfg,
+    unsigned int root = JSON_NONE;
+    if ((tokens != NULL) && EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg,
                                        .json = &args->store->json, .nodes = tokens_max, .text_u64 = size))
     {
         char why[256];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        root = EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg,
+        root = EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
                           .json = &args->store->json, .text = stripped, .size = size, .tokens = tokens,
                           .tokens_max = tokens_max, .err_msg = &err_msg);
-        root = args->store->json.full ? CLI_JSON_NONE : root;
+        root = args->store->json.full ? JSON_NONE : root;
     }
-    g_platform_guard->buf_release(tokens, g_cli_schema_owner);
-    g_platform_guard->buf_release(stripped, g_cli_schema_owner);
+    g_platform_guard->buf_release(tokens, g_schema_owner);
+    g_platform_guard->buf_release(stripped, g_schema_owner);
     return root;
 }
 
@@ -248,7 +248,7 @@ unsigned int cli_schema_load(const CliSchemaStoreCtx *args)
 {
     for (unsigned int at = 0u; at < args->store->documents; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->store->key[at], .other = args->key_read, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->store->key[at], .other = args->key_read, .cap = POOL_BYTES}))
         {
             return args->store->root[at];
         }
@@ -263,20 +263,20 @@ unsigned int cli_schema_load(const CliSchemaStoreCtx *args)
     const char *const text = EMBED_CALL(store_text_get, SchemaStoreCtx, .work = args->work, .key = args->key_read,
                                         .size_pointer = &size, .mapped = &mapped);
     const unsigned int root =
-        ((text != NULL) && EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = text, .size = size))
+        ((text != NULL) && EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = text, .size = size))
             ? EMBED_CALL(store_read, SchemaStoreCtx, .work = args->work, .store = args->store, .text = text,
                          .size = size)
-            : CLI_JSON_NONE;
+            : JSON_NONE;
     if (mapped)
     {
-        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_cli_schema_owner);
+        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_schema_owner);
     }
-    if (root == CLI_JSON_NONE)
+    if (root == JSON_NONE)
     {
         EMBED_CALL(store_missed, SchemaStoreCtx, .work = args->work, .store = args->store, .key = args->key_read);
         return CLI_SCHEMA_NONE;
     }
-    VerbaLinea line = {args->store->key[args->store->documents], CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->store->key[args->store->documents], PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->key_read);
     (void)mmgr_line_finish(&line);
     args->store->root[args->store->documents] = root;

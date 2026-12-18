@@ -113,7 +113,7 @@ void cli_remote_ssh_transport(const CliRemoteSshCfg *args);
 // the client ended: its channel and its connection closed
 void cli_remote_ssh_ended(const CliRemoteSshCfg *args);
 // The default paths of the reader's key and known hosts, in the folder .ssh of the reader's home. Each out path holds
-// CLI_PATH_MAX_LEN bytes. 1, or 0 where the system names no home
+// PATH_MAX_LEN bytes. 1, or 0 where the system names no home
 int cli_remote_ssh_paths(const CliRemoteSshCfg *args);
 
 struct CliRemoteSshCfg

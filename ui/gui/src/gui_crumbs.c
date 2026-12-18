@@ -13,7 +13,7 @@ static const char s_crumb_mark[] = "\xe2\x80\xba";
 // The crumbs as last positioned: each one's rectangle, in the order of x, and how many
 typedef struct
 {
-    GuiRect rect[CLI_CRUMBS_MAX];
+    Rect rect[CLI_CRUMBS_MAX];
     unsigned int count;
 } CrumbsPlaces;
 
@@ -25,7 +25,7 @@ typedef struct
     float x;
     const char *text;
     unsigned long long length;
-    GuiColor color;
+    Color color;
 } CrumbsCtx;
 
 // `length` bytes of `text` drawn from x on the baseline in `color` where there is a raster, else measured: the x after
@@ -34,12 +34,12 @@ EMBED_INLINE float crumbs_text(const CrumbsCtx *args)
     const GuiCrumbsCfg *const crumbs = args->crumbs;
     if (crumbs->raster == NULL)
     {
-        return args->x + EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = crumbs->glyphs,
-                                    .face = GUI_FACE_HEAD, .size = crumbs->size, .text = args->text,
+        return args->x + EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = crumbs->glyphs,
+                                    .face = FACE_HEAD, .size = crumbs->size, .text = args->text,
                                     .length = args->length);
     }
-    return EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = crumbs->raster,
-                      .glyphs = crumbs->glyphs, .face = GUI_FACE_HEAD, .size = crumbs->size, .x_f32 = args->x,
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = crumbs->raster,
+                      .glyphs = crumbs->glyphs, .face = FACE_HEAD, .size = crumbs->size, .x_f32 = args->x,
                       .y = crumbs->baseline, .text = args->text, .length = args->length, .color = args->color,
                       .clip = crumbs->clip);
 }
@@ -47,11 +47,11 @@ EMBED_INLINE float crumbs_text(const CrumbsCtx *args)
 float gui_crumbs_draw(const GuiCrumbsCfg *args)
 {
     s_places.count = 0u;
-    const GuiPalette *const palette = args->palette;
+    const Palette *const palette = args->palette;
     const float gap =
-        (float)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CRUMBS_GAP, .scale = args->scale);
+        (float)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CRUMBS_GAP, .scale = args->scale);
     const float mark =
-        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = GUI_FACE_HEAD,
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
                    .size = args->size, .text = s_crumb_mark, .length = sizeof(s_crumb_mark) - 1u);
     const float right = (float)(args->clip.x + args->clip.width);
     const unsigned int rows = EMBED_CALL(cli_crumbs.rows, CliCrumbsCfg, .at = 0u);
@@ -65,8 +65,8 @@ float gui_crumbs_draw(const GuiCrumbsCfg *args)
         }
         const float before = (at != 0u) ? gap + mark + gap : 0.0f;
         const float width =
-            EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                       .face = GUI_FACE_HEAD, .size = args->size, .text = row.text, .length = row.length);
+            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                       .face = FACE_HEAD, .size = args->size, .text = row.text, .length = row.length);
         // a crumb that does not fit whole goes out, with every one after it
         if (x + before + width > right)
         {
@@ -78,13 +78,13 @@ float gui_crumbs_draw(const GuiCrumbsCfg *args)
                              .length = sizeof(s_crumb_mark) - 1u, .color = palette->top_menu_path);
         }
         const float start = x + before;
-        GuiColor color = palette->status_text;
+        Color color = palette->status_text;
         color = (row.type == CLI_CRUMB_FILE) ? palette->top_menu_bright : color;
         color = (row.type == CLI_CRUMB_SYMBOL) ? palette->link : color;
         x = EMBED_CALL(crumbs_text, CrumbsCtx, .crumbs = args, .x = start, .text = row.text, .length = row.length,
                        .color = color);
         // a crumb is inside the bar, its pixels far inside an int
-        s_places.rect[s_places.count] = (GuiRect){(int)start, args->clip.y, (int)(x - start + 0.5f), args->clip.height};
+        s_places.rect[s_places.count] = (Rect){(int)start, args->clip.y, (int)(x - start + 0.5f), args->clip.height};
         s_places.count += 1u;
     }
     return x;
@@ -96,9 +96,9 @@ unsigned int gui_crumbs_count(const GuiCrumbsCfg *args)
     return s_places.count;
 }
 
-GuiRect gui_crumbs_place(const GuiCrumbsCfg *args)
+Rect gui_crumbs_place(const GuiCrumbsCfg *args)
 {
-    return (args->index < s_places.count) ? s_places.rect[args->index] : (GuiRect){0, 0, 0, 0};
+    return (args->index < s_places.count) ? s_places.rect[args->index] : (Rect){0, 0, 0, 0};
 }
 
 int gui_crumbs_hit(const GuiCrumbsCfg *args)
@@ -118,7 +118,7 @@ int gui_crumbs_hit(const GuiCrumbsCfg *args)
             high = middle;
         }
     }
-    if ((low == 0u) || !EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = s_places.rect[low - 1u],
+    if ((low == 0u) || !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = s_places.rect[low - 1u],
                                    .x = args->x, .y = args->y))
     {
         return 0;

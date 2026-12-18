@@ -183,7 +183,7 @@ EMBED_INLINE void cell_released(const MarkdownCtx *args)
 {
     if (args->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(args->cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(args->cell, g_preview_owner);
     }
 }
 
@@ -191,7 +191,7 @@ EMBED_INLINE void cell_released(const MarkdownCtx *args)
 // word at a time. A text that the preview sets out is far shorter than four gigabytes. Thus the place is a word
 EMBED_INLINE unsigned int scan_to(const MarkdownCtx *args)
 {
-    return (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text,
+    return (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
                                     .at = args->from, .size = args->to, .set = args->bytes);
 }
 
@@ -199,7 +199,7 @@ EMBED_INLINE unsigned int scan_to(const MarkdownCtx *args)
 // set. The call finds it a word at a time, and the place is a word, as scan_to's is
 EMBED_INLINE unsigned int scan_end(const MarkdownCtx *args)
 {
-    return (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = args->text,
+    return (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->text,
                                     .at = args->from, .size = args->to, .set = args->bytes);
 }
 
@@ -1425,7 +1425,7 @@ static void container_positioned(const MarkdownCtx *args)
         return;
     }
     MarkdownLine *const inner =
-        g_platform_guard->temporary_buf_alloc(args->count * sizeof(MarkdownLine), g_cli_preview_owner);
+        g_platform_guard->temporary_buf_alloc(args->count * sizeof(MarkdownLine), g_preview_owner);
     if (inner == NULL)
     {
         return;
@@ -1457,7 +1457,7 @@ static void container_positioned(const MarkdownCtx *args)
     EMBED_CALL(blocks_positioned, MarkdownCtx, .text = args->text, .items = args->items, .writing = args->writing,
                .flow = args->flow, .lines = inner, .count = args->count, .x = args->x, .y = args->y,
                .width = args->width, .depth = args->depth, .tight = args->tight, .role = args->role);
-    g_platform_guard->buf_release(inner, g_cli_preview_owner);
+    g_platform_guard->buf_release(inner, g_preview_owner);
 }
 
 // the list whose first item is at `at` of `lines`, `count` in all, set out at `x`, `*y`, `width` wide, `depth` deep.
@@ -1838,10 +1838,10 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     // a text the preview positions is far shorter than four gigabytes. Thus its places are words
     const unsigned int length = (args->length < 0xffffffffULL) ? (unsigned int)args->length : 0xfffffffeu;
     // the lines are the newlines and one: the count is far inside what a word holds
-    const unsigned int count = 1u + (unsigned int)EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = text,
+    const unsigned int count = 1u + (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = text,
                                                              .size = length, .byte = '\n');
     MarkdownLine *const lines =
-        g_platform_guard->temporary_buf_alloc(count * sizeof(MarkdownLine), g_cli_preview_owner);
+        g_platform_guard->temporary_buf_alloc(count * sizeof(MarkdownLine), g_preview_owner);
     if (lines == NULL)
     {
         return 0;
@@ -1874,15 +1874,15 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     const unsigned long long order_at = item_bytes + ((unsigned long long)counted.blocks * sizeof(CliPreviewBlock));
     const unsigned long long cell_bytes = order_at + ((unsigned long long)counted.blocks * sizeof(unsigned int));
     unsigned char *const positioning =
-        (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_cli_preview_owner) : NULL;
+        (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_preview_owner) : NULL;
     char *const positioning_text = (counted.text_bytes != 0u)
-                                       ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_cli_preview_owner)
+                                       ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_preview_owner)
                                        : NULL;
     if (((cell_bytes != 0ULL) && (positioning == NULL)) || ((counted.text_bytes != 0u) && (positioning_text == NULL)))
     {
-        g_platform_guard->buf_release(positioning, g_cli_preview_owner);
-        g_platform_guard->buf_release(positioning_text, g_cli_preview_owner);
-        g_platform_guard->buf_release(lines, g_cli_preview_owner);
+        g_platform_guard->buf_release(positioning, g_preview_owner);
+        g_platform_guard->buf_release(positioning_text, g_preview_owner);
+        g_platform_guard->buf_release(lines, g_preview_owner);
         return 0;
     }
     MarkdownLaid positioned = {(CliPreviewItem *)(void *)positioning,
@@ -1921,9 +1921,9 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     }
     // the cells the items are in, written once, the cells they was in before released
     const CarcerMovableEntry *const cell =
-        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_cli_preview_owner) : NULL;
+        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_preview_owner) : NULL;
     const CarcerMovableEntry *const text_cell =
-        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_cli_preview_owner)
+        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_preview_owner)
                                    : NULL;
     const int stored = ((cell_bytes == 0ULL) || (cell != NULL)) && ((counted.text_bytes == 0u) || (text_cell != NULL));
     if (stored)
@@ -1954,8 +1954,8 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
         EMBED_CALL(cell_released, MarkdownCtx, .cell = cell);
         EMBED_CALL(cell_released, MarkdownCtx, .cell = text_cell);
     }
-    g_platform_guard->buf_release(positioning, g_cli_preview_owner);
-    g_platform_guard->buf_release(positioning_text, g_cli_preview_owner);
-    g_platform_guard->buf_release(lines, g_cli_preview_owner);
+    g_platform_guard->buf_release(positioning, g_preview_owner);
+    g_platform_guard->buf_release(positioning_text, g_preview_owner);
+    g_platform_guard->buf_release(lines, g_preview_owner);
     return stored;
 }

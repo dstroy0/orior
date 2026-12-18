@@ -31,7 +31,7 @@ EMBED_INLINE void bounds_msg_write(const SchemaBoundsCtx *args)
     (void)mmgr_line_finish(&number_line);
     (void)mmgr_line_finish(&bound_line);
     args->msg->at = 0ULL;
-    cli_message_put(&(CliMessageCfg){.id = args->message,
+    command_line_message_put(&(MessageCfg){.id = args->message,
                                      .out = args->msg,
                                      .names = (const char *const[]){"number", "bound"},
                                      .values = (const char *const[]){number, bound},
@@ -40,7 +40,7 @@ EMBED_INLINE void bounds_msg_write(const SchemaBoundsCtx *args)
 
 void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
 {
-    const CliJson *const json = &args->check->store->json;
+    const Json *const json = &args->check->store->json;
     const CliSchemaNode *const one = &args->check->read->node[args->node];
     const double number = one->number;
     const int draft4_min =
@@ -114,12 +114,12 @@ void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
 
 void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
 {
-    const CliJson *const json = &args->check->store->json;
+    const Json *const json = &args->check->store->json;
     const CliSchemaNode *const one = &args->check->read->node[args->node];
     const char *const text = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
                                         .read = args->check->read, .at = one->text_at);
     const unsigned long long length =
-        EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = text, .size = one->text_size);
+        EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = text, .size = one->text_size);
     unsigned long long bound = 0ULL;
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
                    .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
@@ -128,7 +128,7 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
         (length < bound))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        cli_message_put(&(CliMessageCfg){
+        command_line_message_put(&(MessageCfg){
             .id = "schema-bounds.string-long-shorter-than",
             .out = &msg,
             .number_names = (const char *const[]){"length", "bound"},
@@ -145,7 +145,7 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
         (length > bound))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        cli_message_put(&(CliMessageCfg){
+        command_line_message_put(&(MessageCfg){
             .id = "schema-bounds.string-long-longer-than",
             .out = &msg,
             .number_names = (const char *const[]){"length", "bound"},
@@ -163,7 +163,7 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
                     .pattern_size = size, .text = text, .size = one->text_size) == 0))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, cli_message("schema-bounds.string-does-not-match"));
+        mmgr_line_put(&msg, command_line_message("schema-bounds.string-does-not-match"));
         mmgr_line_put_n(&msg, pattern, size);
         mmgr_line_ch(&msg, '`');
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,

@@ -29,7 +29,7 @@ static char *cell_of(const char *text, unsigned long long *size)
         return NULL;
     }
     const unsigned long long length = CLI_UNITY_LENGTH(text);
-    char *const cell = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_cli_servers_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(length + 1ULL, g_servers_owner);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = text, .bytes = length + 1ULL});
     *size = length;
     return cell;
@@ -37,46 +37,46 @@ static char *cell_of(const char *text, unsigned long long *size)
 
 // The server of the case, a token that no call reads, and the process that runs it
 static int s_server_token;
-static CliLsp *const s_server = (CliLsp *)&s_server_token;
+static Lsp *const s_server = (Lsp *)&s_server_token;
 static unsigned long long s_pid;
 
 // whether the editor has the file open, and whether a send of it, a change, a cut and an open work
 static int s_editor_has;
 static int s_sends;
 
-static int has_given(const CliLspPathOutCfg *args)
+static int has_given(const LspPathOutCfg *args)
 {
     (void)args;
     return s_editor_has;
 }
 
-static int open_given(const CliLspErrMsgTextCfg *args)
+static int open_given(const LspErrMsgTextCfg *args)
 {
     called("open");
     return s_sends;
 }
 
-static int change_given(const CliLspErrMsgTextCfg *args)
+static int change_given(const LspErrMsgTextCfg *args)
 {
     (void)args;
     called("change");
     return s_sends;
 }
 
-static int read_again_given(const CliLspErrMsgTextCfg *args)
+static int read_again_given(const LspErrMsgTextCfg *args)
 {
     called(args->path);
     return 1;
 }
 
-static int close_given(const CliLspErrMsgTextCfg *args)
+static int close_given(const LspErrMsgTextCfg *args)
 {
     (void)args;
     called("close");
     return 1;
 }
 
-static unsigned long long pid_given(const CliLspSizeTypeCfg *args)
+static unsigned long long pid_given(const LspSizeTypeCfg *args)
 {
     (void)args;
     return s_pid;
@@ -86,26 +86,26 @@ static unsigned long long pid_given(const CliLspSizeTypeCfg *args)
 static const char *s_open_uris;
 static unsigned long long s_open_uris_size;
 
-static char *open_uris_given(const CliLspSizeCfg *args)
+static char *open_uris_given(const LspSizeCfg *args)
 {
     if (s_open_uris == NULL)
     {
         return NULL;
     }
-    char *const cell = g_platform_guard->temporary_buf_alloc(s_open_uris_size, g_cli_servers_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(s_open_uris_size, g_servers_owner);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_open_uris, .bytes = s_open_uris_size});
     *args->size = s_open_uris_size;
     return cell;
 }
 
 // a URI's path: /f/ and its last part, none for a URI that ends in .x
-static int path_get_given(const CliLspLengthUriCfg *args)
+static int path_get_given(const LspLengthUriCfg *args)
 {
     if ((args->length > 2ULL) && (args->uri[args->length - 1ULL] == 'x'))
     {
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = args->uri, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = args->uri, .cap = PATH_MAX_LEN});
     return 1;
 }
 
@@ -115,7 +115,7 @@ static const char *s_answer;
 static int s_timed_out;
 static void (*s_at_request)(void);
 
-static int request_given(const CliServersErrMsgCtx *args)
+static int request_given(const ServersErrMsgCtx *args)
 {
     called("request");
     if (s_at_request != NULL)
@@ -132,13 +132,13 @@ static int request_given(const CliServersErrMsgCtx *args)
 static int s_slicing;
 static const char *s_mapped;
 
-static int slice_given(const CliServersPathLspCtx *args)
+static int slice_given(const ServersPathLspCtx *args)
 {
     (void)args;
     return s_slicing;
 }
 
-static void slice_close_given(const CliServersPathLspCtx *args)
+static void slice_close_given(const ServersPathLspCtx *args)
 {
     (void)args;
     called("slice-close");
@@ -148,19 +148,19 @@ static void slice_close_given(const CliServersPathLspCtx *args)
 static const char *s_mapped_each[2];
 static unsigned int s_mapped_turn;
 
-static char *slice_diagnostics_given(const CliServersPathSizeCtx *args)
+static char *slice_diagnostics_given(const ServersPathSizeCtx *args)
 {
     const char *const mapped = (s_mapped_each[0] != NULL) ? s_mapped_each[(s_mapped_turn++) % 2u] : s_mapped;
     return cell_of(mapped, args->mapped_size);
 }
 
-static int slicing_given(const CliServersCtx *args)
+static int slicing_given(const ServersCtx *args)
 {
     (void)args;
     return s_slicing;
 }
 
-static void request_begin_given(const CliServersCtx *args)
+static void request_begin_given(const ServersCtx *args)
 {
     (void)args;
 }
@@ -172,12 +172,12 @@ static int s_cut_works;
 static int s_window_answers[4];
 static int s_cut_token;
 
-static int slices_cut_given(const CliServersPathSizeRootErrMsgCtx *args)
+static int slices_cut_given(const ServersPathSizeRootErrMsgCtx *args)
 {
     for (unsigned int at = 0u; at < s_windows; at += 1u)
     {
-        s_window_answers[at] = args->window(&(CliServersWindowCfg){.context = args->context,
-                                                                   .cut = (const CliServersCut *)&s_cut_token,
+        s_window_answers[at] = args->window(&(ServersWindowCfg){.context = args->context,
+                                                                   .cut = (const ServersCut *)&s_cut_token,
                                                                    .first = at * 10u,
                                                                    .last = (at * 10u) + 9u});
         if (!s_window_answers[at])
@@ -188,7 +188,7 @@ static int slices_cut_given(const CliServersPathSizeRootErrMsgCtx *args)
     return s_cut_works;
 }
 
-static int cut_send_given(const CliServersErrMsgServerCtx *args)
+static int cut_send_given(const ServersErrMsgServerCtx *args)
 {
     called((args->id != NULL) ? "cut-open" : "cut-change");
     return s_sends;
@@ -197,7 +197,7 @@ static int cut_send_given(const CliServersErrMsgServerCtx *args)
 // the diagnostics that the store took, and the files that went to the sink
 static char s_stored[4096];
 
-static int store_put_given(const CliKeyedKeyAdjacentCfg *args)
+static int store_put_given(const KeyedKeyAdjacentCfg *args)
 {
     const unsigned long long size = (args->size_value < 4095ULL) ? args->size_value : 4095ULL;
     memor.cpy(&(MemoriaCfg){.dst = s_stored, .src = args->text, .bytes = size});
@@ -205,7 +205,7 @@ static int store_put_given(const CliKeyedKeyAdjacentCfg *args)
     return 1;
 }
 
-static void emit_file_given(const CliServersSinkKeyCtx *args)
+static void emit_file_given(const ServersSinkKeyCtx *args)
 {
     (void)args;
     called("emit");
@@ -233,7 +233,7 @@ static unsigned long long clock_given(void)
     return s_now;
 }
 
-static int wait_seen_for_given(const CliWakeCtx *args)
+static int wait_seen_for_given(const WakeCtx *args)
 {
     void (*const at_wait)(void) = s_at_wait;
     s_at_wait = NULL;
@@ -246,24 +246,24 @@ static int wait_seen_for_given(const CliWakeCtx *args)
     return 0;
 }
 
-static const CliLspPathOutNs s_test_has = {.has = has_given};
-static const CliLspErrMsgTextNs s_test_text = {
+static const LspPathOutNs s_test_has = {.has = has_given};
+static const LspErrMsgTextNs s_test_text = {
     .open = open_given, .change = change_given, .read_again = read_again_given, .close = close_given};
-static const CliLspSizeTypeNs s_test_pid = {.pid = pid_given};
-static const CliLspSizeNs s_test_open_uris = {.open_uris_alloc = open_uris_given};
-static const CliLspLengthUriNs s_test_path_get = {.path_get = path_get_given};
-static const CliServersErrMsgNsTable s_test_request = {.request = request_given};
-static const CliServersPathLspNs s_test_slice = {.slice = slice_given, .slice_close = slice_close_given};
-static const CliServersPathSizeNsTable s_test_mapped = {.slice_diagnostics = slice_diagnostics_given};
-static const CliServersNsTable s_test_servers = {
+static const LspSizeTypeNs s_test_pid = {.pid = pid_given};
+static const LspSizeNs s_test_open_uris = {.open_uris_alloc = open_uris_given};
+static const LspLengthUriNs s_test_path_get = {.path_get = path_get_given};
+static const ServersErrMsgNsTable s_test_request = {.request = request_given};
+static const ServersPathLspNs s_test_slice = {.slice = slice_given, .slice_close = slice_close_given};
+static const ServersPathSizeNsTable s_test_mapped = {.slice_diagnostics = slice_diagnostics_given};
+static const ServersNsTable s_test_servers = {
     .slicing = slicing_given, .request_begin = request_begin_given, .request_end = request_begin_given};
-static const CliServersPathSizeRootErrMsgNs s_test_cut = {.slices_cut = slices_cut_given};
-static const CliServersErrMsgServerNs s_test_cut_send = {.cut_send = cut_send_given};
-static const CliServersSinkKeyNs s_test_sink = {.emit_file = emit_file_given};
-static const CliWakeNs s_test_wake = {.wake_all = cli_wake_all,
-                                      .wake_read = cli_wake_read,
-                                      .wake_wait_seen = cli_wake_wait_seen,
-                                      .wake_wait_for = cli_wake_wait_for,
+static const ServersPathSizeRootErrMsgNs s_test_cut = {.slices_cut = slices_cut_given};
+static const ServersErrMsgServerNs s_test_cut_send = {.cut_send = cut_send_given};
+static const ServersSinkKeyNs s_test_sink = {.emit_file = emit_file_given};
+static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
+                                      .wake_read = system_calls_wake_read,
+                                      .wake_wait_seen = system_calls_wake_wait_seen,
+                                      .wake_wait_for = system_calls_wake_wait_for,
                                       .wake_wait_seen_for = wait_seen_for_given};
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
@@ -288,43 +288,43 @@ static int s_tree_own;
 
 // the source compiled here, with the test's server, store, sink, clock, waits and guard
 #define g_platform_guard s_test_guard
-#define cli_lsp_path_out (*(s_tree_own ? &cli_lsp_path_out : &s_test_has))
-#define cli_lsp_err_msg_text (*(s_tree_own ? &cli_lsp_err_msg_text : &s_test_text))
-#define cli_lsp_size_type (*(s_tree_own ? &cli_lsp_size_type : &s_test_pid))
-#define cli_lsp_size (*(s_tree_own ? &cli_lsp_size : &s_test_open_uris))
-#define cli_lsp_length_uri (*(s_tree_own ? &cli_lsp_length_uri : &s_test_path_get))
-#define cli_servers_err_msg_internal (*(s_tree_own ? &cli_servers_err_msg_internal : &s_test_request))
-#define cli_servers_path_lsp_internal (*(s_tree_own ? &cli_servers_path_lsp_internal : &s_test_slice))
-#define cli_servers_path_size_internal (*(s_tree_own ? &cli_servers_path_size_internal : &s_test_mapped))
-#define cli_servers_internal (*(s_tree_own ? &cli_servers_internal : &s_test_servers))
-#define cli_servers_path_size_root_err_msg_internal                                                                    \
-    (*(s_tree_own ? &cli_servers_path_size_root_err_msg_internal : &s_test_cut))
-#define cli_servers_err_msg_server_internal (*(s_tree_own ? &cli_servers_err_msg_server_internal : &s_test_cut_send))
-#define cli_servers_sink_key_internal (*(s_tree_own ? &cli_servers_sink_key_internal : &s_test_sink))
-#define cli_servers_store_put (s_tree_own ? cli_servers_store_put : store_put_given)
+#define lsp_path_out (*(s_tree_own ? &lsp_path_out : &s_test_has))
+#define lsp_err_msg_text (*(s_tree_own ? &lsp_err_msg_text : &s_test_text))
+#define lsp_size_type (*(s_tree_own ? &lsp_size_type : &s_test_pid))
+#define lsp_size (*(s_tree_own ? &lsp_size : &s_test_open_uris))
+#define lsp_length_uri (*(s_tree_own ? &lsp_length_uri : &s_test_path_get))
+#define servers_err_msg_internal (*(s_tree_own ? &servers_err_msg_internal : &s_test_request))
+#define servers_path_lsp_internal (*(s_tree_own ? &servers_path_lsp_internal : &s_test_slice))
+#define servers_path_size_internal (*(s_tree_own ? &servers_path_size_internal : &s_test_mapped))
+#define servers_internal (*(s_tree_own ? &servers_internal : &s_test_servers))
+#define servers_path_size_root_err_msg_internal                                                                    \
+    (*(s_tree_own ? &servers_path_size_root_err_msg_internal : &s_test_cut))
+#define servers_err_msg_server_internal (*(s_tree_own ? &servers_err_msg_server_internal : &s_test_cut_send))
+#define servers_sink_key_internal (*(s_tree_own ? &servers_sink_key_internal : &s_test_sink))
+#define servers_store_put (s_tree_own ? servers_store_put : store_put_given)
 #define platform_text_begun (s_tree_own ? platform_text_begun : text_begun_given)
-#define cli_clock_milliseconds (s_tree_own ? cli_clock_milliseconds : clock_given)
-#define cli_wake_internal (*(s_tree_own ? &cli_wake_internal : &s_test_wake))
+#define clock_milliseconds (s_tree_own ? clock_milliseconds : clock_given)
+#define wake_internal (*(s_tree_own ? &wake_internal : &s_test_wake))
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/servers/servers_check_one.c"
 #undef g_platform_guard
-#undef cli_lsp_path_out
-#undef cli_lsp_err_msg_text
-#undef cli_lsp_size_type
-#undef cli_lsp_size
-#undef cli_lsp_length_uri
-#undef cli_servers_err_msg_internal
-#undef cli_servers_path_lsp_internal
-#undef cli_servers_path_size_internal
-#undef cli_servers_internal
-#undef cli_servers_path_size_root_err_msg_internal
-#undef cli_servers_err_msg_server_internal
-#undef cli_servers_sink_key_internal
-#undef cli_servers_store_put
+#undef lsp_path_out
+#undef lsp_err_msg_text
+#undef lsp_size_type
+#undef lsp_size
+#undef lsp_length_uri
+#undef servers_err_msg_internal
+#undef servers_path_lsp_internal
+#undef servers_path_size_internal
+#undef servers_internal
+#undef servers_path_size_root_err_msg_internal
+#undef servers_err_msg_server_internal
+#undef servers_sink_key_internal
+#undef servers_store_put
 #undef platform_text_begun
-#undef cli_clock_milliseconds
-#undef cli_wake_internal
+#undef clock_milliseconds
+#undef wake_internal
 
 // the checker `checker` set to wait on the file of `key`, as a check of a file it does not gather sets it
 static void waiting_set(const char *key, unsigned int checker)
@@ -334,39 +334,39 @@ static void waiting_set(const char *key, unsigned int checker)
 }
 
 // the folder of the case, the file checked, its URI and its key, and the server and the sink of the check
-static char s_root[CLI_PATH_MAX_LEN];
-static char s_path[CLI_PATH_MAX_LEN];
-static char s_uri[CLI_PATH_MAX_LEN];
-static char s_key[CLI_PATH_MAX_LEN];
-static CliServersWaiting s_one;
-static CliServersSink s_sink;
+static char s_root[PATH_MAX_LEN];
+static char s_path[PATH_MAX_LEN];
+static char s_uri[PATH_MAX_LEN];
+static char s_key[PATH_MAX_LEN];
+static ServersWaiting s_one;
+static ServersSink s_sink;
 
 // the file `name` of the case with `text`, made the file checked
 static void file_made(const char *name, const char *text)
 {
     cli_unity_file(s_root, name, text);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = s_path);
-    EMBED_CALL(cli_servers_path_uri_internal.uri_get, CliServersPathUriCtx, .path = s_path, .uri_out = s_uri);
-    EMBED_CALL(cli_lsp_length.key_get, CliLspLengthCfg, .uri = s_uri, .length = CLI_UNITY_LENGTH(s_uri), .key = s_key);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = s_path);
+    EMBED_CALL(servers_path_uri_internal.uri_get, ServersPathUriCtx, .path = s_path, .uri_out = s_uri);
+    EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = s_uri, .length = CLI_UNITY_LENGTH(s_uri), .key = s_key);
 }
 
 // the file checked by the checker 0
 static void checked(void)
 {
-    cli_servers_check_one(&(CliServersPathSinkCtx){
+    servers_check_one(&(ServersPathSinkCtx){
         .path = s_path, .sink = &s_sink, .checker = 0u, .one_servers_waiting_pointer = &s_one});
 }
 
 // the file's diagnostics woken in, as the server's reader gives them
 static void woken_in(void)
 {
-    cli_servers_wake(&(CliServersKeyCheckerCtx){.key = s_key});
+    servers_wake(&(ServersKeyCheckerCtx){.key = s_key});
 }
 
 // whether the check holds the file open
 static int ours(void)
 {
-    return cli_servers_check_open(&(CliServersUriCtx){.uri = s_uri});
+    return servers_check_open(&(ServersUriCtx){.uri = s_uri});
 }
 
 static void servers_check_one_set_up(void)
@@ -407,10 +407,10 @@ static void servers_check_one_set_up(void)
 
 static void servers_check_one_tear_down(void)
 {
-    cli_servers_check_open_clear();
-    cli_servers_let_go_clear(&(CliServersKeyCheckerCtx){.key = s_key});
+    servers_check_open_clear();
+    servers_let_go_clear(&(ServersKeyCheckerCtx){.key = s_key});
     s_refusing = 0u;
-    for (unsigned int at = 0u; at < CLI_SERVERS_CHECKING; at += 1u)
+    for (unsigned int at = 0u; at < SERVERS_CHECKING; at += 1u)
     {
         s_wait[at].waiting = 0;
         s_wait[at].gathering = 0;
@@ -425,38 +425,38 @@ static void servers_check_one_tear_down(void)
 void test_the_check_keeps_the_files_that_it_opens_until_it_clears_them(void)
 {
     TEST_ASSERT_FALSE(ours());
-    cli_servers_check_open_set(&(CliServersUriCtx){.uri = s_uri, .open = 1});
+    servers_check_open_set(&(ServersUriCtx){.uri = s_uri, .open = 1});
     TEST_ASSERT_TRUE(ours());
-    cli_servers_check_open_set(&(CliServersUriCtx){.uri = s_uri, .open = 0});
+    servers_check_open_set(&(ServersUriCtx){.uri = s_uri, .open = 0});
     TEST_ASSERT_FALSE(ours());
-    cli_servers_check_open_set(&(CliServersUriCtx){.uri = s_uri, .open = 1});
-    cli_servers_check_open_clear();
+    servers_check_open_set(&(ServersUriCtx){.uri = s_uri, .open = 1});
+    servers_check_open_clear();
     TEST_ASSERT_FALSE(ours());
 }
 
 void test_a_file_let_go_is_known_once(void)
 {
-    const CliServersKeyCheckerCtx key = {.key = s_key};
-    TEST_ASSERT_FALSE(cli_servers_letting_go(&key));
-    cli_servers_let_go_get(&key);
-    TEST_ASSERT_TRUE(cli_servers_letting_go(&key));
-    TEST_ASSERT_FALSE(cli_servers_letting_go(&key));
-    cli_servers_let_go_get(&key);
-    cli_servers_let_go_clear(&key);
-    TEST_ASSERT_FALSE(cli_servers_letting_go(&key));
+    const ServersKeyCheckerCtx key = {.key = s_key};
+    TEST_ASSERT_FALSE(servers_letting_go(&key));
+    servers_let_go_get(&key);
+    TEST_ASSERT_TRUE(servers_letting_go(&key));
+    TEST_ASSERT_FALSE(servers_letting_go(&key));
+    servers_let_go_get(&key);
+    servers_let_go_clear(&key);
+    TEST_ASSERT_FALSE(servers_letting_go(&key));
 }
 
 void test_a_wake_reaches_the_checker_that_waits_on_its_file(void)
 {
     waiting_set(s_key, 2u);
-    cli_servers_wake(&(CliServersKeyCheckerCtx){.key = "other"});
-    TEST_ASSERT_FALSE(cli_servers_was_wake(&(CliServersKeyCheckerCtx){.checker = 2u}));
+    servers_wake(&(ServersKeyCheckerCtx){.key = "other"});
+    TEST_ASSERT_FALSE(servers_was_wake(&(ServersKeyCheckerCtx){.checker = 2u}));
     waiting_set(s_key, 2u);
     woken_in();
-    TEST_ASSERT_TRUE(cli_servers_was_wake(&(CliServersKeyCheckerCtx){.checker = 2u}));
+    TEST_ASSERT_TRUE(servers_was_wake(&(ServersKeyCheckerCtx){.checker = 2u}));
     // a checker that waits no more takes no wake
     woken_in();
-    TEST_ASSERT_FALSE(cli_servers_was_wake(&(CliServersKeyCheckerCtx){.checker = 2u}));
+    TEST_ASSERT_FALSE(servers_was_wake(&(ServersKeyCheckerCtx){.checker = 2u}));
 }
 
 void test_a_gather_reaches_the_checker_that_gathers_its_file(void)
@@ -465,26 +465,26 @@ void test_a_gather_reaches_the_checker_that_gathers_its_file(void)
     ReceivedWait lined = {1u, s_key, 1, {line, sizeof(line), 0ULL}, NULL, 0ULL, 0};
     received_run(received_line_job, &lined);
     received_run(received_waited_job, &lined);
-    TEST_ASSERT_FALSE(cli_servers_gather(&(CliServersSizeKeyCtx){.key = "other", .all = "[1]", .size = 3ULL}));
-    TEST_ASSERT_TRUE(cli_servers_gather(&(CliServersSizeKeyCtx){.key = s_key, .all = "[1]", .size = 3ULL}));
+    TEST_ASSERT_FALSE(servers_gather(&(ServersSizeKeyCtx){.key = "other", .all = "[1]", .size = 3ULL}));
+    TEST_ASSERT_TRUE(servers_gather(&(ServersSizeKeyCtx){.key = s_key, .all = "[1]", .size = 3ULL}));
     TEST_ASSERT_EQUAL_MEMORY("[1]", line, 3u);
-    cli_servers_gathering_end(&(CliServersKeyCheckerCtx){.key = "other"});
-    cli_servers_gathering_end(&(CliServersKeyCheckerCtx){.key = s_key});
-    TEST_ASSERT_FALSE(cli_servers_gather(&(CliServersSizeKeyCtx){.key = s_key, .all = "[2]", .size = 3ULL}));
+    servers_gathering_end(&(ServersKeyCheckerCtx){.key = "other"});
+    servers_gathering_end(&(ServersKeyCheckerCtx){.key = s_key});
+    TEST_ASSERT_FALSE(servers_gather(&(ServersSizeKeyCtx){.key = s_key, .all = "[2]", .size = 3ULL}));
     ReceivedWait unlined = {1u, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
     received_run(received_line_job, &unlined);
 }
 
 void test_a_reread_asks_again_for_each_file_that_the_editor_opens(void)
 {
-    cli_servers_reread_open(&(CliServersServerCommandCtx){.server = s_server});
+    servers_reread_open(&(ServersServerCommandCtx){.server = s_server});
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     // the editor's file, the check's own, and one whose URI names no path
     static const char uris[] = "file:///e\0file:///c\0file:///p.x";
     s_open_uris = uris;
     s_open_uris_size = sizeof(uris);
-    cli_servers_check_open_set(&(CliServersUriCtx){.uri = "file:///c", .open = 1});
-    cli_servers_reread_open(&(CliServersServerCommandCtx){.server = s_server});
+    servers_check_open_set(&(ServersUriCtx){.uri = "file:///c", .open = 1});
+    servers_reread_open(&(ServersServerCommandCtx){.server = s_server});
     TEST_ASSERT_EQUAL_STRING(" file:///e", s_calls);
 }
 
@@ -496,7 +496,7 @@ void test_a_file_goes_to_its_server_and_its_diagnostics_to_the_sink(void)
     TEST_ASSERT_EQUAL_STRING(" open request emit close", s_calls);
     TEST_ASSERT_EQUAL_STRING("[{\"message\":\"m\"}]", s_stored);
     TEST_ASSERT_FALSE(ours());
-    TEST_ASSERT_TRUE(cli_servers_letting_go(&(CliServersKeyCheckerCtx){.key = s_key}));
+    TEST_ASSERT_TRUE(servers_letting_go(&(ServersKeyCheckerCtx){.key = s_key}));
 }
 
 void test_a_file_that_the_editor_opens_goes_as_a_change_or_not_at_all(void)
@@ -504,7 +504,7 @@ void test_a_file_that_the_editor_opens_goes_as_a_change_or_not_at_all(void)
     s_editor_has = 1;
     checked();
     TEST_ASSERT_EQUAL_STRING("", s_calls);
-    cli_servers_check_open_set(&(CliServersUriCtx){.uri = s_uri, .open = 1});
+    servers_check_open_set(&(ServersUriCtx){.uri = s_uri, .open = 1});
     checked();
     TEST_ASSERT_EQUAL_STRING(" change request emit close", s_calls);
 }
@@ -520,7 +520,7 @@ void test_a_file_that_its_server_refuses_ends_the_check_of_it(void)
 // the editor opens the file while its server answers, and takes it from the check
 static void editor_opened(void)
 {
-    cli_servers_check_open_set(&(CliServersUriCtx){.uri = s_uri, .open = 0});
+    servers_check_open_set(&(ServersUriCtx){.uri = s_uri, .open = 0});
     s_editor_has = 1;
 }
 
@@ -536,17 +536,17 @@ void test_a_file_that_cannot_be_checked_is_let_go_where_the_check_opened_it(void
     file_made("bad.c", "\xff\xfe");
     checked();
     TEST_ASSERT_EQUAL_STRING("", s_calls);
-    cli_servers_check_open_set(&(CliServersUriCtx){.uri = s_uri, .open = 1});
+    servers_check_open_set(&(ServersUriCtx){.uri = s_uri, .open = 1});
     checked();
     TEST_ASSERT_EQUAL_STRING(" close", s_calls);
     TEST_ASSERT_FALSE(ours());
     // a file that the disk lacks, and a file past the largest that a server takes
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "none.c", .joined = s_path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "none.c", .joined = s_path);
     s_calls[0] = '\0';
     checked();
-    static char big[CLI_SERVERS_LARGEST + 2u];
-    memor.set(&(MemoriaCfg){.dst = big, .val = 'b', .bytes = CLI_SERVERS_LARGEST + 1u});
-    big[CLI_SERVERS_LARGEST + 1u] = '\0';
+    static char big[SERVERS_LARGEST + 2u];
+    memor.set(&(MemoriaCfg){.dst = big, .val = 'b', .bytes = SERVERS_LARGEST + 1u});
+    big[SERVERS_LARGEST + 1u] = '\0';
     file_made("big.c", big);
     checked();
     TEST_ASSERT_EQUAL_STRING("", s_calls);
@@ -590,7 +590,7 @@ void test_a_server_that_refuses_the_query_is_waited_on_for_its_diagnostics(void)
     const unsigned long long before = s_now;
     checked();
     TEST_ASSERT_EQUAL_STRING(" open close", s_calls);
-    TEST_ASSERT_EQUAL_UINT64(before + CLI_SERVERS_PATIENCE, s_now);
+    TEST_ASSERT_EQUAL_UINT64(before + SERVERS_PATIENCE, s_now);
 }
 
 void test_a_server_that_did_not_answer_in_time_is_not_refused(void)
@@ -653,7 +653,7 @@ void test_a_sliced_file_that_the_editor_takes_or_its_server_refuses_stops(void)
     TEST_ASSERT_FALSE(ours());
     // the editor's own file, whose change its server refuses
     s_editor_has = 1;
-    cli_servers_check_open_set(&(CliServersUriCtx){.uri = s_uri, .open = 1});
+    servers_check_open_set(&(ServersUriCtx){.uri = s_uri, .open = 1});
     s_calls[0] = '\0';
     checked();
     TEST_ASSERT_EQUAL_STRING(" cut-change close slice-close", s_calls);
@@ -686,7 +686,7 @@ void test_a_sliced_file_that_the_editor_took_during_the_cut_keeps_its_diagnostic
     s_calls[0] = '\0';
     s_at_request = NULL;
     s_editor_has = 1;
-    cli_servers_check_open_set(&(CliServersUriCtx){.uri = s_uri, .open = 1});
+    servers_check_open_set(&(ServersUriCtx){.uri = s_uri, .open = 1});
     s_at_request = editor_opened;
     checked();
     TEST_ASSERT_EQUAL_STRING(" cut-change request", s_calls);
@@ -753,7 +753,7 @@ void test_a_wake_inside_the_quiet_starts_the_quiet_again(void)
     const unsigned long long before = s_now;
     checked();
     // the quiet after the second wake runs out, and the clock moves by that quiet alone
-    TEST_ASSERT_EQUAL_UINT64(before + CLI_SERVERS_QUIET, s_now);
+    TEST_ASSERT_EQUAL_UINT64(before + SERVERS_QUIET, s_now);
 }
 
 // another checker records the server's refusal while this one's request waits
@@ -778,7 +778,7 @@ static char s_events[16][4096];
 
 static unsigned int s_event_count;
 
-static CliServersSink servers_s_sink;
+static ServersSink servers_s_sink;
 
 static char s_passed_on[256];
 
@@ -801,7 +801,7 @@ static unsigned int s_release_items;
 static char s_passed_on_final[256];
 
 // an event received recorded as `event json`
-static void event_recorded(const CliEachEventJsonSizeCfg *args)
+static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
@@ -815,7 +815,7 @@ static void event_recorded(const CliEachEventJsonSizeCfg *args)
 }
 
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
-static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
+static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
     VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
@@ -825,7 +825,7 @@ static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
 }
 
 // how far the tree's check went, as it last moved
-static void check_counted(const CliServerCheckCfg *args)
+static void check_counted(const ServerCheckCfg *args)
 {
     s_check_moves += 1u;
     s_check_done = args->done;
@@ -836,7 +836,7 @@ static void check_counted(const CliServerCheckCfg *args)
 static const char *server_requested(const char *method, const char *params)
 {
     VerbaLinea answer = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(cli_lsp_recv.recv, CliLspRecvCfg, .context = (void *)&servers_s_sink, .method = method, .params = params,
+    EMBED_CALL(lsp_recv.recv, LspRecvCfg, .context = (void *)&servers_s_sink, .method = method, .params = params,
                .size = CLI_UNITY_LENGTH(params), .answer = &answer);
     (void)mmgr_line_finish(&answer);
     return s_out;
@@ -872,32 +872,32 @@ static void release_run_result(void)
     static const char s_uri[] = "file:///t/a.c";
     static const char s_written[] = "file:///t/a.c";
 #endif
-    char key[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
     if (s_release_run_result)
     {
         return;
     }
     s_release_run_result = 1;
-    EMBED_CALL(cli_lsp_length.key_get, CliLspLengthCfg, .uri = s_uri, .length = sizeof(s_uri) - 1u, .key = key);
+    EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = s_uri, .length = sizeof(s_uri) - 1u, .key = key);
     s_passed_on_at = 0ULL;
     s_passed_on[0] = '\0';
     waiting_set(key, 0u);
     diagnostics_published(s_uri, 1u);
-    s_release_woken = EMBED_CALL(cli_servers_key_checker_internal.was_wake, CliServersKeyCheckerCtx, .checker = 0u);
-    EMBED_CALL(cli_servers_key_checker_internal.let_go_get, CliServersKeyCheckerCtx, .key = key);
+    s_release_woken = EMBED_CALL(servers_key_checker_internal.was_wake, ServersKeyCheckerCtx, .checker = 0u);
+    EMBED_CALL(servers_key_checker_internal.let_go_get, ServersKeyCheckerCtx, .key = key);
     diagnostics_published(s_uri, 1u);
     diagnostics_published(s_written, 0u);
     memor.cpy(&(MemoriaCfg){.dst = s_passed_on_after_clear, .src = s_passed_on, .bytes = sizeof(s_passed_on)});
     const unsigned int place =
-        EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &g_cli_servers_published, .key = key);
-    if (place != CLI_KEYED_NONE)
+        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &g_servers_published, .key = key);
+    if (place != KEYED_NONE)
     {
         // the diagnostics published read out of their cell into the check's own bytes for the parse
         static char s_published[1u << 16u];
-        CliKeyedEntry one = {0};
+        KeyedEntry one = {0};
         (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = g_cli_servers_published.page[place / CLI_KEYED_PAGE],
-                                .offset = (embed_word)(place % CLI_KEYED_PAGE) * sizeof(one),
+            &(CarcerMovableCfg){.cell = g_servers_published.page[place / KEYED_PAGE],
+                                .offset = (embed_word)(place % KEYED_PAGE) * sizeof(one),
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         TEST_ASSERT_TRUE(one.text_size < sizeof(s_published));
@@ -905,8 +905,8 @@ static void release_run_result(void)
                                                                      .offset = (embed_word)one.text_at,
                                                                      .dst = s_published,
                                                                      .bytes = (embed_word)one.text_size});
-        unsigned int read = CLI_JSON_NONE;
-        const CliJson *const json = cli_unity_parsed(s_published, one.text_size, &read);
+        unsigned int read = JSON_NONE;
+        const Json *const json = cli_unity_parsed(s_published, one.text_size, &read);
         s_release_items = json->node[read].count;
     }
     diagnostics_published(s_uri, 0u);
@@ -918,7 +918,7 @@ static void servers_set_up(void)
     s_tree_own = 1;
     cli_unity_begun();
     servers_s_sink =
-        (CliServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
+        (ServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
     s_event_count = 0u;
     s_check_moves = 0u;
 }
@@ -990,7 +990,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

@@ -167,7 +167,7 @@ void test_a_text_past_a_sides_lines_or_tokens_is_refused(void)
     TEST_ASSERT_FALSE(lexed(s_many, sizeof(s_many)));
 }
 
-static CliStep s_steps[4096];
+static CatalogStep s_steps[4096];
 
 // the shortest edit from `n` numbers of `a` to `m` of `b`, in a capacity of `capacity` steps: its count
 static unsigned int shortest(const unsigned int *a, unsigned int n, const unsigned int *b, unsigned int m,

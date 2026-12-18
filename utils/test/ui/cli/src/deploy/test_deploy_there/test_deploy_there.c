@@ -65,9 +65,9 @@ static const CliDeploySizeNs s_test_size = {.position_name = position_name_given
 static CliDeployRun s_run;
 static CliDeployPosition s_places[2];
 static CliDeployWork *s_work;
-static char s_root[CLI_PATH_MAX_LEN];
-static char s_home[CLI_PATH_MAX_LEN];
-static char s_place_folder[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
+static char s_home[PATH_MAX_LEN];
+static char s_place_folder[PATH_MAX_LEN];
 static char s_why_buf[1024];
 static VerbaLinea s_why;
 
@@ -88,7 +88,7 @@ static int hashed(unsigned int index, const char *folder)
 // the record of the place at `index` written with `text`
 static void record_written(unsigned int index, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(cli_deploy_record_path(
         &(CliDeployIndexPathCtx){.index = index, .path_out = path, .run = &s_run, .work = s_work}));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
@@ -110,7 +110,7 @@ static void home_set(const char *home)
 
 void setUp(void)
 {
-    char deployed[CLI_PATH_MAX_LEN];
+    char deployed[PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("deploy_there", s_root);
     cli_unity_folder("deploy_there_home", s_home);
@@ -154,7 +154,7 @@ void test_a_send_s_work_starts_empty_and_goes_back_whole(void)
 
 void test_a_work_whose_cell_the_pool_refuses_is_none(void)
 {
-    cli_unity_pool_filled(g_cli_deploy_owner);
+    cli_unity_pool_filled(g_deploy_owner);
     CliDeployWork *const none = cli_deploy_work_taken();
     cli_unity_pool_emptied();
     TEST_ASSERT_NULL(none);
@@ -197,8 +197,8 @@ void test_the_hash_the_run_sends_a_path_with_is_found_or_not(void)
 
 void test_a_place_s_record_is_in_orior_s_folder_named_by_a_hash_of_its_tree_deployment_and_place(void)
 {
-    char here[CLI_PATH_MAX_LEN];
-    char there[CLI_PATH_MAX_LEN];
+    char here[PATH_MAX_LEN];
+    char there[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(cli_deploy_record_path(&(CliDeployIndexPathCtx){.index = 0u, .path_out = here, .run = &s_run}));
     TEST_ASSERT_TRUE(cli_deploy_record_path(&(CliDeployIndexPathCtx){.index = 1u, .path_out = there, .run = &s_run}));
     const unsigned long long home = CLI_UNITY_LENGTH(s_home);
@@ -211,12 +211,12 @@ void test_a_place_s_record_is_in_orior_s_folder_named_by_a_hash_of_its_tree_depl
 
 void test_a_record_path_past_its_room_or_of_a_key_past_its_room_is_none(void)
 {
-    char path[CLI_PATH_MAX_LEN];
-    static char s_long[CLI_PATH_MAX_LEN * 4u];
+    char path[PATH_MAX_LEN];
+    static char s_long[PATH_MAX_LEN * 4u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'r', .bytes = sizeof(s_long) - 1u});
     s_long[sizeof(s_long) - 1u] = '\0';
     // a home whose record path passes the room of a path
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     memor.set(&(MemoriaCfg){.dst = home, .val = 'h', .bytes = sizeof(home) - 20u});
     home[0] = '/';
     home[sizeof(home) - 20u] = '\0';
@@ -231,25 +231,25 @@ void test_a_record_path_past_its_room_or_of_a_key_past_its_room_is_none(void)
 void test_a_record_path_with_no_folder_of_orior_known_is_none(void)
 {
     // ORIOR_HOME and each settings folder's variable read as unset where they are empty
-    static char s_saved[8][CLI_PATH_MAX_LEN];
-    const unsigned int count = g_cli_system_facts.config_folder_count;
+    static char s_saved[8][PATH_MAX_LEN];
+    const unsigned int count = g_system_facts.config_folder_count;
     TEST_ASSERT_TRUE(count <= 8u);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *const name = g_cli_system_facts.config_folders[at].variable;
+        const char *const name = g_system_facts.config_folders[at].variable;
         s_saved[at][0] = '\0';
         (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = name,
-                         .value_out = s_saved[at], .capacity = CLI_PATH_MAX_LEN);
+                         .value_out = s_saved[at], .capacity = PATH_MAX_LEN);
         (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = name, .value = "");
     }
     home_set("");
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     const int known =
         cli_deploy_record_path(&(CliDeployIndexPathCtx){.index = 0u, .path_out = path, .run = &s_run});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx,
-                         .name = g_cli_system_facts.config_folders[at].variable, .value = s_saved[at]);
+                         .name = g_system_facts.config_folders[at].variable, .value = s_saved[at]);
     }
     home_set(s_home);
     TEST_ASSERT_FALSE(known);
@@ -289,7 +289,7 @@ void test_a_record_whose_pool_is_full_or_whose_path_is_not_known_reads_as_none(v
     record_read(0u);
     TEST_ASSERT_NULL(s_work->last);
     s_work->pool.used = 0ULL;
-    static char s_long[CLI_PATH_MAX_LEN * 4u];
+    static char s_long[PATH_MAX_LEN * 4u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'r', .bytes = sizeof(s_long) - 1u});
     s_long[sizeof(s_long) - 1u] = '\0';
     s_run.root = s_long;
@@ -314,12 +314,12 @@ void test_a_place_here_is_hashed_by_its_paths_sorted(void)
 
 void test_an_empty_place_or_a_file_that_cannot_be_read_has_no_hash(void)
 {
-    char empty[CLI_PATH_MAX_LEN];
+    char empty[PATH_MAX_LEN];
     cli_unity_folder("deploy_there_empty", empty);
     TEST_ASSERT_TRUE(hashed(0u, empty));
     TEST_ASSERT_NULL(s_work->there);
     TEST_ASSERT_EQUAL_UINT(0u, s_work->there_count);
-    char path[CLI_PATH_MAX_LEN * 2u];
+    char path[PATH_MAX_LEN * 2u];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, s_place_folder);
     mmgr_line_put(&line, "/a.txt");
@@ -344,7 +344,7 @@ void test_a_place_whose_paths_or_pool_pass_their_room_says_it_has_more_files_tha
     char name[300];
     memor.set(&(MemoriaCfg){.dst = name, .val = 'n', .bytes = 250u});
     name[250] = '\0';
-    char made[CLI_PATH_MAX_LEN * 2u];
+    char made[PATH_MAX_LEN * 2u];
     VerbaLinea line = {made, sizeof(made), 0ULL};
     mmgr_line_put(&line, "deploy_there_place");
     for (unsigned int at = 0u; at < 5u; at += 1u)
@@ -358,7 +358,7 @@ void test_a_place_whose_paths_or_pool_pass_their_room_says_it_has_more_files_tha
         TEST_IGNORE_MESSAGE("the system makes no folder at a path this long");
     }
     TEST_ASSERT_FALSE(hashed(0u, s_place_folder));
-    TEST_ASSERT_EQUAL_STRING(cli_message("deploy-send.more-files-than-impero"), s_why_buf);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("deploy-send.more-files-than-impero"), s_why_buf);
     TEST_ASSERT_NULL(s_work->there);
     // the folders made are past what the case's folder removes, and so the case removes them from the deepest
     for (unsigned int at = 5u; at > 0u; at -= 1u)
@@ -375,7 +375,7 @@ void test_a_place_whose_folder_and_path_pass_the_room_of_a_full_path_says_so(voi
     char name[200];
     memor.set(&(MemoriaCfg){.dst = name, .val = 'f', .bytes = 199u});
     name[199] = '\0';
-    char made[CLI_PATH_MAX_LEN * 4u];
+    char made[PATH_MAX_LEN * 4u];
     VerbaLinea line = {made, sizeof(made), 0ULL};
     mmgr_line_put(&line, s_place_folder);
     while (line.at < 1100u)
@@ -383,7 +383,7 @@ void test_a_place_whose_folder_and_path_pass_the_room_of_a_full_path_says_so(voi
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, name);
     }
-    char folder[CLI_PATH_MAX_LEN * 2u];
+    char folder[PATH_MAX_LEN * 2u];
     memor.cpy(&(MemoriaCfg){.dst = folder, .src = made, .bytes = line.at});
     folder[line.at] = '\0';
     const unsigned long long top = line.at;
@@ -407,7 +407,7 @@ void test_a_place_whose_folder_and_path_pass_the_room_of_a_full_path_says_so(voi
         (void)platform_folder_removed(made);
     }
     TEST_ASSERT_FALSE(done);
-    TEST_ASSERT_EQUAL_STRING(cli_message("deploy-send.more-files-than-impero"), s_why_buf);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("deploy-send.more-files-than-impero"), s_why_buf);
 }
 
 void test_a_remote_place_of_more_files_than_the_pool_holds_says_so(void)
@@ -424,7 +424,7 @@ void test_a_remote_place_of_more_files_than_the_pool_holds_says_so(void)
     (void)mmgr_line_finish(&line);
     s_listing = s_many;
     TEST_ASSERT_FALSE(hashed(1u, "/srv/site"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("deploy-send.more-files-than-impero"), s_why_buf);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("deploy-send.more-files-than-impero"), s_why_buf);
 }
 
 void test_a_remote_place_is_hashed_from_the_listing_that_its_command_answers(void)
@@ -451,5 +451,5 @@ void test_a_remote_place_with_no_files_or_no_connection_or_too_long_a_listing(vo
     s_listing = "";
     s_listing_past = 1;
     TEST_ASSERT_FALSE(hashed(1u, "/srv/site"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("deploy-send.more-files-than-impero"), s_why_buf);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("deploy-send.more-files-than-impero"), s_why_buf);
 }

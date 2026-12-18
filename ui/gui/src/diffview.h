@@ -65,6 +65,6 @@
 #define GUI_DIFFVIEW_DASH 4
 
 // the compare's table of the work host
-extern const GuiWorkTable gui_diffview_table;
+extern const WorkTable gui_diffview_table;
 
 #endif

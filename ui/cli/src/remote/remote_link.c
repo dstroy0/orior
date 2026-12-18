@@ -194,7 +194,7 @@ static void remote_hello_taken(CliRemoteLink *link, const unsigned char *body, u
         {
             remote_fresh(link);
         }
-        (void)EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .size = CLI_REMOTE_TOKEN,
+        (void)EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .size = CLI_REMOTE_TOKEN,
                          .bytes_out = link->token);
     }
     if (!link->far && !same)
@@ -271,14 +271,14 @@ int cli_remote_begun(const CliRemoteCfg *args)
 {
     CliRemoteLink *const link = args->link;
     memor.set(&(MemoriaCfg){.dst = link, .val = 0, .bytes = sizeof(*link)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = link->name, .src = args->name, .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = link->name, .src = args->name, .cap = NAME_MAX_LEN});
     link->far = args->far;
     link->recv = args->recv;
     link->context = args->context;
-    link->ring = g_platform_guard->movable_buf_alloc(CLI_REMOTE_RING, g_cli_remote_owner);
+    link->ring = g_platform_guard->movable_buf_alloc(CLI_REMOTE_RING, g_remote_owner);
     if (link->ring == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("remote-link.not-enough-memory-ring"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-link.not-enough-memory-ring"));
         return 0;
     }
     link->tail_number = 1ULL;
@@ -327,7 +327,7 @@ unsigned int cli_remote_sent(const CliRemoteCfg *args)
     CliRemoteLink *const link = args->link;
     if (link->state == CLI_REMOTE_LOST)
     {
-        mmgr_line_put(args->err_msg, cli_message("remote-link.session-link-lost"));
+        mmgr_line_put(args->err_msg, command_line_message("remote-link.session-link-lost"));
         return CLI_REMOTE_REFUSED;
     }
     // a body waits behind a payload in flight, and so the bodies of a channel come in the order that they went
@@ -507,7 +507,7 @@ void cli_remote_ended(const CliRemoteCfg *args)
 {
     CliRemoteLink *const link = args->link;
     remote_payloads_ended(link);
-    (void)g_platform_guard->movable_buf_release(link->ring, g_cli_remote_owner);
+    (void)g_platform_guard->movable_buf_release(link->ring, g_remote_owner);
     link->ring = NULL;
     link->attached = 0;
     link->state = CLI_REMOTE_NONE;

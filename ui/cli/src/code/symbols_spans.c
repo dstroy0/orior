@@ -21,7 +21,7 @@ typedef struct
     unsigned long long size;
     unsigned long long from;
     unsigned long long to;
-    CliSpanned each;
+    Spanned each;
     void *context;
 } CliSpans;
 
@@ -31,7 +31,7 @@ typedef struct
     unsigned int leaf;
     const char *text;
     unsigned long long size;
-    CliSymbolPosition place;
+    SymbolPosition place;
     const CliSpans *spans_read;
     unsigned long long byte;
     CliSpans *spans;
@@ -63,25 +63,25 @@ EMBED_INLINE unsigned long long spans_byte_get(const SymbolsSpansCtx *args)
         line += (text[start] == '\n') ? 1u : 0u;
     }
     unsigned long long end = start;
-    end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = end, .size = size,
+    end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end, .size = size,
                      .set = "\n");
-    return start + EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = text + start, .size = end - start,
+    return start + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = text + start, .size = end - start,
                               .col = args->place.col);
 }
 
 // the place of the byte `byte` of the text. That is the text's first byte, or one on the line of the leaf `leaf` or
 // past it by the line ends between
-EMBED_INLINE CliSymbolPosition spans_position(const SymbolsSpansCtx *args)
+EMBED_INLINE SymbolPosition spans_position(const SymbolsSpansCtx *args)
 {
     if (args->byte == 0ULL)
     {
-        return (CliSymbolPosition){0u, 0u};
+        return (SymbolPosition){0u, 0u};
     }
     const char *const text = args->spans_read->read->text;
     unsigned int line = args->spans_read->read->leaf[args->leaf].line;
     unsigned long long start = args->spans_read->read->leaf[args->leaf].from;
     start =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = text, .at = start, .set = "\n");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = start, .set = "\n");
     for (unsigned long long at = args->spans_read->read->leaf[args->leaf].from; at < args->byte; at += 1ULL)
     {
         if (text[at] == '\n')
@@ -91,7 +91,7 @@ EMBED_INLINE CliSymbolPosition spans_position(const SymbolsSpansCtx *args)
         }
     }
     // a line's units are below 2^32
-    return (CliSymbolPosition){line, (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg,
+    return (SymbolPosition){line, (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg,
                                                               .text = text + start, .size = args->byte - start)};
 }
 
@@ -107,7 +107,7 @@ EMBED_INLINE void spans_dispatch(const SymbolsSpansCtx *args)
         return;
     }
     EMBED_CALL(
-        args->spans->each, CliSpannedCfg, .context = args->spans->context,
+        args->spans->each, SpannedCfg, .context = args->spans->context,
         .from =
             EMBED_CALL(spans_position, SymbolsSpansCtx, .spans_read = args->spans, .leaf = args->first, .byte = from),
         .to = EMBED_CALL(spans_position, SymbolsSpansCtx, .spans_read = args->spans, .leaf = args->last, .byte = to));
@@ -161,7 +161,7 @@ EMBED_INLINE unsigned int spans_closing(const SymbolsSpansCtx *args)
     return read->count;
 }
 
-// the bracket that opens the pair the leaves before the leaf `leaf` of `read` are in, CLI_JSON_NONE where none does
+// the bracket that opens the pair the leaves before the leaf `leaf` of `read` are in, JSON_NONE where none does
 EMBED_INLINE unsigned int spans_opening(const SymbolsSpansCtx *args)
 {
     const CliLeafRead *read = args->read;
@@ -184,7 +184,7 @@ EMBED_INLINE unsigned int spans_opening(const SymbolsSpansCtx *args)
             depth -= 1u;
         }
     }
-    return CLI_JSON_NONE;
+    return JSON_NONE;
 }
 
 // the first leaf of the statement that the leaf `leaf` of `read` is in, among those from `first` on at their depth.
@@ -197,7 +197,7 @@ EMBED_INLINE unsigned int spans_statement_first(const SymbolsSpansCtx *args)
     unsigned int depth = 0u;
     unsigned int start = args->first;
     unsigned int line_first = args->first;
-    unsigned int directive_line = CLI_SLICE_NOWHERE;
+    unsigned int directive_line = SLICE_NOWHERE;
     for (unsigned int one = args->first; one < leaf; one += 1u)
     {
         line_first = ((one > args->first) && (read->leaf[one].line != read->leaf[one - 1u].line)) ? one : line_first;
@@ -360,7 +360,7 @@ EMBED_INLINE unsigned int spans_leaf_at(const SymbolsSpansCtx *args)
                                                                                                             : at;
 }
 
-int cli_symbols_spans(const CliSymbolsPathTextSizeContextErrMsgFromSymbolPositionCfg *args)
+int symbols_spans(const SymbolsPathTextSizeContextErrMsgFromSymbolPositionCfg *args)
 {
     CliLeafRead read = {args->text, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL, 0};
     const int leaved = EMBED_CALL(cli_symbols_path_internal.leaves_save, CliSymbolsPathCtx, .path = args->path,
@@ -387,7 +387,7 @@ int cli_symbols_spans(const CliSymbolsPathTextSizeContextErrMsgFromSymbolPositio
                                        .leaf = word_text, .roles = CLI_LEAF_OPEN)
                                 ? word_text
                                 : EMBED_CALL(spans_opening, SymbolsSpansCtx, .read = &read, .leaf = word_text);
-        while (open != CLI_JSON_NONE)
+        while (open != JSON_NONE)
         {
             const unsigned int outer = EMBED_CALL(spans_opening, SymbolsSpansCtx, .read = &read, .leaf = open);
             const int region = EMBED_CALL(cli_symbols_read_internal.leaf_has, CliSymbolsReadCtx, .read_read = &read,
@@ -403,7 +403,7 @@ int cli_symbols_spans(const CliSymbolsPathTextSizeContextErrMsgFromSymbolPositio
             {
                 const unsigned int head =
                     EMBED_CALL(spans_statement_first, SymbolsSpansCtx, .read = &read,
-                               .first = (outer != CLI_JSON_NONE) ? (outer + 1u) : 0u, .leaf = open);
+                               .first = (outer != JSON_NONE) ? (outer + 1u) : 0u, .leaf = open);
                 EMBED_CALL(spans_leaves_dispatch, SymbolsSpansCtx, .spans = &spans, .first = head,
                            .end = (close < read.count) ? (close + 1u) : read.count);
             }
@@ -415,13 +415,13 @@ int cli_symbols_spans(const CliSymbolsPathTextSizeContextErrMsgFromSymbolPositio
                    .to = args->size);
     }
     const int refused = read.refused;
-    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_leaves_owner);
     read.leaf = NULL;
     read.count = 0u;
     read.capacity = 0u;
     if (refused)
     {
-        mmgr_line_put(args->err_msg, cli_message("symbols-spans.not-enough-memory-syntax"));
+        mmgr_line_put(args->err_msg, command_line_message("symbols-spans.not-enough-memory-syntax"));
     }
     return !refused;
 }
@@ -466,7 +466,7 @@ EMBED_INLINE unsigned int spans_bracket_at(const SymbolsSpansCtx *args)
                : args->read->count;
 }
 
-int cli_symbols_pair(const CliSymbolsPathTextSizeStateCfg *args)
+int symbols_pair(const SymbolsPathTextSizeStateCfg *args)
 {
     CliLeafRead read = {args->text, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL, 1};
     const int leaved = EMBED_CALL(cli_symbols_path_internal.leaves_temporary, CliSymbolsPathCtx, .path = args->path,
@@ -504,7 +504,7 @@ int cli_symbols_pair(const CliSymbolsPathTextSizeStateCfg *args)
         args->pair[1] = EMBED_CALL(spans_position, SymbolsSpansCtx, .spans_read = &spans, .leaf = peer,
                                    .byte = read.leaf[peer].from);
     }
-    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_leaves_owner);
     read.leaf = NULL;
     read.count = 0u;
     read.capacity = 0u;

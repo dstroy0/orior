@@ -13,7 +13,7 @@
 //   - the form typed, its choices taken, and its values with their defaults. Also a start that the runner refuses
 //     with its sentence.
 //   - what a run reports, taken in on the step: its lines plain with their spans, and its end ok or failed. The lines
-//     past CLI_LINES_MAX and the ended runs past CLI_JOB_RUNS_RETAINED go.
+//     past LINES_MAX and the ended runs past JOB_RUNS_RETAINED go.
 //   - Select all on the lines of a run, and the follow of the last row.
 //   - a real run with its lines and its end, and a run stopped.
 //   - every cell let go as the store reads the catalog again and as the store ends.
@@ -21,48 +21,48 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the catalog's storage, and the tree a real run runs in
-static CliJob s_jobs[16];
+static CatalogJob s_jobs[16];
 
-static CliParam s_params[32];
+static Param s_params[32];
 
-static CliStep s_steps[16];
+static CatalogStep s_steps[16];
 
-static CliArg s_args[32];
+static Arg s_args[32];
 
 static unsigned int s_lists[64];
 
 static char s_text[1u << 14u];
 
-static CliCatalog s_catalog;
+static Catalog s_catalog;
 
 // The catalog put in place: two build jobs, the first with a choice, a choice of many and a required word. Then a sim
 // job and a view job with no title. The one step of the run job is `script`, a bash script of the tree
 static void catalog_positioned(const char *script)
 {
-    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 16u,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 16u,
                .params = s_params, .params_max = 32u, .steps = s_steps, .steps_max = 16u, .request = s_args,
                .args_max = 32u, .lists = s_lists, .lists_max = 64u, .text_out = s_text, .text_max = sizeof(s_text));
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/alpha",
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/alpha",
                      .group = "build", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha",
                      .opens = "");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "target",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "target",
                .type = "choice", .required = 0);
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "this machine");
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "arm");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "parts", .type = "many",
+    EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "this machine");
+    EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "arm");
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "parts", .type = "many",
                .required = 0);
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "one");
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "two");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "name", .type = "word",
+    EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "one");
+    EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "two");
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "name", .type = "word",
                .required = 1);
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = &s_catalog, .text = script,
-               .program = CLI_PROGRAM_BASH);
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/beta",
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_catalog, .text = script,
+               .program = PROGRAM_BASH);
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/beta",
                      .group = "build", .title = "Beta", .file = "src/beta.sh", .about = "beta things", .opens = "");
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/gamma",
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "sim/gamma",
                      .group = "sim", .title = "Gamma sim", .file = "src/gamma.sh", .about = "a simulation",
                      .opens = "");
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = "view/delta",
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "view/delta",
                      .group = "view", .title = "", .file = "src/delta.sh", .about = "views delta", .opens = "");
 }
 
@@ -70,30 +70,30 @@ static void catalog_positioned(const char *script)
 static void store_read(void)
 {
     catalog_positioned("job.sh");
-    EMBED_CALL(cli_job_runs_root.read, CliJobRunsRootCfg, .root = NULL, .catalog = &s_catalog);
+    EMBED_CALL(job_runs_root.read, JobRunsRootCfg, .root = NULL, .catalog = &s_catalog);
 }
 
 static unsigned int rows(void)
 {
-    return EMBED_CALL(cli_job_runs_row.rows, CliJobRunsRowCfg, .row_at = 0u);
+    return EMBED_CALL(job_runs_row.rows, JobRunsRowCfg, .row_at = 0u);
 }
 
 // the row `at`, the test failed where there is none
-static CliJobRunRow row(unsigned int at)
+static JobRunRow row(unsigned int at)
 {
-    CliJobRunRow read;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.row, CliJobRunsRowCfg, .row_at = at, .row_out = &read));
+    JobRunRow read;
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.row, JobRunsRowCfg, .row_at = at, .row_out = &read));
     return read;
 }
 
 static int pressed(unsigned int at)
 {
-    return EMBED_CALL(cli_job_runs_row.press, CliJobRunsRowCfg, .row_at = at);
+    return EMBED_CALL(job_runs_row.press, JobRunsRowCfg, .row_at = at);
 }
 
 static void typed(const char *text)
 {
-    EMBED_CALL(cli_job_runs_field.type, CliJobRunsFieldCfg, .bytes = text, .length = CLI_UNITY_LENGTH(text));
+    EMBED_CALL(job_runs_field.type, JobRunsFieldCfg, .bytes = text, .length = CLI_UNITY_LENGTH(text));
 }
 
 // the first row of `type` from `from`, the rows' count where none is
@@ -114,9 +114,9 @@ static unsigned int row_of(unsigned int type, unsigned int from)
 static void reported(unsigned int type, unsigned long long run, const char *job, const char *stream, const char *text,
                      long long code, int stopped)
 {
-    const CliRunEvent event = {type, run,     job,  stream, text, type == CLI_JOB_RUNS_ENDED,
+    const RunEvent event = {type, run,     job,  stream, text, type == JOB_RUNS_ENDED,
                                code, stopped, NULL, 0u,     NULL, 0.0};
-    EMBED_CALL(cli_job_runs_sink.emit, CliEachEventCfg, .context = NULL, .event = &event);
+    EMBED_CALL(job_runs_sink.emit, EachEventCfg, .context = NULL, .event = &event);
 }
 
 // the first job, its group opened and the job chosen: the row of its first param
@@ -125,18 +125,18 @@ static unsigned int alpha_chosen(void)
     store_read();
     (void)pressed(0u);
     (void)pressed(1u);
-    return row_of(CLI_JOB_RUN_PARAM, 0u);
+    return row_of(JOB_RUN_PARAM, 0u);
 }
 
 void setUp(void)
 {
     cli_unity_begun();
-    EMBED_CALL(cli_job_runs_woken.begin, CliJobRunsWokenCfg, .woken = NULL);
+    EMBED_CALL(job_runs_woken.begin, JobRunsWokenCfg, .woken = NULL);
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_job_runs_woken.end, CliJobRunsWokenCfg, .woken = NULL);
+    EMBED_CALL(job_runs_woken.end, JobRunsWokenCfg, .woken = NULL);
 }
 
 void test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed(void)
@@ -148,11 +148,11 @@ void test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed(voi
     CLI_TEST_ASSERT_TEXT("2", row(0u).second, row(0u).second_length);
     CLI_TEST_ASSERT_TEXT("sim", row(1u).text, row(1u).text_length);
     CLI_TEST_ASSERT_TEXT("view", row(2u).text, row(2u).text_length);
-    TEST_ASSERT_EQUAL_UINT(0u, row(0u).flags & CLI_JOB_RUN_OPEN);
+    TEST_ASSERT_EQUAL_UINT(0u, row(0u).flags & JOB_RUN_OPEN);
     TEST_ASSERT_EQUAL_INT(0, pressed(0u));
     TEST_ASSERT_EQUAL_UINT(5u, rows());
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_OPEN, row(0u).flags & CLI_JOB_RUN_OPEN);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_JOB, row(1u).type);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_OPEN, row(0u).flags & JOB_RUN_OPEN);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_JOB, row(1u).type);
     CLI_TEST_ASSERT_TEXT("Alpha build", row(1u).text, row(1u).text_length);
     CLI_TEST_ASSERT_TEXT("Beta", row(2u).text, row(2u).text_length);
     (void)pressed(4u);
@@ -166,19 +166,19 @@ void test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow(voi
     store_read();
     (void)pressed(0u);
     typed("BETA");
-    char filter[CLI_JOB_RUNS_FIELD_MAX];
-    const unsigned long long length = EMBED_CALL(cli_job_runs_field.filter, CliJobRunsFieldCfg, .text_out = filter);
+    char filter[JOB_RUNS_FIELD_MAX];
+    const unsigned long long length = EMBED_CALL(job_runs_field.filter, JobRunsFieldCfg, .text_out = filter);
     CLI_TEST_ASSERT_TEXT("BETA", filter, length);
     TEST_ASSERT_EQUAL_UINT(2u, rows());
     TEST_ASSERT_EQUAL_UINT64(1ULL, row(0u).number);
     CLI_TEST_ASSERT_TEXT("Beta", row(1u).text, row(1u).text_length);
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_job_runs_field.key, CliJobRunsFieldCfg, .key_name = "Backspace"));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_job_runs_field.key, CliJobRunsFieldCfg, .key_name = "Tab"));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(job_runs_field.key, JobRunsFieldCfg, .key_name = "Backspace"));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(job_runs_field.key, JobRunsFieldCfg, .key_name = "Tab"));
     typed("x");
     TEST_ASSERT_EQUAL_UINT(0u, rows());
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        (void)EMBED_CALL(cli_job_runs_field.key, CliJobRunsFieldCfg, .key_name = "Backspace");
+        (void)EMBED_CALL(job_runs_field.key, JobRunsFieldCfg, .key_name = "Backspace");
     }
     TEST_ASSERT_EQUAL_UINT(5u, rows());
 }
@@ -186,167 +186,167 @@ void test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow(voi
 void test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused(void)
 {
     const unsigned int first = alpha_chosen();
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_CHOSEN, row(1u).flags & CLI_JOB_RUN_CHOSEN);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_ABOUT, row(2u).type);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_CHOSEN, row(1u).flags & JOB_RUN_CHOSEN);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_ABOUT, row(2u).type);
     CLI_TEST_ASSERT_TEXT("src/alpha.sh", row(2u).text, row(2u).text_length);
     CLI_TEST_ASSERT_TEXT("builds the alpha", row(2u).second, row(2u).second_length);
     TEST_ASSERT_EQUAL_UINT(3u, first);
     CLI_TEST_ASSERT_TEXT("target", row(3u).text, row(3u).text_length);
     CLI_TEST_ASSERT_TEXT("Host", row(3u).second, row(3u).second_length);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_DEFAULTED, row(3u).flags & CLI_JOB_RUN_DEFAULTED);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_DEFAULTED, row(3u).flags & JOB_RUN_DEFAULTED);
     CLI_TEST_ASSERT_TEXT("name", row(5u).text, row(5u).text_length);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_REQUIRED, row(5u).flags & CLI_JOB_RUN_REQUIRED);
-    TEST_ASSERT_EQUAL_UINT(rows(), row_of(CLI_JOB_RUN_CHOICE, 0u));
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_REQUIRED, row(5u).flags & JOB_RUN_REQUIRED);
+    TEST_ASSERT_EQUAL_UINT(rows(), row_of(JOB_RUN_CHOICE, 0u));
     TEST_ASSERT_EQUAL_INT(0, pressed(3u));
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_FOCUSED, row(3u).flags & CLI_JOB_RUN_FOCUSED);
-    TEST_ASSERT_EQUAL_UINT(4u, row_of(CLI_JOB_RUN_CHOICE, 0u));
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_FOCUSED, row(3u).flags & JOB_RUN_FOCUSED);
+    TEST_ASSERT_EQUAL_UINT(4u, row_of(JOB_RUN_CHOICE, 0u));
     // a choice with a label in the message catalog shows the label, and a choice of none shows its value
     CLI_TEST_ASSERT_TEXT("Host", row(4u).text, row(4u).text_length);
     CLI_TEST_ASSERT_TEXT("arm", row(5u).text, row(5u).text_length);
     // every row agrees with a walk of the types in order, the sections' starts sorted
-    const unsigned int types[] = {CLI_JOB_RUN_GROUP,  CLI_JOB_RUN_JOB,    CLI_JOB_RUN_ABOUT, CLI_JOB_RUN_PARAM,
-                                  CLI_JOB_RUN_CHOICE, CLI_JOB_RUN_CHOICE, CLI_JOB_RUN_PARAM, CLI_JOB_RUN_PARAM,
-                                  CLI_JOB_RUN_JOB,    CLI_JOB_RUN_GROUP,  CLI_JOB_RUN_GROUP};
+    const unsigned int types[] = {JOB_RUN_GROUP,  JOB_RUN_JOB,    JOB_RUN_ABOUT, JOB_RUN_PARAM,
+                                  JOB_RUN_CHOICE, JOB_RUN_CHOICE, JOB_RUN_PARAM, JOB_RUN_PARAM,
+                                  JOB_RUN_JOB,    JOB_RUN_GROUP,  JOB_RUN_GROUP};
     TEST_ASSERT_EQUAL_UINT(sizeof(types) / sizeof(types[0]), rows());
     for (unsigned int at = 0u; at < rows(); at += 1u)
     {
         TEST_ASSERT_EQUAL_UINT(types[at], row(at).type);
     }
-    CliJobRunRow past;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_job_runs_row.row, CliJobRunsRowCfg, .row_at = rows(), .row_out = &past));
+    JobRunRow past;
+    TEST_ASSERT_FALSE(EMBED_CALL(job_runs_row.row, JobRunsRowCfg, .row_at = rows(), .row_out = &past));
 }
 
 void test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays(void)
 {
     store_read();
     (void)pressed(0u);
-    char path[CLI_PATH_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = "build/beta", .path_out = path));
+    char path[PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/beta", .path_out = path));
     TEST_ASSERT_EQUAL_STRING("src/beta.sh", path);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_CHOSEN, row(2u).flags & CLI_JOB_RUN_CHOSEN);
-    TEST_ASSERT_EQUAL_UINT(0u, row(1u).flags & CLI_JOB_RUN_CHOSEN);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_CHOSEN, row(2u).flags & JOB_RUN_CHOSEN);
+    TEST_ASSERT_EQUAL_UINT(0u, row(1u).flags & JOB_RUN_CHOSEN);
     // a second choice of the same job keeps it chosen, where a press lets it go
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = "build/beta", .path_out = NULL));
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_CHOSEN, row(2u).flags & CLI_JOB_RUN_CHOSEN);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = "build/alpha", .path_out = path,
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/beta", .path_out = NULL));
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_CHOSEN, row(2u).flags & JOB_RUN_CHOSEN);
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/alpha", .path_out = path,
                                 .chosen_stays = 1));
     TEST_ASSERT_EQUAL_STRING("src/alpha.sh", path);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_CHOSEN, row(2u).flags & CLI_JOB_RUN_CHOSEN);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = "build/none", .path_out = path));
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_CHOSEN, row(2u).flags & JOB_RUN_CHOSEN);
+    TEST_ASSERT_FALSE(EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = "build/none", .path_out = path));
     // a job's row has a menu, and a group's row has none
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.menu, CliJobRunsRowCfg, .row_at = 1u));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_job_runs_row.menu, CliJobRunsRowCfg, .row_at = 0u));
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.menu, JobRunsRowCfg, .row_at = 1u));
+    TEST_ASSERT_FALSE(EMBED_CALL(job_runs_row.menu, JobRunsRowCfg, .row_at = 0u));
 }
 
 void test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans(void)
 {
     (void)alpha_chosen();
-    reported(CLI_JOB_RUNS_STARTED, 901ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL));
-    const unsigned int run = row_of(CLI_JOB_RUN_RUN, 0u);
+    reported(JOB_RUNS_STARTED, 901ULL, "build/alpha", NULL, NULL, 0LL, 0);
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL));
+    TEST_ASSERT_FALSE(EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL));
+    const unsigned int run = row_of(JOB_RUN_RUN, 0u);
     CLI_TEST_ASSERT_TEXT("#901 running", row(run).text, row(run).text_length);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_LIVE | CLI_JOB_RUN_DISPLAYED,
-                           row(run).flags & (CLI_JOB_RUN_LIVE | CLI_JOB_RUN_DISPLAYED));
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_LIVE, row(1u).flags & CLI_JOB_RUN_LIVE);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_run.live, CliJobRunsRunCfg, .root = "."));
-    reported(CLI_JOB_RUNS_LINE, 901ULL, NULL, "command", "bash job.sh", 0LL, 0);
-    reported(CLI_JOB_RUNS_LINE, 901ULL, NULL, "stdout", "plain \x1b[31mred\x1b[0m", 0LL, 0);
-    reported(CLI_JOB_RUNS_LINE, 901ULL, NULL, "stderr", "", 0LL, 0);
-    reported(CLI_JOB_RUNS_ENDED, 901ULL, NULL, NULL, NULL, 0LL, 0);
-    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_LIVE | JOB_RUN_DISPLAYED,
+                           row(run).flags & (JOB_RUN_LIVE | JOB_RUN_DISPLAYED));
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_LIVE, row(1u).flags & JOB_RUN_LIVE);
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_run.live, JobRunsRunCfg, .root = "."));
+    reported(JOB_RUNS_LINE, 901ULL, NULL, "command", "bash job.sh", 0LL, 0);
+    reported(JOB_RUNS_LINE, 901ULL, NULL, "stdout", "plain \x1b[31mred\x1b[0m", 0LL, 0);
+    reported(JOB_RUNS_LINE, 901ULL, NULL, "stderr", "", 0LL, 0);
+    reported(JOB_RUNS_ENDED, 901ULL, NULL, NULL, NULL, 0LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
     CLI_TEST_ASSERT_TEXT("#901 exit 0", row(run).text, row(run).text_length);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_OK, row(run).flags & (CLI_JOB_RUN_OK | CLI_JOB_RUN_FAILED | CLI_JOB_RUN_LIVE));
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_COMMAND, row(run + 1u).stream);
-    CliJobRunLine line;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.line, CliJobRunsRowCfg, .row_at = run + 2u, .line_out = &line));
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_OK, row(run).flags & (JOB_RUN_OK | JOB_RUN_FAILED | JOB_RUN_LIVE));
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_COMMAND, row(run + 1u).stream);
+    JobRunLine line;
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.line, JobRunsRowCfg, .row_at = run + 2u, .line_out = &line));
     CLI_TEST_ASSERT_TEXT("plain red", line.text, line.length);
     TEST_ASSERT_EQUAL_UINT(1u, line.spans);
     TEST_ASSERT_EQUAL_UINT(6u, line.span[0].offset);
     TEST_ASSERT_EQUAL_UINT(3u, line.span[0].length);
     TEST_ASSERT_EQUAL_UINT(1u, line.span[0].color);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.line, CliJobRunsRowCfg, .row_at = run + 1u, .line_out = &line));
+    TEST_ASSERT_TRUE(EMBED_CALL(job_runs_row.line, JobRunsRowCfg, .row_at = run + 1u, .line_out = &line));
     TEST_ASSERT_EQUAL_UINT(0u, line.spans);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_STDERR, row(run + 3u).stream);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_STDERR, row(run + 3u).stream);
     TEST_ASSERT_EQUAL_UINT64(0ULL, row(run + 3u).text_length);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_END, row(run + 4u).type);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_END, row(run + 4u).type);
     CLI_TEST_ASSERT_TEXT("exit 0", row(run + 4u).text, row(run + 4u).text_length);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_job_runs_row.line, CliJobRunsRowCfg, .row_at = run, .line_out = &line));
-    reported(CLI_JOB_RUNS_STARTED, 902ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    reported(CLI_JOB_RUNS_ENDED, 902ULL, NULL, NULL, NULL, 2LL, 0);
-    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
-    const unsigned int second = row_of(CLI_JOB_RUN_RUN, run + 1u);
+    TEST_ASSERT_FALSE(EMBED_CALL(job_runs_row.line, JobRunsRowCfg, .row_at = run, .line_out = &line));
+    reported(JOB_RUNS_STARTED, 902ULL, "build/alpha", NULL, NULL, 0LL, 0);
+    reported(JOB_RUNS_ENDED, 902ULL, NULL, NULL, NULL, 2LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    const unsigned int second = row_of(JOB_RUN_RUN, run + 1u);
     CLI_TEST_ASSERT_TEXT("#902 exit 2", row(second).text, row(second).text_length);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_FAILED | CLI_JOB_RUN_DISPLAYED,
-                           row(second).flags & (CLI_JOB_RUN_FAILED | CLI_JOB_RUN_DISPLAYED));
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_FAILED | JOB_RUN_DISPLAYED,
+                           row(second).flags & (JOB_RUN_FAILED | JOB_RUN_DISPLAYED));
     TEST_ASSERT_EQUAL_UINT(run + 1u, second);
     TEST_ASSERT_EQUAL_INT(0, pressed(run));
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_LINE, row(run + 1u).type);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_LINE, row(run + 1u).type);
 }
 
 void test_select_all_holds_each_line_of_the_displayed_run_until_a_press(void)
 {
     (void)alpha_chosen();
-    TEST_ASSERT_FALSE(cli_job_runs_selected());
-    reported(CLI_JOB_RUNS_STARTED, 911ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    reported(CLI_JOB_RUNS_LINE, 911ULL, NULL, "stdout", "one", 0LL, 0);
-    reported(CLI_JOB_RUNS_LINE, 911ULL, NULL, "stdout", "two", 0LL, 0);
-    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
-    const unsigned int run = row_of(CLI_JOB_RUN_RUN, 0u);
-    TEST_ASSERT_EQUAL_UINT(0u, row(run + 1u).flags & CLI_JOB_RUN_SELECTED);
-    cli_job_runs_select_all();
-    TEST_ASSERT_TRUE(cli_job_runs_selected());
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_SELECTED, row(run + 1u).flags & CLI_JOB_RUN_SELECTED);
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_SELECTED, row(run + 2u).flags & CLI_JOB_RUN_SELECTED);
-    TEST_ASSERT_EQUAL_UINT(0u, row(run).flags & CLI_JOB_RUN_SELECTED);
+    TEST_ASSERT_FALSE(job_runs_selected());
+    reported(JOB_RUNS_STARTED, 911ULL, "build/alpha", NULL, NULL, 0LL, 0);
+    reported(JOB_RUNS_LINE, 911ULL, NULL, "stdout", "one", 0LL, 0);
+    reported(JOB_RUNS_LINE, 911ULL, NULL, "stdout", "two", 0LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    const unsigned int run = row_of(JOB_RUN_RUN, 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, row(run + 1u).flags & JOB_RUN_SELECTED);
+    job_runs_select_all();
+    TEST_ASSERT_TRUE(job_runs_selected());
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_SELECTED, row(run + 1u).flags & JOB_RUN_SELECTED);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUN_SELECTED, row(run + 2u).flags & JOB_RUN_SELECTED);
+    TEST_ASSERT_EQUAL_UINT(0u, row(run).flags & JOB_RUN_SELECTED);
     (void)pressed(run + 1u);
-    TEST_ASSERT_FALSE(cli_job_runs_selected());
-    TEST_ASSERT_EQUAL_UINT(0u, row(run + 1u).flags & CLI_JOB_RUN_SELECTED);
-    reported(CLI_JOB_RUNS_ENDED, 911ULL, NULL, NULL, NULL, 0LL, 0);
-    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
+    TEST_ASSERT_FALSE(job_runs_selected());
+    TEST_ASSERT_EQUAL_UINT(0u, row(run + 1u).flags & JOB_RUN_SELECTED);
+    reported(JOB_RUNS_ENDED, 911ULL, NULL, NULL, NULL, 0LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
 }
 
 void test_a_run_past_the_lines_bound_lets_its_oldest_lines_go(void)
 {
     (void)alpha_chosen();
-    reported(CLI_JOB_RUNS_STARTED, 903ULL, "build/alpha", NULL, NULL, 0LL, 0);
+    reported(JOB_RUNS_STARTED, 903ULL, "build/alpha", NULL, NULL, 0LL, 0);
     char text[16];
-    for (unsigned int at = 0u; at < CLI_LINES_MAX + 10u; at += 1u)
+    for (unsigned int at = 0u; at < LINES_MAX + 10u; at += 1u)
     {
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_decimal(&line, at, 1u);
         (void)mmgr_line_finish(&line);
-        reported(CLI_JOB_RUNS_LINE, 903ULL, NULL, "stdout", text, 0LL, 0);
+        reported(JOB_RUNS_LINE, 903ULL, NULL, "stdout", text, 0LL, 0);
         // The reports ring holds 256 in flight. This thread is also the view's thread, and thus it steps before the
         // ring fills
         if ((at % 200u) == 199u)
         {
-            (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
+            (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
         }
     }
-    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
-    const unsigned int run = row_of(CLI_JOB_RUN_RUN, 0u);
-    TEST_ASSERT_EQUAL_UINT(run + 1u + CLI_LINES_MAX, row_of(CLI_JOB_RUN_JOB, run + 1u));
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
+    const unsigned int run = row_of(JOB_RUN_RUN, 0u);
+    TEST_ASSERT_EQUAL_UINT(run + 1u + LINES_MAX, row_of(JOB_RUN_JOB, run + 1u));
     CLI_TEST_ASSERT_TEXT("10", row(run + 1u).text, row(run + 1u).text_length);
 }
 
 void test_the_ended_runs_of_a_job_past_the_bound_let_the_oldest_go_and_a_live_one_is(void)
 {
     (void)alpha_chosen();
-    reported(CLI_JOB_RUNS_STARTED, 700ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    for (unsigned long long run = 1ULL; run <= CLI_JOB_RUNS_RETAINED + 2u; run += 1ULL)
+    reported(JOB_RUNS_STARTED, 700ULL, "build/alpha", NULL, NULL, 0LL, 0);
+    for (unsigned long long run = 1ULL; run <= JOB_RUNS_RETAINED + 2u; run += 1ULL)
     {
-        reported(CLI_JOB_RUNS_STARTED, run, "build/alpha", NULL, NULL, 0LL, 0);
-        reported(CLI_JOB_RUNS_ENDED, run, NULL, NULL, NULL, 0LL, 0);
+        reported(JOB_RUNS_STARTED, run, "build/alpha", NULL, NULL, 0LL, 0);
+        reported(JOB_RUNS_ENDED, run, NULL, NULL, NULL, 0LL, 0);
     }
-    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
     unsigned int runs = 0u;
     for (unsigned int at = 0u; at < rows(); at += 1u)
     {
-        runs += (row(at).type == CLI_JOB_RUN_RUN) ? 1u : 0u;
+        runs += (row(at).type == JOB_RUN_RUN) ? 1u : 0u;
     }
-    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUNS_RETAINED + 1u, runs);
-    const unsigned int first = row_of(CLI_JOB_RUN_RUN, 0u);
+    TEST_ASSERT_EQUAL_UINT(JOB_RUNS_RETAINED + 1u, runs);
+    const unsigned int first = row_of(JOB_RUN_RUN, 0u);
     CLI_TEST_ASSERT_TEXT("#700 running", row(first).text, row(first).text_length);
     CLI_TEST_ASSERT_TEXT("#3 exit 0", row(first + 1u).text, row(first + 1u).text_length);
 }
@@ -354,17 +354,17 @@ void test_the_ended_runs_of_a_job_past_the_bound_let_the_oldest_go_and_a_live_on
 void test_follow_brings_the_last_row_into_view_where_the_pane_was_at_it(void)
 {
     (void)alpha_chosen();
-    reported(CLI_JOB_RUNS_STARTED, 904ULL, "build/alpha", NULL, NULL, 0LL, 0);
-    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
+    reported(JOB_RUNS_STARTED, 904ULL, "build/alpha", NULL, NULL, 0LL, 0);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
     const unsigned int before = rows();
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
-        reported(CLI_JOB_RUNS_LINE, 904ULL, NULL, "stdout", "line", 0LL, 0);
+        reported(JOB_RUNS_LINE, 904ULL, NULL, "stdout", "line", 0LL, 0);
     }
-    (void)EMBED_CALL(cli_job_runs_woken.step, CliJobRunsWokenCfg, .woken = NULL);
+    (void)EMBED_CALL(job_runs_woken.step, JobRunsWokenCfg, .woken = NULL);
     TEST_ASSERT_EQUAL_UINT(before + 20u, rows());
-    TEST_ASSERT_EQUAL_UINT(rows() - 5u, EMBED_CALL(cli_job_runs_scroll.follow, CliJobRunsScrollCfg,
+    TEST_ASSERT_EQUAL_UINT(rows() - 5u, EMBED_CALL(job_runs_scroll.follow, JobRunsScrollCfg,
                                                    .scroll_top = before - 5u, .capacity = 5u));
     TEST_ASSERT_EQUAL_UINT(
-        0u, EMBED_CALL(cli_job_runs_scroll.follow, CliJobRunsScrollCfg, .scroll_top = 0u, .capacity = 5u));
+        0u, EMBED_CALL(job_runs_scroll.follow, JobRunsScrollCfg, .scroll_top = 0u, .capacity = 5u));
 }

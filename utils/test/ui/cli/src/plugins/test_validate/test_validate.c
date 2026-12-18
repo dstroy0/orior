@@ -57,16 +57,16 @@ static void appended(char *out, unsigned long long size, const char *text)
 }
 
 // `text` read as JSON into `json` for `owner`: its root
-static unsigned int parsed_into(CliJson *json, const char *text)
+static unsigned int parsed_into(Json *json, const char *text)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = json,
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = json,
                       .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u, .text_more = 0ULL,
-                      .err_msg = &err_msg, .owner = g_cli_plugins_owner);
+                      .err_msg = &err_msg, .owner = g_plugins_owner);
 }
 
 static int tool_read_given(const CliValidateIdCtx *args)
@@ -75,7 +75,7 @@ static int tool_read_given(const CliValidateIdCtx *args)
     {
         return 0;
     }
-    GuiTool *const tool = &args->work->tool;
+    Tool *const tool = &args->work->tool;
     memor.set(&(MemoriaCfg){.dst = tool, .val = 0, .bytes = sizeof(*tool)});
     tool->toolchain = "lean";
     tool->project = parsed_into(&args->work->json, s_marks);
@@ -88,7 +88,7 @@ static int tool_read_given(const CliValidateIdCtx *args)
     return 1;
 }
 
-static unsigned char *file_given(const CliPathCtx *args)
+static unsigned char *file_given(const CommandLinePathCtx *args)
 {
     if (s_file == NULL)
     {
@@ -102,26 +102,26 @@ static unsigned char *file_given(const CliPathCtx *args)
     return (unsigned char *)cell;
 }
 
-static unsigned int manifest_given(const CliToolchainsJsonNodesMoreCfg *args)
+static unsigned int manifest_given(const ToolchainsJsonNodesMoreCfg *args)
 {
     return parsed_into(args->json_out, s_manifest);
 }
 
-static void find_given(const CliToolchainsJsonCfg *args)
+static void find_given(const ToolchainsJsonCfg *args)
 {
     args->found->has_program = s_program_found;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->found->program, .src = "/opt/lean/bin/lean", .cap = 64u});
 }
 
-static char (*folders_given(unsigned int *count, const CellOwner *owner))[CLI_PATH_MAX_LEN]
+static char (*folders_given(unsigned int *count, const CellOwner *owner))[PATH_MAX_LEN]
 {
     *count = 0u;
-    return g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN, owner);
+    return g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN, owner);
 }
 
-static void full_given(const CliRootCtx *args)
+static void full_given(const JupyterRootCtx *args)
 {
-    VerbaLinea line = {args->joined, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->joined, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, (args->relative != NULL) ? args->relative : "");
@@ -130,14 +130,14 @@ static void full_given(const CliRootCtx *args)
 
 static int is_file_given(const QueryPathSecondsCtx *args)
 {
-    char between[CLI_PATH_MAX_LEN + 2u];
+    char between[PATH_MAX_LEN + 2u];
     VerbaLinea line = {between, sizeof(between), 0ULL};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, args->path);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_finish(&line);
-    return cellul.find(&(CatenaFinitaCfg){.src = s_files_there, .cap = CLI_POOL_BYTES, .other = between,
-                                          .other_cap = CLI_POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){.src = s_files_there, .cap = POOL_BYTES, .other = between,
+                                          .other_cap = POOL_BYTES}) != NULL;
 }
 
 static int remove_given(const QueryPathSecondsCtx *args)
@@ -200,19 +200,19 @@ static int command_given(const CliValidateProgramCtx *args)
         mmgr_line_put(args->err_msg, "no command");
         return 0;
     }
-    CliWords *const words = args->words;
+    Words *const words = args->words;
     words->count = 0u;
     words->used = 0u;
     words->full = 0;
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                .word_text = args->program);
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                .word_text = (s_setting != NULL) ? s_setting : "-q");
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                .word_text = "--json");
     *args->from = 1u;
     *args->settings = 2u;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->dir, .src = "/w", .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->dir, .src = "/w", .cap = PATH_MAX_LEN});
     return 1;
 }
 
@@ -270,10 +270,10 @@ static unsigned long long process_given(void)
 }
 
 static const CliValidateIdNs s_test_tool = {.tool_read = tool_read_given};
-static const CliPathNs s_test_file = {.file_alloc = file_given};
-static const CliToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
-static const CliToolchainsJsonNs s_test_find = {.find = find_given};
-static const CliRootNs s_test_root = {.full = full_given};
+static const PathNs s_test_file = {.file_alloc = file_given};
+static const ToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
+static const ToolchainsJsonNs s_test_find = {.find = find_given};
+static const RootNs s_test_root = {.full = full_given};
 static const QueryPathSecondsNs s_test_paths = {.remove = remove_given, .is_file = is_file_given};
 static const CliValidateTextNs s_test_code = {.code_get = code_given};
 static const CliValidateTextSizeNs s_test_copy = {.copy_get = copy_given};
@@ -287,11 +287,11 @@ static const CliValidateProjectNs s_test_report = {.report = report_given};
 // the source compiled here, with the test's tool, files, manifest, toolchain, root, paths, code, copy, write, command,
 // check, messages, barriers, report and process
 #define cli_validate_id_internal s_test_tool
-#define cli_path_internal s_test_file
-#define cli_toolchains_json_nodes_more s_test_manifest
-#define cli_toolchains_json s_test_find
-#define cli_toolchains_path_allocated folders_given
-#define cli_root_internal s_test_root
+#define path_internal s_test_file
+#define toolchains_json_nodes_more s_test_manifest
+#define toolchains_json s_test_find
+#define toolchains_path_allocated folders_given
+#define root_internal s_test_root
 #define query_path_seconds_internal s_test_paths
 #define cli_validate_text_internal s_test_code
 #define cli_validate_words_get words_given
@@ -303,14 +303,14 @@ static const CliValidateProjectNs s_test_report = {.report = report_given};
 #define cli_validate_size_internal s_test_messages
 #define cli_validate_messages_internal s_test_barrier
 #define cli_validate_project_internal s_test_report
-#define cli_process_own process_given
+#define process_own process_given
 #include "ui/cli/src/plugins/validate.c"
 #undef cli_validate_id_internal
-#undef cli_path_internal
-#undef cli_toolchains_json_nodes_more
-#undef cli_toolchains_json
-#undef cli_toolchains_path_allocated
-#undef cli_root_internal
+#undef path_internal
+#undef toolchains_json_nodes_more
+#undef toolchains_json
+#undef toolchains_path_allocated
+#undef root_internal
 #undef query_path_seconds_internal
 #undef cli_validate_text_internal
 #undef cli_validate_words_get
@@ -322,12 +322,12 @@ static const CliValidateProjectNs s_test_report = {.report = report_given};
 #undef cli_validate_size_internal
 #undef cli_validate_messages_internal
 #undef cli_validate_project_internal
-#undef cli_process_own
+#undef process_own
 
 // what the validation reported and what it says of why it failed
 static char s_report_text[1024];
 static VerbaLinea s_report = {s_report_text, sizeof(s_report_text), 0ULL};
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 // the file /p/src/Main.lean validated with the tool lean4: whether it was
@@ -438,7 +438,7 @@ void test_the_checks_written_name_the_settings_the_errors_and_each_barrier_once(
     s_late_at = 1u;
     CliValidateWorkState *const work = cli_validate_work_taken();
     TEST_ASSERT_NOT_NULL(work);
-    g_platform_guard->buf_release(work, g_cli_plugins_owner);
+    g_platform_guard->buf_release(work, g_plugins_owner);
     TEST_ASSERT_TRUE(validated());
     // the run grew late at its first check, and so it ends there
     TEST_ASSERT_EQUAL_UINT(1u, s_checks);
@@ -464,10 +464,10 @@ void test_the_options_set_each_name_once_in_order_and_pass_over_lifts_that_are_n
 
 void test_a_lift_whose_name_passes_a_names_room_is_passed_over(void)
 {
-    static char lift[CLI_NAME_MAX_LEN + 8u];
+    static char lift[NAME_MAX_LEN + 8u];
     VerbaLinea line = {lift, sizeof(lift), 0ULL};
     mmgr_line_put(&line, "-D");
-    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'n');
     }
@@ -594,10 +594,10 @@ void test_an_empty_file_counts_no_lines(void)
 
 void test_a_validation_with_no_room_for_its_work_says_so(void)
 {
-    cli_unity_pool_filled(g_cli_plugins_owner);
+    cli_unity_pool_filled(g_plugins_owner);
     TEST_ASSERT_FALSE(validated());
     cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_STRING(cli_message("validate.not-enough-memory-validate"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("validate.not-enough-memory-validate"), why_read());
 }
 
 void test_more_checks_than_the_run_allows_end_it(void)

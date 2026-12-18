@@ -33,10 +33,10 @@ static unsigned long long s_temporary;
 
 static char s_bytes[2u * PAGE];
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 
 // a found path counted
-static void path_counted(const CliEachPathLengthCfg *args)
+static void path_counted(const EachPathLengthCfg *args)
 {
     void *context = args->context;
     *(unsigned int *)context += 1u;
@@ -45,14 +45,14 @@ static void path_counted(const CliEachPathLengthCfg *args)
 // the pool made anew at its full size, which resets the peaks
 static void pool_created_anew(void)
 {
-    cli_plugins_languages_end();
-    TEST_ASSERT_TRUE(cli_pool_made(CLI_POOL_BYTES));
+    plugins_languages_end();
+    TEST_ASSERT_TRUE(pool_made(POOL_BYTES));
 }
 
 // the tiers' peaks read into s_pool, s_persistent and s_temporary
 static void peaks_read(void)
 {
-    cli_pool_report(&s_pool, &s_persistent, &s_temporary);
+    pool_report(&s_pool, &s_persistent, &s_temporary);
 }
 
 static void pool_set_up(void)
@@ -83,7 +83,7 @@ void test_a_walks_paths_stay_out_of_the_persistent_tier(void)
 {
     unsigned int found = 0u;
     pool_created_anew();
-    EMBED_CALL(cli_files_root_each_context.walk, CliFilesRootEachContextCfg, .root = ".", .each = path_counted,
+    EMBED_CALL(cli_files_root_each_context.walk, FilesRootEachContextCfg, .root = ".", .each = path_counted,
                .context = &found);
     peaks_read();
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_persistent);
@@ -93,7 +93,7 @@ void test_a_walks_paths_are_in_the_temporary_tier(void)
 {
     unsigned int found = 0u;
     pool_created_anew();
-    EMBED_CALL(cli_files_root_each_context.walk, CliFilesRootEachContextCfg, .root = ".", .each = path_counted,
+    EMBED_CALL(cli_files_root_each_context.walk, FilesRootEachContextCfg, .root = ".", .each = path_counted,
                .context = &found);
     peaks_read();
     TEST_ASSERT_NOT_EQUAL(0ULL, s_temporary);
@@ -102,27 +102,27 @@ void test_a_walks_paths_are_in_the_temporary_tier(void)
 void test_the_languages_are_read_in_the_temporary_tier_and_stored_in_one_cell_sized_to_them(void)
 {
     pool_created_anew();
-    char id[CLI_NAME_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg,
+    char id[NAME_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
                                 .path = "build.zig", .id_out = id));
     peaks_read();
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64((unsigned long long)CLI_LANGUAGE_PAIRS * 2ULL * CLI_NAME_MAX_LEN, s_temporary);
-    TEST_ASSERT_LESS_THAN_UINT64((unsigned long long)CLI_LANGUAGE_PAIRS * 2ULL * CLI_NAME_MAX_LEN, s_persistent);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64((unsigned long long)LANGUAGE_PAIRS * 2ULL * NAME_MAX_LEN, s_temporary);
+    TEST_ASSERT_LESS_THAN_UINT64((unsigned long long)LANGUAGE_PAIRS * 2ULL * NAME_MAX_LEN, s_persistent);
 }
 
 void test_a_grammar_a_call_reads_takes_no_persistent_cell(void)
 {
     pool_created_anew();
-    char id[CLI_NAME_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg,
+    char id[NAME_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
                                 .path = "build.zig", .id_out = id));
     peaks_read();
     const unsigned long long built = s_persistent;
-    CliLanguageGrammar grammar = {0};
-    const int read = EMBED_CALL(cli_plugins_languages_path.grammar_of, CliPluginsGrammarOfCfg, .path = "build.zig",
+    LanguageGrammar grammar = {0};
+    const int read = EMBED_CALL(plugins_languages_path.grammar_of, PluginsGrammarOfCfg, .path = "build.zig",
                                 .id = NULL, .store = 0, .grammar_out = &grammar);
     peaks_read();
-    cli_plugins_languages_end();
+    plugins_languages_end();
     TEST_ASSERT_TRUE(read);
     // the languages' cell stays in the pool through the read: a persistent take of the read raises the peak past it
     TEST_ASSERT_EQUAL_UINT64(built, s_persistent);
@@ -130,13 +130,13 @@ void test_a_grammar_a_call_reads_takes_no_persistent_cell(void)
 
 // ---- the cases of the first suite test_plugins ----
 
-static CliJsonNode s_node[1u << 16u];
+static JsonTreeJsonNode s_node[1u << 16u];
 
 static char s_text[1u << 20u];
 
 static CfgJsonToken s_token[1u << 16u];
 
-static CliJson s_json;
+static Json s_json;
 
 static char s_out[1u << 18u];
 
@@ -144,27 +144,27 @@ static char s_error[256];
 
 static int s_folders_run_result;
 
-static char s_folders_alpha[CLI_NAME_MAX_LEN];
+static char s_folders_alpha[NAME_MAX_LEN];
 
-static char s_folders_beta[CLI_NAME_MAX_LEN];
+static char s_folders_beta[NAME_MAX_LEN];
 
-static char s_folders_gamma[CLI_NAME_MAX_LEN];
+static char s_folders_gamma[NAME_MAX_LEN];
 
-static char s_folders_delta[CLI_NAME_MAX_LEN];
+static char s_folders_delta[NAME_MAX_LEN];
 
-static char s_folders_tree[CLI_PATH_MAX_LEN];
+static char s_folders_tree[PATH_MAX_LEN];
 
-static char s_folders_klm[CLI_NAME_MAX_LEN];
+static char s_folders_klm[NAME_MAX_LEN];
 
 // `size` bytes of JSON read into the tree, begun again: its root
 static unsigned int tree_read(const char *text, unsigned long long size)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
                .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
                .text_max = sizeof(s_text));
-    return EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = &s_json,
+    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &s_json,
                       .text = text, .size = size, .tokens = s_token, .tokens_max = sizeof(s_token) / sizeof(s_token[0]),
                       .err_msg = &err_msg);
 }
@@ -172,8 +172,8 @@ static unsigned int tree_read(const char *text, unsigned long long size)
 // the language `path` opens as, empty where none
 static const char *language_of(const char *path)
 {
-    static char s_id[CLI_NAME_MAX_LEN];
-    return EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path, .id_out = s_id)
+    static char s_id[NAME_MAX_LEN];
+    return EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = s_id)
                ? s_id
                : "";
 }
@@ -181,24 +181,24 @@ static const char *language_of(const char *path)
 // the id a name becomes
 static const char *id_of(const char *name)
 {
-    static char s_id[CLI_NAME_MAX_LEN];
-    EMBED_CALL(cli_plugins_id_name.slug, CliPluginsIdNameCfg, .name = name, .id_out = s_id);
+    static char s_id[NAME_MAX_LEN];
+    EMBED_CALL(plugins_id_name.slug, PluginsIdNameCfg, .name = name, .id_out = s_id);
     return s_id;
 }
 
 // the reader's plugin recorded where the plugins list it as the reader's
-static void reader_plugin_found(const CliEachPluginCfg *args)
+static void reader_plugin_found(const EachPluginCfg *args)
 {
     int *const found = args->context;
-    *found |= cellul.eq(&(CatenaFinitaCfg){.src = args->plugin->id, .other = "readers", .cap = CLI_POOL_BYTES}) &&
-              cellul.eq(&(CatenaFinitaCfg){.src = args->plugin->source, .other = "user", .cap = CLI_POOL_BYTES});
+    *found |= cellul.eq(&(CatenaFinitaCfg){.src = args->plugin->id, .other = "readers", .cap = POOL_BYTES}) &&
+              cellul.eq(&(CatenaFinitaCfg){.src = args->plugin->source, .other = "user", .cap = POOL_BYTES});
 }
 
 // `text` written to the file `name` of the folder `folder`, the folders it is in made
 static void file_written(const char *folder, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(folder) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -218,18 +218,18 @@ static void reader_plugin_written(void)
 {
     static const char s_manifest[] = "{\"id\": \"readers\", \"name\": \"Readers\", \"version\": \"1.0.0\", \"type\": "
                                      "\"script\", \"api\": 1}";
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("plugins_reader_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     file_written(home, "plugins/readers/plugin.json", s_manifest);
     // the test tells the plugins module of the change, as the folder watch tells it in the window
-    cli_plugins_languages_changed();
+    plugins_languages_changed();
 }
 
 // a script plugin whose `main` names `main_list`, with its code, written in a fresh ORIOR_HOME
 static void parts_plugin_written(const char *main_list)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     char manifest[512];
     VerbaLinea line = {manifest, sizeof(manifest), 0ULL};
     cli_unity_folder("plugins_code_home", home);
@@ -243,15 +243,15 @@ static void parts_plugin_written(const char *main_list)
     file_written(home, "plugins/parts/one.js", "const one = 1;");
     file_written(home, "plugins/parts/lib/two.js", "const two = one + 1;");
     // the test tells the plugins module of the change, as the folder watch tells it in the window
-    cli_plugins_languages_changed();
+    plugins_languages_changed();
 }
 
 // a plugin that serves the folders of a tree, and what it says of each, read once for the process
 static void folders_read(void)
 {
-    char home[CLI_PATH_MAX_LEN];
-    char tree[CLI_PATH_MAX_LEN];
-    char empty[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
+    char empty[PATH_MAX_LEN];
     if (s_folders_run_result)
     {
         return;
@@ -277,18 +277,18 @@ static void folders_read(void)
     file_written(tree, "includes/file_defs/klm/klm.oracle.tsv",
                  "where\twho\ttype\tform\tgloss\nline 1\torior_klq_write\tklm\tklm <language>\tthe language\nbody\t"
                  "orior_klq_write\tkey\tkey <name> <form>\ta name the language gives\n");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .relative = "defs/delta", .joined = empty);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .relative = "defs/delta", .joined = empty);
     EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = empty);
-    EMBED_CALL(cli_plugins_root.set_tree, CliPluginsRootCfg, .root = tree);
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/one.alpha",
+    EMBED_CALL(plugins_root.set_tree, PluginsRootCfg, .root = tree);
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "x/one.alpha",
                      .id_out = s_folders_alpha);
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/one.beta",
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "x/one.beta",
                      .id_out = s_folders_beta);
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/one.gamma",
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "x/one.gamma",
                      .id_out = s_folders_gamma);
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/one.delta",
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "x/one.delta",
                      .id_out = s_folders_delta);
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/cu.klm",
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = "x/cu.klm",
                      .id_out = s_folders_klm);
 }
 
@@ -303,62 +303,62 @@ static void plugins_tear_down(void)
 
 void test_every_bundled_plugin_reads_and_names_itself_and_a_script_transfers_its_code(void)
 {
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT(16u, g_cli_bundled_count);
-    for (unsigned int at = 0u; at < g_cli_bundled_count; at += 1u)
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(16u, g_bundled_count);
+    for (unsigned int at = 0u; at < g_bundled_count; at += 1u)
     {
-        const unsigned int root = tree_read((const char *)g_cli_bundled[at].text, g_cli_bundled[at].size);
+        const unsigned int root = tree_read((const char *)g_bundled[at].text, g_bundled[at].size);
         const char *const id =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &s_json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                           .object = root, .name = "id"),
                        .length_pointer = NULL);
         const char *const type =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &s_json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                           .object = root, .name = "type"),
                        .length_pointer = NULL);
-        TEST_ASSERT_NOT_NULL_MESSAGE(id, g_cli_bundled[at].id);
-        TEST_ASSERT_EQUAL_STRING(g_cli_bundled[at].id, id);
-        TEST_ASSERT_NOT_NULL_MESSAGE(type, g_cli_bundled[at].id);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "language", .cap = CLI_POOL_BYTES}))
+        TEST_ASSERT_NOT_NULL_MESSAGE(id, g_bundled[at].id);
+        TEST_ASSERT_EQUAL_STRING(g_bundled[at].id, id);
+        TEST_ASSERT_NOT_NULL_MESSAGE(type, g_bundled[at].id);
+        if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "language", .cap = POOL_BYTES}))
         {
             static const char *const s_keys[3] = {"extensions", "names", "paths"};
             // a language opens files by their extensions, names or paths, or serves the folders of its `each`
-            int any = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_json,
-                                 .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            int any = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json,
+                                 .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                     .json_read = &s_json, .object = root, .name = "each"),
                                  .type = CFG_JSON_OBJECT);
             for (unsigned int key = 0u; key < 3u; key += 1u)
             {
-                const unsigned int list = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                const unsigned int list = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                      .json_read = &s_json, .object = root, .name = s_keys[key]);
-                any |= EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_json,
+                any |= EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_json,
                                   .node = list, .type = CFG_JSON_ARRAY) &&
                        (s_json.node[list].count > 0u);
             }
             TEST_ASSERT_TRUE_MESSAGE(any, id);
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "tool", .cap = CLI_POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "tool", .cap = POOL_BYTES}))
         {
-            const unsigned int list = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            const unsigned int list = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                  .json_read = &s_json, .object = root, .name = "languages");
-            TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+            TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                 .json_read = &s_json, .node = list, .type = CFG_JSON_ARRAY) &&
                                          (s_json.node[list].count > 0u),
                                      id);
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = CLI_POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = POOL_BYTES}))
         {
             // a font plugin that comes with orior has its program in the font format built into the program
-            TEST_ASSERT_NOT_NULL_MESSAGE(g_cli_bundled[at].code, id);
-            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, g_cli_bundled[at].code_size);
+            TEST_ASSERT_NOT_NULL_MESSAGE(g_bundled[at].code, id);
+            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, g_bundled[at].code_size);
         }
         else
         {
             TEST_ASSERT_EQUAL_STRING_MESSAGE("script", type, id);
             // a script plugin that comes with orior runs the code built into the program beside its plugin.json
-            TEST_ASSERT_NOT_NULL_MESSAGE(g_cli_bundled[at].code, id);
-            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, g_cli_bundled[at].code_size);
+            TEST_ASSERT_NOT_NULL_MESSAGE(g_bundled[at].code, id);
+            TEST_ASSERT_GREATER_THAN_UINT64(0ULL, g_bundled[at].code_size);
         }
     }
 }
@@ -367,19 +367,19 @@ void test_a_plugin_written_in_oriors_folder_is_listing_as_the_readers(void)
 {
     int found = 0;
     reader_plugin_written();
-    EMBED_CALL(cli_plugins_each_table.each, CliPluginsEachCfg, .each = reader_plugin_found, .context = &found);
+    EMBED_CALL(plugins_each_table.each, PluginsEachCfg, .each = reader_plugin_found, .context = &found);
     TEST_ASSERT_TRUE(found);
 }
 
 void test_a_plugins_code_is_each_file_its_main_names_in_order(void)
 {
     char code[256];
-    char why[CLI_PATH_MAX_LEN * 2u];
+    char why[PATH_MAX_LEN * 2u];
     VerbaLinea out = {code, sizeof(code), 0ULL};
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     parts_plugin_written("[\"one.js\", \"lib/two.js\"]");
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = "parts", .out = &out, .err_msg = &err_msg));
+        EMBED_CALL(plugins_id.code_get, PluginsIdCfg, .id = "parts", .out = &out, .err_msg = &err_msg));
     (void)mmgr_line_finish(&out);
     TEST_ASSERT_EQUAL_STRING("const one = 1;\nconst two = one + 1;", code);
 }
@@ -387,12 +387,12 @@ void test_a_plugins_code_is_each_file_its_main_names_in_order(void)
 void test_a_file_main_names_outside_its_folder_is_refused(void)
 {
     char code[256];
-    char why[CLI_PATH_MAX_LEN * 2u];
+    char why[PATH_MAX_LEN * 2u];
     VerbaLinea out = {code, sizeof(code), 0ULL};
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     parts_plugin_written("[\"one.js\", \"../two.js\"]");
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = "parts", .out = &out, .err_msg = &err_msg));
+        EMBED_CALL(plugins_id.code_get, PluginsIdCfg, .id = "parts", .out = &out, .err_msg = &err_msg));
 }
 
 void test_a_file_opens_by_its_complete_name(void)
@@ -423,18 +423,18 @@ void test_a_file_opens_by_its_extension(void)
 void test_the_languages_are_one_cell_sized_to_their_keys(void)
 {
     TEST_ASSERT_EQUAL_STRING("zig", language_of("build.zig"));
-    const unsigned long long held = mmgr_owner_in_use(g_cli_plugins_owner);
+    const unsigned long long held = mmgr_owner_in_use(g_plugins_owner);
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, held);
-    TEST_ASSERT_LESS_THAN_UINT64((unsigned long long)CLI_LANGUAGE_PAIRS * 2ULL * CLI_NAME_MAX_LEN, held);
+    TEST_ASSERT_LESS_THAN_UINT64((unsigned long long)LANGUAGE_PAIRS * 2ULL * NAME_MAX_LEN, held);
 }
 
 void test_each_call_reads_the_one_cell_and_takes_none(void)
 {
     TEST_ASSERT_EQUAL_STRING("zig", language_of("build.zig"));
-    const unsigned long long held = mmgr_owner_in_use(g_cli_plugins_owner);
+    const unsigned long long held = mmgr_owner_in_use(g_plugins_owner);
     TEST_ASSERT_EQUAL_STRING("yaml", language_of("config/app.yml"));
-    TEST_ASSERT_EQUAL_UINT64(held, mmgr_owner_in_use(g_cli_plugins_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_plugins_owner));
+    TEST_ASSERT_EQUAL_UINT64(held, mmgr_owner_in_use(g_plugins_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_plugins_owner));
 }
 
 void test_a_name_becomes_an_id(void)
@@ -468,22 +468,22 @@ void test_a_plugin_serves_no_folder_unless_matches_except_names_or_with_no_table
 
 void test_a_folders_grammar_is_stored_under_the_plugin_and_folder(void)
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     folders_read();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "folders:alpha", .key = key,
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "folders:alpha", .key = key,
                                 .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("plugin:folders:alpha", key);
 }
 
 void test_a_word_of_the_folders_table_is_colored_as_a_keyword(void)
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     const char *const lines[1] = {"go x"};
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     folders_read();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "folders:alpha", .key = key,
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "folders:alpha", .key = key,
                                 .err_msg = &err_msg));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg, .key = key, .state = "root",
                                 .lines = lines, .count = 1u, .out = &out, .err_msg = &err_msg));
@@ -499,12 +499,12 @@ void test_a_k_file_opens_as_the_k_file_language_of_its_folder(void)
 
 void test_a_word_of_a_k_files_table_is_colored_as_a_keyword(void)
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     const char *const lines[1] = {"key word_copy word_copy"};
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     folders_read();
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "kfile:klm",
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "kfile:klm",
                                         .key = key, .err_msg = &err_msg),
                              s_error);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg, .key = key,
@@ -515,17 +515,17 @@ void test_a_word_of_a_k_files_table_is_colored_as_a_keyword(void)
 }
 
 // a color of a palette counted where the palette names the keyword's color
-static void keyword_color_counted(const CliPluginColorCfg *args)
+static void keyword_color_counted(const PluginColorCfg *args)
 {
     unsigned int *const counted = (unsigned int *)args->context;
-    *counted += cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "keyword", .cap = CLI_POOL_BYTES}) ? 1u : 0u;
+    *counted += cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "keyword", .cap = POOL_BYTES}) ? 1u : 0u;
 }
 
 void test_a_k_files_palette_is_the_palette_of_its_plugin(void)
 {
     unsigned int counted = 0u;
     folders_read();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg, .id = "kfile:klm",
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = "kfile:klm",
                                 .each = keyword_color_counted, .context = &counted));
     TEST_ASSERT_EQUAL_UINT(1u, counted);
 }
@@ -567,7 +567,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

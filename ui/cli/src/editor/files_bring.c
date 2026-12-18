@@ -13,7 +13,7 @@
 // arguments and its answer, each a line given back once the bring ends
 typedef struct
 {
-    CliCall call;
+    Call call;
     void *call_context;
     CliProgressFn progress;
     void *context;

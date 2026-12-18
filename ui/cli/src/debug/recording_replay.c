@@ -12,12 +12,12 @@
 // a path of the tree as the replay compares it: whole, with one type of slash, and without case on Windows, into `key`
 void cli_replay_key(const CliRecordingPathCtx *args)
 {
-    VerbaLinea out = {args->key, CLI_PATH_MAX_LEN, 0ULL};
-    (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = &out, .text = args->path, .from = '\\',
+    VerbaLinea out = {args->key, PATH_MAX_LEN, 0ULL};
+    (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &out, .text = args->path, .from = '\\',
                      .to = '/');
-    if (g_cli_system_facts.case_folded)
+    if (g_system_facts.case_folded)
     {
-        EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = args->key, .size = out.at);
+        EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->key, .size = out.at);
     }
     mmgr_line_finish(&out);
 }
@@ -25,24 +25,24 @@ void cli_replay_key(const CliRecordingPathCtx *args)
 // the full path of the file at tree path `relative`, joined a part at a time, into `full`
 void cli_replay_full(const CliRecordingRelativeCtx *args)
 {
-    char joined[CLI_PATH_MAX_LEN];
+    char joined[PATH_MAX_LEN];
     memor.cpy(
         &(MemoriaCfg){.dst = args->full,
                       .src = g_cli_replay->root,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = g_cli_replay->root, .cap = CLI_POOL_BYTES}) + 1u});
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = g_cli_replay->root, .cap = POOL_BYTES}) + 1u});
     for (const char *part = args->relative; *part != '\0';)
     {
-        const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = CLI_POOL_BYTES, .byte = '/'});
+        const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES, .byte = '/'});
         const embed_word length = (slash != NULL) ? (embed_word)(slash - part)
-                                                  : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = CLI_POOL_BYTES});
+                                                  : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
         if (length > 0u)
         {
-            char one[CLI_PATH_MAX_LEN];
+            char one[PATH_MAX_LEN];
             VerbaLinea line = {one, sizeof(one), 0ULL};
             mmgr_line_put_n(&line, part, length);
             mmgr_line_finish(&line);
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->full, .relative = one, .joined = joined);
-            memor.cpy(&(MemoriaCfg){.dst = args->full, .src = joined, .bytes = CLI_PATH_MAX_LEN});
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->full, .relative = one, .joined = joined);
+            memor.cpy(&(MemoriaCfg){.dst = args->full, .src = joined, .bytes = PATH_MAX_LEN});
         }
         part += length + ((slash != NULL) ? 1u : 0u);
     }
@@ -64,7 +64,7 @@ const char *cli_replay_file_get(const CliRecordingSerialStepCtx *args)
     {
         (void)EMBED_CALL(cli_recording_at_frames_internal.name, CliRecordingAtFramesCtx,
                          .at = EMBED_CALL(cli_recording_index_internal.file, CliRecordingIndexCtx, .index = frame.file),
-                         .name_out = out, .name_capacity = CLI_PATH_MAX_LEN);
+                         .name_out = out, .name_capacity = PATH_MAX_LEN);
     }
     return out;
 }
@@ -124,9 +124,9 @@ unsigned int cli_recording_last_get(const CliRecordingAtCtx *args)
 
 int cli_replay_at_breakpoint(const CliRecordingSerialStepCtx *args)
 {
-    char full[CLI_PATH_MAX_LEN];
-    char key[CLI_PATH_MAX_LEN];
-    char file[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     const CliRecordedStep step =
         EMBED_CALL(cli_recording_index_internal.step, CliRecordingIndexCtx, .index = args->step);
     EMBED_CALL(cli_recording_relative_internal.replay_full, CliRecordingRelativeCtx,
@@ -137,7 +137,7 @@ int cli_replay_at_breakpoint(const CliRecordingSerialStepCtx *args)
     for (unsigned int break_file = 0u; break_file < g_cli_replay->break_file_count; break_file += 1u)
     {
         if (!cellul.eq(
-                &(CatenaFinitaCfg){.src = g_cli_replay->break_files[break_file], .other = key, .cap = CLI_POOL_BYTES}))
+                &(CatenaFinitaCfg){.src = g_cli_replay->break_files[break_file], .other = key, .cap = POOL_BYTES}))
         {
             continue;
         }
@@ -196,21 +196,21 @@ const char *cli_replay_go(const CliRecordingHowCtx *args)
     const unsigned int thread =
         EMBED_CALL(cli_recording_serial_step_internal.replay_thread_get, CliRecordingSerialStepCtx, .step = here);
     const unsigned int depth = EMBED_CALL(cli_recording_index_internal.step, CliRecordingIndexCtx, .index = here).depth;
-    const int forward = (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "continue", .cap = CLI_POOL_BYTES})) ||
-                        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "next", .cap = CLI_POOL_BYTES})) ||
-                        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepIn", .cap = CLI_POOL_BYTES})) ||
-                        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepOut", .cap = CLI_POOL_BYTES}));
+    const int forward = (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "continue", .cap = POOL_BYTES})) ||
+                        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "next", .cap = POOL_BYTES})) ||
+                        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepIn", .cap = POOL_BYTES})) ||
+                        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepOut", .cap = POOL_BYTES}));
     const int backward =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "reverseContinue", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepBack", .cap = CLI_POOL_BYTES}));
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "reverseContinue", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepBack", .cap = POOL_BYTES}));
     if (!forward && !backward)
     {
         *step = here;
         return "pause";
     }
     const int continues =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "continue", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "reverseContinue", .cap = CLI_POOL_BYTES}));
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "continue", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "reverseContinue", .cap = POOL_BYTES}));
     for (unsigned int one = forward ? here + 1u : here; forward ? (one <= last) : (one > 0u);
          one = forward ? one + 1u : one - 1u)
     {
@@ -224,15 +224,15 @@ const char *cli_replay_go(const CliRecordingHowCtx *args)
         {
             hit = EMBED_CALL(replay_stops, RecordingReplayCtx, .step = at);
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "next", .cap = CLI_POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "next", .cap = POOL_BYTES}))
         {
             hit = same && (at_depth <= depth);
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepIn", .cap = CLI_POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepIn", .cap = POOL_BYTES}))
         {
             hit = same;
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepOut", .cap = CLI_POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepOut", .cap = POOL_BYTES}))
         {
             hit = same && (at_depth < depth);
         }
@@ -252,21 +252,21 @@ const char *cli_replay_go(const CliRecordingHowCtx *args)
 
 void cli_replay_stopped_send(const CliRecordingDapReasonCtx *args)
 {
-    CliDap *dap = args->dap;
+    Dap *dap = args->dap;
     char out_buf[1024];
     VerbaLinea out = {out_buf, sizeof(out_buf), 0ULL};
-    const int bound = (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "end", .cap = CLI_POOL_BYTES})) ||
-                      (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "start", .cap = CLI_POOL_BYTES}));
+    const int bound = (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "end", .cap = POOL_BYTES})) ||
+                      (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "start", .cap = POOL_BYTES}));
     mmgr_line_put(&out, "{\"type\":\"event\",\"event\":\"stopped\",\"body\":{\"reason\":\"");
     mmgr_line_put(&out, bound ? "step" : args->reason);
     mmgr_line_put(&out, "\",\"description\":\"");
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "end", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "end", .cap = POOL_BYTES}))
     {
-        mmgr_line_put(&out, cli_message("recording-replay.end-recording"));
+        mmgr_line_put(&out, command_line_message("recording-replay.end-recording"));
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "start", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "start", .cap = POOL_BYTES}))
     {
-        mmgr_line_put(&out, cli_message("recording-replay.start-recording"));
+        mmgr_line_put(&out, command_line_message("recording-replay.start-recording"));
     }
     else
     {
@@ -278,7 +278,7 @@ void cli_replay_stopped_send(const CliRecordingDapReasonCtx *args)
     mmgr_line_put(&out, "\",\"threadId\":");
     mmgr_line_decimal(&out, cli_replay_thread(), 1u);
     mmgr_line_put(&out, ",\"allThreadsStopped\":true}}");
-    (void)EMBED_CALL(cli_dap_message.send, CliDapMessageCfg, .dap = dap, .message = out.out, .size = out.at);
+    (void)EMBED_CALL(dap_message.send, DapMessageCfg, .dap = dap, .message = out.out, .size = out.at);
 }
 
 // a frame written as a stack frame, its line the step's, its source its file
@@ -287,8 +287,8 @@ void cli_replay_frame_write(const CliRecordingSerialStepCtx *args)
     const CliRecording *const recording = &g_cli_replay->recording;
     const CliRecordedFrame frame =
         EMBED_CALL(cli_recording_index_internal.frame, CliRecordingIndexCtx, .index = args->serial);
-    char full[CLI_PATH_MAX_LEN];
-    char file[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     char name[CLI_RECORDING_NAME_BYTES];
     file[0] = '\0';
     name[0] = '\0';
@@ -308,16 +308,16 @@ void cli_replay_frame_write(const CliRecordingSerialStepCtx *args)
     mmgr_line_put(args->out, "{\"id\":");
     mmgr_line_decimal(args->out, args->serial, 1u);
     mmgr_line_put(args->out, ",\"name\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)name,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"line\":");
     mmgr_line_decimal(
         args->out, EMBED_CALL(cli_recording_index_internal.step, CliRecordingIndexCtx, .index = args->step).line, 1u);
     mmgr_line_put(args->out, ",\"column\":1,\"source\":{\"name\":");
-    embed_word end = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = CLI_POOL_BYTES});
+    embed_word end = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES});
     embed_word start = end;
-    start = (embed_word)EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = full,
+    start = (embed_word)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = full,
                                    .at = start, .set = "/\\");
     if (start == end)
     {
@@ -325,13 +325,13 @@ void cli_replay_frame_write(const CliRecordingSerialStepCtx *args)
     }
     else
     {
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)full + start, .length = end - start);
     }
     mmgr_line_put(args->out, ",\"path\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)full,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, "}}");
 }
 
@@ -342,7 +342,7 @@ static unsigned int s_stack[512][2];
 int cli_replay_integer(const CliRecordingJsonCtx *args)
 {
     unsigned long long *value = args->value;
-    const char *const text = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                         .json_read = args->json, .node = args->id, .type = CFG_JSON_NUMBER)
                                  ? args->json->text + args->json->node[args->id].text
                                  : NULL;

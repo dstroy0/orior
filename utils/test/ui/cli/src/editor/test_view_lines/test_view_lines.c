@@ -74,20 +74,20 @@ static const char s_key[] = "check:lines";
 static char s_error[256];
 
 // an input of `type` with nothing else set
-static CliViewInput input_of(unsigned int type)
+static ViewInput input_of(unsigned int type)
 {
-    CliViewInput input;
+    ViewInput input;
     memor.set(&(MemoriaCfg){.dst = &input, .val = 0, .bytes = sizeof(input)});
     input.type = type;
     return input;
 }
 
 // the input sent to the view: 1 where the view took it
-static int sent(const CliViewInput *input)
+static int sent(const ViewInput *input)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     const int accepted =
-        EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = input, .err_msg = &err_msg);
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = input, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     return accepted;
 }
@@ -95,7 +95,7 @@ static int sent(const CliViewInput *input)
 // the key `name` sent to the view
 static void key(const char *name)
 {
-    CliViewInput input = input_of(CLI_VIEW_KEY);
+    ViewInput input = input_of(EDITOR_VIEW_KEY);
     input.name = name;
     (void)sent(&input);
 }
@@ -103,7 +103,7 @@ static void key(const char *name)
 // the text `text` typed into the view
 static void typed(const char *text)
 {
-    CliViewInput input = input_of(CLI_VIEW_TEXT);
+    ViewInput input = input_of(VIEW_TEXT);
     input.text = text;
     input.length = CLI_UNITY_LENGTH(text);
     (void)sent(&input);
@@ -112,14 +112,14 @@ static void typed(const char *text)
 // the pointer pressed and let go at the row and column, in the gutter where `gutter`
 static void pressed(unsigned long long row, unsigned long long column, int gutter)
 {
-    CliViewInput input = input_of(CLI_VIEW_POINTER);
-    input.pointer = CLI_VIEW_POINTER_DOWN;
+    ViewInput input = input_of(VIEW_POINTER);
+    input.pointer = VIEW_POINTER_DOWN;
     input.row = row;
     input.column = column;
     input.clicks = 1u;
     input.gutter = gutter;
     (void)sent(&input);
-    input.pointer = CLI_VIEW_POINTER_UP;
+    input.pointer = VIEW_POINTER_UP;
     (void)sent(&input);
 }
 
@@ -127,10 +127,10 @@ static void pressed(unsigned long long row, unsigned long long column, int gutte
 static void assert_at(unsigned long long line, unsigned long long col, unsigned long long anchor_line,
                       unsigned long long anchor_col)
 {
-    CliPosition cursor;
-    CliPosition anchor;
+    Position cursor;
+    Position anchor;
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = s_key, .cursor = &cursor, .anchor = &anchor));
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_key, .cursor = &cursor, .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(line, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(col, cursor.col);
     TEST_ASSERT_EQUAL_UINT64(anchor_line, anchor.line);
@@ -140,28 +140,28 @@ static void assert_at(unsigned long long line, unsigned long long col, unsigned 
 // a view opened anew on `text` as the file `path`, twenty rows high
 static void fresh_named(const char *text, const char *path)
 {
-    CliShape shape;
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = text,
+    EditorShape shape;
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = text,
                                 .size = CLI_UNITY_LENGTH(text), .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = path));
-    CliViewInput size = input_of(CLI_VIEW_SIZE);
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = path));
+    ViewInput size = input_of(VIEW_SIZE);
     size.rows = 20u;
     size.columns = 80u;
     TEST_ASSERT_TRUE(sent(&size));
     // the text colored by its language's grammar, which gives its folds
-    char id[CLI_NAME_MAX_LEN];
-    char grammar[CLI_NAME_MAX_LEN];
+    char id[NAME_MAX_LEN];
+    char grammar[NAME_MAX_LEN];
     VerbaLinea why = {s_error, sizeof(s_error), 0ULL};
-    if (EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path, .id_out = id))
+    if (EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = id))
     {
-        TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = id, .key = grammar,
+        TEST_ASSERT_TRUE(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = grammar,
                                     .err_msg = &why));
-        TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key_grammar.colored_by, CliDocumentKeyGrammarCfg, .key = s_key,
+        TEST_ASSERT_TRUE(EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key,
                                     .grammar = grammar));
     }
-    cli_document_walk();
+    document_walk();
 }
 
 static void fresh(const char *text)
@@ -182,8 +182,8 @@ void tearDown(void)
 {
     movable_emptied();
     s_refused = 0u;
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
 }
 
 // ---- find ----
@@ -242,7 +242,7 @@ void test_find_takes_a_selection_on_one_line_as_its_query_and_turns_its_choices(
     key("Backspace");
     typed(".o");
     key("Enter");
-    TEST_ASSERT_TRUE(sent(&(CliViewInput){.type = CLI_VIEW_KEY, .name = "Alt+R"}));
+    TEST_ASSERT_TRUE(sent(&(ViewInput){.type = EDITOR_VIEW_KEY, .name = "Alt+R"}));
     // find does not take an Alt key that is not one of its own
     key("Alt+Q");
 }
@@ -323,7 +323,7 @@ void test_a_fold_closes_hides_its_lines_and_opens_again(void)
     assert_at(3ULL, 5ULL, 3ULL, 5ULL);
     // Down skips the hidden lines
     key("Down");
-    TEST_ASSERT_TRUE(sent(&(CliViewInput){.type = CLI_VIEW_KEY, .name = "Down"}));
+    TEST_ASSERT_TRUE(sent(&(ViewInput){.type = EDITOR_VIEW_KEY, .name = "Down"}));
     key("Up");
     key("Up");
     key("unfold");
@@ -461,10 +461,10 @@ void test_a_press_past_a_tab_counts_the_tab_to_its_stop(void)
 {
     fresh("\tx\n");
     pressed(0ULL, 9ULL, 0);
-    CliPosition cursor;
-    CliPosition anchor;
+    Position cursor;
+    Position anchor;
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = s_key, .cursor = &cursor, .anchor = &anchor));
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_key, .cursor = &cursor, .anchor = &anchor));
     TEST_ASSERT_EQUAL_UINT64(0ULL, cursor.line);
     TEST_ASSERT_GREATER_THAN_UINT64(0ULL, cursor.col);
 }
@@ -532,16 +532,16 @@ void test_a_search_with_no_cell_finds_nothing(void)
 }
 
 // a text of numbered lines, written once, opened as pages and indexed whole, viewed under `key`
-static char s_paged_path[CLI_PATH_MAX_LEN];
+static char s_paged_path[PATH_MAX_LEN];
 
 static void paged_opened(const char *key_name)
 {
     static char s_numbered[200u * 16u];
     if (s_paged_path[0] == '\0')
     {
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         cli_unity_folder("view_lines_paged", folder);
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "numbered.txt",
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "numbered.txt",
                    .joined = s_paged_path);
         VerbaLinea numbered = {s_numbered, sizeof(s_numbered), 0ULL};
         for (unsigned long long line = 0ULL; line < 200ULL; line += 1ULL)
@@ -560,45 +560,45 @@ static void paged_opened(const char *key_name)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = key_name, .path = s_paged_path,
                                 .out = &opened, .err_msg = &err_msg));
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = key_name, .from = 0ULL, .to = 40ULL));
+        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = key_name, .from = 0ULL, .to = 40ULL));
     unsigned long long lines = 0ULL;
     int whole = 0;
-    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
+    const unsigned long long until = clock_milliseconds() + 5000ULL;
     while ((!EMBED_CALL(cli_pages.count, CliPagesCfg, .key = key_name, .lines = &lines, .whole = &whole) || !whole) &&
-           (cli_clock_milliseconds() < until))
+           (clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
     }
     TEST_ASSERT_TRUE(whole);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = key_name, .path = s_paged_path));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = key_name, .path = s_paged_path));
 }
 
 void test_a_paged_text_is_searched_through_its_pages(void)
 {
     static const char s_paged[] = "check:lines-paged";
     paged_opened(s_paged);
-    CliViewInput size = input_of(CLI_VIEW_SIZE);
+    ViewInput size = input_of(VIEW_SIZE);
     size.rows = 10u;
     size.columns = 80u;
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_paged, .input = &size, .err_msg = &err_msg));
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_paged, .input = &size, .err_msg = &err_msg));
     static const char *const s_keys[3] = {"find", NULL, "Enter"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        CliViewInput input = input_of((s_keys[at] != NULL) ? CLI_VIEW_KEY : CLI_VIEW_TEXT);
+        ViewInput input = input_of((s_keys[at] != NULL) ? EDITOR_VIEW_KEY : VIEW_TEXT);
         input.name = s_keys[at];
         input.text = "line 150 ";
         input.length = 9ULL;
-        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_paged, .input = &input,
+        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_paged, .input = &input,
                          .err_msg = &err_msg);
     }
-    CliPosition cursor;
-    CliPosition anchor;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = s_paged, .cursor = &cursor,
+    Position cursor;
+    Position anchor;
+    TEST_ASSERT_TRUE(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = s_paged, .cursor = &cursor,
                                 .anchor = &anchor));
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_paged);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_paged);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_paged);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_paged);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = s_paged);
     TEST_ASSERT_EQUAL_UINT64(150ULL, cursor.line);
     TEST_ASSERT_EQUAL_UINT64(9ULL, cursor.col);
@@ -630,7 +630,7 @@ void test_a_tables_field_counts_a_tab_to_its_stop_and_a_frame_with_no_cell_has_n
     movable_filled();
     (void)cli_unity_frame(s_key);
     movable_emptied();
-    const CliViewFrame *const frame = cli_unity_frame(s_key);
+    const ViewFrame *const frame = cli_unity_frame(s_key);
     TEST_ASSERT_NOT_NULL(frame);
     TEST_ASSERT_EQUAL_UINT32(',', frame->table);
     TEST_ASSERT_EQUAL_UINT64(0ULL, frame->column_offset[0]);

@@ -7,26 +7,26 @@
 #include "../text/sift.h"
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the bytes of the tree's own database that the code reads and sifts at once. Also the bytes that each piece reads on
 // past its own. Thus the code reads a key near its end whole
 #define CLI_COMPILER_PIECE (1ULL << 20u)
-#define CLI_COMPILER_OVERLAP (4ULL * CLI_PATH_MAX_LEN)
+#define CLI_COMPILER_OVERLAP (4ULL * PATH_MAX_LEN)
 
 // the gathering's entries tree and flags taken. 1, or 0 where the cells cannot meet them
 static int gather_cells_alloc(CliGathering *gather)
 {
-    const int entries = EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &gather->json,
+    const int entries = EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &gather->json,
                                    .nodes_max = CLI_GATHER_NODES_CAPACITY, .text_max = CLI_GATHER_TEXT_CAPACITY,
-                                   .owner = g_cli_build_owner);
-    platform_text_begun(&gather->flags_text, CLI_GATHER_FLAGS_CAPACITY, platform_place_g_cli_build_owner,
+                                   .owner = g_build_owner);
+    platform_text_begun(&gather->flags_text, CLI_GATHER_FLAGS_CAPACITY, platform_place_g_build_owner,
                         PLATFORM_TIER_TEMPORARY);
     const int reserved = entries && (gather->flags_text.cell != NULL);
     if (!reserved)
     {
         g_platform_guard->buf_release(gather->json.node, mmgr_owner_of_buf(platform_pool_series(), gather->json.node));
-        EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&gather->json),
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&gather->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         platform_text_ended(&gather->flags_text);
     }
@@ -50,19 +50,19 @@ typedef struct
 // and the list has room. The code marks the database as one that names cl where it is
 static void cli_compiler_note(const CompileDbGatherCtx *args)
 {
-    EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = args->compiler,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->compiler, .cap = CLI_POOL_BYTES}), .from = '\\',
+    EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->compiler,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = args->compiler, .cap = POOL_BYTES}), .from = '\\',
                .to = '/');
     unsigned int place = 0u;
     while ((place < args->database->compilers) &&
-           (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->database->compiler[place],
+           (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = args->database->compiler[place],
                        .other_pointer = args->compiler) < 0))
     {
         place += 1u;
     }
     if (((place < args->database->compilers) &&
          (cellul.eq(&(CatenaFinitaCfg){
-             .src = args->database->compiler[place], .other = args->compiler, .cap = CLI_POOL_BYTES}))) ||
+             .src = args->database->compiler[place], .other = args->compiler, .cap = POOL_BYTES}))) ||
         (args->database->compilers >= CLI_COMPILERS))
     {
         return;
@@ -72,13 +72,13 @@ static void cli_compiler_note(const CompileDbGatherCtx *args)
         memor.cpy(&(MemoriaCfg){
             .dst = args->database->compiler[move],
             .src = args->database->compiler[move - 1u],
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->database->compiler[move - 1u], .cap = CLI_POOL_BYTES}) +
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->database->compiler[move - 1u], .cap = POOL_BYTES}) +
                      1u});
     }
     memor.cpy(
         &(MemoriaCfg){.dst = args->database->compiler[place],
                       .src = args->compiler,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->compiler, .cap = CLI_POOL_BYTES}) + 1u});
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->compiler, .cap = POOL_BYTES}) + 1u});
     args->database->compilers += 1u;
     args->database->msvc =
         args->database->msvc || EMBED_CALL(cli_compile_db_table.is_cl, CliCompileDbCfg, .compiler = args->compiler);
@@ -88,35 +88,35 @@ static void cli_compiler_note(const CompileDbGatherCtx *args)
 // that they name
 static void cli_of_entries(const CompileDbGatherCtx *args)
 {
-    const CliJson *const json = &args->gather->json;
+    const Json *const json = &args->gather->json;
     args->database->has_folder = args->folder != NULL;
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->database->folder,
                                          .src = (args->folder != NULL) ? args->folder : "",
                                          .cap = sizeof(args->database->folder)});
     args->database->compilers = 0u;
     args->database->msvc = 0;
-    for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = args->entries, .index = at) != CLI_JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                          .json_read = json, .array = args->entries, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int entry = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int entry = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = json, .array = args->entries, .index = at);
-        char compiler[CLI_PATH_MAX_LEN];
-        const unsigned int arguments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        char compiler[PATH_MAX_LEN];
+        const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                   .json_read = json, .object = entry, .name = "arguments");
         const char *const first =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                           .json_read = json, .array = arguments, .index = 0u),
                        .length_pointer = NULL);
         unsigned long long size = 0ULL;
         const char *const command =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = entry, .name = "command"),
                        .length_pointer = &size);
         int found = 0;
-        if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = arguments,
+        if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = arguments,
                        .type = CFG_JSON_ARRAY))
         {
             // a compiler past its room names another file, and so it counts as none, as a first word does
@@ -148,7 +148,7 @@ typedef struct
 
 // one place that the sift found an entry's key at. The code notes the compiler that its value names. That is the first
 // string of an arguments array, or the first word of a command's string, its escapes read
-static void cli_compiler_found(const CliEachAtCfg *args)
+static void cli_compiler_found(const EachAtCfg *args)
 {
     const CliCompilerSift *const sift = (const CliCompilerSift *)args->context;
     if (args->at >= sift->whole_before)
@@ -159,21 +159,21 @@ static void cli_compiler_found(const CliEachAtCfg *args)
     const char *const piece = (const char *)sift->piece;
     const unsigned long long size = sift->piece_size;
     // the key's closing quote, then the colon, then the value's opening bracket or quote, each found a word at a time
-    unsigned long long at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = piece,
+    unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = piece,
                                        .at = args->at, .size = size, .set = ":");
-    at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = piece, .at = at, .size = size,
+    at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = piece, .at = at, .size = size,
                     .set = "[\"");
     const int arguments = (at < size) && (piece[at] == '[');
-    at = arguments ? EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = piece, .at = at,
+    at = arguments ? EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = piece, .at = at,
                                 .size = size, .set = "\"")
                    : at;
-    char value[CLI_PATH_MAX_LEN];
+    char value[PATH_MAX_LEN];
     unsigned long long length = 0ULL;
     at += 1ULL;
     // the value's bytes copied a run at a time to its closing quote, an escaped byte the byte after its backslash
     while ((at < size) && (length < (sizeof(value) - 1u)))
     {
-        const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = piece, .at = at, .size = size, .set = "\"\\");
         const unsigned long long room = (sizeof(value) - 1u) - length;
         const unsigned long long run = ((stop - at) < room) ? (stop - at) : room;
@@ -192,7 +192,7 @@ static void cli_compiler_found(const CliEachAtCfg *args)
     value[length] = '\0';
     // the value filled its room before its closing quote: the copy cut it
     const int cut = (length >= (sizeof(value) - 1u)) && (at < size) && (piece[at] != '"');
-    char compiler[CLI_PATH_MAX_LEN];
+    char compiler[PATH_MAX_LEN];
     int found = 0;
     if (arguments)
     {
@@ -223,11 +223,11 @@ static void cli_of_file(const CompileDbGatherCtx *args)
     args->database->msvc = 0;
     unsigned long long size = 0ULL;
     unsigned char *const piece =
-        g_platform_guard->temporary_buf_alloc(CLI_COMPILER_PIECE + CLI_COMPILER_OVERLAP, g_cli_compile_owner);
+        g_platform_guard->temporary_buf_alloc(CLI_COMPILER_PIECE + CLI_COMPILER_OVERLAP, g_compile_owner);
     if ((piece == NULL) ||
-        !EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = args->path, .size_pointer = &size))
+        !EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = args->path, .size_pointer = &size))
     {
-        g_platform_guard->buf_release(piece, g_cli_compile_owner);
+        g_platform_guard->buf_release(piece, g_compile_owner);
         return;
     }
     static const char *const s_keys[] = {"\"arguments\"", "\"command\""};
@@ -235,7 +235,7 @@ static void cli_of_file(const CompileDbGatherCtx *args)
     for (unsigned long long from = 0ULL; from < size; from += CLI_COMPILER_PIECE)
     {
         unsigned long long got = 0ULL;
-        if (!EMBED_CALL(cli_path_from_internal.file_read_at, CliPathFromCtx, .path = args->path, .from = from,
+        if (!EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = args->path, .from = from,
                         .bytes_bytes = piece, .count_u64 = CLI_COMPILER_PIECE + CLI_COMPILER_OVERLAP, .got = &got))
         {
             break;
@@ -250,7 +250,7 @@ static void cli_of_file(const CompileDbGatherCtx *args)
                              .found = cli_compiler_found, .context = &sift);
         }
     }
-    g_platform_guard->buf_release(piece, g_cli_compile_owner);
+    g_platform_guard->buf_release(piece, g_compile_owner);
 }
 
 // a project's entries stored where it has none yet, or where the build configured these later
@@ -261,7 +261,7 @@ EMBED_INLINE void cli_project_append(const CompileDbGatherCtx *args)
     unsigned int at = 0u;
     while ((at < args->gather->projects) &&
            (!cellul.eq(&(CatenaFinitaCfg){
-               .src = args->gather->project[at].project, .other = args->project, .cap = CLI_POOL_BYTES})))
+               .src = args->gather->project[at].project, .other = args->project, .cap = POOL_BYTES})))
     {
         at += 1u;
     }
@@ -270,7 +270,7 @@ EMBED_INLINE void cli_project_append(const CompileDbGatherCtx *args)
         memor.cpy(
             &(MemoriaCfg){.dst = args->gather->project[at].project,
                           .src = args->project,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->project, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->project, .cap = POOL_BYTES}) + 1u});
         args->gather->project[at].time = time;
         args->gather->project[at].entries = entries;
         args->gather->projects += 1u;
@@ -283,37 +283,37 @@ EMBED_INLINE void cli_project_append(const CompileDbGatherCtx *args)
 }
 
 // the entries written, in a line given back after, where they differ from the file there
-EMBED_INLINE void cli_write(const CompileDbGatherCtx *args)
+EMBED_INLINE void json_tree_write(const CompileDbGatherCtx *args)
 {
     const char *path = args->path;
     const unsigned long long out_capacity =
-        EMBED_CALL(cli_json_tree_node_out.json_pretty_capacity, CliJsonTreeNodeOutCfg, .json_read = &args->gather->json,
+        EMBED_CALL(json_tree_node_out.json_pretty_capacity, JsonTreeNodeOutCfg, .json_read = &args->gather->json,
                    .indent = 2u);
-    char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_cli_build_owner);
+    char *const out_cell = g_platform_guard->temporary_buf_alloc(out_capacity, g_build_owner);
     VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
     if (out.out == NULL)
     {
         return;
     }
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &args->gather->json,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &args->gather->json,
                .node = args->entries, .out = &out, .indent = 2u, .sorted = 0);
     if (mmgr_line_ok(&out))
     {
         unsigned long long size = 0ULL;
-        const unsigned char *const there = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                      .size_pointer = &size, .owner = g_cli_build_owner);
+        const unsigned char *const there = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                      .size_pointer = &size, .owner = g_build_owner);
         const int same = (there != NULL) && (size == out.at) &&
                          (memor.cmp(&(MemoriaCfg){.src = there, .other = out.out, .bytes = size}) == 0);
-        g_platform_guard->buf_release((void *)(embed_word)there, g_cli_build_owner);
-        char folder[CLI_PATH_MAX_LEN];
-        if (!same && EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+        g_platform_guard->buf_release((void *)(embed_word)there, g_build_owner);
+        char folder[PATH_MAX_LEN];
+        if (!same && EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
         {
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
             EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = out.out,
                        .size = out.at);
         }
     }
-    g_platform_guard->buf_release(out.out, g_cli_build_owner);
+    g_platform_guard->buf_release(out.out, g_build_owner);
 }
 
 // the gather itself, its cells taken: the database's compilers and folder
@@ -329,7 +329,7 @@ void cli_compile_gather(const CliCompileDbRootCtx *args)
         return;
     }
     // the cell of this gather starts zero
-    CliGathering *const gather = g_platform_guard->temporary_buf_alloc(sizeof(*gather), g_cli_build_owner);
+    CliGathering *const gather = g_platform_guard->temporary_buf_alloc(sizeof(*gather), g_build_owner);
     if (gather != NULL)
     {
         memor.set(&(MemoriaCfg){.dst = gather, .val = 0, .bytes = sizeof(*gather)});
@@ -339,7 +339,7 @@ void cli_compile_gather(const CliCompileDbRootCtx *args)
         EMBED_CALL(gather_reserve, CompileDbGatherCtx, .gather = gather, .root = args->root,
                    .inputs = args->inputs_read, .database = args->database);
         g_platform_guard->buf_release(gather->json.node, mmgr_owner_of_buf(platform_pool_series(), gather->json.node));
-        EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&gather->json),
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&gather->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         platform_text_ended(&gather->flags_text);
     }
@@ -350,13 +350,13 @@ void cli_compile_gather(const CliCompileDbRootCtx *args)
         args->database->compilers = 0u;
         args->database->msvc = 0;
     }
-    g_platform_guard->buf_release(gather, g_cli_build_owner);
+    g_platform_guard->buf_release(gather, g_build_owner);
 }
 
 EMBED_INLINE void gather_reserve(const CompileDbGatherCtx *args)
 {
     const char *root = args->root;
-    CliJson *const json = &args->gather->json;
+    Json *const json = &args->gather->json;
     // each CMake project's newest configuration, by the project's own folder, and each Meson build's
     args->gather->projects = 0u;
     for (unsigned int index = 0u; index < args->inputs->count; index += 1u)
@@ -364,24 +364,24 @@ EMBED_INLINE void gather_reserve(const CompileDbGatherCtx *args)
         const CliStamped *const file = &args->inputs->file[index];
         const char *name = file->path;
         const unsigned long long name_end =
-            EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = file->path,
-                       .at = cellul.len(&(CatenaFinitaCfg){.src = file->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+            EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = file->path,
+                       .at = cellul.len(&(CatenaFinitaCfg){.src = file->path, .cap = POOL_BYTES}), .set = "/\\");
         name = (name_end != 0ULL) ? (file->path + name_end) : name;
-        char project[CLI_PATH_MAX_LEN] = "";
-        unsigned int entries = CLI_JSON_NONE;
-        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "compile_commands.json", .cap = CLI_POOL_BYTES}))
+        char project[PATH_MAX_LEN] = "";
+        unsigned int entries = JSON_NONE;
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "compile_commands.json", .cap = POOL_BYTES}))
         {
-            char folder[CLI_PATH_MAX_LEN];
+            char folder[PATH_MAX_LEN];
             entries = EMBED_CALL(cli_compile_db_path_internal.compile_json_read, CliCompileDbPathCtx, .json = json,
                                  .path = file->path);
-            entries = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+            entries = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                  .node = entries, .type = CFG_JSON_ARRAY)
                           ? entries
-                          : EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json,
+                          : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json,
                                        .type = CFG_JSON_ARRAY);
-            if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = file->path,
+            if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = file->path,
                             .out = folder) ||
-                !EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = folder, .out = project))
+                !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = folder, .out = project))
             {
                 project[0] = '\0';
             }
@@ -391,7 +391,7 @@ EMBED_INLINE void gather_reserve(const CompileDbGatherCtx *args)
             entries = EMBED_CALL(cli_compile_db_index_internal.compile_cmake_entries, CliCompileDbIndexCtx,
                                  .gather = args->gather, .index_read = file->path, .source = project);
         }
-        if (entries != CLI_JSON_NONE)
+        if (entries != JSON_NONE)
         {
             EMBED_CALL(cli_project_append, CompileDbGatherCtx, .gather = args->gather, .project = project,
                        .time = file->time, .entries = entries);
@@ -403,7 +403,7 @@ EMBED_INLINE void gather_reserve(const CompileDbGatherCtx *args)
         const CliProject entry = args->gather->project[at];
         unsigned int place = at;
         while ((place > 0u) &&
-               (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->gather->project[place - 1u].project,
+               (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = args->gather->project[place - 1u].project,
                            .other_pointer = entry.project) > 0))
         {
             args->gather->project[place] = args->gather->project[place - 1u];
@@ -412,23 +412,23 @@ EMBED_INLINE void gather_reserve(const CompileDbGatherCtx *args)
         args->gather->project[place] = entry;
     }
     const unsigned int all =
-        EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY);
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY);
     for (unsigned int at = 0u; at < args->gather->projects; at += 1u)
     {
         const unsigned int entries = args->gather->project[at].entries;
-        for (unsigned int item = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                                .json_read = json, .array = entries, .index = item) != CLI_JSON_NONE;
+        for (unsigned int item = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                .json_read = json, .array = entries, .index = item) != JSON_NONE;
              item += 1u)
         {
-            EMBED_CALL(cli_json_tree_array.json_append, CliJsonTreeArrayCfg, .json = json, .array = all,
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = all,
                        .value =
-                           EMBED_CALL(cli_json_tree.json_copy, CliJsonTreeCfg, .json = json,
-                                      .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                           EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json,
+                                      .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                          .json_read = json, .array = entries, .index = item)));
         }
     }
-    if (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json, .array = all,
-                   .index = 0u) == CLI_JSON_NONE)
+    if (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json, .array = all,
+                   .index = 0u) == JSON_NONE)
     {
         args->database->has_folder = 0;
         args->database->folder[0] = '\0';
@@ -436,13 +436,13 @@ EMBED_INLINE void gather_reserve(const CompileDbGatherCtx *args)
         args->database->msvc = 0;
         return;
     }
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = CLI_COMPILE_WRITTEN, .joined = path);
-    EMBED_CALL(cli_write, CompileDbGatherCtx, .gather = args->gather, .path = path, .entries = all);
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = CLI_COMPILE_WRITTEN, .joined = path);
+    EMBED_CALL(json_tree_write, CompileDbGatherCtx, .gather = args->gather, .path = path, .entries = all);
     EMBED_CALL(cli_of_entries, CompileDbGatherCtx, .gather = args->gather,
                .folder =
-                   EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder)
+                   EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder)
                        ? folder
                        : NULL,
                .entries = all, .database = args->database);

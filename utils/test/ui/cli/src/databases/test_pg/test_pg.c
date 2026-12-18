@@ -21,7 +21,7 @@
 
 #define PG_VALUE 64u
 
-static char s_host[CLI_NAME_MAX_LEN];
+static char s_host[NAME_MAX_LEN];
 
 static unsigned int s_port;
 

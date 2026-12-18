@@ -1542,11 +1542,11 @@ def palette_fields():
     """The palette's fields in order from palette.h, each (name, count), an array its count and a color 1."""
     with open(PALETTE_HEADER, encoding="utf-8") as retained:
         header = retained.read()
-    end = header.index("} GuiPalette;")
+    end = header.index("} Palette;")
     struct = header[header.rindex("typedef struct", 0, end) : end]
-    sizes = {"GUI_MARKS": 8, "GUI_TERMINAL_COLORS": 16}
+    sizes = {"WINDOW_MARKS": 8, "TERMINAL_COLORS": 16}
     fields = []
-    for name, count in re.findall(r"GuiColor (\w+)(?:\[(\w+)\])?;", struct):
+    for name, count in re.findall(r"Color (\w+)(?:\[(\w+)\])?;", struct):
         fields.append((name, int(sizes.get(count, count)) if count else 1))
     return fields
 
@@ -1558,7 +1558,7 @@ def palette_colors():
         source = retained.read()
     dark = source[source.index("s_dark = {") : source.index("};", source.index("s_dark = {"))]
     values = []
-    for words in re.findall(r"GUI_RGBA?\(([^)]*)\)", dark):
+    for words in re.findall(r"RGBA?\(([^)]*)\)", dark):
         parts = [int(part.strip().rstrip("u"), 0) for part in words.split(",")]
         values.append(tuple(parts) + ((255,) if len(parts) == 3 else ()))
     colors = {}

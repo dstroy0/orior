@@ -65,45 +65,45 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.definitions, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    char root[CLI_PATH_MAX_LEN];
-    cli_check(EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = root), "the check runs in orior's tree");
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.definitions, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    char root[PATH_MAX_LEN];
+    cli_check(EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = root), "the check runs in orior's tree");
 
     static const char s_text[] = "klm cu\nkey word_copy word_copy\n";
     static const char s_path[] = CLI_BRIDGE_DIR "/cu.klm";
-    CliShape shape;
-    cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
+    EditorShape shape;
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
                          .size = sizeof(s_text) - 1u, .shape = &shape) &&
-                  EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = s_path),
+                  EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = s_path),
               "the text is stored and viewed");
-    CliViewInput input = {0};
-    input.type = CLI_VIEW_SIZE;
+    ViewInput input = {0};
+    input.type = VIEW_SIZE;
     input.name = "";
     input.rows = 20u;
     input.columns = 80u;
     VerbaLinea err_msg = {error_text, sizeof(error_text), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg);
-    input.type = CLI_VIEW_POSITION;
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg);
+    input.type = VIEW_POSITION;
     input.row = 1ULL;
     input.column = 6ULL;
     cli_check(
-        EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg),
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &input, .err_msg = &err_msg),
         "the cursor goes on the key");
 
     const GuiPaneTable *const table = &gui_definitions_table;
@@ -121,14 +121,14 @@ int program_main(int word_count, char **words)
 
     GuiPane pane;
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &pane);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1440, 920},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1440, 920},
                .color = 0u);
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Definitions", .tree = "", .cursor_line = 1ULL);
-    const GuiRect key_rect =
+    const Rect key_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = key_row);
     cli_check((key_rect.x == frame.definitions.x) &&
                   (key_rect.y + key_rect.height <= frame.definitions.y + frame.definitions.height),
@@ -166,7 +166,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .row = key_row, .open_out = &open) &&
                   open.placed && (open.place.line == key_line) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = open.path, .other = CLI_BRIDGE_DIR "/Lstar.klq", .cap = CLI_PATH_MAX_LEN}),
+                      .src = open.path, .other = CLI_BRIDGE_DIR "/Lstar.klq", .cap = PATH_MAX_LEN}),
               "the key's row opens Lstar.klq at the key's line");
 
     const int head_y =
@@ -206,12 +206,12 @@ int program_main(int word_count, char **words)
                .path = NULL);
     cli_check(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u) == 0u, "no view displayed leaves no rows");
 
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

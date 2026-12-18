@@ -7,18 +7,18 @@
 
 #if defined(__APPLE__)
 
-const char g_cli_keychain_program[] = "keychain.program-macos";
+const char g_keychain_program[] = "keychain.program-macos";
 
-int cli_keychain_store_started(const char *named, const CliErrMsgServiceCtx *args, CliRunResult *run_result,
+int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result,
                                VerbaLinea *err_buf)
 {
     const char *const words[10] = {"security", "add-generic-password", "-U", "-s",         named,
                                    "-a",       args->account,          "-w", args->secret, NULL};
-    return EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = NULL, .settings = NULL,
+    return EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
                       .count = 0u, .run_result = run_result, .err_msg = err_buf);
 }
 
-void cli_keychain_lookup_words(const char **words, const char *named, const char *account)
+void keychain_lookup_words(const char **words, const char *named, const char *account)
 {
     const char *const lookup[8] = {"security", "find-generic-password", "-s", named, "-a", account, "-w", NULL};
     for (unsigned int at = 0u; at < 8u; at += 1u)
@@ -27,7 +27,7 @@ void cli_keychain_lookup_words(const char **words, const char *named, const char
     }
 }
 
-void cli_keychain_clear_words(const char **words, const char *named, const char *account)
+void keychain_clear_words(const char **words, const char *named, const char *account)
 {
     const char *const clear[7] = {"security", "delete-generic-password", "-s", named, "-a", account, NULL};
     for (unsigned int at = 0u; at < 7u; at += 1u)

@@ -21,20 +21,20 @@ static char s_seen[1u << 14u];
 
 static VerbaLinea s_seen_line = {s_seen, sizeof(s_seen), 0ULL};
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // the tree `name`, its src/a.rs written, into s_root
 static void tree_written(const char *name)
 {
-    char src[CLI_PATH_MAX_LEN];
+    char src[PATH_MAX_LEN];
     cli_unity_folder(name, s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "src", .joined = src);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "src", .joined = src);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = src));
     cli_unity_file(s_root, "src/a.rs", "one");
 }
 
 // a change reported, `path type` appended to the others, `|` between them
-static void change_recorded(const CliEachPathTypeCfg *args)
+static void change_recorded(const EachPathTypeCfg *args)
 {
     mmgr_line_put(&s_seen_line, (s_seen_line.at > 0ULL) ? "|" : "");
     mmgr_line_put(&s_seen_line, args->path);
@@ -65,7 +65,7 @@ static void tree_polled(void)
 // the seen changes contain `path` with `type`
 static void assert_seen(const char *path, unsigned int type)
 {
-    char required[CLI_PATH_MAX_LEN];
+    char required[PATH_MAX_LEN];
     VerbaLinea line = {required, sizeof(required), 0ULL};
     mmgr_line_put(&line, path);
     mmgr_line_ch(&line, ' ');
@@ -86,11 +86,11 @@ void tearDown(void)
 void test_a_poll_finds_a_written_file(void)
 {
     tree_polled();
-    assert_seen("src/a.rs", CLI_CHANGE_MODIFIED);
+    assert_seen("src/a.rs", CHANGE_MODIFIED);
 }
 
 void test_a_poll_finds_a_new_file(void)
 {
     tree_polled();
-    assert_seen("src/b.rs", CLI_CHANGE_ADDED);
+    assert_seen("src/b.rs", CHANGE_ADDED);
 }

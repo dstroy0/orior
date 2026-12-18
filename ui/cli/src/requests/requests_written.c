@@ -22,7 +22,7 @@ EMBED_INLINE void parse_quote(const RequestsWrittenCtx *args)
 {
     CliRequestsText text = args->text;
     VerbaLinea *out = args->out;
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                .text = args->parsed->text + text.at, .length = text.size);
 }
 
@@ -88,7 +88,7 @@ EMBED_INLINE void parse_request_write(const RequestsWrittenCtx *args)
 // the reason why the call did not read a file of requests whole
 void cli_requests_full_err(const CliRequestsTextCtx *args)
 {
-    mmgr_line_put(args->err_msg, cli_message("requests-written.file-requests-larger-than"));
+    mmgr_line_put(args->err_msg, command_line_message("requests-written.file-requests-larger-than"));
 }
 
 int cli_requests_on_parse(const CliRequestsTextCfg *args)
@@ -113,8 +113,8 @@ int cli_requests_on_parse(const CliRequestsTextCfg *args)
                    .values = parsed->variable_value, .count = parsed->variables, .out = args->out);
         mmgr_line_ch(args->out, '}');
     }
-    g_platform_guard->buf_release(parsed_file.requests, g_cli_requests_owner);
-    g_platform_guard->buf_release(parsed_file.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(parsed_file.requests, g_requests_owner);
+    g_platform_guard->buf_release(parsed_file.text, g_requests_owner);
     parsed_file.requests = NULL;
     parsed_file.requests_capacity = 0u;
     parsed_file.text = NULL;
@@ -157,8 +157,8 @@ int cli_requests_key_at(const CliRequestsTextCfg *args)
         EMBED_CALL(cli_requests_parsed_internal.key, CliRequestsParsedCtx, .parsed_read = &parsed_file,
                    .request = request, .out = args->out);
     }
-    g_platform_guard->buf_release(parsed_file.requests, g_cli_requests_owner);
-    g_platform_guard->buf_release(parsed_file.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(parsed_file.requests, g_requests_owner);
+    g_platform_guard->buf_release(parsed_file.text, g_requests_owner);
     parsed_file.requests = NULL;
     parsed_file.requests_capacity = 0u;
     parsed_file.text = NULL;
@@ -173,7 +173,7 @@ int cli_requests_key_at(const CliRequestsTextCfg *args)
     }
     else if (request == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-ready.file-contains-no-request"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-ready.file-contains-no-request"));
     }
     return request != NULL;
 }

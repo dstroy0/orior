@@ -53,18 +53,18 @@ static CliPreviewItem bound_item(unsigned int at)
 // the view the preview is bound to showing `text`, the mode beside, and a step a look later positioning it
 static int bound(const char *text)
 {
-    CliShape shape;
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .text = text,
+    EditorShape shape;
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(document_text.store, DocumentTextCfg, .text = text,
                                         .size = CLI_UNITY_LENGTH(text), .key = PREVIEW_KEY, .shape = &shape));
     if (!s_opened)
     {
-        TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_view_table.open, CliViewCfg, .key = PREVIEW_KEY, .path = PREVIEW_PATH));
+        TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(view_table.open, ViewCfg, .key = PREVIEW_KEY, .path = PREVIEW_PATH));
         s_opened = 1;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const CliViewInput sized = {.type = CLI_VIEW_SIZE, .rows = 10u, .columns = 80u};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = PREVIEW_KEY, .input = &sized,
+    const ViewInput sized = {.type = VIEW_SIZE, .rows = 10u, .columns = 80u};
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = PREVIEW_KEY, .input = &sized,
                      .err_msg = &err_msg);
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "beside");
     s_now_ms += CLI_PREVIEW_LOOK_MS;
@@ -73,11 +73,11 @@ static int bound(const char *text)
 }
 
 // the view's input `input` taken
-static void view_input(const CliViewInput *input)
+static void view_input(const ViewInput *input)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = PREVIEW_KEY, .input = input,
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(view_input_table.input, ViewInputCfg, .key = PREVIEW_KEY, .input = input,
                                         .err_msg = &err_msg));
 }
 
@@ -160,7 +160,7 @@ void test_type_answers_each_ending_and_none_for_others(void)
 
 void test_mode_reads_its_word_turns_off_where_it_is_and_is_saved(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("preview_home", home);
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home));
@@ -172,20 +172,20 @@ void test_mode_reads_its_word_turns_off_where_it_is_and_is_saved(void)
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_OFF, EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = 0ULL));
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode = CLI_PREVIEW_BESIDE, .mode_word = "alone");
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_ALONE, EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = 0ULL));
-    CliStateEntries entries =
-        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = home, .owner = g_cli_preview_owner});
+    StateEntries entries =
+        state_entries_alloc(&(StateEntriesCfg){.folder = home, .owner = g_preview_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
-    char mode_text[CLI_NAME_MAX_LEN];
+    char mode_text[NAME_MAX_LEN];
     CLI_TEST_ASSERT_TEXT(
         "alone",
-        cli_state_entry_value(&(CliStateEntryCfg){
+        state_entry_value(&(StateEntryCfg){
             .entries = &entries, .key = CLI_PREVIEW_MODE_KEY, .out = mode_text, .capacity = sizeof(mode_text)}),
         5ULL);
     EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = NULL);
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_OFF, EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = 0ULL));
     EMBED_CALL(cli_preview.begin, CliPreviewCfg, .entries = &entries);
     TEST_ASSERT_EQUAL_UINT(CLI_PREVIEW_ALONE, EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = 0ULL));
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
 void test_first_starts_at_the_outermost_block_at_a_top(void)
@@ -235,10 +235,10 @@ void test_the_wheel_leads_the_view_and_the_follow_leads_nothing_back(void)
     const int top = EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0);
     TEST_ASSERT_EQUAL_INT(340, top);
     const unsigned long long line = EMBED_CALL(cli_preview_scroll.line_at, CliPreviewScrollCfg, .top_px = top);
-    TEST_ASSERT_EQUAL_UINT64(line, cli_view_top(&(CliViewAtCfg){.key = PREVIEW_KEY}));
+    TEST_ASSERT_EQUAL_UINT64(line, editor_view_top(&(ViewAtCfg){.key = PREVIEW_KEY}));
     (void)stepped();
     TEST_ASSERT_EQUAL_INT(top, EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0));
-    TEST_ASSERT_EQUAL_UINT64(line, cli_view_top(&(CliViewAtCfg){.key = PREVIEW_KEY}));
+    TEST_ASSERT_EQUAL_UINT64(line, editor_view_top(&(ViewAtCfg){.key = PREVIEW_KEY}));
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_preview_scroll.by, CliPreviewScrollCfg, .delta_px = 1000000));
     TEST_ASSERT_EQUAL_INT(EMBED_CALL(cli_preview_item.extent, CliPreviewItemCfg, .at = 0u) - PREVIEW_HEIGHT,
                           EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0));
@@ -249,20 +249,20 @@ void test_the_wheel_leads_the_view_and_the_follow_leads_nothing_back(void)
 void test_a_scroll_by_the_editor_moves_the_top_and_none_goes_back(void)
 {
     (void)bound(paragraphs());
-    const CliViewInput scrolled = {.type = CLI_VIEW_SCROLL, .top = 40ULL};
+    const ViewInput scrolled = {.type = VIEW_SCROLL, .top = 40ULL};
     view_input(&scrolled);
     TEST_ASSERT_EQUAL_INT(1, stepped());
     TEST_ASSERT_EQUAL_INT(EMBED_CALL(cli_preview_scroll.top_of, CliPreviewScrollCfg, .line = 40ULL),
                           EMBED_CALL(cli_preview_scroll.top, CliPreviewScrollCfg, .delta_px = 0));
-    TEST_ASSERT_EQUAL_UINT64(40ULL, cli_view_top(&(CliViewAtCfg){.key = PREVIEW_KEY}));
+    TEST_ASSERT_EQUAL_UINT64(40ULL, editor_view_top(&(ViewAtCfg){.key = PREVIEW_KEY}));
     TEST_ASSERT_EQUAL_INT(0, stepped());
-    TEST_ASSERT_EQUAL_UINT64(40ULL, cli_view_top(&(CliViewAtCfg){.key = PREVIEW_KEY}));
+    TEST_ASSERT_EQUAL_UINT64(40ULL, editor_view_top(&(ViewAtCfg){.key = PREVIEW_KEY}));
 }
 
 void test_the_cursor_line_marks_its_block(void)
 {
     (void)bound(paragraphs());
-    const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = 5ULL, .column = 0ULL};
+    const ViewInput placed = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
     view_input(&placed);
     TEST_ASSERT_EQUAL_INT(1, stepped());
     const unsigned int fourth = bound_block(4u);
@@ -270,7 +270,7 @@ void test_the_cursor_line_marks_its_block(void)
     TEST_ASSERT_TRUE((bound_item(fourth).flags & CLI_PREVIEW_HERE) != 0u);
     TEST_ASSERT_EQUAL_UINT(0u, bound_item(fifth).flags & CLI_PREVIEW_HERE);
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_preview_mark.mark, CliPreviewMarkCfg, .line = 4ULL));
-    const CliViewInput moved = {.type = CLI_VIEW_POSITION, .row = 6ULL, .column = 0ULL};
+    const ViewInput moved = {.type = VIEW_POSITION, .row = 6ULL, .column = 0ULL};
     view_input(&moved);
     TEST_ASSERT_EQUAL_INT(1, stepped());
     TEST_ASSERT_EQUAL_UINT(0u, bound_item(fourth).flags & CLI_PREVIEW_HERE);
@@ -303,8 +303,8 @@ void test_a_step_positions_the_text_again_only_where_it_changed(void)
     TEST_ASSERT_EQUAL_INT(1, bound("First\n"));
     TEST_ASSERT_EQUAL_INT(0, stepped());
     TEST_ASSERT_NOT_NULL(EMBED_CALL(cli_preview_item.item, CliPreviewItemCfg, .at = bound_run("First")));
-    CliShape shape;
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .text = "Second\n", .size = 7ULL,
+    EditorShape shape;
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(document_text.store, DocumentTextCfg, .text = "Second\n", .size = 7ULL,
                                         .key = PREVIEW_KEY, .shape = &shape));
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = PREVIEW_KEY, .now_ms = s_now_ms + 1ULL,
                                         .width_px = PREVIEW_WIDTH, .height_px = PREVIEW_HEIGHT, .scale = 100));

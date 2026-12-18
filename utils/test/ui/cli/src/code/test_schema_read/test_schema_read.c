@@ -16,7 +16,7 @@ static const char s_faulty_text[] = "{\n  \"a\": [1, 2,],\n  \"b\": tru,\n  // a
 
 static CliSchemaRead s_read;
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 // the work that the internal calls of each test read and write in
 static CliSchemaWork *s_work;
@@ -29,9 +29,9 @@ static int error_contains(const char *part)
         if (cellul.find(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
                                                              .work = s_work, .read = &s_read,
                                                              .at = s_read.error[at].message_at),
-                                           .cap = CLI_POOL_BYTES,
+                                           .cap = POOL_BYTES,
                                            .other = part,
-                                           .other_cap = CLI_POOL_BYTES}) != NULL)
+                                           .other_cap = POOL_BYTES}) != NULL)
         {
             return 1;
         }
@@ -61,7 +61,7 @@ void test_json_reads_with_its_faults(void)
     TEST_ASSERT_TRUE(error_contains("Trailing comma"));
     TEST_ASSERT_TRUE(error_contains("`tru` is not a valid value"));
     TEST_ASSERT_TRUE(error_contains("Duplicate key \"a\""));
-    g_platform_guard->buf_release(s_read.node, g_cli_schema_owner);
+    g_platform_guard->buf_release(s_read.node, g_schema_owner);
     s_read.node = NULL;
     s_read.member = NULL;
     s_read.pool = NULL;
@@ -79,7 +79,7 @@ void test_json_reads_with_its_positions(void)
     TEST_ASSERT_EQUAL_INT(CLI_SCHEMA_OBJECT, root->type);
     TEST_ASSERT_EQUAL_UINT(3u, root->count);
     TEST_ASSERT_EQUAL_UINT64(4ULL, s_read.member[root->first].from);
-    g_platform_guard->buf_release(s_read.node, g_cli_schema_owner);
+    g_platform_guard->buf_release(s_read.node, g_schema_owner);
     s_read.node = NULL;
     s_read.member = NULL;
     s_read.pool = NULL;
@@ -105,7 +105,7 @@ void test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell(void)
     TEST_ASSERT_EQUAL_UINT(6001u, s_read.nodes);
     TEST_ASSERT_EQUAL_UINT(3000u, s_read.members);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(s_read.nodes, s_read.nodes_max);
-    g_platform_guard->buf_release(s_read.node, g_cli_schema_owner);
+    g_platform_guard->buf_release(s_read.node, g_schema_owner);
     s_read.node = NULL;
     s_read.member = NULL;
     s_read.pool = NULL;

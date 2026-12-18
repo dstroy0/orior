@@ -19,7 +19,7 @@ typedef struct
     unsigned char *head;
     unsigned long long size;
     unsigned int flags;
-    const CliSocket *socket;
+    const Socket *socket;
     const void *body;
     unsigned int *flags_pointer;
     unsigned char *body_bytes;
@@ -52,9 +52,9 @@ EMBED_INLINE int cli_zmtp_frame_write(const ZmtpCtx *args)
     unsigned long long size = args->size;
     unsigned char head[9];
     const unsigned int length = EMBED_CALL(cli_zmtp_head, ZmtpCtx, .head = head, .size = size, .flags = args->flags);
-    return EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = args->socket, .bytes = head,
+    return EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket, .bytes = head,
                       .size = length) &&
-           EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = args->socket, .bytes = args->body,
+           EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket, .bytes = args->body,
                       .size = size);
 }
 
@@ -70,7 +70,7 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
     unsigned int *flags = args->flags_pointer;
     unsigned long long *size = args->size_pointer;
     unsigned char first = 0u;
-    if (!EMBED_CALL(cli_size_bytes_internal.socket_read, CliSizeBytesCtx, .sock = args->socket, .bytes_out = &first,
+    if (!EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket, .bytes_out = &first,
                     .size = 1ULL))
     {
         return 0;
@@ -80,7 +80,7 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
     if ((first & CLI_ZMTP_LONG) != 0u)
     {
         unsigned char length[8];
-        if (!EMBED_CALL(cli_size_bytes_internal.socket_read, CliSizeBytesCtx, .sock = args->socket, .bytes_out = length,
+        if (!EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket, .bytes_out = length,
                         .size = 8ULL))
         {
             return 0;
@@ -93,7 +93,7 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
     else
     {
         unsigned char length = 0u;
-        if (!EMBED_CALL(cli_size_bytes_internal.socket_read, CliSizeBytesCtx, .sock = args->socket,
+        if (!EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket,
                         .bytes_out = &length, .size = 1ULL))
         {
             return 0;
@@ -102,7 +102,7 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
     }
     if (*size <= args->capacity)
     {
-        return EMBED_CALL(cli_size_bytes_internal.socket_read, CliSizeBytesCtx, .sock = args->socket,
+        return EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket,
                           .bytes_out = args->body_bytes, .size = *size)
                    ? CLI_ZMTP_FRAME_READ
                    : CLI_ZMTP_FRAME_FAILED;
@@ -112,7 +112,7 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
     for (unsigned long long left = *size; left > 0ULL;)
     {
         const unsigned long long reserved = (left < sizeof(piece)) ? left : sizeof(piece);
-        if (!EMBED_CALL(cli_size_bytes_internal.socket_read, CliSizeBytesCtx, .sock = args->socket, .bytes_out = piece,
+        if (!EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket, .bytes_out = piece,
                         .size = reserved))
         {
             return CLI_ZMTP_FRAME_FAILED;
@@ -133,17 +133,17 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
     greeting[11] = 0u;
     memor.cpy(&(MemoriaCfg){.dst = &greeting[12], .src = "NULL", .bytes = 4u});
     unsigned char theirs[64];
-    if (!EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = args->socket, .bytes = greeting,
+    if (!EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket, .bytes = greeting,
                     .size = sizeof(greeting)) ||
-        !EMBED_CALL(cli_size_bytes_internal.socket_read, CliSizeBytesCtx, .sock = args->socket, .bytes_out = theirs,
+        !EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket, .bytes_out = theirs,
                     .size = sizeof(theirs)))
     {
-        mmgr_line_put(args->err_msg, cli_message("zmtp.kernel-s-greeting-not"));
+        mmgr_line_put(args->err_msg, command_line_message("zmtp.kernel-s-greeting-not"));
         return 0;
     }
     if ((theirs[0] != 0xffu) || (theirs[9] != 0x7fu) || (theirs[10] < 3u))
     {
-        mmgr_line_put(args->err_msg, cli_message("zmtp.peer-uses-no-zmtp"));
+        mmgr_line_put(args->err_msg, command_line_message("zmtp.peer-uses-no-zmtp"));
         return 0;
     }
     if (memor.cmp(&(MemoriaCfg){.src = &theirs[12], .other = "NULL", .bytes = 4u}) != 0)
@@ -156,7 +156,7 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
         VerbaLinea mechanism_line = {mechanism, sizeof(mechanism), 0ULL};
         (void)mmgr_line_put_n(&mechanism_line, (const char *)&theirs[12], length);
         (void)mmgr_line_finish(&mechanism_line);
-        cli_message_put(&(CliMessageCfg){.id = "zmtp.mechanism-unsupported",
+        command_line_message_put(&(MessageCfg){.id = "zmtp.mechanism-unsupported",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"mechanism"},
                                          .values = (const char *const[]){mechanism},
@@ -164,7 +164,7 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
         return 0;
     }
     unsigned char ready[64];
-    const embed_word type_length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_POOL_BYTES});
+    const embed_word type_length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES});
     unsigned int at = 0u;
     ready[at++] = 5u;
     memor.cpy(&(MemoriaCfg){.dst = &ready[at], .src = "READY", .bytes = 5u});
@@ -189,35 +189,35 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
         ((flags & CLI_ZMTP_COMMAND) == 0u) || (size < 6ULL) ||
         (memor.cmp(&(MemoriaCfg){.src = answer, .other = "\x05READY", .bytes = 6u}) != 0))
     {
-        mmgr_line_put(args->err_msg, cli_message("zmtp.peer-answered-greeting-no"));
+        mmgr_line_put(args->err_msg, command_line_message("zmtp.peer-answered-greeting-no"));
         return 0;
     }
     return 1;
 }
 
-int cli_zmtp_connect(const CliZmtpSocketHostCfg *args)
+int zmtp_connect(const ZmtpSocketHostCfg *args)
 {
-    if (!EMBED_CALL(cli_err_msg_internal.socket_connect, CliErrMsgCtx, .sock_out = args->socket_out, .host = args->host,
+    if (!EMBED_CALL(err_msg_internal.socket_connect, ErrMsgCtx, .sock_out = args->socket_out, .host = args->host,
                     .port = args->port, .err_msg = args->err_msg))
     {
         return 0;
     }
     if (!EMBED_CALL(cli_zmtp_greet, ZmtpCtx, .socket = args->socket_out, .type = args->type, .err_msg = args->err_msg))
     {
-        EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = args->socket_out);
+        EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = args->socket_out);
         return 0;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "SUB", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "SUB", .cap = POOL_BYTES}))
     {
         const unsigned char subscribe = 1u;
-        const CliZmtpFrame frame = {&subscribe, 1ULL};
-        return EMBED_CALL(cli_zmtp_frames_count.send, CliZmtpFramesCountCfg, .socket = args->socket_out,
+        const ZmtpFrame frame = {&subscribe, 1ULL};
+        return EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = args->socket_out,
                           .frames = &frame, .count = 1u);
     }
     return 1;
 }
 
-unsigned char *cli_zmtp_message_init(const CliZmtpCfg *args)
+unsigned char *zmtp_message_init(const ZmtpCfg *args)
 {
     unsigned long long *size = args->size;
     unsigned long long total = 0ULL;
@@ -225,7 +225,7 @@ unsigned char *cli_zmtp_message_init(const CliZmtpCfg *args)
     {
         total += ((args->frames[at].size > 255ULL) ? 9ULL : 2ULL) + args->frames[at].size;
     }
-    unsigned char *const message = g_platform_guard->temporary_buf_alloc(total, g_cli_notebook_owner);
+    unsigned char *const message = g_platform_guard->temporary_buf_alloc(total, g_notebook_owner);
     if (message == NULL)
     {
         return NULL;
@@ -244,18 +244,18 @@ unsigned char *cli_zmtp_message_init(const CliZmtpCfg *args)
     return message;
 }
 
-int cli_zmtp_send(const CliZmtpFramesCountCfg *args)
+int zmtp_send(const ZmtpFramesCountCfg *args)
 {
     unsigned long long size = 0ULL;
     unsigned char *const message =
-        EMBED_CALL(cli_zmtp.message_init, CliZmtpCfg, .frames = args->frames, .count = args->count, .size = &size);
-    const int sent = (message != NULL) && EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx,
+        EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = args->frames, .count = args->count, .size = &size);
+    const int sent = (message != NULL) && EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx,
                                                      .sock = args->socket, .bytes = message, .size = size);
-    g_platform_guard->buf_release(message, g_cli_notebook_owner);
+    g_platform_guard->buf_release(message, g_notebook_owner);
     return sent;
 }
 
-unsigned int cli_zmtp_receive(const CliZmtpSocketCfg *args)
+unsigned int zmtp_receive(const ZmtpSocketCfg *args)
 {
     unsigned int count = 0u;
     unsigned long long used = 0ULL;

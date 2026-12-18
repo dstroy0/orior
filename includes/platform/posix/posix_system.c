@@ -14,10 +14,10 @@
 #if !defined(_WIN32)
 #include "posix_kernel.h"
 
-void cli_clock_civil(const CliClockCivilCtx *args)
+void clock_civil(const ClockCivilCtx *args)
 {
-    CliCivil *const civil = args->civil_out;
-    *civil = (CliCivil){1970u, 1u, 1u, 0u, 0u};
+    Civil *const civil = args->civil_out;
+    *civil = (Civil){1970u, 1u, 1u, 0u, 0u};
     // a reading before 1970 counts as 1970; the system's time counts the seconds from 1970 as the reading does
     const kernel_time since = (kernel_time)((args->seconds > 0LL) ? args->seconds : 0LL);
     // the year, the month, the day, the hour, the minute and the second of the zone of the system
@@ -26,10 +26,10 @@ void cli_clock_civil(const CliClockCivilCtx *args)
     {
         return;
     }
-    *civil = (CliCivil){local[0], local[1], local[2], local[3], local[4]};
+    *civil = (Civil){local[0], local[1], local[2], local[3], local[4]};
 }
 
-int cli_random_bytes(const CliSizeBytesCtx *args)
+int platform_random_bytes(const SizeBytesCtx *args)
 {
     const int source = kernel_open("/dev/urandom", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     if (source < 0)
@@ -52,7 +52,7 @@ int cli_random_bytes(const CliSizeBytesCtx *args)
     return 1;
 }
 
-void cli_temp_folder(const CliFolderCtx *args)
+void platform_temp_folder(const FolderCtx *args)
 {
     static const char *const s_named[2] = {"TMPDIR", "XDG_RUNTIME_DIR"};
     int found = 0;
@@ -61,7 +61,7 @@ void cli_temp_folder(const CliFolderCtx *args)
         while (!found && (at < 2u))
         {
             found = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = s_named[at],
-                               .value_out = args->folder_out, .capacity = CLI_PATH_MAX_LEN) &&
+                               .value_out = args->folder_out, .capacity = PATH_MAX_LEN) &&
                     (args->folder_out[0] != '\0');
             at += 1u;
         }
@@ -69,10 +69,10 @@ void cli_temp_folder(const CliFolderCtx *args)
     if (!found)
     {
         // a folder of this reader's own, since in a folder every user writes in another user can set a name first
-        char home[CLI_PATH_MAX_LEN];
-        VerbaLinea line = {args->folder_out, CLI_PATH_MAX_LEN, 0ULL};
+        char home[PATH_MAX_LEN];
+        VerbaLinea line = {args->folder_out, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line,
-                      EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home) ? home : ".");
+                      EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home) ? home : ".");
         mmgr_line_put(&line, "/temp");
         if ((mmgr_line_finish(&line) == 0ULL) ||
             !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->folder_out) ||
@@ -83,35 +83,35 @@ void cli_temp_folder(const CliFolderCtx *args)
         }
         return;
     }
-    embed_word end = cellul.len(&(CatenaFinitaCfg){.src = args->folder_out, .cap = CLI_POOL_BYTES});
-    end = (embed_word)(1u + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+    embed_word end = cellul.len(&(CatenaFinitaCfg){.src = args->folder_out, .cap = POOL_BYTES});
+    end = (embed_word)(1u + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                        .text = args->folder_out + 1u, .at = end - 1u, .set = "/"));
     args->folder_out[end] = '\0';
 }
 
-unsigned long long cli_event_inheritable(void)
+unsigned long long event_inheritable(void)
 {
     return 0ULL;
 }
 
-int cli_event_set(const CliEventCtx *args)
+int platform_event_set(const EventCtx *args)
 {
     (void)args;
     return 0;
 }
 
-void cli_event_close(const CliEventCtx *args)
+void platform_event_close(const EventCtx *args)
 {
     (void)args;
 }
 
-int cli_private_folder_init(const CliWordsErrMsgCtx *args)
+int command_line_private_folder_init(const WordsErrMsgCtx *args)
 {
     return EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->folder) &&
            (kernel_chmod(args->folder, 0700) == 0);
 }
 
-int cli_private_file_write(const CliPathBytesCtx *args)
+int command_line_private_file_write(const PathBytesCtx *args)
 {
     const int file =
         kernel_open(args->path, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC | KERNEL_O_CLOEXEC, 0600);
@@ -134,8 +134,8 @@ int cli_private_file_write(const CliPathBytesCtx *args)
 }
 
 // the ending that a name on the PATH answers to, none
-const char *const g_cli_posix_program_ends[1] = {""};
+const char *const g_posix_program_ends[1] = {""};
 
 // the folders that hold the reader's settings, XDG's first
-const CliSystemFolder g_cli_posix_config_folders[2] = {{"XDG_CONFIG_HOME", ""}, {"HOME", "/.config"}};
+const SystemFolder g_posix_config_folders[2] = {{"XDG_CONFIG_HOME", ""}, {"HOME", "/.config"}};
 #endif

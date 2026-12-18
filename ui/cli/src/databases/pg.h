@@ -30,7 +30,7 @@ typedef struct CliPg CliPg;
 // secret
 typedef struct
 {
-    char host[CLI_NAME_MAX_LEN];
+    char host[NAME_MAX_LEN];
     unsigned int port;
     unsigned int pid;
     unsigned char secret[256];

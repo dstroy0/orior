@@ -169,7 +169,7 @@ typedef struct
     unsigned int at;
     int by;
     int round;
-    GuiColor color;
+    Color color;
     unsigned int share;
 } GuiPreferenceChange;
 
@@ -251,16 +251,16 @@ typedef struct
     GuiPreferencesPixels pixels;
     // each section's tab's width in pixels: its name, the editor's tab's padding each side and the space after it
     int tab_width[GUI_PREFERENCES_SECTIONS];
-    GuiScrollbar scrollbar;
+    Scrollbar scrollbar;
     int scrolling;
-    GuiMask thumb;
-    unsigned char thumb_cover[GUI_SCROLLBAR_SIDE_MAX * GUI_SCROLLBAR_SIDE_MAX];
-    GuiMask thumb_ring;
-    unsigned char thumb_ring_cover[GUI_SCROLLBAR_SIDE_MAX * GUI_SCROLLBAR_SIDE_MAX];
-    GuiMask corner[GUI_PREFERENCES_CORNER_EDGES][4];
+    RasterMask thumb;
+    unsigned char thumb_cover[SCROLLBAR_SIDE_MAX * SCROLLBAR_SIDE_MAX];
+    RasterMask thumb_ring;
+    unsigned char thumb_ring_cover[SCROLLBAR_SIDE_MAX * SCROLLBAR_SIDE_MAX];
+    RasterMask corner[GUI_PREFERENCES_CORNER_EDGES][4];
     unsigned char corner_cover[GUI_PREFERENCES_CORNER_EDGES][4]
                               [GUI_PREFERENCES_CORNER_MAX * GUI_PREFERENCES_CORNER_MAX];
-    GuiButtons buttons;
+    Buttons buttons;
     int buttons_moving;
 } GuiPreferences;
 
@@ -293,21 +293,21 @@ unsigned int gui_preference_opacity_move(const GuiPreferencesPercentCfg *args);
 // `size` bytes
 void gui_preference_sentence(const GuiPreferencesValuesCfg *args);
 // where it all is in its window: what it covers, the client whole
-GuiRect gui_preferences_rect(const GuiPreferencesPaletteValuesCfg *args);
+Rect gui_preferences_rect(const GuiPreferencesPaletteValuesCfg *args);
 // the close mark at the head's right end
-GuiRect gui_preferences_close_rect(const GuiPreferencesRowCfg *args);
+Rect gui_preferences_close_rect(const GuiPreferencesRowCfg *args);
 // a section's name in the list
-GuiRect gui_preferences_section_rect(const GuiPreferencesPaletteValuesCfg *args);
+Rect gui_preferences_section_rect(const GuiPreferencesPaletteValuesCfg *args);
 // a row of Settings
-GuiRect gui_preferences_row_rect(const GuiPreferencesRowCfg *args);
+Rect gui_preferences_row_rect(const GuiPreferencesRowCfg *args);
 // the colors' grid's cells across and in view
 unsigned int gui_preferences_cells_across(const GuiPreferencesPaletteValuesCfg *args);
 // a color's cell, empty where it is out of view
-GuiRect gui_preferences_cell_rect(const GuiPreferencesPaletteValuesCfg *args);
+Rect gui_preferences_cell_rect(const GuiPreferencesPaletteValuesCfg *args);
 // the palette `at` of the list's row, empty where it is out of view or the list holds none
-GuiRect gui_preferences_list_rect(const GuiPreferencesPaletteValuesCfg *args);
+Rect gui_preferences_list_rect(const GuiPreferencesPaletteValuesCfg *args);
 // the plugin `at` of the plugins' list's row, empty where it is out of view or Plugins does not show
-GuiRect gui_preferences_plugin_rect(const GuiPreferencesPaletteValuesCfg *args);
+Rect gui_preferences_plugin_rect(const GuiPreferencesPaletteValuesCfg *args);
 // the keys of its window, with `name` as the editor names a key. Up and Down mark a row or a color. Left and Right move
 // a row's value, or mark a color beside. PageUp and PageDown show a section. Enter starts the entry of a color's value
 // and takes it, and Escape leaves the entry or closes it. The change goes into `change`
@@ -326,7 +326,7 @@ int gui_preferences_slide(const GuiPreferencesPaletteChangeCfg *args);
 // the press let go at `time_ms`. The slider goes with it, and a tab's bead springs back
 int gui_preferences_release(const GuiPreferencesPaletteChangeCfg *args);
 // where the row `row` draws its control: its slider, switch, field, button or keys
-GuiRect gui_preferences_control_rect(const GuiPreferencesRowCfg *args);
+Rect gui_preferences_control_rect(const GuiPreferencesRowCfg *args);
 // the wheel moves the grid `rows`. 1 where it moved
 int gui_preferences_wheel(const GuiPreferencesPaletteCfg *args);
 // its window's whole client drawn on the widget's ground at `time_ms`, the tabs' beads `buttons` as their presses
@@ -334,14 +334,14 @@ int gui_preferences_wheel(const GuiPreferencesPaletteCfg *args);
 void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args);
 struct GuiPreferencesPaletteValuesCfg
 {
-    const GuiPalette *palette;
+    const Palette *palette;
     const GuiPreferenceValues *values;
     const GuiPreferences *preferences_read;
     unsigned int at;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiRaster *ground;
-    GuiButtons *buttons;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Raster *ground;
+    Buttons *buttons;
     unsigned long long time_ms;
 };
 
@@ -357,7 +357,7 @@ struct GuiPreferencesValuesCfg
 struct GuiPreferencesPaletteChangeCfg
 {
     GuiPreferences *preferences;
-    const GuiPalette *palette;
+    const Palette *palette;
     GuiPreferenceChange *change;
     int x;
     int y;
@@ -367,7 +367,7 @@ struct GuiPreferencesPaletteChangeCfg
 struct GuiPreferencesPaletteNameCfg
 {
     GuiPreferences *preferences;
-    const GuiPalette *palette;
+    const Palette *palette;
     const char *name;
     GuiPreferenceChange *change;
 };
@@ -375,7 +375,7 @@ struct GuiPreferencesPaletteNameCfg
 struct GuiPreferencesWidthCfg
 {
     GuiPreferences *preferences;
-    GuiGlyphs *glyphs;
+    Glyphs *glyphs;
     unsigned int width;
     unsigned int height;
     int scale;
@@ -383,9 +383,9 @@ struct GuiPreferencesWidthCfg
 
 struct GuiPreferencesScaleCfg
 {
-    GuiGlyphs *glyphs;
+    Glyphs *glyphs;
     int scale;
-    const GuiPalette *palette;
+    const Palette *palette;
     unsigned int *width_pointer;
     unsigned int *height_pointer;
 };
@@ -414,7 +414,7 @@ struct GuiPreferencesSizeCfg
 struct GuiPreferencesPaletteCfg
 {
     GuiPreferences *preferences;
-    const GuiPalette *palette;
+    const Palette *palette;
     int rows;
 };
 
@@ -509,12 +509,12 @@ EMBED_TABLE_STORAGE GuiPreferencesValuesNs gui_preferences_values EMBED_UNUSED =
 
 typedef struct
 {
-    GuiRect (*rect)(const GuiPreferencesPaletteValuesCfg *args);
-    GuiRect (*section_rect)(const GuiPreferencesPaletteValuesCfg *args);
+    Rect (*rect)(const GuiPreferencesPaletteValuesCfg *args);
+    Rect (*section_rect)(const GuiPreferencesPaletteValuesCfg *args);
     unsigned int (*cells_across)(const GuiPreferencesPaletteValuesCfg *args);
-    GuiRect (*cell_rect)(const GuiPreferencesPaletteValuesCfg *args);
-    GuiRect (*list_rect)(const GuiPreferencesPaletteValuesCfg *args);
-    GuiRect (*plugin_rect)(const GuiPreferencesPaletteValuesCfg *args);
+    Rect (*cell_rect)(const GuiPreferencesPaletteValuesCfg *args);
+    Rect (*list_rect)(const GuiPreferencesPaletteValuesCfg *args);
+    Rect (*plugin_rect)(const GuiPreferencesPaletteValuesCfg *args);
     void (*draw)(const GuiPreferencesPaletteValuesCfg *args);
 } GuiPreferencesPaletteValuesNs;
 EMBED_TABLE_LAYOUT(GuiPreferencesPaletteValuesNs, rect, section_rect, cells_across, cell_rect, list_rect, plugin_rect,
@@ -531,9 +531,9 @@ EMBED_TABLE_STORAGE GuiPreferencesPaletteValuesNs gui_preferences_palette_values
 
 typedef struct
 {
-    GuiRect (*close_rect)(const GuiPreferencesRowCfg *args);
-    GuiRect (*row_rect)(const GuiPreferencesRowCfg *args);
-    GuiRect (*control_rect)(const GuiPreferencesRowCfg *args);
+    Rect (*close_rect)(const GuiPreferencesRowCfg *args);
+    Rect (*row_rect)(const GuiPreferencesRowCfg *args);
+    Rect (*control_rect)(const GuiPreferencesRowCfg *args);
 } GuiPreferencesRowNs;
 EMBED_TABLE_LAYOUT(GuiPreferencesRowNs, close_rect, row_rect, control_rect);
 EMBED_TABLE_STORAGE GuiPreferencesRowNs gui_preferences_row EMBED_UNUSED = {

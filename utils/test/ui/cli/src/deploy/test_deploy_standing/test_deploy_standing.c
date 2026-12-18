@@ -95,7 +95,7 @@ static int record_path_given(const CliDeployIndexPathCtx *args)
     {
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_record_path, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_record_path, .cap = PATH_MAX_LEN});
     return 1;
 }
 
@@ -140,8 +140,8 @@ static CliDeployPair *s_changed_list[2];
 static unsigned int s_changed[2];
 static CliDeployPair *s_removed_list[2];
 static unsigned int s_deleted[2];
-static char s_root[CLI_PATH_MAX_LEN];
-static char s_place[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
+static char s_place[PATH_MAX_LEN];
 static char s_why[256];
 static VerbaLinea s_err_msg;
 
@@ -154,8 +154,8 @@ static void sent_add(const char *path, const char *hash, const char *text)
     s_run.sents += 1u;
     if (text != NULL)
     {
-        char folder[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "site", .joined = folder);
+        char folder[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "site", .joined = folder);
         cli_unity_file(folder, path, text);
     }
 }
@@ -180,7 +180,7 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("deploy_standing", s_root);
-    char site[CLI_PATH_MAX_LEN];
+    char site[PATH_MAX_LEN];
     cli_unity_folder("deploy_standing/site", site);
     cli_unity_folder("deploy_standing_place", s_place);
     memor.set(&(MemoriaCfg){.dst = &s_run, .val = 0, .bytes = sizeof(s_run)});
@@ -375,7 +375,7 @@ void test_a_copy_that_is_no_text_or_too_large_shows_no_difference(void)
     s_remote_size = 3ULL;
     TEST_ASSERT_TRUE(existing(1u, 0, 0));
     TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_printed, .cap = CLI_POOL_BYTES, .other = "@@", .other_cap = CLI_POOL_BYTES}));
+        &(CatenaFinitaCfg){.src = s_printed, .cap = POOL_BYTES, .other = "@@", .other_cap = POOL_BYTES}));
 }
 
 void test_our_copy_that_is_not_there_or_no_text_shows_no_difference(void)
@@ -392,7 +392,7 @@ void test_our_copy_that_is_not_there_or_no_text_shows_no_difference(void)
     cli_unity_file(s_place, "b.txt", "old\n");
     TEST_ASSERT_TRUE(existing(0u, 0, 0));
     TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_printed, .cap = CLI_POOL_BYTES, .other = "@@", .other_cap = CLI_POOL_BYTES}));
+        &(CatenaFinitaCfg){.src = s_printed, .cap = POOL_BYTES, .other = "@@", .other_cap = POOL_BYTES}));
 }
 
 void test_no_cell_for_a_copy_there_shows_no_difference(void)
@@ -417,7 +417,7 @@ void test_a_pool_too_full_for_the_lists_says_so(void)
     s_there_count = 1u;
     s_run.pool.used = CLI_DEPLOY_POOL_BYTES;
     TEST_ASSERT_FALSE(existing(0u, 0, 0));
-    TEST_ASSERT_EQUAL_STRING(cli_message("deploy-send.more-files-than-impero"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("deploy-send.more-files-than-impero"), s_why);
     TEST_ASSERT_EQUAL_UINT(0u, s_deleted[0]);
 }
 
@@ -433,18 +433,18 @@ static const char *record_read(void)
 {
     static char s_text[4096];
     unsigned long long size = 0ULL;
-    unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = s_record_path,
-                                            .size_pointer = &size, .owner = g_cli_deploy_owner);
+    unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = s_record_path,
+                                            .size_pointer = &size, .owner = g_deploy_owner);
     TEST_ASSERT_NOT_NULL(bytes);
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_text, .src = (const char *)bytes, .cap = sizeof(s_text)});
-    g_platform_guard->buf_release(bytes, g_cli_deploy_owner);
+    g_platform_guard->buf_release(bytes, g_deploy_owner);
     return s_text;
 }
 
 void test_the_record_holds_the_files_sent_and_those_kept_in_order(void)
 {
-    static char s_path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "records/site.json", .joined = s_path);
+    static char s_path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "records/site.json", .joined = s_path);
     s_record_path = s_path;
     sent_add("b.txt", "h-b", NULL);
     sent_add("d.txt", "h-d", NULL);
@@ -464,8 +464,8 @@ void test_the_record_holds_the_files_sent_and_those_kept_in_order(void)
 
 void test_a_record_past_the_room_of_its_text_is_not_written(void)
 {
-    static char s_path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "records/site.json", .joined = s_path);
+    static char s_path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "records/site.json", .joined = s_path);
     s_record_path = s_path;
     sent_add("b.txt", "h-b", NULL);
     s_record_max = 8ULL;

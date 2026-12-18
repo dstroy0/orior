@@ -7,7 +7,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -29,7 +29,7 @@ typedef struct
 // the reason a request did not fit what impero supports
 EMBED_INLINE void ready_full_err(const RequestsReadyCtx *args)
 {
-    mmgr_line_put(args->err_msg, cli_message("requests-history.request-larger-than-impero"));
+    mmgr_line_put(args->err_msg, command_line_message("requests-history.request-larger-than-impero"));
 }
 
 // a text of the parse filled into `out`, sized for `capacity`, its end closed: 1, or 0 with why given
@@ -60,29 +60,29 @@ EMBED_INLINE int ready_body_file(const RequestsReadyCtx *args)
     const char *path = args->path;
     unsigned long long *size = args->size;
     VerbaLinea *err_msg = args->err_msg;
-    char inside[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = root, .relative = path, .joined = inside,
+    char inside[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = root, .relative = path, .joined = inside,
                     .err_msg = err_msg))
     {
         return 0;
     }
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = inside, .out = folder))
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = inside, .out = folder))
     {
-        mmgr_line_put(err_msg, cli_message("requests-ready.file-no-folder"));
+        mmgr_line_put(err_msg, command_line_message("requests-ready.file-no-folder"));
         return 0;
     }
-    char adjacent[CLI_PATH_MAX_LEN];
+    char adjacent[PATH_MAX_LEN];
     VerbaLinea line = {adjacent, sizeof(adjacent), 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     unsigned long long length = 0ULL;
     const unsigned char *const bytes = (mmgr_line_finish(&line) != 0ULL)
-                                           ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = adjacent,
-                                                        .size_pointer = &length, .owner = g_cli_requests_owner)
+                                           ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = adjacent,
+                                                        .size_pointer = &length, .owner = g_requests_owner)
                                            : NULL;
-    const int whole = (bytes != NULL) && EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg,
+    const int whole = (bytes != NULL) && EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg,
                                                     .bytes = (const char *)bytes, .size = length);
     if (whole)
     {
@@ -93,10 +93,10 @@ EMBED_INLINE int ready_body_file(const RequestsReadyCtx *args)
     {
         *size = length;
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_requests_owner);
     if (!whole)
     {
-        cli_message_put(&(CliMessageCfg){.id = "requests-ready.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "requests-ready.cannot-read",
                                          .out = err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
@@ -104,7 +104,7 @@ EMBED_INLINE int ready_body_file(const RequestsReadyCtx *args)
     }
     else if (!fits)
     {
-        cli_message_put(&(CliMessageCfg){.id = "archive.larger-than-impero-supports",
+        command_line_message_put(&(MessageCfg){.id = "archive.larger-than-impero-supports",
                                          .out = err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
@@ -153,16 +153,16 @@ EMBED_INLINE int ready_init(const RequestsReadyCtx *args)
                             .src = args->parsed->text + args->request->method.at,
                             .bytes = (embed_word)args->request->method.size + 1u});
     if (cellul.find(&(CatenaFinitaCfg){
-            .src = args->sent->url, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES}) == NULL)
+            .src = args->sent->url, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) == NULL)
     {
-        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->url, .cap = CLI_POOL_BYTES});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->url, .cap = POOL_BYTES});
         // the call reaches a program on this machine in the clear, and any other over TLS
         const int here =
-            cellul.starts(&(CatenaFinitaCfg){.src = args->sent->url, .other = "localhost", .cap = CLI_POOL_BYTES}) ||
-            cellul.starts(&(CatenaFinitaCfg){.src = args->sent->url, .other = "127.", .cap = CLI_POOL_BYTES}) ||
-            cellul.starts(&(CatenaFinitaCfg){.src = args->sent->url, .other = "[::1]", .cap = CLI_POOL_BYTES});
+            cellul.starts(&(CatenaFinitaCfg){.src = args->sent->url, .other = "localhost", .cap = POOL_BYTES}) ||
+            cellul.starts(&(CatenaFinitaCfg){.src = args->sent->url, .other = "127.", .cap = POOL_BYTES}) ||
+            cellul.starts(&(CatenaFinitaCfg){.src = args->sent->url, .other = "[::1]", .cap = POOL_BYTES});
         const char *const scheme = here ? "http://" : "https://"; // NOSONAR
-        const embed_word scheme_size = cellul.len(&(CatenaFinitaCfg){.src = scheme, .cap = CLI_POOL_BYTES});
+        const embed_word scheme_size = cellul.len(&(CatenaFinitaCfg){.src = scheme, .cap = POOL_BYTES});
         if (length + scheme_size + 1u > sizeof(args->sent->url))
         {
             EMBED_CALL(ready_full_err, RequestsReadyCtx, .values_stored = args->values_stored, .err_msg = err_msg);
@@ -234,14 +234,14 @@ int cli_requests_ready(const CliRequestsTextCtx *args)
     }
     else if (request == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-ready.file-contains-no-request"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-ready.file-contains-no-request"));
     }
     else
     {
         ready = EMBED_CALL(ready_init, RequestsReadyCtx, .values_stored = values_stored, .root = args->root,
                            .path = args->path, .parsed = parsed, .request = request, .env = args->env,
                            .sent = args->sent_out, .body = args->body, .err_msg = args->err_msg);
-        g_platform_guard->buf_release(values_stored->text, g_cli_requests_owner);
+        g_platform_guard->buf_release(values_stored->text, g_requests_owner);
         values_stored->text = NULL;
         values_stored->capacity = 0ULL;
         values_stored->used = 0ULL;
@@ -253,8 +253,8 @@ int cli_requests_ready(const CliRequestsTextCtx *args)
         }
     }
     // the call copied what it sends out of the read file. Thus it gives back the read file here
-    g_platform_guard->buf_release(parsed_file.requests, g_cli_requests_owner);
-    g_platform_guard->buf_release(parsed_file.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(parsed_file.requests, g_requests_owner);
+    g_platform_guard->buf_release(parsed_file.text, g_requests_owner);
     parsed_file.requests = NULL;
     parsed_file.requests_capacity = 0u;
     parsed_file.text = NULL;

@@ -27,8 +27,8 @@ typedef struct
     unsigned long long bytes;
 } RulesRead;
 
-// the node of the typeset section of `json` that the table `table` is, CLI_JSON_NONE where the section has none
-static unsigned int rules_table(const CliJson *json, unsigned int root, const char *table)
+// the node of the typeset section of `json` that the table `table` is, JSON_NONE where the section has none
+static unsigned int rules_table(const Json *json, unsigned int root, const char *table)
 {
     char key[LATEX_NAME];
     VerbaLinea line = {key, sizeof(key), 0ULL};
@@ -36,17 +36,17 @@ static unsigned int rules_table(const CliJson *json, unsigned int root, const ch
     mmgr_line_put(&line, table);
     if (mmgr_line_finish(&line) == 0ULL)
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    return EMBED_CALL(cli_plugins_setting_table.setting, CliPluginsSettingCfg, .json = json, .node = root, .key = key);
+    return EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = json, .node = root, .key = key);
 }
 
 // the text of the string or the number `node` into `text_out` and `length_out`, empty for any other node
-static void rules_text(const CliJson *json, unsigned int node, const char **text_out, unsigned int *length_out)
+static void rules_text(const Json *json, unsigned int node, const char **text_out, unsigned int *length_out)
 {
     *text_out = "";
     *length_out = 0u;
-    if ((node == CLI_JSON_NONE) ||
+    if ((node == JSON_NONE) ||
         ((json->node[node].type != CFG_JSON_STRING) && (json->node[node].type != CFG_JSON_NUMBER)))
     {
         return;
@@ -56,14 +56,14 @@ static void rules_text(const CliJson *json, unsigned int node, const char **text
     *length_out = (unsigned int)json->node[node].length;
 }
 
-// The member of the object `object` whose key is the name of the read, CLI_JSON_NONE where none is
-static unsigned int rules_member(const CliJson *json, unsigned int object, const RulesRead *read)
+// The member of the object `object` whose key is the name of the read, JSON_NONE where none is
+static unsigned int rules_member(const Json *json, unsigned int object, const RulesRead *read)
 {
-    if ((object == CLI_JSON_NONE) || (json->node[object].type != CFG_JSON_OBJECT))
+    if ((object == JSON_NONE) || (json->node[object].type != CFG_JSON_OBJECT))
     {
-        return CLI_JSON_NONE;
+        return JSON_NONE;
     }
-    for (unsigned int member = json->node[object].first; member != CLI_JSON_NONE; member = json->node[member].next)
+    for (unsigned int member = json->node[object].first; member != JSON_NONE; member = json->node[member].next)
     {
         const char *const key = json->text + json->node[member].key;
         if ((cellul.len(&(CatenaFinitaCfg){.src = key, .cap = LATEX_NAME}) == read->name_length) &&
@@ -72,24 +72,24 @@ static unsigned int rules_member(const CliJson *json, unsigned int object, const
             return member;
         }
     }
-    return CLI_JSON_NONE;
+    return JSON_NONE;
 }
 
 // each row of the table of the read passed to its call
-static void rules_rows_each(const CliEachPluginCfg *args)
+static void rules_rows_each(const EachPluginCfg *args)
 {
     RulesRead *const read = (RulesRead *)args->context;
-    const CliJson *const json = args->plugin->json;
+    const Json *const json = args->plugin->json;
     if (json == NULL)
     {
         return;
     }
     const unsigned int table = rules_table(json, args->plugin->root, read->table);
-    if ((table == CLI_JSON_NONE) || (json->node[table].type != CFG_JSON_ARRAY))
+    if ((table == JSON_NONE) || (json->node[table].type != CFG_JSON_ARRAY))
     {
         return;
     }
-    for (unsigned int row = json->node[table].first; row != CLI_JSON_NONE; row = json->node[row].next)
+    for (unsigned int row = json->node[table].first; row != JSON_NONE; row = json->node[row].next)
     {
         if (json->node[row].type != CFG_JSON_ARRAY)
         {
@@ -100,7 +100,7 @@ static void rules_rows_each(const CliEachPluginCfg *args)
         for (unsigned int at = 0u; at < LATEX_ROW_TEXTS; at += 1u)
         {
             rules_text(json, cell, &made.text[at], &made.length[at]);
-            cell = (cell != CLI_JSON_NONE) ? json->node[cell].next : CLI_JSON_NONE;
+            cell = (cell != JSON_NONE) ? json->node[cell].next : JSON_NONE;
         }
         read->each(&made, read->context);
         read->rows += 1u;
@@ -108,24 +108,24 @@ static void rules_rows_each(const CliEachPluginCfg *args)
 }
 
 // the lines of the text that the read names written after each other, each with a newline after it
-static void rules_lines_each(const CliEachPluginCfg *args)
+static void rules_lines_each(const EachPluginCfg *args)
 {
     RulesRead *const read = (RulesRead *)args->context;
-    const CliJson *const json = args->plugin->json;
+    const Json *const json = args->plugin->json;
     if (json == NULL)
     {
         return;
     }
     const unsigned int table = rules_table(json, args->plugin->root, read->table);
     const unsigned int lines = (read->name == NULL) ? table : rules_member(json, table, read);
-    if ((lines == CLI_JSON_NONE) || (json->node[lines].type != CFG_JSON_ARRAY))
+    if ((lines == JSON_NONE) || (json->node[lines].type != CFG_JSON_ARRAY))
     {
         return;
     }
     // The bytes count from 0. The rows go to 1 where the text is there, so that an empty text is not a text that the
     // plugin lacks
     read->bytes = 0ULL;
-    for (unsigned int line = json->node[lines].first; line != CLI_JSON_NONE; line = json->node[line].next)
+    for (unsigned int line = json->node[lines].first; line != JSON_NONE; line = json->node[line].next)
     {
         const char *text = NULL;
         unsigned int length = 0u;
@@ -147,7 +147,7 @@ unsigned int latex_rows_read(const LatexRowsCfg *args)
         return 0u;
     }
     RulesRead read = {.table = args->table, .each = args->each, .context = args->context};
-    (void)EMBED_CALL(cli_plugins_settings_of_table.of, CliPluginsSettingsOfCfg, .id = g_cli_latex.plugin,
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = g_cli_latex.plugin,
                      .each = rules_rows_each, .context = &read);
     return read.rows;
 }
@@ -164,14 +164,14 @@ int latex_lines_read(const LatexLinesCfg *args)
                       .name_length = args->name_length,
                       .out = args->out,
                       .capacity = args->capacity};
-    (void)EMBED_CALL(cli_plugins_settings_of_table.of, CliPluginsSettingsOfCfg, .id = g_cli_latex.plugin,
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = g_cli_latex.plugin,
                      .each = rules_lines_each, .context = &read);
     *args->bytes_out = read.bytes;
     return read.rows != 0u;
 }
 
 // the folder of the plugin passed, copied into the text of the context, where it has one that fits
-static void rules_folder_each(const CliEachPluginCfg *args)
+static void rules_folder_each(const EachPluginCfg *args)
 {
     char *const folder = (char *)args->context;
     folder[0] = '\0';
@@ -179,7 +179,7 @@ static void rules_folder_each(const CliEachPluginCfg *args)
     {
         return;
     }
-    VerbaLinea line = {folder, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {folder, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->plugin->folder);
     if (mmgr_line_finish(&line) == 0ULL)
     {
@@ -192,7 +192,7 @@ int latex_plugin_folder(char *folder_out)
     folder_out[0] = '\0';
     if (g_cli_latex.plugin != NULL)
     {
-        (void)EMBED_CALL(cli_plugins_settings_of_table.of, CliPluginsSettingsOfCfg, .id = g_cli_latex.plugin,
+        (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = g_cli_latex.plugin,
                          .each = rules_folder_each, .context = folder_out);
     }
     return folder_out[0] != '\0';

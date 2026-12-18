@@ -11,7 +11,7 @@
 #define TEST_SIDE 16u
 
 static embed_u32 s_pixels[TEST_SIDE * TEST_SIDE];
-static GuiRaster s_target = {TEST_SIDE, TEST_SIDE, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+static Raster s_target = {TEST_SIDE, TEST_SIDE, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
 static const embed_u32 s_quad[6] = {0u, 1u, 2u, 0u, 2u, 3u};
 static const float s_whole[8] = {0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f};
 
@@ -25,9 +25,9 @@ static void cleared(void)
 }
 
 // the quad at `corners` drawn from all of `image`. The answer of the call
-static int quad_drawn(const float *corners, const GuiRaster *image, int linear, int premultiplied)
+static int quad_drawn(const float *corners, const Raster *image, int linear, int premultiplied)
 {
-    return EMBED_CALL(gui_compositor_mesh.triangles, GuiCompositorTrianglesCfg, .target = &s_target, .source = image,
+    return EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &s_target, .source = image,
                       .positions = corners, .uvs = s_whole, .triangles = s_quad, .vertices = 4u, .count = 6u,
                       .linear = linear, .premultiplied = premultiplied);
 }
@@ -36,7 +36,7 @@ static int quad_drawn(const float *corners, const GuiRaster *image, int linear, 
 static void seams_checked(void)
 {
     static embed_u32 s_half[1] = {0x80000080u};
-    const GuiRaster half = {1u, 1u, s_half, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster half = {1u, 1u, s_half, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {1.3f, 0.7f, 13.6f, 2.1f, 12.2f, 14.4f, 0.4f, 12.9f};
     cleared();
     cli_check(quad_drawn(corners, &half, 1, 1), "a quad of two triangles draws");
@@ -58,7 +58,7 @@ static void texels_checked(int linear)
     {
         s_image[at] = 0xff000000u | (at * 0x00101010u);
     }
-    const GuiRaster image = {4u, 4u, s_image, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster image = {4u, 4u, s_image, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
     cleared();
     (void)quad_drawn(corners, &image, linear, 1);
@@ -78,7 +78,7 @@ static void texels_checked(int linear)
 static void mix_checked(void)
 {
     static embed_u32 s_pair[2] = {0xff000000u, 0xffffffffu};
-    const GuiRaster pair = {2u, 1u, s_pair, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster pair = {2u, 1u, s_pair, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 1.0f, 0.0f, 1.0f};
     cleared();
     (void)quad_drawn(corners, &pair, 1, 1);
@@ -91,7 +91,7 @@ static void mix_checked(void)
 static void straight_checked(void)
 {
     static embed_u32 s_red[1] = {0x80ff0000u};
-    const GuiRaster red = {1u, 1u, s_red, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster red = {1u, 1u, s_red, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 2.0f, 0.0f, 2.0f, 2.0f, 0.0f, 2.0f};
     cleared();
     (void)quad_drawn(corners, &red, 0, 0);
@@ -102,15 +102,15 @@ static void straight_checked(void)
 static void refusals_checked(void)
 {
     static embed_u32 s_white[1] = {0xffffffffu};
-    const GuiRaster white = {1u, 1u, s_white, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster white = {1u, 1u, s_white, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     const float corners[8] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
     const float far[8] = {0.0f, 0.0f, 70000.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f};
     static const embed_u32 s_past[6] = {0u, 1u, 2u, 0u, 2u, 4u};
     cleared();
-    const int four = EMBED_CALL(gui_compositor_mesh.triangles, GuiCompositorTrianglesCfg, .target = &s_target,
+    const int four = EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &s_target,
                                 .source = &white, .positions = corners, .uvs = s_whole, .triangles = s_quad,
                                 .vertices = 4u, .count = 4u, .linear = 0, .premultiplied = 1);
-    const int past = EMBED_CALL(gui_compositor_mesh.triangles, GuiCompositorTrianglesCfg, .target = &s_target,
+    const int past = EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &s_target,
                                 .source = &white, .positions = corners, .uvs = s_whole, .triangles = s_past,
                                 .vertices = 4u, .count = 6u, .linear = 0, .premultiplied = 1);
     const int further = quad_drawn(far, &white, 0, 1);

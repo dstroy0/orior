@@ -16,22 +16,22 @@ static const char s_key[] = "change_peek_check";
 static const char s_head[] = "one\ntwo\nthree\nfour\nfive\n";
 
 // how far two colors are apart, the channels' differences summed
-static int apart(GuiColor one, GuiColor other)
+static int apart(Color one, Color other)
 {
-    const int red = (int)GUI_RED_OF(one) - (int)GUI_RED_OF(other);
-    const int green = (int)GUI_GREEN_OF(one) - (int)GUI_GREEN_OF(other);
-    const int blue = (int)GUI_BLUE_OF(one) - (int)GUI_BLUE_OF(other);
+    const int red = (int)RED_OF(one) - (int)RED_OF(other);
+    const int green = (int)GREEN_OF(one) - (int)GREEN_OF(other);
+    const int blue = (int)BLUE_OF(one) - (int)BLUE_OF(other);
     return ((red < 0) ? -red : red) + ((green < 0) ? -green : green) + ((blue < 0) ? -blue : blue);
 }
 
 // whether some pixel of `rect` is near `color`, nearer it than `other`: the text drawn in it, its edges blended
-static int colored(const GuiRaster *raster, GuiRect rect, GuiColor color, GuiColor other)
+static int colored(const Raster *raster, Rect rect, Color color, Color other)
 {
     for (int y = rect.y; y < rect.y + rect.height; y += 1)
     {
         for (int x = rect.x; x < rect.x + rect.width; x += 1)
         {
-            const GuiColor pixel = raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
+            const Color pixel = raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
             if ((apart(pixel, color) < 90) && (apart(pixel, color) < apart(pixel, other)))
             {
                 return 1;
@@ -42,7 +42,7 @@ static int colored(const GuiRaster *raster, GuiRect rect, GuiColor color, GuiCol
 }
 
 // the store told nothing of a change: the call stores the head alone
-static void head_stored_each(const CliEachHunkCfg *args)
+static void head_stored_each(const EachHunkCfg *args)
 {
     (void)args;
 }
@@ -50,19 +50,19 @@ static void head_stored_each(const CliEachHunkCfg *args)
 // `now` stored with a view open on it, sized, the head text stored beside it, and the editor's frame built
 static void opened(const char *now, GuiEditor *editor)
 {
-    CliShape shape;
+    EditorShape shape;
     EMBED_CALL(gui_change_peek.close, GuiChangePeekCfg, .key = s_key);
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
-    cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = now,
-                         .size = cellul.len(&(CatenaFinitaCfg){.src = now, .cap = CLI_POOL_BYTES}), .shape = &shape) &&
-                  EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = "check/peek.txt"),
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = now,
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = now, .cap = POOL_BYTES}), .shape = &shape) &&
+                  EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = "check/peek.txt"),
               "the text is stored with a view open on it");
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const CliViewInput sized = {.type = CLI_VIEW_SIZE, .rows = 20u, .columns = 80u};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = &sized, .err_msg = &err_msg);
-    (void)EMBED_CALL(cli_document_out_key_head_input.changes, CliDocumentOutKeyHeadInputCfg, .key = s_key,
+    const ViewInput sized = {.type = VIEW_SIZE, .rows = 20u, .columns = 80u};
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &sized, .err_msg = &err_msg);
+    (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = s_key,
                      .head_given = 1, .head = s_head, .head_size = sizeof(s_head) - 1u, .each = head_stored_each,
                      .context = NULL);
     editor->frame = cli_check_frame(s_key);
@@ -76,10 +76,10 @@ typedef struct
 } TextRequired;
 
 // the text the document gives compared with the text required
-static void text_held(const CliEachTextLengthCfg *args)
+static void text_held(const EachTextLengthCfg *args)
 {
     TextRequired *const held = (TextRequired *)args->context;
-    held->same = (args->length == cellul.len(&(CatenaFinitaCfg){.src = held->required, .cap = CLI_POOL_BYTES})) &&
+    held->same = (args->length == cellul.len(&(CatenaFinitaCfg){.src = held->required, .cap = POOL_BYTES})) &&
                  (memor.cmp(&(MemoriaCfg){.src = args->text, .other = held->required, .bytes = args->length}) == 0);
 }
 
@@ -87,7 +87,7 @@ static void text_held(const CliEachTextLengthCfg *args)
 static int text_is(const char *required)
 {
     TextRequired held = {required, 0};
-    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = s_key, .each = text_held, .context = &held);
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_key, .each = text_held, .context = &held);
     return held.same;
 }
 
@@ -103,28 +103,28 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 800u, .height = 400u),
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 800u, .height = 400u),
               "the raster is taken");
-    const GuiRect place = {0, 0, 800, 400};
+    const Rect place = {0, 0, 800, 400};
     const unsigned int size =
-        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = 100);
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_SIZE, .scale = 100);
     const float cell =
-        EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs, .size = size);
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &glyphs, .size = size);
     GuiEditor editor;
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &editor);
 
@@ -137,11 +137,11 @@ int program_main(int word_count, char **words)
               "a change just displayed has not settled");
     EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .glyphs = &glyphs, .palette = palette,
                .editor_read = &editor, .place = place, .bounds = place, .cell = cell, .scale = 100);
-    const GuiRect box = EMBED_CALL(gui_change_peek.box, GuiChangePeekCfg, .scale = 100);
+    const Rect box = EMBED_CALL(gui_change_peek.box, GuiChangePeekCfg, .scale = 100);
     cli_check((box.width > 0) && (box.y == 2 * GUI_CODE_LINE), "the box is under the changed line");
     cli_check(box.height == GUI_CHANGE_PEEK_HEAD + (2 * GUI_CHANGE_PEEK_ROW), "the box holds the head and two rows");
-    const GuiRect removed_row = {box.x, box.y + GUI_CHANGE_PEEK_HEAD, box.width, GUI_CHANGE_PEEK_ROW};
-    const GuiRect added_row = {box.x, removed_row.y + GUI_CHANGE_PEEK_ROW, box.width, GUI_CHANGE_PEEK_ROW};
+    const Rect removed_row = {box.x, box.y + GUI_CHANGE_PEEK_HEAD, box.width, GUI_CHANGE_PEEK_ROW};
+    const Rect added_row = {box.x, removed_row.y + GUI_CHANGE_PEEK_ROW, box.width, GUI_CHANGE_PEEK_ROW};
     cli_check(colored(&raster, removed_row, palette->mark[0], palette->mark[1]) &&
                   !colored(&raster, removed_row, palette->mark[1], palette->mark[0]),
               "the line the last commit had is drawn in the first mark's color");
@@ -168,13 +168,13 @@ int program_main(int word_count, char **words)
               "a press under the box lands on none of it");
 
     // the revert puts the last commit's text back as one step
-    char edit_why[CLI_ERR_MSG_MAX_LEN];
+    char edit_why[ERR_MSG_MAX_LEN];
     VerbaLinea edit_err = {edit_why, sizeof(edit_why), 0ULL};
     cli_check(EMBED_CALL(gui_change_peek.revert, GuiChangePeekCfg, .key = s_key, .err_msg = &edit_err),
               "the revert's edit is written into the view");
     cli_check(text_is(s_head), "the view's text is the last commit's again");
-    const CliViewInput undo = {.type = CLI_VIEW_KEY, .name = "undo"};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = &undo, .err_msg = &edit_err);
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &undo, .err_msg = &edit_err);
     cli_check(text_is("one\nTWO\nthree\nfour\nfive\n"), "one undo brings the change back");
 
     // two changes: the next wraps from the second to the first, the previous from the first to the last
@@ -199,13 +199,13 @@ int program_main(int word_count, char **words)
         "a closed peek takes no press where its box was");
     EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = &raster, .glyphs = &glyphs, .palette = palette,
                .editor_read = &editor, .place = place, .bounds = place, .cell = cell, .scale = 100);
-    const GuiRect closed = EMBED_CALL(gui_change_peek.box, GuiChangePeekCfg, .scale = 100);
+    const Rect closed = EMBED_CALL(gui_change_peek.box, GuiChangePeekCfg, .scale = 100);
     cli_check(closed.width == 0, "a closed peek draws no box");
     cli_check(EMBED_CALL(gui_change_peek.settled, GuiChangePeekCfg, .key = s_key),
               "with no change displayed a scroll moves the view");
 
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

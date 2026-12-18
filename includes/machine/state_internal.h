@@ -8,85 +8,85 @@
 #include "embed_dispatch_layout.h"
 #include "state.h"
 
-typedef struct CliStateJsonCtx CliStateJsonCtx;
-typedef struct CliStateFolderCtx CliStateFolderCtx;
-typedef struct CliStateCtx CliStateCtx;
+typedef struct StateJsonCtx StateJsonCtx;
+typedef struct StateFolderCtx StateFolderCtx;
+typedef struct MachineStateCtx MachineStateCtx;
 
 // where the call stores an entry
 enum
 {
-    CLI_STATE_SETTINGS,
-    CLI_STATE_FILE,
-    CLI_STATE_THEMES,
-    CLI_STATE_BACKUP
+    STATE_SETTINGS,
+    STATE_FILE,
+    STATE_THEMES,
+    STATE_BACKUP
 };
 
 // the max bytes of a file of entries read, and so of one written, and the max JSON files of a folder
-#define CLI_STATE_BYTES (1u << 22u)
+#define STATE_BYTES (1u << 22u)
 
-#define CLI_STATE_FILES 4096u
+#define STATE_FILES 4096u
 
 // The JSON files of a folder, by name, in order, in a cell of their count
 typedef struct
 {
-    char (*name)[CLI_NAME_MAX_LEN];
+    char (*name)[NAME_MAX_LEN];
     unsigned int count;
-} CliJsonFiles;
+} JsonFiles;
 
 // where the call stores the entry `key` (state.c)
-unsigned int cli_state_position(const CliStateCtx *args);
+unsigned int state_position(const MachineStateCtx *args);
 // the object that the file at `path` contains, read as JSON with comments and commas at the end, into `json`. That is a
 // tree of its own sized to the file's tokens and bytes, with `nodes_more` nodes and `text_more` bytes over to begin
-// with. It is an empty one where the file is not there or does not read. Its root, CLI_JSON_NONE where the pool refuses
+// with. It is an empty one where the file is not there or does not read. Its root, JSON_NONE where the pool refuses
 // the tree's cell. The call releases the tree through buf_release either way
-unsigned int cli_state_map_read(const CliStateJsonCtx *args);
+unsigned int state_map_read(const StateJsonCtx *args);
 // the JSON files of `folder` into `files`, by name, in order, with the cell that holds them given back
-void cli_state_json_files(const CliStateFolderCtx *args);
+void state_json_files(const StateFolderCtx *args);
 
-struct CliStateJsonCtx
+struct StateJsonCtx
 {
-    CliJson *json;
+    Json *json;
     const char *path;
     unsigned int nodes_more;
     unsigned long long text_more;
 };
 
-struct CliStateFolderCtx
+struct StateFolderCtx
 {
     const char *folder;
-    CliJsonFiles *files;
+    JsonFiles *files;
 };
 
-struct CliStateCtx
+struct MachineStateCtx
 {
     const char *key;
 };
 
 typedef struct
 {
-    unsigned int (*place)(const CliStateCtx *args);
-} CliStateNsTable;
-EMBED_TABLE_LAYOUT(CliStateNsTable, place);
-EMBED_TABLE_STORAGE CliStateNsTable cli_state_internal EMBED_UNUSED = {
-    .place = cli_state_position,
+    unsigned int (*place)(const MachineStateCtx *args);
+} StateNsTable;
+EMBED_TABLE_LAYOUT(StateNsTable, place);
+EMBED_TABLE_STORAGE StateNsTable state_internal EMBED_UNUSED = {
+    .place = state_position,
 };
 
 typedef struct
 {
-    unsigned int (*map_read)(const CliStateJsonCtx *args);
-} CliStateJsonNsTable;
-EMBED_TABLE_LAYOUT(CliStateJsonNsTable, map_read);
-EMBED_TABLE_STORAGE CliStateJsonNsTable cli_state_json_internal EMBED_UNUSED = {
-    .map_read = cli_state_map_read,
+    unsigned int (*map_read)(const StateJsonCtx *args);
+} StateJsonNsTable;
+EMBED_TABLE_LAYOUT(StateJsonNsTable, map_read);
+EMBED_TABLE_STORAGE StateJsonNsTable state_json_internal EMBED_UNUSED = {
+    .map_read = state_map_read,
 };
 
 typedef struct
 {
-    void (*json_files)(const CliStateFolderCtx *args);
-} CliStateFolderNsTable;
-EMBED_TABLE_LAYOUT(CliStateFolderNsTable, json_files);
-EMBED_TABLE_STORAGE CliStateFolderNsTable cli_state_folder_internal EMBED_UNUSED = {
-    .json_files = cli_state_json_files,
+    void (*json_files)(const StateFolderCtx *args);
+} StateFolderNsTable;
+EMBED_TABLE_LAYOUT(StateFolderNsTable, json_files);
+EMBED_TABLE_STORAGE StateFolderNsTable state_folder_internal EMBED_UNUSED = {
+    .json_files = state_json_files,
 };
 
 #endif

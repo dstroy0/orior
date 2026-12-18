@@ -13,16 +13,16 @@ unsigned int cli_archive_type_get(const CliArchiveCfg *args)
 {
     static const char *const s_zips[10] = {".zip", ".jar",   ".war",  ".ear", ".whl",
                                            ".apk", ".nupkg", ".vsix", ".xpi", ".epub"};
-    char lower[CLI_PATH_MAX_LEN];
+    char lower[PATH_MAX_LEN];
     unsigned long long length = 0ULL;
-    length = EMBED_CALL(cli_text_out_capacity.lowered_into, CliTextOutCapacityCfg, .out_capacity = lower,
+    length = EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = lower,
                         .capacity = sizeof(lower), .text = args->name);
     lower[length] = '\0';
     for (unsigned int at = 0u; at < 10u; at += 1u)
     {
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_zips[at], .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_zips[at], .cap = POOL_BYTES});
         if ((length >= size) &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = lower + length - size, .other = s_zips[at], .cap = CLI_POOL_BYTES})))
+            (cellul.eq(&(CatenaFinitaCfg){.src = lower + length - size, .other = s_zips[at], .cap = POOL_BYTES})))
         {
             return CLI_ARCHIVE_ZIP;
         }
@@ -38,9 +38,9 @@ unsigned int cli_archive_type_get(const CliArchiveCfg *args)
                    {".gz", CLI_ARCHIVE_GZ}};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_ends[at].end, .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_ends[at].end, .cap = POOL_BYTES});
         if ((length >= size) && (cellul.eq(&(CatenaFinitaCfg){
-                                    .src = lower + length - size, .other = s_ends[at].end, .cap = CLI_POOL_BYTES})))
+                                    .src = lower + length - size, .other = s_ends[at].end, .cap = POOL_BYTES})))
         {
             return s_ends[at].type;
         }
@@ -53,7 +53,7 @@ int cli_archive_number(const CliArchiveBytesSizeAtCtx *args)
     unsigned long long *value = args->value;
     if ((args->at > args->size) || (args->width > (args->size - args->at)))
     {
-        mmgr_line_put(args->err_msg, cli_message("archive.archive-ends-too-early"));
+        mmgr_line_put(args->err_msg, command_line_message("archive.archive-ends-too-early"));
         return 0;
     }
     *value = 0ULL;
@@ -82,13 +82,13 @@ unsigned int cli_archive_name_store(const CliArchiveMembersCtx *args)
         }
     }
     {
-        const unsigned long long lead = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+        const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                    .text = name, .at = 0ULL, .size = length, .set = "/");
         name += lead;
         length -= lead;
     }
     length =
-        EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = name, .at = length, .set = "/");
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = name, .at = length, .set = "/");
     if ((args->members->used + length + 1ULL) > CLI_ARCHIVE_NAMES)
     {
         return 0u;
@@ -115,20 +115,20 @@ void cli_archive_member_append(const CliArchiveSizeCtx *args)
 void cli_gz_inner(const CliArchiveNameOutCtx *args)
 {
     const char *const base =
-        (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->name,
-                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}),
+        (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->name,
+                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}),
                     .byte = '/') != NULL)
-            ? (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->name,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}),
+            ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->name,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}),
                           .byte = '/') +
                1)
             : args->name;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES});
     const int gz =
         (length >= 3ULL) &&
-        ((cellul.eq(&(CatenaFinitaCfg){.src = base + length - 3ULL, .other = ".gz", .cap = CLI_POOL_BYTES})) ||
-         (cellul.eq(&(CatenaFinitaCfg){.src = base + length - 3ULL, .other = ".GZ", .cap = CLI_POOL_BYTES})));
-    VerbaLinea line = {args->out_capacity, CLI_NAME_MAX_LEN, 0ULL};
+        ((cellul.eq(&(CatenaFinitaCfg){.src = base + length - 3ULL, .other = ".gz", .cap = POOL_BYTES})) ||
+         (cellul.eq(&(CatenaFinitaCfg){.src = base + length - 3ULL, .other = ".GZ", .cap = POOL_BYTES})));
+    VerbaLinea line = {args->out_capacity, NAME_MAX_LEN, 0ULL};
     mmgr_line_put_n(&line, base, gz ? (length - 3ULL) : length);
     mmgr_line_finish(&line);
 }
@@ -136,7 +136,7 @@ void cli_gz_inner(const CliArchiveNameOutCtx *args)
 // What one call of cli_members_get works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    char names[CLI_QRY_NAMES][CLI_NAME_MAX_LEN];
+    char names[CLI_QRY_NAMES][NAME_MAX_LEN];
 } CliMembersGetCell;
 
 // cli_members_get, working in `cell`
@@ -169,12 +169,12 @@ static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMem
             !EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = bytes,
                         .size = size, .at = size - 4ULL, .width = 4u, .value = &trailer_size, .err_msg = err_msg))
         {
-            mmgr_line_put(err_msg, (size < 18ULL) ? cli_message("archive-tar.gzip-ends-too-early") : "");
+            mmgr_line_put(err_msg, (size < 18ULL) ? command_line_message("archive-tar.gzip-ends-too-early") : "");
             return 0;
         }
         if (!EMBED_CALL(cli_archive_err_msg_buffer_internal.capacity, CliArchiveErrMsgBufferCtx,
                         .buffer_pointer = args->unpacked, .need = trailer_size + 1ULL,
-                        .what = cli_message("archive.unpacked"), .err_msg = err_msg) ||
+                        .what = command_line_message("archive.unpacked"), .err_msg = err_msg) ||
             !EMBED_CALL(cli_archive_bytes.gunzip, CliArchiveBytesCfg, .bytes = bytes, .size = size,
                         .out = args->unpacked->bytes, .capacity = args->unpacked->capacity, .out_size = unpacked_size,
                         .err_msg = err_msg))
@@ -191,7 +191,7 @@ static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMem
                    .name_u32 =
                        EMBED_CALL(cli_archive_members_internal.name_store, CliArchiveMembersCtx,
                                   .members = args->members, .name = args->inner,
-                                  .length = cellul.len(&(CatenaFinitaCfg){.src = args->inner, .cap = CLI_POOL_BYTES})),
+                                  .length = cellul.len(&(CatenaFinitaCfg){.src = args->inner, .cap = POOL_BYTES})),
                    .raw = 0u, .has_raw = 0, .dir = 0, .size = *unpacked_size, .at = 0ULL);
         return 1;
     }
@@ -204,7 +204,7 @@ static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMem
                    .name_u32 = EMBED_CALL(
                        cli_archive_members_internal.name_store, CliArchiveMembersCtx, .members = args->members,
                        .name = cell->names[at],
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = cell->names[at], .cap = CLI_POOL_BYTES})),
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = cell->names[at], .cap = POOL_BYTES})),
                    .raw = 0u, .has_raw = 0, .dir = 0, .size = 0ULL, .at = 0ULL);
     }
     return 1;
@@ -212,7 +212,7 @@ static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMem
 
 int cli_members_get(const CliArchiveBytesSizeErrMsgCtx *args)
 {
-    CliMembersGetCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_editor_owner);
+    CliMembersGetCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_editor_owner);
     if (cell == NULL)
     {
         return 0;
@@ -220,7 +220,7 @@ int cli_members_get(const CliArchiveBytesSizeErrMsgCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_members_get_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(cell, g_editor_owner);
     return done;
 }
 
@@ -245,7 +245,7 @@ int cli_data_get(const CliArchiveBytesCtx *args)
         length = args->member->size;
     }
     if (!EMBED_CALL(cli_archive_err_msg_buffer_internal.capacity, CliArchiveErrMsgBufferCtx, .buffer_pointer = out,
-                    .need = length + 1ULL, .what = cli_message("archive.member"), .err_msg = args->err_msg))
+                    .need = length + 1ULL, .what = command_line_message("archive.member"), .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -261,7 +261,7 @@ int cli_data_get(const CliArchiveBytesCtx *args)
         EMBED_CALL(cli_qry_out.member_join, CliQryOutCfg, .data = bytes, .size = size, .name = name, .out = &line);
         if (!mmgr_line_ok(&line))
         {
-            cli_message_put(&(CliMessageCfg){.id = "archive.larger-than-impero-supports",
+            command_line_message_put(&(MessageCfg){.id = "archive.larger-than-impero-supports",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"name"},
                                              .values = (const char *const[]){name},
@@ -276,7 +276,7 @@ int cli_data_get(const CliArchiveBytesCtx *args)
     const unsigned long long start = (args->type == CLI_ARCHIVE_GZ) ? 0ULL : (args->member->at + 512ULL);
     if ((start > from_size) || (length > (from_size - start)))
     {
-        cli_message_put(&(CliMessageCfg){.id = "archive.ends-too-early",
+        command_line_message_put(&(MessageCfg){.id = "archive.ends-too-early",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},

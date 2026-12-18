@@ -17,7 +17,7 @@ typedef struct
     int n;
     const unsigned int *b;
     int m;
-    CliStep *steps;
+    CatalogStep *steps;
     unsigned int capacity;
     const CliSide *one;
     unsigned int at_u32;
@@ -287,7 +287,7 @@ EMBED_INLINE unsigned int cli_myers(const StructureCtx *args)
             x -= 1;
             y -= 1;
             // the places are inside the sequences, which an unsigned int counts
-            const CliStep step = {CLI_STEP_EQUAL, (unsigned int)x, (unsigned int)y};
+            const CatalogStep step = {CLI_STEP_EQUAL, (unsigned int)x, (unsigned int)y};
             args->steps[count] = step;
             count += 1u;
         }
@@ -298,13 +298,13 @@ EMBED_INLINE unsigned int cli_myers(const StructureCtx *args)
         if (down)
         {
             y -= 1;
-            const CliStep step = {CLI_STEP_IN, 0u, (unsigned int)y};
+            const CatalogStep step = {CLI_STEP_IN, 0u, (unsigned int)y};
             args->steps[count] = step;
         }
         else
         {
             x -= 1;
-            const CliStep step = {CLI_STEP_OUT, (unsigned int)x, 0u};
+            const CatalogStep step = {CLI_STEP_OUT, (unsigned int)x, 0u};
             args->steps[count] = step;
         }
         count += 1u;
@@ -315,13 +315,13 @@ EMBED_INLINE unsigned int cli_myers(const StructureCtx *args)
     {
         x -= 1;
         y -= 1;
-        const CliStep step = {CLI_STEP_EQUAL, (unsigned int)x, (unsigned int)y};
+        const CatalogStep step = {CLI_STEP_EQUAL, (unsigned int)x, (unsigned int)y};
         args->steps[count] = step;
         count += 1u;
     }
     for (unsigned int low = 0u; (count != 0u) && (low < (count - 1u - low)); low += 1u)
     {
-        const CliStep pivot = args->steps[low];
+        const CatalogStep pivot = args->steps[low];
         args->steps[low] = args->steps[count - 1u - low];
         args->steps[count - 1u - low] = pivot;
     }
@@ -348,7 +348,7 @@ unsigned int cli_structure_shortest(const CliStructureACtx *args)
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < head; at += 1u)
     {
-        const CliStep step = {CLI_STEP_EQUAL, at, at};
+        const CatalogStep step = {CLI_STEP_EQUAL, at, at};
         args->steps[count] = step;
         count += 1u;
     }
@@ -369,7 +369,7 @@ unsigned int cli_structure_shortest(const CliStructureACtx *args)
     count += core;
     for (unsigned int back = 0u; back < tail; back += 1u)
     {
-        const CliStep step = {CLI_STEP_EQUAL, args->n - tail + back, args->m - tail + back};
+        const CatalogStep step = {CLI_STEP_EQUAL, args->n - tail + back, args->m - tail + back};
         args->steps[count] = step;
         count += 1u;
     }

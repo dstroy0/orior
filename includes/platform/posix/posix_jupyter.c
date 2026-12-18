@@ -9,52 +9,52 @@
 
 #if !defined(_WIN32)
 
-unsigned int cli_jupyter_shared_folders(const CliJupyterSystemCtx *args)
+unsigned int jupyter_shared_folders(const JupyterSystemCtx *args)
 {
     const unsigned int count =
-        EMBED_CALL(cli_jupyter_system.folder_append, CliJupyterSystemCtx, .folders = args->folders,
+        EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders,
                    .count = args->count, .folder = "/usr/local/share", .name = "jupyter");
-    return EMBED_CALL(cli_jupyter_system.folder_append, CliJupyterSystemCtx, .folders = args->folders, .count = count,
+    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders, .count = count,
                       .folder = "/usr/share", .name = "jupyter");
 }
 
-void cli_jupyter_status(const CliJupyterSystemCtx *args)
+void jupyter_status(const JupyterSystemCtx *args)
 {
     if (args->code < 0LL)
     {
-        mmgr_line_put(args->err_msg, cli_message("jupyter.signal"));
+        mmgr_line_put(args->err_msg, command_line_message("jupyter.signal"));
         return;
     }
     // the code is 0 or above here
     const unsigned long long code = (unsigned long long)args->code;
-    cli_message_put(&(CliMessageCfg){.id = "jupyter.exit-status",
+    command_line_message_put(&(MessageCfg){.id = "jupyter.exit-status",
                                      .out = args->err_msg,
                                      .number_names = (const char *const[]){"code"},
                                      .numbers = &code,
                                      .number_count = 1u});
 }
 
-const char *cli_jupyter_env_python(void)
+const char *jupyter_env_python(void)
 {
     return "bin/python3";
 }
 
-unsigned int cli_jupyter_interrupt_setting(const CliJupyterSystemCtx *args)
+unsigned int jupyter_interrupt_setting(const JupyterSystemCtx *args)
 {
     // a signal interrupts the kernel, and no event goes to it
     return args->count;
 }
 
-void cli_jupyter_children_end(const CliJupyterSystemCtx *args)
+void jupyter_children_end(const JupyterSystemCtx *args)
 {
     // the kill that follows ends the kernel's process alone
     (void)args;
 }
 
-int cli_jupyter_kernel_interrupt(const CliJupyterSystemCtx *args)
+int jupyter_kernel_interrupt(const JupyterSystemCtx *args)
 {
     // the call ignores what kill reports of the signal, as the reader learns of no failure of it
-    (void)EMBED_CALL(cli_cols_internal.spawn_interrupt, CliColsCtx, .spawned_read = &args->kernel->spawned);
+    (void)EMBED_CALL(cols_internal.spawn_interrupt, ColsCtx, .spawned_read = &args->kernel->spawned);
     return 1;
 }
 #endif

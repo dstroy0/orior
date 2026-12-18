@@ -61,80 +61,80 @@ static int s_reserve_refused;
 static unsigned int s_kernel_stops;
 static unsigned int s_kernel_frees;
 
-static int store_given(const CliDocumentTextCfg *args)
+static int store_given(const DocumentTextCfg *args)
 {
-    return !s_store_refused && cli_document_store(args);
+    return !s_store_refused && document_store(args);
 }
 
-static const CliDocumentTextNs s_test_text = {.store = store_given, .shape = cli_document_shape};
+static const DocumentTextNs s_test_text = {.store = store_given, .shape = document_shape};
 
-static int text_each_given(const CliDocumentKeyCfg *args)
+static int text_each_given(const DocumentKeyCfg *args)
 {
-    return !s_walk_refused && cli_document_text_each(args);
+    return !s_walk_refused && document_text_each(args);
 }
 
-static const CliDocumentKeyNs s_test_key = {
-    .lines_read = cli_document_lines_read, .lines_each = cli_document_lines_each, .text_each = text_each_given};
+static const DocumentKeyNs s_test_key = {
+    .lines_read = document_lines_read, .lines_each = document_lines_each, .text_each = text_each_given};
 
-static int reserve_given(const CliJsonTreeNodesMaxCfg *args)
+static int reserve_given(const JsonTreeNodesMaxCfg *args)
 {
-    return !s_reserve_refused && cli_json_reserve(args);
+    return !s_reserve_refused && json_tree_json_reserve(args);
 }
 
-static const CliJsonTreeNodesMaxNs s_test_reserve = {.json_reserve = reserve_given};
+static const JsonTreeNodesMaxNs s_test_reserve = {.json_reserve = reserve_given};
 
-static int kernel_stop_given(const CliJupyterErrMsgCfg *args)
+static int kernel_stop_given(const JupyterErrMsgCfg *args)
 {
     (void)args;
     s_kernel_stops += 1u;
     return 1;
 }
 
-static const CliJupyterErrMsgNs s_test_jupyter = {
-    .request = cli_jupyter_request, .alive = cli_jupyter_alive, .stop = kernel_stop_given};
+static const JupyterErrMsgNs s_test_jupyter = {
+    .request = jupyter_request, .alive = jupyter_alive, .stop = kernel_stop_given};
 
-static void kernel_free_given(const CliJupyterErrMsgKernelFileCfg *args)
+static void kernel_free_given(const JupyterErrMsgKernelFileCfg *args)
 {
     (void)args;
     s_kernel_frees += 1u;
 }
 
-static const CliJupyterErrMsgKernelFileNs s_test_kernel = {.ref = cli_jupyter_ref,
+static const JupyterErrMsgKernelFileNs s_test_kernel = {.ref = jupyter_ref,
                                                            .free = kernel_free_given,
-                                                           .interrupt = cli_jupyter_interrupt,
-                                                           .debug_next = cli_jupyter_debug_next};
+                                                           .interrupt = jupyter_interrupt,
+                                                           .debug_next = jupyter_debug_next};
 
 // whether a receiver waits for room on the ring of the messages, set as it begins the wait
 static embed_atomic_u32 s_receiver_waits;
 
-static void wait_given(const CliWakeCtx *args)
+static void wait_given(const WakeCtx *args)
 {
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_receiver_waits, 1u);
-    cli_wake_wait_seen(args);
+    system_calls_wake_wait_seen(args);
 }
 
-static const CliWakeNs s_test_wake = {.wake_all = cli_wake_all,
-                                      .wake_read = cli_wake_read,
+static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
+                                      .wake_read = system_calls_wake_read,
                                       .wake_wait_seen = wait_given,
-                                      .wake_wait_for = cli_wake_wait_for,
-                                      .wake_wait_seen_for = cli_wake_wait_seen_for};
+                                      .wake_wait_for = system_calls_wake_wait_for,
+                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // the source compiled here, with the test's guard, document, trees and kernels
 #define g_platform_guard s_test_guard
-#define cli_wake_internal s_test_wake
-#define cli_document_text s_test_text
-#define cli_document_key s_test_key
-#define cli_json_tree_nodes_max s_test_reserve
-#define cli_jupyter_err_msg s_test_jupyter
-#define cli_jupyter_err_msg_kernel_file s_test_kernel
+#define wake_internal s_test_wake
+#define document_text s_test_text
+#define document_key s_test_key
+#define json_tree_nodes_max s_test_reserve
+#define jupyter_err_msg s_test_jupyter
+#define jupyter_err_msg_kernel_file s_test_kernel
 #include "ui/cli/src/notebooks/notebook_cells.c"
 #undef g_platform_guard
-#undef cli_wake_internal
-#undef cli_document_text
-#undef cli_document_key
-#undef cli_json_tree_nodes_max
-#undef cli_jupyter_err_msg
-#undef cli_jupyter_err_msg_kernel_file
+#undef wake_internal
+#undef document_text
+#undef document_key
+#undef json_tree_nodes_max
+#undef jupyter_err_msg
+#undef jupyter_err_msg_kernel_file
 
 // A notebook of three cells, code, markdown and code, where the first prints a stream. Then the same cells as a percent
 // script, and as a notebook with no outputs
@@ -263,7 +263,7 @@ static void received(CliNotebookModel *model, const char *msg_type, const char *
     mmgr_line_put(&line, content);
     mmgr_line_ch(&line, '}');
     TEST_ASSERT_TRUE(mmgr_line_ok(&line));
-    cli_notebook_model_received(&(CliKernelRecvCfg){.context = model, .message = message, .size = line.at});
+    cli_notebook_model_received(&(KernelRecvCfg){.context = model, .message = message, .size = line.at});
 }
 
 // the content of a message past the first size of the ring of kept messages, a stream of 20000 bytes
@@ -333,9 +333,9 @@ static int lived(const char *full)
 void test_each_allocation_refused_in_turn_fails_its_part_and_leaves_the_rest_whole(void)
 {
     kept_large_made();
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_cells_sweep", folder);
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     VerbaLinea full_line = {full, sizeof(full), 0ULL};
     mmgr_line_put(&full_line, folder);
     mmgr_line_put(&full_line, "/swept.ipynb");
@@ -521,11 +521,11 @@ void test_a_save_writes_a_picked_kernel_into_new_metadata_and_a_cell_of_no_text_
     char why[512];
     TEST_ASSERT_TRUE(opened_as(s_plain, why, sizeof(why)));
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "nb:a");
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = model->kernel_name, .src = "python3", .cap = CLI_NAME_MAX_LEN});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = model->kernel_language, .src = "python", .cap = CLI_NAME_MAX_LEN});
-    char folder[CLI_PATH_MAX_LEN];
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = model->kernel_name, .src = "python3", .cap = NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = model->kernel_language, .src = "python", .cap = NAME_MAX_LEN});
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("notebook_cells_kernel", folder);
-    char full[CLI_PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
     VerbaLinea full_line = {full, sizeof(full), 0ULL};
     mmgr_line_put(&full_line, folder);
     mmgr_line_put(&full_line, "/k.ipynb");
@@ -537,12 +537,12 @@ void test_a_save_writes_a_picked_kernel_into_new_metadata_and_a_cell_of_no_text_
                                 .err_msg = &err_msg));
     s_walk_refused = 0;
     unsigned long long size = 0ULL;
-    unsigned char *const written = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
-                                              .size_pointer = &size, .owner = g_cli_notebook_open_owner);
+    unsigned char *const written = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
+                                              .size_pointer = &size, .owner = g_notebook_open_owner);
     TEST_ASSERT_NOT_NULL(written);
     TEST_ASSERT_TRUE(saved_holds((const char *)written, size, "\"kernelspec\""));
     TEST_ASSERT_TRUE(saved_holds((const char *)written, size, "\"source\": []"));
-    g_platform_guard->buf_release(written, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(written, g_notebook_open_owner);
 }
 
 void test_a_notebook_with_a_kernel_stops_and_frees_it_as_it_closes(void)
@@ -552,7 +552,7 @@ void test_a_notebook_with_a_kernel_stops_and_frees_it_as_it_closes(void)
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "nb:a");
     // a kernel's place, which the stand-ins stop and free without reading it
     static char s_kernel_place;
-    model->kernel = (CliKernel *)(void *)&s_kernel_place;
+    model->kernel = (JupyterKernel *)(void *)&s_kernel_place;
     EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "nb:a");
     TEST_ASSERT_EQUAL_UINT(1u, s_kernel_stops);
     TEST_ASSERT_EQUAL_UINT(1u, s_kernel_frees);
@@ -579,9 +579,9 @@ void test_a_receiver_waits_for_room_on_the_ring_until_a_step_takes_its_messages(
     s_flooded = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "nb:a");
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_sent_all, 0u);
     (void)EMBED_ATOMIC_EXCHANGE_32(&s_receiver_waits, 0u);
-    static CliThread s_receiver;
-    s_receiver = (CliThread){flooded, NULL, PLATFORM_PRIORITY_WORK};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_receiver));
+    static Thread s_receiver;
+    s_receiver = (Thread){flooded, NULL, PLATFORM_PRIORITY_WORK};
+    TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_receiver));
     // the receiver fills the ring and waits before the first step
     for (unsigned long long tries = 0ULL; (EMBED_ATOMIC_ADD_32(&s_receiver_waits, 0u) == 0u) && (tries < 50000000ULL);
          tries += 1ULL)

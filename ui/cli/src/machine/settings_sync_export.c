@@ -5,7 +5,7 @@
 #include "../code/git.h"
 #include "../../../../includes/messages/messages.h"
 #include "settings_sync_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // The capacity that a send takes: what travels, and the files that the folder contains that travel. The call gives
 // their cells back as the send ends
@@ -31,7 +31,7 @@ typedef struct
 EMBED_INLINE void cli_send(const SettingsSyncExportCtx *args)
 {
     // `how` is the catalog ID of the sentence, with the count as `{count}` and `to` as `{folder}`
-    cli_message_put(&(CliMessageCfg){.id = args->how,
+    command_line_message_put(&(MessageCfg){.id = args->how,
                                      .out = args->out,
                                      .names = (const char *const[]){"folder"},
                                      .values = (const char *const[]){args->to},
@@ -48,11 +48,11 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
     const unsigned long long file_capacity =
         EMBED_CALL(cli_settings_sync_transferred_internal.transferred_sent_capacity, CliSettingsSyncTransferredCtx,
                    .synced = &s_send.packed);
-    char *const file_cell = g_platform_guard->temporary_buf_alloc(file_capacity, g_cli_machine_owner);
+    char *const file_cell = g_platform_guard->temporary_buf_alloc(file_capacity, g_machine_owner);
     VerbaLinea file = mmgr_line_over(file_cell, file_capacity);
     if (file.out == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "settings-sync-export.not-enough-memory-write",
+        command_line_message_put(&(MessageCfg){.id = "settings-sync-export.not-enough-memory-write",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"to"},
                                          .values = (const char *const[]){args->to},
@@ -65,10 +65,10 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
         const char *const place = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_position,
                                              CliSettingsSyncTransferredAtCtx, .synced = &s_send.packed, .at = at);
         mmgr_line_put(&file, (at != 0u) ? ",\n    " : "\n    ");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &file, .text = place,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &file, .text = place,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = POOL_BYTES}));
         mmgr_line_put(&file, ": ");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &file,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &file,
                    .text = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_value,
                                       CliSettingsSyncTransferredAtCtx, .synced = &s_send.packed, .at = at),
                    .length = s_send.packed.size[at]);
@@ -77,10 +77,10 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
     const int written =
         mmgr_line_ok(&file) && EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                           .path = args->to, .bytes = file.out, .size = file.at);
-    g_platform_guard->buf_release(file.out, g_cli_machine_owner);
+    g_platform_guard->buf_release(file.out, g_machine_owner);
     if (!written)
     {
-        cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-write",
+        command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-write",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"to"},
                                          .values = (const char *const[]){args->to},
@@ -96,7 +96,7 @@ EMBED_INLINE int cli_git_in(const SettingsSyncExportCtx *args)
     const char *const *arguments = args->request;
     unsigned int count = args->count;
     VerbaLinea *err_msg = args->err_msg;
-    char words[CLI_NAME_MAX_LEN * 4u];
+    char words[NAME_MAX_LEN * 4u];
     VerbaLinea out = {words, sizeof(words), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
                       .request = arguments, .count = count, .out = &out, .err_msg = err_msg);
@@ -106,8 +106,8 @@ EMBED_INLINE int cli_git_in(const SettingsSyncExportCtx *args)
 EMBED_INLINE int cli_has_remote(const SettingsSyncExportCtx *args)
 {
     static const char *const s_remote[1] = {"remote"};
-    char remotes[CLI_NAME_MAX_LEN * 4u];
-    char why[CLI_NAME_MAX_LEN];
+    char remotes[NAME_MAX_LEN * 4u];
+    char why[NAME_MAX_LEN];
     VerbaLinea out = {remotes, sizeof(remotes), 0ULL};
     VerbaLinea unrun = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder,
@@ -131,7 +131,7 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
              s_send.packed.count) &&
             !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
         {
-            cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-remove",
+            command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-remove",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"path"},
                                              .values = (const char *const[]){path},
@@ -141,14 +141,14 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
     }
     for (unsigned int at = 0u; at < s_send.packed.count; at += 1u)
     {
-        char path[CLI_PATH_MAX_LEN];
-        char parent[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->to,
+        char path[PATH_MAX_LEN];
+        char parent[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->to,
                    .relative = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_position,
                                           CliSettingsSyncTransferredAtCtx, .synced = &s_send.packed, .at = at),
                    .joined = path);
         const int made =
-            !EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = parent) ||
+            !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = parent) ||
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = parent);
         if (!made ||
             !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
@@ -156,7 +156,7 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
                                             CliSettingsSyncTransferredAtCtx, .synced = &s_send.packed, .at = at),
                         .size = s_send.packed.size[at]))
         {
-            cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+            command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"path"},
                                              .values = (const char *const[]){path},
@@ -179,29 +179,29 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
     {
         return 0;
     }
-    char why[CLI_NAME_MAX_LEN];
+    char why[NAME_MAX_LEN];
     VerbaLinea quiet = {why, sizeof(why), 0ULL};
     if (EMBED_CALL(cli_git_in, SettingsSyncExportCtx, .folder = args->to, .request = s_diff, .count = 3u,
                    .err_msg = &quiet))
     {
-        cli_message_put(&(CliMessageCfg){.id = "settings-sync-export.contains-these-settings-already",
+        command_line_message_put(&(MessageCfg){.id = "settings-sync-export.contains-these-settings-already",
                                          .out = out,
                                          .names = (const char *const[]){"to"},
                                          .values = (const char *const[]){args->to},
                                          .count = 1u});
         return 1;
     }
-    char name[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
     const int named = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
-                                 .name = g_cli_system_facts.host_variable, .value_out = name, .capacity = sizeof(name));
-    char message[CLI_NAME_MAX_LEN * 2u];
+                                 .name = g_system_facts.host_variable, .value_out = name, .capacity = sizeof(name));
+    char message[NAME_MAX_LEN * 2u];
     VerbaLinea line = {message, sizeof(message), 0ULL};
-    cli_message_put(
-        &(CliMessageCfg){.id = "settings-sync-export.orior-s-settings",
-                         .out = &line,
-                         .names = (const char *const[]){"name"},
-                         .values = (const char *const[]){named ? name : cli_message("settings-sync-export.machine")},
-                         .count = 1u});
+    command_line_message_put(&(MessageCfg){
+        .id = "settings-sync-export.orior-s-settings",
+        .out = &line,
+        .names = (const char *const[]){"name"},
+        .values = (const char *const[]){named ? name : command_line_message("settings-sync-export.machine")},
+        .count = 1u});
     mmgr_line_finish(&line);
     const char *const commit[3] = {"commit", "-m", message};
     if (!EMBED_CALL(cli_git_in, SettingsSyncExportCtx, .folder = args->to, .request = commit, .count = 3u,
@@ -211,7 +211,7 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
     }
     if (EMBED_CALL(cli_has_remote, SettingsSyncExportCtx, .folder = args->to))
     {
-        char words[CLI_NAME_MAX_LEN * 4u];
+        char words[NAME_MAX_LEN * 4u];
         VerbaLinea pushed = {words, sizeof(words), 0ULL};
         if (!EMBED_CALL(cli_git_root_out_count_err_msg.push, CliGitRootOutCountErrMsgCfg, .root = args->to,
                         .out = &pushed, .err_msg = err_msg))
@@ -243,13 +243,13 @@ int cli_settings_sync_send(const CliSettingsSyncHomeToCfg *args)
                    CliSettingsSyncTransferredPositionCtx, .transferred_out = &s_send.packed);
         return sent;
     }
-    char git[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->to, .relative = ".git", .joined = git);
+    char git[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->to, .relative = ".git", .joined = git);
     const int repository = EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = git) ||
                            EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git);
     if (sent && repository && EMBED_CALL(cli_has_remote, SettingsSyncExportCtx, .folder = args->to))
     {
-        char words[CLI_NAME_MAX_LEN * 4u];
+        char words[NAME_MAX_LEN * 4u];
         VerbaLinea pulled = {words, sizeof(words), 0ULL};
         sent = EMBED_CALL(cli_git_root_out_count_err_msg.pull, CliGitRootOutCountErrMsgCfg, .root = args->to,
                           .out = &pulled, .err_msg = args->err_msg);

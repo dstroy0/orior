@@ -16,7 +16,7 @@ typedef struct
     int separated;
     unsigned int first;
     unsigned int words;
-} CliArg;
+} Arg;
 
 // A step: its program's type, and its texts: the script, the name or the toolchain, and the toolchain's program. Also
 // whether a program that the build made runs with the system's PATH, and its arguments, `args` from `first`
@@ -28,7 +28,7 @@ typedef struct
     int system;
     unsigned int first;
     unsigned int args;
-} CliStep;
+} CatalogStep;
 
 // One input that a job takes: its key, and its type, the way that the app asks for it. That is one of `choices`,
 // several of them, a file, a folder, a path to write, a word, or free words added to the end. Also its choices,
@@ -41,7 +41,7 @@ typedef struct
     unsigned int choices;
     unsigned int fallback;
     int required;
-} CliParam;
+} Param;
 
 // A job: its id, group, title, file and what it declares of itself, and its params and steps. Also what it writes for a
 // reader to open: `"views"` where it writes pages, `"program"` where it builds one, else empty
@@ -57,23 +57,23 @@ typedef struct
     const char *opens;
     unsigned int step_first;
     unsigned int steps;
-} CliJob;
+} CatalogJob;
 
 // A catalog: its jobs, params, steps, arguments, lists of texts and texts in the storage passed to it. Each has how
 // many it holds and how many it may hold. The field `full` is 1 where one did not fit. Also the count that the code
 // takes its cell under, NULL where the caller passed its storage
 typedef struct
 {
-    CliJob *job;
+    CatalogJob *job;
     unsigned int jobs;
     unsigned int jobs_max;
-    CliParam *param;
+    Param *param;
     unsigned int params;
     unsigned int params_max;
-    CliStep *step;
+    CatalogStep *step;
     unsigned int steps;
     unsigned int steps_max;
-    CliArg *arg;
+    Arg *arg;
     unsigned int args;
     unsigned int args_max;
     unsigned int *list;
@@ -84,26 +84,26 @@ typedef struct
     unsigned int text_max;
     int full;
     const CellOwner *cells;
-} CliCatalog;
+} Catalog;
 
 // The values that a job runs with, by param: each key, and its values, `count` of the list from `first`. All texts are
 // in the storage passed to them
-#define CLI_VALUES_KEYS 64u
+#define VALUES_KEYS 64u
 
-#define CLI_VALUES_ITEMS 1024u
+#define VALUES_ITEMS 1024u
 
-#define CLI_VALUES_TEXT (1u << 16u)
+#define VALUES_TEXT (1u << 16u)
 
 typedef struct
 {
-    char key[CLI_VALUES_KEYS][CLI_NAME_MAX_LEN];
-    unsigned int first[CLI_VALUES_KEYS];
-    unsigned int count[CLI_VALUES_KEYS];
+    char key[VALUES_KEYS][NAME_MAX_LEN];
+    unsigned int first[VALUES_KEYS];
+    unsigned int count[VALUES_KEYS];
     unsigned int keys;
-    unsigned int item[CLI_VALUES_ITEMS];
+    unsigned int item[VALUES_ITEMS];
     unsigned int items;
-    char text[CLI_VALUES_TEXT];
+    char text[VALUES_TEXT];
     unsigned int used;
-} CliValues;
+} Values;
 
 #endif

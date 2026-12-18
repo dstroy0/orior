@@ -40,7 +40,7 @@ static unsigned long long clock_given(void)
 static const char *s_connect_plan;
 static unsigned int s_connect_at;
 
-static int connect_given(const CliZmtpSocketHostCfg *args)
+static int connect_given(const ZmtpSocketHostCfg *args)
 {
     called(args->type);
     const char step = (s_connect_plan[s_connect_at] == '\0') ? 'y' : s_connect_plan[s_connect_at];
@@ -58,13 +58,13 @@ static int connect_given(const CliZmtpSocketHostCfg *args)
 // whether the kernel's process ended, at the first look, and its code
 static int s_ended;
 
-static int poll_given(const CliSpawnedCtx *args)
+static int poll_given(const SpawnedCtx *args)
 {
     *args->code = 3LL;
     return s_ended;
 }
 
-static void spawn_close_given(const CliSpawnedCtx *args)
+static void spawn_close_given(const SpawnedCtx *args)
 {
     (void)args;
     called("closed");
@@ -75,9 +75,9 @@ static void spawn_close_given(const CliSpawnedCtx *args)
 static int s_spawns;
 static int s_removes_connection;
 static char s_words[4096];
-static char s_connection[CLI_PATH_MAX_LEN];
+static char s_connection[PATH_MAX_LEN];
 
-static int spawn_given(const CliWordsErrMsgCtx *args)
+static int spawn_given(const WordsErrMsgCtx *args)
 {
     VerbaLinea line = {s_words, sizeof(s_words), 0ULL};
     for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
@@ -89,7 +89,7 @@ static int spawn_given(const CliWordsErrMsgCtx *args)
                                            .other = "orior-kernel-",
                                            .other_cap = sizeof("orior-kernel-")}) != NULL)
         {
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_connection, .src = args->words[at], .cap = CLI_PATH_MAX_LEN});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_connection, .src = args->words[at], .cap = PATH_MAX_LEN});
         }
     }
     (void)mmgr_line_finish(&line);
@@ -111,7 +111,7 @@ static int s_running;
 static int s_writes_ports;
 static const char *s_ports_text;
 
-static int running_given(const CliPidCtx *args)
+static int running_given(const PidCtx *args)
 {
     (void)args;
     if (s_writes_ports && (s_connection[0] != '\0'))
@@ -134,45 +134,45 @@ static int ended_within_given(PlatformProgram *program, unsigned long long micro
 static int s_readers_hold;
 static int s_wait_ends_readers;
 
-static void reader_start_given(const CliJupyterAtCtx *args)
+static void reader_start_given(const JupyterAtCtx *args)
 {
     char at[4] = {'r', (char)('0' + args->at), '\0', '\0'};
     called(at);
     EMBED_ATOMIC_STORE(&args->kernel->read_state, s_readers_hold ? 1u : 0u);
 }
 
-static void kernel_end_given(const CliJupyterAtCtx *args)
+static void kernel_end_given(const JupyterAtCtx *args)
 {
     (void)args;
     called("end");
 }
 
-static void forgotten_given(const CliJupyterAtCtx *args)
+static void forgotten_given(const JupyterAtCtx *args)
 {
     (void)args;
     called("forgotten");
 }
 
-static void socket_end_given(const CliSockCtx *args)
+static void socket_end_given(const SockCtx *args)
 {
     (void)args;
 }
 
-static void socket_close_given(const CliErrMsgCtx *args)
+static void socket_close_given(const ErrMsgCtx *args)
 {
     (void)args;
 }
 
-static unsigned int wake_read_given(const CliWakeCtx *args)
+static unsigned int wake_read_given(const WakeCtx *args)
 {
     (void)args;
     return 0u;
 }
 
 // a wait on the readers: they end where the case says, else the clock moves past the wait
-static CliKernel *s_waited;
+static JupyterKernel *s_waited;
 
-static int wake_waited_given(const CliWakeCtx *args)
+static int wake_waited_given(const WakeCtx *args)
 {
     if (s_wait_ends_readers && (s_waited != NULL))
     {
@@ -188,7 +188,7 @@ static int wake_waited_given(const CliWakeCtx *args)
 // the request of what the kernel is: the answers that fail before one that works, ~0 for none that works
 static unsigned int s_requests_failing;
 
-static int request_given(const CliJupyterErrMsgCfg *args)
+static int request_given(const JupyterErrMsgCfg *args)
 {
     s_waited = args->kernel;
     if (s_requests_failing == 0u)
@@ -201,7 +201,7 @@ static int request_given(const CliJupyterErrMsgCfg *args)
 }
 
 // the system's parts: a code written as its status, the Python of a prefix, and the setting of the interrupt
-static void status_given(const CliJupyterSystemCtx *args)
+static void status_given(const JupyterSystemCtx *args)
 {
     mmgr_line_put(args->err_msg, "exit code ");
     mmgr_line_decimal(args->err_msg, (unsigned long long)args->code, 1u);
@@ -212,20 +212,20 @@ static const char *env_python_given(void)
     return "bin/python3";
 }
 
-static unsigned int interrupt_given(const CliJupyterSystemCtx *args)
+static unsigned int interrupt_given(const JupyterSystemCtx *args)
 {
     return args->count;
 }
 
 // the folder of temporary files: the case's own, or one that does not exist
-static char s_temporary[CLI_PATH_MAX_LEN];
+static char s_temporary[PATH_MAX_LEN];
 
-static void temp_folder_given(const CliFolderCtx *args)
+static void temp_folder_given(const FolderCtx *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folder_out, .src = s_temporary, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folder_out, .src = s_temporary, .cap = PATH_MAX_LEN});
 }
 
-static void run_path_given(const CliToolchainsCountPathCfg *args)
+static void run_path_given(const ToolchainsCountPathCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path, .src = "/usr/bin", .cap = args->size});
 }
@@ -246,59 +246,59 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
-static const CliZmtpSocketHostNs s_test_connect = {.connect = connect_given};
-static const CliSpawnedNs s_test_spawned = {.spawn_poll = poll_given, .spawn_close = spawn_close_given};
-static const CliWordsErrMsgNs s_test_spawn = {.spawn = spawn_given};
-static const CliPidNs s_test_pid = {.process_running = running_given};
-static const CliJupyterAtNs s_test_at = {
+static const ZmtpSocketHostNs s_test_connect = {.connect = connect_given};
+static const SpawnedNs s_test_spawned = {.spawn_poll = poll_given, .spawn_close = spawn_close_given};
+static const WordsErrMsgNs s_test_spawn = {.spawn = spawn_given};
+static const PidNs s_test_pid = {.process_running = running_given};
+static const JupyterAtNs s_test_at = {
     .kernel_reader_start = reader_start_given, .kernel_end = kernel_end_given, .kernel_forgotten = forgotten_given};
-static const CliSockNs s_test_sock = {.socket_end = socket_end_given};
-static const CliErrMsgNs s_test_close = {.socket_close = socket_close_given};
-static const CliWakeNs s_test_wake = {.wake_read = wake_read_given, .wake_wait_seen_for = wake_waited_given};
-static const CliJupyterErrMsgNs s_test_request = {.request = request_given};
-static const CliJupyterSystemNs s_test_system = {
+static const SockNs s_test_sock = {.socket_end = socket_end_given};
+static const ErrMsgNs s_test_close = {.socket_close = socket_close_given};
+static const WakeNs s_test_wake = {.wake_read = wake_read_given, .wake_wait_seen_for = wake_waited_given};
+static const JupyterErrMsgNs s_test_request = {.request = request_given};
+static const JupyterSystemNs s_test_system = {
     .status = status_given, .env_python = env_python_given, .interrupt_setting = interrupt_given};
-static const CliFolderNs s_test_folder = {.temp_folder = temp_folder_given};
-static const CliToolchainsCountPathNs s_test_path = {.run_path = run_path_given};
+static const FolderNs s_test_folder = {.temp_folder = temp_folder_given};
+static const ToolchainsCountPathNs s_test_path = {.run_path = run_path_given};
 
 // the source compiled here, with the test's process, sockets, readers, request, system, clock and guard
 #define g_platform_guard s_test_guard
-#define cli_zmtp_socket_host s_test_connect
-#define cli_spawned_internal s_test_spawned
-#define cli_words_err_msg_internal s_test_spawn
-#define cli_pid_internal s_test_pid
-#define cli_jupyter_at_internal s_test_at
-#define cli_sock_internal s_test_sock
-#define cli_err_msg_internal s_test_close
-#define cli_wake_internal s_test_wake
-#define cli_jupyter_err_msg s_test_request
-#define cli_jupyter_system s_test_system
-#define cli_folder_internal s_test_folder
-#define cli_toolchains_count_path s_test_path
-#define cli_clock_milliseconds clock_given
+#define zmtp_socket_host s_test_connect
+#define spawned_internal s_test_spawned
+#define words_err_msg_internal s_test_spawn
+#define pid_internal s_test_pid
+#define jupyter_at_internal s_test_at
+#define sock_internal s_test_sock
+#define err_msg_internal s_test_close
+#define wake_internal s_test_wake
+#define jupyter_err_msg s_test_request
+#define jupyter_system s_test_system
+#define folder_internal s_test_folder
+#define toolchains_count_path s_test_path
+#define clock_milliseconds clock_given
 #define platform_program_ended_within ended_within_given
 #include "ui/cli/src/notebooks/jupyter.c"
 #undef g_platform_guard
-#undef cli_zmtp_socket_host
-#undef cli_spawned_internal
-#undef cli_words_err_msg_internal
-#undef cli_pid_internal
-#undef cli_jupyter_at_internal
-#undef cli_sock_internal
-#undef cli_err_msg_internal
-#undef cli_wake_internal
-#undef cli_jupyter_err_msg
-#undef cli_jupyter_system
-#undef cli_folder_internal
-#undef cli_toolchains_count_path
-#undef cli_clock_milliseconds
+#undef zmtp_socket_host
+#undef spawned_internal
+#undef words_err_msg_internal
+#undef pid_internal
+#undef jupyter_at_internal
+#undef sock_internal
+#undef err_msg_internal
+#undef wake_internal
+#undef jupyter_err_msg
+#undef jupyter_system
+#undef folder_internal
+#undef toolchains_count_path
+#undef clock_milliseconds
 #undef platform_program_ended_within
 
 // ---- the fixture ----
 
 // a spec of the case, and the folder it lies in
-static CliKernelSpec s_spec;
-static char s_spec_folder[CLI_PATH_MAX_LEN];
+static KernelSpec s_spec;
+static char s_spec_folder[PATH_MAX_LEN];
 static char s_why[1024];
 static VerbaLinea s_err;
 
@@ -329,14 +329,14 @@ static void spec_made(const char *name, const char *const *words, unsigned int c
     s_spec.env_value[0] = spec_text("42");
     s_spec.env_count = 1u;
     s_spec.folder = spec_text(folder);
-    s_spec.install = CLI_KERNEL_NONE;
+    s_spec.install = KERNEL_NONE;
 }
 
 // the kernel of the spec started: the kernel, or NULL with why in s_why
-static CliKernel *started(void)
+static JupyterKernel *started(void)
 {
     s_err = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
-    CliKernel *const kernel = cli_jupyter_start(&(CliJupyterSpecCfg){
+    JupyterKernel *const kernel = jupyter_start(&(JupyterSpecCfg){
         .spec_read = &s_spec, .folder = s_spec_folder, .recv = NULL, .context = NULL, .err_msg = &s_err});
     (void)mmgr_line_finish(&s_err);
     return kernel;
@@ -347,7 +347,7 @@ static int holds(const char *text, const char *part)
 {
     // find takes the needle's length from other_cap. With no other_cap, the needle is empty and matches at once
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = CLI_UNITY_LENGTH(text), .other = part, .other_cap = CLI_POOL_BYTES}) != NULL;
+               .src = text, .cap = CLI_UNITY_LENGTH(text), .other = part, .other_cap = POOL_BYTES}) != NULL;
 }
 
 static const char s_all_ports[] =
@@ -387,27 +387,27 @@ void tearDown(void)
 }
 
 // the kernel let go with its last reference, its readers ended
-static void kernel_freed(CliKernel *kernel)
+static void kernel_freed(JupyterKernel *kernel)
 {
     EMBED_ATOMIC_STORE(&kernel->read_state, 0u);
-    cli_jupyter_free(&(CliJupyterErrMsgKernelFileCfg){.kernel = kernel});
+    jupyter_free(&(JupyterErrMsgKernelFileCfg){.kernel = kernel});
 }
 
 // ---- a start ----
 
 void test_a_kernel_starts_its_process_reads_its_ports_and_connects_its_sockets(void)
 {
-    CliKernel *const kernel = started();
+    JupyterKernel *const kernel = started();
     TEST_ASSERT_NOT_NULL_MESSAGE(kernel, s_why);
-    TEST_ASSERT_EQUAL_STRING("Python 3", cli_jupyter_display_name(&(CliJupyterCfg){.kernel_read = kernel}));
+    TEST_ASSERT_EQUAL_STRING("Python 3", jupyter_display_name(&(JupyterCfg){.kernel_read = kernel}));
     // the words, the connection file named in them, and the readers of the log and of the three sockets
     TEST_ASSERT_TRUE(holds(s_words, "|ipykernel|-f|"));
     TEST_ASSERT_TRUE(holds(s_words, "orior-kernel-"));
     TEST_ASSERT_EQUAL_STRING(" r3 r4 DEALER DEALER SUB r0 r1 r2", s_calls);
     TEST_ASSERT_EQUAL_UINT(16u, (unsigned int)CLI_UNITY_LENGTH(kernel->session));
     // a reference more and its release leave the kernel running; the last lets it go
-    cli_jupyter_ref(&(CliJupyterErrMsgKernelFileCfg){.kernel = kernel});
-    cli_jupyter_free(&(CliJupyterErrMsgKernelFileCfg){.kernel = kernel});
+    jupyter_ref(&(JupyterErrMsgKernelFileCfg){.kernel = kernel});
+    jupyter_free(&(JupyterErrMsgKernelFileCfg){.kernel = kernel});
     TEST_ASSERT_TRUE(kernel->reserved);
     kernel_freed(kernel);
     TEST_ASSERT_FALSE(kernel->reserved);
@@ -423,15 +423,15 @@ void test_a_spec_that_lacks_ipykernel_names_the_line_that_installs_it(void)
 
 void test_a_fifth_kernel_finds_no_place(void)
 {
-    CliKernel *kernels[CLI_KERNELS_MAX];
-    for (unsigned int at = 0u; at < CLI_KERNELS_MAX; at += 1u)
+    JupyterKernel *kernels[KERNELS_MAX];
+    for (unsigned int at = 0u; at < KERNELS_MAX; at += 1u)
     {
         kernels[at] = started();
         TEST_ASSERT_NOT_NULL_MESSAGE(kernels[at], s_why);
     }
     TEST_ASSERT_NULL(started());
     TEST_ASSERT_EQUAL_STRING("no more kernels are run at once", s_why);
-    for (unsigned int at = 0u; at < CLI_KERNELS_MAX; at += 1u)
+    for (unsigned int at = 0u; at < KERNELS_MAX; at += 1u)
     {
         kernel_freed(kernels[at]);
     }
@@ -458,7 +458,7 @@ void test_a_connection_file_that_cannot_be_written_names_itself(void)
 {
     // a folder of temporary files that does not exist
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_temporary, .src = "/nonexistent/orior/jupyter", .cap = CLI_PATH_MAX_LEN});
+        &(CatenaFinitaCfg){.dst = s_temporary, .src = "/nonexistent/orior/jupyter", .cap = PATH_MAX_LEN});
     TEST_ASSERT_NULL(started());
     TEST_ASSERT_TRUE(holds(s_why, "/nonexistent/orior/jupyter/orior-kernel-"));
     TEST_ASSERT_TRUE(holds(s_why, ": cannot write it"));
@@ -484,19 +484,19 @@ void test_a_refused_cell_of_the_start_starts_nothing(void)
 void test_python_runs_as_the_python_of_its_specs_prefix(void)
 {
     // a spec at <prefix>/share/jupyter/kernels/python3, with the prefix's own Python
-    char prefix[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    char python[CLI_PATH_MAX_LEN];
+    char prefix[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char python[PATH_MAX_LEN];
     cli_unity_folder("jupyter_prefix", prefix);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = prefix, .relative = "share/jupyter/kernels/python3",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = prefix, .relative = "share/jupyter/kernels/python3",
                .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     cli_unity_folder("jupyter_prefix/bin", python);
     cli_unity_file(python, "python3", "");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = prefix, .relative = "bin/python3", .joined = python);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = prefix, .relative = "bin/python3", .joined = python);
     const char *const words[4] = {"python3.12", "{resource_dir}", "-f", "{connection_file}"};
     spec_made("python3", words, 4u, folder);
-    CliKernel *const kernel = started();
+    JupyterKernel *const kernel = started();
     TEST_ASSERT_NOT_NULL_MESSAGE(kernel, s_why);
     TEST_ASSERT_TRUE(holds(s_words, python));
     TEST_ASSERT_TRUE(holds(s_words, folder));
@@ -508,7 +508,7 @@ void test_python_stays_as_written_with_no_prefix_or_no_python_in_it(void)
     // a spec folder with too few folders above it, a prefix with no Python, and a word past python's digits
     const char *const near_words[3] = {"python", "-f", "{connection_file}"};
     spec_made("python3", near_words, 3u, "/k");
-    CliKernel *kernel = started();
+    JupyterKernel *kernel = started();
     TEST_ASSERT_NOT_NULL_MESSAGE(kernel, s_why);
     TEST_ASSERT_TRUE(holds(s_words, "|python|-f|"));
     kernel_freed(kernel);
@@ -549,7 +549,7 @@ void test_a_connection_file_unread_at_a_look_is_looked_at_again(void)
 {
     // the first look finds no file, and the process check writes the ports for the next look
     s_removes_connection = 1;
-    CliKernel *const kernel = started();
+    JupyterKernel *const kernel = started();
     TEST_ASSERT_NOT_NULL_MESSAGE(kernel, s_why);
     kernel_freed(kernel);
 }
@@ -582,7 +582,7 @@ void test_a_socket_is_tried_again_until_it_opens(void)
 {
     // the first try fails while the process runs, and the next opens
     s_connect_plan = "n";
-    CliKernel *const kernel = started();
+    JupyterKernel *const kernel = started();
     TEST_ASSERT_NOT_NULL_MESSAGE(kernel, s_why);
     TEST_ASSERT_TRUE(holds(s_calls, " DEALER DEALER DEALER SUB"));
     kernel_freed(kernel);
@@ -593,7 +593,7 @@ void test_a_socket_is_tried_again_until_it_opens(void)
 void test_a_kernel_that_answers_after_a_failed_request_is_ready(void)
 {
     s_requests_failing = 1u;
-    CliKernel *const kernel = started();
+    JupyterKernel *const kernel = started();
     TEST_ASSERT_NOT_NULL_MESSAGE(kernel, s_why);
     kernel_freed(kernel);
 }
@@ -612,20 +612,20 @@ void test_a_let_go_waits_for_its_readers_and_gives_the_place_back_once_they_end(
 {
     s_readers_hold = 1;
     s_wait_ends_readers = 1;
-    CliKernel *const kernel = started();
+    JupyterKernel *const kernel = started();
     TEST_ASSERT_NOT_NULL_MESSAGE(kernel, s_why);
     s_waited = kernel;
-    cli_jupyter_free(&(CliJupyterErrMsgKernelFileCfg){.kernel = kernel});
+    jupyter_free(&(JupyterErrMsgKernelFileCfg){.kernel = kernel});
     TEST_ASSERT_FALSE(kernel->reserved);
 }
 
 void test_a_reader_that_does_not_end_keeps_the_place(void)
 {
     s_readers_hold = 1;
-    CliKernel *const kernel = started();
+    JupyterKernel *const kernel = started();
     TEST_ASSERT_NOT_NULL_MESSAGE(kernel, s_why);
     s_calls[0] = '\0';
-    cli_jupyter_free(&(CliJupyterErrMsgKernelFileCfg){.kernel = kernel});
+    jupyter_free(&(JupyterErrMsgKernelFileCfg){.kernel = kernel});
     TEST_ASSERT_TRUE(kernel->reserved);
     TEST_ASSERT_EQUAL_STRING(" end forgotten", s_calls);
     // the reader ends later, and the place goes back with a let-go of its own

@@ -27,13 +27,13 @@ static char s_out[1u << 20u];
 
 static char s_now[4096];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
-static char s_one[CLI_PATH_MAX_LEN];
+static char s_one[PATH_MAX_LEN];
 
-static char s_two[CLI_PATH_MAX_LEN];
+static char s_two[PATH_MAX_LEN];
 
-static char s_file[CLI_PATH_MAX_LEN];
+static char s_file[PATH_MAX_LEN];
 
 static char s_id[256];
 
@@ -41,17 +41,17 @@ static char s_error[1024];
 
 static VerbaLinea s_err_msg;
 
-static const CliJson *s_json;
+static const Json *s_json;
 
 static unsigned int s_settings;
 
 // `text` written to the file `name` under the root, its folder made
 static void file_written(const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
     {
         TEST_ASSERT_TRUE(
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
@@ -62,8 +62,8 @@ static void file_written(const char *name, const char *text)
 // the file `name` under the root read into s_now, NUL-terminated
 static void file_read(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_now, sizeof(s_now) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
     s_now[size] = '\0';
@@ -73,8 +73,8 @@ static void file_read(const char *name)
 static void first_home_packed(void)
 {
     cli_unity_folder("settings_sync", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "one", .joined = s_one);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "two", .joined = s_two);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "one", .joined = s_one);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "two", .joined = s_two);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_two));
     file_written("one/settings.json",
                  "{\"zoom\": 1.25, \"vim\": true, \"memory-budget\": 900, \"machine\": {\"fonts\": {}}}");
@@ -92,7 +92,7 @@ static void first_home_packed(void)
 static void file_read_back(void)
 {
     first_home_packed();
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "synced.json", .joined = s_file);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "synced.json", .joined = s_file);
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = s_one, .to = s_file,
                                 .out = &out, .err_msg = &s_err_msg));
@@ -111,7 +111,7 @@ static void settings_applied(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home.take, CliSettingsSyncHomeCfg, .home = s_two,
                                 .from = "synced.json", .there = &s_there, .positions = s_chosen_files, .count = 3u,
                                 .keys = s_chosen_keys, .key_count = 2u, .out = &out, .err_msg = &s_err_msg));
-    unsigned int allocating = CLI_JSON_NONE;
+    unsigned int allocating = JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &allocating);
     const char *const id = cli_unity_member_text(allocating, "id");
     memor.cpy(&(MemoriaCfg){.dst = s_id, .src = id, .bytes = CLI_UNITY_LENGTH(id) + 1ULL});
@@ -124,9 +124,9 @@ static unsigned int applications_recorded(void)
 {
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_settings_sync_home_to.allocations, CliSettingsSyncHomeToCfg, .home = s_two, .out = &out);
-    unsigned int allocations = CLI_JSON_NONE;
+    unsigned int allocations = JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &allocations);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json,
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = s_json,
                                 .node = allocations, .type = CFG_JSON_ARRAY));
     return s_json->node[allocations].count;
 }
@@ -154,13 +154,13 @@ void test_an_undo_removes_the_record(void)
 static int saved_read(const char *text)
 {
     static CliAllocations s_allocations;
-    static char s_places[CLI_ALLOCATING_FILES][CLI_NAME_MAX_LEN];
+    static char s_places[CLI_ALLOCATING_FILES][NAME_MAX_LEN];
     static unsigned char s_existed[CLI_ALLOCATING_FILES];
-    char dir[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("sync_undo_saved", dir);
     cli_unity_file(dir, "import.json", text);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "import.json", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "import.json", .joined = path);
     s_allocations.allocating.place = s_places;
     s_allocations.allocating.existed = s_existed;
     return EMBED_CALL(cli_allocating_read, SettingsSyncUndoCtx, .file = path, .allocating = &s_allocations.allocating,
@@ -170,7 +170,7 @@ static int saved_read(const char *text)
 // a saved import whose id is `id_size` bytes, whose folder is `from_size` and whose one place is `place_size`
 static const char *saved_of(unsigned int id_size, unsigned int from_size, unsigned int place_size)
 {
-    static char s_text[CLI_PATH_MAX_LEN * 4u];
+    static char s_text[PATH_MAX_LEN * 4u];
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_put(&line, "{\"id\":\"");
     for (unsigned int at = 0u; at < id_size; at += 1u)
@@ -194,8 +194,8 @@ static const char *saved_of(unsigned int id_size, unsigned int from_size, unsign
 
 void test_a_saved_import_whose_id_folder_or_place_passes_its_room_does_not_read(void)
 {
-    TEST_ASSERT_TRUE(saved_read(saved_of(31u, CLI_PATH_MAX_LEN - 1u, CLI_NAME_MAX_LEN - 1u)));
+    TEST_ASSERT_TRUE(saved_read(saved_of(31u, PATH_MAX_LEN - 1u, NAME_MAX_LEN - 1u)));
     TEST_ASSERT_FALSE(saved_read(saved_of(32u, 8u, 8u)));
-    TEST_ASSERT_FALSE(saved_read(saved_of(8u, CLI_PATH_MAX_LEN, 8u)));
-    TEST_ASSERT_FALSE(saved_read(saved_of(8u, 8u, CLI_NAME_MAX_LEN)));
+    TEST_ASSERT_FALSE(saved_read(saved_of(8u, PATH_MAX_LEN, 8u)));
+    TEST_ASSERT_FALSE(saved_read(saved_of(8u, 8u, NAME_MAX_LEN)));
 }

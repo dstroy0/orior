@@ -15,7 +15,7 @@
 #define TEST_RED 0xffff0000u
 
 static unsigned char s_block[1u << 20u];
-static GuiCompositor s_compositor;
+static Compositor s_compositor;
 static embed_u32 s_pixels[TEST_WIDTH * TEST_HEIGHT];
 static embed_u32 s_row[TEST_ROW];
 static embed_u32 s_row_scalar[TEST_ROW];
@@ -30,18 +30,18 @@ static embed_u32 pixel(embed_u32 x, embed_u32 y)
 // composed. The answer of the record, and the tiles that the end of the record marked in `marked`
 static int capsule_composed(float x0, float y0, float x1, float y1, float radius, embed_u32 *marked)
 {
-    EMBED_CALL(gui_compositor_record.begin, GuiCompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
-               .layer = GUI_COMPOSITOR_CONTENT);
+    EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+               .layer = COMPOSITOR_CONTENT);
     // a place of the check is a few pixels, which 16.16 holds
     const int recorded =
-        EMBED_CALL(gui_compositor_record.capsule, GuiCompositorCapsuleCfg, .compositor = &s_compositor, .surface = 0u,
-                   .layer = GUI_COMPOSITOR_CONTENT, .x0 = (embed_i32)(x0 * 65536.0f), .y0 = (embed_i32)(y0 * 65536.0f),
-                   .x1 = (embed_i32)(x1 * 65536.0f), .y1 = (embed_i32)(y1 * 65536.0f),
+        EMBED_CALL(compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = &s_compositor,
+                   .surface = 0u, .layer = COMPOSITOR_CONTENT, .x0 = (embed_i32)(x0 * 65536.0f),
+                   .y0 = (embed_i32)(y0 * 65536.0f), .x1 = (embed_i32)(x1 * 65536.0f), .y1 = (embed_i32)(y1 * 65536.0f),
                    .radius = (embed_i32)(radius * 65536.0f), .color = TEST_RED);
-    *marked = EMBED_CALL(gui_compositor_record.end, GuiCompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
-                         .layer = GUI_COMPOSITOR_CONTENT);
-    GuiRaster raster = {TEST_WIDTH, TEST_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
-    (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
+    *marked = EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor,
+                         .surface = 0u, .layer = COMPOSITOR_CONTENT);
+    Raster raster = {TEST_WIDTH, TEST_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
                      .raster = &raster);
     return recorded;
 }
@@ -99,10 +99,10 @@ static void rows_checked(void)
         for (embed_u32 row = 0u; row < 8u; row += 1u)
         {
             const float y = (float)row + 0.5f;
-            EMBED_CALL(gui_compositor_capsule_table.row, GuiCompositorCapsuleRowCfg, .pixels = s_row, .count = TEST_ROW,
+            EMBED_CALL(compositor_capsule_table.row, CompositorCapsuleRowCfg, .pixels = s_row, .count = TEST_ROW,
                        .x = 0.5f, .y = y, .from_x = s_ends[at][0], .from_y = s_ends[at][1], .to_x = s_ends[at][2],
                        .to_y = s_ends[at][3], .radius = s_ends[at][4], .color = TEST_RED);
-            EMBED_CALL(gui_compositor_capsule_table.row_scalar, GuiCompositorCapsuleRowCfg, .pixels = s_row_scalar,
+            EMBED_CALL(compositor_capsule_table.row_scalar, CompositorCapsuleRowCfg, .pixels = s_row_scalar,
                        .count = TEST_ROW, .x = 0.5f, .y = y, .from_x = s_ends[at][0], .from_y = s_ends[at][1],
                        .to_x = s_ends[at][2], .to_y = s_ends[at][3], .radius = s_ends[at][4], .color = TEST_RED);
             for (embed_u32 place = 0u; place < TEST_ROW; place += 1u)
@@ -126,10 +126,10 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    const GuiCompositorLimitsCfg limits = {256u, 192u, 64u, 4u, 32u, 64u, 2u, 64u, 64u};
-    cli_check(EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+    const CompositorLimitsCfg limits = {256u, 192u, 64u, 4u, 32u, 64u, 2u, 64u, 64u};
+    cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                          .block = s_block, .bytes = sizeof(s_block)) &&
-                  EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &s_compositor,
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
                              .surface = 0u, .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = 0xff000000u,
                              .retained = 0u),
               "the compositor and its surface open");

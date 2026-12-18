@@ -25,15 +25,15 @@
 // what the walk over /proc records: the processes found, their count and capacity
 typedef struct
 {
-    CliProcess *processes;
+    Process *processes;
     unsigned int count;
     unsigned int capacity;
-} CliProcWalk;
+} ProcWalk;
 
 // one entry of /proc read: where it is a process's folder, its id and its parent recorded
-static void cli_proc_walk(const CliEachNameIsFolderCfg *args)
+static void proc_walk(const EachNameIsFolderCfg *args)
 {
-    CliProcWalk *const walk = (CliProcWalk *)args->context;
+    ProcWalk *const walk = (ProcWalk *)args->context;
     // Explicit cast reads the byte as its code point
     if (!args->is_folder || !(ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (uint8_t)args->name[0]})) ||
         (walk->count >= walk->capacity))
@@ -57,17 +57,17 @@ static void cli_proc_walk(const CliEachNameIsFolderCfg *args)
     }
     stat[size] = '\0';
     const char *const close =
-        EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = stat,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = stat, .cap = CLI_POOL_BYTES}), .byte = ')');
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = stat,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = stat, .cap = POOL_BYTES}), .byte = ')');
     if (close == NULL)
     {
         return;
     }
     // past the parenthesis: the state, then the parent
     const char *at = close + 1;
-    at += EMBED_CALL(cli_text_set_table.over, CliTextSetCfg, .text = at, .set = " ");
-    at += EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = at, .set = " ");
-    at += EMBED_CALL(cli_text_set_table.over, CliTextSetCfg, .text = at, .set = " ");
+    at += EMBED_CALL(text_set_table.over, TextSetCfg, .text = at, .set = " ");
+    at += EMBED_CALL(text_set_table.upto, TextSetCfg, .text = at, .set = " ");
+    at += EMBED_CALL(text_set_table.over, TextSetCfg, .text = at, .set = " ");
     unsigned long long parent = 0ULL;
     unsigned long long id = 0ULL;
     const char *id_at = args->name;
@@ -81,17 +81,17 @@ static void cli_proc_walk(const CliEachNameIsFolderCfg *args)
     walk->count += 1u;
 }
 
-unsigned int cli_processes_list(const CliCapacityProcessesCtx *args)
+unsigned int platform_processes_list(const CapacityProcessesCtx *args)
 {
     // each numbered folder of /proc, its stat's fourth field the parent, after the program's name in parentheses
     // which may contain spaces of its own
-    CliProcWalk walk = {args->processes, 0u, args->capacity_u32};
-    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = "/proc", .each = cli_proc_walk,
+    ProcWalk walk = {args->processes, 0u, args->capacity_u32};
+    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = "/proc", .each = proc_walk,
                .context_bytess = &walk);
     return walk.count;
 }
 
-int cli_program_own(const CliPathCapacityCtx *args)
+int platform_program_own(const PathCapacityCtx *args)
 {
     // readlink ends nothing with a 0, and the capacity's last byte stays the 0 written here
     memor.set(&(MemoriaCfg){.dst = args->path_out, .val = 0, .bytes = args->capacity_bytes});
@@ -99,12 +99,12 @@ int cli_program_own(const CliPathCapacityCtx *args)
 }
 
 // the max bytes of the words that this program started with, read where its main gives none
-#define CLI_ARGUMENTS_TEXT (1u << 16u)
+#define ARGUMENTS_TEXT (1u << 16u)
 
-unsigned int cli_arguments_own_read(const char **words, unsigned int capacity)
+unsigned int arguments_own_read(const char **words, unsigned int capacity)
 {
     unsigned int reserved = 0u;
-    static char s_text[CLI_ARGUMENTS_TEXT];
+    static char s_text[ARGUMENTS_TEXT];
     const int file = kernel_open("/proc/self/cmdline", KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
     unsigned long long used = 0ULL;
     while ((file >= 0) && (used + 1ULL < sizeof(s_text)))
@@ -134,13 +134,13 @@ unsigned int cli_arguments_own_read(const char **words, unsigned int capacity)
     return reserved;
 }
 
-int cli_raised_run(const CliRaisedRunCtx *args)
+int raised_run(const RaisedRunCtx *args)
 {
     // pkexec first, then the words
-    const char *words[CLI_RAISED_WORDS + 2u];
+    const char *words[RAISED_WORDS + 2u];
     words[0] = "pkexec";
     unsigned int count = 0u;
-    while ((count < CLI_RAISED_WORDS) && (args->words[count] != NULL))
+    while ((count < RAISED_WORDS) && (args->words[count] != NULL))
     {
         words[count + 1u] = args->words[count];
         count += 1u;
@@ -151,37 +151,37 @@ int cli_raised_run(const CliRaisedRunCtx *args)
         !EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_OWN))
     {
-        mmgr_line_put(args->err_msg, cli_message("elevate.pkexec-not-started"));
+        mmgr_line_put(args->err_msg, command_line_message("elevate.pkexec-not-started"));
         return 0;
     }
     const long long code = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
     // pkexec ends 126 where the reader declines, and 127 where it gives no rights
     if ((code == 126LL) || (code == 127LL))
     {
-        mmgr_line_put(args->err_msg, cli_message("elevate.cancelled"));
+        mmgr_line_put(args->err_msg, command_line_message("elevate.cancelled"));
         return 0;
     }
     *args->code = code;
     return 1;
 }
 
-int cli_raised_held(void)
+int raised_held(void)
 {
     return kernel_getuid() == 0u;
 }
 
-int cli_raised_platform(const CliErrMsgFromCtx *args)
+int command_line_raised_platform(const ErrMsgFromCtx *args)
 {
     const char *const words[5] = {"/bin/cp", "--", args->from_text, args->to, NULL};
     long long code = 1LL;
-    if (!cli_raised_run(&(CliRaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
+    if (!raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
     {
         return 0;
     }
     if (code != 0LL)
     {
         const char *const named_path = args->to;
-        cli_message_put(&(CliMessageCfg){.id = "elevate.pkexec-not-written",
+        command_line_message_put(&(MessageCfg){.id = "elevate.pkexec-not-written",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &named_path,

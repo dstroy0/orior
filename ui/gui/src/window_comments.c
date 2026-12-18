@@ -21,24 +21,24 @@ int window_comments_is(const GuiWindowCtx *args)
 // in a job of the forge's list, and the list comes again as the job ends. A failure goes to a notice
 EMBED_INLINE int window_comments_forge_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const char *const id = args->words[0];
     static CliForgeComment s_comment;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_forge_comments.find, CliForgeCommentsCfg, .id = id, .comment_out = &s_comment))
     {
-        cli_message_put(&(CliMessageCfg){.id = "review-comments.no-comment",
+        command_line_message_put(&(MessageCfg){.id = "review-comments.no-comment",
                                          .out = &err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){id},
                                          .count = 1u});
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : id, .failed = 1});
+        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : id, .failed = 1});
         return 0;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-open"))
     {
-        const CliPosition place = {(s_comment.line != 0ULL) ? s_comment.line - 1ULL : 0ULL, 0ULL};
+        const Position place = {(s_comment.line != 0ULL) ? s_comment.line - 1ULL : 0ULL, 0ULL};
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = s_comment.path, .place = &place);
         return 1;
     }
@@ -51,7 +51,7 @@ EMBED_INLINE int window_comments_forge_run(const GuiWindowCtx *args)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-copy"))
     {
         EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = s_comment.text);
-        cli_notice_post(&(CliNoticesCfg){.text = cli_message("review-comments.copied")});
+        notice_post(&(NoticesCfg){.text = command_line_message("review-comments.copied")});
         return 1;
     }
     int started = 0;
@@ -70,14 +70,14 @@ EMBED_INLINE int window_comments_forge_run(const GuiWindowCtx *args)
     }
     if (!started && (mmgr_line_finish(&err_msg) != 0ULL))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        notice_post(&(NoticesCfg){.text = why, .failed = 1});
     }
     return started;
 }
 
 void window_comments_step(const GuiWindowCtx *args)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     unsigned long long length = 0ULL;
     if (!EMBED_CALL(cli_forge_comments.step, CliForgeCommentsCfg, .why_out = why, .length_out = &length))
     {
@@ -85,14 +85,14 @@ void window_comments_step(const GuiWindowCtx *args)
     }
     if (length != 0ULL)
     {
-        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        notice_post(&(NoticesCfg){.text = why, .failed = 1});
     }
     args->window->pending = 1;
 }
 
 int window_comments_run(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     if (args->count == 0u)
     {
         // the comment's id comes first, and a person gives it where the call has none
@@ -108,22 +108,22 @@ int window_comments_run(const GuiWindowCtx *args)
     CliComment comment;
     if ((at == CLI_COMMENTS_NONE) || !EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = at, .comment_out = &comment))
     {
-        char said[CLI_ERR_MSG_MAX_LEN];
+        char said[ERR_MSG_MAX_LEN];
         VerbaLinea line = {said, sizeof(said), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = "review-comments.no-comment",
+        command_line_message_put(&(MessageCfg){.id = "review-comments.no-comment",
                                          .out = &line,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){id},
                                          .count = 1u});
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : id, .failed = 1});
+        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : id, .failed = 1});
         return 0;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-open"))
     {
         unsigned int line = comment.line;
-        (void)EMBED_CALL(cli_comments.anchored, CliCommentsCfg, .root = cli_command_line_root(), .at = at,
+        (void)EMBED_CALL(cli_comments.anchored, CliCommentsCfg, .root = command_line_root(), .at = at,
                          .line_out = &line);
-        const CliPosition place = {line, 0ULL};
+        const Position place = {line, 0ULL};
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = comment.path, .place = &place);
         return 1;
     }
@@ -147,6 +147,6 @@ int window_comments_run(const GuiWindowCtx *args)
         return EMBED_CALL(cli_comments.remove, CliCommentsCfg, .id = id);
     }
     EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = comment.body);
-    cli_notice_post(&(CliNoticesCfg){.text = cli_message("review-comments.copied")});
+    notice_post(&(NoticesCfg){.text = command_line_message("review-comments.copied")});
     return 1;
 }

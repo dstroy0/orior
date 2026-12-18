@@ -175,7 +175,7 @@ unsigned int reddo2d_png_read(const Reddo2dPngArtCfg *args)
                             ((embed_u32)bytes[18] << 8u) | (embed_u32)bytes[19];
     const embed_u32 height = ((embed_u32)bytes[20] << 24u) | ((embed_u32)bytes[21] << 16u) |
                              ((embed_u32)bytes[22] << 8u) | (embed_u32)bytes[23];
-    if ((width == 0u) || (height == 0u) || (width > GUI_PNG_SIDE_MAX) || (height > GUI_PNG_SIDE_MAX))
+    if ((width == 0u) || (height == 0u) || (width > PNG_SIDE_MAX) || (height > PNG_SIDE_MAX))
     {
         return REDDO2D_NUMBER;
     }
@@ -184,23 +184,23 @@ unsigned int reddo2d_png_read(const Reddo2dPngArtCfg *args)
     {
         return REDDO2D_RANGE;
     }
-    GuiRaster *const raster = args->raster_out;
+    Raster *const raster = args->raster_out;
     // the pixels of a PNG of art are far inside the range of a size
-    const size_t bytes_of = (size_t)pixels * sizeof(GuiColor);
+    const size_t bytes_of = (size_t)pixels * sizeof(Color);
     *raster =
-        (GuiRaster){.pixels = (args->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(bytes_of, args->owner)
+        (Raster){.pixels = (args->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(bytes_of, args->owner)
                                                        : g_platform_guard->temporary_buf_alloc(bytes_of, args->owner)};
     if (raster->pixels == NULL)
     {
         return REDDO2D_NO_CELL;
     }
     const unsigned int answer =
-        EMBED_CALL(gui_png_read, GuiPngCfg, .bytes = bytes, .size = args->size, .raster = raster, .capacity = pixels,
+        EMBED_CALL(png_read, PngCfg, .bytes = bytes, .size = args->size, .raster = raster, .capacity = pixels,
                    .width_max = width, .height_max = height, .owner = args->owner);
-    if (answer != GUI_PNG_READ)
+    if (answer != PNG_READ)
     {
         g_platform_guard->buf_release(raster->pixels, args->owner);
         raster->pixels = NULL;
     }
-    return (answer == GUI_PNG_READ) ? REDDO2D_READ : ((answer == GUI_PNG_NO_CELL) ? REDDO2D_NO_CELL : REDDO2D_NUMBER);
+    return (answer == PNG_READ) ? REDDO2D_READ : ((answer == PNG_NO_CELL) ? REDDO2D_NO_CELL : REDDO2D_NUMBER);
 }

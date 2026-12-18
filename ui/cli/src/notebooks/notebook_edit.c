@@ -22,15 +22,15 @@ typedef struct
 // the view of the cell `cell` sized to `rows` rows
 EMBED_INLINE void view_sized(const NotebookEditCtx *args)
 {
-    char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+    char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = args->model, .cell = args->cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
     // a cell's lines are far below the 32-bit place no count reaches
-    const CliViewInput sized = {
-        .type = CLI_VIEW_SIZE, .rows = (unsigned int)args->rows, .columns = CLI_NOTEBOOK_EDIT_COLUMNS};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    const ViewInput sized = {
+        .type = VIEW_SIZE, .rows = (unsigned int)args->rows, .columns = CLI_NOTEBOOK_EDIT_COLUMNS};
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg);
 }
 
 // the model's cells marked changed: the cell `cell` edited at the next clock where it is one, the out of date marks
@@ -61,7 +61,7 @@ int cli_notebook_cell_focus(const CliNotebookEditFocusCfg *args)
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
     if ((model == NULL) || (args->cell >= model->cells))
     {
-        cli_message_put(&(CliMessageCfg){.id = "notebook-edit.no-such-cell-open",
+        command_line_message_put(&(MessageCfg){.id = "notebook-edit.no-such-cell-open",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"key"},
                                          .values = (const char *const[]){args->key},
@@ -69,12 +69,12 @@ int cli_notebook_cell_focus(const CliNotebookEditFocusCfg *args)
         return 0;
     }
     EMBED_CALL(cli_notebook_edit_focus.blur, CliNotebookEditFocusCfg, .key = args->key, .err_msg = args->err_msg);
-    char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+    char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = args->cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
-    if (!EMBED_CALL(cli_view_table.open, CliViewCfg, .key = key, .path = ""))
+    if (!EMBED_CALL(view_table.open, ViewCfg, .key = key, .path = ""))
     {
-        mmgr_line_put(args->err_msg, cli_message("notebook-edit.no-view-can-open"));
+        mmgr_line_put(args->err_msg, command_line_message("notebook-edit.no-view-can-open"));
         return 0;
     }
     model->focused = args->cell;
@@ -82,10 +82,10 @@ int cli_notebook_cell_focus(const CliNotebookEditFocusCfg *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(args->cell), .dst = &one, .bytes = sizeof(one)});
     EMBED_CALL(view_sized, NotebookEditCtx, .model = model, .cell = args->cell, .rows = one.lines + 1ULL);
-    const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = args->line, .column = args->column};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = &placed,
+    const ViewInput placed = {.type = VIEW_POSITION, .row = args->line, .column = args->column};
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &placed,
                      .err_msg = args->err_msg);
-    (void)EMBED_CALL(cli_view_table.changed_clear, CliViewCfg, .key = key);
+    (void)EMBED_CALL(view_table.changed_clear, ViewCfg, .key = key);
     EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = args->cell);
     return 1;
 }
@@ -98,10 +98,10 @@ void cli_notebook_cell_blur(const CliNotebookEditFocusCfg *args)
         return;
     }
     const unsigned int cell = model->focused;
-    char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+    char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = key);
     model->focused = CLI_NOTEBOOK_NONE;
     EMBED_CALL(cli_notebook_model_internal.lines_read, CliNotebookModelCtx, .model = model, .cell = cell);
     EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = cell);
@@ -115,12 +115,12 @@ int cli_notebook_cell_input(const CliNotebookEditFocusCfg *args)
         return 0;
     }
     const unsigned int cell = model->focused;
-    char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+    char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = args->input,
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = args->input,
                      .err_msg = args->err_msg);
-    if (!EMBED_CALL(cli_view_table.changed_clear, CliViewCfg, .key = key))
+    if (!EMBED_CALL(view_table.changed_clear, ViewCfg, .key = key))
     {
         return 1;
     }
@@ -159,7 +159,7 @@ int cli_notebook_cell_key(const CliNotebookEditKeyCfg *args)
     {
         return 0;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (escape)
     {
@@ -204,7 +204,7 @@ int cli_notebook_cell_add(const CliNotebookEditCellCfg *args)
     {
         return 0;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     EMBED_CALL(cli_notebook_edit_focus.blur, CliNotebookEditFocusCfg, .key = args->key, .err_msg = &err_msg);
     const unsigned int place = (args->cell < model->cells) ? (args->cell + 1u) : model->cells;
@@ -217,7 +217,7 @@ int cli_notebook_cell_add(const CliNotebookEditCellCfg *args)
     cell.serial = model->next_serial;
     model->next_serial += 1u;
     cell.type = (args->type == CLI_NOTEBOOK_MARKDOWN) ? CLI_NOTEBOOK_MARKDOWN : CLI_NOTEBOOK_CODE;
-    cell.origin = CLI_JSON_NONE;
+    cell.origin = JSON_NONE;
     cell.count = CLI_NOTEBOOK_NONE;
     cell.lines = 1u;
     CliNotebookCell one = {0};
@@ -246,7 +246,7 @@ typedef struct
 
 // the cell turned from code to markdown or back, its outputs let go, and its source stored again from the text the
 // document gives
-static void edit_retyped(const CliEachTextLengthCfg *args)
+static void edit_retyped(const EachTextLengthCfg *args)
 {
     const EditRetyped *const retyped = (const EditRetyped *)args->context;
     CliNotebookModel *const model = retyped->model;
@@ -271,15 +271,15 @@ int cli_notebook_cell_retype(const CliNotebookEditCellCfg *args)
     {
         return 0;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int focused = model->focused == args->cell;
     EMBED_CALL(cli_notebook_edit_focus.blur, CliNotebookEditFocusCfg, .key = args->key, .err_msg = &err_msg);
-    char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+    char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = args->cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
     EditRetyped retyped = {model, args->cell};
-    if (!EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = edit_retyped,
+    if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = edit_retyped,
                     .context = &retyped))
     {
         return 0;
@@ -320,7 +320,7 @@ int cli_notebook_cell_move(const CliNotebookEditCellCfg *args)
     CliNotebookCell *const down = &down_cell;
     const unsigned int count = up->outputs + down->outputs;
     CliNotebookOutput *const swapped =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(CLI_NOTEBOOK_OUTPUT_AT(count), g_cli_notebook_open_owner)
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(CLI_NOTEBOOK_OUTPUT_AT(count), g_notebook_open_owner)
                       : NULL;
     if ((count != 0u) && (swapped == NULL))
     {
@@ -349,7 +349,7 @@ int cli_notebook_cell_move(const CliNotebookEditCellCfg *args)
                                 .src = swapped,
                                 .bytes = CLI_NOTEBOOK_OUTPUT_AT(count)});
     }
-    g_platform_guard->buf_release(swapped, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(swapped, g_notebook_open_owner);
     const unsigned int first = up->output_first;
     const CliNotebookCell upper_cell = *up;
     *up = *down;
@@ -396,17 +396,17 @@ int cli_notebook_cell_remove(const CliNotebookEditCellCfg *args)
     // cell's runs after them. It writes them once into a movable cell in place of theirs
     const unsigned long long gone_bytes = CLI_NOTEBOOK_GONE_AT(model->gone_count + 1u);
     CliNotebookGone *const gone =
-        (cell.first_run != 0u) ? g_platform_guard->temporary_buf_alloc(gone_bytes, g_cli_notebook_open_owner) : NULL;
+        (cell.first_run != 0u) ? g_platform_guard->temporary_buf_alloc(gone_bytes, g_notebook_open_owner) : NULL;
     const CarcerMovableEntry *const gone_cell =
-        (gone != NULL) ? g_platform_guard->movable_buf_alloc(gone_bytes, g_cli_notebook_open_owner) : NULL;
+        (gone != NULL) ? g_platform_guard->movable_buf_alloc(gone_bytes, g_notebook_open_owner) : NULL;
     if ((cell.first_run != 0u) && (gone_cell == NULL))
     {
-        g_platform_guard->buf_release(gone, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(gone, g_notebook_open_owner);
         return 0;
     }
     if (model->focused == args->cell)
     {
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         EMBED_CALL(cli_notebook_edit_focus.blur, CliNotebookEditFocusCfg, .key = args->key, .err_msg = &err_msg);
     }
@@ -425,17 +425,17 @@ int cli_notebook_cell_remove(const CliNotebookEditCellCfg *args)
             &(CarcerMovableCfg){.cell = gone_cell, .offset = 0ULL, .src = gone, .bytes = gone_bytes});
         if (model->gone_cell != NULL)
         {
-            (void)g_platform_guard->movable_buf_release(model->gone_cell, g_cli_notebook_open_owner);
+            (void)g_platform_guard->movable_buf_release(model->gone_cell, g_notebook_open_owner);
         }
         model->gone_cell = gone_cell;
         model->gone_count += 1u;
-        g_platform_guard->buf_release(gone, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(gone, g_notebook_open_owner);
     }
     EMBED_CALL(cli_notebook_model_internal.outputs_released, CliNotebookModelCtx, .model = model, .cell = args->cell);
-    char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
+    char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = args->cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = key);
     if (!EMBED_CALL(cli_notebook_model_internal.cells_positioned, CliNotebookModelCtx, .model = model,
                     .count = model->cells - 1u, .cell = args->cell))
     {
@@ -462,26 +462,28 @@ int cli_notebook_cell_menu(const CliNotebookEditMenuCfg *args)
         .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(args->cell), .dst = &one, .bytes = sizeof(one)});
     const int code = one.type == CLI_NOTEBOOK_CODE;
     // the rows run with the notebook's key, which is in its model while the menu is open
-    cli_menus_own_begin();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-run"), "notebook-run",
+    menus_own_begin();
+    menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.tab.notebook-run"), "notebook-run",
                                                         "Shift+Enter", model->key, "", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-debug"), "notebook-debug", "",
-                                                        model->key, "never", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_row(&(CliMenusCfg){
-        .item = &(CliItem){code ? cli_message("own-menu.change-to-markdown") : cli_message("own-menu.change-to-code"),
-                           "notebook-retype", "", model->key, "", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_line();
-    cli_menus_own_row(
-        &(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-up"), "notebook-up", "", model->key,
-                                          (args->cell == 0u) ? "never" : "", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_row(
-        &(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-down"), "notebook-down", "", model->key,
-                                          ((args->cell + 1u) >= model->cells) ? "never" : "", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_line();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-clear"), "notebook-clear", "",
-                                                        model->key, code ? "" : "never", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.tab.notebook-delete"), "notebook-delete", "",
-                                                        model->key, "", "", 0, 0, 0, 0, 0u}});
+    menus_own_row(
+        &(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.tab.notebook-debug"), "notebook-debug", "",
+                                               model->key, "never", "", 0, 0, 0, 0, 0u}});
+    menus_own_row(&(MenusCfg){.item = &(CommandLineItem){code ? command_line_message("own-menu.change-to-markdown")
+                                                              : command_line_message("own-menu.change-to-code"),
+                                                         "notebook-retype", "", model->key, "", "", 0, 0, 0, 0, 0u}});
+    menus_own_line();
+    menus_own_row(
+        &(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.tab.notebook-up"), "notebook-up", "",
+                                               model->key, (args->cell == 0u) ? "never" : "", "", 0, 0, 0, 0, 0u}});
+    menus_own_row(&(MenusCfg){
+        .item = &(CommandLineItem){command_line_message("menu.tab.notebook-down"), "notebook-down", "", model->key,
+                                   ((args->cell + 1u) >= model->cells) ? "never" : "", "", 0, 0, 0, 0, 0u}});
+    menus_own_line();
+    menus_own_row(
+        &(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.tab.notebook-clear"), "notebook-clear", "",
+                                               model->key, code ? "" : "never", "", 0, 0, 0, 0, 0u}});
+    menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.tab.notebook-delete"),
+                                                         "notebook-delete", "", model->key, "", "", 0, 0, 0, 0, 0u}});
     return 1;
 }
 
@@ -521,7 +523,7 @@ int cli_notebook_cell_command(const CliNotebookEditMenuCfg *args)
     {
         return named_at != CLI_NOTEBOOK_NONE;
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     switch (named_at)
     {

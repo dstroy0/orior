@@ -19,7 +19,7 @@
 #include "../../cli/src/code/review.h"
 #include "../../cli/src/code/review_comments.h"
 #include "../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/command_line/command_job.h"
 #include "../../../includes/command_line/command_line.h"
 #include "../../../includes/pool/pool.h"
@@ -168,15 +168,15 @@
 // the max items one node of the Preferences menu lists
 #define GUI_WINDOW_PREFERENCE_ITEMS 128u
 
-// The text `name` copied into `value_out`, sized for CLI_PATH_MAX_LEN, and split there into words at each `byte`. The
+// The text `name` copied into `value_out`, sized for PATH_MAX_LEN, and split there into words at each `byte`. The
 // words go into `words_out`, GUI_WINDOW_WORDS of them at max, each ended in place. A run of the byte parts no empty
 // words. How many words there are, 0 where the text does not fit the copy
 #define GUI_WINDOW_WORDS 8u
 
 typedef struct
 {
-    GuiWindow *window;
-    const GuiWindow *window_read;
+    WindowWindow *window;
+    const WindowWindow *window_read;
     int on;
     int x;
     int y;
@@ -184,27 +184,27 @@ typedef struct
     const char *value;
     unsigned int percent;
     const GuiPreferenceChange *change;
-    GuiRect caret;
-    GuiRect other;
+    Rect caret;
+    Rect other;
     GuiWindowHit *hit;
     const char *name;
     const char *const *words;
     unsigned int count;
     unsigned int at;
-    const CliPosition *place;
+    const Position *place;
     unsigned long long *row_out;
     const CliQuickChoice *choice;
     const GuiPaneOpen *open;
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     unsigned int *percent_out;
     int edited;
     // 1 where the keys of the command's item brought it. A command that no branch takes then goes back to the keys'
     // own path, and the call passes nothing on
     int keyed;
-    const CliViewInput *view_input;
+    const ViewInput *view_input;
     int starting;
     unsigned int event;
-    const CliItem *item;
+    const CommandLineItem *item;
     const GuiPaneTable *table_read;
     char *value_out;
     unsigned int section;
@@ -221,32 +221,32 @@ typedef struct
     double *position;
     double to;
     double share;
-    const GuiInput *input;
+    const Input *input;
     unsigned int hand;
     int make;
-    GuiRect *rect_out;
+    Rect *rect_out;
     const unsigned long long *stamps;
     const char **words_out;
     char byte;
-    GuiBackground *ground;
+    Background *ground;
     GuiPane **pane_out;
 } GuiWindowCtx;
 
 // The state that more than one file reads. The file that defines each one describes it
-extern GuiWindow *g_window;
+extern WindowWindow *g_window;
 extern embed_atomic_u32 g_window_colored;
 extern void (*g_window_woken)(void);
-extern GuiWork g_window_work;
+extern Work g_window_work;
 extern int g_window_column_mode;
 extern CliLineHistory *g_window_line_history;
-extern char g_window_line_history_key[CLI_NAME_MAX_LEN];
+extern char g_window_line_history_key[NAME_MAX_LEN];
 extern GuiStatusLayout g_window_status_layout;
-extern char g_window_files_clipboard[CLI_PATH_MAX_LEN];
+extern char g_window_files_clipboard[PATH_MAX_LEN];
 extern int g_window_files_clipboard_moves;
-extern char g_window_files_compared[CLI_PATH_MAX_LEN];
+extern char g_window_files_compared[PATH_MAX_LEN];
 
 // The calls that one file makes into another. The file that defines each one describes it
-const GuiTool *window_tool(const GuiWindowCtx *args);
+const Tool *window_tool(const GuiWindowCtx *args);
 const GuiPaneTable *window_pane_table(const GuiWindowCtx *args);
 GuiPane *window_pane(const GuiWindowCtx *args);
 const GuiPane *window_pane_read(const GuiWindowCtx *args);
@@ -264,14 +264,14 @@ void window_floated_layout(const GuiWindowCtx *args);
 // The view over the editor and the preview in the floated window (window_floated_view.c). First the host of the views
 // over the main window's editor: the window's host, or a host with no view while the view floats. Then the part `at`,
 // one of GUI_FLOATED_*, set floated, with GUI_FLOATED_TOOL for none. Last, the part's frame, its draw and its input
-GuiWork *window_work_here(const GuiWindowCtx *args);
+Work *window_work_here(const GuiWindowCtx *args);
 void window_floated_part_set(const GuiWindowCtx *args);
 void window_floated_part_frame(const GuiWindowCtx *args);
 void window_floated_part_draw(const GuiWindowCtx *args);
 void window_floated_part_input(const GuiWindowCtx *args);
 // the main window's answer to a key and to typed text, as the floated window passes them on (window_input.c)
-void window_key(const GuiInputHandlerCfg *args);
-void window_text(const GuiInputHandlerCfg *args);
+void window_key(const InputHandlerCfg *args);
+void window_text(const InputHandlerCfg *args);
 void window_definitions_follow(const GuiWindowCtx *args);
 void window_definitions_toggle(const GuiWindowCtx *args);
 int window_table_displayed(const GuiWindowCtx *args);
@@ -290,7 +290,7 @@ void window_frames_given(void);
 void window_terminal_take(const GuiWindowCtx *args);
 void window_pane_read_event(const GuiWindowCtx *args);
 void window_scroll_units(const GuiWindowCtx *args);
-void window_token_each(const CliPluginColorCfg *args);
+void window_token_each(const PluginColorCfg *args);
 void window_tokens_load(const GuiWindowCtx *args);
 void window_view_take(const GuiWindowCtx *args);
 void window_damage_add(const GuiWindowCtx *args);
@@ -321,20 +321,20 @@ void window_palette_choose(const GuiWindowCtx *args);
 void window_color_apply(const GuiWindowCtx *args);
 void window_setting_apply(const GuiWindowCtx *args);
 void window_settings_read(const GuiWindowCtx *args);
-void window_preferences_press(const GuiInputHandlerCfg *args);
-void window_preferences_move(const GuiInputHandlerCfg *args);
-void window_preferences_release(const GuiInputHandlerCfg *args);
-void window_preferences_leave(const GuiInputHandlerCfg *args);
-void window_preferences_wheel(const GuiInputHandlerCfg *args);
-void window_preferences_key(const GuiInputHandlerCfg *args);
-void window_preferences_text(const GuiInputHandlerCfg *args);
+void window_preferences_press(const InputHandlerCfg *args);
+void window_preferences_move(const InputHandlerCfg *args);
+void window_preferences_release(const InputHandlerCfg *args);
+void window_preferences_leave(const InputHandlerCfg *args);
+void window_preferences_wheel(const InputHandlerCfg *args);
+void window_preferences_key(const InputHandlerCfg *args);
+void window_preferences_text(const InputHandlerCfg *args);
 void window_preference_row_value(const GuiWindowCtx *args);
 void window_palette_rebuild(const GuiWindowCtx *args);
 void window_themes_read(const GuiWindowCtx *args);
 // The scheme that the window shows: the system's where the window follows it, else the chosen one. Then the setting
 // that names the theme of that scheme
-unsigned int window_scheme(const GuiWindow *window);
-const char *window_theme_key(const GuiWindow *window);
+unsigned int window_scheme(const WindowWindow *window);
+const char *window_theme_key(const WindowWindow *window);
 // The theme of the scheme that shows taken from its setting, and the palette made anew in that scheme. The frame and
 // the stages lay out again
 void window_scheme_apply(const GuiWindowCtx *args);
@@ -479,8 +479,8 @@ void window_tool_toggle(const GuiWindowCtx *args);
 int window_tool_shown(const GuiWindowCtx *args);
 void window_menus_fill(const char *name);
 int window_name_among(const GuiWindowCtx *args);
-int window_item_disabled(const CliItem *item);
-int window_item_checked(const CliItem *item);
+int window_item_disabled(const CommandLineItem *item);
+int window_item_checked(const CommandLineItem *item);
 void window_reader_menus_read(const GuiWindowCtx *args);
 void window_reader_bar_follow(const GuiWindowCtx *args);
 unsigned int window_tab_at(const GuiWindowCtx *args);
@@ -534,9 +534,9 @@ int window_group_menu(const GuiWindowCtx *args);
 // its place, counts up. Each other press counts 1
 EMBED_INLINE void window_clicks_counted(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    const GuiInput *const input = args->input;
-    const unsigned long long now_ms = cli_clock_milliseconds();
+    WindowWindow *const window = args->window;
+    const Input *const input = args->input;
+    const unsigned long long now_ms = clock_milliseconds();
     const int adjacent = ((input->x - window->clicked_x) <= GUI_CLICK_ADJACENT) &&
                          ((window->clicked_x - input->x) <= GUI_CLICK_ADJACENT) &&
                          ((input->y - window->clicked_y) <= GUI_CLICK_ADJACENT) &&

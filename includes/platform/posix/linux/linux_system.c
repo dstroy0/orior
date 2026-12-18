@@ -23,7 +23,7 @@ typedef struct
 } PosixSystemCtx;
 
 // the max bytes of /proc/stat and of a session's id read
-#define CLI_SYSTEM_STAT_MAX 65536u
+#define SYSTEM_STAT_MAX 65536u
 
 // the file at `path` read into `out`, sized for `capacity`, with a 0 after the bytes: the bytes read, 0 where the read
 // fails
@@ -51,31 +51,31 @@ EMBED_INLINE unsigned long long system_read(const PosixSystemCtx *args)
 }
 
 // the machine's start as the kernel saves it, the line `btime` of /proc/stat
-unsigned long long cli_booted_seconds(void)
+unsigned long long booted_seconds(void)
 {
-    static char s_stat[CLI_SYSTEM_STAT_MAX];
+    static char s_stat[SYSTEM_STAT_MAX];
     (void)EMBED_CALL(system_read, PosixSystemCtx, .path = "/proc/stat", .out = s_stat, .capacity = sizeof(s_stat));
     const char *at = cellul.find(
-        &(CatenaFinitaCfg){.src = s_stat, .cap = sizeof(s_stat), .other = "\nbtime ", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = s_stat, .cap = sizeof(s_stat), .other = "\nbtime ", .other_cap = POOL_BYTES});
     unsigned long long seconds = 0ULL;
-    seconds = (at != NULL) ? EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = at + 7, .at = 0ULL,
-                                        .size = cellul.len(&(CatenaFinitaCfg){.src = at + 7, .cap = CLI_POOL_BYTES}),
+    seconds = (at != NULL) ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 7, .at = 0ULL,
+                                        .size = cellul.len(&(CatenaFinitaCfg){.src = at + 7, .cap = POOL_BYTES}),
                                         .end = NULL)
                            : 0ULL;
     return seconds;
 }
 
 // the audit session the kernel gives each log in, or the desktop's own name for the session where the kernel saves none
-void cli_logon_by_name(const CliCapacityLogonCtx *args)
+void command_line_logon_by_name(const CapacityLogonCtx *args)
 {
     char session[64];
     unsigned long long length = EMBED_CALL(system_read, PosixSystemCtx, .path = "/proc/self/sessionid", .out = session,
                                            .capacity = sizeof(session));
-    length = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = session, .at = length,
+    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = session, .at = length,
                         .set = "\n ");
     session[length] = '\0';
     const int saved =
-        (length > 0ULL) && !cellul.eq(&(CatenaFinitaCfg){.src = session, .other = "4294967295", .cap = CLI_POOL_BYTES});
+        (length > 0ULL) && !cellul.eq(&(CatenaFinitaCfg){.src = session, .other = "4294967295", .cap = POOL_BYTES});
     VerbaLinea named = {args->logon, args->capacity_bytes, 0ULL};
     if (saved)
     {
@@ -90,7 +90,7 @@ void cli_logon_by_name(const CliCapacityLogonCtx *args)
 }
 
 // the folders the system saves its fonts in, for every reader and for the reader alone
-static const CliSystemFolder s_font_folders[3] = {
+static const SystemFolder s_font_folders[3] = {
     {NULL, "/usr/share/fonts"}, {NULL, "/usr/local/share/fonts"}, {"HOME", "/.local/share/fonts"}};
 
 // Linux's facts, its .NET name by the processor that the build targets
@@ -99,6 +99,6 @@ static const CliSystemFolder s_font_folders[3] = {
 #else
 #define SYSTEM_DOTNET_RUNTIME "linux-x64"
 #endif
-const CliSystemFacts g_cli_system_facts =
-    CLI_POSIX_SYSTEM_FACTS("linux", "xdg-open", 0, s_font_folders, "linux", SYSTEM_DOTNET_RUNTIME, 1);
+const SystemFacts g_system_facts =
+    POSIX_SYSTEM_FACTS("linux", "xdg-open", 0, s_font_folders, "linux", SYSTEM_DOTNET_RUNTIME, 1);
 #endif

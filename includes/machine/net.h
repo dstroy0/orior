@@ -10,94 +10,94 @@
 // neither blocks nor logs them.
 #ifndef NET_H
 #define NET_H
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliNetAddressCfg CliNetAddressCfg;
-typedef struct CliNetAddressHostCfg CliNetAddressHostCfg;
-typedef struct CliNetMaxCfg CliNetMaxCfg;
-typedef struct CliNetCfg CliNetCfg;
-typedef struct CliNetHostCfg CliNetHostCfg;
+typedef struct NetAddressCfg NetAddressCfg;
+typedef struct NetAddressHostCfg NetAddressHostCfg;
+typedef struct NetMaxCfg NetMaxCfg;
+typedef struct NetCfg NetCfg;
+typedef struct NetHostCfg NetHostCfg;
 
 // impero blocked from the network, or let on, as the window's setting says
-void cli_net_disable(const CliNetCfg *args);
+void net_disable(const NetCfg *args);
 // whether impero is off the network: as the window set it, or as settings.json says where the window did not set it
-int cli_net_is_disable(void);
-// the host of `address` into `host`, sized for CLI_PATH_MAX_LEN: a URL's, an ssh address's after its user, or the
+int net_is_disable(void);
+// the host of `address` into `host`, sized for PATH_MAX_LEN: a URL's, an ssh address's after its user, or the
 // address itself, without a port
-void cli_net_host_get(const CliNetAddressHostCfg *args);
+void net_host_get(const NetAddressHostCfg *args);
 // whether `host` is this machine's own
-int cli_net_local(const CliNetHostCfg *args);
+int net_local(const NetHostCfg *args);
 // whether `address` is a folder or a file of this machine's, as a repository's remote may be
-int cli_net_path(const CliNetAddressCfg *args);
+int net_path(const NetAddressCfg *args);
 // `address`, asked for a reach for `purpose`. 1 where the reach may go, with a log entry where impero is on the
 // network. 0 with why where impero is off it. This machine's own addresses and paths may go, with no log entry
-int cli_net_reach(const CliNetAddressCfg *args);
-struct CliNetAddressCfg
+int net_reach(const NetAddressCfg *args);
+struct NetAddressCfg
 {
     const char *address;
     const char *purpose;
     VerbaLinea *err_msg;
 };
 
-struct CliNetAddressHostCfg
+struct NetAddressHostCfg
 {
     const char *address;
     char *host;
 };
 
-struct CliNetMaxCfg
+struct NetMaxCfg
 {
     unsigned int max;
     VerbaLinea *out;
 };
 
-struct CliNetCfg
+struct NetCfg
 {
     int off;
 };
 
-struct CliNetHostCfg
+struct NetHostCfg
 {
     const char *host_read;
 };
 
 typedef struct
 {
-    void (*disable)(const CliNetCfg *args);
-} CliNetNs;
-EMBED_TABLE_LAYOUT(CliNetNs, disable);
-EMBED_TABLE_STORAGE CliNetNs cli_net EMBED_UNUSED = {
-    .disable = cli_net_disable,
+    void (*disable)(const NetCfg *args);
+} NetNs;
+EMBED_TABLE_LAYOUT(NetNs, disable);
+EMBED_TABLE_STORAGE NetNs machine_net EMBED_UNUSED = {
+    .disable = net_disable,
 };
 
 typedef struct
 {
-    void (*host_get)(const CliNetAddressHostCfg *args);
-} CliNetAddressHostNs;
-EMBED_TABLE_LAYOUT(CliNetAddressHostNs, host_get);
-EMBED_TABLE_STORAGE CliNetAddressHostNs cli_net_address_host EMBED_UNUSED = {
-    .host_get = cli_net_host_get,
+    void (*host_get)(const NetAddressHostCfg *args);
+} NetAddressHostNs;
+EMBED_TABLE_LAYOUT(NetAddressHostNs, host_get);
+EMBED_TABLE_STORAGE NetAddressHostNs net_address_host EMBED_UNUSED = {
+    .host_get = net_host_get,
 };
 
 typedef struct
 {
-    int (*local)(const CliNetHostCfg *args);
-} CliNetHostNs;
-EMBED_TABLE_LAYOUT(CliNetHostNs, local);
-EMBED_TABLE_STORAGE CliNetHostNs cli_net_host EMBED_UNUSED = {
-    .local = cli_net_local,
+    int (*local)(const NetHostCfg *args);
+} NetHostNs;
+EMBED_TABLE_LAYOUT(NetHostNs, local);
+EMBED_TABLE_STORAGE NetHostNs net_host EMBED_UNUSED = {
+    .local = net_local,
 };
 
 typedef struct
 {
-    int (*path)(const CliNetAddressCfg *args);
-    int (*reach)(const CliNetAddressCfg *args);
-} CliNetAddressNs;
-EMBED_TABLE_LAYOUT(CliNetAddressNs, path, reach);
-EMBED_TABLE_STORAGE CliNetAddressNs cli_net_address EMBED_UNUSED = {
-    .path = cli_net_path,
-    .reach = cli_net_reach,
+    int (*path)(const NetAddressCfg *args);
+    int (*reach)(const NetAddressCfg *args);
+} NetAddressNs;
+EMBED_TABLE_LAYOUT(NetAddressNs, path, reach);
+EMBED_TABLE_STORAGE NetAddressNs net_address EMBED_UNUSED = {
+    .path = net_path,
+    .reach = net_reach,
 };
 
 #endif

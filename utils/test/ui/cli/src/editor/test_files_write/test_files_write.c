@@ -19,7 +19,7 @@
 #include "ui/cli/src/text/base64.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 void setUp(void)
 {
@@ -28,18 +28,18 @@ void setUp(void)
 
 void tearDown(void)
 {
-    cli_tree_forgotten();
+    tree_forgotten();
 }
 
 void test_a_file_written_where_a_folder_exists_is_refused_with_the_systems_reason(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("files_refused", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "taken", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "taken", .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_root_err_msg_text.write, CliFilesRootErrMsgTextCfg, .root = s_root,
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_root_err_msg_text.write, FilesRootErrMsgTextCfg, .root = s_root,
                                  .file = "taken", .text = "x", .length = 1ULL, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     CLI_TEST_ASSERT_CONTAINS("(OS error ", why);

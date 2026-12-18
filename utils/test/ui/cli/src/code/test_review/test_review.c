@@ -99,7 +99,7 @@ void setUp(void)
     cli_unity_begun();
     review_released();
     memor.set(&(MemoriaCfg){.dst = &s_work, .val = 0, .bytes = sizeof(s_work)});
-    platform_text_begun(&s_files, CLI_REVIEW_TEXT, platform_place_g_cli_review_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&s_files, CLI_REVIEW_TEXT, platform_place_g_review_owner, PLATFORM_TIER_MOVABLE);
 }
 
 void tearDown(void)
@@ -214,10 +214,10 @@ void test_the_bar_names_the_sides_and_the_close_leaves_no_rows(void)
     char out[256];
     VerbaLinea line = {out, sizeof(out), 0ULL};
     EMBED_CALL(cli_review_row_table.sentence, CliReviewRowCfg, .part = CLI_REVIEW_SENTENCE_SIDES, .out = &line);
-    CLI_TEST_ASSERT_TEXT(cli_message("diff-view-open.last-commit-then-working"), out, line.at);
+    CLI_TEST_ASSERT_TEXT(command_line_message("diff-view-open.last-commit-then-working"), out, line.at);
     line.at = 0ULL;
     EMBED_CALL(cli_review_row_table.sentence, CliReviewRowCfg, .part = CLI_REVIEW_SENTENCE_EMPTY, .out = &line);
-    CLI_TEST_ASSERT_TEXT(cli_message("diff-view-open.no-changes-since-commit"), out, line.at);
+    CLI_TEST_ASSERT_TEXT(command_line_message("diff-view-open.no-changes-since-commit"), out, line.at);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = NULL));
     EMBED_CALL(cli_review_opening.close, CliReviewOpenCfg, .root = NULL);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_review_opening.is_open, CliReviewOpenCfg, .root = NULL));

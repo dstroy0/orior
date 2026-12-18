@@ -20,26 +20,26 @@
 #include <unistd.h>
 
 // the max bytes of a process's name and line read
-#define CLI_PROCESS_TEXT (1u << 16u)
+#define PROCESS_TEXT (1u << 16u)
 
-static char s_name[CLI_PROCESS_TEXT];
-static char s_command[CLI_PROCESS_TEXT];
+static char s_name[PROCESS_TEXT];
+static char s_command[PROCESS_TEXT];
 
-void cli_processes_each(const CliContextCtx *args)
+void command_line_processes_each(const ContextCtx *args)
 {
     const char *const words[4] = {"ps", "-eo", "pid=,comm=,args=", NULL};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    CliRunResult *const run_result = cli_run_result_alloc();
-    if (!EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
+    RunResult *const run_result = run_result_alloc();
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
                     .run_result = run_result, .err_msg = &err_msg))
     {
-        EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+        EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         return;
     }
     for (unsigned long long start = 0ULL; start < run_result->out_size;)
     {
-        const unsigned long long end = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = run_result->out,
+        const unsigned long long end = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = run_result->out,
                                                   .at = start, .size = run_result->out_size)
                                            .stop;
         // the line's words apart by spaces: its number, its name, then the words of its line joined by one space
@@ -51,13 +51,13 @@ void cli_processes_each(const CliContextCtx *args)
         for (unsigned long long at = start; at < end;)
         {
             while ((at < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                      .src = " \t\r\f\v", .cap = CLI_POOL_BYTES, .byte = run_result->out[at]}) != NULL))
+                                      .src = " \t\r\f\v", .cap = POOL_BYTES, .byte = run_result->out[at]}) != NULL))
             {
                 at += 1ULL;
             }
             const unsigned long long first = at;
             while ((at < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                      .src = " \t\r\f\v", .cap = CLI_POOL_BYTES, .byte = run_result->out[at]}) == NULL))
+                                      .src = " \t\r\f\v", .cap = POOL_BYTES, .byte = run_result->out[at]}) == NULL))
             {
                 at += 1ULL;
             }
@@ -75,13 +75,13 @@ void cli_processes_each(const CliContextCtx *args)
             }
             if (index == 1u)
             {
-                EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &name,
+                EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name,
                            .text_bytes = (const unsigned char *)run_result->out + first, .length = at - first);
             }
             else if (index > 1u)
             {
                 mmgr_line_put(&command, (command.at > 0ULL) ? " " : "");
-                EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &command,
+                EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &command,
                            .text_bytes = (const unsigned char *)run_result->out + first, .length = at - first);
             }
             index += 1u;
@@ -90,14 +90,14 @@ void cli_processes_each(const CliContextCtx *args)
         mmgr_line_finish(&command);
         if ((index >= 2u) && number && (pid <= 0xffffffffULL))
         {
-            EMBED_CALL(args->each_callback, CliEachPidNameCommandCfg, .context = args->context,
+            EMBED_CALL(args->each_callback, EachPidNameCommandCfg, .context = args->context,
                        .pid = (unsigned int)pid, .name = s_name, .command = s_command);
         }
         start = end + 1ULL;
     }
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
 }
-int cli_process_memory(const CliPidCtx *args)
+int command_line_process_memory(const PidCtx *args)
 {
     struct rusage_info_v4 info;
     // a process id the system gives is below what an int counts, and the call writes a rusage_info_v4 where a caller
@@ -118,7 +118,7 @@ int cli_process_memory(const CliPidCtx *args)
     return 1;
 }
 
-int cli_process_by_name(const CliCapacityPidCtx *args)
+int command_line_process_by_name(const CapacityPidCtx *args)
 {
     // a process id the system gives is below what an int counts, and a capacity is far below what a embed_u32 counts
     return proc_name((int)args->pid, args->name_out, (embed_u32)args->capacity_bytes) > 0;

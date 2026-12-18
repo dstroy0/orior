@@ -8,7 +8,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // the max requests sent at once, each in a fixed work state outside the pool, with its body, its raw answer and the
 // answer undone. There they punch no hole in the persistent tier. Also the stamp of each place's grant, and the wake
@@ -19,7 +19,7 @@
 static CliRequestsWorkState s_work_states[CLI_REQUESTS_WORK_STATES];
 static unsigned char s_work_bytes[CLI_REQUESTS_WORK_STATES][REQUESTS_WORK_BYTES];
 static embed_word s_work_stamps[CLI_REQUESTS_WORK_STATES];
-static CliWake s_wake = CLI_WAKE_INIT;
+static Wake s_wake = WAKE_INIT;
 
 // The places as a ticket ring of embedded_types, one place for each work state, behind its turnstiles. Then the next
 // ticket
@@ -37,9 +37,9 @@ CliRequestsWorkState *cli_requests_work_state_alloc(void)
     unsigned int place = CLI_REQUESTS_WORK_STATES;
     while (place == CLI_REQUESTS_WORK_STATES)
     {
-        const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_wake);
+        const unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wake);
         embed_word stamp = 0u;
-        place = cli_ticket_place_taken(&s_work_ring, &s_work_turnstiles, &s_work_ticket, (unsigned char *)s_work_states,
+        place = ticket_place_taken(&s_work_ring, &s_work_turnstiles, &s_work_ticket, (unsigned char *)s_work_states,
                                        sizeof(s_work_states[0]), &stamp);
         if (place < CLI_REQUESTS_WORK_STATES)
         {
@@ -47,7 +47,7 @@ CliRequestsWorkState *cli_requests_work_state_alloc(void)
         }
         if (place == CLI_REQUESTS_WORK_STATES)
         {
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_wake, .seen = wake_seen);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_wake, .seen = wake_seen);
         }
     }
     // the work state of the place: its read state, the body, the raw answer and the answer undone in its fixed
@@ -77,8 +77,8 @@ void cli_requests_work_state_free(const CliRequestsSizeErrMsgCtx *args)
     mmgr_buf_zero(args->work_state->unpacked, args->work_state->answer.size);
     const unsigned int place = (unsigned int)(args->work_state - s_work_states);
     mmgr_buf_zero(args->work_state, sizeof(*args->work_state));
-    cli_ticket_place_given(&s_work_ring, &s_work_turnstiles, s_work_stamps[place]);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
+    ticket_place_given(&s_work_ring, &s_work_turnstiles, s_work_stamps[place]);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_wake);
 }
 
 typedef struct
@@ -96,7 +96,7 @@ typedef struct
 EMBED_INLINE void send_fail(const RequestsSendCtx *args)
 {
     CliRequestsAnswer *const answer = &args->work_state->answer;
-    answer->at = cli_wall_milliseconds();
+    answer->at = wall_milliseconds();
     memor.cpy(&(MemoriaCfg){.dst = answer->url, .src = args->work_state->hop.url, .bytes = sizeof(answer->url)});
     answer->status = 0u;
     answer->reason.size = 0ULL;
@@ -179,7 +179,7 @@ EMBED_INLINE int send_redirect(const RequestsSendCtx *args)
 
 void cli_requests_send(const CliRequestsSentCtx *args)
 {
-    const unsigned long long began = cli_clock_microseconds();
+    const unsigned long long began = clock_microseconds();
     CliRequestsWorkState *const work_state = args->work_state;
     if (&work_state->hop != args->sent)
     {
@@ -188,7 +188,7 @@ void cli_requests_send(const CliRequestsSentCtx *args)
     work_state->answer.redirects = 0u;
     do
     {
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         work_state->answer.has_failed = 0;
         if (!EMBED_CALL(cli_requests_err_msg_work_state_internal.once, CliRequestsErrMsgWorkStateCtx,
@@ -197,7 +197,7 @@ void cli_requests_send(const CliRequestsSentCtx *args)
             EMBED_CALL(send_fail, RequestsSendCtx, .work_state = work_state, .failed = why, .size = err_msg.at);
         }
     } while (EMBED_CALL(send_redirect, RequestsSendCtx, .sent = args->sent, .work_state = work_state));
-    work_state->answer.times.total = (double)((cli_clock_microseconds() - began + 50u) / 100u) / 10.0;
+    work_state->answer.times.total = (double)((clock_microseconds() - began + 50u) / 100u) / 10.0;
 }
 
 int cli_requests_sent_at(const CliRequestsTextCfg *args)
@@ -211,7 +211,7 @@ int cli_requests_sent_at(const CliRequestsTextCfg *args)
                           .err_msg = args->err_msg);
     if (sent && !mmgr_line_ok(&key_line))
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-send.request-larger-than-impero"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-send.request-larger-than-impero"));
         sent = 0;
     }
     if (sent)
@@ -286,7 +286,7 @@ int cli_requests_sent(const CliRequestsSendCfg *args)
     const int answered = fits && !answer->has_failed;
     if (!fits)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-send.request-larger-than-impero"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-send.request-larger-than-impero"));
     }
     else if (!answered)
     {

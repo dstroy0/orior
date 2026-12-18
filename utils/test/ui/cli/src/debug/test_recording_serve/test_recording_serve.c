@@ -32,13 +32,13 @@ static void said(const char *word)
     sent(word, CLI_UNITY_LENGTH(word));
 }
 
-static int message_send_given(const CliDapMessageCfg *args)
+static int message_send_given(const DapMessageCfg *args)
 {
     sent(args->message, args->size);
     return 1;
 }
 
-static int message_itself_given(const CliDapMessageCfg *args)
+static int message_itself_given(const DapMessageCfg *args)
 {
     said("itself");
     sent(args->message, args->size);
@@ -50,13 +50,13 @@ static void stopped_send_given(const CliRecordingDapReasonCtx *args)
     said(args->reason);
 }
 
-static void dap_ref_given(const CliDapCfg *args)
+static void dap_ref_given(const DapCfg *args)
 {
     (void)args;
     said("ref");
 }
 
-static void dap_unref_given(const CliDapCfg *args)
+static void dap_unref_given(const DapCfg *args)
 {
     (void)args;
     said("unref");
@@ -67,7 +67,7 @@ static int s_starts;
 static int s_takes_shim;
 static long long s_code;
 
-static int spawn_feed_given(const CliWordsErrMsgCtx *args)
+static int spawn_feed_given(const WordsErrMsgCtx *args)
 {
     if (!s_starts)
     {
@@ -80,32 +80,32 @@ static int spawn_feed_given(const CliWordsErrMsgCtx *args)
     return 1;
 }
 
-static int spawn_write_given(const CliPipeHandleCtx *args)
+static int spawn_write_given(const PipeHandleCtx *args)
 {
     said((args->size > 0ULL) ? "shim" : "no-shim");
     return s_takes_shim;
 }
 
-static void input_close_given(const CliSpawnedCtx *args)
+static void input_close_given(const SpawnedCtx *args)
 {
     (void)args;
     said("input-closed");
 }
 
-static long long wait_given(const CliSpawnedCtx *args)
+static long long wait_given(const SpawnedCtx *args)
 {
     (void)args;
     said("waited");
     return s_code;
 }
 
-static void close_given(const CliSpawnedCtx *args)
+static void close_given(const SpawnedCtx *args)
 {
     (void)args;
     said("closed");
 }
 
-static void kill_given(const CliColsCtx *args)
+static void kill_given(const ColsCtx *args)
 {
     (void)args;
     said("killed");
@@ -114,10 +114,10 @@ static void kill_given(const CliColsCtx *args)
 // Where threads start, the reader's thread is kept and runs on the case's thread when the run's end waits for it.
 // Otherwise the start fails, and the run reads on the case's thread at once
 static int s_threads_start;
-static CliThread *s_started[2];
+static Thread *s_started[2];
 static unsigned int s_started_count;
 
-static int thread_start_given(const CliThreadCtx *args)
+static int thread_start_given(const ThreadCtx *args)
 {
     if (s_threads_start)
     {
@@ -127,17 +127,17 @@ static int thread_start_given(const CliThreadCtx *args)
     return s_threads_start;
 }
 
-static unsigned int wake_read_given(const CliWakeCtx *args)
+static unsigned int wake_read_given(const WakeCtx *args)
 {
-    return EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = args->wake);
+    return EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = args->wake);
 }
 
-static void wake_all_given(const CliWakeCtx *args)
+static void wake_all_given(const WakeCtx *args)
 {
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = args->wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = args->wake);
 }
 
-static void wake_wait_seen_given(const CliWakeCtx *args)
+static void wake_wait_seen_given(const WakeCtx *args)
 {
     (void)args;
     said("waiting");
@@ -167,7 +167,7 @@ static const char *s_run_text;
 static unsigned long long s_run_size;
 static unsigned long long s_run_at;
 
-static unsigned long long spawn_read_given(const CliCapacityPipeHandleCtx *args)
+static unsigned long long spawn_read_given(const CapacityPipeHandleCtx *args)
 {
     if ((args->pipe_handle != 2ULL) || (s_run_at >= s_run_size))
     {
@@ -187,49 +187,49 @@ static int test_python_given(const CliTestRunsCfg *args)
 {
     if (s_python_found)
     {
-        mmgr_line_put(&(VerbaLinea){args->python, CLI_PATH_MAX_LEN, 0ULL}, "/found/python3");
+        mmgr_line_put(&(VerbaLinea){args->python, PATH_MAX_LEN, 0ULL}, "/found/python3");
     }
     return s_python_found;
 }
 
-static const CliDapMessageNs s_test_message = {.send = message_send_given, .itself = message_itself_given};
+static const DapMessageNs s_test_message = {.send = message_send_given, .itself = message_itself_given};
 static const CliRecordingDapReasonNs s_test_reason = {.replay_stopped_send = stopped_send_given};
-static const CliDapNsTable s_test_dap = {.ref = dap_ref_given, .unref = dap_unref_given};
-static const CliWordsErrMsgNs s_test_words = {.spawn_feed = spawn_feed_given};
-static const CliPipeHandleNs s_test_pipe = {.spawn_write = spawn_write_given};
-static const CliSpawnedNs s_test_spawned = {
+static const DapNsTable s_test_dap = {.ref = dap_ref_given, .unref = dap_unref_given};
+static const WordsErrMsgNs s_test_words = {.spawn_feed = spawn_feed_given};
+static const PipeHandleNs s_test_pipe = {.spawn_write = spawn_write_given};
+static const SpawnedNs s_test_spawned = {
     .spawn_input_close = input_close_given, .spawn_wait = wait_given, .spawn_close = close_given};
-static const CliColsNs s_test_cols = {.spawn_kill = kill_given};
-static const CliThreadNs s_test_thread = {.thread_start = thread_start_given};
-static const CliCapacityPipeHandleNs s_test_read = {.spawn_read = spawn_read_given};
+static const ColsNs s_test_cols = {.spawn_kill = kill_given};
+static const ThreadNs s_test_thread = {.thread_start = thread_start_given};
+static const CapacityPipeHandleNs s_test_read = {.spawn_read = spawn_read_given};
 static const CliTestRunsNs s_test_runs = {.test_python = test_python_given};
-static const CliWakeNs s_test_wake = {
+static const WakeNs s_test_wake = {
     .wake_all = wake_all_given, .wake_read = wake_read_given, .wake_wait_seen = wake_wait_seen_given};
 
 #define platform_pool_pass_entered pass_entered_given
-#define cli_wake_internal s_test_wake
-#define cli_dap_message s_test_message
+#define wake_internal s_test_wake
+#define dap_message s_test_message
 #define cli_recording_dap_reason_internal s_test_reason
-#define cli_dap s_test_dap
-#define cli_words_err_msg_internal s_test_words
-#define cli_pipe_handle_internal s_test_pipe
-#define cli_spawned_internal s_test_spawned
-#define cli_cols_internal s_test_cols
-#define cli_thread_internal s_test_thread
-#define cli_capacity_pipe_handle_internal s_test_read
+#define debug_dap s_test_dap
+#define words_err_msg_internal s_test_words
+#define pipe_handle_internal s_test_pipe
+#define spawned_internal s_test_spawned
+#define cols_internal s_test_cols
+#define thread_internal s_test_thread
+#define capacity_pipe_handle_internal s_test_read
 #define cli_test_runs s_test_runs
 #include "ui/cli/src/debug/recording_serve.c"
 #undef platform_pool_pass_entered
-#undef cli_wake_internal
-#undef cli_dap_message
+#undef wake_internal
+#undef dap_message
 #undef cli_recording_dap_reason_internal
-#undef cli_dap
-#undef cli_words_err_msg_internal
-#undef cli_pipe_handle_internal
-#undef cli_spawned_internal
-#undef cli_cols_internal
-#undef cli_thread_internal
-#undef cli_capacity_pipe_handle_internal
+#undef debug_dap
+#undef words_err_msg_internal
+#undef pipe_handle_internal
+#undef spawned_internal
+#undef cols_internal
+#undef thread_internal
+#undef capacity_pipe_handle_internal
 #undef cli_test_runs
 
 // ---- the fixture ----
@@ -242,15 +242,15 @@ static const char s_lines[] =
     "[\"call\",3,1,0,\"grow\",1]\n[\"line\",3,2,{\"n\":\"2\"},[]]\n[\"line\",3,3,{\"n\":\"3\"},[]]\n"
     "[\"raise\",3,3,\"ValueError\",\"too big\"]\n[\"return\",3,\"None\"]\n[\"line\",1,7,{\"b\":\"3\"},[]]\n";
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
-static CliDap *const s_no_dap = NULL;
+static Dap *const s_no_dap = NULL;
 
 // the file `name` of the case written with `text`, its path into `path`
 static void recording_written(const char *name, const char *text, char *path)
 {
     cli_unity_file(s_dir, name, text);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
 }
 
 // the recorder's message that its run recorded `lines`, with `code` as its JSON: the recording read and served. The
@@ -266,19 +266,19 @@ static void recorded(const char *lines, const char *code)
     mmgr_line_put(&name_line, ".jsonl");
     (void)mmgr_line_finish(&name_line);
     s_written += 1ULL;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     recording_written(name, lines, path);
-    static char s_message[2u * CLI_PATH_MAX_LEN];
+    static char s_message[2u * PATH_MAX_LEN];
     VerbaLinea line = {s_message, sizeof(s_message), 0ULL};
     // the path as JSON quotes it, a backslash of a Windows path written twice
     mmgr_line_put(&line, "{\"type\":\"orior\",\"event\":\"recorded\",\"out\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &line,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &line,
                .text_bytes = (const unsigned char *)path, .length = CLI_UNITY_LENGTH(path));
     mmgr_line_put(&line, ",\"code\":");
     mmgr_line_put(&line, code);
     mmgr_line_ch(&line, '}');
-    unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_message, mmgr_line_finish(&line), &root);
+    unsigned int root = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_message, mmgr_line_finish(&line), &root);
     cli_recording_on_record(&(CliRecordingDapJsonCtx){.dap = s_no_dap, .json = json, .message = root});
 }
 
@@ -288,7 +288,7 @@ static const char *message_of(const char *id, const char *code, unsigned long lo
 {
     static char s_text[512];
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = id,
+    command_line_message_put(&(MessageCfg){.id = id,
                                      .out = &line,
                                      .names = (const char *const[]){"code"},
                                      .values = (const char *const[]){code},
@@ -303,7 +303,7 @@ static const char *message_of(const char *id, const char *code, unsigned long lo
 // a breakpoint set on line 2 of the recorded file
 static void breakpoint_set(void)
 {
-    char key[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
     EMBED_CALL(cli_recording_path_internal.replay_key, CliRecordingPathCtx, .path = "/tree/a.py", .key = key);
     memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->break_files[0], .src = key, .bytes = CLI_UNITY_LENGTH(key) + 1ULL});
     g_cli_replay->break_lines[0][0] = 2u;
@@ -338,7 +338,7 @@ void setUp(void)
     s_passes = 0u;
     s_has_running = 0;
     // the replay's tree and program, and its Python
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     recording_written("r.jsonl", s_lines, path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
     memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
@@ -407,7 +407,7 @@ void test_a_run_that_does_not_take_the_shim_is_killed_and_says_so(void)
     TEST_ASSERT_EQUAL_STRING("|shim|input-closed|killed|waited|closed", s_sent);
     char expected[256];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "recording-serve.cannot-give-shim",
+    command_line_message_put(&(MessageCfg){.id = "recording-serve.cannot-give-shim",
                                      .out = &line,
                                      .names = (const char *const[]){"python"},
                                      .values = (const char *const[]){"/usr/bin/python3"},
@@ -424,7 +424,7 @@ void test_a_replay_with_no_python_takes_the_one_found_or_says_none_is(void)
     s_python_found = 0;
     s_sent[0] = '\0';
     TEST_ASSERT_FALSE(run_started(why, sizeof(why)));
-    TEST_ASSERT_EQUAL_STRING(cli_message("profile.cannot-find-python-set"), why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("profile.cannot-find-python-set"), why);
     TEST_ASSERT_EQUAL_STRING("", s_sent);
 }
 
@@ -577,8 +577,8 @@ void test_a_raise_on_a_breakpoints_line_stops_there_as_the_breakpoint(void)
 void test_a_message_that_names_no_recording_says_nothing_ran(void)
 {
     static const char s_message[] = "{\"type\":\"orior\",\"event\":\"recorded\",\"code\":0}";
-    unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_message, sizeof(s_message) - 1u, &root);
+    unsigned int root = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_message, sizeof(s_message) - 1u, &root);
     cli_recording_on_record(&(CliRecordingDapJsonCtx){.dap = s_no_dap, .json = json, .message = root});
     CLI_TEST_ASSERT_CONTAINS(message_of("recording-serve.nothing-recorded", "0", 0ULL), s_sent);
     CLI_TEST_ASSERT_CONTAINS("|{\"type\":\"event\",\"event\":\"terminated\",\"body\":{}}", s_sent);

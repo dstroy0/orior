@@ -9,53 +9,53 @@
 
 #if defined(_WIN32)
 
-unsigned int cli_jupyter_reader_folders(const CliJupyterSystemCtx *args)
+unsigned int jupyter_reader_folders(const JupyterSystemCtx *args)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "APPDATA", .value_out = home,
                     .capacity = sizeof(home)))
     {
         return args->count;
     }
-    return EMBED_CALL(cli_jupyter_system.folder_append, CliJupyterSystemCtx, .folders = args->folders,
+    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders,
                       .count = args->count, .folder = home, .name = "jupyter");
 }
 
-unsigned int cli_jupyter_shared_folders(const CliJupyterSystemCtx *args)
+unsigned int jupyter_shared_folders(const JupyterSystemCtx *args)
 {
-    char shared[CLI_PATH_MAX_LEN];
+    char shared[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PROGRAMDATA",
                     .value_out = shared, .capacity = sizeof(shared)))
     {
         return args->count;
     }
-    return EMBED_CALL(cli_jupyter_system.folder_append, CliJupyterSystemCtx, .folders = args->folders,
+    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders,
                       .count = args->count, .folder = shared, .name = "jupyter");
 }
 
-void cli_jupyter_status(const CliJupyterSystemCtx *args)
+void jupyter_status(const JupyterSystemCtx *args)
 {
     char code[24];
     VerbaLinea code_line = {code, sizeof(code), 0ULL};
     mmgr_line_decimal_signed(&code_line, args->code);
     const char *const shown = (mmgr_line_finish(&code_line) != 0ULL) ? code : "";
-    cli_message_put(&(CliMessageCfg){.id = "jupyter.exit-code",
+    command_line_message_put(&(MessageCfg){.id = "jupyter.exit-code",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"code"},
                                      .values = &shown,
                                      .count = 1u});
 }
 
-const char *cli_jupyter_env_python(void)
+const char *jupyter_env_python(void)
 {
     return "python.exe";
 }
 
 // the event the kernel inherits, its number in JPY_INTERRUPT_EVENT
-unsigned int cli_jupyter_interrupt_setting(const CliJupyterSystemCtx *args)
+unsigned int jupyter_interrupt_setting(const JupyterSystemCtx *args)
 {
-    CliKernel *const kernel = args->kernel;
-    kernel->interrupt_event = cli_event_inheritable();
+    JupyterKernel *const kernel = args->kernel;
+    kernel->interrupt_event = event_inheritable();
     VerbaLinea number = {kernel->event_number, sizeof(kernel->event_number), 0ULL};
     mmgr_line_decimal(&number, kernel->interrupt_event, 1u);
     mmgr_line_finish(&number);
@@ -64,16 +64,16 @@ unsigned int cli_jupyter_interrupt_setting(const CliJupyterSystemCtx *args)
 }
 
 // the kernel's whole tree, as a kernel's own children would outlive it
-void cli_jupyter_children_end(const CliJupyterSystemCtx *args)
+void jupyter_children_end(const JupyterSystemCtx *args)
 {
-    EMBED_CALL(cli_id_internal.spawn_tree_end, CliIdCtx, .id_u64 = args->kernel->spawned.id);
+    EMBED_CALL(id_internal.spawn_tree_end, IdCtx, .id_u64 = args->kernel->spawned.id);
 }
 
-int cli_jupyter_kernel_interrupt(const CliJupyterSystemCtx *args)
+int jupyter_kernel_interrupt(const JupyterSystemCtx *args)
 {
-    if (!EMBED_CALL(cli_event_internal.event_set, CliEventCtx, .event = args->kernel->interrupt_event))
+    if (!EMBED_CALL(event_internal.event_set, EventCtx, .event = args->kernel->interrupt_event))
     {
-        mmgr_line_put(args->err_msg, cli_message("jupyter.interrupt-failed"));
+        mmgr_line_put(args->err_msg, command_line_message("jupyter.interrupt-failed"));
         return 0;
     }
     return 1;

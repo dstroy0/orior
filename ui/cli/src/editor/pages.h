@@ -120,7 +120,7 @@ struct CliPagesOutErrMsgCfg
     const char *key;
     VerbaLinea *out;
     VerbaLinea *err_msg;
-    const CliEdit *const *changes;
+    const Edit *const *changes;
     const unsigned int *edits;
     unsigned int count_u32;
 };
@@ -140,7 +140,7 @@ struct CliPagesOutErrMsgNeedleCfg
     const char *key;
     VerbaLinea *out;
     VerbaLinea *err_msg;
-    const CliDocNeedle *needle;
+    const DocNeedle *needle;
     unsigned long long max;
 };
 

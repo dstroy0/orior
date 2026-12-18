@@ -12,50 +12,50 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the bash of the case, the same on every machine. The case needs no other program
-static int bash_given(const CliRunnerNameCfg *args)
+static int bash_given(const RunnerNameCfg *args)
 {
-    VerbaLinea line = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, "/bin/bash");
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-static void python_given(const CliRunnerNameCfg *args)
+static void python_given(const RunnerNameCfg *args)
 {
     (void)args;
 }
 
-static int build_given(const CliRunnerNameCfg *args)
+static int build_given(const RunnerNameCfg *args)
 {
     (void)args;
     return 0;
 }
 
-static const CliRunnerNameNs s_test_name = {bash_given, python_given, build_given};
+static const RunnerNameNs s_test_name = {bash_given, python_given, build_given};
 
-#define cli_runner_name s_test_name
+#define runner_name s_test_name
 #include "ui/cli/src/runs/runner_command.c"
-#undef cli_runner_name
+#undef runner_name
 
 // the room of a value that a bash step passes on, its NUL among it
-#define TEST_BASHED (CLI_PATH_MAX_LEN * 4u)
+#define TEST_BASHED (PATH_MAX_LEN * 4u)
 
-static CliJob s_jobs[4];
+static CatalogJob s_jobs[4];
 
-static CliParam s_params[4];
+static Param s_params[4];
 
-static CliStep s_steps[4];
+static CatalogStep s_steps[4];
 
-static CliArg s_args[4];
+static Arg s_args[4];
 
 static unsigned int s_lists[4];
 
 static char s_text[2u * TEST_BASHED];
 
-static CliCatalog s_catalog;
+static Catalog s_catalog;
 
-static CliValues s_values;
+static Values s_values;
 
-static CliCommand s_command;
+static Command s_command;
 
 static char s_displayed[2u * TEST_BASHED];
 
@@ -67,14 +67,14 @@ static char s_long[TEST_BASHED + 1u];
 // the catalog of one bash step emptied, and the values with it
 static void step_created(void)
 {
-    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 4u,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 4u,
                .params = s_params, .params_max = 4u, .steps = s_steps, .steps_max = 4u, .request = s_args,
                .args_max = 4u, .lists = s_lists, .lists_max = 4u, .text_out = s_text, .text_max = sizeof(s_text));
-    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = "run",
+    (void)EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = "run",
                      .group = "build", .title = "run", .file = "run.sh", .about = "", .opens = "");
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = &s_catalog,
-               .program = CLI_PROGRAM_BASH, .text = "run.sh", .tool_program = NULL, .system = 0);
-    EMBED_CALL(cli_catalog_key_values.values_begin, CliCatalogKeyValuesCfg, .values_out = &s_values);
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_catalog,
+               .program = PROGRAM_BASH, .text = "run.sh", .tool_program = NULL, .system = 0);
+    EMBED_CALL(catalog_key_values.values_begin, CatalogKeyValuesCfg, .values_out = &s_values);
 }
 
 // s_long made `length` bytes long
@@ -93,7 +93,7 @@ static int command_made(void)
 {
     VerbaLinea line = {s_displayed, sizeof(s_displayed), 0ULL};
     VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
-    const int made = EMBED_CALL(cli_runner_command_table.command, CliRunnerCommandCfg, .root = ".",
+    const int made = EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = ".",
                                 .catalog = &s_catalog, .step = &s_catalog.step[0], .values = &s_values,
                                 .command = &s_command, .displayed = &line, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
@@ -116,9 +116,9 @@ void tearDown(void)
 
 void test_a_bash_word_that_fills_its_room_less_the_nul_is_passed_on(void)
 {
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_VALUE, .a = "input",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = "input",
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_VALUE,
+               .a = "input", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "input",
                .value = long_made(TEST_BASHED - 1u));
     TEST_ASSERT_TRUE(command_made());
     const char *const last = s_command.words.word_text[s_command.words.count - 1u];
@@ -127,37 +127,37 @@ void test_a_bash_word_that_fills_its_room_less_the_nul_is_passed_on(void)
 
 void test_a_bash_word_past_its_room_refuses_the_step(void)
 {
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_VALUE, .a = "input",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = "input",
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_VALUE,
+               .a = "input", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "input",
                .value = long_made(TEST_BASHED));
     TEST_ASSERT_FALSE(command_made());
-    TEST_ASSERT_EQUAL_STRING(cli_message("runner-command.step-s-command-longer"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("runner-command.step-s-command-longer"), s_why);
 }
 
 void test_a_bash_setting_past_its_room_refuses_the_step(void)
 {
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_ENV, .a = "INPUT",
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_ENV, .a = "INPUT",
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(cli_catalog_key_values.values_append, CliCatalogKeyValuesCfg, .values_out = &s_values, .key = "INPUT",
+    EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = &s_values, .key = "INPUT",
                .value = long_made(TEST_BASHED));
     TEST_ASSERT_FALSE(command_made());
-    TEST_ASSERT_EQUAL_STRING(cli_message("runner-command.step-s-command-longer"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("runner-command.step-s-command-longer"), s_why);
 }
 
 // ---- cli_arg_format_with ----
 
 void test_a_format_past_the_room_of_its_fill_refuses_the_step(void)
 {
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_FORMAT,
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_FORMAT,
                .a = long_made(TEST_BASHED), .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     TEST_ASSERT_FALSE(command_made());
-    TEST_ASSERT_EQUAL_STRING(cli_message("runner-command.step-s-command-longer"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("runner-command.step-s-command-longer"), s_why);
 }
 
 void test_a_format_that_fills_its_room_less_the_nul_is_a_word(void)
 {
-    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_FORMAT,
+    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = &s_catalog, .type_u32 = ARG_FORMAT,
                .a = long_made(TEST_BASHED - 1u), .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     TEST_ASSERT_TRUE(command_made());
     const char *const last = s_command.words.word_text[s_command.words.count - 1u];

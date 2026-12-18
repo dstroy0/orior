@@ -8,35 +8,35 @@
 #include "../cli/cli_check.h"
 
 // the named color called `required`: whether one has the name and its color is `color`
-static int named_is(const GuiPalette *palette, const char *required, GuiColor color)
+static int named_is(const Palette *palette, const char *required, Color color)
 {
-    const unsigned int count = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette);
+    const unsigned int count = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         char name[64];
-        EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = palette, .at = at, .name = name,
+        EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = palette, .at = at, .name = name,
                    .size = sizeof(name));
         if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = required, .cap = sizeof(name)}))
         {
-            return EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = palette, .at = at) == color;
+            return EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = palette, .at = at) == color;
         }
     }
     return 0;
 }
 
 // whether every named color's name differs from every other's
-static int named_differ(const GuiPalette *palette)
+static int named_differ(const Palette *palette)
 {
-    const unsigned int count = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette);
+    const unsigned int count = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         char name[64];
-        EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = palette, .at = at, .name = name,
+        EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = palette, .at = at, .name = name,
                    .size = sizeof(name));
         for (unsigned int other = at + 1u; other < count; other += 1u)
         {
             char other_name[64];
-            EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = palette, .at = other, .name = other_name,
+            EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = palette, .at = other, .name = other_name,
                        .size = sizeof(other_name));
             if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = other_name, .cap = sizeof(name)}))
             {
@@ -48,20 +48,20 @@ static int named_differ(const GuiPalette *palette)
 }
 
 // The C plugin's tokens in the dark scheme, as its plugin.json gives them. Two tokens share a color twice
-static const GuiColor s_tokens_dark[] = {
-    GUI_RGB(0x6eu, 0x6bu, 0x99u), GUI_RGB(0x9eu, 0x9bu, 0xc4u), GUI_RGB(0x9eu, 0xa3u, 0xb5u),
-    GUI_RGB(0x7fu, 0xd8u, 0xe8u), GUI_RGB(0xf0u, 0xa0u, 0x7au), GUI_RGB(0x6fu, 0xdcu, 0xb4u),
-    GUI_RGB(0x7fu, 0xd8u, 0xe8u), GUI_RGB(0xaeu, 0xd6u, 0x94u), GUI_RGB(0xa8u, 0xc8u, 0xffu),
-    GUI_RGB(0xc9u, 0xb8u, 0xffu), GUI_RGB(0xf2u, 0xd4u, 0x8au), GUI_RGB(0xa4u, 0x8cu, 0xffu),
-    GUI_RGB(0xf2u, 0xd4u, 0x8au), GUI_RGB(0xffu, 0xffu, 0xffu), GUI_RGB(0xf2u, 0x9bu, 0xb0u),
-    GUI_RGB(0x9fu, 0xe3u, 0xc8u),
+static const Color s_tokens_dark[] = {
+    FORMATS_RGB(0x6eu, 0x6bu, 0x99u), FORMATS_RGB(0x9eu, 0x9bu, 0xc4u), FORMATS_RGB(0x9eu, 0xa3u, 0xb5u),
+    FORMATS_RGB(0x7fu, 0xd8u, 0xe8u), FORMATS_RGB(0xf0u, 0xa0u, 0x7au), FORMATS_RGB(0x6fu, 0xdcu, 0xb4u),
+    FORMATS_RGB(0x7fu, 0xd8u, 0xe8u), FORMATS_RGB(0xaeu, 0xd6u, 0x94u), FORMATS_RGB(0xa8u, 0xc8u, 0xffu),
+    FORMATS_RGB(0xc9u, 0xb8u, 0xffu), FORMATS_RGB(0xf2u, 0xd4u, 0x8au), FORMATS_RGB(0xa4u, 0x8cu, 0xffu),
+    FORMATS_RGB(0xf2u, 0xd4u, 0x8au), FORMATS_RGB(0xffu, 0xffu, 0xffu), FORMATS_RGB(0xf2u, 0x9bu, 0xb0u),
+    FORMATS_RGB(0x9fu, 0xe3u, 0xc8u),
 };
 #define TOKENS_DARK (sizeof(s_tokens_dark) / sizeof(s_tokens_dark[0]))
 
 // the contrast of `color` with `ground`, in tenths
-static unsigned int contrast_with(GuiColor color, GuiColor ground)
+static unsigned int contrast_with(Color color, Color ground)
 {
-    return EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = color,
+    return EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = color,
                       .back = ground, .background_fill = ground);
 }
 
@@ -69,16 +69,16 @@ static unsigned int contrast_with(GuiColor color, GuiColor ground)
 // ground has as much contrast with the ground of `own` at the least. Two tokens of one color share a rung, and two
 // tokens of two colors get two rungs. Whether each holds goes in `kept`, in that order. The least and the most
 // contrast of a token with that ground go in `bounds`
-static void scheme_helix_checked(GuiPaletteOwn *own, GuiColor dark_ground, int *kept, unsigned int *bounds)
+static void scheme_helix_checked(PaletteOwn *own, Color dark_ground, int *kept, unsigned int *bounds)
 {
-    EMBED_CALL(gui_palette_own.tokens_clear, GuiPaletteOwnCfg, .own = own);
+    EMBED_CALL(window_palette_own.tokens_clear, PaletteOwnCfg, .own = own);
     for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
     {
-        EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = own, .name = "token",
+        EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = own, .name = "token",
                    .color = s_tokens_dark[at]);
     }
-    EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = own);
-    const GuiColor ground = own->colors.background_fill;
+    EMBED_CALL(window_palette_own.tokens_place, PaletteOwnCfg, .own = own);
+    const Color ground = own->colors.background_fill;
     int ladder = 1;
     int shared = 1;
     int spread = 1;
@@ -93,8 +93,8 @@ static void scheme_helix_checked(GuiPaletteOwn *own, GuiColor dark_ground, int *
         {
             const unsigned int dark_one = contrast_with(s_tokens_dark[at], dark_ground);
             const unsigned int dark_other = contrast_with(s_tokens_dark[other], dark_ground);
-            const GuiColor one = own->token[at].color;
-            const GuiColor two = own->token[other].color;
+            const Color one = own->token[at].color;
+            const Color two = own->token[other].color;
             ladder = ladder && ((dark_one <= dark_other) || (contrast_with(one, ground) >= contrast_with(two, ground)));
             shared = shared && ((s_tokens_dark[at] != s_tokens_dark[other]) || (one == two));
             spread = spread && ((s_tokens_dark[at] == s_tokens_dark[other]) || (one != two));
@@ -122,11 +122,11 @@ static double reference_cube_root(double value)
 // the sRGB matrix to four decimals, and each white is the sum of a row. CIELAB takes the cube root of each ratio. The
 // lift in units of depth is (1 - fy) C* / 300, as ColorCheck.lean states it. Without the lift, the answer is the
 // luminance
-static double reference_lifted(GuiColor color, int lifted)
+static double reference_lifted(Color color, int lifted)
 {
-    const double red = reference_linear_byte(GUI_RED_OF(color));
-    const double green = reference_linear_byte(GUI_GREEN_OF(color));
-    const double blue = reference_linear_byte(GUI_BLUE_OF(color));
+    const double red = reference_linear_byte(RED_OF(color));
+    const double green = reference_linear_byte(GREEN_OF(color));
+    const double blue = reference_linear_byte(BLUE_OF(color));
     const double root_x = reference_cube_root(((0.4124 * red) + (0.3576 * green) + (0.1805 * blue)) / 0.9505);
     const double root_y = reference_cube_root((0.2126 * red) + (0.7152 * green) + (0.0722 * blue));
     const double root_z = reference_cube_root(((0.0193 * red) + (0.1192 * green) + (0.9505 * blue)) / 1.089);
@@ -142,7 +142,7 @@ static double reference_lifted(GuiColor color, int lifted)
 // contrast of 3 with the ground. The ceiling of palette.c is a depth to the nearest 2^-16, and the light ground is a
 // byte. Thus the bound has a margin of PALETTE_LIFT_MARGIN of a contrast
 #define PALETTE_LIFT_MARGIN 0.01
-static int lift_bounded(const GuiPaletteOwn *own, int light)
+static int lift_bounded(const PaletteOwn *own, int light)
 {
     const double ground = reference_lifted(own->colors.background_fill, 0) + 0.05;
     int bounded = 1;
@@ -159,7 +159,7 @@ static int lift_bounded(const GuiPaletteOwn *own, int light)
 // strongest rung has the contrast of the least for text. No rung of it passes the comfort threshold, a contrast of 3
 // with the ground. In the dark scheme the strongest rung is at the glare cap, a contrast of 14 with the ground. No rung
 // is past it, and no rung is under a contrast of 3
-static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
+static void helix_checked(const Palette *dark, PaletteOwn *light)
 {
     unsigned int bounds[2];
     int kept[3];
@@ -167,12 +167,12 @@ static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
     cli_check(kept[0], "the light scheme keeps the ladder of the tokens' contrast with the ground");
     cli_check(kept[1], "the light scheme gives two tokens of one color one rung");
     cli_check(kept[2], "the light scheme gives two tokens of two colors two rungs");
-    cli_check(contrast_with(light->token[13].color, light->colors.background_fill) >= GUI_PALETTE_CONTRAST_MIN,
+    cli_check(contrast_with(light->token[13].color, light->colors.background_fill) >= PALETTE_CONTRAST_MIN,
               "the light scheme's strongest rung has the contrast of the least for text");
     cli_check(bounds[0] >= 30u, "no rung of the light scheme passes the comfort threshold, a contrast of 3");
     cli_check(lift_bounded(light, 1), "no rung of the light scheme with its lift passes the comfort threshold");
-    static GuiPaletteOwn dark_own;
-    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &dark_own, .scheme = GUI_SCHEME_DARK);
+    static PaletteOwn dark_own;
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &dark_own, .scheme = SCHEME_DARK);
     scheme_helix_checked(&dark_own, dark->background_fill, kept, bounds);
     cli_check(kept[0], "the dark scheme keeps the ladder of the tokens' contrast with the ground");
     cli_check(kept[1], "the dark scheme gives two tokens of one color one rung");
@@ -250,7 +250,7 @@ static double reference_reach(double lightness, double across, double down)
     return back ? -1.0 : low;
 }
 
-// The reach, gui_palette_reach, against the reference over 31 depths and 256 hues. Each ray of sRGB is one span from
+// The reach, window_palette_reach, against the reference over 31 depths and 256 hues. Each ray of sRGB is one span from
 // gray out to its edge, and thus a binary search finds the edge. No edge is past the bound of the search. The reach is
 // within REACH_ERROR of the edge.
 //
@@ -276,7 +276,7 @@ static void reach_checked(void)
             const double lightness = depth / 32.0;
             const double hue = (6.283185307179586 * turn) / 256.0;
             const double edge = reference_reach(lightness, arith_cos(hue), arith_sin(hue));
-            const double found = (double)gui_palette_reach((float)lightness, (float)hue);
+            const double found = (double)window_palette_reach((float)lightness, (float)hue);
             const double error = (found > edge) ? (found - edge) : (edge - found);
             spans = spans && (edge >= 0.0);
             bounded = bounded && (edge < 0.5);
@@ -298,7 +298,7 @@ static void reach_checked(void)
         const double chroma = arith_hypot(lab[1], lab[2]);
         const double hue = arith_atan2(lab[2], lab[1]);
         const double edge = reference_reach(lab[0], arith_cos(hue), arith_sin(hue));
-        const double found = (double)gui_palette_reach((float)lab[0], (float)hue);
+        const double found = (double)window_palette_reach((float)lab[0], (float)hue);
         double linear[3];
         reference_linear(lab[0], found * arith_cos(hue), found * arith_sin(hue), linear);
         const double largest = arith_max(arith_max(arith_abs(linear[0]), arith_abs(linear[1])), arith_abs(linear[2]));
@@ -320,37 +320,38 @@ static void reach_checked(void)
 // The light scheme. A color on no helix keeps its hue and its contrast with the ground, on the other side of the
 // ground. A gray keeps no chroma, and the colors of light and shade stay. The text of the light scheme has the contrast
 // with its ground that the dark scheme has
-static void light_scheme_checked(const GuiPalette *dark)
+static void light_scheme_checked(const Palette *dark)
 {
-    cli_check(gui_palette_light(GUI_RGB(0u, 0u, 0u)) == GUI_RGB(0xffu, 0xffu, 0xffu), "black turns to white");
-    const GuiColor ink = gui_palette_light(GUI_RGB(0xffu, 0xffu, 0xffu));
-    cli_check((GUI_RED_OF(ink) < 0x20u) && (GUI_GREEN_OF(ink) < 0x20u) && (GUI_BLUE_OF(ink) < 0x20u),
+    cli_check(window_palette_light(FORMATS_RGB(0u, 0u, 0u)) == FORMATS_RGB(0xffu, 0xffu, 0xffu),
+              "black turns to white");
+    const Color ink = window_palette_light(FORMATS_RGB(0xffu, 0xffu, 0xffu));
+    cli_check((RED_OF(ink) < 0x20u) && (GREEN_OF(ink) < 0x20u) && (BLUE_OF(ink) < 0x20u),
               "and white to the darkest ink");
-    const GuiColor ground = gui_palette_light(dark->background_fill);
-    cli_check((GUI_RED_OF(ground) > 0xe8u) && (GUI_GREEN_OF(ground) > 0xe8u) && (GUI_BLUE_OF(ground) > 0xe8u),
+    const Color ground = window_palette_light(dark->background_fill);
+    cli_check((RED_OF(ground) > 0xe8u) && (GREEN_OF(ground) > 0xe8u) && (BLUE_OF(ground) > 0xe8u),
               "the dark ground turns to a ground near white");
-    const GuiColor grey = gui_palette_light(GUI_RGB(0x40u, 0x40u, 0x40u));
-    cli_check((GUI_RED_OF(grey) == GUI_GREEN_OF(grey)) && (GUI_GREEN_OF(grey) == GUI_BLUE_OF(grey)) &&
-                  (GUI_RED_OF(grey) > 0x80u),
+    const Color grey = window_palette_light(FORMATS_RGB(0x40u, 0x40u, 0x40u));
+    cli_check((RED_OF(grey) == GREEN_OF(grey)) && (GREEN_OF(grey) == BLUE_OF(grey)) &&
+                  (RED_OF(grey) > 0x80u),
               "a dark grey turns to a light grey, with no hue");
-    cli_check(GUI_ALPHA_OF(gui_palette_light(GUI_RGBA(0x10u, 0x20u, 0x30u, 0x33u))) == 0x33u, "the alpha stays");
-    const GuiColor signal = gui_palette_light(dark->signal);
-    cli_check((GUI_GREEN_OF(signal) > GUI_RED_OF(signal)) && (GUI_GREEN_OF(signal) < GUI_GREEN_OF(dark->signal)),
+    cli_check(ALPHA_OF(window_palette_light(RGBA(0x10u, 0x20u, 0x30u, 0x33u))) == 0x33u, "the alpha stays");
+    const Color signal = window_palette_light(dark->signal);
+    cli_check((GREEN_OF(signal) > RED_OF(signal)) && (GREEN_OF(signal) < GREEN_OF(dark->signal)),
               "the accent stays green and goes darker");
-    static GuiPaletteOwn light;
-    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &light, .scheme = GUI_SCHEME_LIGHT);
-    cli_check(light.colors.background_fill == gui_palette_light(dark->background_fill),
+    static PaletteOwn light;
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &light, .scheme = SCHEME_LIGHT);
+    cli_check(light.colors.background_fill == window_palette_light(dark->background_fill),
               "the light scheme's ground is the dark ground turned");
     cli_check((light.colors.lifted == dark->lifted) && (light.colors.bead_shadow == dark->bead_shadow) &&
                   (light.colors.fuse_fire == dark->fuse_fire) && (light.colors.grain == dark->grain),
               "the shade, the fuse and the grain stay");
-    cli_check(EMBED_CALL(gui_palette_scheme.color, GuiPaletteCfg, .scheme = GUI_SCHEME_LIGHT, .at = 0u) ==
+    cli_check(EMBED_CALL(palette_scheme.color, PaletteCfg, .scheme = SCHEME_LIGHT, .at = 0u) ==
                   light.colors.background_fill,
               "a named color of the light scheme is the own palette's");
     const unsigned int contrast =
-        EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = light.colors.text,
+        EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = light.colors.text,
                    .back = light.colors.background_fill, .background_fill = light.colors.background_fill);
-    cli_check(contrast >= GUI_PALETTE_CONTRAST_MIN, "the light scheme's text is over the least on its ground");
+    cli_check(contrast >= PALETTE_CONTRAST_MIN, "the light scheme's text is over the least on its ground");
     helix_checked(dark, &light);
 }
 
@@ -358,33 +359,33 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    const GuiPalette *const dark = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    cli_check(dark->background_fill == GUI_RGB(0x13u, 0x13u, 0x31u), "the dark ground is the stylesheet's --bg");
-    cli_check(dark->text == GUI_RGB(0xdfu, 0xdfu, 0xf0u),
+    const Palette *const dark = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    cli_check(dark->background_fill == FORMATS_RGB(0x13u, 0x13u, 0x31u), "the dark ground is the stylesheet's --bg");
+    cli_check(dark->text == FORMATS_RGB(0xdfu, 0xdfu, 0xf0u),
               "the dark text is --fg on the rung of 89, under the glare cap");
-    cli_check(dark->text_color == GUI_RGB(0x1du, 0x18u, 0x50u), "the dark ink is the stylesheet's --ink");
-    cli_check(dark->number == GUI_RGB(0x5eu, 0x5bu, 0x8au), "the line numbers are the stylesheet's --ed-num");
+    cli_check(dark->text_color == FORMATS_RGB(0x1du, 0x18u, 0x50u), "the dark ink is the stylesheet's --ink");
+    cli_check(dark->number == FORMATS_RGB(0x5eu, 0x5bu, 0x8au), "the line numbers are the stylesheet's --ed-num");
     // A palette that the window can change. Its colors are the scheme's until the reader changes them. The stylesheet's
     // name finds each named color, and the ink's tint and the editor's ground take their opacities
-    static GuiPaletteOwn own;
-    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &own, .scheme = GUI_SCHEME_DARK);
+    static PaletteOwn own;
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &own, .scheme = SCHEME_DARK);
     cli_check(
         (own.colors.glass == dark->glass) && (own.colors.token == own.token) && (own.colors.token_count == 0u),
         "a palette of its own starts as the scheme's, with no tokens: those come from the displayed language's plugin");
-    EMBED_CALL(gui_palette_own_bar_percent.opacity_layout, GuiPaletteOwnBarPercentCfg, .own = &own, .bar_percent = 30u,
+    EMBED_CALL(palette_own_bar_percent.opacity_layout, PaletteOwnBarPercentCfg, .own = &own, .bar_percent = 30u,
                .editor_percent = 80u);
     cli_check((own.colors.glass == dark->glass) && (own.colors.editor_background == dark->editor_background),
               "the opacities the scheme is at position the colors the scheme gives");
-    EMBED_CALL(gui_palette_own_bar_percent.opacity_layout, GuiPaletteOwnBarPercentCfg, .own = &own, .bar_percent = 50u,
+    EMBED_CALL(palette_own_bar_percent.opacity_layout, PaletteOwnBarPercentCfg, .own = &own, .bar_percent = 50u,
                .editor_percent = 100u);
-    cli_check((GUI_ALPHA_OF(own.colors.glass) == 128u) && (GUI_ALPHA_OF(own.colors.editor_background) == 255u),
+    cli_check((ALPHA_OF(own.colors.glass) == 128u) && (ALPHA_OF(own.colors.editor_background) == 255u),
               "other opacities position the alpha");
     cli_check((own.colors.glass & 0x00ffffffu) == (dark->text_color & 0x00ffffffu), "and leave the color");
     char name[32];
-    EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = &own.colors, .at = 0u, .name = name,
+    EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = &own.colors, .at = 0u, .name = name,
                .size = sizeof(name));
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "window.background", .cap = sizeof(name)}) &&
-                  (EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = &own.colors, .at = 0u) ==
+                  (EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = &own.colors, .at = 0u) ==
                    dark->background_fill),
               "the first color named is the window's background");
     // each color goes by the name of what it colors
@@ -454,89 +455,90 @@ int program_main(int word_count, char **words)
                   named_is(dark, "fileIcon.white", dark->mark[6]) && named_is(dark, "fileIcon.gray", dark->mark[7]),
               "a file's icon, each by its hue");
     // a language plugin's tokens added, each by the name its grammar gives it, and counted among the named colors
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &own, .name = "keyword",
-               .color = GUI_RGB(0xa4u, 0x8cu, 0xffu));
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &own, .name = "comment",
-               .color = GUI_RGB(0x6eu, 0x6bu, 0x99u));
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &own, .name = "operator.memory",
-               .color = GUI_RGB(0xf2u, 0x9bu, 0xb0u));
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &own, .name = "",
-               .color = GUI_RGB(1u, 1u, 1u));
+    EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = &own, .name = "keyword",
+               .color = FORMATS_RGB(0xa4u, 0x8cu, 0xffu));
+    EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = &own, .name = "comment",
+               .color = FORMATS_RGB(0x6eu, 0x6bu, 0x99u));
+    EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = &own, .name = "operator.memory",
+               .color = FORMATS_RGB(0xf2u, 0x9bu, 0xb0u));
+    EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = &own, .name = "",
+               .color = FORMATS_RGB(1u, 1u, 1u));
     cli_check(own.colors.token_count == 3u, "three tokens are, an empty name left out");
-    const unsigned int named = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = &own.colors);
+    const unsigned int named = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = &own.colors);
     cli_check(named > own.colors.token_count, "the named colors count the tokens among them");
-    EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = &own.colors, .at = named - own.colors.token_count,
+    EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = &own.colors, .at = named - own.colors.token_count,
                .name = name, .size = sizeof(name));
     cli_check((name[0] == 't') && (name[5] == '.') &&
-                  (EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = &own.colors,
+                  (EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = &own.colors,
                               .at = named - own.colors.token_count) == own.token[0].color),
               "a token goes by the name its grammar gives it");
-    EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &own, .at = 0u, .color = GUI_RGB(1u, 2u, 3u));
-    cli_check(own.colors.background_fill == GUI_RGB(1u, 2u, 3u), "a color named is set");
-    EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &own, .at = named - 1u, .color = GUI_RGB(4u, 5u, 6u));
-    cli_check(own.token[own.colors.token_count - 1u].color == GUI_RGB(4u, 5u, 6u), "and a token");
-    cli_check(dark->background_fill == GUI_RGB(0x13u, 0x13u, 0x31u), "and the scheme's own is");
+    EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &own, .at = 0u, .color = FORMATS_RGB(1u, 2u, 3u));
+    cli_check(own.colors.background_fill == FORMATS_RGB(1u, 2u, 3u), "a color named is set");
+    EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &own, .at = named - 1u,
+               .color = FORMATS_RGB(4u, 5u, 6u));
+    cli_check(own.token[own.colors.token_count - 1u].color == FORMATS_RGB(4u, 5u, 6u), "and a token");
+    cli_check(dark->background_fill == FORMATS_RGB(0x13u, 0x13u, 0x31u), "and the scheme's own is");
     // a value as text and read back
     char value[16];
-    EMBED_CALL(gui_palette_size_color.value_text, GuiPaletteSizeColorCfg, .color = GUI_RGB(0x12u, 0xa4u, 0xefu),
+    EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = FORMATS_RGB(0x12u, 0xa4u, 0xefu),
                .text = value, .size = sizeof(value));
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "#12a4ef", .cap = sizeof(value)}),
               "an opaque color is written in six digits");
-    EMBED_CALL(gui_palette_size_color.value_text, GuiPaletteSizeColorCfg, .color = GUI_RGBA(0x12u, 0xa4u, 0xefu, 0x33u),
+    EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = RGBA(0x12u, 0xa4u, 0xefu, 0x33u),
                .text = value, .size = sizeof(value));
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "#12a4ef33", .cap = sizeof(value)}),
               "a translucent one in eight");
-    GuiColor read_color = 0u;
-    cli_check(EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "#12A4ef", .length = 7ULL,
-                         .current = GUI_RGBA(0u, 0u, 0u, 0x40u), .color_pointer = &read_color) &&
-                  (read_color == GUI_RGBA(0x12u, 0xa4u, 0xefu, 0x40u)),
+    Color read_color = 0u;
+    cli_check(EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "#12A4ef", .length = 7ULL,
+                         .current = RGBA(0u, 0u, 0u, 0x40u), .color_pointer = &read_color) &&
+                  (read_color == RGBA(0x12u, 0xa4u, 0xefu, 0x40u)),
               "six digits are read under the alpha retained");
-    cli_check(EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "12a4ef33", .length = 8ULL,
+    cli_check(EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "12a4ef33", .length = 8ULL,
                          .current = 0u, .color_pointer = &read_color) &&
-                  (read_color == GUI_RGBA(0x12u, 0xa4u, 0xefu, 0x33u)),
+                  (read_color == RGBA(0x12u, 0xa4u, 0xefu, 0x33u)),
               "eight with their own, with or without the mark");
-    cli_check(!EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "#12a4e", .length = 6ULL,
+    cli_check(!EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "#12a4e", .length = 6ULL,
                           .current = 0u, .color_pointer = &read_color) &&
-                  !EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "#12a4eg", .length = 7ULL,
+                  !EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "#12a4eg", .length = 7ULL,
                               .current = 0u, .color_pointer = &read_color) &&
-                  !EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = "", .length = 0ULL,
+                  !EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = "", .length = 0ULL,
                               .current = 0u, .color_pointer = &read_color),
               "and what is no color is refused");
     // contrast in whole tenths of a ratio, rounded down, as WCAG 2 measures it
-    const GuiColor white = GUI_RGB(0xffu, 0xffu, 0xffu);
-    const GuiColor black = GUI_RGB(0u, 0u, 0u);
-    cli_check(EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = white,
+    const Color white = FORMATS_RGB(0xffu, 0xffu, 0xffu);
+    const Color black = FORMATS_RGB(0u, 0u, 0u);
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = white,
                          .back = black, .background_fill = black) == 210u,
               "white on black is 21:1");
-    cli_check(EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = black,
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = black,
                          .back = white, .background_fill = white) == 210u,
               "and black on white the same");
-    cli_check(EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = black,
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = black,
                          .back = black, .background_fill = black) == 10u,
               "a color on itself is 1:1");
-    cli_check(EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg,
-                         .foreground_color = GUI_RGB(0x77u, 0x77u, 0x77u), .back = white,
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg,
+                         .foreground_color = FORMATS_RGB(0x77u, 0x77u, 0x77u), .back = white,
                          .background_fill = white) == 44u,
               "#777777 on white is 4.47:1, under the least");
-    cli_check(EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg,
-                         .foreground_color = GUI_RGBA(0xffu, 0xffu, 0xffu, 0x80u), .back = black,
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg,
+                         .foreground_color = RGBA(0xffu, 0xffu, 0xffu, 0x80u), .back = black,
                          .background_fill = black) == 53u,
               "a translucent color is positioned over what is under it");
-    cli_check(EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg,
+    cli_check(EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg,
                          .foreground_color = dark->editor_text, .back = dark->editor_background,
                          .background_fill = dark->background_fill) == 136u,
               "a translucent ground is positioned over the window's");
     // the colors checked for text, each named with the color under it
     unsigned int tenths = 0u;
     char under[32];
-    const unsigned int colors_named = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = dark);
+    const unsigned int colors_named = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = dark);
     unsigned int number_at = colors_named;
     unsigned int comment_at = colors_named;
     unsigned int foreground_at = colors_named;
     unsigned int low_count = 0u;
     for (unsigned int at = 0u; at < colors_named; at += 1u)
     {
-        EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = dark, .at = at, .name = name,
+        EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = dark, .at = at, .name = name,
                    .size = sizeof(name));
         number_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "editor.lineNumber", .cap = sizeof(name)})
                         ? at
@@ -546,98 +548,99 @@ int program_main(int word_count, char **words)
         foreground_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "editor.foreground", .cap = sizeof(name)})
                             ? at
                             : foreground_at;
-        low_count += (unsigned int)EMBED_CALL(gui_palette_at_size.name_low, GuiPaletteAtSizeCfg, .palette = dark,
+        low_count += (unsigned int)EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark,
                                               .at = at, .tenths = &tenths, .under = under, .size = sizeof(under));
     }
     cli_check(low_count == 1u, "one of the dark scheme's colors is under the least");
     cli_check(comment_at == colors_named, "the scheme names no token: a comment's color is a plugin's");
-    cli_check(EMBED_CALL(gui_palette_at_size.name_low, GuiPaletteAtSizeCfg, .palette = dark, .at = number_at,
+    cli_check(EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = number_at,
                          .tenths = &tenths, .under = under, .size = sizeof(under)) &&
                   (tenths == 28u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = under, .other = "editor.background", .cap = sizeof(under)}),
               "the line numbers are 2.8:1 on the editor's background");
-    cli_check(!EMBED_CALL(gui_palette_at_size.name_low, GuiPaletteAtSizeCfg, .palette = dark, .at = foreground_at,
+    cli_check(!EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = foreground_at,
                           .tenths = &tenths, .under = under, .size = sizeof(under)),
               "the editor's text is over the least");
-    cli_check(!EMBED_CALL(gui_palette_at_size.name_low, GuiPaletteAtSizeCfg, .palette = dark, .at = 0u,
+    cli_check(!EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = dark, .at = 0u,
                           .tenths = &tenths, .under = under, .size = sizeof(under)),
               "a color that is no text is not checked");
-    static GuiPaletteOwn dim;
-    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &dim, .scheme = GUI_SCHEME_DARK);
-    dim.colors.text_2 = GUI_RGB(0x20u, 0x20u, 0x40u);
+    static PaletteOwn dim;
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &dim, .scheme = SCHEME_DARK);
+    dim.colors.text_2 = FORMATS_RGB(0x20u, 0x20u, 0x40u);
     unsigned int secondary_at = colors_named;
     for (unsigned int at = 0u; at < colors_named; at += 1u)
     {
-        EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = &dim.colors, .at = at, .name = name,
+        EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = &dim.colors, .at = at, .name = name,
                    .size = sizeof(name));
         secondary_at = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "text.secondary", .cap = sizeof(name)})
                            ? at
                            : secondary_at;
     }
-    cli_check(EMBED_CALL(gui_palette_at_size.name_low, GuiPaletteAtSizeCfg, .palette = &dim.colors, .at = secondary_at,
+    cli_check(EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = &dim.colors, .at = secondary_at,
                          .tenths = &tenths, .under = under, .size = sizeof(under)) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = under, .other = "window.background", .cap = sizeof(under)}),
               "a color made dim goes under the least on the window's background");
     char ratio[16];
-    EMBED_CALL(gui_palette_size.contrast_text, GuiPaletteSizeCfg, .tenths_value = 28u, .text = ratio,
+    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 28u, .text = ratio,
                .size = sizeof(ratio));
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = ratio, .other = "2.8:1", .cap = sizeof(ratio)}),
               "a contrast reads as its ratio");
-    EMBED_CALL(gui_palette_size.contrast_text, GuiPaletteSizeCfg, .tenths_value = 210u, .text = ratio,
+    EMBED_CALL(palette_size.contrast_text, PaletteSizeCfg, .tenths_value = 210u, .text = ratio,
                .size = sizeof(ratio));
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = ratio, .other = "21.0:1", .cap = sizeof(ratio)}), "and the max");
-    cli_check((dark->fuse_ash == GUI_RGB(50u, 18u, 98u)) && (dark->fuse_burn == GUI_RGB(94u, 40u, 166u)) &&
-                  (dark->fuse_fire == GUI_RGB(148u, 94u, 232u)),
+    cli_check((dark->fuse_ash == FORMATS_RGB(50u, 18u, 98u)) && (dark->fuse_burn == FORMATS_RGB(94u, 40u, 166u)) &&
+                  (dark->fuse_fire == FORMATS_RGB(148u, 94u, 232u)),
               "a fuse's colors are the stylesheet's --fuse-ash, --fuse-burn and --fuse-fire");
     // the tokens are the plugin's: the scheme itself colors none
-    cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = dark, .name_read = "keyword",
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = dark, .name_read = "keyword",
                          .length = 7ULL) == dark->editor_text,
               "the scheme has no tokens of its own");
-    EMBED_CALL(gui_palette_own.tokens_clear, GuiPaletteOwnCfg, .own = &own);
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &own, .name = "keyword",
-               .color = GUI_RGB(0xa4u, 0x8cu, 0xffu));
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &own, .name = "comment",
-               .color = GUI_RGB(0x6eu, 0x6bu, 0x99u));
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &own, .name = "operator.memory",
-               .color = GUI_RGB(0xf2u, 0x9bu, 0xb0u));
-    const GuiPalette *const tokens = &own.colors;
-    cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "keyword",
-                         .length = 7ULL) == GUI_RGB(0xa4u, 0x8cu, 0xffu),
+    EMBED_CALL(window_palette_own.tokens_clear, PaletteOwnCfg, .own = &own);
+    EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = &own, .name = "keyword",
+               .color = FORMATS_RGB(0xa4u, 0x8cu, 0xffu));
+    EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = &own, .name = "comment",
+               .color = FORMATS_RGB(0x6eu, 0x6bu, 0x99u));
+    EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = &own, .name = "operator.memory",
+               .color = FORMATS_RGB(0xf2u, 0x9bu, 0xb0u));
+    const Palette *const tokens = &own.colors;
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "keyword",
+                         .length = 7ULL) == FORMATS_RGB(0xa4u, 0x8cu, 0xffu),
               "keyword finds the plugin's keyword");
-    cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "comment",
-                         .length = 7ULL) == GUI_RGB(0x6eu, 0x6bu, 0x99u),
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "comment",
+                         .length = 7ULL) == FORMATS_RGB(0x6eu, 0x6bu, 0x99u),
               "comment finds the plugin's comment");
-    cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens,
-                         .name_read = "operator.memory", .length = 15ULL) == GUI_RGB(0xf2u, 0x9bu, 0xb0u),
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens,
+                         .name_read = "operator.memory", .length = 15ULL) == FORMATS_RGB(0xf2u, 0x9bu, 0xb0u),
               "a dotted name the plugin colors finds its own color");
-    cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "keyword.bold",
-                         .length = 12ULL) == GUI_RGB(0xa4u, 0x8cu, 0xffu),
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "keyword.bold",
+                         .length = 12ULL) == FORMATS_RGB(0xa4u, 0x8cu, 0xffu),
               "a dotted name takes its head's color");
-    cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens,
-                         .name_read = "keyword.foreground.1", .length = 20ULL) == GUI_RGB(0xa4u, 0x8cu, 0xffu),
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens,
+                         .name_read = "keyword.foreground.1", .length = 20ULL) == FORMATS_RGB(0xa4u, 0x8cu, 0xffu),
               "and through every dot to the head the plugin colors");
-    cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "nothing.known",
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "nothing.known",
                          .length = 13ULL) == dark->editor_text,
               "a dotted name with no head the plugin colors is the editor's text");
-    cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "keywords",
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "keywords",
                          .length = 8ULL) == dark->editor_text,
               "a name no token has is the editor's text");
-    cli_check(EMBED_CALL(gui_palette_length.token, GuiPaletteLengthCfg, .palette = tokens, .name_read = "",
+    cli_check(EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = tokens, .name_read = "",
                          .length = 0ULL) == dark->editor_text,
               "an empty name is the editor's text");
-    cli_check(GUI_ALPHA_OF(dark->line) < 0xffu, "the line color is translucent");
-    cli_check((dark->lattice[0] == GUI_RGB(0x6fu, 0xdcu, 0xb4u)) && (dark->lattice[2] == GUI_RGB(0xb4u, 0x9cu, 0xffu)),
+    cli_check(ALPHA_OF(dark->line) < 0xffu, "the line color is translucent");
+    cli_check((dark->lattice[0] == FORMATS_RGB(0x6fu, 0xdcu, 0xb4u)) &&
+                  (dark->lattice[2] == FORMATS_RGB(0xb4u, 0x9cu, 0xffu)),
               "the lattice's colors are the stylesheet's --lattice-1 to --lattice-3");
-    cli_check(dark->open_text == GUI_RGB(0xd7u, 0xd6u, 0xdfu),
+    cli_check(dark->open_text == FORMATS_RGB(0xd7u, 0xd6u, 0xdfu),
               "the large name is on the ladder's rung of 86, under the text's 89");
-    cli_check(dark->top_menu_text == GUI_RGB(0xd7u, 0xd6u, 0xdfu),
+    cli_check(dark->top_menu_text == FORMATS_RGB(0xd7u, 0xd6u, 0xdfu),
               "the bar's resting text is on the rung of 86, under the text's 89");
-    cli_check(dark->top_menu_bright == GUI_RGB(0xe0u, 0xdfu, 0xe8u),
+    cli_check(dark->top_menu_bright == FORMATS_RGB(0xe0u, 0xdfu, 0xe8u),
               "what the pointer lights is on the rung of 89, under the operators' 90");
-    cli_check(dark->top_menu_mark == GUI_RGB(0xdcu, 0xddu, 0xecu),
+    cli_check(dark->top_menu_mark == FORMATS_RGB(0xdcu, 0xddu, 0xecu),
               "the eye in the bar is --bar-mark on the rung of 88");
-    cli_check(dark->lifted == GUI_RGBA(0x08u, 0x06u, 0x1eu, 0x73u), "the shade is the stylesheet's --lifted");
-    cli_check(dark->incised == GUI_RGB(0x11u, 0x10u, 0x2bu),
+    cli_check(dark->lifted == RGBA(0x08u, 0x06u, 0x1eu, 0x73u), "the shade is the stylesheet's --lifted");
+    cli_check(dark->incised == FORMATS_RGB(0x11u, 0x10u, 0x2bu),
               "the cuts are --deep at 80% with black, its lightness by 1.15");
     light_scheme_checked(dark);
     reach_checked();

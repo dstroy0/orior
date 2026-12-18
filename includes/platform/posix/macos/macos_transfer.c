@@ -16,20 +16,20 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-int cli_transfer_memory_opened(VerbaLinea *err_msg)
+int transfer_memory_opened(VerbaLinea *err_msg)
 {
     unsigned char secret[8];
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     char name[96];
-    char path[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
+    char path[PATH_MAX_LEN];
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(err_msg, cli_message("interface.no-secret"));
+        mmgr_line_put(err_msg, command_line_message("interface.no-secret"));
         return -1;
     }
     VerbaLinea named = {name, sizeof(name), 0ULL};
     mmgr_line_put(&named, "orior-transfer-");
-    mmgr_line_decimal(&named, cli_process_own(), 1u);
+    mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '-');
     for (unsigned int at = 0u; at < sizeof(secret); at += 1u)
     {
@@ -37,19 +37,19 @@ int cli_transfer_memory_opened(VerbaLinea *err_msg)
         mmgr_line_ch(&named, "0123456789abcdef"[secret[at] & 15u]);
     }
     mmgr_line_finish(&named);
-    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     const int fd = open(path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
     if (fd < 0)
     {
-        cli_transfer_failed(err_msg, path);
+        transfer_failed(err_msg, path);
         return -1;
     }
     (void)unlink(path);
     return fd;
 }
 
-void *cli_transfer_region_sealed(int fd, void *view, unsigned long long capacity, VerbaLinea *err_msg)
+void *transfer_region_sealed(int fd, void *view, unsigned long long capacity, VerbaLinea *err_msg)
 {
     // macOS has no seal, and the reader copies the region whole as it comes
     (void)fd;
@@ -58,13 +58,13 @@ void *cli_transfer_region_sealed(int fd, void *view, unsigned long long capacity
     return view;
 }
 
-const void *cli_transfer_region_taken(int fd, unsigned long long length, unsigned long long capacity,
+const void *transfer_region_taken(int fd, unsigned long long length, unsigned long long capacity,
                                       VerbaLinea *err_msg, int *section)
 {
     // the process that made the region could change it still. So the call copies it whole into a region of this
     // process's
     // own, which no one else has
-    const int own = cli_transfer_region_made(capacity, err_msg);
+    const int own = transfer_region_made(capacity, err_msg);
     if (own < 0)
     {
         return NULL;
@@ -72,7 +72,7 @@ const void *cli_transfer_region_taken(int fd, unsigned long long length, unsigne
     void *const view = mmap(NULL, (embed_word)capacity, PROT_READ | PROT_WRITE, MAP_SHARED, own, 0);
     if (view == MAP_FAILED)
     {
-        cli_transfer_failed(err_msg, cli_message("transfer.not-mapped"));
+        transfer_failed(err_msg, command_line_message("transfer.not-mapped"));
         close(own);
         return NULL;
     }
@@ -82,7 +82,7 @@ const void *cli_transfer_region_taken(int fd, unsigned long long length, unsigne
         if (got <= 0)
         {
             const unsigned long long numbers[2] = {at, length};
-            cli_message_put(&(CliMessageCfg){.id = "transfer.region-ended",
+            command_line_message_put(&(MessageCfg){.id = "transfer.region-ended",
                                              .out = err_msg,
                                              .number_names = (const char *const[]){"at", "bytes"},
                                              .numbers = numbers,

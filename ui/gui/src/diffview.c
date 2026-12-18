@@ -8,7 +8,7 @@
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/code/diff_view.h"
 #include "../../cli/src/code/review_comments.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/command_line.h"
 #include "../../../includes/editor/document.h"
 
@@ -30,16 +30,16 @@ typedef struct
 
 typedef struct
 {
-    const GuiWorkCfg *work;
+    const WorkCfg *work;
     int pixels;
-    GuiRect rect;
-    GuiRect clip;
+    Rect rect;
+    Rect clip;
     unsigned int face;
     unsigned int size;
     float x_f32;
     const char *text;
     unsigned long long length;
-    GuiColor color;
+    Color color;
     unsigned int which;
     int rows;
     int direction;
@@ -53,45 +53,45 @@ typedef struct
 // `pixels` of the page at the frame's scale
 EMBED_INLINE int diffview_scaled(const DiffviewCtx *args)
 {
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels,
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels,
                       .scale = args->work->frame->scale);
 }
 
 // the bar at the view's top
-EMBED_INLINE GuiRect diffview_bar(const DiffviewCtx *args)
+EMBED_INLINE Rect diffview_bar(const DiffviewCtx *args)
 {
-    const GuiRect rect = args->work->rect;
-    return (GuiRect){rect.x, rect.y, rect.width,
+    const Rect rect = args->work->rect;
+    return (Rect){rect.x, rect.y, rect.width,
                      EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args->work, .pixels = GUI_DIFFVIEW_BAR)};
 }
 
 // the summary's row under the bar, of no height while the CLI answers none
-EMBED_INLINE GuiRect diffview_summary(const DiffviewCtx *args)
+EMBED_INLINE Rect diffview_summary(const DiffviewCtx *args)
 {
-    const GuiRect bar = EMBED_CALL(diffview_bar, DiffviewCtx, .work = args->work);
+    const Rect bar = EMBED_CALL(diffview_bar, DiffviewCtx, .work = args->work);
     unsigned long long length = 0ULL;
     char copied[CLI_DIFF_VIEW_TEXT_MAX];
     (void)EMBED_CALL(cli_diff_view_at_row_length.summary, CliDiffViewAtRowLengthCfg, .length_out = &length,
                      .text_out = copied);
-    return (GuiRect){bar.x, bar.y + bar.height, bar.width,
+    return (Rect){bar.x, bar.y + bar.height, bar.width,
                      (length != 0ULL)
                          ? EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args->work, .pixels = GUI_DIFFVIEW_SUMMARY)
                          : 0};
 }
 
 // the body under the bar and the summary
-EMBED_INLINE GuiRect diffview_body(const DiffviewCtx *args)
+EMBED_INLINE Rect diffview_body(const DiffviewCtx *args)
 {
-    const GuiRect rect = args->work->rect;
-    const GuiRect summary = EMBED_CALL(diffview_summary, DiffviewCtx, .work = args->work);
+    const Rect rect = args->work->rect;
+    const Rect summary = EMBED_CALL(diffview_summary, DiffviewCtx, .work = args->work);
     const int top = summary.y + summary.height;
-    return (GuiRect){rect.x, top, rect.width, rect.y + rect.height - top};
+    return (Rect){rect.x, top, rect.width, rect.y + rect.height - top};
 }
 
 // how many whole rows the body shows
 EMBED_INLINE unsigned int diffview_displayed(const DiffviewCtx *args)
 {
-    const GuiRect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = args->work);
+    const Rect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = args->work);
     const int row = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args->work, .pixels = GUI_DIFFVIEW_ROW);
     // a height and a row's both are positive where the code divides by them
     return ((row > 0) && (body.height > 0)) ? (unsigned int)(body.height / row) : 0u;
@@ -99,9 +99,9 @@ EMBED_INLINE unsigned int diffview_displayed(const DiffviewCtx *args)
 
 // the rectangle of the control `which`: the tools from the bar's right, close last, then the structure box and the
 // white space box before them
-EMBED_INLINE GuiRect diffview_control(const DiffviewCtx *args)
+EMBED_INLINE Rect diffview_control(const DiffviewCtx *args)
 {
-    const GuiRect bar = EMBED_CALL(diffview_bar, DiffviewCtx, .work = args->work);
+    const Rect bar = EMBED_CALL(diffview_bar, DiffviewCtx, .work = args->work);
     const int pad = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args->work, .pixels = GUI_DIFFVIEW_PAD);
     const int tool = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args->work, .pixels = GUI_DIFFVIEW_TOOL);
     const int box = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = args->work, .pixels = GUI_DIFFVIEW_BOX_WIDTH);
@@ -110,15 +110,15 @@ EMBED_INLINE GuiRect diffview_control(const DiffviewCtx *args)
     switch (args->which)
     {
     case GUI_DIFFVIEW_CLOSE:
-        return (GuiRect){right - tool, y, tool, tool};
+        return (Rect){right - tool, y, tool, tool};
     case GUI_DIFFVIEW_PREVIOUS:
-        return (GuiRect){right - (2 * tool), y, tool, tool};
+        return (Rect){right - (2 * tool), y, tool, tool};
     case GUI_DIFFVIEW_NEXT:
-        return (GuiRect){right - (3 * tool), y, tool, tool};
+        return (Rect){right - (3 * tool), y, tool, tool};
     case GUI_DIFFVIEW_STRUCTURE:
-        return (GuiRect){right - (3 * tool) - pad - box, bar.y, box, bar.height};
+        return (Rect){right - (3 * tool) - pad - box, bar.y, box, bar.height};
     default:
-        return (GuiRect){right - (3 * tool) - pad - (2 * box), bar.y, box, bar.height};
+        return (Rect){right - (3 * tool) - pad - (2 * box), bar.y, box, bar.height};
     }
 }
 
@@ -126,24 +126,24 @@ EMBED_INLINE GuiRect diffview_control(const DiffviewCtx *args)
 // `clip`: the x after it
 EMBED_INLINE float diffview_text(const DiffviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = (int)args->size);
     return EMBED_CALL(
-        gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
         .face = args->face, .size = size, .x_f32 = args->x_f32,
-        .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = work->glyphs, .face = args->face,
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = work->glyphs, .face = args->face,
                         .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
         .text = args->text, .length = args->length, .color = args->color,
-        .clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->clip, .other = work->rect));
+        .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->clip, .other = work->rect));
 }
 
 // `rect` filled with `color`, no further than the view
 EMBED_INLINE void diffview_fill(const DiffviewCtx *args)
 {
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->work->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->rect,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect,
                                   .other = args->work->rect),
                .color = args->color);
 }
@@ -151,19 +151,19 @@ EMBED_INLINE void diffview_fill(const DiffviewCtx *args)
 // the tool `which` drawn as the icon `text`
 EMBED_INLINE void diffview_tool_draw(const DiffviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiRect tool = EMBED_CALL(diffview_control, DiffviewCtx, .work = work, .which = args->which);
+    const WorkCfg *const work = args->work;
+    const Rect tool = EMBED_CALL(diffview_control, DiffviewCtx, .work = work, .which = args->which);
     // an icon's side is far inside an int and stays positive at any scale
     const unsigned int icon =
         (unsigned int)EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_TOOL_ICON);
-    const GuiMask *const mask_bits =
-        (work->icons != NULL) ? EMBED_CALL(gui_icons.icon, GuiIconsCfg, .icons = work->icons, .name = args->text,
-                                           .size = icon, .stroke = GUI_ICON_STROKE * (float)icon / GUI_ICON_UNITS)
+    const RasterMask *const mask_bits =
+        (work->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = args->text,
+                                           .size = icon, .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
                               : NULL;
     if (mask_bits != NULL)
     {
         // the icon's side is far inside what an int represents
-        EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
+        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
                    .x = tool.x + ((tool.width - (int)icon) / 2), .y = tool.y + ((tool.height - (int)icon) / 2),
                    .color = work->palette->text_2, .clip = work->rect);
     }
@@ -173,25 +173,25 @@ EMBED_INLINE void diffview_tool_draw(const DiffviewCtx *args)
 // where not `enabled`
 EMBED_INLINE void diffview_box_draw(const DiffviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiPalette *const palette = work->palette;
-    const GuiRect area =
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const Rect area =
         EMBED_CALL(diffview_control, DiffviewCtx, .work = work,
                    .which = (args->which == CLI_DIFF_VIEW_BAR_SPACE) ? GUI_DIFFVIEW_SPACE : GUI_DIFFVIEW_STRUCTURE);
     const int side = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_BOX);
     const int one = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = 1);
-    const GuiRect box = {area.x, area.y + ((area.height - side) / 2), side, side};
-    const GuiColor border = args->enabled ? palette->line : palette->text_3;
+    const Rect box = {area.x, area.y + ((area.height - side) / 2), side, side};
+    const Color border = args->enabled ? palette->line : palette->text_3;
     EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = box, .color = border);
     EMBED_CALL(diffview_fill, DiffviewCtx, .work = work,
-               .rect = (GuiRect){box.x + one, box.y + one, box.width - (2 * one), box.height - (2 * one)},
+               .rect = (Rect){box.x + one, box.y + one, box.width - (2 * one), box.height - (2 * one)},
                .color = args->on ? palette->signal : palette->editor_background);
     unsigned long long length = 0ULL;
     char copied[CLI_DIFF_VIEW_TEXT_MAX];
     const char *const words = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg,
                                          .part = args->which, .length_out = &length, .text_out = copied);
     (void)EMBED_CALL(
-        diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD, .size = GUI_DIFFVIEW_BAR_SIZE,
+        diffview_text, DiffviewCtx, .work = work, .face = FACE_HEAD, .size = GUI_DIFFVIEW_BAR_SIZE,
         .x_f32 = (float)(box.x + side +
                          EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_BOX_GAP)),
         .text = words, .length = length, .color = args->enabled ? palette->text_2 : palette->text_3, .rect = area,
@@ -202,27 +202,27 @@ EMBED_INLINE void diffview_box_draw(const DiffviewCtx *args)
 // boxes as the CLI answers their options, the tools, and the line under it
 EMBED_INLINE void diffview_bar_draw(const DiffviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiPalette *const palette = work->palette;
-    const GuiRect bar = EMBED_CALL(diffview_bar, DiffviewCtx, .work = work);
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const Rect bar = EMBED_CALL(diffview_bar, DiffviewCtx, .work = work);
     const int pad = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_PAD);
-    const GuiRect space = EMBED_CALL(diffview_control, DiffviewCtx, .work = work, .which = GUI_DIFFVIEW_SPACE);
-    const GuiRect words = {bar.x, bar.y, space.x - pad - bar.x, bar.height};
+    const Rect space = EMBED_CALL(diffview_control, DiffviewCtx, .work = work, .which = GUI_DIFFVIEW_SPACE);
+    const Rect words = {bar.x, bar.y, space.x - pad - bar.x, bar.height};
     unsigned long long length = 0ULL;
     char copied[CLI_DIFF_VIEW_TEXT_MAX];
     const char *text = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg,
                                   .part = CLI_DIFF_VIEW_BAR_LABEL, .length_out = &length, .text_out = copied);
-    float x = EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD_BOLD,
+    float x = EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_HEAD_BOLD,
                          .size = GUI_DIFFVIEW_BAR_SIZE, .x_f32 = (float)(bar.x + pad), .text = text, .length = length,
                          .color = palette->text, .rect = bar, .clip = words);
     text = EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = CLI_DIFF_VIEW_BAR_SIDES,
                       .length_out = &length, .text_out = copied);
-    x = EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD, .size = GUI_DIFFVIEW_BAR_SIZE,
+    x = EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_HEAD, .size = GUI_DIFFVIEW_BAR_SIZE,
                    .x_f32 = x + (float)pad, .text = text, .length = length, .color = palette->text_2, .rect = bar,
                    .clip = words);
     text = EMBED_CALL(cli_diff_view_at_row_length.where, CliDiffViewAtRowLengthCfg, .length_out = &length,
                       .text_out = copied);
-    (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD, .size = GUI_DIFFVIEW_BAR_SIZE,
+    (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_HEAD, .size = GUI_DIFFVIEW_BAR_SIZE,
                      .x_f32 = x + (float)pad, .text = text, .length = length, .color = palette->text_3, .rect = bar,
                      .clip = words);
     static const unsigned int s_options[2] = {CLI_DIFF_VIEW_SPACE, CLI_DIFF_VIEW_STRUCTURE};
@@ -238,14 +238,14 @@ EMBED_INLINE void diffview_bar_draw(const DiffviewCtx *args)
     EMBED_CALL(diffview_tool_draw, DiffviewCtx, .work = work, .which = GUI_DIFFVIEW_NEXT, .text = "pull");
     EMBED_CALL(diffview_tool_draw, DiffviewCtx, .work = work, .which = GUI_DIFFVIEW_PREVIOUS, .text = "push");
     EMBED_CALL(diffview_tool_draw, DiffviewCtx, .work = work, .which = GUI_DIFFVIEW_CLOSE, .text = "close");
-    EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = (GuiRect){bar.x, bar.y + bar.height - 1, bar.width, 1},
+    EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = (Rect){bar.x, bar.y + bar.height - 1, bar.width, 1},
                .color = palette->line);
-    const GuiRect summary = EMBED_CALL(diffview_summary, DiffviewCtx, .work = work);
+    const Rect summary = EMBED_CALL(diffview_summary, DiffviewCtx, .work = work);
     if (summary.height > 0)
     {
         text = EMBED_CALL(cli_diff_view_at_row_length.summary, CliDiffViewAtRowLengthCfg, .length_out = &length,
                           .text_out = copied);
-        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_HEAD,
                          .size = GUI_DIFFVIEW_SUMMARY_SIZE, .x_f32 = (float)(summary.x + pad), .text = text,
                          .length = length, .color = palette->text_2, .rect = summary, .clip = summary);
     }
@@ -254,11 +254,11 @@ EMBED_INLINE void diffview_bar_draw(const DiffviewCtx *args)
 // the tint of a half, `right` the right one, by what the row `row_read` is. A changed row's is in the third mark's. A
 // line put in is in the second's on the right. A line taken out is in the first's on the left. Each is at the tint's
 // alpha. None for a row that both share
-EMBED_INLINE GuiColor diffview_tint(const DiffviewCtx *args)
+EMBED_INLINE Color diffview_tint(const DiffviewCtx *args)
 {
-    const GuiPalette *const palette = args->work->palette;
+    const Palette *const palette = args->work->palette;
     const unsigned int type = args->row_read->type;
-    const GuiColor mark = (type == CLI_CHANGED)                               ? palette->mark[2]
+    const Color mark = (type == CLI_CHANGED)                               ? palette->mark[2]
                           : ((type == CLI_DIFF_VIEW_ADDED) && args->right)    ? palette->mark[1]
                           : ((type == CLI_DIFF_VIEW_REMOVED) && !args->right) ? palette->mark[0]
                                                                               : 0u;
@@ -270,7 +270,7 @@ EMBED_INLINE GuiColor diffview_tint(const DiffviewCtx *args)
 static void diffview_line_utf8(const CliDiffViewRow *row, int right, unsigned long long units, VerbaLinea *out)
 {
     const unsigned long long count = right ? row->right_count : row->left_count;
-    EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg,
+    EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg,
                .units = right ? row->right_units : row->left_units, .count = (count < units) ? count : units,
                .out = out);
 }
@@ -279,10 +279,10 @@ static void diffview_line_utf8(const CliDiffViewRow *row, int right, unsigned lo
 // and its number counted from 1. Also its line's units as UTF-8, as many as the half shows
 EMBED_INLINE void diffview_half_draw(const DiffviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiPalette *const palette = work->palette;
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
     const CliDiffViewRow *const row = args->row_read;
-    const GuiRect half = args->rect;
+    const Rect half = args->rect;
     const int has = args->right ? row->has_right : row->has_left;
     if (!has)
     {
@@ -290,7 +290,7 @@ EMBED_INLINE void diffview_half_draw(const DiffviewCtx *args)
                    .color = (palette->line & 0x00ffffffu) | (GUI_DIFFVIEW_TINT << 24u));
         return;
     }
-    const GuiColor tint = EMBED_CALL(diffview_tint, DiffviewCtx, .work = work, .row_read = row, .right = args->right);
+    const Color tint = EMBED_CALL(diffview_tint, DiffviewCtx, .work = work, .row_read = row, .right = args->right);
     if (tint != 0u)
     {
         EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = half, .color = tint);
@@ -300,15 +300,15 @@ EMBED_INLINE void diffview_half_draw(const DiffviewCtx *args)
     char digits[12];
     VerbaLinea line = {digits, sizeof(digits), 0ULL};
     mmgr_line_decimal(&line, (args->right ? row->right_line : row->left_line) + 1ULL, 1u);
-    (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_CODE, .size = GUI_DIFFVIEW_NUMBER_SIZE,
+    (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_CODE, .size = GUI_DIFFVIEW_NUMBER_SIZE,
                      .x_f32 = (float)(half.x + pad), .text = digits, .length = line.at, .color = palette->text_3,
-                     .rect = half, .clip = (GuiRect){half.x, half.y, number, half.height});
+                     .rect = half, .clip = (Rect){half.x, half.y, number, half.height});
     char text[GUI_DIFFVIEW_LINE_BYTES];
     VerbaLinea utf8 = {text, sizeof(text), 0ULL};
     diffview_line_utf8(row, args->right, GUI_DIFFVIEW_LINE_UNITS, &utf8);
-    (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_CODE, .size = GUI_DIFFVIEW_LINE_SIZE,
+    (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_CODE, .size = GUI_DIFFVIEW_LINE_SIZE,
                      .x_f32 = (float)(half.x + number), .text = text, .length = utf8.at, .color = palette->text,
-                     .rect = half, .clip = (GuiRect){half.x + number, half.y, half.width - number, half.height});
+                     .rect = half, .clip = (Rect){half.x + number, half.y, half.width - number, half.height});
 }
 
 // The view's file's path into `path`, sized for CLI_DIFF_VIEW_TEXT_MAX, where the view shows its changes against its
@@ -369,7 +369,7 @@ static void diffview_notes_anchored(DiffviewNotes *notes)
     {
         CliComment comment;
         if (EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = at, .comment_out = &comment) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = comment.path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+            cellul.eq(&(CatenaFinitaCfg){.src = comment.path, .other = path, .cap = PATH_MAX_LEN}))
         {
             notes->note[notes->count] = (DiffviewNote){at, comment.line, 1};
             notes->count += 1u;
@@ -384,7 +384,7 @@ static void diffview_notes_anchored(DiffviewNotes *notes)
         diffview_right_lines(NULL, NULL, &sizing, &count);
         const unsigned long long slots = (unsigned long long)count * (sizeof(char *) + sizeof(unsigned long long));
         const char **const starts =
-            g_platform_guard->temporary_buf_alloc(slots + sizing.at + 1ULL, g_cli_diff_view_owner);
+            g_platform_guard->temporary_buf_alloc(slots + sizing.at + 1ULL, g_diff_view_owner);
         if (starts != NULL)
         {
             unsigned long long *const lengths = (unsigned long long *)(void *)(starts + count);
@@ -404,7 +404,7 @@ static void diffview_notes_anchored(DiffviewNotes *notes)
                 notes->note[each] = (DiffviewNote){notes->note[each].comment, line, !held};
             }
         }
-        g_platform_guard->buf_release((void *)starts, g_cli_diff_view_owner);
+        g_platform_guard->buf_release((void *)starts, g_diff_view_owner);
     }
 }
 
@@ -440,7 +440,7 @@ static const DiffviewNotes *diffview_notes(void)
     char path[CLI_DIFF_VIEW_TEXT_MAX];
     if (EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &draft, .length_out = &length) &&
         (diffview_path(path) != 0ULL) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = draft.path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+        cellul.eq(&(CatenaFinitaCfg){.src = draft.path, .other = path, .cap = PATH_MAX_LEN}))
     {
         notes->note[notes->count] = (DiffviewNote){CLI_COMMENTS_NONE, draft.line, 0};
         notes->count += 1u;
@@ -498,25 +498,25 @@ static unsigned int diffview_note_rows(const DiffviewNote *note)
 
 // The button `which` of a note's box in `rect`, 0 the first and 1 the second, at the right end of its last row. A
 // comment's are Resolve or Reopen and Delete, and the draft's Comment and Cancel. Each is as wide as its label
-EMBED_INLINE GuiRect diffview_note_button(const DiffviewCtx *args)
+EMBED_INLINE Rect diffview_note_button(const DiffviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const int pad = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_PAD);
     const int height = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_ROW);
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = (int)GUI_DIFFVIEW_LINE_SIZE);
     int right = args->rect.x + args->rect.width - pad;
-    GuiRect button = {right, args->rect.y + args->rect.height - height, 0, height};
+    Rect button = {right, args->rect.y + args->rect.height - height, 0, height};
     for (unsigned int at = 2u; at > args->which; at -= 1u)
     {
         const char *const label = args->text;
         const char *const named = (at == 2u) ? args->text + 64 : label;
-        const int width = (int)EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = work->glyphs,
-                                          .face = GUI_FACE_HEAD, .size = size, .text = named,
+        const int width = (int)EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs,
+                                          .face = FACE_HEAD, .size = size, .text = named,
                                           .length = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = 64ULL})) +
                           (2 * pad);
-        button = (GuiRect){right - width, button.y, width, height};
+        button = (Rect){right - width, button.y, width, height};
         right = button.x - pad;
     }
     return button;
@@ -526,10 +526,10 @@ EMBED_INLINE GuiRect diffview_note_button(const DiffviewCtx *args)
 static void diffview_note_labels(const DiffviewNote *note, int done, char *labels)
 {
     const char *const first = (note->comment == CLI_COMMENTS_NONE)
-                                  ? cli_message("review-comments.comment")
-                                  : cli_message(done ? "review-comments.reopen" : "review-comments.resolve");
+                                  ? command_line_message("review-comments.comment")
+                                  : command_line_message(done ? "review-comments.reopen" : "review-comments.resolve");
     const char *const second =
-        cli_message((note->comment == CLI_COMMENTS_NONE) ? "review-comments.drop" : "review-comments.delete");
+        command_line_message((note->comment == CLI_COMMENTS_NONE) ? "review-comments.drop" : "review-comments.delete");
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = labels, .src = first, .cap = 64ULL});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = labels + 64, .src = second, .cap = 64ULL});
 }
@@ -544,8 +544,8 @@ EMBED_INLINE void diffview_dashes(const DiffviewCtx *args)
     {
         const int piece = (at + dash < whole) ? dash : (whole - at);
         EMBED_CALL(diffview_fill, DiffviewCtx, .work = args->work,
-                   .rect = across ? (GuiRect){args->rect.x + at, args->rect.y, piece, 1}
-                                  : (GuiRect){args->rect.x, args->rect.y + at, 1, piece},
+                   .rect = across ? (Rect){args->rect.x + at, args->rect.y, piece, 1}
+                                  : (Rect){args->rect.x, args->rect.y + at, 1, piece},
                    .color = args->color);
     }
 }
@@ -555,18 +555,18 @@ EMBED_INLINE void diffview_dashes(const DiffviewCtx *args)
 // the draft's caret
 static void diffview_note_draw(const DiffviewCtx *args, const DiffviewNote *note)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiPalette *const palette = work->palette;
-    const GuiRect rect = args->rect;
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const Rect rect = args->rect;
     const int pad = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_PAD);
     const int height = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_ROW);
     unsigned long long length = 0ULL;
     int done = 0;
     const char *const body = diffview_note_body(note, &length, &done);
-    const GuiColor edge = (note->comment == CLI_COMMENTS_NONE) ? palette->signal : palette->note;
+    const Color edge = (note->comment == CLI_COMMENTS_NONE) ? palette->signal : palette->note;
     EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = rect,
                .color = (edge & 0x00ffffffu) | (GUI_DIFFVIEW_NOTE_TINT << 24u));
-    const GuiRect sides[4] = {{rect.x, rect.y, rect.width, 1},
+    const Rect sides[4] = {{rect.x, rect.y, rect.width, 1},
                               {rect.x, rect.y + rect.height - 1, rect.width, 1},
                               {rect.x, rect.y, 1, rect.height},
                               {rect.x + rect.width - 1, rect.y, 1, rect.height}};
@@ -590,9 +590,9 @@ static void diffview_note_draw(const DiffviewCtx *args, const DiffviewNote *note
         {
             continue;
         }
-        const GuiRect line = {rect.x, y, rect.width, height};
+        const Rect line = {rect.x, y, rect.width, height};
         end =
-            EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD, .size = GUI_DIFFVIEW_LINE_SIZE,
+            EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_HEAD, .size = GUI_DIFFVIEW_LINE_SIZE,
                        .x_f32 = (float)(rect.x + pad), .text = body + start, .length = at - start,
                        .color = done ? palette->text_3 : palette->text, .rect = line, .clip = line);
         start = at + 1ULL;
@@ -602,13 +602,13 @@ static void diffview_note_draw(const DiffviewCtx *args, const DiffviewNote *note
     {
         // the caret after the draft's text, on its last line
         EMBED_CALL(diffview_fill, DiffviewCtx, .work = work,
-                   .rect = (GuiRect){(int)end + 1, y - height + 3, 2, height - 6}, .color = palette->signal);
+                   .rect = (Rect){(int)end + 1, y - height + 3, 2, height - 6}, .color = palette->signal);
     }
-    const GuiRect last = {rect.x, rect.y + rect.height - height, rect.width, height};
+    const Rect last = {rect.x, rect.y + rect.height - height, rect.width, height};
     if (note->gone)
     {
-        const char *const said = cli_message("review-comments.gone");
-        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD,
+        const char *const said = command_line_message("review-comments.gone");
+        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_HEAD,
                          .size = GUI_DIFFVIEW_LINE_SIZE, .x_f32 = (float)(rect.x + pad), .text = said,
                          .length = cellul.len(&(CatenaFinitaCfg){.src = said, .cap = 128ULL}), .color = palette->text_3,
                          .rect = last, .clip = last);
@@ -617,15 +617,15 @@ static void diffview_note_draw(const DiffviewCtx *args, const DiffviewNote *note
     diffview_note_labels(note, done, labels);
     for (unsigned int which = 0u; which < 2u; which += 1u)
     {
-        const GuiRect button =
+        const Rect button =
             EMBED_CALL(diffview_note_button, DiffviewCtx, .work = work, .rect = rect, .which = which, .text = labels);
         const char *const label = labels + ((which == 0u) ? 0 : 64);
-        EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = work->raster,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                      .one = (GuiRect){button.x, button.y + 2, button.width, button.height - 4},
+        EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = work->raster,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                      .one = (Rect){button.x, button.y + 2, button.width, button.height - 4},
                                       .other = work->rect),
                    .radius = 4u, .color = palette->line, .corners = 0u, .stroke = 1);
-        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_HEAD,
                          .size = GUI_DIFFVIEW_LINE_SIZE, .x_f32 = (float)(button.x + pad), .text = label,
                          .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 64ULL}),
                          .color = (which == 0u) ? palette->link : palette->text_2, .rect = button, .clip = button);
@@ -636,10 +636,10 @@ static void diffview_note_draw(const DiffviewCtx *args, const DiffviewNote *note
 // the right half. `y` finds what the walk puts there: the row into `row_out`, or the note into `note_out` with its box
 // into `box_out`. A `y` of -1 draws each in place. 1 where the walk found `y`, else 0
 static int diffview_walk(const DiffviewCtx *args, const DiffviewNotes *notes, int y, unsigned int *row_out,
-                         unsigned int *note_out, GuiRect *box_out)
+                         unsigned int *note_out, Rect *box_out)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiRect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = work);
+    const WorkCfg *const work = args->work;
+    const Rect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = work);
     const int height = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_ROW);
     const unsigned int rows = EMBED_CALL(cli_diff_view_at_row_length.rows, CliDiffViewAtRowLengthCfg, .at = 0u);
     const int left_width = body.width / 2;
@@ -659,9 +659,9 @@ static int diffview_walk(const DiffviewCtx *args, const DiffviewNotes *notes, in
         if (y < 0)
         {
             EMBED_CALL(diffview_half_draw, DiffviewCtx, .work = work, .row_read = &row, .right = 0,
-                       .rect = (GuiRect){body.x, top, left_width, height});
+                       .rect = (Rect){body.x, top, left_width, height});
             EMBED_CALL(diffview_half_draw, DiffviewCtx, .work = work, .row_read = &row, .right = 1,
-                       .rect = (GuiRect){body.x + left_width, top, body.width - left_width, height});
+                       .rect = (Rect){body.x + left_width, top, body.width - left_width, height});
         }
         top += height;
         for (unsigned int each = 0u; row.has_right && (each < notes->count); each += 1u)
@@ -671,7 +671,7 @@ static int diffview_walk(const DiffviewCtx *args, const DiffviewNotes *notes, in
                 continue;
             }
             // a note's rows are few, far inside an int
-            const GuiRect box = {body.x + left_width, top, body.width - left_width,
+            const Rect box = {body.x + left_width, top, body.width - left_width,
                                  (int)diffview_note_rows(&notes->note[each]) * height};
             if ((y >= box.y) && (y < box.y + box.height))
             {
@@ -693,8 +693,8 @@ static int diffview_walk(const DiffviewCtx *args, const DiffviewNotes *notes, in
 // many as the body shows, each in two halves. The boxes of their review comments go under them
 EMBED_INLINE void diffview_body_draw(const DiffviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    const GuiRect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = work);
+    const WorkCfg *const work = args->work;
+    const Rect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = work);
     const int pad = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_PAD);
     const int height = EMBED_CALL(diffview_scaled, DiffviewCtx, .work = work, .pixels = GUI_DIFFVIEW_ROW);
     unsigned long long length = 0ULL;
@@ -703,8 +703,8 @@ EMBED_INLINE void diffview_body_draw(const DiffviewCtx *args)
                                          .length_out = &length, .text_out = copied);
     if (length != 0ULL)
     {
-        const GuiRect band = {body.x, body.y + pad, body.width, height};
-        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = GUI_FACE_HEAD,
+        const Rect band = {body.x, body.y + pad, body.width, height};
+        (void)EMBED_CALL(diffview_text, DiffviewCtx, .work = work, .face = FACE_HEAD,
                          .size = GUI_DIFFVIEW_SUMMARY_SIZE, .x_f32 = (float)(body.x + pad), .text = empty,
                          .length = length, .color = work->palette->text_2, .rect = band, .clip = band);
         return;
@@ -712,25 +712,25 @@ EMBED_INLINE void diffview_body_draw(const DiffviewCtx *args)
     const int left_width = body.width / 2;
     unsigned int row = 0u;
     unsigned int note = 0u;
-    GuiRect box = {0, 0, 0, 0};
+    Rect box = {0, 0, 0, 0};
     (void)diffview_walk(args, diffview_notes(), -1, &row, &note, &box);
-    EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = (GuiRect){body.x + left_width, body.y, 1, body.height},
+    EMBED_CALL(diffview_fill, DiffviewCtx, .work = work, .rect = (Rect){body.x + left_width, body.y, 1, body.height},
                .color = work->palette->line);
 }
 
-static void diffview_draw(const GuiWorkCfg *args)
+static void diffview_draw(const WorkCfg *args)
 {
     EMBED_CALL(diffview_bar_draw, DiffviewCtx, .work = args);
     EMBED_CALL(diffview_body_draw, DiffviewCtx, .work = args);
 }
 
-static int diffview_hit(const GuiWorkCfg *args)
+static int diffview_hit(const WorkCfg *args)
 {
     static const unsigned int s_controls[5] = {GUI_DIFFVIEW_NEXT, GUI_DIFFVIEW_PREVIOUS, GUI_DIFFVIEW_CLOSE,
                                                GUI_DIFFVIEW_SPACE, GUI_DIFFVIEW_STRUCTURE};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                        .rect = EMBED_CALL(diffview_control, DiffviewCtx, .work = args, .which = s_controls[at]),
                        .x = args->x, .y = args->y))
         {
@@ -738,15 +738,15 @@ static int diffview_hit(const GuiWorkCfg *args)
             return 1;
         }
     }
-    const GuiRect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = args);
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = body, .x = args->x, .y = args->y))
+    const Rect body = EMBED_CALL(diffview_body, DiffviewCtx, .work = args);
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = body, .x = args->x, .y = args->y))
     {
         return 0;
     }
     const DiffviewNotes *const notes = diffview_notes();
     unsigned int row = 0u;
     unsigned int note = CLI_COMMENTS_NONE;
-    GuiRect box = {0, 0, 0, 0};
+    Rect box = {0, 0, 0, 0};
     int found = diffview_walk(&(DiffviewCtx){.work = args}, notes, args->y, &row, &note, &box);
     if (found && (note != CLI_COMMENTS_NONE))
     {
@@ -760,7 +760,7 @@ static int diffview_hit(const GuiWorkCfg *args)
         found = 0;
         for (unsigned int which = 0u; which < 2u; which += 1u)
         {
-            if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+            if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                            .rect = EMBED_CALL(diffview_note_button, DiffviewCtx, .work = args, .rect = box,
                                               .which = which, .text = labels),
                            .x = args->x, .y = args->y))
@@ -789,7 +789,7 @@ static int diffview_hit(const GuiWorkCfg *args)
 // last change whose first row is in view or above it. Thus the where sentence follows the rows in view
 EMBED_INLINE void diffview_scrolled(const DiffviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const unsigned int rows = EMBED_CALL(cli_diff_view_at_row_length.rows, CliDiffViewAtRowLengthCfg, .at = 0u);
     const unsigned int displayed = EMBED_CALL(diffview_displayed, DiffviewCtx, .work = work);
     const unsigned int max = (rows > displayed) ? rows - displayed : 0u;
@@ -808,7 +808,7 @@ EMBED_INLINE void diffview_scrolled(const DiffviewCtx *args)
 // the scroll set to show the row `row` in the body's middle, no further than the last row fills the body
 EMBED_INLINE void diffview_centered(const DiffviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const unsigned int displayed = EMBED_CALL(diffview_displayed, DiffviewCtx, .work = work);
     work->work->scroll = 0u;
     const unsigned int top = (args->row > (displayed / 2u)) ? args->row - (displayed / 2u) : 0u;
@@ -828,12 +828,12 @@ EMBED_INLINE void diffview_stepped(const DiffviewCtx *args)
 EMBED_INLINE void diffview_draft_kept(const DiffviewCtx *args)
 {
     (void)args;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_comments.draft_keep, CliCommentsCfg, .err_msg = &err_msg) &&
         (mmgr_line_finish(&err_msg) != 0ULL))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+        notice_post(&(NoticesCfg){.text = why, .failed = 1});
     }
 }
 
@@ -875,18 +875,18 @@ EMBED_INLINE void diffview_note_pressed(const DiffviewCtx *args)
                .length = utf8.at);
 }
 
-static unsigned int diffview_press(const GuiWorkCfg *args)
+static unsigned int diffview_press(const WorkCfg *args)
 {
     switch (args->index)
     {
     case GUI_DIFFVIEW_NEXT:
         EMBED_CALL(diffview_stepped, DiffviewCtx, .work = args, .direction = 1);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     case GUI_DIFFVIEW_PREVIOUS:
         EMBED_CALL(diffview_stepped, DiffviewCtx, .work = args, .direction = -1);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     case GUI_DIFFVIEW_CLOSE:
-        return GUI_WORK_CLOSES;
+        return WORK_CLOSES;
     case GUI_DIFFVIEW_SPACE:
     case GUI_DIFFVIEW_STRUCTURE: {
         const unsigned int displayed = EMBED_CALL(diffview_displayed, DiffviewCtx, .work = args);
@@ -895,38 +895,38 @@ static unsigned int diffview_press(const GuiWorkCfg *args)
                        .option = (args->index == GUI_DIFFVIEW_SPACE) ? CLI_DIFF_VIEW_SPACE : CLI_DIFF_VIEW_STRUCTURE,
                        .at = args->work->scroll + (displayed / 2u));
         EMBED_CALL(diffview_centered, DiffviewCtx, .work = args, .row = row);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     case GUI_DIFFVIEW_KEEP:
         EMBED_CALL(diffview_draft_kept, DiffviewCtx, .work = args);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     case GUI_DIFFVIEW_DROP:
         EMBED_CALL(cli_comments.draft_drop, CliCommentsCfg, .at = 0u);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     default:
         EMBED_CALL(diffview_note_pressed, DiffviewCtx, .work = args, .which = args->index);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
 }
 
 // a turn of rows scrolls them, and the where sentence follows. A turn of none brings the first change into sight
-static unsigned int diffview_wheel(const GuiWorkCfg *args)
+static unsigned int diffview_wheel(const WorkCfg *args)
 {
     if (args->rows == 0)
     {
         const unsigned int row =
             EMBED_CALL(cli_diff_view_at_row_length.step, CliDiffViewAtRowLengthCfg, .direction = 0, .at = 0u);
         EMBED_CALL(diffview_centered, DiffviewCtx, .work = args, .row = row);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     EMBED_CALL(diffview_scrolled, DiffviewCtx, .work = args, .rows = args->rows, .on = 1);
-    return GUI_WORK_TAKEN;
+    return WORK_TAKEN;
 }
 
 // F7 steps to the next change, and Shift+F7 to the one before. The arrows, the pages, Home and End scroll. The view
 // takes the keys that edit a text and does nothing, with the editor under the view kept where it is. Any other key
 // passes on
-static unsigned int diffview_key(const GuiWorkCfg *args)
+static unsigned int diffview_key(const WorkCfg *args)
 {
     static const char *const s_scrolls[6] = {"Up", "Down", "PageUp", "PageDown", "Home", "End"};
     static const char *const s_edits[5] = {"Backspace", "Delete", "Enter", "Tab", "Shift+Tab"};
@@ -938,16 +938,16 @@ static unsigned int diffview_key(const GuiWorkCfg *args)
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
         {
             EMBED_CALL(cli_comments.draft_drop, CliCommentsCfg, .at = 0u);
-            return GUI_WORK_TAKEN;
+            return WORK_TAKEN;
         }
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Enter", .cap = 16ULL}))
         {
             EMBED_CALL(diffview_draft_kept, DiffviewCtx, .work = args);
-            return GUI_WORK_TAKEN;
+            return WORK_TAKEN;
         }
         if (EMBED_CALL(cli_comments.draft_key, CliCommentsCfg, .name = args->name))
         {
-            return GUI_WORK_TAKEN;
+            return WORK_TAKEN;
         }
     }
     const int displayed = (int)EMBED_CALL(diffview_displayed, DiffviewCtx, .work = args);
@@ -957,43 +957,43 @@ static unsigned int diffview_key(const GuiWorkCfg *args)
         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "previous-change", .cap = 16ULL}))
     {
         EMBED_CALL(diffview_stepped, DiffviewCtx, .work = args, .direction = (args->name[0] == 'n') ? 1 : -1);
-        return GUI_WORK_TAKEN;
+        return WORK_TAKEN;
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_scrolls[at], .cap = 16ULL}))
         {
             EMBED_CALL(diffview_scrolled, DiffviewCtx, .work = args, .rows = turns[at], .on = 1);
-            return GUI_WORK_TAKEN;
+            return WORK_TAKEN;
         }
     }
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_edits[at], .cap = 16ULL}))
         {
-            return GUI_WORK_TAKEN;
+            return WORK_TAKEN;
         }
     }
-    return GUI_WORK_PASSED;
+    return WORK_PASSED;
 }
 
 // Typed text goes to the draft while the reader writes a comment. Else the view takes it and does nothing, and the
 // editor under the view stays as it is
-static unsigned int diffview_text_typed(const GuiWorkCfg *args)
+static unsigned int diffview_text_typed(const WorkCfg *args)
 {
     EMBED_CALL(cli_comments.draft_type, CliCommentsCfg, .text = args->text, .length = args->length);
-    return GUI_WORK_TAKEN;
+    return WORK_TAKEN;
 }
 
 // the view closed, with the draft dropped
-static void diffview_close(const GuiWorkCfg *args)
+static void diffview_close(const WorkCfg *args)
 {
     (void)args;
     EMBED_CALL(cli_comments.draft_drop, CliCommentsCfg, .at = 0u);
     EMBED_CALL(cli_diff_view_source_err_msg.close, CliDiffViewSourceErrMsgCfg, .root = NULL);
 }
 
-const GuiWorkTable gui_diffview_table = {
+const WorkTable gui_diffview_table = {
     .name = "diff",
     .draw = diffview_draw,
     .hit = diffview_hit,

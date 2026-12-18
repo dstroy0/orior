@@ -12,7 +12,7 @@
 static const char s_key[] = "check:terminal";
 
 // whether any pixel of `rect` is `color`
-static int colored(const GuiRaster *raster, GuiRect rect, GuiColor color)
+static int colored(const Raster *raster, Rect rect, Color color)
 {
     for (int y = rect.y; y < rect.y + rect.height; y += 1)
     {
@@ -31,66 +31,66 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.terminal, GuiFrameDisplayedCfg, .frame = &frame, .height = 240);
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = 240);
     cli_check(frame.terminal_views.height > 0, "the frame positions the terminal's panel with a pane");
 
     // R after red, P after a reset, I after inverse
     static const char s_line[] = "\x1b[31mR\x1b[0mP\x1b[7mI";
-    char grammar[CLI_NAME_MAX_LEN];
+    char grammar[NAME_MAX_LEN];
     VerbaLinea refused = {error_text, sizeof(error_text), 0ULL};
-    cli_check(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "xterm", .key = grammar,
+    cli_check(EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "xterm", .key = grammar,
                          .err_msg = &refused),
               "the xterm grammar is read");
-    CliShape shape;
-    cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_line,
+    EditorShape shape;
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_line,
                          .size = sizeof(s_line) - 1u, .shape = &shape),
               "the line is stored");
-    cli_check(EMBED_CALL(cli_document_key_grammar.colored_by, CliDocumentKeyGrammarCfg, .key = s_key,
+    cli_check(EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = s_key,
                          .grammar = grammar),
               "and colored by the xterm grammar");
-    cli_document_walk();
-    cli_check(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = ""), "a view opens on it");
-    const CliViewInput sized = {.type = CLI_VIEW_SIZE, .rows = 3u, .columns = 40u};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_key, .input = &sized, .err_msg = &why);
+    document_walk();
+    cli_check(EMBED_CALL(view_table.open, ViewCfg, .key = s_key, .path = ""), "a view opens on it");
+    const ViewInput sized = {.type = VIEW_SIZE, .rows = 3u, .columns = 40u};
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_key, .input = &sized, .err_msg = &why);
 
     GuiTerminal terminal;
     memor.set(&(MemoriaCfg){.dst = &terminal, .val = 0, .bytes = sizeof(terminal)});
-    terminal.panel = (CliTerminalPanel){1, 0, 240u, 1u, 0, -1, 1u};
-    terminal.view[0] = (CliTerminalView){s_key, 0ULL, 40u, 3u, 0u, 0u, 0, 0};
+    terminal.panel = (TerminalPanel){1, 0, 240u, 1u, 0, -1, 1u};
+    terminal.view[0] = (TerminalView){s_key, 0ULL, 40u, 3u, 0u, 0u, 0, 0};
     terminal.frame[0] = cli_check_frame(s_key);
     cli_check((terminal.frame[0] != NULL) &&
-                  (EMBED_CALL(cli_document_names.count, CliDocumentNamesCfg, .key = s_key) != 0u),
+                  (EMBED_CALL(document_names.count, DocumentNamesCfg, .key = s_key) != 0u),
               "the pane's frame is taken and its names are read");
 
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .terminal_read = &terminal, .frame = &frame, .glyphs = &glyphs,
                .raster = &raster, .palette = palette);
-    const int cell = (int)(EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = &glyphs,
+    const int cell = (int)(EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &glyphs,
                                       .size = GUI_TERMINAL_TEXT_SIZE) +
                            0.5f);
     const int left = frame.terminal_views.x + GUI_TERMINAL_PAD_SIDE;
     const int top = frame.terminal_views.y + GUI_TERMINAL_PAD_TOP;
-    const GuiRect first = {left, top, cell, GUI_TERMINAL_ROW};
-    const GuiRect second = {left + cell, top, cell, GUI_TERMINAL_ROW};
-    const GuiRect third = {left + (2 * cell), top, cell, GUI_TERMINAL_ROW};
+    const Rect first = {left, top, cell, GUI_TERMINAL_ROW};
+    const Rect second = {left + cell, top, cell, GUI_TERMINAL_ROW};
+    const Rect third = {left + (2 * cell), top, cell, GUI_TERMINAL_ROW};
     cli_check(colored(&raster, first, palette->terminal[1]),
               "the sequences take no column, and the first character is in the terminal's red");
     cli_check(colored(&raster, second, palette->text) && !colored(&raster, second, palette->terminal[1]),
@@ -120,6 +120,6 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

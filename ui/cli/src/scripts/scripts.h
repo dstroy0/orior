@@ -10,7 +10,7 @@
 // one that is absent
 #ifndef SCRIPTS_H
 #define SCRIPTS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 #ifdef __cplusplus
@@ -34,7 +34,7 @@ extern "C"
     // milliseconds of its slowest ask
     typedef struct
     {
-        char id[CLI_NAME_MAX_LEN];
+        char id[NAME_MAX_LEN];
         unsigned long long asks;
         unsigned long long spent_ms;
         unsigned long long most_ms;
@@ -61,7 +61,7 @@ extern "C"
 
     typedef struct CliScriptsRightsCfg CliScriptsRightsCfg;
     // plugins.h gives its members
-    typedef struct CliPluginsEachIdCfg CliPluginsEachIdCfg;
+    typedef struct PluginsEachIdCfg PluginsEachIdCfg;
 
     // whether the list of the right `right` in the plugin.json of `id` names `name`. For reads and writes, `name` is a
     // path from the tree's top with `/` between its names. For reaches, `name` is a host. For secrets, `name` is a key,
@@ -77,7 +77,7 @@ extern "C"
     const char *cli_scripts_rights_right_name(const CliScriptsRightsCfg *args);
     // the id of each plugin whose plugin.json declares a right, passed to `each` with `context`, in the order of the
     // plugins. A reader's plugin that takes the place of one that comes with orior comes after it
-    void cli_scripts_rights_plugins_each(const CliPluginsEachIdCfg *args);
+    void cli_scripts_rights_plugins_each(const PluginsEachIdCfg *args);
 
     struct CliScriptsRightsCfg
     {
@@ -107,7 +107,7 @@ extern "C"
 
     typedef struct
     {
-        void (*plugins_each)(const CliPluginsEachIdCfg *args);
+        void (*plugins_each)(const PluginsEachIdCfg *args);
     } CliScriptsRightsEachNs;
     EMBED_TABLE_LAYOUT(CliScriptsRightsEachNs, plugins_each);
     EMBED_TABLE_STORAGE CliScriptsRightsEachNs cli_scripts_rights_each EMBED_UNUSED = {
@@ -151,7 +151,7 @@ extern "C"
 
     // The window's part of the plugins' calls (scripts_calls.c). At its start, the window gives `woken`, which wakes
     // its thread as a call gives the window work. Then the window takes the open of a file that a plugin asks for,
-    // once, on its thread. The path goes into `path_out`, sized for CLI_PATH_MAX_LEN. The line goes into `line_out` and
+    // once, on its thread. The path goes into `path_out`, sized for PATH_MAX_LEN. The line goes into `line_out` and
     // the column into `column_out`, each from 0, the column in UTF-16 units. 1, or 0 where no open waits
     void cli_scripts_window_begin(const CliScriptsWindowCfg *args);
     int cli_scripts_window_opened(const CliScriptsWindowCfg *args);

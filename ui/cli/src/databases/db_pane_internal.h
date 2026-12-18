@@ -62,15 +62,15 @@ typedef struct
 // rows and their count, and whether it is open
 typedef struct
 {
-    CliTyped field[CLI_DB_FORM_FIELDS];
+    Typed field[CLI_DB_FORM_FIELDS];
     unsigned int type;
     unsigned int guard;
     int matters;
     unsigned int focused;
     int editing;
-    char was[CLI_NAME_MAX_LEN];
+    char was[NAME_MAX_LEN];
     int refused;
-    char refusal[CLI_ERR_MSG_MAX_LEN];
+    char refusal[ERR_MSG_MAX_LEN];
     unsigned long long refusal_length;
     unsigned int row_place[CLI_DB_FORM_ROWS];
     unsigned int rows;
@@ -82,7 +82,7 @@ typedef struct
 // whether it ran, and whether it is out until the step takes it
 typedef struct
 {
-    CliThread thread;
+    Thread thread;
     CliDbOpen *open;
     unsigned int connection;
     char *statement;
@@ -112,7 +112,7 @@ typedef struct
 } CliDbPaneTree;
 
 // the max bytes a connection's label takes with its end: its name, its type in parentheses and the open mark
-#define CLI_DB_PANE_LABEL (CLI_NAME_MAX_LEN + 32u)
+#define CLI_DB_PANE_LABEL (NAME_MAX_LEN + 32u)
 
 // the max bytes of a transaction's state with its end
 #define CLI_DB_PANE_TRANSACTION 16u
@@ -139,7 +139,7 @@ typedef struct
     const CarcerMovableEntry *labels;
     char label[CLI_DB_PANE_LABEL];
     unsigned int chosen;
-    char chosen_name[CLI_NAME_MAX_LEN];
+    char chosen_name[NAME_MAX_LEN];
     const CarcerMovableEntry *node;
     unsigned int nodes;
     const CarcerMovableEntry *text;
@@ -148,7 +148,7 @@ typedef struct
     unsigned int displayed_count;
     unsigned int top_count;
     int noted;
-    char note[CLI_ERR_MSG_MAX_LEN];
+    char note[ERR_MSG_MAX_LEN];
     unsigned long long note_length;
     int note_failed;
     CliDbPaneForm form;

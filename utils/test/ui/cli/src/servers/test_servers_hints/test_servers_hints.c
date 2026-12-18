@@ -21,7 +21,7 @@ static const char *s_file;
 // whether the spans' read fails, whether the file goes as slices, the server that owns it, NULL for none
 static int s_spans_failed;
 static int s_sliced;
-static CliLsp *s_owner;
+static Lsp *s_owner;
 // whether the request fails, the answer's text, the references given back, and whether the pool refuses its next
 // temporary cell
 static int s_request_failed;
@@ -29,7 +29,7 @@ static const char *s_answer;
 static unsigned int s_unrefs;
 static int s_temporary_refused;
 
-static const char *capabilities_given(const CliLspSizeTypeCfg *args)
+static const char *capabilities_given(const LspSizeTypeCfg *args)
 {
     const unsigned long long size = (s_capabilities != NULL) ? CLI_UNITY_LENGTH(s_capabilities) : 0ULL;
     *args->size = size;
@@ -41,107 +41,107 @@ static const char *capabilities_given(const CliLspSizeTypeCfg *args)
     return "";
 }
 
-static const CliLspSizeTypeNs s_test_size_type = {.capabilities = capabilities_given, .pid = cli_lsp_pid};
+static const LspSizeTypeNs s_test_size_type = {.capabilities = capabilities_given, .pid = lsp_pid};
 
-static int text_each_given(const CliDocumentKeyCfg *args)
+static int text_each_given(const DocumentKeyCfg *args)
 {
     if (s_document == NULL)
     {
         return 0;
     }
     args->each(
-        &(CliEachTextLengthCfg){.context = args->context, .text = s_document, .length = CLI_UNITY_LENGTH(s_document)});
+        &(EachTextLengthCfg){.context = args->context, .text = s_document, .length = CLI_UNITY_LENGTH(s_document)});
     return 1;
 }
 
-static const CliDocumentKeyNs s_test_key = {
-    .lines_read = cli_document_lines_read, .lines_each = cli_document_lines_each, .text_each = text_each_given};
+static const DocumentKeyNs s_test_key = {
+    .lines_read = document_lines_read, .lines_each = document_lines_each, .text_each = text_each_given};
 
 // the tree's spans of a selection: two, from the ask's place outward
-static int spans_given(const CliSymbolsPathTextSizeContextErrMsgFromSymbolPositionCfg *args)
+static int spans_given(const SymbolsPathTextSizeContextErrMsgFromSymbolPositionCfg *args)
 {
     if (s_spans_failed)
     {
         return 0;
     }
-    args->each_spanned(&(CliSpannedCfg){.context = args->context, .from = {1u, 2u}, .to = {1u, 5u}});
-    args->each_spanned(&(CliSpannedCfg){.context = args->context, .from = {0u, 0u}, .to = {3u, 0u}});
+    args->each_spanned(&(SpannedCfg){.context = args->context, .from = {1u, 2u}, .to = {1u, 5u}});
+    args->each_spanned(&(SpannedCfg){.context = args->context, .from = {0u, 0u}, .to = {3u, 0u}});
     return 1;
 }
 
-static const CliSymbolsPathTextSizeContextErrMsgFromSymbolPositionNs s_test_spans = {.spans = spans_given};
+static const SymbolsPathTextSizeContextErrMsgFromSymbolPositionNs s_test_spans = {.spans = spans_given};
 
-static char *text_alloc_given(const CliServersPathSizeTypeCtx *args)
+static char *text_alloc_given(const ServersPathSizeTypeCtx *args)
 {
     if (s_file == NULL)
     {
         return NULL;
     }
     const unsigned long long size = CLI_UNITY_LENGTH(s_file);
-    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_servers_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_servers_owner);
     memor.cpy(&(MemoriaCfg){.dst = text, .src = s_file, .bytes = size + 1ULL});
     *args->size_pointer = size;
     return text;
 }
 
-static const CliServersPathSizeTypeInternalNs s_test_text = {.text_alloc = text_alloc_given};
+static const ServersPathSizeTypeInternalNs s_test_text = {.text_alloc = text_alloc_given};
 
-static int slice_given(const CliServersPathLspCtx *args)
+static int slice_given(const ServersPathLspCtx *args)
 {
     (void)args;
     return s_sliced;
 }
 
-static CliLsp *owner_given(const CliServersPathLspCtx *args)
+static Lsp *owner_given(const ServersPathLspCtx *args)
 {
     (void)args;
     return s_owner;
 }
 
-static const CliServersPathLspNs s_test_path_lsp = {.owner_get = cli_servers_owner_get,
-                                                    .owner_start = cli_servers_owner_start,
+static const ServersPathLspNs s_test_path_lsp = {.owner_get = servers_owner_get,
+                                                    .owner_start = servers_owner_start,
                                                     .owner_answering = owner_given,
-                                                    .language_forgotten = cli_servers_language_forgotten,
-                                                    .stop_later = cli_servers_stop_later,
+                                                    .language_forgotten = servers_language_forgotten,
+                                                    .stop_later = servers_stop_later,
                                                     .slice = slice_given,
-                                                    .slice_close = cli_servers_slice_close,
-                                                    .plugins_close = cli_servers_plugins_close,
-                                                    .check_allocs = cli_servers_check_allocs};
+                                                    .slice_close = servers_slice_close,
+                                                    .plugins_close = servers_plugins_close,
+                                                    .check_allocs = servers_check_allocs};
 
-static void request_edge_given(const CliServersCtx *args)
+static void request_edge_given(const ServersCtx *args)
 {
     (void)args;
 }
 
-static const CliServersNsTable s_test_servers = {.slicing = cli_servers_slicing,
+static const ServersNsTable s_test_servers = {.slicing = servers_slicing,
                                                  .request_begin = request_edge_given,
                                                  .request_end = request_edge_given,
                                                  .request_note = request_edge_given};
 
-static int request_given(const CliServersErrMsgCtx *args)
+static int request_given(const ServersErrMsgCtx *args)
 {
     if (s_request_failed)
     {
         return 0;
     }
-    *args->answer = (CliLspAnswer){NULL, s_answer, CLI_UNITY_LENGTH(s_answer), 0};
+    *args->answer = (LspAnswer){NULL, s_answer, CLI_UNITY_LENGTH(s_answer), 0};
     return 1;
 }
 
-static const CliServersErrMsgNsTable s_test_request = {.request = request_given};
+static const ServersErrMsgNsTable s_test_request = {.request = request_given};
 
-static void unref_given(const CliLspContextCfg *args)
+static void unref_given(const LspContextCfg *args)
 {
     (void)args;
     s_unrefs += 1u;
 }
 
-static const CliLspContextNs s_test_lsp = {.ref = cli_lsp_ref,
+static const LspContextNs s_test_lsp = {.ref = lsp_ref,
                                            .unref = unref_given,
-                                           .alive = cli_lsp_alive,
-                                           .stop = cli_lsp_stop,
-                                           .kill = cli_lsp_kill,
-                                           .open_each = cli_lsp_open_each};
+                                           .alive = lsp_alive,
+                                           .stop = lsp_stop,
+                                           .kill = lsp_kill,
+                                           .open_each = lsp_open_each};
 
 // whether the text of a request's params has room for a byte only, as a pool that gives no first cell leaves it
 static int s_params_cramped;
@@ -166,31 +166,31 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 }
 
 // the source compiled here, with the test's server, texts, spans, requests and guard
-#define cli_lsp_size_type s_test_size_type
-#define cli_document_key s_test_key
-#define cli_symbols_path_text_size_context_err_msg_from_symbol_position s_test_spans
-#define cli_servers_path_size_type_internal s_test_text
-#define cli_servers_path_lsp_internal s_test_path_lsp
-#define cli_servers_internal s_test_servers
-#define cli_servers_err_msg_internal s_test_request
-#define cli_lsp_context s_test_lsp
+#define lsp_size_type s_test_size_type
+#define document_key s_test_key
+#define symbols_path_text_size_context_err_msg_from_symbol_position s_test_spans
+#define servers_path_size_type_internal s_test_text
+#define servers_path_lsp_internal s_test_path_lsp
+#define servers_internal s_test_servers
+#define servers_err_msg_internal s_test_request
+#define lsp_context s_test_lsp
 #define g_platform_guard s_test_guard
 #define platform_text_begun text_begun_given
 #include "ui/cli/src/servers/servers_hints.c"
-#undef cli_lsp_size_type
-#undef cli_document_key
-#undef cli_symbols_path_text_size_context_err_msg_from_symbol_position
-#undef cli_servers_path_size_type_internal
-#undef cli_servers_path_lsp_internal
-#undef cli_servers_internal
-#undef cli_servers_err_msg_internal
-#undef cli_lsp_context
+#undef lsp_size_type
+#undef document_key
+#undef symbols_path_text_size_context_err_msg_from_symbol_position
+#undef servers_path_size_type_internal
+#undef servers_path_lsp_internal
+#undef servers_internal
+#undef servers_err_msg_internal
+#undef lsp_context
 #undef g_platform_guard
 #undef platform_text_begun
 
 // a server's place, which the stand-ins read nothing from
 static char s_server_place;
-static CliLsp *const s_server = (CliLsp *)(void *)&s_server_place;
+static Lsp *const s_server = (Lsp *)(void *)&s_server_place;
 
 void setUp(void)
 {
@@ -224,8 +224,8 @@ static const char s_capable[] =
 static int capable(const char *name, const char *inner)
 {
     return (inner == NULL)
-               ? cli_servers_capable(&(CliServersServerCtx){.server = s_server, .name = name})
-               : cli_servers_capable_true(&(CliServersServerCtx){.server = s_server, .name = name, .inner = inner});
+               ? servers_capable(&(ServersServerCtx){.server = s_server, .name = name})
+               : servers_capable_true(&(ServersServerCtx){.server = s_server, .name = name, .inner = inner});
 }
 
 void test_a_server_can_what_its_capabilities_name_and_not_what_they_set_null_or_false(void)
@@ -238,10 +238,10 @@ void test_a_server_can_what_its_capabilities_name_and_not_what_they_set_null_or_
     TEST_ASSERT_TRUE(capable("renameProvider", "prepareProvider"));
     TEST_ASSERT_FALSE(capable("renameProvider", "other"));
     // the commands it runs, which a list of no names does not hold
-    TEST_ASSERT_TRUE(cli_servers_capable_command(&(CliServersServerCommandCtx){.server = s_server, .command = "b"}));
-    TEST_ASSERT_FALSE(cli_servers_capable_command(&(CliServersServerCommandCtx){.server = s_server, .command = "c"}));
+    TEST_ASSERT_TRUE(servers_capable_command(&(ServersServerCommandCtx){.server = s_server, .command = "b"}));
+    TEST_ASSERT_FALSE(servers_capable_command(&(ServersServerCommandCtx){.server = s_server, .command = "c"}));
     s_capabilities = "{\"executeCommandProvider\":{\"commands\":{}}}";
-    TEST_ASSERT_FALSE(cli_servers_capable_command(&(CliServersServerCommandCtx){.server = s_server, .command = "a"}));
+    TEST_ASSERT_FALSE(servers_capable_command(&(ServersServerCommandCtx){.server = s_server, .command = "a"}));
     // a cell the pool refuses can nothing
     s_capabilities = s_capable;
     s_temporary_refused = 1;
@@ -256,7 +256,7 @@ static int selected(const char *key)
     VerbaLinea out = {s_spans, sizeof(s_spans), 0ULL};
     char why[128];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int done = cli_servers_selection(&(CliServersPathErrMsgOutCtx){
+    const int done = servers_selection(&(ServersPathErrMsgOutCtx){
         .path = "a.c", .key = key, .from = {1u, 2u}, .to = {1u, 5u}, .out = &out, .err_msg = &err_msg});
     (void)mmgr_line_finish(&out);
     return done;
@@ -287,7 +287,7 @@ void test_the_spans_of_a_selection_come_from_the_view_or_else_the_file(void)
 static char s_hinted[1024];
 static unsigned int s_hints;
 
-static void hinted(const CliHintedCfg *args)
+static void hinted(const HintedCfg *args)
 {
     VerbaLinea line = {s_hinted, sizeof(s_hinted), CLI_UNITY_LENGTH(s_hinted)};
     mmgr_line_decimal(&line, args->line, 1u);
@@ -309,7 +309,7 @@ static int hints(void)
 {
     s_hinted[0] = '\0';
     s_hints = 0u;
-    return cli_servers_hints(&(CliServersHintsCfg){.path = "a.c", .from = 0u, .to = 9u, .each_hinted = hinted});
+    return servers_hints(&(ServersHintsCfg){.path = "a.c", .from = 0u, .to = 9u, .each_hinted = hinted});
 }
 
 void test_the_hints_a_server_gives_are_its_labels_at_their_places_with_their_types(void)

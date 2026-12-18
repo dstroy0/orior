@@ -34,19 +34,19 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
-    cli_check(EMBED_CALL(gui_themes_owner.init, GuiThemesOwnerCfg, .themes = &s_themes, .owner = g_cli_view_owner) &&
-                  EMBED_CALL(gui_themes_owner.init, GuiThemesOwnerCfg, .themes = &s_again, .owner = g_cli_view_owner),
+    cli_check(EMBED_CALL(gui_themes_owner.init, GuiThemesOwnerCfg, .themes = &s_themes, .owner = g_view_owner) &&
+                  EMBED_CALL(gui_themes_owner.init, GuiThemesOwnerCfg, .themes = &s_again, .owner = g_view_owner),
               "the themes take their cells");
     EMBED_CALL(gui_themes_text_table.read, GuiThemesTextCfg, .themes = &s_themes, .text = s_list,
-               .size = sizeof(s_list) - 1ULL, .owner = g_cli_view_owner);
+               .size = sizeof(s_list) - 1ULL, .owner = g_view_owner);
     cli_check(s_themes.count == 2u, "the two dark themes are read and the light one is left out");
     cli_check((theme_at(&s_themes, 0u)->colors == 2u) &&
-                  (theme_at(&s_themes, 0u)->color[0].color == GUI_RGB(0x11u, 0x22u, 0x33u)) &&
-                  (theme_at(&s_themes, 0u)->color[1].color == GUI_RGBA(0xaau, 0xbbu, 0xccu, 0xddu)),
+                  (theme_at(&s_themes, 0u)->color[0].color == FORMATS_RGB(0x11u, 0x22u, 0x33u)) &&
+                  (theme_at(&s_themes, 0u)->color[1].color == RGBA(0xaau, 0xbbu, 0xccu, 0xddu)),
               "a theme's colors read with their alpha, and a value that is no color is left out");
     cli_check(
         (theme_at(&s_themes, 0u)->icons == 2u) &&
@@ -63,10 +63,10 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_themes_out.text, GuiThemesOutCfg, .themes_read = &s_themes, .out = &out);
     const unsigned long long written = mmgr_line_finish(&out);
     EMBED_CALL(gui_themes_text_table.read, GuiThemesTextCfg, .themes = &s_again, .text = text, .size = written,
-               .owner = g_cli_view_owner);
+               .owner = g_view_owner);
     cli_check(
         (s_again.count == 2u) && (theme_at(&s_again, 0u)->colors == 2u) && (theme_at(&s_again, 0u)->icons == 2u) &&
-            (theme_at(&s_again, 1u)->color[0].color == GUI_RGB(0x44u, 0x55u, 0x66u)) &&
+            (theme_at(&s_again, 1u)->color[0].color == FORMATS_RGB(0x44u, 0x55u, 0x66u)) &&
             cellul.eq(&(CatenaFinitaCfg){.src = theme_at(&s_again, 0u)->icon[0].pattern, .other = "*.c", .cap = 8ULL}),
         "the list written reads back the same");
 
@@ -96,20 +96,20 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(gui_themes_name.find, GuiThemesNameCfg, .themes_read = &s_themes, .name = "Dusk") == 2u,
               "a theme renamed is found by the new name");
 
-    GuiColor color = 0u;
+    Color color = 0u;
     EMBED_CALL(gui_themes_at_color.color_set, GuiThemesAtColorCfg, .themes = &s_themes, .at = 2u, .name = "divider",
-               .color = GUI_RGB(1u, 2u, 3u), .on = 1);
+               .color = FORMATS_RGB(1u, 2u, 3u), .on = 1);
     cli_check((theme_at(&s_themes, 2u)->colors == 3u) &&
                   EMBED_CALL(gui_themes_at_color.color_get, GuiThemesAtColorCfg, .themes = &s_themes, .at = 2u,
                              .name = "divider", .color_pointer = &color) &&
-                  (color == GUI_RGB(1u, 2u, 3u)),
+                  (color == FORMATS_RGB(1u, 2u, 3u)),
               "a color set is read back");
     EMBED_CALL(gui_themes_at_color.color_set, GuiThemesAtColorCfg, .themes = &s_themes, .at = 2u, .name = "accent",
-               .color = GUI_RGB(9u, 9u, 9u), .on = 1);
+               .color = FORMATS_RGB(9u, 9u, 9u), .on = 1);
     cli_check((theme_at(&s_themes, 2u)->colors == 3u) &&
                   EMBED_CALL(gui_themes_at_color.color_get, GuiThemesAtColorCfg, .themes = &s_themes, .at = 2u,
                              .name = "accent", .color_pointer = &color) &&
-                  (color == GUI_RGB(9u, 9u, 9u)),
+                  (color == FORMATS_RGB(9u, 9u, 9u)),
               "a color set again takes the place it had");
     EMBED_CALL(gui_themes_at_color.color_set, GuiThemesAtColorCfg, .themes = &s_themes, .at = 2u, .name = "accent",
                .on = 0);
@@ -159,7 +159,7 @@ int program_main(int word_count, char **words)
               "a theme shared is pretty text, one member a line");
     GuiTheme read;
     cli_check(EMBED_CALL(gui_theme_text_table.read, GuiThemeTextCfg, .text = text, .size = shared, .theme_out = &read,
-                         .owner = g_cli_view_owner) &&
+                         .owner = g_view_owner) &&
                   (read.colors == 2u) && (read.icons == 2u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = read.name, .other = "Dusk", .cap = sizeof(read.name)}),
               "the text shared reads back as the theme");
@@ -171,7 +171,7 @@ int program_main(int word_count, char **words)
     static const char s_glow[] =
         "{\"name\":\"Glow\",\"base\":\"dark\",\"colors\":{},\"image\":\"a.png\",\"image_share\":250}";
     cli_check(EMBED_CALL(gui_theme_text_table.read, GuiThemeTextCfg, .text = s_glow, .size = sizeof(s_glow) - 1ULL,
-                         .theme_out = &read, .owner = g_cli_view_owner) &&
+                         .theme_out = &read, .owner = g_view_owner) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = read.image, .other = "a.png", .cap = GUI_THEME_IMAGE}) &&
                   (read.image_share == GUI_THEME_IMAGE_SHARE),
               "a share past its max reads as the default");
@@ -182,11 +182,11 @@ int program_main(int word_count, char **words)
               "an image taken off leaves none, and a share set past its max is the max");
     static const char s_light[] = "{\"name\":\"Noon\",\"base\":\"light\",\"colors\":{}}";
     cli_check(!EMBED_CALL(gui_theme_text_table.read, GuiThemeTextCfg, .text = s_light, .size = sizeof(s_light) - 1ULL,
-                          .theme_out = &read, .owner = g_cli_view_owner),
+                          .theme_out = &read, .owner = g_view_owner),
               "a theme of another scheme does not read");
     static const char s_words[] = "some words";
     cli_check(!EMBED_CALL(gui_theme_text_table.read, GuiThemeTextCfg, .text = s_words, .size = sizeof(s_words) - 1ULL,
-                          .theme_out = &read, .owner = g_cli_view_owner),
+                          .theme_out = &read, .owner = g_view_owner),
               "text that is no JSON does not read");
 
     EMBED_CALL(gui_themes_at.remove, GuiThemesAtCfg, .themes = &s_themes, .at = 0u);
@@ -196,6 +196,6 @@ int program_main(int word_count, char **words)
               "a theme taken out closes the gap");
     EMBED_CALL(gui_themes_owner.free, GuiThemesOwnerCfg, .themes = &s_themes);
     EMBED_CALL(gui_themes_owner.free, GuiThemesOwnerCfg, .themes = &s_again);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

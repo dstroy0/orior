@@ -146,7 +146,7 @@ static void runs_given(const CliLinkAddressCfg *args)
     args->words->count = 0u;
     args->words->used = 0u;
     args->words->full = 0;
-    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = "docker");
     args->words->full = s_words_full;
 }
@@ -223,10 +223,10 @@ static void closed_given(PlatformProgram *program)
 
 // the CLI's thread calls, with the start of the mode's thread that the case gives. Its body follows the source, which
 // holds the mark that the thread lives
-static int thread_start_given(const CliThreadCtx *args);
-static const CliThreadNs s_test_threads = {.thread_start = thread_start_given,
-                                           .job_start = cli_thread_job_start,
-                                           .job_waited = cli_thread_job_waited};
+static int thread_start_given(const ThreadCtx *args);
+static const ThreadNs s_test_threads = {.thread_start = thread_start_given,
+                                           .job_start = thread_job_start,
+                                           .job_waited = thread_job_waited};
 
 static void programs_went_given(const unsigned char *bytes, unsigned long long size)
 {
@@ -368,7 +368,7 @@ static int s_tree_own;
 #define platform_program_tree_stopped (s_tree_own ? platform_program_tree_stopped : tree_stopped_given)
 #define platform_program_waited (s_tree_own ? platform_program_waited : waited_given)
 #define platform_program_closed (s_tree_own ? platform_program_closed : closed_given)
-#define cli_thread_internal s_test_threads
+#define thread_internal s_test_threads
 #define cli_remote_programs_went (s_tree_own ? cli_remote_programs_went : programs_went_given)
 #define cli_remote_programs_taken (s_tree_own ? cli_remote_programs_taken : programs_taken_given)
 #define cli_remote_programs_fresh (s_tree_own ? cli_remote_programs_fresh : programs_fresh_given)
@@ -382,7 +382,7 @@ static int s_tree_own;
 #define cli_remote_symbols_taken (s_tree_own ? cli_remote_symbols_taken : symbols_taken_given)
 #define cli_remote_symbols_woken (s_tree_own ? cli_remote_symbols_woken : symbols_woken_given)
 #define cli_remote_symbols_ended (s_tree_own ? cli_remote_symbols_ended : symbols_ended_given)
-#define cli_clock_milliseconds (s_tree_own ? cli_clock_milliseconds : clock_given)
+#define clock_milliseconds (s_tree_own ? clock_milliseconds : clock_given)
 #include "includes/codecs/chacha20/chacha20.h"
 #include "includes/codecs/ed25519/x25519.h"
 #include "ui/cli/src/remote/remote_mode.c"
@@ -401,7 +401,7 @@ static int s_tree_own;
 #undef platform_program_tree_stopped
 #undef platform_program_waited
 #undef platform_program_closed
-#undef cli_thread_internal
+#undef thread_internal
 #undef cli_remote_programs_went
 #undef cli_remote_programs_taken
 #undef cli_remote_programs_fresh
@@ -415,15 +415,15 @@ static int s_tree_own;
 #undef cli_remote_symbols_taken
 #undef cli_remote_symbols_woken
 #undef cli_remote_symbols_ended
-#undef cli_clock_milliseconds
+#undef clock_milliseconds
 
 // The tree's start, or the start that the case gives. That start runs no thread, and it refuses where the case says.
 // A start that holds marks the thread as ended. The end of the mode thus waits for nothing
-static int thread_start_given(const CliThreadCtx *args)
+static int thread_start_given(const ThreadCtx *args)
 {
     if (s_tree_own)
     {
-        return cli_thread_internal.thread_start(args);
+        return thread_internal.thread_start(args);
     }
     if (s_worker_starts)
     {
@@ -433,7 +433,7 @@ static int thread_start_given(const CliThreadCtx *args)
 }
 
 // what a call says of why it failed
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 // the mode begun over `way`: whether it began
@@ -519,7 +519,7 @@ void test_the_mode_over_ssh_joins_asks_for_the_tree_and_links_the_programs(void)
     TEST_ASSERT_EQUAL_STRING(" begun ssh-begun attached tree-asked linked", s_calls);
     TEST_ASSERT_EQUAL_UINT(0u, cli_remote_mode_state());
     TEST_ASSERT_FALSE(begun_over(CLI_LINK_SSH));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.remote-mode-runs-already"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-mode.remote-mode-runs-already"), why_read());
     s_calls[0] = '\0';
     cli_remote_mode_ended();
     TEST_ASSERT_EQUAL_STRING(" unlinked fresh ssh-ended ended", s_calls);
@@ -554,9 +554,9 @@ void test_a_ways_command_past_its_room_or_a_program_that_does_not_start_fails_th
 {
     s_words_full = 1;
     TEST_ASSERT_FALSE(begun_over(CLI_LINK_WSL));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.command-remote-host-longer"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-mode.command-remote-host-longer"), why_read());
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
-                         .src = s_calls, .cap = sizeof(s_calls), .other = " ended", .other_cap = CLI_POOL_BYTES}) !=
+                         .src = s_calls, .cap = sizeof(s_calls), .other = " ended", .other_cap = POOL_BYTES}) !=
                      NULL);
     s_words_full = 0;
     s_program_starts = 0;
@@ -565,17 +565,17 @@ void test_a_ways_command_past_its_room_or_a_program_that_does_not_start_fails_th
 
 void test_a_way_with_no_room_for_its_words_says_so(void)
 {
-    cli_unity_pool_filled(g_cli_remote_owner);
+    cli_unity_pool_filled(g_remote_owner);
     TEST_ASSERT_FALSE(begun_over(CLI_LINK_DOCKER));
     cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.not-enough-memory-start"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-mode.not-enough-memory-start"), why_read());
 }
 
 void test_a_way_whose_address_finds_no_cell_after_its_words_did_gives_the_words_back(void)
 {
     s_refused_size = sizeof(CliLinkAddress);
     TEST_ASSERT_FALSE(begun_over(CLI_LINK_DOCKER));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.not-enough-memory-start"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-mode.not-enough-memory-start"), why_read());
     TEST_ASSERT_EQUAL_STRING(" begun ended", s_calls);
 }
 
@@ -590,7 +590,7 @@ void test_an_ssh_with_no_home_for_its_key_or_a_link_that_does_not_begin_fails(vo
 {
     s_paths_given = 0;
     TEST_ASSERT_FALSE(begun_over(CLI_LINK_SSH));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.system-no-home-folder"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-mode.system-no-home-folder"), why_read());
     s_err.at = 0ULL;
     s_paths_given = 1;
     s_link_begins = 0;
@@ -602,17 +602,17 @@ void test_a_mode_whose_thread_does_not_start_lets_every_part_go(void)
 {
     s_worker_starts = 0;
     TEST_ASSERT_FALSE(begun_over(CLI_LINK_SSH));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.thread-remote-mode-did"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-mode.thread-remote-mode-did"), why_read());
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_calls,
                                                     .cap = sizeof(s_calls),
                                                     .other = " linked unlinked ssh-ended ended",
-                                                    .other_cap = CLI_POOL_BYTES}) != NULL);
+                                                    .other_cap = POOL_BYTES}) != NULL);
 }
 
 void test_a_message_is_refused_where_the_mode_does_not_run(void)
 {
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_REFUSED, queued(CLI_REMOTE_TREE, 4ULL));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.remote-mode-does-not"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-mode.remote-mode-does-not"), why_read());
 }
 
 void test_each_message_queued_goes_into_the_link_in_order_and_the_programs_learn_theirs(void)
@@ -645,14 +645,14 @@ void test_a_message_whose_bytes_find_no_cell_waits_and_a_message_with_no_cell_is
 {
     TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
     (void)queued(CLI_REMOTE_TREE, 4ULL);
-    cli_unity_pool_filled(g_cli_remote_owner);
+    cli_unity_pool_filled(g_remote_owner);
     TEST_ASSERT_FALSE(turned());
     TEST_ASSERT_NOT_NULL(s_out_waiting);
     cli_unity_pool_emptied();
     // a message past every movable cell
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_REFUSED,
                            cli_remote_mode_sent(CLI_REMOTE_TREE, (const unsigned char *)"x", 1ULL << 40u, &s_err));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.not-enough-memory-message"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-mode.not-enough-memory-message"), why_read());
 }
 
 void test_the_bodies_of_the_link_go_to_their_parts_and_a_new_session_asks_for_the_tree(void)
@@ -789,10 +789,10 @@ void test_a_message_past_every_place_of_the_ring_waits_for_room(void)
     {
         TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, queued(CLI_REMOTE_VIEWS, 1ULL));
     }
-    CliThread helper = {helper_turns, NULL};
-    TEST_ASSERT_TRUE(cli_thread_job_start(&(CliThreadCtx){.thread = &helper}));
+    Thread helper = {helper_turns, NULL};
+    TEST_ASSERT_TRUE(thread_job_start(&(ThreadCtx){.thread = &helper}));
     TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, queued(CLI_REMOTE_VIEWS, 1ULL));
-    cli_thread_job_waited(&(CliThreadCtx){.thread = &helper});
+    thread_job_waited(&(ThreadCtx){.thread = &helper});
     (void)turned();
 }
 
@@ -850,7 +850,7 @@ static unsigned long long output_read(PlatformProgram *spawned, char *out, unsig
     for (;;)
     {
         const unsigned long long got =
-            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                        .pipe_handle = spawned->out, .piece = &out[size], .capacity = capacity - 1u - size);
         if (got == 0ULL)
         {
@@ -867,7 +867,7 @@ static unsigned long long output_read(PlatformProgram *spawned, char *out, unsig
 // back over the link that the way's program carries
 static void way_program_crossed(unsigned int way, const char *name, const char *imp, const char *folder)
 {
-    char command[(2u * CLI_PATH_MAX_LEN) + 64u];
+    char command[(2u * PATH_MAX_LEN) + 64u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, "mkdir -p ");
     mmgr_line_put(&line, folder);
@@ -927,7 +927,7 @@ typedef struct
     int file_seen;
 } DeclaredSeen;
 
-static void declaration_seen(const CliEachFoundCfg *args)
+static void declaration_seen(const EachFoundCfg *args)
 {
     DeclaredSeen *const seen = args->context;
     seen->count += 1u;
@@ -935,13 +935,13 @@ static void declaration_seen(const CliEachFoundCfg *args)
         seen->file_seen ||
         ((args->path != NULL) &&
          cellul.has(&(CatenaFinitaCfg){
-             .src = args->path, .cap = CLI_PATH_MAX_LEN, .other = seen->file, .other_cap = CLI_PATH_MAX_LEN}));
+             .src = args->path, .cap = PATH_MAX_LEN, .other = seen->file, .other_cap = PATH_MAX_LEN}));
 }
 
 void test_in_the_remote_mode_over_docker_a_program_runs_in_the_container_and_its_output_and_code_cross_the_link(void)
 {
     char container[256];
-    char imp[CLI_PATH_MAX_LEN];
+    char imp[PATH_MAX_LEN];
     if ((platform_environment("ORIOR_REMOTE_TEST_DOCKER", container, sizeof(container)) == 0ULL) ||
         (platform_environment("ORIOR_REMOTE_TEST_DOCKER_IMP", imp, sizeof(imp)) == 0ULL))
     {
@@ -957,7 +957,7 @@ void test_in_the_remote_mode_over_wsl_a_program_runs_in_the_distribution_and_its
     TEST_IGNORE_MESSAGE("a WSL distribution is Windows's");
 #endif
     char distribution[256];
-    char imp[CLI_PATH_MAX_LEN];
+    char imp[PATH_MAX_LEN];
     if ((platform_environment("ORIOR_REMOTE_TEST_WSL", distribution, sizeof(distribution)) == 0ULL) ||
         (platform_environment("ORIOR_REMOTE_TEST_WSL_IMP", imp, sizeof(imp)) == 0ULL))
     {
@@ -970,15 +970,15 @@ void test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder(void
 {
     char user[256];
     char host[256];
-    char imp[CLI_PATH_MAX_LEN];
-    char tree[CLI_PATH_MAX_LEN];
+    char imp[PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
         (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE(
             "ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
-    char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
+    char command[(PATH_MAX_LEN * 2u) + 32u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
@@ -1016,15 +1016,15 @@ void test_in_the_remote_mode_the_far_tree_answers_an_ask_of_its_declarations(voi
 {
     char user[256];
     char host[256];
-    char imp[CLI_PATH_MAX_LEN];
-    char tree[CLI_PATH_MAX_LEN];
+    char imp[PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
         (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
     {
         TEST_IGNORE_MESSAGE(
             "ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
     }
-    char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
+    char command[(PATH_MAX_LEN * 2u) + 32u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, imp);
     mmgr_line_put(&line, " sessions remote-serve ");
@@ -1039,7 +1039,7 @@ void test_in_the_remote_mode_the_far_tree_answers_an_ask_of_its_declarations(voi
     DeclaredSeen seen = {0u, "remote_mode", 0};
     for (unsigned int wait = 0u; (seen.count == 0u) && (wait < 180u); wait += 1u)
     {
-        (void)cli_remote_symbols_declarations(&(CliSymbolsQueryMaxCfg){
+        (void)cli_remote_symbols_declarations(&(SymbolsQueryMaxCfg){
             .query = "cli_remote_mode_begun", .max = 8u, .each = declaration_seen, .context = &seen});
         if (seen.count == 0u)
         {
@@ -1092,7 +1092,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

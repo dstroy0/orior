@@ -58,7 +58,7 @@ static inline unsigned int notebook_first_row_at(const CliNotebookModel *model, 
 // whether the outputs' texts of `model` contain `text`
 static inline int notebook_texts_contain(const CliNotebookModel *model, const char *text)
 {
-    char *const texts = g_platform_guard->temporary_buf_alloc(model->output_used + 1ULL, g_cli_notebook_open_owner);
+    char *const texts = g_platform_guard->temporary_buf_alloc(model->output_used + 1ULL, g_notebook_open_owner);
     if (texts == NULL)
     {
         return 0;
@@ -72,7 +72,7 @@ static inline int notebook_texts_contain(const CliNotebookModel *model, const ch
     const int found =
         cellul.find(&(CatenaFinitaCfg){
             .src = texts, .cap = model->output_used, .other = text, .other_cap = CLI_UNITY_LENGTH(text)}) != NULL;
-    g_platform_guard->buf_release(texts, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(texts, g_notebook_open_owner);
     return found;
 }
 

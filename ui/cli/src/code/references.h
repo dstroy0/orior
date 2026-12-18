@@ -6,7 +6,7 @@
 // (cli_references.c)
 #ifndef CLI_REFERENCES_H
 #define CLI_REFERENCES_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // the max bytes of a reference row's text with its end, and the rows: a file, and a reference under it
 #define CLI_REFERENCES_ROW_TEXT 1024u
@@ -33,7 +33,7 @@ typedef struct
     unsigned long long match_at;
     unsigned long long match_length;
     char text_copied[CLI_REFERENCES_ROW_TEXT];
-    char path_copied[CLI_PATH_MAX_LEN];
+    char path_copied[PATH_MAX_LEN];
 } CliReferenceRow;
 // The lines around a place, as a peek shows them: the first line's number from 0 and how many lines there are. Then
 // each line's bytes and its text, cut to CLI_REFERENCES_ROW_TEXT with a zero after it
@@ -49,7 +49,7 @@ typedef struct CliReferencesPlaceCfg CliReferencesPlaceCfg;
 // the declaration that the hover shows first for the word `name` at `line` of the view `key`, on the tree `root`'s file
 // at `path` (servers_panels.c). That is a parameter or a local of the function that the line is in. Else it is the
 // tree's declaration of the word in the file's language. 1 with its file's path into `path_out`, sized for
-// CLI_PATH_MAX_LEN, and its place into `line_out` and `col_out`. Or 0 where none is
+// PATH_MAX_LEN, and its place into `line_out` and `col_out`. Or 0 where none is
 int cli_references_definition(const CliReferencesPlaceCfg *args);
 // every reference to the name at `line`, `col` in the tree's files, found into the table. 1, 0 where the tree knows no
 // name there, or -1 with why given
@@ -87,8 +87,8 @@ int cli_references_row(const CliReferencesAtRowCfg *args);
 // reference's, with its file to open at its place
 int cli_references_press(const CliReferencesAtRowCfg *args);
 // the report: the counted references and files with the name, or that the call found none. The call copies it with
-// its zero into `text_out`, CLI_ERR_MSG_MAX_LEN bytes, and its bytes into `length_out`. Where `name_out` is not NULL,
-// the searched name goes into it with its zero, CLI_NAME_MAX_LEN bytes. For the callers, that is the function that
+// its zero into `text_out`, ERR_MSG_MAX_LEN bytes, and its bytes into `length_out`. Where `name_out` is not NULL,
+// the searched name goes into it with its zero, NAME_MAX_LEN bytes. For the callers, that is the function that
 // they call. Returns `text_out`
 const char *cli_references_report(const CliReferencesLengthCfg *args);
 // the table released

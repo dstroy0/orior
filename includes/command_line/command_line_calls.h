@@ -7,14 +7,14 @@
 #include "../system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliCommandLineInputCfg CliCommandLineInputCfg;
-typedef struct CliCommandLineNamedCfg CliCommandLineNamedCfg;
-typedef struct CliCommandLineCfg CliCommandLineCfg;
-typedef struct CliCommandLineLaunchOutCfg CliCommandLineLaunchOutCfg;
+typedef struct CommandLineInputCfg CommandLineInputCfg;
+typedef struct CommandLineNamedCfg CommandLineNamedCfg;
+typedef struct CommandLineCfg CommandLineCfg;
+typedef struct CommandLineLaunchOutCfg CommandLineLaunchOutCfg;
 
 // the max words that a command the window runs gets, and the bytes they take
-#define CLI_LAUNCH_ARGS 256u
-#define CLI_LAUNCH_TEXT (1u << 16u)
+#define LAUNCH_ARGS 256u
+#define LAUNCH_TEXT (1u << 16u)
 
 // What the command line's words come to: the code to exit with, or, where `window`, the window to open. That is the
 // tree to open it on, where the words named one, or the tree on another machine, as the link reads its address. Also
@@ -23,55 +23,55 @@ typedef struct
 {
     int window;
     int code;
-    char root[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     int has_root;
-    char menu[CLI_NAME_MAX_LEN];
-    char command[CLI_NAME_MAX_LEN];
+    char menu[NAME_MAX_LEN];
+    char command[NAME_MAX_LEN];
     unsigned int args;
-    unsigned int arg_at[CLI_LAUNCH_ARGS];
-    char text[CLI_LAUNCH_TEXT];
+    unsigned int arg_at[LAUNCH_ARGS];
+    char text[LAUNCH_TEXT];
     unsigned int used;
-} CliOutcome;
+} Outcome;
 
 // the words given on the command line, `count` of them, run, into `outcome`. A command runs here, with the code to exit
 // with, or the window opens for one that acts there
-void cli_command_line_run(const CliCommandLineInputCfg *args);
+void command_line_run(const CommandLineInputCfg *args);
 // the words that name a launch's command, as the command line takes them, written into `out`
-void cli_launch_words(const CliCommandLineLaunchOutCfg *args);
+void command_line_launch_words(const CommandLineLaunchOutCfg *args);
 // the word `at` of a launch's command
-const char *cli_launch_arg(const CliCommandLineCfg *args);
-// the tree that a command works on, into `root`, sized for CLI_PATH_MAX_LEN: 1, or 0 with why given. That is the folder
+const char *command_line_launch_arg(const CommandLineCfg *args);
+// the tree that a command works on, into `root`, sized for PATH_MAX_LEN: 1, or 0 with why given. That is the folder
 // that `named` names, else the one above which the code finds the tree's marker. It becomes the tree whose tools come
 // first
-int cli_command_line_tree(const CliCommandLineNamedCfg *args);
+int command_line_tree(const CommandLineNamedCfg *args);
 // the console let go where this process is the only one on it (windows_container.c, posix_container.c). That is the
 // console that Windows opens for a console program started from outside a terminal. A process started from a terminal
 // keeps the terminal's console, and elsewhere the call does nothing
-void cli_console_let_go(void);
+void console_let_go(void);
 
-struct CliCommandLineInputCfg
+struct CommandLineInputCfg
 {
     const char *const *supplied;
     unsigned int count;
-    CliOutcome *outcome;
+    Outcome *outcome;
 };
 
-struct CliCommandLineNamedCfg
+struct CommandLineNamedCfg
 {
     const char *named;
     char *root;
     VerbaLinea *err_msg;
 };
 
-struct CliCommandLineCfg
+struct CommandLineCfg
 {
-    const CliOutcome *launch;
+    const Outcome *launch;
     unsigned int at;
 };
 
-struct CliCommandLineLaunchOutCfg
+struct CommandLineLaunchOutCfg
 {
-    const CliOutcome *launch;
+    const Outcome *launch;
     VerbaLinea *out;
 };
 

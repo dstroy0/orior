@@ -32,7 +32,7 @@ typedef struct
 
 static char s_out[1u << 20u];
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 
 static char s_text[1u << 17u];
 
@@ -80,12 +80,12 @@ static unsigned long long s_wide_size;
 static unsigned long long s_wide_total;
 
 // a whole number member of a node of the shared tree, 0 where it has none
-static unsigned long long integer_member(const CliJson *json, unsigned int node, const char *name)
+static unsigned long long integer_member(const Json *json, unsigned int node, const char *name)
 {
-    const unsigned int number = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                            .object = node, .name = name);
     unsigned long long value = 0ULL;
-    for (unsigned long long at = 0ULL; EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+    for (unsigned long long at = 0ULL; EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                   .json_read = json, .node = number, .type = CFG_JSON_NUMBER) &&
                                        (at < json->node[number].length);
          at += 1ULL)
@@ -99,11 +99,11 @@ static unsigned long long integer_member(const CliJson *json, unsigned int node,
 // a shape written as `{"lines", "indexed", "size"}` read
 static PagesShape shape_of(unsigned long long size)
 {
-    unsigned int shape = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_out, size, &shape);
+    unsigned int shape = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_out, size, &shape);
     const PagesShape read = {integer_member(json, shape, "lines"),
-                             EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
-                                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                             EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = json, .object = shape, .name = "indexed"),
                                         .type = CFG_JSON_TRUE)};
     return read;
@@ -112,7 +112,7 @@ static PagesShape shape_of(unsigned long long size)
 // the shape of `key` once its index is whole, waited for up to five seconds
 static PagesShape shape_indexed(const char *key)
 {
-    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
+    const unsigned long long until = clock_milliseconds() + 5000ULL;
     for (;;)
     {
         char why[256];
@@ -120,7 +120,7 @@ static PagesShape shape_indexed(const char *key)
         VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
         (void)EMBED_CALL(cli_pages_path.shape, CliPagesPathCfg, .key = key, .out = &out, .err_msg = &err_msg);
         const PagesShape shape = shape_of(out.at);
-        if (shape.indexed || (cli_clock_milliseconds() > until))
+        if (shape.indexed || (clock_milliseconds() > until))
         {
             return shape;
         }
@@ -130,7 +130,7 @@ static PagesShape shape_indexed(const char *key)
 // the file `name` of the folder written with `size` bytes of `text`, its path into `path`
 static void file_written(const char *name, const char *text, unsigned long long size, char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = name, .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                         .bytes = text, .size = size),
                              name);
@@ -139,7 +139,7 @@ static void file_written(const char *name, const char *text, unsigned long long 
 // a file of 5000 lines of "line N" opened as `key`, indexed
 static void lines_file_opened(const char *key)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
@@ -158,7 +158,7 @@ static void lines_file_opened(const char *key)
 // the file of long lines written once for the process, its path in `path`
 static void long_file_written(char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "long.txt", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "long.txt", .joined = path);
     if (!s_long_written)
     {
         VerbaLinea text = {s_long, sizeof(s_long), 0ULL};
@@ -182,7 +182,7 @@ static void long_file_written(char *path)
 // the file of long lines opened as `key`, indexed
 static void long_file_opened(const char *key)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     long_file_written(path);
@@ -222,7 +222,7 @@ static void wrapped_run_result(void)
 // a view reported through a file of short lines and then long ones, each step's result recorded, once for the process
 static void mixed_run_result(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     CliPagesView view = {1980ULL, 20ULL, 0ULL, 1960ULL, 2050ULL, 1972ULL, 2008ULL, 0ULL};
     CliPagesPositioned positioned = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
     VerbaLinea text = {s_mixed, sizeof(s_mixed), 0ULL};
@@ -288,7 +288,7 @@ static void wide_run_result(void)
 {
     static char s_wide[32u * 8192u];
     static const char s_last[] = "the last line\n";
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     if (s_wide_run_result)
@@ -301,21 +301,21 @@ static void wide_run_result(void)
     {
         s_wide[(line * 8192u) - 1u] = '\n';
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "wide.txt", .joined = path);
-    int written = EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = "",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "wide.txt", .joined = path);
+    int written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = "",
                              .size = 0ULL, .fresh = 1);
     for (unsigned int part = 0u; written && (part < 282u); part += 1u)
     {
-        written = EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = s_wide,
+        written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = s_wide,
                              .size = sizeof(s_wide), .fresh = 0);
     }
-    written = written && EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path, .bytes = s_last,
+    written = written && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = s_last,
                                     .size = sizeof(s_last) - 1u, .fresh = 0);
     s_wide_total = (282ULL * sizeof(s_wide)) + sizeof(s_last) - 1u;
     s_wide_opened = written && EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = "wide", .path = path,
                                           .out = &out, .err_msg = &err_msg);
     s_wide_lines = shape_indexed("wide").lines;
-    const CliDocNeedle needle = {"the last", 0, 1, 0};
+    const DocNeedle needle = {"the last", 0, 1, 0};
     out.at = 0ULL;
     err_msg.at = 0ULL;
     (void)EMBED_CALL(cli_pages_out_err_msg_needle.find, CliPagesOutErrMsgNeedleCfg, .key = "wide", .needle = &needle,
@@ -327,7 +327,7 @@ static void wide_run_result(void)
     s_wide_saved = EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = "wide", .out = &out, .err_msg = &err_msg);
     text_stored(s_wide_save_error, sizeof(s_wide_save_error), s_error, err_msg.at);
     s_wide_sized =
-        EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &s_wide_size);
+        EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &s_wide_size);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "wide");
 }
 
@@ -347,33 +347,33 @@ static void pages_tear_down(void)
 
 void test_a_key_past_the_room_of_a_name_is_kept_cut_in_it(void)
 {
-    static char s_key[CLI_PATH_MAX_LEN];
+    static char s_key[PATH_MAX_LEN];
     for (unsigned int at = 0u; (at + 1u) < sizeof(s_key); at += 1u)
     {
         s_key[at] = 'k';
     }
     s_key[sizeof(s_key) - 1u] = '\0';
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     file_written("keyed.txt", "one\ntwo\n", 8ULL, path);
     char shape_text[128];
     VerbaLinea out = {shape_text, sizeof(shape_text), 0ULL};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_key, .path = path, .out = &out, .err_msg = &err_msg));
     const CliPaged *one = g_cli_paged;
     while ((one != NULL) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = one->paged.path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+           !cellul.eq(&(CatenaFinitaCfg){.src = one->paged.path, .other = path, .cap = PATH_MAX_LEN}))
     {
         one = one->next;
     }
     TEST_ASSERT_NOT_NULL(one);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = one->key, .cap = CLI_NAME_MAX_LEN});
-    char kept[CLI_NAME_MAX_LEN];
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = one->key, .cap = NAME_MAX_LEN});
+    char kept[NAME_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = kept, .src = one->key, .bytes = sizeof(kept)});
     kept[sizeof(kept) - 1u] = '\0';
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = kept);
-    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, length);
+    TEST_ASSERT_EQUAL_UINT64(NAME_MAX_LEN - 1u, length);
 }
 
 void test_a_file_ending_in_a_newline_has_an_empty_line_last(void)
@@ -386,7 +386,7 @@ void test_a_file_ending_in_a_newline_has_an_empty_line_last(void)
 
 void test_find_reaches_the_first_line_of_a_block_of_characters_of_one_byte_each(void)
 {
-    const CliDocNeedle needle = {"line 0", 0, 1, 0};
+    const DocNeedle needle = {"line 0", 0, 1, 0};
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     lines_file_opened("read");
@@ -442,7 +442,7 @@ void test_a_view_whose_long_lines_are_complete_is_positioned_the_rows_after_them
 
 void test_a_view_moving_far_through_short_lines_is_positioned_no_more_than_a_step_each_side(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     CliPagesView view = {19000ULL, 20ULL, 64ULL, 19000ULL, 19020ULL, 0ULL, 0ULL, 0ULL};
     CliPagesPositioned positioned = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
     VerbaLinea text = {s_rows, sizeof(s_rows), 0ULL};
@@ -492,7 +492,7 @@ void test_a_save_writes_every_byte_of_every_wide_line(void)
 
 // ---- the cases of the first suite test_terminal ----
 
-static CliTerminalXterm s_xterm;
+static TerminalXterm s_xterm;
 
 static char terminal_s_text[1024];
 
@@ -500,9 +500,9 @@ static char terminal_s_text[1024];
 // is under the key
 static const char *const s_key = "terminal-check";
 
-static char terminal_s_folder[CLI_PATH_MAX_LEN];
+static char terminal_s_folder[PATH_MAX_LEN];
 
-static char s_path[CLI_PATH_MAX_LEN];
+static char s_path[PATH_MAX_LEN];
 
 static int terminal_s_folder_created;
 
@@ -527,11 +527,11 @@ static void xterm_open(unsigned int columns, unsigned int rows)
     {
         lines[at] = '\n';
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = terminal_s_folder, .relative = "xterm.log",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = terminal_s_folder, .relative = "xterm.log",
                .joined = s_path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_path,
                                 .bytes = lines, .size = rows - 1u));
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     char shape_text[128];
     VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
@@ -541,18 +541,18 @@ static void xterm_open(unsigned int columns, unsigned int rows)
     // the index of so small a file is whole at once or soon after. A wait past ten seconds is a failure, not a hang
     int whole = 0;
     unsigned long long counted = 0ULL;
-    static CliWake s_index_pause;
-    const unsigned long long index_last_ms = cli_clock_milliseconds() + 10000ULL;
+    static Wake s_index_pause;
+    const unsigned long long index_last_ms = clock_milliseconds() + 10000ULL;
     while (EMBED_CALL(cli_pages.count, CliPagesCfg, .key = s_key, .lines = &counted, .whole = &whole) && !whole &&
-           (cli_clock_milliseconds() < index_last_ms))
+           (clock_milliseconds() < index_last_ms))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_index_pause, .milliseconds_u64 = 1ULL);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_index_pause, .milliseconds_u64 = 1ULL);
     }
     TEST_ASSERT_TRUE_MESSAGE(whole, "the index of the xterm's file is whole within ten seconds");
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
+        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
     TEST_ASSERT_EQUAL_UINT64(rows, text_lines());
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_terminal_xterm_size.init, CliTerminalXtermSizeCfg, .xterm = &s_xterm,
+    TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_size.init, TerminalXtermSizeCfg, .xterm = &s_xterm,
                                 .columns = columns, .rows = rows, .key = s_key, .paged = 1, .history = 0ULL));
 }
 
@@ -565,7 +565,7 @@ static unsigned long long line_raw(const char *key, unsigned long long line)
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key, .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
     const unsigned long long size = ((cell != NULL) && (count != 0ULL))
-                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = CLI_POOL_BYTES})
+                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
                                         : 0ULL;
     const unsigned long long fits = (size < (sizeof(terminal_s_text) - 1u)) ? size : (sizeof(terminal_s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = terminal_s_text, .src = start, .bytes = fits});
@@ -577,8 +577,8 @@ static unsigned long long line_raw(const char *key, unsigned long long line)
 // `text`, a C string, read onto the xterm
 static void xterm_put(const char *text)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
-    EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &s_xterm,
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
+    EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = &s_xterm,
                .bytes = (const unsigned char *)text, .size = size);
 }
 
@@ -596,7 +596,7 @@ static void terminal_tear_down(void)
 {
     if (s_stored)
     {
-        EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+        EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
         EMBED_CALL(cli_pages.release, CliPagesCfg, .key = s_key);
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_path);
         s_stored = 0;
@@ -640,7 +640,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

@@ -44,7 +44,7 @@ typedef struct GuiChangePeekCfg GuiChangePeekCfg;
 // press at x, y is on, into `action_out`: 1, or 0 off the box. Last, the box as last drawn, empty where none is
 void gui_change_peek_draw(const GuiChangePeekCfg *args);
 int gui_change_peek_hit(const GuiChangePeekCfg *args);
-GuiRect gui_change_peek_box(const GuiChangePeekCfg *args);
+Rect gui_change_peek_box(const GuiChangePeekCfg *args);
 // The peek shows the change that the line `line` of the text under `key` is in: 1, or 0 where it is in none. Then it
 // shows the change `by` changes on from the one on display, or from `line` where none is, and the ends wrap. Its first
 // marked line goes into `line_out`: 1, or 0 where no change is. Then the change on display closed.
@@ -62,13 +62,13 @@ int gui_change_peek_settled(const GuiChangePeekCfg *args);
 int gui_change_peek_revert(const GuiChangePeekCfg *args);
 struct GuiChangePeekCfg
 {
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    GuiIcons *icons;
-    const GuiPalette *palette;
+    Raster *raster;
+    Glyphs *glyphs;
+    Icons *icons;
+    const Palette *palette;
     const GuiEditor *editor_read;
-    GuiRect place;
-    GuiRect bounds;
+    Rect place;
+    Rect bounds;
     float cell;
     int scale;
     int x;
@@ -85,7 +85,7 @@ typedef struct
 {
     void (*draw)(const GuiChangePeekCfg *args);
     int (*hit)(const GuiChangePeekCfg *args);
-    GuiRect (*box)(const GuiChangePeekCfg *args);
+    Rect (*box)(const GuiChangePeekCfg *args);
     int (*show)(const GuiChangePeekCfg *args);
     int (*step)(const GuiChangePeekCfg *args);
     void (*close)(const GuiChangePeekCfg *args);

@@ -28,7 +28,7 @@ static void files_set_up(void)
 
 static void files_tear_down(void)
 {
-    cli_tree_forgotten();
+    tree_forgotten();
 }
 
 void test_a_fuzzy_match_scores_the_querys_characters_found_in_their_order(void)
@@ -40,13 +40,13 @@ void test_a_fuzzy_match_scores_the_querys_characters_found_in_their_order(void)
     unsigned int hits[8];
     double score = 0.0;
     unsigned int hit_count = 0u;
-    const unsigned int requested = EMBED_CALL(cli_files_query_characters.want, CliFilesQueryLettersCfg, .query = "ab",
+    const unsigned int requested = EMBED_CALL(cli_files_query_characters.want, FilesQueryLettersCfg, .query = "ab",
                                               .characters = required, .capacity = 8u);
     TEST_ASSERT_EQUAL_UINT(2u, requested);
-    const unsigned int count = EMBED_CALL(cli_files_text.characters, CliFilesTextCfg, .text = "xAyb", .capacity = 16u,
+    const unsigned int count = EMBED_CALL(cli_files_text.characters, FilesTextCfg, .text = "xAyb", .capacity = 16u,
                                           .displayed = displayed, .lower = lower);
     TEST_ASSERT_EQUAL_UINT(4u, count);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_count.fuzzy_matches, CliFilesCountCfg, .count = count, .score = &score,
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_count.fuzzy_matches, FilesCountCfg, .count = count, .score = &score,
                                 .hits = hits, .required = required, .requested_count = requested,
                                 .displayed_read = displayed, .lower_read = lower, .latest = latest,
                                 .hit_count = &hit_count));
@@ -54,9 +54,9 @@ void test_a_fuzzy_match_scores_the_querys_characters_found_in_their_order(void)
     TEST_ASSERT_EQUAL_UINT(1u, hits[0]);
     TEST_ASSERT_EQUAL_UINT(3u, hits[1]);
     TEST_ASSERT_TRUE(score > 0.0);
-    const unsigned int reversed = EMBED_CALL(cli_files_query_characters.want, CliFilesQueryLettersCfg, .query = "ba",
+    const unsigned int reversed = EMBED_CALL(cli_files_query_characters.want, FilesQueryLettersCfg, .query = "ba",
                                              .characters = required, .capacity = 8u);
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_count.fuzzy_matches, CliFilesCountCfg, .count = count, .score = &score,
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_count.fuzzy_matches, FilesCountCfg, .count = count, .score = &score,
                                  .hits = hits, .required = required, .requested_count = reversed,
                                  .displayed_read = displayed, .lower_read = lower, .latest = latest,
                                  .hit_count = &hit_count));
@@ -75,9 +75,9 @@ static void assert_hits(const char *required, const char *query, const char *tex
 {
     double score = 0.0;
     unsigned int count = 0u;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_query.fuzzy, CliFilesQueryCfg, .query = query, .text = text, .from_u64 = from,
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_query.fuzzy, FilesQueryCfg, .query = query, .text = text, .from_u64 = from,
                                 .score = &score, .hits = s_hits, .count_pointer = &count,
-                                .owner = g_cli_files_views_owner));
+                                .owner = g_files_views_owner));
     char hits[256];
     VerbaLinea line = {hits, sizeof(hits), 0ULL};
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -94,9 +94,9 @@ static void assert_score(double required, const char *query, const char *text, u
 {
     double score = 0.0;
     unsigned int count = 0u;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_query.fuzzy, CliFilesQueryCfg, .query = query, .text = text, .from_u64 = from,
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_files_query.fuzzy, FilesQueryCfg, .query = query, .text = text, .from_u64 = from,
                                 .score = &score, .hits = s_hits, .count_pointer = &count,
-                                .owner = g_cli_files_views_owner));
+                                .owner = g_files_views_owner));
     TEST_ASSERT_DOUBLE_WITHIN(1e-9, required, score);
 }
 
@@ -105,9 +105,9 @@ static void assert_no_fuzzy_match(const char *query, const char *text, unsigned 
 {
     double score = 0.0;
     unsigned int count = 0u;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_query.fuzzy, CliFilesQueryCfg, .query = query, .text = text,
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_files_query.fuzzy, FilesQueryCfg, .query = query, .text = text,
                                  .from_u64 = from, .score = &score, .hits = s_hits, .count_pointer = &count,
-                                 .owner = g_cli_files_views_owner));
+                                 .owner = g_files_views_owner));
 }
 
 static void files_rank_set_up(void)
@@ -168,7 +168,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

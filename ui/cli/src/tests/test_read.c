@@ -4,7 +4,7 @@
 // in its output file. It reads its errors whole into its errors file, on a thread of their own
 #include "../../../../includes/pool/pool.h"
 #include "test_runs_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -18,7 +18,7 @@ typedef struct
 EMBED_INLINE void read_batch_write(const TestReadCtx *args)
 {
     int fresh = args->fresh;
-    (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = args->worker->seen,
+    (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = args->worker->seen,
                      .bytes = args->worker->batch, .size = args->worker->batch_size, .fresh = fresh);
     args->worker->batch_size = 0ULL;
 }
@@ -60,7 +60,7 @@ void cli_test_lines_read(const CliTestRunsWorkerLineCtx *args)
     while (!stopped)
     {
         const unsigned long long count =
-            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                        .pipe_handle = worker->spawned.out, .piece = piece, .capacity = sizeof(piece));
         if (count == 0ULL)
         {
@@ -113,7 +113,7 @@ static void read_errors(void *context)
     for (;;)
     {
         const unsigned long long count =
-            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                        .pipe_handle = worker->spawned.err, .piece = piece, .capacity = sizeof(piece));
         if (count == 0ULL)
         {
@@ -123,7 +123,7 @@ static void read_errors(void *context)
         {
             return;
         }
-        (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = worker->errors, .bytes = piece,
+        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = worker->errors, .bytes = piece,
                          .size = count, .fresh = fresh);
         platform_pool_pass_left(&pass);
         fresh = 0;
@@ -134,7 +134,7 @@ static void read_errors(void *context)
     }
     if (fresh)
     {
-        (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = worker->errors, .bytes = "",
+        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = worker->errors, .bytes = "",
                          .size = 0ULL, .fresh = 1);
     }
     platform_pool_pass_left(&pass);
@@ -142,8 +142,8 @@ static void read_errors(void *context)
 
 void cli_test_errors_start(const CliTestRunsWorkerLineCtx *args)
 {
-    args->worker->error_thread = (CliThread){read_errors, args->worker};
-    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &args->worker->error_thread))
+    args->worker->error_thread = (Thread){read_errors, args->worker};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &args->worker->error_thread))
     {
         read_errors(args->worker);
     }
@@ -152,19 +152,19 @@ void cli_test_errors_start(const CliTestRunsWorkerLineCtx *args)
 void cli_test_errors_wait(const CliTestRunsWorkerLineCtx *args)
 {
     // A reader that ran here has a released ticket, and the wait returns at once
-    EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &args->worker->error_thread);
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &args->worker->error_thread);
 }
 
 const char *cli_test_file_read(const CliTestRunsPathCtx *args)
 {
     unsigned long long *size = args->size_pointer;
     *size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->path,
-                                                  .size_pointer = size, .owner = g_cli_tests_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
+                                                  .size_pointer = size, .owner = g_tests_owner);
     if ((bytes != NULL) &&
-        !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = *size))
+        !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)bytes, .size = *size))
     {
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_tests_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_tests_owner);
         *size = 0ULL;
         return NULL;
     }
@@ -173,5 +173,5 @@ const char *cli_test_file_read(const CliTestRunsPathCtx *args)
 
 void cli_test_file_let_go(const CliTestRunsTextWorkerCtx *args)
 {
-    g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->text), g_cli_tests_owner);
+    g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->text), g_tests_owner);
 }

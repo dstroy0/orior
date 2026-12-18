@@ -9,7 +9,7 @@
 // the paths again and lets go of the files read
 #include "latex_faces.h"
 #include "latex_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "preview.h"
 
@@ -21,7 +21,7 @@
 typedef struct
 {
     int looked;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     const unsigned char *data;
     unsigned long long size;
     unsigned int (*ranges)[3];
@@ -80,10 +80,10 @@ static int faces_file_is(const char *path)
 {
     unsigned long long size = 0ULL;
     return (path[0] != '\0') &&
-           EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &size);
+           EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size);
 }
 
-// `name` after `folder` and a slash into `path_out` of CLI_PATH_MAX_LEN: 1 where the file is there
+// `name` after `folder` and a slash into `path_out` of PATH_MAX_LEN: 1 where the file is there
 static int faces_under(const char *folder, const char *name, char *path_out)
 {
     path_out[0] = '\0';
@@ -91,7 +91,7 @@ static int faces_under(const char *folder, const char *name, char *path_out)
     {
         return 0;
     }
-    VerbaLinea line = {path_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {path_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
@@ -103,21 +103,21 @@ static int faces_under(const char *folder, const char *name, char *path_out)
     return 1;
 }
 
-// The path of the file that `length` bytes of `text` name into `path_out` of CLI_PATH_MAX_LEN: 1, or 0 and empty where
+// The path of the file that `length` bytes of `text` name into `path_out` of PATH_MAX_LEN: 1, or 0 and empty where
 // no file is there. A name with a slash is a path: whole where it starts at a root or a drive. Else it is from the
 // folder of the plugin, then from the tree's top. Any other name is a file in the folder of the plugin, or in the
 // system's font folders
 static int faces_named(const char *folder, const char *text, unsigned int length, char *path_out)
 {
     path_out[0] = '\0';
-    char name[CLI_PATH_MAX_LEN];
+    char name[PATH_MAX_LEN];
     if ((length == 0u) || (length >= sizeof(name)))
     {
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = name, .src = text, .bytes = length});
     name[length] = '\0';
-    // a name of fewer than CLI_PATH_MAX_LEN bytes. Its span is thus inside a word
+    // a name of fewer than PATH_MAX_LEN bytes. Its span is thus inside a word
     const unsigned int slash =
         (unsigned int)cellul.span_not(&(CatenaFinitaCfg){.src = name, .cap = length, .other = "/\\"});
     if (slash >= length)
@@ -127,9 +127,9 @@ static int faces_named(const char *folder, const char *text, unsigned int length
             return 1;
         }
         const char *const family[1][4] = {{name, "", "", ""}};
-        char paths[4][CLI_PATH_MAX_LEN];
+        char paths[4][PATH_MAX_LEN];
         EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = family, .count = 1u, .paths = paths);
-        memor.cpy(&(MemoriaCfg){.dst = path_out, .src = paths[0], .bytes = CLI_PATH_MAX_LEN});
+        memor.cpy(&(MemoriaCfg){.dst = path_out, .src = paths[0], .bytes = PATH_MAX_LEN});
         return path_out[0] != '\0';
     }
     if ((slash == 0u) || ((length > 1u) && (name[1] == ':')))
@@ -138,12 +138,12 @@ static int faces_named(const char *folder, const char *text, unsigned int length
     }
     else if (!faces_under(folder, name, path_out))
     {
-        char tree[CLI_PATH_MAX_LEN];
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char tree[PATH_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        if (EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = tree))
+        if (EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = tree))
         {
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .err_msg = &err_msg, .relative = name,
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .err_msg = &err_msg, .relative = name,
                        .joined = path_out);
         }
     }
@@ -189,7 +189,7 @@ static void faces_paths_found(const char *folder)
         {
             continue;
         }
-        char paths[4][CLI_PATH_MAX_LEN];
+        char paths[4][PATH_MAX_LEN];
         if (kind == 3u)
         {
             (void)faces_named(NULL, LATEX_MATH_FACE_PATH, sizeof(LATEX_MATH_FACE_PATH) - 1u, paths[0]);
@@ -225,16 +225,16 @@ static void faces_released(void)
     for (unsigned int file = 0u; file < LATEX_FILES; file += 1u)
     {
         LatexFile *const one = &s_files[file];
-        g_platform_guard->buf_release(one->characters, g_cli_preview_owner);
-        g_platform_guard->buf_release(one->ranges, g_cli_preview_owner);
-        g_platform_guard->buf_release((void *)one->data, g_cli_preview_owner);
+        g_platform_guard->buf_release(one->characters, g_preview_owner);
+        g_platform_guard->buf_release(one->ranges, g_preview_owner);
+        g_platform_guard->buf_release((void *)one->data, g_preview_owner);
         *one = (LatexFile){0};
     }
 }
 
 void latex_faces_chosen(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     (void)latex_plugin_folder(folder);
     FacesWalk walk = {folder, 0u, 0u, 0, 0xcbf29ce484222325ULL};
     walk.stamp =
@@ -282,7 +282,7 @@ static void faces_characters(LatexFile *one)
         return;
     }
     unsigned int *const characters =
-        g_platform_guard->persistent_buf_alloc(font->glyphs * sizeof(unsigned int), g_cli_preview_owner);
+        g_platform_guard->persistent_buf_alloc(font->glyphs * sizeof(unsigned int), g_preview_owner);
     if (characters == NULL)
     {
         return;
@@ -318,22 +318,22 @@ static void faces_read(unsigned int file)
     unsigned long long size = 0ULL;
     unsigned char *data =
         ((one->path[0] != '\0') &&
-         EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = one->path, .size_pointer = &size) &&
+         EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = one->path, .size_pointer = &size) &&
          (size <= FONT_BYTES))
-            ? g_platform_guard->persistent_buf_alloc(size + CLI_FILE_SLACK, g_cli_preview_owner)
+            ? g_platform_guard->persistent_buf_alloc(size + FILE_SLACK, g_preview_owner)
             : NULL;
-    if ((data == NULL) || !EMBED_CALL(cli_path_from_internal.file_read_at, CliPathFromCtx, .path = one->path,
+    if ((data == NULL) || !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = one->path,
                                       .from = 0ULL, .bytes_bytes = data, .count_u64 = size, .got = &size))
     {
-        g_platform_guard->buf_release(data, g_cli_preview_owner);
+        g_platform_guard->buf_release(data, g_preview_owner);
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = data + size, .val = 0, .bytes = CLI_FILE_SLACK});
+    memor.set(&(MemoriaCfg){.dst = data + size, .val = 0, .bytes = FILE_SLACK});
     unsigned int (*const ranges)[3] =
-        g_platform_guard->persistent_buf_alloc(FONT_RANGES * sizeof(unsigned int[3]), g_cli_preview_owner);
+        g_platform_guard->persistent_buf_alloc(FONT_RANGES * sizeof(unsigned int[3]), g_preview_owner);
     if (ranges == NULL)
     {
-        g_platform_guard->buf_release(data, g_cli_preview_owner);
+        g_platform_guard->buf_release(data, g_preview_owner);
         return;
     }
     one->data = data;

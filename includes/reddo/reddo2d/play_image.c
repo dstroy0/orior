@@ -15,7 +15,7 @@
 
 // The `count` pixels at `pixels`, straight 0xAARRGGBB, each with its colors multiplied by its alpha. Each lane is
 // x * a + 128, then (p + (p >> 8)) >> 8, which rounds x * a / 255 as the compositor does
-static void image_multiplied(GuiColor *pixels, unsigned long long count)
+static void image_multiplied(Color *pixels, unsigned long long count)
 {
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
@@ -32,7 +32,7 @@ static void image_multiplied(GuiColor *pixels, unsigned long long count)
 // The whole pixels that cover `length` pixels of a document, 0 for a length past the side of a PNG
 static unsigned int image_side(float length)
 {
-    if (!(length > 0.0f) || (length > (float)GUI_PNG_SIDE_MAX))
+    if (!(length > 0.0f) || (length > (float)PNG_SIDE_MAX))
     {
         return 0u;
     }
@@ -51,14 +51,14 @@ static unsigned int image_drawn_taken(Reddo2dPlay *play, unsigned int image, uns
     {
         return REDDO2D_RANGE;
     }
-    GuiColor *const cell = (GuiColor *)g_platform_guard->persistent_buf_alloc((size_t)pixels * sizeof(GuiColor), owner);
+    Color *const cell = (Color *)g_platform_guard->persistent_buf_alloc((size_t)pixels * sizeof(Color), owner);
     if (cell == NULL)
     {
         return REDDO2D_NO_CELL;
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (size_t)pixels * sizeof(GuiColor));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (size_t)pixels * sizeof(Color));
     // each side is inside PLAY_DRAWN_PIXELS, far inside an unsigned int
-    play->drawn[image] = (GuiRaster){(unsigned int)width, (unsigned int)height, cell, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    play->drawn[image] = (Raster){(unsigned int)width, (unsigned int)height, cell, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     play->drawn_taken[image] = 1u;
     return REDDO2D_READ;
 }
@@ -186,14 +186,14 @@ unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner)
 // side. The answer is REDDO2D_READ, or a refusal put into the play
 static unsigned int image_enlarged(Reddo2dPlay *play, unsigned int image, unsigned int scale, const CellOwner *owner)
 {
-    const GuiRaster *const read = &play->images[image];
+    const Raster *const read = &play->images[image];
     const unsigned int answer = image_drawn_taken(play, image, (unsigned long long)read->width * scale,
                                                   (unsigned long long)read->height * scale, owner);
     if (answer != REDDO2D_READ)
     {
         return play_refused(play, play->game_path, 0u, answer);
     }
-    (void)EMBED_CALL(gui_raster_scale.scaled, GuiRasterScaledCfg, .target = &play->drawn[image], .source = read,
+    (void)EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = &play->drawn[image], .source = read,
                      .clear = 0u);
     return REDDO2D_READ;
 }
@@ -208,7 +208,7 @@ unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const Cell
         char path[REDDO2D_MAP_PATH_BYTES];
         answer = baked ? REDDO2D_READ : image_path(play, image, path);
         const int svg = (answer == REDDO2D_READ) && !baked && image_is_svg(path);
-        play->drawn[image] = (scale == 1u) ? play->images[image] : (GuiRaster){0};
+        play->drawn[image] = (scale == 1u) ? play->images[image] : (Raster){0};
         answer = (answer != REDDO2D_READ)   ? answer
                  : svg                      ? image_svg_drawn(play, image, path, scale, owner)
                  : (baked || (scale == 1u)) ? REDDO2D_READ
@@ -234,8 +234,8 @@ unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args)
     const Reddo2dPlay *const play = args->play;
     for (unsigned int image = 0u; image < play->drawn_count; image += 1u)
     {
-        (void)EMBED_CALL(gui_compositor.image, GuiCompositorImageCfg, .compositor = args->compositor, .image = image,
-                         .pixels = play->drawn[image].pixels, .width = play->drawn[image].width,
+        (void)EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = args->compositor,
+                         .image = image, .pixels = play->drawn[image].pixels, .width = play->drawn[image].width,
                          .height = play->drawn[image].height);
     }
     return reddo2d_play_texts(args);

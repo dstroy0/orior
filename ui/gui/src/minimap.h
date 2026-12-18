@@ -76,8 +76,8 @@ int gui_minimap_drag(const GuiMinimapPositionScaleCfg *args);
 struct GuiMinimapPositionScaleCfg
 {
     GuiMinimap *map;
-    GuiRect place;
-    GuiRect clip;
+    Rect place;
+    Rect clip;
     int scale;
     const GuiEditor *editor;
     float on_screen;
@@ -89,13 +89,13 @@ struct GuiMinimapPositionScaleCfg
 struct GuiMinimapPositionCfg
 {
     GuiMinimap *map;
-    GuiRect place;
-    GuiRect clip;
+    Rect place;
+    Rect clip;
     int scale;
     const GuiEditor *editor;
     float on_screen;
-    GuiRaster *raster;
-    const GuiPalette *palette;
+    Raster *raster;
+    const Palette *palette;
 };
 
 struct GuiMinimapCfg

@@ -7,7 +7,7 @@
 // (notebook_kernel.c)
 #ifndef NOTEBOOK_KERNEL_H
 #define NOTEBOOK_KERNEL_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliNotebookKernelStateCfg CliNotebookKernelStateCfg;
@@ -28,11 +28,11 @@ typedef struct CliNotebookKernelStopCfg CliNotebookKernelStopCfg;
 // have it, empty where not
 typedef struct
 {
-    char name[CLI_NAME_MAX_LEN];
-    char display[CLI_NAME_MAX_LEN];
-    char language[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
+    char display[NAME_MAX_LEN];
+    char language[NAME_MAX_LEN];
     int lacks;
-    char install[CLI_PATH_MAX_LEN];
+    char install[PATH_MAX_LEN];
 } CliNotebookKernelRow;
 
 // the text that the kernel box of the notebook under `key` shows, the running kernel's display text or `no kernel`, its

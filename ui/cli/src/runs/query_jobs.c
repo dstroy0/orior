@@ -8,14 +8,14 @@
 #include "../../../../includes/executables/executables.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "protocol.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
     const char *tool;
     const char *program;
     char *path;
-    CliCatalog *catalog;
+    Catalog *catalog;
     const QueryWord *word_text;
 } QueryJobsCtx;
 // `program` in the folder of the toolchain `tool`'s chosen program, where the reader chose one, into `path`. 1, or 0
@@ -23,13 +23,13 @@ typedef struct
 EMBED_INLINE int jobs_choose(const QueryJobsCtx *args)
 {
     char *path = args->path;
-    char chosen[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    char chosen[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     const char *const names[1] = {args->program};
-    return EMBED_CALL(cli_toolchains_id_path.chosen_program, CliToolchainsIdPathCfg, .id = args->tool,
+    return EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = args->tool,
                       .path = chosen) &&
-           EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = chosen, .out = folder) &&
-           EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = folder, .names = names, .count = 1u,
+           EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = chosen, .out = folder) &&
+           EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = names, .count = 1u,
                       .path = path);
 }
 
@@ -40,7 +40,7 @@ static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     QueryRole role = args->role;
     char *path = args->path;
     VerbaLinea *err_msg = args->err_msg;
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     int chosen = 0;
     switch (role)
     {
@@ -71,15 +71,15 @@ static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     default:
         break;
     }
-    if (chosen && (cellul.len(&(CatenaFinitaCfg){.src = found, .cap = CLI_POOL_BYTES}) < args->capacity))
+    if (chosen && (cellul.len(&(CatenaFinitaCfg){.src = found, .cap = POOL_BYTES}) < args->capacity))
     {
         memor.cpy(&(MemoriaCfg){.dst = path,
                                 .src = found,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = found, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = found, .cap = POOL_BYTES}) + 1u});
         return 1;
     }
     const QueryPrograms on_path = query_on_path();
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea none = {why, sizeof(why), 0ULL};
     if (EMBED_CALL(on_path.program, QueryEachRolePathCapacityErrMsgCfg, .context = on_path.context, .role = role,
                    .path = path, .capacity = args->capacity, .err_msg = &none))
@@ -88,15 +88,15 @@ static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     }
     static const char *const tools[QUERY_ROLE_COUNT] = {"gcc",    "gcc",  "cuda",   "cuda",  "cuda", "msvc",
                                                         "python", "cuda", "docker", "shell", "shell"};
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     const unsigned long long from = err_msg->at;
-    if (EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = tools[role],
+    if (EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = tools[role],
                    .name = EMBED_CALL(query_table.role_name, QueryCfg, .role = role), .path = program,
                    .err_msg = err_msg))
     {
         err_msg->at = from;
-        cli_message_put(
-            &(CliMessageCfg){.id = "toolchains.tool-not-found",
+        command_line_message_put(
+            &(MessageCfg){.id = "toolchains.tool-not-found",
                              .out = err_msg,
                              .names = (const char *const[]){"tool"},
                              .values = (const char *const[]){EMBED_CALL(query_table.role_name, QueryCfg, .role = role)},
@@ -112,7 +112,7 @@ static const char *jobs_run_path(void *context)
 {
     // the PATH every program the query starts runs with
     (void)context;
-    EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = s_run_path,
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_run_path,
                .size = sizeof(s_run_path));
     return s_run_path;
 }
@@ -125,76 +125,76 @@ QueryPrograms cli_protocol_programs(void)
 // a command's word put on the last step as the argument that makes it
 EMBED_INLINE void jobs_word(const QueryJobsCtx *args)
 {
-    CliCatalog *catalog = args->catalog;
+    Catalog *catalog = args->catalog;
     const QueryWord *word_text = args->word_text;
     switch (word_text->type)
     {
     case QUERY_WORD_LITERAL:
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_LIT,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT,
                    .a = word_text->first, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
         break;
     case QUERY_WORD_VALUE:
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_VALUE,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_VALUE,
                    .a = word_text->first, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
         break;
     case QUERY_WORD_FLAG:
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_FLAG,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG,
                    .a = word_text->first, .b = word_text->second, .c = NULL, .d = NULL, .separated = 0);
         break;
     case QUERY_WORD_EACH:
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_EACH,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_EACH,
                    .a = word_text->first, .b = word_text->second, .c = NULL, .d = NULL, .separated = 0);
         break;
     case QUERY_WORD_WORDS:
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WORDS,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,
                    .a = word_text->first, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
         break;
     default:
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WHEN,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WHEN,
                    .a = word_text->first, .b = word_text->second, .c = NULL, .d = NULL, .separated = 0);
-        EMBED_CALL(cli_catalog_word_table.word_text, CliCatalogWordCfg, .catalog = catalog,
+        EMBED_CALL(catalog_word_table.word_text, CatalogWordCfg, .catalog = catalog,
                    .word_text = word_text->third);
         break;
     }
 }
 
-void cli_query_jobs(const CliCatalogRootCfg *args)
+void command_line_query_jobs(const CatalogRootCfg *args)
 {
     const QueryCommand *commands = NULL;
     const unsigned int count = EMBED_CALL(query_table.commands, QueryCfg, .root = args->root, .commands = &commands);
     for (unsigned int index = 0u; index < count; index += 1u)
     {
         const QueryCommand *const command = &commands[index];
-        char id[CLI_NAME_MAX_LEN];
+        char id[NAME_MAX_LEN];
         VerbaLinea id_line = {id, sizeof(id), 0ULL};
         mmgr_line_put(&id_line, "protocol/");
         mmgr_line_put(&id_line, command->id);
         if ((mmgr_line_finish(&id_line) == 0ULL) ||
-            (EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = args->catalog, .id = id,
+            (EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = args->catalog, .id = id,
                         .group = "protocol", .title = command->title, .file = QUERY_TABLE, .about = command->about,
-                        .opens = "") == CLI_CATALOG_NONE))
+                        .opens = "") == CATALOG_NONE))
         {
             continue;
         }
         for (unsigned int at = 0u; at < command->param_count; at += 1u)
         {
             const QueryParam *const param = &command->params[at];
-            EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = args->catalog, .key = param->key,
+            EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = args->catalog, .key = param->key,
                        .type = param->type, .required = param->required);
             for (unsigned int choice = 0u; choice < param->choice_count; choice += 1u)
             {
-                EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = args->catalog,
+                EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = args->catalog,
                            .choice = param->choices[choice]);
             }
             // a command's param has no default: the window prompts for one where the command requires it
             if (args->catalog->params > 0u)
             {
-                args->catalog->param[args->catalog->params - 1u].fallback = CLI_CATALOG_NONE;
+                args->catalog->param[args->catalog->params - 1u].fallback = CATALOG_NONE;
             }
         }
-        EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = args->catalog,
-                   .program = CLI_PROGRAM_ORIOR, .text = NULL, .tool_program = NULL, .system = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = args->catalog, .type_u32 = CLI_ARG_LIT,
+        EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = args->catalog,
+                   .program = PROGRAM_ORIOR, .text = NULL, .tool_program = NULL, .system = 0);
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_LIT,
                    .a = "protocol", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
         for (unsigned int at = 0u; at < command->word_count; at += 1u)
         {
@@ -205,7 +205,7 @@ void cli_query_jobs(const CliCatalogRootCfg *args)
 
 int cli_protocol_run(const CliProtocolCfg *args)
 {
-    EMBED_CALL(cli_toolchains_root.set_tree, CliToolchainsRootCfg, .root = args->root);
+    EMBED_CALL(toolchains_root.set_tree, ToolchainsRootCfg, .root = args->root);
     const QueryPrograms programs = cli_protocol_programs();
     return EMBED_CALL(query_table.run, QueryCfg, .root = args->root, .programs = &programs, .words = args->words,
                       .count = args->count, .sink = args->sink);

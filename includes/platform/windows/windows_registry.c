@@ -14,7 +14,7 @@
 #include <windows.h>
 
 // the max UTF-16 units of a value read or written
-#define CLI_REGISTRY_UNITS 32768u
+#define REGISTRY_UNITS 32768u
 
 typedef struct
 {
@@ -27,11 +27,11 @@ typedef struct
 #endif
 } WindowsRegistryCtx;
 // a value of `key` under `root` read into `out` in UTF-8: 1, or 0 where it is none or no text
-EMBED_INLINE int cli_read(const WindowsRegistryCtx *args)
+EMBED_INLINE int platform_read(const WindowsRegistryCtx *args)
 {
-    static wchar_t s_data[CLI_REGISTRY_UNITS];
-    wchar_t wide_name[CLI_NAME_MAX_LEN];
-    if (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, wide_name, CLI_NAME_MAX_LEN) == 0)
+    static wchar_t s_data[REGISTRY_UNITS];
+    wchar_t wide_name[NAME_MAX_LEN];
+    if (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, wide_name, NAME_MAX_LEN) == 0)
     {
         return 0;
     }
@@ -54,27 +54,27 @@ EMBED_INLINE int cli_read(const WindowsRegistryCtx *args)
     return written > 0;
 }
 
-int cli_registry_machine_path(const CliOutCtx *args)
+int command_line_registry_machine_path(const OutCtx *args)
 {
-    return EMBED_CALL(cli_read, WindowsRegistryCtx, .root = HKEY_LOCAL_MACHINE,
+    return EMBED_CALL(platform_read, WindowsRegistryCtx, .root = HKEY_LOCAL_MACHINE,
                       .key = L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment", .name = "Path",
                       .out = args->out, .capacity = args->capacity);
 }
 
-int cli_registry_user_value(const CliOutCapacityCtx *args)
+int command_line_registry_user_value(const OutCapacityCtx *args)
 {
-    return EMBED_CALL(cli_read, WindowsRegistryCtx, .root = HKEY_CURRENT_USER, .key = L"Environment",
+    return EMBED_CALL(platform_read, WindowsRegistryCtx, .root = HKEY_CURRENT_USER, .key = L"Environment",
                       .name = args->name, .out = args->out, .capacity = args->capacity);
 }
 
-int cli_registry_set_user_value(const CliErrMsgNameCtx *args)
+int command_line_registry_set_user_value(const ErrMsgNameCtx *args)
 {
-    static wchar_t s_data[CLI_REGISTRY_UNITS];
-    wchar_t wide_name[CLI_NAME_MAX_LEN];
-    const int units = MultiByteToWideChar(CP_UTF8, 0, args->value, -1, s_data, CLI_REGISTRY_UNITS);
-    if ((units == 0) || (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, wide_name, CLI_NAME_MAX_LEN) == 0))
+    static wchar_t s_data[REGISTRY_UNITS];
+    wchar_t wide_name[NAME_MAX_LEN];
+    const int units = MultiByteToWideChar(CP_UTF8, 0, args->value, -1, s_data, REGISTRY_UNITS);
+    if ((units == 0) || (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, wide_name, NAME_MAX_LEN) == 0))
     {
-        cli_message_put(&(CliMessageCfg){.id = "registry.name-too-long",
+        command_line_message_put(&(MessageCfg){.id = "registry.name-too-long",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = &args->name,
@@ -87,7 +87,7 @@ int cli_registry_set_user_value(const CliErrMsgNameCtx *args)
     {
         // a registry error is a small number above 0
         const unsigned long long code = (unsigned long long)result;
-        cli_message_put(&(CliMessageCfg){.id = "registry.environment-not-opened",
+        command_line_message_put(&(MessageCfg){.id = "registry.environment-not-opened",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"code"},
                                          .numbers = &code,
@@ -101,7 +101,7 @@ int cli_registry_set_user_value(const CliErrMsgNameCtx *args)
     {
         // a registry error is a small number above 0
         const unsigned long long shown = (unsigned long long)result;
-        cli_message_put(&(CliMessageCfg){.id = "registry.not-written",
+        command_line_message_put(&(MessageCfg){.id = "registry.not-written",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = &args->name,
@@ -114,21 +114,21 @@ int cli_registry_set_user_value(const CliErrMsgNameCtx *args)
     return 1;
 }
 
-void cli_registry_announce(void)
+void registry_announce(void)
 {
     DWORD_PTR result = 0u;
     SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0u, (LPARAM)L"Environment", SMTO_ABORTIFHUNG, 3000u, &result);
 }
 
-void cli_registry_expand(const CliOutCtx *args)
+void command_line_registry_expand(const OutCtx *args)
 {
-    static wchar_t s_source[CLI_REGISTRY_UNITS];
-    static wchar_t s_expanded[CLI_REGISTRY_UNITS];
-    const int read = MultiByteToWideChar(CP_UTF8, 0, args->text, -1, s_source, CLI_REGISTRY_UNITS);
-    const DWORD written = (read != 0) ? ExpandEnvironmentStringsW(s_source, s_expanded, CLI_REGISTRY_UNITS) : 0u;
+    static wchar_t s_source[REGISTRY_UNITS];
+    static wchar_t s_expanded[REGISTRY_UNITS];
+    const int read = MultiByteToWideChar(CP_UTF8, 0, args->text, -1, s_source, REGISTRY_UNITS);
+    const DWORD written = (read != 0) ? ExpandEnvironmentStringsW(s_source, s_expanded, REGISTRY_UNITS) : 0u;
     // the capacity is far below what an int counts
     const int converted =
-        ((written != 0u) && (written <= CLI_REGISTRY_UNITS))
+        ((written != 0u) && (written <= REGISTRY_UNITS))
             ? WideCharToMultiByte(CP_UTF8, 0u, s_expanded, -1, args->out, (int)args->capacity, NULL, NULL)
             : 0;
     if (converted == 0)
@@ -136,7 +136,7 @@ void cli_registry_expand(const CliOutCtx *args)
         memor.cpy(
             &(MemoriaCfg){.dst = args->out,
                           .src = args->text,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1u});
     }
 }
 #endif

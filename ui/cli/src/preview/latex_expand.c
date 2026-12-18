@@ -128,7 +128,7 @@ EMBED_INLINE void expand_newlines(const ExpandCtx *args)
         return;
     }
     const unsigned long long count =
-        EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = g_cli_latex.text + args->from,
+        EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = g_cli_latex.text + args->from,
                    .size = args->to - args->from, .byte = '\n');
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
@@ -267,13 +267,13 @@ static const ExpandMacro *expand_macro_any(const char *bytes, unsigned int lengt
 static unsigned int expand_list_next(unsigned int at, unsigned int to, unsigned int item_out[2])
 {
     const char *const text = g_cli_latex.text;
-    const unsigned int start = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+    const unsigned int start = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                         .text = text, .at = at, .size = to, .set = " \t\n");
-    const unsigned int comma = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+    const unsigned int comma = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                         .text = text, .at = start, .size = to, .set = ", \t\n");
     item_out[0] = start;
     item_out[1] = comma;
-    const unsigned int after = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+    const unsigned int after = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                         .text = text, .at = comma, .size = to, .set = ",");
     return (after < to) ? after + 1u : to;
 }
@@ -445,7 +445,7 @@ static unsigned int expand_definition(const ExpandCtx *args)
         if ((after < to) && (text[after] == '['))
         {
             const unsigned int close = latex_bracket_end(after, to);
-            const unsigned long long count = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text,
+            const unsigned long long count = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
                                                         .at = latex_blank_end(after + 1u, close), .size = close);
             macro.args = (count < LATEX_ARGS) ? (unsigned int)count : LATEX_ARGS;
             at = (close < to) ? close + 1u : to;
@@ -475,9 +475,9 @@ static unsigned int expand_definition(const ExpandCtx *args)
         }
         named[0] = at + 1u;
         named[1] = latex_name_end(named[0], to);
-        const unsigned int brace = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned int brace = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                             .text = text, .at = named[1], .size = to, .set = "{");
-        const unsigned long long count = EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg,
+        const unsigned long long count = EMBED_CALL(text_size_byte.count, TextSizeByteCfg,
                                                     .text = text + named[1], .size = brace - named[1], .byte = '#');
         macro.args = (count < LATEX_ARGS) ? (unsigned int)count : LATEX_ARGS;
         const unsigned int close = latex_group_end(brace, to);
@@ -532,7 +532,7 @@ static unsigned int expand_definition(const ExpandCtx *args)
         if ((after < to) && (text[after] == '['))
         {
             const unsigned int close = latex_bracket_end(after, to);
-            const unsigned long long count = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text,
+            const unsigned long long count = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
                                                         .at = latex_blank_end(after + 1u, close), .size = close);
             macro.args = (count < LATEX_ARGS) ? (unsigned int)count : LATEX_ARGS;
             at = (close < to) ? close + 1u : to;
@@ -838,7 +838,7 @@ static unsigned int expand_ifcase(const ExpandCtx *args, unsigned int name_end)
     }
     else
     {
-        at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
                                       .size = to, .set = "0123456789");
     }
     const unsigned int relax = latex_blank_end(at, to);
@@ -850,7 +850,7 @@ static unsigned int expand_ifcase(const ExpandCtx *args, unsigned int name_end)
     }
     const unsigned long long number =
         (number_at < to) && (text[number_at] >= '0') && (text[number_at] <= '9')
-            ? EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = number_at, .size = to)
+            ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = number_at, .size = to)
             : 0ULL;
     unsigned int chosen[2] = {at, at};
     int selected = 0;
@@ -862,7 +862,7 @@ static unsigned int expand_ifcase(const ExpandCtx *args, unsigned int name_end)
     unsigned int walk = at;
     while (walk < to)
     {
-        walk = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+        walk = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                         .at = walk, .size = to, .set = "\\");
         if (walk >= to)
         {
@@ -985,7 +985,7 @@ static unsigned int expand_command(const ExpandCtx *args)
         {
             const char delimiter[2] = {text[open], '\0'};
             const unsigned int close =
-                (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+                (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                          .at = open + 1u, .size = args->to, .set = delimiter);
             const unsigned int past = (close < args->to) ? close + 1u : args->to;
             EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + args->from,
@@ -1095,7 +1095,7 @@ static unsigned int expand_command(const ExpandCtx *args)
     // a control word eats the spaces after it, where it takes no argument
     if (macro->args == 0u)
     {
-        after = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+        after = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                          .at = after, .size = args->to, .set = " \t");
     }
     EMBED_CALL(expand_newlines, ExpandCtx, .out = args->out, .at = args->at, .from = args->from, .to = after,
@@ -1112,7 +1112,7 @@ static void expand_range(const ExpandCtx *args)
     unsigned int at = args->from;
     while (at < args->to)
     {
-        const unsigned int next = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned int next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                            .text = text, .at = at, .size = args->to, .set = set);
         EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = text + at, .length = next - at);
         if (next >= args->to)
@@ -1123,25 +1123,25 @@ static void expand_range(const ExpandCtx *args)
         if (byte == '%')
         {
             const unsigned int line_end =
-                (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+                (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                          .at = next, .size = args->to, .set = "\n");
             if ((line_end < args->to) && (args->depth == 0u))
             {
                 EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = "\x1f\n", .length = 2ULL);
             }
             at = (line_end < args->to) ? line_end + 1u : args->to;
-            at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                           .at = at, .size = args->to, .set = " \t");
         }
         else if (byte == '\n')
         {
             const unsigned int after =
-                (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+                (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                          .at = next + 1u, .size = args->to, .set = " \t");
             const int blank = (after < args->to) && (text[after] == '\n');
             EMBED_CALL(expand_put, ExpandCtx, .out = args->out, .at = args->at, .bytes = blank ? " \\par " : " ",
                        .length = blank ? 6ULL : 1ULL);
-            at = blank ? (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+            at = blank ? (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                   .text = text, .at = after, .size = args->to, .set = " \t\n")
                        : next + 1u;
         }
@@ -1192,7 +1192,7 @@ static void definitions_walked(unsigned int from, unsigned int to)
     unsigned int at = from;
     while (at < to)
     {
-        at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
+        at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
                                       .size = to, .set = "\\%");
         if (at >= to)
         {
@@ -1200,7 +1200,7 @@ static void definitions_walked(unsigned int from, unsigned int to)
         }
         if (text[at] == '%')
         {
-            at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                           .at = at, .size = to, .set = "\n");
             continue;
         }

@@ -11,7 +11,7 @@
 #include "ui/cli/src/editor/marks.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 
 static VerbaLinea s_err_msg;
 
@@ -30,7 +30,7 @@ void tearDown(void)
 // the path at the place `at` is `required`
 static void mark_is(unsigned int at, const char *required)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(cli_marks.at, CliMarksCfg, .at = at, .path_out = path));
     TEST_ASSERT_EQUAL_STRING(required, path);
 }

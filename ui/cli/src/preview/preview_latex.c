@@ -1041,9 +1041,9 @@ unsigned int latex_name_end(unsigned int at, unsigned int to)
     {
         return at + 1u;
     }
-    return (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg,
+    return (unsigned int)EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg,
                                     .text = g_cli_latex.text, .at = at, .size = to,
-                                    .classes = CLI_TEXT_UPPER | CLI_TEXT_LOWER, .set = "@");
+                                    .classes = TEXT_UPPER | TEXT_LOWER, .set = "@");
 }
 
 unsigned int latex_group_end(unsigned int at, unsigned int to)
@@ -1053,7 +1053,7 @@ unsigned int latex_group_end(unsigned int at, unsigned int to)
     unsigned int walk_at = at;
     while (walk_at < to)
     {
-        walk_at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+        walk_at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                            .at = walk_at, .size = to, .set = "{}\\");
         if (walk_at >= to)
         {
@@ -1089,7 +1089,7 @@ unsigned int latex_bracket_end(unsigned int at, unsigned int to)
     unsigned int walk_at = at + 1u;
     while (walk_at < to)
     {
-        walk_at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+        walk_at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                            .at = walk_at, .size = to, .set = "{}]\\");
         if (walk_at >= to)
         {
@@ -1121,11 +1121,11 @@ unsigned int latex_bracket_end(unsigned int at, unsigned int to)
 unsigned int latex_blank_end(unsigned int at, unsigned int to)
 {
     const char *const text = g_cli_latex.text;
-    unsigned int past = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+    unsigned int past = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                  .text = text, .at = at, .size = to, .set = " \t\x1f");
     if ((past < to) && (text[past] == '\n'))
     {
-        const unsigned int next = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+        const unsigned int next = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                            .text = text, .at = past + 1u, .size = to, .set = " \t");
         // a blank line ends a paragraph, and the blanks stop before it
         past = ((next < to) && (text[next] == '\n')) ? past : next;
@@ -1308,7 +1308,7 @@ static unsigned int line_at(unsigned int at)
         s_lay.line_count = 0u;
     }
     const unsigned int to = (at < g_cli_latex.length) ? at : g_cli_latex.length;
-    s_lay.line_count += (unsigned int)EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg,
+    s_lay.line_count += (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg,
                                                  .text = g_cli_latex.text + s_lay.line_place,
                                                  .size = to - s_lay.line_place, .byte = '\n');
     s_lay.line_place = to;
@@ -3343,7 +3343,7 @@ int latex_length_read(unsigned int from, unsigned int to)
         walk_at += 1u;
     }
     unsigned long long whole_end = walk_at;
-    const unsigned long long whole = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = walk_at,
+    const unsigned long long whole = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = walk_at,
                                                 .size = to, .end = &whole_end);
     // the thousandths of the number: its whole part and up to three digits after its point
     long long value = (long long)whole * 1000LL;
@@ -3420,11 +3420,11 @@ int latex_length_read(unsigned int from, unsigned int to)
 // after its point. 0 where no number reads
 static int thousandths_of(const char *text, unsigned int from, unsigned int to)
 {
-    const unsigned long long at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+    const unsigned long long at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                              .at = from, .size = to, .set = " \t\r\n");
     unsigned long long whole_end = at;
     const unsigned long long whole =
-        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = at, .size = to, .end = &whole_end);
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = at, .size = to, .end = &whole_end);
     // a stretch or a scale is a few thousand, far inside an int
     int value = (int)whole * 1000;
     if ((whole_end < to) && (text[whole_end] == '.'))
@@ -3480,7 +3480,7 @@ static unsigned int color_read(unsigned int from, unsigned int to)
 {
     const char *const text = g_cli_latex.text;
     const unsigned int start = latex_blank_end(from, to);
-    const unsigned int end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+    const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                                       .text = text, .at = to, .size = to, .set = " \t\r\n");
     const char *const mark = memor.chr(&(MemoriaCfg){.src = text + start, .val = '!', .bytes = end - start});
     // a place inside the text is far inside what a word holds
@@ -3524,14 +3524,14 @@ static int length_expression(unsigned int from, unsigned int to)
         {
             break;
         }
-        unsigned int term_end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        unsigned int term_end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                          .text = text, .at = at, .size = to, .set = "+-*/");
         long long value = latex_length_read(at, term_end);
         while ((term_end < to) && ((text[term_end] == '*') || (text[term_end] == '/')))
         {
             const char operation = text[term_end];
             const unsigned int factor_end =
-                (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+                (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                          .at = term_end + 1u, .size = to, .set = "+-*/");
             const long long factor = thousandths_of(text, term_end + 1u, factor_end);
             value =
@@ -3557,7 +3557,7 @@ static unsigned int option_next(unsigned int at, unsigned int to, unsigned int k
     unsigned int equals = LATEX_NONE;
     while (end < to)
     {
-        end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+        end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                        .at = end, .size = to, .set = ",={");
         if ((end >= to) || (text[end] == ','))
         {
@@ -3574,7 +3574,7 @@ static unsigned int option_next(unsigned int at, unsigned int to, unsigned int k
     }
     const unsigned int key_end = (equals != LATEX_NONE) ? equals : end;
     const unsigned int key_trimmed =
-        (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = text,
+        (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = text,
                                  .at = key_end, .size = to, .set = " \t\r\n");
     key[0] = start;
     key[1] = (key_trimmed > start) ? key_trimmed : start;
@@ -3583,7 +3583,7 @@ static unsigned int option_next(unsigned int at, unsigned int to, unsigned int k
     if (equals != LATEX_NONE)
     {
         unsigned int value_start = latex_blank_end(equals + 1u, end);
-        unsigned int value_end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+        unsigned int value_end = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                                           .text = text, .at = end, .size = to, .set = " \t\r\n");
         value_end = (value_end > value_start) ? value_end : value_start;
         if ((value_start < value_end) && (text[value_start] == '{') && (text[value_end - 1u] == '}'))
@@ -3879,16 +3879,16 @@ static void length_set(unsigned int length, int value)
 static unsigned int length_unit_end(unsigned int at, unsigned int to)
 {
     const char *const text = g_cli_latex.text;
-    unsigned int place = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+    unsigned int place = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                   .text = text, .at = at, .size = to, .set = "+-.0123456789 \t");
     if ((place < to) && (text[place] == '\\'))
     {
         return latex_name_end(place + 1u, to);
     }
     place =
-        (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = text, .at = place,
-                                 .size = (place + 2u < to) ? place + 2u : to, .classes = CLI_TEXT_LOWER, .set = "");
-    return (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+        (unsigned int)EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = place,
+                                 .size = (place + 2u < to) ? place + 2u : to, .classes = TEXT_LOWER, .set = "");
+    return (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                     .at = place, .size = to, .set = "l");
 }
 
@@ -3969,7 +3969,7 @@ static unsigned int fontdimen_assigned(unsigned int at, unsigned int to)
     const char *const text = g_cli_latex.text;
     const unsigned int start = latex_blank_end(at, to);
     unsigned long long number_end = start;
-    const unsigned long long number = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = start,
+    const unsigned long long number = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = start,
                                                  .size = to, .end = &number_end);
     // the number ends inside the text, and the text's places are words
     unsigned int place = latex_blank_end((unsigned int)number_end, to);
@@ -5043,7 +5043,7 @@ static void verbatim_set(unsigned int from, unsigned int to, unsigned int at)
     const int cell = code_cell(code_size);
     // the newline right after \begin starts no line
     unsigned int line_from = from;
-    const unsigned int first_end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+    const unsigned int first_end = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                             .text = text, .at = from, .size = to, .set = " \t");
     line_from = ((first_end < to) && (text[first_end] == '\n')) ? first_end + 1u : from;
     const unsigned int line = line_at(at);
@@ -5052,7 +5052,7 @@ static void verbatim_set(unsigned int from, unsigned int to, unsigned int at)
     int first = 1;
     while (line_from < to)
     {
-        unsigned int line_to = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        unsigned int line_to = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                         .text = text, .at = line_from, .size = to, .set = "\n");
         const unsigned int after = (line_to < to) ? line_to + 1u : to;
         if ((line_to >= to) && (latex_blank_end(line_from, to) >= to))
@@ -5176,7 +5176,7 @@ typedef struct
 static unsigned int number_read(unsigned int from, unsigned int to, unsigned int *end_out)
 {
     unsigned long long end = from;
-    const unsigned long long number = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = g_cli_latex.text,
+    const unsigned long long number = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = g_cli_latex.text,
                                                  .at = latex_blank_end(from, to), .size = to, .end = &end);
     // a place inside the text is far inside what a word holds, and a count of columns is small
     *end_out = (unsigned int)end;
@@ -5277,7 +5277,7 @@ static unsigned int column_rule_read(unsigned int at, unsigned int to, unsigned 
     unsigned int past = option_read(at, to, option);
     const unsigned int paren = latex_blank_end(past, to);
     past = ((paren < to) && (text[paren] == '('))
-               ? (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+               ? (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                           .at = paren, .size = to, .set = ")") +
                      1u
                : past;
@@ -5456,7 +5456,7 @@ static unsigned int cell_captured(const LayTable *table, unsigned int from, unsi
         const unsigned int spans = number_read(count_range[0], count_range[1], &count_end);
         span = (spans > 0u) ? spans : 1u;
         const unsigned int letter =
-            (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+            (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                      .at = spec_range[0], .size = spec_range[1], .set = "lcrp");
         align = (letter < spec_range[1]) ? text[letter] : 'c';
         if (align == 'p')
@@ -5902,12 +5902,12 @@ static long long graphic_pdf_number(const char *bytes, unsigned long long size, 
     place += negative ? 1u : 0u;
     unsigned long long end = place;
     const unsigned long long whole =
-        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = bytes, .at = place, .size = size, .end = &end);
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = bytes, .at = place, .size = size, .end = &end);
     long long value = (long long)whole * 1000LL;
     if ((end < size) && (bytes[end] == '.'))
     {
         unsigned long long digits_end = end + 1u;
-        unsigned long long fraction = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = bytes,
+        unsigned long long fraction = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = bytes,
                                                  .at = end + 1u, .size = size, .end = &digits_end);
         // the fraction's digits past the third add nothing to a thousandth
         for (unsigned long long digits = digits_end - (end + 1u); digits > 3u; digits -= 1u)
@@ -5973,10 +5973,10 @@ static int graphic_file_size(const char *path, int *width_out, int *height_out)
     {
         return 0;
     }
-    char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_preview_owner);
+    char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_preview_owner);
     if ((bytes == NULL) || !platform_file_read(path, bytes, size + 1ULL, &got))
     {
-        g_platform_guard->buf_release(bytes, g_cli_preview_owner);
+        g_platform_guard->buf_release(bytes, g_preview_owner);
         return 0;
     }
     const char *box = cellul.find(&(CatenaFinitaCfg){.src = bytes, .cap = got, .other = "/CropBox", .other_cap = 8u});
@@ -6000,7 +6000,7 @@ static int graphic_file_size(const char *path, int *width_out, int *height_out)
         *height_out = (int)tall;
         found = (wide > 0) && (tall > 0);
     }
-    g_platform_guard->buf_release(bytes, g_cli_preview_owner);
+    g_platform_guard->buf_release(bytes, g_preview_owner);
     return found;
 }
 
@@ -6025,7 +6025,7 @@ static int graphic_natural(unsigned int from, unsigned int to, int *width_out, i
     {
         for (unsigned int ending = 0u; ending < (ended ? 1u : 3u); ending += 1u)
         {
-            char path[CLI_PATH_MAX_LEN];
+            char path[PATH_MAX_LEN];
             VerbaLinea line = {path, sizeof(path), 0ULL};
             mmgr_line_put(&line, g_cli_latex.folder);
             mmgr_line_ch(&line, '/');
@@ -6065,14 +6065,14 @@ static void graphic_set(unsigned int option_from, unsigned int option_to, unsign
     {
         // a place inside the text is far inside what a word holds
         const unsigned int value = (unsigned int)(widthed - text) + 6u;
-        const unsigned int end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                           .text = text, .at = value, .size = option_to, .set = ",");
         width = latex_length_read(value, end);
     }
     if (heighted != NULL)
     {
         const unsigned int value = (unsigned int)(heighted - text) + 7u;
-        const unsigned int end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                           .text = text, .at = value, .size = option_to, .set = ",");
         height = latex_length_read(value, end);
     }
@@ -7790,7 +7790,7 @@ static void tikz_place_read(const LayTikz *tikz, unsigned int place, unsigned in
     // a place inside the text is far inside what a word holds
     const unsigned int of_at = (unsigned int)(of - text);
     look->of[0] = latex_blank_end(of_at + 3u, to);
-    look->of[1] = (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = text,
+    look->of[1] = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = text,
                                            .at = to, .size = to, .set = " \t\r\n");
     if (of_at <= from)
     {
@@ -8055,10 +8055,10 @@ static unsigned int tikz_name_read(unsigned int at, unsigned int to, unsigned in
         return at;
     }
     const unsigned int close =
-        (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = g_cli_latex.text,
+        (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = g_cli_latex.text,
                                  .at = open + 1u, .size = to, .set = ")");
     name[0] = latex_blank_end(open + 1u, close);
-    name[1] = (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+    name[1] = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                        .text = g_cli_latex.text, .at = close, .size = to, .set = " \t\r\n");
     return (close < to) ? close + 1u : to;
 }
@@ -8109,14 +8109,14 @@ static void tikz_statements(LayTikz *tikz, unsigned int from, unsigned int to, i
     unsigned int node_count = 0u;
     while (place < to)
     {
-        const unsigned int command = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned int command = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                               .text = text, .at = place, .size = to, .set = "\\");
         if (command >= to)
         {
             return;
         }
         const unsigned int name_end = latex_name_end(command + 1u, to);
-        const unsigned int end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                           .text = text, .at = name_end, .size = to, .set = ";");
         place = (end < to) ? end + 1u : to;
         unsigned int options[2];
@@ -8302,9 +8302,9 @@ static void cite_set(unsigned int from, unsigned int to, unsigned int note_from,
     int first = 1;
     while (key < to)
     {
-        const unsigned int start = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+        const unsigned int start = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                             .text = text, .at = key, .size = to, .set = " \t\n");
-        const unsigned int end = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                           .text = text, .at = start, .size = to, .set = ", \t\n");
         if (end > start)
         {
@@ -8326,7 +8326,7 @@ static void cite_set(unsigned int from, unsigned int to, unsigned int note_from,
             text_string(shown, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = shown, .cap = LATEX_NUMBER}), at);
             s_lay.scope.font.role = role;
         }
-        key = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+        key = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                        .at = end, .size = to, .set = ",");
         key = (key < to) ? key + 1u : to;
     }
@@ -9687,7 +9687,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         }
         const char delimiter[2] = {text[args_at], '\0'};
         const unsigned int close =
-            (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+            (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                      .at = args_at + 1u, .size = to, .set = delimiter);
         const LayScope saved = scope_saved();
         font->family = LAY_MONO;
@@ -9833,7 +9833,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         {
             return length_end(start, to);
         }
-        return (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+        return (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                         .at = start, .size = to, .set = "+-0123456789");
     }
     case T_PENALTY: {
@@ -9843,7 +9843,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         const int negative = (start < to) && (text[start] == '-');
         unsigned long long end = start + (negative ? 1u : 0u);
         const unsigned long long number =
-            EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = end, .size = to, .end = &end);
+            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = end, .size = to, .end = &end);
         // TeX holds a penalty at 10000 and more as 10000, far inside an int
         const int held = (number > LAY_NO_BREAK) ? LAY_NO_BREAK : (int)number;
         s_lay.penalties[(unsigned int)command->value] = negative ? -held : held;
@@ -9858,7 +9858,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         const int negative = (start < to) && (text[start] == '-');
         unsigned long long end = start + (negative ? 1u : 0u);
         const unsigned long long number =
-            EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = end, .size = to, .end = &end);
+            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = end, .size = to, .end = &end);
         const int held = (number > LAY_NO_BREAK) ? LAY_NO_BREAK : (int)number;
         // a tolerance's place is 0 or 1
         s_lay.scope.tolerance[(unsigned int)command->value] = negative ? -held : held;
@@ -9910,7 +9910,7 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth)
     while (at < to)
     {
         const unsigned int next =
-            (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text, .at = at,
+            (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
                                      .size = to, .set = "\\{}$%~ \t\n\x1f-`'\"");
         while (at < next)
         {
@@ -9934,7 +9934,7 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth)
         case ' ':
         case '\t':
             text_space(at);
-            at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                           .at = at, .size = to, .set = " \t");
             break;
         case '\n':
@@ -9944,18 +9944,18 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth)
             {
                 after = ((after < to) && (text[after] == '\n')) ? after + 1u : after;
             }
-            after = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text,
+            after = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
                                              .at = after, .size = to, .set = " \t");
             const int blank = (after < to) && (text[after] == '\n');
             if (blank && run_in_held())
             {
-                after = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+                after = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                  .text = text, .at = after, .size = to, .set = " \t\n");
             }
             else if (blank)
             {
                 para_end();
-                after = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+                after = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                  .text = text, .at = after, .size = to, .set = " \t\n");
             }
             else if (byte == '\n')
@@ -9966,7 +9966,7 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth)
             break;
         }
         case '%':
-            at = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                           .at = at, .size = to, .set = "\n");
             at = (at < to) ? at + 1u : to;
             break;
@@ -9987,7 +9987,7 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth)
             unsigned int close = open;
             for (;;)
             {
-                close = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
+                close = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
                                                  .at = close, .size = to, .set = "$\\");
                 if ((close >= to) || (text[close] == '$'))
                 {
@@ -10012,7 +10012,7 @@ static void walk(unsigned int from, unsigned int to, unsigned int depth)
             at += 1u;
             break;
         case '-': {
-            const unsigned int run = (unsigned int)EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+            const unsigned int run = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                               .text = text, .at = at, .size = to, .set = "-");
             const unsigned int count = run - at;
             const unsigned int taken = (count >= 3u) ? 3u : count;
@@ -10304,7 +10304,7 @@ static int layout_ordered(LayLaid *laid, unsigned int *order)
         const unsigned long long item_bytes = (unsigned long long)laid->items * sizeof(CliPreviewItem);
         const unsigned long long block_bytes = (unsigned long long)count * sizeof(CliPreviewBlock);
         unsigned char *const room = g_platform_guard->temporary_buf_alloc(
-            item_bytes + block_bytes + ((unsigned long long)count * sizeof(LayGroup)), g_cli_preview_owner);
+            item_bytes + block_bytes + ((unsigned long long)count * sizeof(LayGroup)), g_preview_owner);
         if (room == NULL)
         {
             return 0;
@@ -10336,14 +10336,14 @@ static int layout_ordered(LayLaid *laid, unsigned int *order)
             laid->block[rank].item = at;
             at += group->count;
         }
-        g_platform_guard->buf_release(room, g_cli_preview_owner);
+        g_platform_guard->buf_release(room, g_preview_owner);
     }
     if (count == 0u)
     {
         return 1;
     }
     LayLineOrder *const lines =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(LayLineOrder), g_cli_preview_owner);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(LayLineOrder), g_preview_owner);
     if (lines == NULL)
     {
         return 0;
@@ -10357,7 +10357,7 @@ static int layout_ordered(LayLaid *laid, unsigned int *order)
     {
         order[rank] = lines[rank].block;
     }
-    g_platform_guard->buf_release(lines, g_cli_preview_owner);
+    g_platform_guard->buf_release(lines, g_preview_owner);
     return 1;
 }
 
@@ -10528,7 +10528,7 @@ static int row_value(unsigned int kind, const char *text, unsigned int length)
         const int negative = (length > 0u) && (text[0] == '-');
         const unsigned int start = negative ? 1u : 0u;
         unsigned long long end = start;
-        const unsigned long long number = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text,
+        const unsigned long long number = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
                                                      .at = start, .size = length, .end = &end);
         // a value of a row is a count or a character, far inside an int
         return negative ? -(int)number : (int)number;
@@ -10645,7 +10645,7 @@ static void cell_released(const CarcerMovableEntry *cell)
 {
     if (cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_preview_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_preview_owner);
     }
 }
 
@@ -10665,10 +10665,10 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     latex_definitions_read(source, source_length);
     // the expansion counted, then written into a temporary cell of its size with an end after it
     const unsigned long long expanded_length = latex_expanded(source, source_length, NULL);
-    char *const expanded = g_platform_guard->temporary_buf_alloc(expanded_length + 1ULL, g_cli_preview_owner);
+    char *const expanded = g_platform_guard->temporary_buf_alloc(expanded_length + 1ULL, g_preview_owner);
     if (expanded == NULL)
     {
-        g_platform_guard->buf_release(joined, g_cli_preview_owner);
+        g_platform_guard->buf_release(joined, g_preview_owner);
         return 0;
     }
     (void)latex_expanded(source, source_length, expanded);
@@ -10717,28 +10717,28 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     const unsigned long long float_item_bytes = (unsigned long long)s_lay.float_items_most * sizeof(CliPreviewItem);
     const unsigned long long float_block_bytes = (unsigned long long)s_lay.float_blocks_most * sizeof(CliPreviewBlock);
     unsigned char *const positioning =
-        (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_cli_preview_owner) : NULL;
+        (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_preview_owner) : NULL;
     char *const positioning_text = (counted.text_bytes != 0u)
-                                       ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_cli_preview_owner)
+                                       ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_preview_owner)
                                        : NULL;
     s_float_item = (float_item_bytes != 0ULL)
-                       ? g_platform_guard->temporary_buf_alloc(float_item_bytes, g_cli_preview_owner)
+                       ? g_platform_guard->temporary_buf_alloc(float_item_bytes, g_preview_owner)
                        : NULL;
     s_float_block = (float_block_bytes != 0ULL)
-                        ? g_platform_guard->temporary_buf_alloc(float_block_bytes, g_cli_preview_owner)
+                        ? g_platform_guard->temporary_buf_alloc(float_block_bytes, g_preview_owner)
                         : NULL;
     if (((cell_bytes != 0ULL) && (positioning == NULL)) || ((counted.text_bytes != 0u) && (positioning_text == NULL)) ||
         ((float_item_bytes != 0ULL) && (s_float_item == NULL)) ||
         ((float_block_bytes != 0ULL) && (s_float_block == NULL)))
     {
-        g_platform_guard->buf_release(positioning, g_cli_preview_owner);
-        g_platform_guard->buf_release(positioning_text, g_cli_preview_owner);
-        g_platform_guard->buf_release(s_float_item, g_cli_preview_owner);
-        g_platform_guard->buf_release(s_float_block, g_cli_preview_owner);
+        g_platform_guard->buf_release(positioning, g_preview_owner);
+        g_platform_guard->buf_release(positioning_text, g_preview_owner);
+        g_platform_guard->buf_release(s_float_item, g_preview_owner);
+        g_platform_guard->buf_release(s_float_block, g_preview_owner);
         s_float_item = NULL;
         s_float_block = NULL;
-        g_platform_guard->buf_release(expanded, g_cli_preview_owner);
-        g_platform_guard->buf_release(joined, g_cli_preview_owner);
+        g_platform_guard->buf_release(expanded, g_preview_owner);
+        g_platform_guard->buf_release(joined, g_preview_owner);
         return 0;
     }
     LayLaid positioned = {(CliPreviewItem *)(void *)positioning,
@@ -10767,8 +10767,8 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     }
     pass_begun(&positioned, 1, args->first_line);
     pass_run();
-    g_platform_guard->buf_release(s_float_item, g_cli_preview_owner);
-    g_platform_guard->buf_release(s_float_block, g_cli_preview_owner);
+    g_platform_guard->buf_release(s_float_item, g_preview_owner);
+    g_platform_guard->buf_release(s_float_block, g_preview_owner);
     s_float_item = NULL;
     s_float_block = NULL;
     // the items in the order of their blocks' tops, and the blocks' numbers in the order of their lines
@@ -10780,9 +10780,9 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     positioned.height = (foot > positioned.height) ? foot : positioned.height;
     // the cells the items are in, written once, the cells they were in before released
     const CarcerMovableEntry *const cell =
-        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_cli_preview_owner) : NULL;
+        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_preview_owner) : NULL;
     const CarcerMovableEntry *const text_cell =
-        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_cli_preview_owner)
+        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_preview_owner)
                                    : NULL;
     const int stored =
         ordered && ((cell_bytes == 0ULL) || (cell != NULL)) && ((counted.text_bytes == 0u) || (text_cell != NULL));
@@ -10818,9 +10818,9 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
         cell_released(cell);
         cell_released(text_cell);
     }
-    g_platform_guard->buf_release(positioning, g_cli_preview_owner);
-    g_platform_guard->buf_release(positioning_text, g_cli_preview_owner);
-    g_platform_guard->buf_release(expanded, g_cli_preview_owner);
-    g_platform_guard->buf_release(joined, g_cli_preview_owner);
+    g_platform_guard->buf_release(positioning, g_preview_owner);
+    g_platform_guard->buf_release(positioning_text, g_preview_owner);
+    g_platform_guard->buf_release(expanded, g_preview_owner);
+    g_platform_guard->buf_release(joined, g_preview_owner);
     return stored;
 }

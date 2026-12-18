@@ -5,7 +5,7 @@
 #include "document_branch_internal.h"
 
 // one name of a grammar, passed over as the call counts its names
-void branch_name_pass(const CliNameEachCfg *args)
+void branch_name_pass(const NameEachCfg *args)
 {
     (void)args;
 }
@@ -22,9 +22,9 @@ EMBED_INLINE int names_grammar_read(const DocumentBranchCtx *args)
     return one != NULL;
 }
 
-unsigned int cli_document_names_count(const CliDocumentNamesCfg *args)
+unsigned int document_names_count(const DocumentNamesCfg *args)
 {
-    char grammar[CLI_NAME_MAX_LEN];
+    char grammar[NAME_MAX_LEN];
     if (!EMBED_CALL(names_grammar_read, DocumentBranchCtx, .key = args->key, .text_out = grammar))
     {
         if (args->serial != NULL)
@@ -36,17 +36,17 @@ unsigned int cli_document_names_count(const CliDocumentNamesCfg *args)
     return EMBED_CALL(cli_highlight_names.count, CliHighlightNamesCfg, .key = grammar, .serial = args->serial);
 }
 
-int cli_document_name_read(const CliDocumentNamesCfg *args)
+int document_name_read(const DocumentNamesCfg *args)
 {
-    char grammar[CLI_NAME_MAX_LEN];
+    char grammar[NAME_MAX_LEN];
     return EMBED_CALL(names_grammar_read, DocumentBranchCtx, .key = args->key, .text_out = grammar) &&
            EMBED_CALL(cli_highlight_names.read, CliHighlightNamesCfg, .key = grammar, .name = args->name,
                       .out = args->out);
 }
 
-unsigned int cli_document_name_place(const CliDocumentNamesCfg *args)
+unsigned int document_name_place(const DocumentNamesCfg *args)
 {
-    char grammar[CLI_NAME_MAX_LEN];
+    char grammar[NAME_MAX_LEN];
     return EMBED_CALL(names_grammar_read, DocumentBranchCtx, .key = args->key, .text_out = grammar)
                ? EMBED_CALL(cli_highlight_names.place, CliHighlightNamesCfg, .key = grammar, .text = args->text)
                : 0u;
@@ -149,8 +149,8 @@ EMBED_INLINE unsigned int branch_digits(const DocumentBranchCtx *args)
     unsigned int value = 0u;
     unsigned long long end = 0ULL;
     // a state's digits write a place among the states, which an unsigned int counts
-    value = (unsigned int)EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = *from, .at = 0ULL,
-                                     .size = cellul.len(&(CatenaFinitaCfg){.src = *from, .cap = CLI_POOL_BYTES}),
+    value = (unsigned int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = *from, .at = 0ULL,
+                                     .size = cellul.len(&(CatenaFinitaCfg){.src = *from, .cap = POOL_BYTES}),
                                      .end = &end);
     *from += end;
     *from += (((*from)[0] == args->after) && (args->after != '\0')) ? 1 : 0;
@@ -184,7 +184,7 @@ EMBED_INLINE void branch_scope_read(const DocumentBranchCtx *args)
         const unsigned int belongs = EMBED_CALL(branch_digits, DocumentBranchCtx, .from_characters = &at, .after = '.');
         const int waits = EMBED_CALL(branch_digits, DocumentBranchCtx, .from_characters = &at, .after = '.') != 0u;
         const unsigned int size = EMBED_CALL(branch_digits, DocumentBranchCtx, .from_characters = &at, .after = ':');
-        if (cellul.len(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES}) < size)
+        if (cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}) < size)
         {
             return;
         }
@@ -224,7 +224,7 @@ EMBED_INLINE unsigned int branch_scope_find(const DocumentBranchCtx *args)
 EMBED_INLINE void branch_scope_region(const DocumentBranchCtx *args)
 {
     CliBranchScope *const scope = args->scope;
-    if ((args->roles & CLI_ROLE_REGION_OPENS) != 0u)
+    if ((args->roles & ROLE_REGION_OPENS) != 0u)
     {
         scope->depth += 1u;
         scope->moved = 1;
@@ -233,7 +233,7 @@ EMBED_INLINE void branch_scope_region(const DocumentBranchCtx *args)
             scope->waits[at] = (scope->belongs[at] == scope->depth) ? 0u : scope->waits[at];
         }
     }
-    else if (((args->roles & CLI_ROLE_REGION_CLOSES) != 0u) && (scope->depth > 0u))
+    else if (((args->roles & ROLE_REGION_CLOSES) != 0u) && (scope->depth > 0u))
     {
         scope->depth -= 1u;
         scope->moved = 1;
@@ -247,19 +247,19 @@ EMBED_INLINE void branch_scope_region(const DocumentBranchCtx *args)
 EMBED_INLINE unsigned int branch_scope_named(const DocumentBranchCtx *args)
 {
     CliBranchScope *const scope = args->scope;
-    if ((args->roles & CLI_ROLE_PARAMETER) != 0u)
+    if ((args->roles & ROLE_PARAMETER) != 0u)
     {
         EMBED_CALL(branch_scope_append, DocumentBranchCtx, .scope = scope, .text = args->text, .size = args->size,
                    .named = args->named, .belongs = scope->depth + 1u, .waits = 1);
         return args->named;
     }
-    if ((args->roles & CLI_ROLE_LOCAL) != 0u)
+    if ((args->roles & ROLE_LOCAL) != 0u)
     {
         EMBED_CALL(branch_scope_append, DocumentBranchCtx, .scope = scope, .text = args->text, .size = args->size,
                    .named = args->named, .belongs = scope->depth, .waits = 0);
         return args->named;
     }
-    if (!args->renames || ((args->roles & CLI_ROLE_NAME) == 0u))
+    if (!args->renames || ((args->roles & ROLE_NAME) == 0u))
     {
         return args->named;
     }
@@ -274,8 +274,8 @@ EMBED_INLINE unsigned int branch_scope_named(const DocumentBranchCtx *args)
 EMBED_INLINE unsigned int branch_pair_named(const DocumentBranchCtx *args)
 {
     CliBranchScope *const scope = args->scope;
-    const int closes = (args->roles & CLI_ROLE_DEPTH_CLOSES) != 0u;
-    const int opens = (args->roles & CLI_ROLE_DEPTH_OPENS) != 0u;
+    const int closes = (args->roles & ROLE_DEPTH_CLOSES) != 0u;
+    const int opens = (args->roles & ROLE_DEPTH_OPENS) != 0u;
     scope->pairs -= (closes && (scope->pairs > 0u)) ? 1u : 0u;
     const unsigned int rank = ((closes || opens) && args->renames)
                                   ? EMBED_CALL(branch_depth_rank, DocumentBranchCtx, .finding = args->finding,
@@ -311,7 +311,7 @@ EMBED_INLINE CliLeaves branch_uses_by_name(const DocumentBranchCtx *args)
     const int renaming = (args->leaves->runs != 0u) && (args->leaves->runs <= args->finding_out->named_capacity);
     unsigned int *const renamed = args->finding_out->named;
     const char *const line = args->leaves->line;
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES});
     unsigned long long byte = 0ULL;
     unsigned int col = 0u;
     int ended = 0;
@@ -323,7 +323,7 @@ EMBED_INLINE CliLeaves branch_uses_by_name(const DocumentBranchCtx *args)
                                               .leaves = args->leaves, .name = name);
         const int through = reached;
         // the empty name, a blank's, is between an operator and the name it reaches
-        reached = ((roles & CLI_ROLE_REACHES) != 0u) || (reached && (name == 0u));
+        reached = ((roles & ROLE_REACHES) != 0u) || (reached && (name == 0u));
         const unsigned long long from =
             EMBED_CALL(cli_symbols_size_internal.byte_at, CliSymbolsSizeCtx, .line = line, .size = size,
                        .col = args->leaves->col[run], .byte = &byte, .at = &col);
@@ -336,7 +336,7 @@ EMBED_INLINE CliLeaves branch_uses_by_name(const DocumentBranchCtx *args)
         const unsigned int as =
             EMBED_CALL(branch_scope_named, DocumentBranchCtx, .scope = scope, .roles = roles, .text = line + from,
                        .size = bytes, .named = name, .renames = renaming && !through);
-        if ((roles & CLI_ROLE_ENDS) != 0u)
+        if ((roles & ROLE_ENDS) != 0u)
         {
             EMBED_CALL(branch_scope_leave, DocumentBranchCtx, .scope = scope, .depth = CLI_DOC_NONE, .waiting = 1);
             ended = 1;
@@ -382,7 +382,7 @@ static void branch_find(const CliLeavesEachCfg *args)
         ((scope_size != CLI_DOC_NONE) && (scope_size != CLI_DOC_SCOPE_SAME)) ? scope_size : 0u;
     // the state of the colorer, no longer than the capacity that it goes in, which an unsigned int counts
     const unsigned int ended =
-        (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = leaves->ended, .cap = CLI_POOL_BYTES});
+        (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = leaves->ended, .cap = POOL_BYTES});
     const unsigned long long ended_words = (ended + 3ULL) / 4ULL;
     const unsigned long long words =
         CLI_DOC_FOUND_HEAD + (2ULL * named.runs) + ended_words + ((scope_bytes + 3ULL) / 4ULL);
@@ -595,7 +595,7 @@ EMBED_INLINE unsigned int branch_found_append(const DocumentBranchCtx *args)
         else
         {
             {
-                const unsigned int stored_value = CLI_DOC_NO_RUNS;
+                const unsigned int stored_value = DOC_NO_RUNS;
                 (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                     .cell = lines->words,
                     .offset = (((unsigned long long)CLI_DOC_WORD_RUNS * lines->lines) + line) * sizeof(stored_value),
@@ -624,7 +624,7 @@ EMBED_INLINE int branch_state_entered(const DocumentBranchCtx *args)
     const int stated = EMBED_CALL(branch_state_text, DocumentBranchCtx, .one_read = args->one_read,
                                   .at = *args->entering, .text_out = state) != 0ULL;
     const char *const mark =
-        stated ? cellul.chr(&(CatenaFinitaCfg){.src = state, .cap = CLI_POOL_BYTES, .byte = CLI_DOC_SCOPE_MARK}) : NULL;
+        stated ? cellul.chr(&(CatenaFinitaCfg){.src = state, .cap = POOL_BYTES, .byte = CLI_DOC_SCOPE_MARK}) : NULL;
     const char *place = (mark != NULL) ? (mark + 1) : NULL;
     EMBED_CALL(branch_scope_read, DocumentBranchCtx, .one_read = args->one_read,
                .place = (place != NULL)
@@ -652,7 +652,7 @@ EMBED_INLINE unsigned int branch_lines_spent(const DocumentBranchCtx *args)
     while ((line != NULL) && ((args->first + spend) < args->to) &&
            ((spend == 0u) || (range->bytes == CLI_DOC_ALL_BYTES) || (spent < range->bytes)))
     {
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = line[spend], .cap = CLI_POOL_BYTES});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = line[spend], .cap = POOL_BYTES});
         spent += (range->bytes != CLI_DOC_ALL_BYTES) ? (length + 1ULL) : 0ULL;
         *args->units_pointer += length + 1ULL;
         *args->max_pointer = (length > *args->max_pointer) ? length : *args->max_pointer;
@@ -716,8 +716,8 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
     // text, its key, and the key of its grammar. Then whether it is a paged text, whether its last line ends it, and
     // how many lines it counts
     const unsigned long long serial = args->one->serial;
-    char key[CLI_NAME_MAX_LEN];
-    char grammar[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
+    char grammar[NAME_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = key, .src = args->one->key, .bytes = sizeof(key)});
     memor.cpy(&(MemoriaCfg){.dst = grammar, .src = args->one->grammar, .bytes = sizeof(grammar)});
     const int paged = args->one->paged;
@@ -749,7 +749,7 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
     const unsigned long long starts_bytes = (unsigned long long)(end - args->first) * sizeof(const char *);
     const unsigned long long roles_bytes = (unsigned long long)roles * sizeof(unsigned int);
     char *const cell =
-        g_platform_guard->temporary_buf_alloc(starts_bytes + roles_bytes + text_capacity, g_cli_editor_owner);
+        g_platform_guard->temporary_buf_alloc(starts_bytes + roles_bytes + text_capacity, g_editor_owner);
     const char **line = (const char **)(void *)cell;
     finding.roles = NULL;
     finding.roles_count = 0u;
@@ -776,7 +776,7 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
     {
         unsigned long long inner_count = 0ULL;
         reserved = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key, .from = args->first, .to = end,
-                              .line = line, .count = &inner_count, .owner = g_cli_editor_owner);
+                              .line = line, .count = &inner_count, .owner = g_editor_owner);
         // the call reads no more lines than the caller asked, which an unsigned int counts
         read = args->first + (unsigned int)inner_count;
     }
@@ -796,7 +796,7 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
     const unsigned long long named_bytes = finding.named_capacity * sizeof(unsigned int);
     char *const found_cell =
         (spend != 0u) ? g_platform_guard->temporary_buf_alloc(
-                            named_bytes + (finding.found_capacity * sizeof(unsigned int)), g_cli_editor_owner)
+                            named_bytes + (finding.found_capacity * sizeof(unsigned int)), g_editor_owner)
                       : NULL;
     finding.named = (unsigned int *)(void *)found_cell;
     finding.found = (found_cell != NULL) ? (unsigned int *)(void *)(found_cell + named_bytes) : NULL;
@@ -805,7 +805,7 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
     {
         char ended[CLI_DOC_STATE];
         VerbaLinea last = {ended, sizeof(ended), 0ULL};
-        char why[CLI_NAME_MAX_LEN];
+        char why[NAME_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         // the coloring runs inside the step's job, from the copies that the step made as it claimed the lines
         BranchColoring coloring = {grammar,
@@ -820,7 +820,7 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
         branch_bundle_colored(&coloring);
         colored = coloring.colored;
     }
-    g_platform_guard->buf_release(reserved, g_cli_editor_owner);
+    g_platform_guard->buf_release(reserved, g_editor_owner);
     EMBED_CALL(branch_claim_drop, DocumentBranchCtx, .one = args->one, .at = claim);
     unsigned int put = args->first;
     if (args->one->let_go || (args->one->serial != serial))
@@ -838,8 +838,8 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
                          .entering = args->entering, .stopped = args->stopped, .range = args->range);
         args->one->refused = args->one->refused || finding.refused;
     }
-    g_platform_guard->buf_release(found_cell, g_cli_editor_owner);
-    g_platform_guard->buf_release(cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(found_cell, g_editor_owner);
+    g_platform_guard->buf_release(cell, g_editor_owner);
     return put;
 }
 
@@ -863,8 +863,8 @@ EMBED_INLINE unsigned int branch_color(const DocumentBranchCtx *args)
         .dst = &word_2,
         .bytes = sizeof(word_2)});
 
-    const unsigned int above = (args->from != 0u) ? word_2 : CLI_DOC_UNCOLORED;
-    unsigned int entering = (above != CLI_DOC_UNCOLORED) ? above : CLI_DOC_ROOT;
+    const unsigned int above = (args->from != 0u) ? word_2 : DOC_UNCOLORED;
+    unsigned int entering = (above != DOC_UNCOLORED) ? above : CLI_DOC_ROOT;
     unsigned int line = args->from;
     int stopped = 0;
     while (!stopped && !args->one->refused && !args->range->stale && (line < args->to) && (args->range->bytes != 0ULL))
@@ -889,14 +889,14 @@ EMBED_INLINE int branch_uncolored(const DocumentBranchCtx *args)
         .offset = (((unsigned long long)CLI_DOC_WORD_BEGUN * args->one_read->lines.lines) + args->line) * sizeof(begun),
         .dst = &begun,
         .bytes = sizeof(begun)});
-    return (begun == CLI_DOC_UNCOLORED) && !(args->yielding && branch_claim(args));
+    return (begun == DOC_UNCOLORED) && !(args->yielding && branch_claim(args));
 }
 
 // the run of lines of `one` to color about `at`, below the origin of the walk where `down` is 1. The call puts its
 // first line, and the line after its last, into `first` and `end`. That is no more than CLI_DOC_STEP of them that reach
 // from `at`, down or up. It is none outside the lines from `low` to before `high` that the walk colors. Where
 // `yielding` is 1, it is none that a coloring under way claims. A run down whose line above ends in no known state
-// reaches as far above as CLI_DOC_PREFIX lines to color reach
+// reaches as far above as DOC_PREFIX lines to color reach
 EMBED_INLINE void branch_run_get(const DocumentBranchCtx *args)
 {
     unsigned int *first = args->first_pointer;
@@ -920,7 +920,7 @@ EMBED_INLINE void branch_run_get(const DocumentBranchCtx *args)
     for (unsigned int lead = 0u; args->down && (start > args->low) &&
                                  EMBED_CALL(branch_uncolored, DocumentBranchCtx, .one_read = args->one_read,
                                             .line = start - 1u, .yielding = args->yielding) &&
-                                 (lead < CLI_DOC_PREFIX);
+                                 (lead < DOC_PREFIX);
          lead += 1u)
     {
         start -= 1u;
@@ -976,7 +976,7 @@ void branch_range_color(const DocumentBranchCtx *args)
                                          .to = args->end, .stopping = 0, .range = args->range);
     const unsigned int high = args->range->high;
     // the word of the line at the end, where the text has one
-    unsigned int end_begun = CLI_DOC_UNCOLORED;
+    unsigned int end_begun = DOC_UNCOLORED;
     if (args->end < args->one->lines.lines)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -987,7 +987,7 @@ void branch_range_color(const DocumentBranchCtx *args)
             .bytes = sizeof(end_begun)});
     }
     if ((args->onward || (args->range->columns == 0ULL)) && !args->range->stale && (line == args->end) &&
-        (args->end < high) && (args->end < args->one->lines.lines) && (end_begun != CLI_DOC_UNCOLORED))
+        (args->end < high) && (args->end < args->one->lines.lines) && (end_begun != DOC_UNCOLORED))
     {
         const unsigned int max = ((high - args->end) > CLI_DOC_STEP) ? (args->end + CLI_DOC_STEP) : high;
         (void)EMBED_CALL(branch_color, DocumentBranchCtx, .one = args->one, .from = args->end, .to = max, .stopping = 1,
@@ -1032,7 +1032,7 @@ static int s_telemetry;
 // the key that the step colored, from `low` to before `high`. Then the line that the walk spread out from
 EMBED_INLINE void branch_telemetry(const DocumentBranchCtx *args)
 {
-    char text[CLI_ERR_MSG_MAX_LEN];
+    char text[ERR_MSG_MAX_LEN];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "walk ");
     mmgr_line_put(&line, args->one_read->key);
@@ -1047,12 +1047,12 @@ EMBED_INLINE void branch_telemetry(const DocumentBranchCtx *args)
                .length = mmgr_line_finish(&line));
 }
 
-void cli_document_telemetry_on(void)
+void document_telemetry_on(void)
 {
     s_telemetry = 1;
 }
 
-void cli_document_telemetry_off(void)
+void document_telemetry_off(void)
 {
     s_telemetry = 0;
 }

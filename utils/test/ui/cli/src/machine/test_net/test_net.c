@@ -14,8 +14,8 @@
 // the host parsed from `address` is `required`
 static void assert_host(const char *required, const char *address)
 {
-    char host[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_net_address_host.host_get, CliNetAddressHostCfg, .address = address, .host = host);
+    char host[PATH_MAX_LEN];
+    EMBED_CALL(net_address_host.host_get, NetAddressHostCfg, .address = address, .host = host);
     TEST_ASSERT_EQUAL_STRING(required, host);
 }
 
@@ -60,42 +60,42 @@ void test_host_of_a_url_on_an_ipv4_address(void)
 
 void test_loopback_names_are_local(void)
 {
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_net_host.local, CliNetHostCfg, .host_read = "127.0.0.1"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_net_host.local, CliNetHostCfg, .host_read = "localhost"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_net_host.local, CliNetHostCfg, .host_read = "::1"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_net_host.local, CliNetHostCfg, .host_read = "tauri.localhost"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = "127.0.0.1"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = "localhost"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = "::1"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = "tauri.localhost"));
 }
 
 void test_other_hosts_are_not_local(void)
 {
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_net_host.local, CliNetHostCfg, .host_read = "github.com"));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_net_host.local, CliNetHostCfg, .host_read = "10.0.0.5"));
+    TEST_ASSERT_FALSE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = "github.com"));
+    TEST_ASSERT_FALSE(EMBED_CALL(net_host.local, NetHostCfg, .host_read = "10.0.0.5"));
 }
 
 void test_folders_and_files_on_this_machine_are_paths(void)
 {
-    // a drive is the top of a whole path on Windows alone (cli_path_top)
+    // a drive is the top of a whole path on Windows alone (path_top)
 #if defined(_WIN32)
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_net_address.path, CliNetAddressCfg, .address = "D:/repos/settings"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_net_address.path, CliNetAddressCfg, .address = "C:\\remote.git"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_address.path, NetAddressCfg, .address = "D:/repos/settings"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_address.path, NetAddressCfg, .address = "C:\\remote.git"));
 #endif
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_net_address.path, CliNetAddressCfg, .address = "/srv/git/one.git"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_net_address.path, CliNetAddressCfg, .address = "../shared"));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_net_address.path, CliNetAddressCfg, .address = "file:///srv/one.git"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_address.path, NetAddressCfg, .address = "/srv/git/one.git"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_address.path, NetAddressCfg, .address = "../shared"));
+    TEST_ASSERT_TRUE(EMBED_CALL(net_address.path, NetAddressCfg, .address = "file:///srv/one.git"));
 }
 
 void test_remote_addresses_are_not_paths(void)
 {
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_net_address.path, CliNetAddressCfg, .address = "git@github.com:dstroy0/orior.git"));
+        EMBED_CALL(net_address.path, NetAddressCfg, .address = "git@github.com:dstroy0/orior.git"));
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_net_address.path, CliNetAddressCfg, .address = "https://github.com/dstroy0/orior"));
+        EMBED_CALL(net_address.path, NetAddressCfg, .address = "https://github.com/dstroy0/orior"));
 }
 
 void test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again(void)
 {
-    EMBED_CALL(cli_net.disable, CliNetCfg, .off = 1);
-    TEST_ASSERT_TRUE(cli_net_is_disable());
-    EMBED_CALL(cli_net.disable, CliNetCfg, .off = 0);
-    TEST_ASSERT_FALSE(cli_net_is_disable());
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 1);
+    TEST_ASSERT_TRUE(net_is_disable());
+    EMBED_CALL(machine_net.disable, NetCfg, .off = 0);
+    TEST_ASSERT_FALSE(net_is_disable());
 }

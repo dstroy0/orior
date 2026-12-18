@@ -178,10 +178,10 @@ unsigned int cli_maven_model_text_store(const CliMavenSizeModelCtx *args);
 // The resolve writes `value` into `out`, with each property that it names replaced, up to eight, as far as the model
 // gives them. Whether Maven, Java or the system give a property of `size` bytes of `name`.
 //
-// The local repository into `out`, which holds CLI_PATH_MAX_LEN bytes: the one that the settings of the user name, or
+// The local repository into `out`, which holds PATH_MAX_LEN bytes: the one that the settings of the user name, or
 // `~/.m2/repository`. 1, or 0 where the call knows no home folder. The `settings.xml` of the user, the same way.
 //
-// The program that runs the Maven build at `folder` of the tree at `root`, into `out`, which holds CLI_PATH_MAX_LEN
+// The program that runs the Maven build at `folder` of the tree at `root`, into `out`, which holds PATH_MAX_LEN
 // bytes. Where a wrapper exists, it is the nearest wrapper above the folder in the tree (maven_model.c)
 void cli_maven_model_get(const CliMavenTextSizeModelCtx *args);
 const char *cli_maven_property(const CliMavenSizeCtx *args);
@@ -199,8 +199,8 @@ typedef struct
     const CliMavenModel *model;
     const CliBuildLines *lines;
     CliBuildFindings *found;
-    char displayed[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char displayed[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
 } CliMavenCheck;
 
 // The findings of the POM at `path` of the tree at `root`, with `size` bytes of text. The fix that gets the newest
@@ -211,7 +211,7 @@ void cli_maven_update(const CliMavenSizeCheckCtx *args);
 void cli_maven_dependencies(const CliMavenCheckCtx *args);
 
 // The `maven-compiler-plugin` of the build of a POM or of its plugin management, CLI_XML_NONE where it has none. Then
-// the home folder of Maven into `out`, which holds CLI_PATH_MAX_LEN bytes: the folder that `MAVEN_HOME` or `M2_HOME`
+// the home folder of Maven into `out`, which holds PATH_MAX_LEN bytes: the folder that `MAVEN_HOME` or `M2_HOME`
 // names, or the folder above the `bin` that contains `mvn`. 1, or 0 where the call knows none (maven_settings.c)
 unsigned int cli_maven_compiler_plugin(const CliMavenXmlProjectCtx *args);
 int cli_maven_home(const CliMavenOutCtx *args);
@@ -237,7 +237,7 @@ struct CliMavenTextSizeCtx
     unsigned long long size;
     const char *path;
     unsigned long long at_u64;
-    CliCompletions *items;
+    Completions *items;
 };
 
 struct CliMavenTextSizeModelCtx

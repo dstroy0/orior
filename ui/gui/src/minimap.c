@@ -21,21 +21,21 @@ typedef struct
     int scale;
     float value;
     unsigned long long lines;
-    GuiRect place;
+    Rect place;
     unsigned long long line;
-    GuiRaster *raster;
-    const GuiPalette *palette;
-    const CliViewFrame *editor;
-    GuiRect clip;
-    GuiColor color;
+    Raster *raster;
+    const Palette *palette;
+    const ViewFrame *editor;
+    Rect clip;
+    Color color;
 } MinimapCtx;
 
 // `place` filled with `color` no further than `clip`
 EMBED_INLINE void map_fill(const MinimapCtx *args)
 {
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                .rect =
-                   EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place, .other = args->clip),
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->place, .other = args->clip),
                .color = args->color);
 }
 // a row's height in pixels at `scale`, one at the least
@@ -43,7 +43,7 @@ EMBED_INLINE int map_row_height(const MinimapCtx *args)
 {
     int scale = args->scale;
     const int pixel_height =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_ROW, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_ROW, .scale = scale);
     return (pixel_height > 0) ? pixel_height : 1;
 }
 
@@ -67,7 +67,7 @@ void gui_minimap_on_position(const GuiMinimapPositionCfg *args)
     GuiMapPosition *const at = &args->map->place;
     const int row_height = EMBED_CALL(map_row_height, MinimapCtx, .scale = scale);
     const int rows = args->place.height / row_height;
-    const CliViewFrame *const frame = args->editor->frame;
+    const ViewFrame *const frame = args->editor->frame;
     const unsigned long long lines = (frame != NULL) ? frame->lines : 0ULL;
     // the call counts the rows where there is capacity for them
     at->fit = (rows > 0) ? (unsigned int)rows : 1u;
@@ -99,7 +99,7 @@ void gui_minimap_on_position(const GuiMinimapPositionCfg *args)
     args->map->anchor_offset = (long long)top - (long long)start;
     // the slider's top is at or below the map's top, as the view's top is at or below the map's first line
     at->slider_top = (int)(top - start) * row_height;
-    const int min = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_SLIDER_MIN, .scale = scale);
+    const int min = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_SLIDER_MIN, .scale = scale);
     const int pixel_height = (int)((on_screen * (float)row_height) + 0.5f);
     at->slider_height = (pixel_height > min) ? pixel_height : min;
 }
@@ -132,23 +132,23 @@ EMBED_INLINE int map_strip_y(const MinimapCtx *args)
 // matches and the caret's line
 EMBED_INLINE void map_strip_draw(const MinimapCtx *args)
 {
-    GuiRaster *raster = args->raster;
+    Raster *raster = args->raster;
     int scale = args->scale;
     const int side_menu_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = scale);
     const int left = args->place.x + args->place.width - side_menu_width;
-    const int inset = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 4, .scale = scale);
-    const int mark = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_MARK, .scale = scale);
+    const int inset = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale);
+    const int mark = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_MARK, .scale = scale);
     // a line's share of the strip, a mark's height at the least
     const int share =
         (int)((float)args->place.height / ((args->editor->lines > 1ULL) ? (float)args->editor->lines : 1.0f));
     const int pixel_height = (share > mark) ? share : mark;
     EMBED_CALL(map_fill, MinimapCtx, .raster = raster, .clip = args->clip,
-               .place = (GuiRect){left, args->place.y, side_menu_width, args->place.height},
+               .place = (Rect){left, args->place.y, side_menu_width, args->place.height},
                .color = args->palette->editor_background);
     EMBED_CALL(map_fill, MinimapCtx, .raster = raster, .clip = args->clip,
-               .place = (GuiRect){left, args->place.y,
-                                  EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
+               .place = (Rect){left, args->place.y,
+                                  EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
                                   args->place.height},
                .color = args->palette->widget_line);
     if (args->editor->find.open)
@@ -156,7 +156,7 @@ EMBED_INLINE void map_strip_draw(const MinimapCtx *args)
         for (unsigned long long at = 0ULL; at < args->editor->matches; at += 1ULL)
         {
             EMBED_CALL(map_fill, MinimapCtx, .raster = raster, .clip = args->clip,
-                       .place = (GuiRect){left + inset,
+                       .place = (Rect){left + inset,
                                           EMBED_CALL(map_strip_y, MinimapCtx, .place = args->place,
                                                      .lines = args->editor->lines, .line = args->editor->match[at][0]),
                                           side_menu_width - inset, pixel_height},
@@ -164,7 +164,7 @@ EMBED_INLINE void map_strip_draw(const MinimapCtx *args)
         }
     }
     EMBED_CALL(map_fill, MinimapCtx, .raster = raster, .clip = args->clip,
-               .place = (GuiRect){left + inset,
+               .place = (Rect){left + inset,
                                   EMBED_CALL(map_strip_y, MinimapCtx, .place = args->place,
                                              .lines = args->editor->lines, .line = args->editor->cursor.line),
                                   side_menu_width - inset, mark},
@@ -173,21 +173,21 @@ EMBED_INLINE void map_strip_draw(const MinimapCtx *args)
 
 void gui_minimap_draw(const GuiMinimapPositionCfg *args)
 {
-    const GuiPalette *palette = args->palette;
+    const Palette *palette = args->palette;
     const GuiEditor *const painter = args->editor;
-    const CliViewFrame *const editor = painter->frame;
+    const ViewFrame *const editor = painter->frame;
     int scale = args->scale;
-    const GuiRect displayed =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place, .other = args->clip);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = displayed))
+    const Rect displayed =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->place, .other = args->clip);
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = displayed))
     {
         return;
     }
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = displayed,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = displayed,
                .color = palette->editor_background);
     EMBED_CALL(map_fill, MinimapCtx, .raster = args->raster, .clip = displayed,
-               .place = (GuiRect){args->place.x, args->place.y,
-                                  EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = 1, .scale = scale),
+               .place = (Rect){args->place.x, args->place.y,
+                                  EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
                                   args->place.height},
                .color = palette->line);
     if ((editor == NULL) || (editor->lines == 0ULL))
@@ -199,21 +199,21 @@ void gui_minimap_draw(const GuiMinimapPositionCfg *args)
     const GuiMapPosition *const at = &args->map->place;
     const int row_height = EMBED_CALL(map_row_height, MinimapCtx, .scale = scale);
     const int side_menu_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = scale);
-    const int margin = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_MARGIN, .scale = scale);
-    const int cell = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_CHAR, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = scale);
+    const int margin = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_MARGIN, .scale = scale);
+    const int cell = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_CHAR, .scale = scale);
     const int top_menu_height = ((row_height * 3) / 4 > 0) ? (row_height * 3) / 4 : 1;
-    const GuiRect rows = EMBED_CALL(
-        gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = displayed,
-        .other = (GuiRect){args->place.x, args->place.y, args->place.width - side_menu_width, args->place.height});
+    const Rect rows = EMBED_CALL(
+        raster_one.rect_intersect, RasterOneCfg, .one = displayed,
+        .other = (Rect){args->place.x, args->place.y, args->place.width - side_menu_width, args->place.height});
     const unsigned long long first = at->start;
     const unsigned long long reach = at->start + (unsigned long long)at->fit;
     const unsigned long long end = (reach < editor->lines) ? reach : editor->lines;
     // the selection's rows, its ends in order
     const int anchored = (editor->anchor.line < editor->cursor.line) ||
                          ((editor->anchor.line == editor->cursor.line) && (editor->anchor.col < editor->cursor.col));
-    const CliPosition selected_from = anchored ? editor->anchor : editor->cursor;
-    const CliPosition selected_to = anchored ? editor->cursor : editor->anchor;
+    const Position selected_from = anchored ? editor->anchor : editor->cursor;
+    const Position selected_to = anchored ? editor->cursor : editor->anchor;
     const int selected = (selected_from.line != selected_to.line) || (selected_from.col != selected_to.col);
     if (selected && (selected_to.line >= first) && (selected_from.line < end))
     {
@@ -221,7 +221,7 @@ void gui_minimap_draw(const GuiMinimapPositionCfg *args)
         const unsigned long long bottom_row = (selected_to.line < end - 1ULL) ? selected_to.line : end - 1ULL;
         // the rows are within the map's, which an int counts
         EMBED_CALL(map_fill, MinimapCtx, .raster = args->raster, .clip = rows,
-                   .place = (GuiRect){rows.x, args->place.y + ((int)(top_row - first) * row_height), rows.width,
+                   .place = (Rect){rows.x, args->place.y + ((int)(top_row - first) * row_height), rows.width,
                                       (int)(bottom_row - top_row + 1ULL) * row_height},
                    .color = palette->map_selection);
     }
@@ -233,7 +233,7 @@ void gui_minimap_draw(const GuiMinimapPositionCfg *args)
             if ((line >= first) && (line < end))
             {
                 EMBED_CALL(map_fill, MinimapCtx, .raster = args->raster, .clip = rows,
-                           .place = (GuiRect){rows.x, args->place.y + ((int)(line - first) * row_height), rows.width,
+                           .place = (Rect){rows.x, args->place.y + ((int)(line - first) * row_height), rows.width,
                                               row_height},
                            .color = palette->map_match);
             }
@@ -241,34 +241,34 @@ void gui_minimap_draw(const GuiMinimapPositionCfg *args)
     }
     // Each line's bars, a line the map does not hold left as ground. A bar starts a cell past the bar before it at the
     // least. Thus a bar past the first GUI_MAP_WIDEST starts past the map's width
-    CliDocumentMapBar read[GUI_MAP_WIDEST];
+    DocumentMapBar read[GUI_MAP_WIDEST];
     for (unsigned long long line = first; args->map->lines && (line < end); line += 1ULL)
     {
         const unsigned int bars =
-            cli_view_map_line_bars(&(CliViewMapCfg){.line = line, .capacity = GUI_MAP_WIDEST, .bars_out = read});
+            view_map_line_bars(&(ViewMapCfg){.line = line, .capacity = GUI_MAP_WIDEST, .bars_out = read});
         const int y = args->place.y + ((int)(line - first) * row_height);
         for (unsigned int bar = 0u; bar < bars; bar += 1u)
         {
-            const CliDocumentMapBar *const one = &read[bar];
+            const DocumentMapBar *const one = &read[bar];
             if (one->start >= GUI_MAP_WIDEST)
             {
                 continue;
             }
             const unsigned int width =
                 (one->start + one->width > GUI_MAP_WIDEST) ? GUI_MAP_WIDEST - one->start : one->width;
-            const GuiColor color = EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .editor_read = painter,
+            const Color color = EMBED_CALL(gui_editor_palette.color, GuiEditorPaletteCfg, .editor_read = painter,
                                               .palette = palette, .name = one->name);
             // the bars' cells are within the map's width, which an int counts
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                       .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                          .one = (GuiRect){args->place.x + margin + ((int)one->start * cell), y,
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                          .one = (Rect){args->place.x + margin + ((int)one->start * cell), y,
                                                            (int)width * cell, top_menu_height},
                                           .other = rows),
                        .color = (color & 0x00ffffffu) | (MAP_BAR_ALPHA << 24u));
         }
     }
     EMBED_CALL(map_fill, MinimapCtx, .raster = args->raster, .clip = displayed,
-               .place = (GuiRect){args->place.x, args->place.y + at->slider_top, args->place.width, at->slider_height},
+               .place = (Rect){args->place.x, args->place.y + at->slider_top, args->place.width, at->slider_height},
                .color = args->map->dragging ? palette->map_slider_on : palette->map_slider);
     EMBED_CALL(map_strip_draw, MinimapCtx, .raster = args->raster, .palette = palette, .editor = editor,
                .place = args->place, .clip = displayed, .scale = scale);
@@ -278,9 +278,9 @@ int gui_minimap_press(const GuiMinimapPositionScaleCfg *args)
 {
     int scale = args->scale;
     unsigned long long *top = args->top;
-    const GuiRect displayed =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place, .other = args->clip);
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = displayed, .x = args->x, .y = args->y) ||
+    const Rect displayed =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->place, .other = args->clip);
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = displayed, .x = args->x, .y = args->y) ||
         (args->editor->frame == NULL) || (args->editor->frame->lines == 0ULL))
     {
         return 0;
@@ -290,7 +290,7 @@ int gui_minimap_press(const GuiMinimapPositionScaleCfg *args)
     const GuiMapPosition *const at = &args->map->place;
     const int local_y = args->y - args->place.y;
     const int side_menu_width =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = scale);
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_MAP_STRIP, .scale = scale);
     if (args->x >= args->place.x + args->place.width - side_menu_width)
     {
         // the strip stands for the whole text: the call centers the pressed part in the view

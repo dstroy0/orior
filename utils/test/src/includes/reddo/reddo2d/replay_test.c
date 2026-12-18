@@ -12,7 +12,7 @@
 #include "../../../../../../includes/reddo/reddo2d/replay.h"
 #include "../../../ui/cli/cli_check.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 static Reddo2dGame s_game;
 static Reddo2dReplay s_replay;
 static unsigned char s_digests[2][REDDO2D_DIGEST_BYTES];
@@ -24,7 +24,7 @@ static char s_name[REDDO2D_CHAIN_BYTES];
 static int s_value;
 
 // an input of the play again kept
-static void input_kept(void *context, const GuiInput *input)
+static void input_kept(void *context, const Input *input)
 {
     (void)context;
     s_given += 1u;
@@ -38,7 +38,7 @@ static void input_kept(void *context, const GuiInput *input)
 // the path `relative` of the folder of the check into `path`
 static void path_of(const char *relative, char *path)
 {
-    VerbaLinea line = {path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/");
     mmgr_line_put(&line, relative);
@@ -48,19 +48,19 @@ static void path_of(const char *relative, char *path)
 // the record at the file `relative` read: the answer, and its line into `line`
 static unsigned int read_of(const char *relative, unsigned int *line)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of(relative, path);
     return EMBED_CALL(reddo2d_replay.read, Reddo2dReplayCfg, .replay = &s_replay, .game_read = &s_game, .path = path,
-                      .owner = g_cli_view_owner, .line_out = line);
+                      .owner = g_view_owner, .line_out = line);
 }
 
 // the text `text` written to the file `relative`, then read as a record: the answer, and its line into `line`
 static unsigned int text_read(const char *relative, const char *text, unsigned int *line)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of(relative, path);
     (void)platform_file_written(path, text,
-                                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CLI_PATH_MAX_LEN));
+                                EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PATH_MAX_LEN));
     return read_of(relative, line);
 }
 
@@ -84,32 +84,32 @@ static void record_checked(void)
         s_digests[1][at] = (unsigned char)(0xffu - at);
     }
     EMBED_CALL(reddo2d_replay.begun, Reddo2dReplayCfg, .replay = &s_replay, .game_read = &s_game,
-               .owner = g_cli_view_owner);
+               .owner = g_view_owner);
     EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u,
-               .input = GUI_KEY_PRESSED_INPUT("Left", 0u, 0u));
+               .input = KEY_PRESSED_INPUT("Left", 0u, 0u));
     EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u,
-               .input = GUI_KEY_PRESSED_INPUT("Left", 0u, 1u));
+               .input = KEY_PRESSED_INPUT("Left", 0u, 1u));
     EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u,
-               .input = &(GuiInput){.type = GUI_INPUT_BLUR});
+               .input = &(Input){.type = INPUT_BLUR});
     EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u,
-               .input = &(GuiInput){.type = GUI_INPUT_PAD_AXIS, .pad = 1u, .control = 2u, .value = -12000});
+               .input = &(Input){.type = INPUT_PAD_AXIS, .pad = 1u, .control = 2u, .value = -12000});
     EMBED_CALL(reddo2d_replay.digest_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u, .digest = s_digests[0]);
     EMBED_CALL(reddo2d_replay.input_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 1u,
-               .input = GUI_KEY_RELEASED_INPUT("Left", 0u));
+               .input = KEY_RELEASED_INPUT("Left", 0u));
     EMBED_CALL(reddo2d_replay.digest_put, Reddo2dReplayCfg, .replay = &s_replay, .step = 1u, .digest = s_digests[1]);
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of("demo.replay", path);
     cli_check(EMBED_CALL(reddo2d_replay.written, Reddo2dReplayCfg, .replay = &s_replay, .path = path) == REDDO2D_READ,
               "the record goes to its file");
     unsigned int line = 0u;
     cli_check((read_of("demo.replay", &line) == REDDO2D_READ) && (s_replay.count == 6u) && (s_replay.last == 1u),
               "the play again reads each line of the record, and the repeat of a key is not among them");
-    cli_check((given_at(0u) == 3u) && (s_type == GUI_INPUT_PAD_AXIS) && (s_value == -12000),
+    cli_check((given_at(0u) == 3u) && (s_type == INPUT_PAD_AXIS) && (s_value == -12000),
               "the play again gives the inputs of a step in their order");
     cli_check(EMBED_CALL(reddo2d_replay.checked, Reddo2dReplayCfg, .replay = &s_replay, .step = 0u,
                          .digest = s_digests[0]) == 1u,
               "the digest of a step that is the same is the digest of the record");
-    cli_check((given_at(1u) == 1u) && (s_type == GUI_INPUT_KEY_RELEASED) &&
+    cli_check((given_at(1u) == 1u) && (s_type == INPUT_KEY_RELEASED) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_name, .other = "Left", .bytes = 5u) == 0),
               "a key that comes up gives its name");
     cli_check(EMBED_CALL(reddo2d_replay.checked, Reddo2dReplayCfg, .replay = &s_replay, .step = 1u,
@@ -118,7 +118,7 @@ static void record_checked(void)
     cli_check((given_at(2u) == 0u) && (EMBED_CALL(reddo2d_replay.checked, Reddo2dReplayCfg, .replay = &s_replay,
                                                   .step = 2u, .digest = s_digests[0]) == 1u),
               "a step past the record gives no input and has no digest");
-    EMBED_CALL(reddo2d_replay.ended, Reddo2dReplayCfg, .replay = &s_replay, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_replay.ended, Reddo2dReplayCfg, .replay = &s_replay, .owner = g_view_owner);
 }
 
 static void refusals_checked(void)
@@ -138,9 +138,9 @@ static void refusals_checked(void)
     cli_check((text_read("short.replay", "replay demo\n0 key Left\n", &line) == REDDO2D_UNKNOWN) && (line == 2u),
               "a key with no state stops at its line");
     cli_check((text_read("blur.replay", "replay demo\n0 blur\n", &line) == REDDO2D_READ) && (given_at(0u) == 1u) &&
-                  (s_type == GUI_INPUT_BLUR),
+                  (s_type == INPUT_BLUR),
               "a blur reads, and the play again gives it at its step");
-    EMBED_CALL(reddo2d_replay.ended, Reddo2dReplayCfg, .replay = &s_replay, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_replay.ended, Reddo2dReplayCfg, .replay = &s_replay, .owner = g_view_owner);
     cli_check((text_read("blurred.replay", "replay demo\n0 blur now\n", &line) == REDDO2D_UNKNOWN) && (line == 2u),
               "a blur with a word after it stops at its line");
     cli_check((read_of("gone.replay", &line) == REDDO2D_UNREAD) && (s_replay.lines == NULL),
@@ -151,7 +151,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     record_checked();
     refusals_checked();
     return cli_on_check();

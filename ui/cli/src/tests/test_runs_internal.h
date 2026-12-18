@@ -9,7 +9,7 @@
 #include "cargo_tests.h"
 #include "embed_dispatch_layout.h"
 #include "test_runs.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 typedef struct CliTestRunsOutcomeCtx CliTestRunsOutcomeCtx;
 typedef struct CliTestRunsRunCtx CliTestRunsRunCtx;
@@ -70,15 +70,15 @@ typedef struct
     int cargo;
     int pytest;
     PlatformProgram spawned;
-    char report[CLI_PATH_MAX_LEN];
-    char covered[CLI_PATH_MAX_LEN];
-    char errors[CLI_PATH_MAX_LEN];
-    char seen[CLI_PATH_MAX_LEN];
+    char report[PATH_MAX_LEN];
+    char covered[PATH_MAX_LEN];
+    char errors[PATH_MAX_LEN];
+    char seen[PATH_MAX_LEN];
     unsigned int named;
     unsigned int named_count;
-    char workspace[CLI_PATH_MAX_LEN];
-    CliThread thread;
-    CliThread error_thread;
+    char workspace[PATH_MAX_LEN];
+    Thread thread;
+    Thread error_thread;
     unsigned int seen_count;
     char line[CLI_TEST_LINE];
     unsigned long long line_size;
@@ -97,8 +97,8 @@ struct CliTestRun
     unsigned int place;
     unsigned long long number;
     CliJsonSink sink;
-    char root[CLI_PATH_MAX_LEN];
-    char scratch[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char scratch[PATH_MAX_LEN];
     unsigned long long started;
     unsigned long long passed;
     unsigned long long failed;
@@ -119,7 +119,7 @@ struct CliTestRun
     const char *seen_outcome[CLI_TEST_SEEN_MAX];
     char seen_text[CLI_TEST_SEEN_TEXT_MAX];
     unsigned long long seen_used;
-    CliThread terminator;
+    Thread terminator;
 };
 
 // whether the run under way stopped, an atomic word (test_runs.c)
@@ -348,7 +348,7 @@ struct CliTestRunsTextWorkerCtx
 struct CliTestRunsCtx
 {
     const char *id;
-    CliWords *words;
+    Words *words;
 };
 
 struct CliTestRunsPathCtx

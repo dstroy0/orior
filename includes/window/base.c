@@ -28,9 +28,9 @@
 
 // the tile tables' words: the sheet's tile and the pane's, each a word a pixel of the grain's tile, in each of the
 // three lanes
-#define BASE_TILE_WORDS (2u * GUI_GRAIN_TILE * GUI_GRAIN_TILE)
+#define BASE_TILE_WORDS (2u * GRAIN_TILE * GRAIN_TILE)
 
-int gui_base_init(const GuiBaseWidthCfg *args)
+int base_init(const BaseWidthCfg *args)
 {
     unsigned int width = args->width;
     unsigned int height = args->height;
@@ -38,8 +38,8 @@ int gui_base_init(const GuiBaseWidthCfg *args)
     args->base->width = width;
     args->base->height = height;
     // the tiles lie in the base tiles part of the block
-    args->base->tile_red_blue = (unsigned int *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg,
-                                                                  .part = GUI_BLOCK_BASE_TILES,
+    args->base->tile_red_blue = (unsigned int *)(void *)EMBED_CALL(block_part.span, BlockPartCfg,
+                                                                  .part = BLOCK_BASE_TILES,
                                                                   .bytes = 3ULL * BASE_TILE_WORDS * sizeof(unsigned int));
     if (args->base->tile_red_blue == NULL)
     {
@@ -50,7 +50,7 @@ int gui_base_init(const GuiBaseWidthCfg *args)
     return 1;
 }
 
-void gui_base_resize(const GuiBaseWidthCfg *args)
+void base_resize(const BaseWidthCfg *args)
 {
     unsigned int width = args->width;
     unsigned int height = args->height;
@@ -63,23 +63,23 @@ void gui_base_resize(const GuiBaseWidthCfg *args)
 
 typedef struct
 {
-    GuiBaseEntry *entry;
-    GuiColor color;
+    BaseEntry *entry;
+    Color color;
     unsigned int grain;
-    GuiBase *base;
-    GuiRect rect;
+    Base *base;
+    Rect rect;
     unsigned int layer;
     int edge;
     int share;
-    GuiEdges edges;
+    Edges edges;
     unsigned int *edges_u32s;
     unsigned int count;
     unsigned int value;
-    GuiColor lattice;
-    const GuiBaseEntry *entry_read;
-    const GuiBase *base_read;
-    GuiColor *out;
-    const GuiColor *under;
+    Color lattice;
+    const BaseEntry *entry_read;
+    const Base *base_read;
+    Color *out;
+    const Color *under;
     unsigned int tile;
     unsigned int row;
     unsigned int column;
@@ -92,12 +92,12 @@ typedef struct
 // The sum of a lane with the channel of the lattice by the rest is below 65536
 EMBED_INLINE void base_entry_set(const BaseCtx *args)
 {
-    const unsigned int alpha = GUI_ALPHA_OF(args->color);
+    const unsigned int alpha = ALPHA_OF(args->color);
     const unsigned int grain_remainder = 255u - args->grain;
     const unsigned int white = 255u * args->grain;
-    const unsigned int red = (((GUI_RED_OF(args->color) * alpha * grain_remainder) + 127u) / 255u) + white;
-    const unsigned int green = (((GUI_GREEN_OF(args->color) * alpha * grain_remainder) + 127u) / 255u) + white;
-    const unsigned int blue = (((GUI_BLUE_OF(args->color) * alpha * grain_remainder) + 127u) / 255u) + white;
+    const unsigned int red = (((RED_OF(args->color) * alpha * grain_remainder) + 127u) / 255u) + white;
+    const unsigned int green = (((GREEN_OF(args->color) * alpha * grain_remainder) + 127u) / 255u) + white;
+    const unsigned int blue = (((BLUE_OF(args->color) * alpha * grain_remainder) + 127u) / 255u) + white;
     args->entry->red_blue = (red << 16u) + blue + 0x00800080u;
     args->entry->green = green + 0x80u;
     args->entry->rest = (((255u - alpha) * grain_remainder) + 127u) / 255u;
@@ -107,56 +107,56 @@ EMBED_INLINE void base_entry_set(const BaseCtx *args)
 // The first is at a sixteenth of its alpha, and the last at fifteen, with no grain
 EMBED_INLINE void base_parts_set(const BaseCtx *args)
 {
-    for (unsigned int part = 1u; part < GUI_BASE_PARTS; part += 1u)
+    for (unsigned int part = 1u; part < BASE_PARTS; part += 1u)
     {
         // an alpha by a share of sixteenths, rounded, is a byte
-        const GuiColor faded = (args->color & 0x00ffffffu) |
-                               ((((GUI_ALPHA_OF(args->color) * part) + (GUI_BASE_PARTS / 2u)) / GUI_BASE_PARTS) << 24u);
+        const Color faded = (args->color & 0x00ffffffu) |
+                               ((((ALPHA_OF(args->color) * part) + (BASE_PARTS / 2u)) / BASE_PARTS) << 24u);
         EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->entry[part - 1u], .color = faded, .grain = 0u);
     }
 }
 
-// the part that the `share` of GUI_FIXED_ONE of a part in a fade is at, GUI_BASE_PARTS whole and 0 none. A share is no
-// more than GUI_FIXED_ONE and not negative
+// the part that the `share` of FIXED_ONE of a part in a fade is at, BASE_PARTS whole and 0 none. A share is no
+// more than FIXED_ONE and not negative
 EMBED_INLINE unsigned int base_part_of(const BaseCtx *args)
 {
-    return (args->share >= GUI_FIXED_ONE) ? GUI_BASE_PARTS
-                                          : (((unsigned int)args->share * GUI_BASE_PARTS) / GUI_FIXED_ONE);
+    return (args->share >= FIXED_ONE) ? BASE_PARTS
+                                          : (((unsigned int)args->share * BASE_PARTS) / FIXED_ONE);
 }
 
 // `rect` of `layer`, positioned on the map over all that came before, no further than the map. The call does not
 // position a rectangle past their capacity
 EMBED_INLINE void base_layout(const BaseCtx *args)
 {
-    GuiRect rect = args->rect;
+    Rect rect = args->rect;
     // the map's sides are far inside what an int represents
-    const GuiRect on = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = rect,
-                                  .other = (GuiRect){0, 0, (int)args->base->width, (int)args->base->height});
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = on) || (args->base->layers >= GUI_BASE_LAYERS))
+    const Rect on = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect,
+                                  .other = (Rect){0, 0, (int)args->base->width, (int)args->base->height});
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = on) || (args->base->layers >= BASE_LAYERS))
     {
         return;
     }
-    args->base->layer[args->base->layers] = (GuiBaseLayer){on, args->layer};
+    args->base->layer[args->base->layers] = (BaseLayer){on, args->layer};
     args->base->layers += 1u;
 }
 
 // the pixel an edge in the frame's words falls in, the floor of its whole part
 EMBED_INLINE int base_pixel_get(const BaseCtx *args)
 {
-    return (args->edge >= 0) ? args->edge / GUI_FIXED_ONE : -((-args->edge + (GUI_FIXED_ONE - 1)) / GUI_FIXED_ONE);
+    return (args->edge >= 0) ? args->edge / FIXED_ONE : -((-args->edge + (FIXED_ONE - 1)) / FIXED_ONE);
 }
 
-// the layer of the edge of a pane at `share` of GUI_FIXED_ONE of the pixel that it falls in. It is the pane itself at a
+// the layer of the edge of a pane at `share` of FIXED_ONE of the pixel that it falls in. It is the pane itself at a
 // whole share, the part at the nearest sixteenth, or nothing at none
 EMBED_INLINE unsigned int base_part_layer(const BaseCtx *args)
 {
-    // a share of GUI_FIXED_ONE in sixteenths, rounded, is a small count
-    const int part = ((args->share * (int)GUI_BASE_PARTS) + (GUI_FIXED_ONE / 2)) / GUI_FIXED_ONE;
-    if (part >= (int)GUI_BASE_PARTS)
+    // a share of FIXED_ONE in sixteenths, rounded, is a small count
+    const int part = ((args->share * (int)BASE_PARTS) + (FIXED_ONE / 2)) / FIXED_ONE;
+    if (part >= (int)BASE_PARTS)
     {
-        return GUI_BASE_PANE;
+        return BASE_PANE;
     }
-    return (part <= 0) ? GUI_BASE_CLEAR : GUI_BASE_PANE_PART + (((unsigned int)part - 1u) * GUI_BASE_GRAIN_LEVELS);
+    return (part <= 0) ? BASE_CLEAR : BASE_PANE_PART + (((unsigned int)part - 1u) * BASE_GRAIN_LEVELS);
 }
 
 // a pane, positioned from its `edges` in the words of the frame. The pixels that it covers whole get its layer. The row
@@ -172,57 +172,57 @@ static void base_pane_layout(const BaseCtx *args)
     const int top_pixel = EMBED_CALL(base_pixel_get, BaseCtx, .edge = args->edges.top);
     const int right_pixel = EMBED_CALL(base_pixel_get, BaseCtx, .edge = args->edges.right);
     const int bottom_pixel = EMBED_CALL(base_pixel_get, BaseCtx, .edge = args->edges.bottom);
-    const int left_share = GUI_FIXED_ONE - (args->edges.left - (left_pixel * GUI_FIXED_ONE));
-    const int top_share = GUI_FIXED_ONE - (args->edges.top - (top_pixel * GUI_FIXED_ONE));
-    const int right_share = args->edges.right - (right_pixel * GUI_FIXED_ONE);
-    const int bottom_share = args->edges.bottom - (bottom_pixel * GUI_FIXED_ONE);
+    const int left_share = FIXED_ONE - (args->edges.left - (left_pixel * FIXED_ONE));
+    const int top_share = FIXED_ONE - (args->edges.top - (top_pixel * FIXED_ONE));
+    const int right_share = args->edges.right - (right_pixel * FIXED_ONE);
+    const int bottom_share = args->edges.bottom - (bottom_pixel * FIXED_ONE);
     const unsigned int left_layer = EMBED_CALL(base_part_layer, BaseCtx, .share = left_share);
     const unsigned int top_layer = EMBED_CALL(base_part_layer, BaseCtx, .share = top_share);
     const unsigned int right_layer = EMBED_CALL(base_part_layer, BaseCtx, .share = right_share);
     const unsigned int bottom_layer = EMBED_CALL(base_part_layer, BaseCtx, .share = bottom_share);
     // the pixels covered whole: from the edge's pixel where the edge covers it whole, else from the next
-    const int full_left = (left_layer == GUI_BASE_PANE) ? left_pixel : left_pixel + 1;
-    const int full_top = (top_layer == GUI_BASE_PANE) ? top_pixel : top_pixel + 1;
-    const int full_right = right_pixel + ((right_layer == GUI_BASE_PANE) ? 1 : 0);
-    const int full_bottom = bottom_pixel + ((bottom_layer == GUI_BASE_PANE) ? 1 : 0);
-    const int across = right_pixel + ((right_layer == GUI_BASE_CLEAR) ? 0 : 1) - left_pixel;
-    const int down = bottom_pixel + ((bottom_layer == GUI_BASE_CLEAR) ? 0 : 1) - top_pixel;
+    const int full_left = (left_layer == BASE_PANE) ? left_pixel : left_pixel + 1;
+    const int full_top = (top_layer == BASE_PANE) ? top_pixel : top_pixel + 1;
+    const int full_right = right_pixel + ((right_layer == BASE_PANE) ? 1 : 0);
+    const int full_bottom = bottom_pixel + ((bottom_layer == BASE_PANE) ? 1 : 0);
+    const int across = right_pixel + ((right_layer == BASE_CLEAR) ? 0 : 1) - left_pixel;
+    const int down = bottom_pixel + ((bottom_layer == BASE_CLEAR) ? 0 : 1) - top_pixel;
     EMBED_CALL(base_layout, BaseCtx, .base = args->base,
-               .rect = (GuiRect){full_left, full_top, full_right - full_left, full_bottom - full_top},
-               .layer = GUI_BASE_PANE);
-    if ((top_layer != GUI_BASE_PANE) && (top_layer != GUI_BASE_CLEAR))
+               .rect = (Rect){full_left, full_top, full_right - full_left, full_bottom - full_top},
+               .layer = BASE_PANE);
+    if ((top_layer != BASE_PANE) && (top_layer != BASE_CLEAR))
     {
-        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = (GuiRect){left_pixel, top_pixel, across, 1},
+        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = (Rect){left_pixel, top_pixel, across, 1},
                    .layer = top_layer);
     }
-    if ((bottom_layer != GUI_BASE_PANE) && (bottom_layer != GUI_BASE_CLEAR))
+    if ((bottom_layer != BASE_PANE) && (bottom_layer != BASE_CLEAR))
     {
-        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = (GuiRect){left_pixel, bottom_pixel, across, 1},
+        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = (Rect){left_pixel, bottom_pixel, across, 1},
                    .layer = bottom_layer);
     }
-    if ((left_layer != GUI_BASE_PANE) && (left_layer != GUI_BASE_CLEAR))
+    if ((left_layer != BASE_PANE) && (left_layer != BASE_CLEAR))
     {
-        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = (GuiRect){left_pixel, top_pixel, 1, down},
+        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = (Rect){left_pixel, top_pixel, 1, down},
                    .layer = left_layer);
     }
-    if ((right_layer != GUI_BASE_PANE) && (right_layer != GUI_BASE_CLEAR))
+    if ((right_layer != BASE_PANE) && (right_layer != BASE_CLEAR))
     {
-        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = (GuiRect){right_pixel, top_pixel, 1, down},
+        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = (Rect){right_pixel, top_pixel, 1, down},
                    .layer = right_layer);
     }
 }
 
-unsigned int gui_base_layer_at(const GuiBaseCfg *args)
+unsigned int base_layer_at(const BaseCfg *args)
 {
     for (unsigned int at = args->base_read->layers; at > 0u; at -= 1u)
     {
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->base_read->layer[at - 1u].rect,
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->base_read->layer[at - 1u].rect,
                        .x = args->x, .y = args->y))
         {
             return args->base_read->layer[at - 1u].layer;
         }
     }
-    return GUI_BASE_CLEAR;
+    return BASE_CLEAR;
 }
 
 // `value`, put among `edges`, `count` of them in ascending order, where it is not among them. The result is the count
@@ -251,15 +251,15 @@ EMBED_INLINE unsigned int base_edge_append(const BaseCtx *args)
 // rectangle positioned over its start. Runs of one layer join
 EMBED_INLINE void base_bands_read(const BaseCtx *args)
 {
-    GuiBase *base = args->base;
-    unsigned int rows[GUI_BASE_BANDS + 1u];
+    Base *base = args->base;
+    unsigned int rows[BASE_BANDS + 1u];
     unsigned int cuts = 0u;
     cuts = EMBED_CALL(base_edge_append, BaseCtx, .edges_u32s = rows, .count = cuts, .value = 0u);
     cuts = EMBED_CALL(base_edge_append, BaseCtx, .edges_u32s = rows, .count = cuts, .value = base->height);
     for (unsigned int at = 0u; at < base->layers; at += 1u)
     {
         // a rectangle positioned lies on the map: its edges are not negative
-        const GuiRect rect = base->layer[at].rect;
+        const Rect rect = base->layer[at].rect;
         cuts = EMBED_CALL(base_edge_append, BaseCtx, .edges_u32s = rows, .count = cuts, .value = (unsigned int)rect.y);
         cuts = EMBED_CALL(base_edge_append, BaseCtx, .edges_u32s = rows, .count = cuts,
                           .value = (unsigned int)(rect.y + rect.height));
@@ -273,16 +273,16 @@ EMBED_INLINE void base_bands_read(const BaseCtx *args)
     for (unsigned int band = 0u; band < base->bands; band += 1u)
     {
         base->run_first[band] = positioned_runs;
-        GuiBaseRun *const band_runs = &base->run[positioned_runs];
+        BaseRun *const band_runs = &base->run[positioned_runs];
         // the band's row and width are far inside what an int represents
         const int y = (int)base->band_from[band];
-        unsigned int columns[GUI_BASE_RUNS + 1u];
+        unsigned int columns[BASE_RUNS + 1u];
         unsigned int edges = 0u;
         edges = EMBED_CALL(base_edge_append, BaseCtx, .edges_u32s = columns, .count = edges, .value = 0u);
         edges = EMBED_CALL(base_edge_append, BaseCtx, .edges_u32s = columns, .count = edges, .value = base->width);
         for (unsigned int at = 0u; at < base->layers; at += 1u)
         {
-            const GuiRect rect = base->layer[at].rect;
+            const Rect rect = base->layer[at].rect;
             if ((y >= rect.y) && (y < rect.y + rect.height))
             {
                 edges = EMBED_CALL(base_edge_append, BaseCtx, .edges_u32s = columns, .count = edges,
@@ -295,13 +295,13 @@ EMBED_INLINE void base_bands_read(const BaseCtx *args)
         for (unsigned int edge = 0u; edge + 1u < edges; edge += 1u)
         {
             const unsigned int layer =
-                EMBED_CALL(gui_base_table.layer_at, GuiBaseCfg, .base_read = base, .x = (int)columns[edge], .y = y);
+                EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = base, .x = (int)columns[edge], .y = y);
             if ((runs > 0u) && (band_runs[runs - 1u].layer == layer))
             {
                 band_runs[runs - 1u].count += columns[edge + 1u] - columns[edge];
                 continue;
             }
-            band_runs[runs] = (GuiBaseRun){columns[edge], columns[edge + 1u] - columns[edge], layer};
+            band_runs[runs] = (BaseRun){columns[edge], columns[edge + 1u] - columns[edge], layer};
             runs += 1u;
         }
         positioned_runs += runs;
@@ -309,7 +309,7 @@ EMBED_INLINE void base_bands_read(const BaseCtx *args)
     base->run_first[base->bands] = positioned_runs;
 }
 
-void gui_base_paint(const GuiBaseFrameCfg *args)
+void base_paint(const BaseFrameCfg *args)
 {
     if ((args->base->tile_red_blue == NULL) ||
         (args->base->painted && (args->base->editor_background == args->palette->editor_background) &&
@@ -324,66 +324,66 @@ void gui_base_paint(const GuiBaseFrameCfg *args)
     args->base->side_background = args->palette->side_background;
     args->base->surface = args->palette->surface;
     args->base->glass = args->palette->glass;
-    const GuiColor pane = EMBED_CALL(gui_glass.pane_tint, GuiGlassCfg, .glass = args->palette->glass);
-    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[GUI_BASE_CLEAR], .color = 0u, .grain = 0u);
-    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[GUI_BASE_EDITOR],
+    const Color pane = EMBED_CALL(glass_glass.pane_tint, GlassCfg, .glass = args->palette->glass);
+    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_CLEAR], .color = 0u, .grain = 0u);
+    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_EDITOR],
                .color = args->palette->editor_background, .grain = 0u);
-    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[GUI_BASE_SIDE],
+    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_SIDE],
                .color = args->palette->side_background, .grain = 0u);
-    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[GUI_BASE_TABS], .color = args->palette->surface,
+    EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_TABS], .color = args->palette->surface,
                .grain = 0u);
     // the surface of the tabs row, and the grounds of the side and of the editor, at each sixteenth of their alpha. They
     // are for the time when the claim fades the row, the pane of the side slides, and the panel of the terminal arrives
-    EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[GUI_BASE_TABS_PART],
+    EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[BASE_TABS_PART],
                .color = args->palette->surface);
-    EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[GUI_BASE_SIDE_PART],
+    EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[BASE_SIDE_PART],
                .color = args->palette->side_background);
-    EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[GUI_BASE_EDITOR_PART],
+    EMBED_CALL(base_parts_set, BaseCtx, .entry = &args->base->entry[BASE_EDITOR_PART],
                .color = args->palette->editor_background);
-    for (unsigned int level = 0u; level < GUI_BASE_GRAIN_LEVELS; level += 1u)
+    for (unsigned int level = 0u; level < BASE_GRAIN_LEVELS; level += 1u)
     {
-        EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[GUI_BASE_GLASS + level],
+        EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_GLASS + level],
                    .color = args->palette->glass, .grain = level);
-        EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[GUI_BASE_PANE + level], .color = pane,
+        EMBED_CALL(base_entry_set, BaseCtx, .entry = &args->base->entry[BASE_PANE + level], .color = pane,
                    .grain = level);
     }
     // a pane's edge at each sixteenth: the ink at an alpha between the sheet's and the pane's by the share
-    for (unsigned int part = 1u; part < GUI_BASE_PARTS; part += 1u)
+    for (unsigned int part = 1u; part < BASE_PARTS; part += 1u)
     {
         // an alpha between two bytes by a share of sixteenths, rounded, is a byte
-        const int sheet_alpha = (int)GUI_ALPHA_OF(args->palette->glass);
-        const int pane_alpha = (int)GUI_ALPHA_OF(pane);
-        const GuiColor alpha =
-            (GuiColor)(sheet_alpha +
-                       ((((pane_alpha - sheet_alpha) * (int)part) + ((int)GUI_BASE_PARTS / 2)) / (int)GUI_BASE_PARTS));
-        const GuiColor edge = (pane & 0x00ffffffu) | (alpha << 24u);
-        for (unsigned int level = 0u; level < GUI_BASE_GRAIN_LEVELS; level += 1u)
+        const int sheet_alpha = (int)ALPHA_OF(args->palette->glass);
+        const int pane_alpha = (int)ALPHA_OF(pane);
+        const Color alpha =
+            (Color)(sheet_alpha +
+                       ((((pane_alpha - sheet_alpha) * (int)part) + ((int)BASE_PARTS / 2)) / (int)BASE_PARTS));
+        const Color edge = (pane & 0x00ffffffu) | (alpha << 24u);
+        for (unsigned int level = 0u; level < BASE_GRAIN_LEVELS; level += 1u)
         {
             EMBED_CALL(base_entry_set, BaseCtx,
-                       .entry = &args->base->entry[GUI_BASE_PANE_PART + ((part - 1u) * GUI_BASE_GRAIN_LEVELS) + level],
+                       .entry = &args->base->entry[BASE_PANE_PART + ((part - 1u) * BASE_GRAIN_LEVELS) + level],
                        .color = edge, .grain = level);
         }
     }
     // the sheet's and the pane's entries arranged as the tile is
-    const unsigned char *const grain = gui_grain();
-    for (unsigned int at = 0u; at < GUI_GRAIN_TILE * GUI_GRAIN_TILE; at += 1u)
+    const unsigned char *const grain = glass_grain();
+    for (unsigned int at = 0u; at < GRAIN_TILE * GRAIN_TILE; at += 1u)
     {
-        const GuiBaseEntry *const sheet = &args->base->entry[GUI_BASE_GLASS + grain[at]];
-        const GuiBaseEntry *const paned = &args->base->entry[GUI_BASE_PANE + grain[at]];
+        const BaseEntry *const sheet = &args->base->entry[BASE_GLASS + grain[at]];
+        const BaseEntry *const paned = &args->base->entry[BASE_PANE + grain[at]];
         args->base->tile_red_blue[at] = sheet->red_blue;
         args->base->tile_green[at] = sheet->green;
         args->base->tile_remainder[at] = sheet->rest;
-        args->base->tile_red_blue[(GUI_GRAIN_TILE * GUI_GRAIN_TILE) + at] = paned->red_blue;
-        args->base->tile_green[(GUI_GRAIN_TILE * GUI_GRAIN_TILE) + at] = paned->green;
-        args->base->tile_remainder[(GUI_GRAIN_TILE * GUI_GRAIN_TILE) + at] = paned->rest;
+        args->base->tile_red_blue[(GRAIN_TILE * GRAIN_TILE) + at] = paned->red_blue;
+        args->base->tile_green[(GRAIN_TILE * GRAIN_TILE) + at] = paned->green;
+        args->base->tile_remainder[(GRAIN_TILE * GRAIN_TILE) + at] = paned->rest;
     }
 }
 
-int gui_base_layout(const GuiBaseFrameCfg *args)
+int window_base_layout(const BaseFrameCfg *args)
 {
-    const GuiFrame *frame = args->frame;
+    const WindowFrame *frame = args->frame;
     int controls_steady = args->controls_steady;
-    gui_base_frame.paint(args);
+    base_frame.paint(args);
     const int same =
         args->base->positioned &&
         (memor.cmp(&(MemoriaCfg){.src = &args->base->frame, .other = frame, .bytes = sizeof(*frame)}) == 0) &&
@@ -398,34 +398,34 @@ int gui_base_layout(const GuiBaseFrameCfg *args)
     // of the lines. The sides of the map are far inside what an int holds
     args->base->layers = 0u;
     EMBED_CALL(base_layout, BaseCtx, .base = args->base,
-               .rect = (GuiRect){0, 0, (int)args->base->width, (int)args->base->height}, .layer = GUI_BASE_GLASS);
-    EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = frame->work, .layer = GUI_BASE_CLEAR);
+               .rect = (Rect){0, 0, (int)args->base->width, (int)args->base->height}, .layer = BASE_GLASS);
+    EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = frame->work, .layer = BASE_CLEAR);
     // the ground of the side where its pane is as it slides, inside the inside of the work. It shows at its displayed
     // share, by sixteenths. The side that it leaves stays the lattice
     const unsigned int side_part = EMBED_CALL(base_part_of, BaseCtx, .share = frame->side_share);
     if (side_part != 0u)
     {
         EMBED_CALL(base_layout, BaseCtx, .base = args->base,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = frame->side_pane,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = frame->side_pane,
                                       .other = frame->inside),
-                   .layer = (side_part >= GUI_BASE_PARTS) ? GUI_BASE_SIDE : (GUI_BASE_SIDE_PART + side_part - 1u));
+                   .layer = (side_part >= BASE_PARTS) ? BASE_SIDE : (BASE_SIDE_PART + side_part - 1u));
     }
     // the surface of the tabs row at its displayed share, by sixteenths. No part of it leaves the lattice
     const unsigned int tabs_part = EMBED_CALL(base_part_of, BaseCtx, .share = frame->tabs_share);
     if (tabs_part != 0u)
     {
         EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = frame->tabs,
-                   .layer = (tabs_part >= GUI_BASE_PARTS) ? GUI_BASE_TABS : (GUI_BASE_TABS_PART + tabs_part - 1u));
+                   .layer = (tabs_part >= BASE_PARTS) ? BASE_TABS : (BASE_TABS_PART + tabs_part - 1u));
     }
     // the editor's ground under its text and under its two scrollbars and the corner where they meet
     EMBED_CALL(base_layout, BaseCtx, .base = args->base,
-               .rect = (GuiRect){frame->editor.x, frame->editor.y, frame->editor.width + frame->editor_bar.width,
+               .rect = (Rect){frame->editor.x, frame->editor.y, frame->editor.width + frame->editor_bar.width,
                                  frame->editor.height + frame->editor_bar_across.height},
-               .layer = GUI_BASE_EDITOR);
+               .layer = BASE_EDITOR);
     // the ground of the editor's second split, the editor's own ground. The split has no rectangle while it is off
     if ((frame->split.width > 0) && (frame->split.height > 0))
     {
-        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = frame->split, .layer = GUI_BASE_EDITOR);
+        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = frame->split, .layer = BASE_EDITOR);
     }
     // the panel of the terminal on the ink at half, as the side is, and its views on the ground of the editor. Each is
     // where it is as it arrives, inside the inside of the work, at the part of its opacity so far
@@ -433,32 +433,32 @@ int gui_base_layout(const GuiBaseFrameCfg *args)
     if (terminal_part != 0u)
     {
         EMBED_CALL(base_layout, BaseCtx, .base = args->base,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = frame->terminal_drawn,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = frame->terminal_drawn,
                                       .other = frame->inside),
                    .layer =
-                       (terminal_part >= GUI_BASE_PARTS) ? GUI_BASE_SIDE : (GUI_BASE_SIDE_PART + terminal_part - 1u));
+                       (terminal_part >= BASE_PARTS) ? BASE_SIDE : (BASE_SIDE_PART + terminal_part - 1u));
         EMBED_CALL(base_layout, BaseCtx, .base = args->base,
-                   .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                                       .one = frame->terminal_views_drawn, .other = frame->inside),
-                   .layer = (terminal_part >= GUI_BASE_PARTS) ? GUI_BASE_EDITOR
-                                                              : (GUI_BASE_EDITOR_PART + terminal_part - 1u));
+                   .layer = (terminal_part >= BASE_PARTS) ? BASE_EDITOR
+                                                              : (BASE_EDITOR_PART + terminal_part - 1u));
     }
     // each hole the sheet, its fillets' squares saved what position there
-    GuiRect holes[4];
-    const unsigned int count = EMBED_CALL(gui_frame_holes_table.holes, GuiFrameHolesCfg, .frame_read = frame, .holes = holes);
+    Rect holes[4];
+    const unsigned int count = EMBED_CALL(frame_holes_table.holes, FrameHolesCfg, .frame_read = frame, .holes = holes);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        GuiRect saved[4];
+        Rect saved[4];
         unsigned int under[4];
         const unsigned int fillets =
-            EMBED_CALL(gui_raster_radius.notch_fillets, GuiRasterRadiusCfg, .work = frame->work, .notch = holes[at],
+            EMBED_CALL(raster_radius.notch_fillets, RasterRadiusCfg, .work = frame->work, .notch = holes[at],
                        .radius = frame->radius, .squares = saved);
         for (unsigned int fillet = 0u; fillet < fillets; fillet += 1u)
         {
-            under[fillet] = EMBED_CALL(gui_base_table.layer_at, GuiBaseCfg, .base_read = args->base,
+            under[fillet] = EMBED_CALL(base_table.layer_at, BaseCfg, .base_read = args->base,
                                        .x = saved[fillet].x, .y = saved[fillet].y);
         }
-        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = holes[at], .layer = GUI_BASE_GLASS);
+        EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = holes[at], .layer = BASE_GLASS);
         for (unsigned int fillet = 0u; fillet < fillets; fillet += 1u)
         {
             EMBED_CALL(base_layout, BaseCtx, .base = args->base, .rect = saved[fillet], .layer = under[fillet]);
@@ -486,7 +486,7 @@ int gui_base_layout(const GuiBaseFrameCfg *args)
 }
 
 // `lattice` with the entry's layer over it
-EMBED_INLINE GuiColor base_blend(const BaseCtx *args)
+EMBED_INLINE Color base_blend(const BaseCtx *args)
 {
     const unsigned int red_blue = args->entry_read->red_blue + ((args->lattice & 0x00ff00ffu) * args->entry_read->rest);
     const unsigned int green = args->entry_read->green + (((args->lattice >> 8u) & 0xffu) * args->entry_read->rest);
@@ -506,15 +506,15 @@ EMBED_INLINE void base_tiled_draw(const BaseCtx *args)
     while (at < args->count)
     {
         const unsigned int chunk =
-            ((args->count - at) < (GUI_GRAIN_TILE - column)) ? args->count - at : GUI_GRAIN_TILE - column;
-        const unsigned int from = args->tile + (args->row * GUI_GRAIN_TILE) + column;
+            ((args->count - at) < (GRAIN_TILE - column)) ? args->count - at : GRAIN_TILE - column;
+        const unsigned int from = args->tile + (args->row * GRAIN_TILE) + column;
         const unsigned int *const red_blue = args->base_read->tile_red_blue + from;
         const unsigned int *const green = args->base_read->tile_green + from;
         const unsigned int *const rest = args->base_read->tile_remainder + from;
-        GuiColor *const run = args->out + at;
+        Color *const run = args->out + at;
         if (args->under != NULL)
         {
-            const GuiColor *const lattice = args->under + at;
+            const Color *const lattice = args->under + at;
             for (unsigned int px = 0u; px < chunk; px += 1u)
             {
                 const unsigned int lanes = red_blue[px] + ((lattice[px] & 0x00ff00ffu) * rest[px]);
@@ -544,12 +544,12 @@ EMBED_INLINE void base_tiled_draw(const BaseCtx *args)
 EMBED_INLINE void base_run_draw(const BaseCtx *args)
 {
     unsigned int column = args->column;
-    if (args->layer == GUI_BASE_CLEAR)
+    if (args->layer == BASE_CLEAR)
     {
         if (args->under != NULL)
         {
             memor.cpy(&(MemoriaCfg){
-                .dst = args->out, .src = args->under, .bytes = (unsigned long long)args->count * sizeof(GuiColor)});
+                .dst = args->out, .src = args->under, .bytes = (unsigned long long)args->count * sizeof(Color)});
             return;
         }
         for (unsigned int at = 0u; at < args->count; at += 1u)
@@ -558,9 +558,9 @@ EMBED_INLINE void base_run_draw(const BaseCtx *args)
         }
         return;
     }
-    if (args->layer < GUI_BASE_GLASS)
+    if (args->layer < BASE_GLASS)
     {
-        const GuiBaseEntry *const entry = &args->base_read->entry[args->layer];
+        const BaseEntry *const entry = &args->base_read->entry[args->layer];
         if (args->under != NULL)
         {
             for (unsigned int at = 0u; at < args->count; at += 1u)
@@ -569,45 +569,45 @@ EMBED_INLINE void base_run_draw(const BaseCtx *args)
             }
             return;
         }
-        const GuiColor one = EMBED_CALL(base_blend, BaseCtx, .lattice = args->color, .entry_read = entry);
+        const Color one = EMBED_CALL(base_blend, BaseCtx, .lattice = args->color, .entry_read = entry);
         for (unsigned int at = 0u; at < args->count; at += 1u)
         {
             args->out[at] = one;
         }
         return;
     }
-    if (args->layer >= GUI_BASE_PANE_PART)
+    if (args->layer >= BASE_PANE_PART)
     {
         // a pane's edge, a row or a column of pixels: each pixel's entry its part at the grain's level there, read
         // from the tile
-        const unsigned char *const tile_row = gui_grain() + (args->row * GUI_GRAIN_TILE);
+        const unsigned char *const tile_row = glass_grain() + (args->row * GRAIN_TILE);
         for (unsigned int at = 0u; at < args->count; at += 1u)
         {
             args->out[at] =
                 EMBED_CALL(base_blend, BaseCtx, .lattice = (args->under != NULL) ? args->under[at] : args->color,
                            .entry_read = &args->base_read->entry[args->layer + tile_row[column]]);
-            column = (column + 1u == GUI_GRAIN_TILE) ? 0u : column + 1u;
+            column = (column + 1u == GRAIN_TILE) ? 0u : column + 1u;
         }
         return;
     }
     EMBED_CALL(base_tiled_draw, BaseCtx, .base_read = args->base_read, .out = args->out, .under = args->under,
                .color = args->color, .count = args->count,
-               .tile = (args->layer == GUI_BASE_GLASS) ? 0u : GUI_GRAIN_TILE * GUI_GRAIN_TILE, .row = args->row,
+               .tile = (args->layer == BASE_GLASS) ? 0u : GRAIN_TILE * GRAIN_TILE, .row = args->row,
                .column = column);
 }
 
-void gui_base_draw(const GuiBaseRasterCfg *args)
+void base_draw(const BaseRasterCfg *args)
 {
     if (args->base_read->positioned)
     {
-        const GuiBaseMap own = {args->base_read->bands, args->base_read->band_from, args->base_read->run_first,
+        const BaseMap own = {args->base_read->bands, args->base_read->band_from, args->base_read->run_first,
                                 args->base_read->run};
-        EMBED_CALL(gui_base_raster.map_draw, GuiBaseRasterCfg, .base_read = args->base_read, .map = &own,
+        EMBED_CALL(base_raster.map_draw, BaseRasterCfg, .base_read = args->base_read, .map = &own,
                    .raster = args->raster, .background_fill = args->background_fill, .color = args->color);
     }
 }
 
-void gui_base_map_draw(const GuiBaseRasterCfg *args)
+void base_map_draw(const BaseRasterCfg *args)
 {
     if ((args->raster->pixels == NULL) || (args->raster->width != args->base_read->width) ||
         (args->raster->height != args->base_read->height))
@@ -619,7 +619,7 @@ void gui_base_map_draw(const GuiBaseRasterCfg *args)
                                 (args->background_fill->height == args->base_read->height);
     // The rows and the columns that the clip of the raster lets the frame write, the whole raster where the clip is
     // empty. The sides of the clip lie on the raster and are not negative
-    const GuiRect clip = args->raster->clip;
+    const Rect clip = args->raster->clip;
     const int clipped = (clip.width > 0) && (clip.height > 0);
     const unsigned int top = clipped ? (unsigned int)clip.y : 0u;
     const unsigned int foot = clipped ? (unsigned int)(clip.y + clip.height) : args->base_read->height;
@@ -627,19 +627,19 @@ void gui_base_map_draw(const GuiBaseRasterCfg *args)
     const unsigned int right = clipped ? (unsigned int)(clip.x + clip.width) : args->base_read->width;
     for (unsigned int band = 0u; band < args->map->bands; band += 1u)
     {
-        const GuiBaseRun *const runs = &args->map->run[args->map->run_first[band]];
+        const BaseRun *const runs = &args->map->run[args->map->run_first[band]];
         const unsigned int count = args->map->run_first[band + 1u] - args->map->run_first[band];
         const unsigned int band_top = (args->map->band_from[band] > top) ? args->map->band_from[band] : top;
         const unsigned int band_foot = (args->map->band_from[band + 1u] < foot) ? args->map->band_from[band + 1u] : foot;
         for (unsigned int y = band_top; y < band_foot; y += 1u)
         {
-            GuiColor *const out = args->raster->pixels + (y * args->base_read->width);
-            const GuiColor *const under =
+            Color *const out = args->raster->pixels + (y * args->base_read->width);
+            const Color *const under =
                 from_background ? args->background_fill->pixels + (y * args->base_read->width) : NULL;
             for (unsigned int at = 0u; at < count; at += 1u)
             {
                 // each run cut to the clip's columns
-                const GuiBaseRun *const one = &runs[at];
+                const BaseRun *const one = &runs[at];
                 const unsigned int from = (one->from > left) ? one->from : left;
                 const unsigned int end = ((one->from + one->count) < right) ? (one->from + one->count) : right;
                 if (from >= end)
@@ -648,7 +648,7 @@ void gui_base_map_draw(const GuiBaseRasterCfg *args)
                 }
                 EMBED_CALL(base_run_draw, BaseCtx, .base_read = args->base_read, .out = out + from,
                            .under = (under != NULL) ? under + from : NULL, .color = args->color, .count = end - from,
-                           .layer = one->layer, .row = y % GUI_GRAIN_TILE, .column = from % GUI_GRAIN_TILE);
+                           .layer = one->layer, .row = y % GRAIN_TILE, .column = from % GRAIN_TILE);
             }
         }
     }

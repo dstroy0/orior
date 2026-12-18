@@ -15,11 +15,11 @@ typedef struct
     const char *value[1024];
     unsigned int count;
     char text[1u << 18u];
-} CliVsEnvironment;
+} VsEnvironment;
 
 // Visual Studio's environment for a program that runs as cl does, read once, from the newest Visual Studio with its C++
 // tools that vswhere finds. Returns NULL off Windows or where vswhere finds none (windows_compile_db.c,
 // posix_compile_db.c)
-const CliVsEnvironment *cli_compile_db_vs_environment(void);
+const VsEnvironment *compile_db_vs_environment(void);
 
 #endif

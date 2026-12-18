@@ -28,13 +28,13 @@ static char s_error[1024];
 
 void setUp(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
     if (s_ready)
     {
         return;
     }
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -54,7 +54,7 @@ void test_the_steps_run_the_protocol_in_order(void)
 {
     char names[512];
     VerbaLinea line = {names, sizeof(names), 0ULL};
-    EMBED_CALL(cli_loops.names_join, QueryLoopsCfg, .line = &line);
+    EMBED_CALL(learn_loops.names_join, QueryLoopsCfg, .line = &line);
     CLI_TEST_ASSERT_TEXT(
         "vendor tables, discover, turns, registers, write krs, stick engine, pairs stick, pairs past, costs, "
         "write krs",
@@ -218,7 +218,7 @@ static const QueryTextNsTable s_test_print = {.print = print_given};
 
 // the course's context, opened on a run of the caller's, and why a call failed
 static QueryContext s_context;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)

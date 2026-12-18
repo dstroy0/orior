@@ -169,7 +169,7 @@ EMBED_INLINE unsigned int cli_round(const JsonNumberCtx *args)
         }
         if (up)
         {
-            cut_len = (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+            cut_len = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                                .text = args->cut, .at = cut_len, .set = "9");
             if (cut_len == 0u)
             {
@@ -183,7 +183,7 @@ EMBED_INLINE unsigned int cli_round(const JsonNumberCtx *args)
             }
         }
     }
-    cut_len = (unsigned int)(1u + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+    cut_len = (unsigned int)(1u + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                              .text = args->cut + 1u, .at = cut_len - 1u, .set = "0"));
     return cut_len;
 }
@@ -202,7 +202,7 @@ EMBED_INLINE int cli_reads_back(const JsonNumberCtx *args)
     return cellul.to_double(&(TransfiguroCfg){.src = text}) == args->value;
 }
 
-void cli_json_double(const CliJsonTreeOutValueCfg *args)
+void json_tree_json_double(const JsonTreeOutValueCfg *args)
 {
     double value = args->value_f64;
     unsigned long long bits = 0ULL;

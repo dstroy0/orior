@@ -11,9 +11,9 @@
 #if !defined(_WIN32)
 #include "posix_kernel.h"
 
-int cli_install_default_folder(const CliInstallCfg *args)
+int install_default_folder(const InstallCfg *args)
 {
-    VerbaLinea folder = {args->folder_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea folder = {args->folder_out, PATH_MAX_LEN, 0ULL};
     const char *const base = args->home;
     if ((base == NULL) || (base[0] == '\0'))
     {
@@ -25,30 +25,30 @@ int cli_install_default_folder(const CliInstallCfg *args)
     return mmgr_line_finish(&folder) != 0ULL;
 }
 
-int cli_install_default_found(const CliInstallCfg *args)
+int install_default_found(const InstallCfg *args)
 {
-    char base[CLI_PATH_MAX_LEN];
+    char base[PATH_MAX_LEN];
     base[0] = '\0';
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME", .value_out = base,
                      .capacity = sizeof(base));
-    return EMBED_CALL(cli_install_default_folder, CliInstallCfg, .home = base, .folder_out = args->folder_out);
+    return EMBED_CALL(install_default_folder, InstallCfg, .home = base, .folder_out = args->folder_out);
 }
 
-int cli_install_runnable(const InstallCtx *args)
+int install_runnable(const InstallCtx *args)
 {
     // the program's owner alone reads, writes and runs it
     return kernel_chmod(args->path, 0700) == 0;
 }
 
 // the link ~/.local/bin/`name` to the program, or with --aliases the alias line in the reader's shell profiles
-int cli_install_place(InstallCtx *args)
+int install_place(InstallCtx *args)
 {
-    char target[CLI_PATH_MAX_LEN];
+    char target[PATH_MAX_LEN];
     VerbaLinea target_line = {target, sizeof(target), 0ULL};
-    EMBED_CALL(cli_install_shared.joined, InstallCtx, .line = &target_line, .folder = args->into, .name = args->name);
+    EMBED_CALL(install_shared.joined, InstallCtx, .line = &target_line, .folder = args->into, .name = args->name);
     if (args->cfg->options->aliases)
     {
-        char alias[CLI_PATH_MAX_LEN + 64u];
+        char alias[PATH_MAX_LEN + 64u];
         VerbaLinea alias_line = {alias, sizeof(alias), 0ULL};
         mmgr_line_put(&alias_line, "alias ");
         mmgr_line_put(&alias_line, args->name);
@@ -56,59 +56,59 @@ int cli_install_place(InstallCtx *args)
         mmgr_line_put(&alias_line, target);
         mmgr_line_put(&alias_line, "'");
         (void)mmgr_line_finish(&alias_line);
-        if (!EMBED_CALL(cli_toolchains_err_msg_folder.profile_line_add, CliToolchainsErrMsgFolderCfg, .what = alias,
+        if (!EMBED_CALL(toolchains_err_msg_folder.profile_line_add, ToolchainsErrMsgFolderCfg, .what = alias,
                         .err_msg = args->cfg->err_msg))
         {
             return 0;
         }
-        EMBED_CALL(cli_install_shared.recorded, InstallCtx, .record = args->record, .text = "profile", .other = alias);
-        EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.alias-present",
+        EMBED_CALL(install_shared.recorded, InstallCtx, .record = args->record, .text = "profile", .other = alias);
+        EMBED_CALL(install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.alias-present",
                    .names = (const char *const[]){"name", "target"},
                    .values = (const char *const[]){args->name, target}, .count = 2u);
         return 1;
     }
-    char links[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char links[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea links_line = {links, sizeof(links), 0ULL};
     VerbaLinea path_line = {path, sizeof(path), 0ULL};
-    EMBED_CALL(cli_install_shared.joined, InstallCtx, .line = &links_line, .folder = args->folder,
-               .name = CLI_INSTALL_LINKS);
+    EMBED_CALL(install_shared.joined, InstallCtx, .line = &links_line, .folder = args->folder,
+               .name = INSTALL_LINKS);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = links))
     {
         const char *const named_path = links;
-        cli_message_put(&(CliMessageCfg){.id = "files.not-created",
+        command_line_message_put(&(MessageCfg){.id = "files.not-created",
                                          .out = args->cfg->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &named_path,
                                          .count = 1u});
         return 0;
     }
-    EMBED_CALL(cli_install_shared.joined, InstallCtx, .line = &path_line, .folder = links, .name = args->name);
+    EMBED_CALL(install_shared.joined, InstallCtx, .line = &path_line, .folder = links, .name = args->name);
     (void)kernel_unlink(path);
     if (kernel_symlink(target, path) != 0)
     {
-        EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.link-not-made",
+        EMBED_CALL(install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.link-not-made",
                    .names = (const char *const[]){"path", "folder"}, .values = (const char *const[]){path, args->into},
                    .count = 2u);
         return 1;
     }
-    EMBED_CALL(cli_install_shared.recorded, InstallCtx, .record = args->record, .text = "link", .other = path);
-    EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.answers-through",
+    EMBED_CALL(install_shared.recorded, InstallCtx, .record = args->record, .text = "link", .other = path);
+    EMBED_CALL(install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.answers-through",
                .names = (const char *const[]){"name", "path"}, .values = (const char *const[]){args->name, path},
                .count = 2u);
     args->placed = 1;
     return 1;
 }
 
-void cli_install_answers(const InstallCtx *args)
+void install_answers(const InstallCtx *args)
 {
-    EMBED_CALL(cli_install_shared.joined, InstallCtx, .line = args->line, .folder = args->folder,
-               .name = CLI_INSTALL_LINKS);
+    EMBED_CALL(install_shared.joined, InstallCtx, .line = args->line, .folder = args->folder,
+               .name = INSTALL_LINKS);
 }
 
-void cli_install_home(const InstallCtx *args)
+void install_home(const InstallCtx *args)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     home[0] = '\0';
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME", .value_out = home,
                      .capacity = sizeof(home));
@@ -116,7 +116,7 @@ void cli_install_home(const InstallCtx *args)
     (void)mmgr_line_finish(args->line);
 }
 
-int cli_install_removed_later(const InstallCtx *args)
+int install_removed_later(const InstallCtx *args)
 {
     // a POSIX system removes the folder of a running program at once
     (void)args;

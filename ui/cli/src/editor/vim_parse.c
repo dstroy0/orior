@@ -162,7 +162,7 @@ void cli_vim_parse(const CliVimCtx *args)
     for (unsigned long long read = 0ULL; (read < args->length) && (tokens.count < CLI_VIM_TYPED_MAX);)
     {
         unsigned long long bytes = 0ULL;
-        tokens.token[tokens.count] = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->text,
+        tokens.token[tokens.count] = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->text,
                                                 .size = args->length, .at = read, .length = &bytes);
         read += (bytes != 0ULL) ? bytes : 1ULL;
         tokens.count += 1u;

@@ -19,7 +19,7 @@
 #include "includes/platform/posix/posix_kernel.h"
 #endif
 
-#define REGION_BYTES (CLI_TRANSFER_SMALL * 3u + 7u)
+#define REGION_BYTES (TRANSFER_SMALL * 3u + 7u)
 
 static unsigned char s_bytes[REGION_BYTES];
 
@@ -27,9 +27,9 @@ static char s_error[512];
 
 static VerbaLinea s_err_msg;
 
-static CliRegion s_region;
+static Region s_region;
 
-static CliRegion s_opened;
+static Region s_opened;
 
 // `length` bytes of the pattern into s_bytes
 static void pattern_written(unsigned long long length)
@@ -45,11 +45,11 @@ static void pattern_written(unsigned long long length)
 static int region_opened(unsigned long long length)
 {
 #if defined(_WIN32)
-    return EMBED_CALL(cli_region_alloc, CliTransferRegionCfg, .region = &s_opened, .process = cli_process_own(),
+    return EMBED_CALL(region_alloc, TransferRegionCfg, .region = &s_opened, .process = process_own(),
                       .handle = s_region.section, .length = length, .err_msg = &s_err_msg);
 #else
     // the region's descriptor is stored in its section, an int's worth
-    return EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = &s_opened,
+    return EMBED_CALL(transfer_region.region_receive, TransferRegionCfg, .region = &s_opened,
                       .handle = (unsigned long long)kernel_dup((int)s_region.section), .length = length,
                       .err_msg = &s_err_msg);
 #endif
@@ -62,14 +62,14 @@ void setUp(void)
     memor.set(&(MemoriaCfg){.dst = &s_opened, .val = 0, .bytes = sizeof(s_opened)});
     s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
     pattern_written(REGION_BYTES);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_transfer_region_bytes.region_with, CliTransferRegionBytesCfg, .region = &s_region,
+    TEST_ASSERT_TRUE(EMBED_CALL(transfer_region_bytes.region_with, TransferRegionBytesCfg, .region = &s_region,
                                 .bytes = s_bytes, .size = REGION_BYTES, .err_msg = &s_err_msg));
 }
 
 void tearDown(void)
 {
-    EMBED_CALL(cli_transfer_region_bytes.region_close, CliTransferRegionBytesCfg, .region = &s_region);
-    EMBED_CALL(cli_transfer_region_bytes.region_close, CliTransferRegionBytesCfg, .region = &s_opened);
+    EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &s_region);
+    EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &s_opened);
 }
 
 void test_a_region_contains_what_was_written(void)
@@ -87,7 +87,7 @@ void test_a_region_opens_as_another_process_opens_it(void)
 void test_a_region_outlives_the_handle_it_was_created_by(void)
 {
     TEST_ASSERT_TRUE(region_opened(REGION_BYTES));
-    EMBED_CALL(cli_transfer_region_bytes.region_close, CliTransferRegionBytesCfg, .region = &s_region);
+    EMBED_CALL(transfer_region_bytes.region_close, TransferRegionBytesCfg, .region = &s_region);
     TEST_ASSERT_NOT_NULL(s_opened.view);
     TEST_ASSERT_EQUAL_MEMORY(s_bytes, s_opened.view, REGION_BYTES);
 }

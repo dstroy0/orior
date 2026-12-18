@@ -15,8 +15,8 @@
 // ---- the stand-ins ----
 
 // the window of the case
-static GuiWindow s_window;
-static GuiWindow *s_test_window = &s_window;
+static WindowWindow s_window;
+static WindowWindow *s_test_window = &s_window;
 
 // the path of the file on display, NULL for none
 static const char *s_displayed_path;
@@ -27,7 +27,7 @@ static int displayed_place_given(const GuiWindowCtx *args)
     {
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->value_out, .src = s_displayed_path, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->value_out, .src = s_displayed_path, .cap = PATH_MAX_LEN});
     *args->row_out = 0ULL;
     return 1;
 }
@@ -42,7 +42,7 @@ static int same_end(const char *path, unsigned long long length, const char *end
 }
 
 // a file's language by the end of its name: .http is requests and .sql is SQL, and any other has none
-static int language_given(const CliPluginsLanguagesPathCfg *args)
+static int language_given(const PluginsLanguagesPathCfg *args)
 {
     const unsigned long long length = CLI_UNITY_LENGTH(args->path);
     const char *const language = same_end(args->path, length, ".http")  ? "http"
@@ -50,12 +50,12 @@ static int language_given(const CliPluginsLanguagesPathCfg *args)
                                                                         : NULL;
     if (language != NULL)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = language, .cap = CLI_NAME_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = language, .cap = NAME_MAX_LEN});
     }
     return language != NULL;
 }
 
-static const CliPluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
+static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 
 // the key of the view on display, NULL for none, and the count of its changes against the last commit
 static const char *s_displayed_key;
@@ -87,14 +87,14 @@ static int tab_changed_given(const GuiWindowCtx *args)
 #define window_displayed_place displayed_place_given
 #define window_displayed_key displayed_key_given
 #define window_tab_changed tab_changed_given
-#define cli_plugins_languages_path s_test_languages
+#define plugins_languages_path s_test_languages
 #define cli_document_change s_test_changes
 #include "ui/gui/src/window_tabs.c"
 #undef g_window
 #undef window_displayed_place
 #undef window_displayed_key
 #undef window_tab_changed
-#undef cli_plugins_languages_path
+#undef plugins_languages_path
 #undef cli_document_change
 
 void setUp(void)
@@ -112,9 +112,9 @@ void tearDown(void)
 }
 
 // an item of the menus that needs `needs`
-static CliItem item_needing(const char *needs)
+static CommandLineItem item_needing(const char *needs)
 {
-    CliItem item;
+    CommandLineItem item;
     memor.set(&(MemoriaCfg){.dst = &item, .val = 0, .bytes = sizeof(item)});
     item.label = "";
     item.command = "";
@@ -130,24 +130,24 @@ static CliItem item_needing(const char *needs)
 void test_an_item_that_needs_requests_is_on_where_a_file_of_requests_shows(void)
 {
     s_displayed_path = "api/a.http";
-    const CliItem item = item_needing("http");
+    const CommandLineItem item = item_needing("http");
     TEST_ASSERT_FALSE(window_item_disabled(&item));
 }
 
 void test_an_item_that_needs_sql_is_off_where_a_file_of_requests_shows(void)
 {
     s_displayed_path = "api/a.http";
-    const CliItem sql = item_needing("sql");
+    const CommandLineItem sql = item_needing("sql");
     TEST_ASSERT_TRUE(window_item_disabled(&sql));
     s_displayed_path = "db/q.sql";
     TEST_ASSERT_FALSE(window_item_disabled(&sql));
-    const CliItem http = item_needing("http");
+    const CommandLineItem http = item_needing("http");
     TEST_ASSERT_TRUE(window_item_disabled(&http));
 }
 
 void test_an_item_that_needs_a_language_is_off_where_no_file_or_no_window_shows(void)
 {
-    const CliItem item = item_needing("http");
+    const CommandLineItem item = item_needing("http");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     s_displayed_path = "notes.txt";
     TEST_ASSERT_TRUE(window_item_disabled(&item));
@@ -158,7 +158,7 @@ void test_an_item_that_needs_a_language_is_off_where_no_file_or_no_window_shows(
 
 void test_an_item_that_needs_a_file_is_on_where_a_file_shows(void)
 {
-    const CliItem item = item_needing("text");
+    const CommandLineItem item = item_needing("text");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     s_displayed_path = "notes.txt";
     TEST_ASSERT_FALSE(window_item_disabled(&item));
@@ -168,7 +168,7 @@ void test_an_item_that_needs_a_file_is_on_where_a_file_shows(void)
 
 void test_an_item_that_needs_changes_is_on_where_the_view_on_display_has_changes(void)
 {
-    const CliItem item = item_needing("changes");
+    const CommandLineItem item = item_needing("changes");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     s_displayed_key = "notes.txt";
     TEST_ASSERT_TRUE(window_item_disabled(&item));
@@ -178,7 +178,7 @@ void test_an_item_that_needs_changes_is_on_where_the_view_on_display_has_changes
 
 void test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_the_editor(void)
 {
-    const CliItem item = item_needing("changes");
+    const CommandLineItem item = item_needing("changes");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     g_window_work.open = &gui_diffview_table;
     TEST_ASSERT_FALSE(window_item_disabled(&item));
@@ -190,7 +190,7 @@ void test_an_item_that_needs_changes_is_on_where_a_diff_or_merge_view_is_over_th
 
 void test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_over_the_editor(void)
 {
-    const CliItem item = item_needing("compares");
+    const CommandLineItem item = item_needing("compares");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     g_window_work.open = &gui_diffview_table;
     TEST_ASSERT_FALSE(window_item_disabled(&item));
@@ -202,7 +202,7 @@ void test_an_item_that_needs_a_compare_is_on_only_where_a_diff_or_merge_view_is_
 
 void test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded(void)
 {
-    const CliItem item = item_needing("macro");
+    const CommandLineItem item = item_needing("macro");
     TEST_ASSERT_TRUE(window_item_disabled(&item));
     s_window.macro_length = 1ULL;
     TEST_ASSERT_FALSE(window_item_disabled(&item));
@@ -212,7 +212,7 @@ void test_an_item_that_needs_a_macro_is_on_where_a_macro_is_recorded(void)
 
 void test_an_item_that_needs_nothing_stays_on_whatever_file_shows(void)
 {
-    const CliItem item = item_needing("");
+    const CommandLineItem item = item_needing("");
     TEST_ASSERT_FALSE(window_item_disabled(&item));
     s_displayed_path = "db/q.sql";
     TEST_ASSERT_FALSE(window_item_disabled(&item));

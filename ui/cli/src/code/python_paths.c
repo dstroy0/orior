@@ -17,7 +17,7 @@ typedef struct
     unsigned long long size;
     const char *name;
     unsigned long long length;
-    CliValues values;
+    Values values;
     unsigned int expr;
     CliSpan rest;
     CliSpan code;
@@ -38,9 +38,9 @@ EMBED_INLINE CliSpan cli_trimmed_get(const PythonPathsCtx *args)
 }
 
 // the first place `text` is in the span, or the span's length where it is nowhere; and the last
-EMBED_INLINE unsigned long long cli_on_find(const PythonPathsCtx *args)
+EMBED_INLINE unsigned long long on_find(const PythonPathsCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     for (unsigned long long at = 0ULL; (at + length) <= args->span.length; at += 1ULL)
     {
         if (memor.cmp(&(MemoriaCfg){.src = args->span.at + at, .other = args->text, .bytes = length}) == 0)
@@ -53,7 +53,7 @@ EMBED_INLINE unsigned long long cli_on_find(const PythonPathsCtx *args)
 
 EMBED_INLINE unsigned long long cli_found_last(const PythonPathsCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     for (unsigned long long at = args->span.length + 1ULL; at > length; at -= 1ULL)
     {
         if (memor.cmp(
@@ -68,7 +68,7 @@ EMBED_INLINE unsigned long long cli_found_last(const PythonPathsCtx *args)
 // whether the span starts with `text`, and whether each of its characters joins a word
 EMBED_INLINE int cli_starts(const PythonPathsCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     return (args->span.length >= length) &&
            (memor.cmp(&(MemoriaCfg){.src = args->span.at, .other = args->text, .bytes = length}) == 0);
 }
@@ -79,7 +79,7 @@ EMBED_INLINE int cli_wordy_all(const PythonPathsCtx *args)
     while (at < args->span.length)
     {
         unsigned int character = 0u;
-        at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                          .text_bytes = (const unsigned char *)args->span.at, .length = args->span.length, .at = at,
                          .character = &character);
         if (!EMBED_CALL(cli_files_character_internal.hit_wordy, CliFilesLetterCtx, .character = character))
@@ -121,13 +121,13 @@ EMBED_INLINE void cli_logical_lines(const PythonPathsCtx *args)
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        const CliTextLine bounds = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = at, .size = size);
+        const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size);
         const unsigned long long end = bounds.stop;
         CliSpan raw = {text + at, end - at};
         raw.length -= bounds.stop - bounds.cut;
         at = end + 1ULL;
         const CliSpan code = {raw.at,
-                              EMBED_CALL(cli_on_find, PythonPathsCtx, .py = args->py, .span = raw, .text = " #")};
+                              EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = raw, .text = " #")};
         const CliSpan trimmed_line =
             EMBED_CALL(cli_trimmed_get, PythonPathsCtx, .py = args->py, .span = code, .character = '\\');
         if ((args->py->lines.used + trimmed_line.length + 1ULL) > args->py->lines.text_max)
@@ -174,12 +174,12 @@ EMBED_INLINE unsigned int cli_span_parse(const PythonPathsCtx *args)
 EMBED_INLINE void cli_name_set(const PythonPathsCtx *args)
 {
     unsigned long long length = args->length;
-    CliValues values = args->values;
+    Values values = args->values;
     for (unsigned int at = 0u; at < args->py->names; at += 1u)
     {
         const char *const name_at = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx,
                                                .py = args->py, .at = args->py->name[at].name);
-        if ((cellul.len(&(CatenaFinitaCfg){.src = name_at, .cap = CLI_POOL_BYTES}) == length) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = name_at, .cap = POOL_BYTES}) == length) &&
             (memor.cmp(&(MemoriaCfg){.src = name_at, .other = args->name, .bytes = length}) == 0))
         {
             args->py->name[at].values = values;
@@ -197,7 +197,7 @@ EMBED_INLINE void cli_name_set(const PythonPathsCtx *args)
 
 // what a `for` takes its name from may be: each folder in a folder `os.scandir`, `os.listdir` or `iterdir` lists, or
 // what its expression may be
-EMBED_INLINE CliValues cli_loop(const PythonPathsCtx *args)
+EMBED_INLINE Values cli_loop(const PythonPathsCtx *args)
 {
     unsigned int expr = args->expr;
     const CliExpr *const one = &args->py->expr[expr];
@@ -205,26 +205,26 @@ EMBED_INLINE CliValues cli_loop(const PythonPathsCtx *args)
     {
         return EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py, .expr = expr);
     }
-    char dotted[CLI_NAME_MAX_LEN];
+    char dotted[NAME_MAX_LEN];
     VerbaLinea line = {dotted, sizeof(dotted), 0ULL};
     const int named = EMBED_CALL(cli_python_paths_expr_internal.py_dot, CliPythonPathsExprCtx, .py = args->py,
                                  .expr = one->left, .out = &line);
     mmgr_line_finish(&line);
     const CliExpr *const callee = &args->py->expr[one->left];
     const int scans =
-        named && ((cellul.eq(&(CatenaFinitaCfg){.src = dotted, .other = "os.scandir", .cap = CLI_POOL_BYTES})) ||
-                  (cellul.eq(&(CatenaFinitaCfg){.src = dotted, .other = "os.listdir", .cap = CLI_POOL_BYTES})));
+        named && ((cellul.eq(&(CatenaFinitaCfg){.src = dotted, .other = "os.scandir", .cap = POOL_BYTES})) ||
+                  (cellul.eq(&(CatenaFinitaCfg){.src = dotted, .other = "os.listdir", .cap = POOL_BYTES})));
     const int iterates =
         (callee->type == CLI_EXPR_ATTR) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx,
                                                         .py = args->py, .at = callee->text),
                                       .other = "iterdir",
-                                      .cap = CLI_POOL_BYTES}));
+                                      .cap = POOL_BYTES}));
     if (!scans && !iterates)
     {
         return EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py, .expr = expr);
     }
-    CliValues folders = {args->py->values, 0u};
+    Values folders = {args->py->values, 0u};
     if (scans && (one->count > 0u))
     {
         folders = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py,
@@ -250,7 +250,7 @@ EMBED_INLINE CliValues cli_loop(const PythonPathsCtx *args)
 EMBED_INLINE void cli_for_read(const PythonPathsCtx *args)
 {
     const unsigned long long in =
-        EMBED_CALL(cli_on_find, PythonPathsCtx, .py = args->py, .span = args->rest, .text = " in ");
+        EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = args->rest, .text = " in ");
     if (in == args->rest.length)
     {
         return;
@@ -269,7 +269,7 @@ EMBED_INLINE void cli_for_read(const PythonPathsCtx *args)
     {
         return;
     }
-    const CliValues values = EMBED_CALL(cli_loop, PythonPathsCtx, .py = args->py, .expr = expr);
+    const Values values = EMBED_CALL(cli_loop, PythonPathsCtx, .py = args->py, .expr = expr);
     if (EMBED_CALL(cli_wordy_all, PythonPathsCtx, .py = args->py, .span = name))
     {
         EMBED_CALL(cli_name_set, PythonPathsCtx, .py = args->py, .name = name.at, .length = name.length,
@@ -278,14 +278,14 @@ EMBED_INLINE void cli_for_read(const PythonPathsCtx *args)
 }
 
 // the call adds a value of an expression to those found
-EMBED_INLINE void cli_found_append(const PythonPathsCtx *args)
+EMBED_INLINE void read_found_append(const PythonPathsCtx *args)
 {
     const unsigned int expr = cli_span_parse(args);
     if (expr == CLI_PY_NONE)
     {
         return;
     }
-    const CliValues values =
+    const Values values =
         EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py, .expr = expr);
     for (unsigned int at = 0u; (at < values.count) && (args->py->founds < CLI_PY_VALUES); at += 1u)
     {
@@ -301,13 +301,13 @@ EMBED_INLINE void cli_calls_read(const PythonPathsCtx *args)
     for (unsigned int lead = 0u; lead < 3u; lead += 1u)
     {
         const unsigned long long at =
-            EMBED_CALL(cli_on_find, PythonPathsCtx, .py = args->py, .span = args->code, .text = s_leads[lead]);
+            EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = args->code, .text = s_leads[lead]);
         if (at == args->code.length)
         {
             continue;
         }
         const unsigned long long skip =
-            at + cellul.len(&(CatenaFinitaCfg){.src = s_leads[lead], .cap = CLI_POOL_BYTES});
+            at + cellul.len(&(CatenaFinitaCfg){.src = s_leads[lead], .cap = POOL_BYTES});
         const CliSpan inner = {args->code.at + skip, args->code.length - skip};
         const unsigned long long end =
             EMBED_CALL(cli_found_last, PythonPathsCtx, .py = args->py, .span = inner, .text = ")");
@@ -319,11 +319,11 @@ EMBED_INLINE void cli_calls_read(const PythonPathsCtx *args)
         if (lead == 0u)
         {
             const unsigned long long comma =
-                EMBED_CALL(cli_on_find, PythonPathsCtx, .py = args->py, .span = supplied, .text = ",");
+                EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = supplied, .text = ",");
             supplied = (comma < supplied.length) ? (CliSpan){supplied.at + comma + 1u, supplied.length - comma - 1ULL}
                                                  : (CliSpan){supplied.at, 0ULL};
         }
-        EMBED_CALL(cli_found_append, PythonPathsCtx, .py = args->py,
+        EMBED_CALL(read_found_append, PythonPathsCtx, .py = args->py,
                    .span = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
                                       .span = EMBED_CALL(cli_trimmed_get, PythonPathsCtx, .py = args->py,
                                                          .span = EMBED_CALL(cli_purpose_lines_span.purpose_trim,
@@ -341,7 +341,7 @@ EMBED_INLINE int cli_reads_itself(const PythonPathsCtx *args)
     {
         unsigned int character = ' ';
         const unsigned long long step =
-            (at < args->value.length) ? EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            (at < args->value.length) ? EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                    .text_bytes = (const unsigned char *)args->value.at,
                                                    .length = args->value.length, .at = at, .character = &character)
                                       : 1ULL;
@@ -365,7 +365,7 @@ EMBED_INLINE int cli_reads_itself(const PythonPathsCtx *args)
 EMBED_INLINE void cli_set_read(const PythonPathsCtx *args)
 {
     const unsigned long long equals =
-        EMBED_CALL(cli_on_find, PythonPathsCtx, .py = args->py, .span = args->code, .text = "=");
+        EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = args->code, .text = "=");
     if (equals == args->code.length)
     {
         return;
@@ -374,7 +374,7 @@ EMBED_INLINE void cli_set_read(const PythonPathsCtx *args)
     const CliSpan target =
         EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
                    .span = (CliSpan){
-                       whole.at, EMBED_CALL(cli_on_find, PythonPathsCtx, .py = args->py, .span = whole, .text = ":")});
+                       whole.at, EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = whole, .text = ":")});
     const CliSpan value = {args->code.at + equals + 1u, args->code.length - equals - 1ULL};
     if (EMBED_CALL(cli_starts, PythonPathsCtx, .py = args->py, .span = value, .text = "=") || (target.length == 0ULL) ||
         !EMBED_CALL(cli_wordy_all, PythonPathsCtx, .py = args->py, .span = target))
@@ -388,19 +388,19 @@ EMBED_INLINE void cli_set_read(const PythonPathsCtx *args)
     {
         return;
     }
-    CliValues values = {args->py->values, 0u};
+    Values values = {args->py->values, 0u};
     if (EMBED_CALL(cli_reads_itself, PythonPathsCtx, .py = args->py, .value = value, .target = target))
     {
         for (unsigned int at = 0u; at < args->py->names; at += 1u)
         {
             const char *const name_at = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx,
                                                    .py = args->py, .at = args->py->name[at].name);
-            if ((cellul.len(&(CatenaFinitaCfg){.src = name_at, .cap = CLI_POOL_BYTES}) != target.length) ||
+            if ((cellul.len(&(CatenaFinitaCfg){.src = name_at, .cap = POOL_BYTES}) != target.length) ||
                 (memor.cmp(&(MemoriaCfg){.src = name_at, .other = target.at, .bytes = target.length}) != 0))
             {
                 continue;
             }
-            const CliValues was = args->py->name[at].values;
+            const Values was = args->py->name[at].values;
             const unsigned int mark = args->py->values;
             for (unsigned int one = 0u; one < was.count; one += 1u)
             {
@@ -434,10 +434,10 @@ void cli_py_paths_in(const CliPythonPathsSizeCtx *args)
     // the call writes `__file__` with the system's separator, as Python gives it
     memor.cpy(&(MemoriaCfg){.dst = args->py->file,
                             .src = args->file,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}) + 1u});
-    EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = args->py->file,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->py->file, .cap = CLI_POOL_BYTES}), .from = '/',
-               .to = g_cli_system_facts.path_separator);
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}) + 1u});
+    EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->py->file,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = args->py->file, .cap = POOL_BYTES}), .from = '/',
+               .to = g_system_facts.path_separator);
     EMBED_CALL(cli_logical_lines, PythonPathsCtx, .py = args->py, .text = args->text, .size = args->size);
     for (unsigned int index = 0u; index < args->py->lines.count; index += 1u)
     {
@@ -455,10 +455,10 @@ void cli_py_paths_in(const CliPythonPathsSizeCtx *args)
         {
             const CliSpan rest = {code.at + 9u, code.length - 9ULL};
             const unsigned long long set =
-                EMBED_CALL(cli_on_find, PythonPathsCtx, .py = args->py, .span = rest, .text = "] =");
+                EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = rest, .text = "] =");
             if (set < rest.length)
             {
-                EMBED_CALL(cli_found_append, PythonPathsCtx, .py = args->py,
+                EMBED_CALL(read_found_append, PythonPathsCtx, .py = args->py,
                            .span = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
                                               .span = (CliSpan){rest.at + set + 3u, rest.length - set - 3ULL}));
             }

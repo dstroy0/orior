@@ -56,7 +56,7 @@ typedef struct
 {
     int here;
     CliLinkAddress address;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
 } CliDeployPosition;
 
 // A file that a deployment sends: its path under the folder sent, and its mode. Also the SHA-256 of its bytes, empty
@@ -98,7 +98,7 @@ typedef struct
 // its count. Also the pool, which the code gives back when the next run begins and when this one ends
 typedef struct
 {
-    CliJson json;
+    Json json;
     CliDeployPool pool;
 } CliDeployTree;
 
@@ -127,8 +127,8 @@ typedef struct
     unsigned long long time;
     int replace;
     int remove;
-    char walk_top[CLI_PATH_MAX_LEN];
-    char walk_from[CLI_PATH_MAX_LEN];
+    char walk_top[PATH_MAX_LEN];
+    char walk_from[PATH_MAX_LEN];
     CliDeployPool walk_pool;
     struct CliDeployFolderStruct *walk_folders;
     struct CliDeploySentNodeStruct *walk_sents;
@@ -153,7 +153,7 @@ typedef struct CliDeployWork
     CliDeployPool pool;
     CliDeployPairNode *pairs;
     PlatformText listing;
-    CliJson record;
+    Json record;
     const char *walk_top;
     int walk_full;
     const char **releases;
@@ -226,7 +226,7 @@ const char *cli_deploy_find(const CliDeployCountCtx *args);
 // the hash that the run sends `path` with, NULL where it does not send it (deploy_there.c)
 const char *cli_deploy_ours(const CliDeployCountCtx *args);
 // the file of the record of the hashes that the run's deployment last sent to the place at `index`, into `path`, sized
-// for CLI_PATH_MAX_LEN. Returns 1, or 0 where the code does not know orior's own folder (deploy_there.c)
+// for PATH_MAX_LEN. Returns 1, or 0 where the code does not know orior's own folder (deploy_there.c)
 int cli_deploy_record_path(const CliDeployIndexPathCtx *args);
 // that record read into the work's `last`, none where it is not there or reads as no object of texts (deploy_there.c)
 void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args);

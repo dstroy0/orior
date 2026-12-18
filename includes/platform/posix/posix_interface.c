@@ -21,7 +21,7 @@ typedef struct
     const char *what;
     const char *path;
     KernelAddressLocal *address;
-    CliIpcEnd *end;
+    IpcEnd *end;
     int fd;
     unsigned int *peer;
 #endif
@@ -33,7 +33,7 @@ EMBED_INLINE void ipc_fail(const PosixInterfaceCtx *args)
     const int error = kernel_error_last();
     // the system's error numbers are above 0
     const unsigned long long code = (unsigned long long)error;
-    cli_message_put(&(CliMessageCfg){.id = "system.error",
+    command_line_message_put(&(MessageCfg){.id = "system.error",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"what"},
                                      .values = &args->what,
@@ -48,13 +48,13 @@ EMBED_INLINE int ipc_address(const PosixInterfaceCtx *args)
 {
     memor.set(&(MemoriaCfg){.dst = args->address, .val = 0, .bytes = sizeof(*args->address)});
     args->address->sun_family = KERNEL_AF_UNIX;
-    if (cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) >= sizeof(args->address->sun_path))
+    if (cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) >= sizeof(args->address->sun_path))
     {
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->address->sun_path,
                             .src = args->path,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
     return 1;
 }
 
@@ -72,20 +72,20 @@ EMBED_INLINE void ipc_end_init(const PosixInterfaceCtx *args)
     args->end->open = 1;
 }
 
-int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
+int ipc_listening(const IpcListenerAddressCtx *args)
 {
     unsigned char secret[8];
-    char temporary[CLI_PATH_MAX_LEN];
+    char temporary[PATH_MAX_LEN];
     char name[96];
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(args->err_msg, cli_message("interface.no-secret"));
+        mmgr_line_put(args->err_msg, command_line_message("interface.no-secret"));
         return 0;
     }
     VerbaLinea named = {name, sizeof(name), 0ULL};
     mmgr_line_put(&named, "orior-comms-");
-    mmgr_line_decimal(&named, cli_process_own(), 1u);
+    mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '-');
     for (unsigned int at = 0u; at < sizeof(secret); at += 1u)
     {
@@ -93,19 +93,19 @@ int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
         mmgr_line_ch(&named, "0123456789abcdef"[secret[at] & 15u]);
     }
     mmgr_line_finish(&named);
-    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = temporary);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = temporary, .relative = name, .joined = folder);
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = temporary);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = temporary, .relative = name, .joined = folder);
     if (kernel_mkdir(folder, 0700) != 0)
     {
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = folder);
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "interface", .joined = args->address);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "interface", .joined = args->address);
     KernelAddressLocal bound;
     if (!EMBED_CALL(ipc_address, PosixInterfaceCtx, .path = args->address, .address = &bound))
     {
         const char *const named_path = args->address;
-        cli_message_put(&(CliMessageCfg){.id = "interface.path-too-long",
+        command_line_message_put(&(MessageCfg){.id = "interface.path-too-long",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &named_path,
@@ -136,7 +136,7 @@ EMBED_INLINE int ipc_peer(const PosixInterfaceCtx *args)
     return platform_socket_peer(args->fd, args->peer);
 }
 
-int cli_ipc_accept(const CliIpcListenerCtx *args)
+int ipc_accept(const IpcListenerCtx *args)
 {
     int *has_peer = args->has_peer;
     // the socket was a descriptor when the call stored it
@@ -149,7 +149,7 @@ int cli_ipc_accept(const CliIpcListenerCtx *args)
     if (fd < 0)
     {
         EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg,
-                   .what = cli_message("interface.no-process-joined-what"));
+                   .what = command_line_message("interface.no-process-joined-what"));
         return 0;
     }
     EMBED_CALL(ipc_end_init, PosixInterfaceCtx, .end = args->end, .fd = fd);
@@ -157,13 +157,13 @@ int cli_ipc_accept(const CliIpcListenerCtx *args)
     return 1;
 }
 
-int cli_ipc_connect(const CliIpcCtx *args)
+int ipc_connect(const IpcCtx *args)
 {
     KernelAddressLocal joined;
     if (!EMBED_CALL(ipc_address, PosixInterfaceCtx, .path = args->address_read, .address = &joined))
     {
         const char *const named_path = args->address_read;
-        cli_message_put(&(CliMessageCfg){.id = "interface.path-too-long",
+        command_line_message_put(&(MessageCfg){.id = "interface.path-too-long",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &named_path,
@@ -186,13 +186,13 @@ int cli_ipc_connect(const CliIpcCtx *args)
     return 1;
 }
 
-int cli_ipc_read(const CliIpcEndBytesCtx *args)
+int ipc_read(const IpcEndBytesCtx *args)
 {
     unsigned char *const into = (unsigned char *)args->bytes;
     for (unsigned long long at = 0ULL; at < args->size;)
     {
         const long long got =
-            EMBED_CALL(cli_socket_receive, CliTransferSocketCfg, .socket = (int)args->end->handle, .buffer = into + at,
+            EMBED_CALL(socket_receive, TransferSocketCfg, .socket = (int)args->end->handle, .buffer = into + at,
                        .capacity = args->size - at, .pending = &args->end->pending);
         if (got <= 0LL)
         {
@@ -203,11 +203,11 @@ int cli_ipc_read(const CliIpcEndBytesCtx *args)
     return 1;
 }
 
-int cli_ipc_write(const CliIpcEndSizeCtx *args)
+int ipc_write(const IpcEndSizeCtx *args)
 {
     if (args->region != NULL)
     {
-        return EMBED_CALL(cli_socket_sent_with, CliTransferSizeCfg, .socket = (int)args->end->handle,
+        return EMBED_CALL(socket_sent_with, TransferSizeCfg, .socket = (int)args->end->handle,
                           .frame = args->bytes_read, .size = args->size, .fd = (int)args->region->section);
     }
     const unsigned char *const from = (const unsigned char *)args->bytes_read;
@@ -232,12 +232,12 @@ int cli_ipc_write(const CliIpcEndSizeCtx *args)
     return 1;
 }
 
-int cli_ipc_descriptor(const CliIpcErrMsgCtx *args)
+int ipc_descriptor(const IpcErrMsgCtx *args)
 {
-    return EMBED_CALL(cli_descriptor_alloc, CliTransferSocketCfg, .pending = &args->end->pending);
+    return EMBED_CALL(descriptor_alloc, TransferSocketCfg, .pending = &args->end->pending);
 }
 
-void cli_ipc_shut(const CliIpcCtx *args)
+void ipc_shut(const IpcCtx *args)
 {
     if (args->end->open)
     {
@@ -245,34 +245,34 @@ void cli_ipc_shut(const CliIpcCtx *args)
     }
 }
 
-void cli_ipc_close(const CliIpcCtx *args)
+void ipc_close(const IpcCtx *args)
 {
     if (args->end->open)
     {
         kernel_close((int)args->end->handle);
-        EMBED_CALL(cli_descriptors_close, CliTransferSocketCfg, .pending = &args->end->pending);
+        EMBED_CALL(descriptors_close, TransferSocketCfg, .pending = &args->end->pending);
     }
     args->end->open = 0;
     args->end->handle = 0ULL;
 }
 
-int cli_ipc_dispatch(const CliIpcErrMsgRegionCtx *args)
+int ipc_dispatch(const IpcErrMsgRegionCtx *args)
 {
     // the region's descriptor goes with the frame, and the transfer names its length alone
-    const CliIpcTransfer transfer = {args->region->length, 0ULL};
+    const IpcTransfer transfer = {args->region->length, 0ULL};
     mmgr_line_put_n(args->out, (const char *)&transfer, sizeof(transfer));
     return 1;
 }
 
-int cli_ipc_transferred_over(const CliIpcErrMsgCtx *args)
+int ipc_transferred_over(const IpcErrMsgCtx *args)
 {
-    const int fd = cli_ipc_err_msg_internal.descriptor(args);
+    const int fd = ipc_err_msg_internal.descriptor(args);
     if (fd < 0)
     {
-        mmgr_line_put(args->err_msg, cli_message("interface.no-region"));
+        mmgr_line_put(args->err_msg, command_line_message("interface.no-region"));
         return 0;
     }
-    return EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = args->region_out,
+    return EMBED_CALL(transfer_region.region_receive, TransferRegionCfg, .region = args->region_out,
                       .handle = (unsigned long long)fd, .length = args->length, .err_msg = args->err_msg);
 }
 #endif

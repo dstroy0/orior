@@ -62,7 +62,7 @@ EMBED_INLINE float capsule_least(float one, float other)
 }
 
 // the capsule of a row from the ends and the radius of the call
-static CapsuleLine capsule_line(const GuiCompositorCapsuleRowCfg *args)
+static CapsuleLine capsule_line(const CompositorCapsuleRowCfg *args)
 {
     const float way_x = args->to_x - args->from_x;
     const float way_y = args->to_y - args->from_y;
@@ -89,7 +89,7 @@ EMBED_INLINE embed_u32 capsule_share_one(const CapsuleLine *line, float x, float
 }
 
 // the pixels from `at` on, one at a time, with the place across of the first pixel from the first end
-EMBED_INLINE void capsule_rest(const GuiCompositorCapsuleRowCfg *args, const CapsuleLine *line, embed_u32 at)
+EMBED_INLINE void capsule_rest(const CompositorCapsuleRowCfg *args, const CapsuleLine *line, embed_u32 at)
 {
     const float y = args->y - line->from_y;
     for (; at < args->count; at += 1u)
@@ -99,7 +99,7 @@ EMBED_INLINE void capsule_rest(const GuiCompositorCapsuleRowCfg *args, const Cap
     }
 }
 
-void gui_compositor_capsule_row_scalar(const GuiCompositorCapsuleRowCfg *args)
+void compositor_capsule_row_scalar(const CompositorCapsuleRowCfg *args)
 {
     const CapsuleLine line = capsule_line(args);
     capsule_rest(args, &line, 0u);
@@ -134,7 +134,7 @@ EMBED_INLINE CompositorWords capsule_share_four(const CapsuleLine *line, Capsule
 }
 #endif
 
-void gui_compositor_capsule_row(const GuiCompositorCapsuleRowCfg *args)
+void compositor_capsule_row(const CompositorCapsuleRowCfg *args)
 {
     const CapsuleLine line = capsule_line(args);
     embed_u32 at = 0u;
@@ -182,11 +182,11 @@ static int capsule_span(const CapsuleLine *line, float y, embed_i32 span[2])
     return 1;
 }
 
-void gui_compositor_capsule_draw(const GuiCompositorDrawCfg *args)
+void compositor_capsule_draw(const CompositorDrawCfg *args)
 {
-    const GuiCompositorCommand *const command = args->command;
+    const CompositorCommand *const command = args->command;
     const embed_i32 inset = (embed_i32)command->count + 32768;
-    const int turned = (command->flip & GUI_COMPOSITOR_FLIP_ACROSS) != 0u;
+    const int turned = (command->flip & COMPOSITOR_FLIP_ACROSS) != 0u;
     const embed_i32 left = command->x + inset;
     const embed_i32 right = command->x + command->width - inset;
     // the ends of the line in pixels, from the box and the radius
@@ -195,9 +195,9 @@ void gui_compositor_capsule_draw(const GuiCompositorDrawCfg *args)
     const float to_x = (float)(turned ? left : right) / CAPSULE_PIXEL;
     const float to_y = (float)(command->y + command->height - inset) / CAPSULE_PIXEL;
     const float radius = (float)command->count / CAPSULE_PIXEL;
-    const CapsuleLine line = capsule_line(&(GuiCompositorCapsuleRowCfg){
+    const CapsuleLine line = capsule_line(&(CompositorCapsuleRowCfg){
         .from_x = from_x, .from_y = from_y, .to_x = to_x, .to_y = to_y, .radius = radius});
-    embed_u32 colors[GUI_COMPOSITOR_TILE];
+    embed_u32 colors[COMPOSITOR_TILE];
     for (embed_i32 row = args->top; row <= args->bottom; row += 1)
     {
         const float y = (float)row + CAPSULE_HALF;
@@ -214,12 +214,12 @@ void gui_compositor_capsule_draw(const GuiCompositorDrawCfg *args)
         }
         // the part lies inside the tile: its row is a tile's at most, and no place here is negative
         const embed_u32 count = (embed_u32)(last - first + 1);
-        EMBED_CALL(gui_compositor_capsule_row, GuiCompositorCapsuleRowCfg, .pixels = colors, .count = count,
+        EMBED_CALL(compositor_capsule_row, CompositorCapsuleRowCfg, .pixels = colors, .count = count,
                    .x = (float)first + CAPSULE_HALF, .y = y, .from_x = from_x, .from_y = from_y, .to_x = to_x,
                    .to_y = to_y, .radius = radius, .color = command->color);
         embed_u32 *const target = args->target + ((embed_u64)(embed_u32)(row - args->rect.y) * args->stride) +
                                   (embed_u32)(first - args->rect.x);
-        EMBED_CALL(gui_compositor_blend_row, GuiCompositorBlendCfg, .target = target, .source = colors, .count = count,
-                   .light = GUI_COMPOSITOR_LIGHT_NONE, .dark = GUI_COMPOSITOR_DARK_NONE, .mode = GUI_COMPOSITOR_NORMAL);
+        EMBED_CALL(compositor_blend_row, CompositorBlendCfg, .target = target, .source = colors, .count = count,
+                   .light = COMPOSITOR_LIGHT_NONE, .dark = COMPOSITOR_DARK_NONE, .mode = COMPOSITOR_NORMAL);
     }
 }

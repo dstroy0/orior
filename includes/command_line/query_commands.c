@@ -17,8 +17,8 @@ static char s_console[QRY_NAME_MAX_LEN + 1u];
 
 void query_print(const QueryTextCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
-    EMBED_CALL(args->context->sink.print, CliEachLineSizeCfg, .context = args->context->sink.context,
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
+    EMBED_CALL(args->context->sink.print, EachLineSizeCfg, .context = args->context->sink.context,
                .line = args->text, .size = length);
     // the line passed to the run that this process is a member of, as the caller gives it. Nothing where it is a member
     // of none
@@ -121,7 +121,7 @@ int query_context_run(const QueryLoopsContextErrMsgNameRunCfg *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = words,
                     .folder = args->context->root, .output = QUERY_OUTPUT_OWN))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"words"},
                                          .values = (const char *const[]){words[0]},
@@ -150,7 +150,7 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = words,
                     .folder = args->context->root, .output = QUERY_OUTPUT_PIPED))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+        command_line_message_put(&(MessageCfg){.id = "tessera-service.could-not-started",
                                          .out = err_msg,
                                          .names = (const char *const[]){"words"},
                                          .values = (const char *const[]){words[0]},
@@ -183,7 +183,7 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
     if (!whole)
     {
         g_platform_guard->buf_release(output, g_query_owner);
-        cli_message_put(&(CliMessageCfg){.id = "commands.output-could-not-stored",
+        command_line_message_put(&(MessageCfg){.id = "commands.output-could-not-stored",
                                          .out = err_msg,
                                          .names = (const char *const[]){"words"},
                                          .values = (const char *const[]){words[0]},
@@ -215,31 +215,31 @@ int query_leave_alloc(const QueryLoopsErrMsgWordsCountInputCfg *args)
     *supplied = 0;
     for (unsigned int at = 0u; at < *count; at += 1u)
     {
-        if (!cellul.eq(&(CatenaFinitaCfg){.src = args->words_read[at], .other = "--leave", .cap = CLI_POOL_BYTES}))
+        if (!cellul.eq(&(CatenaFinitaCfg){.src = args->words_read[at], .other = "--leave", .cap = POOL_BYTES}))
         {
             continue;
         }
         if ((at + 1u) >= *count)
         {
-            mmgr_line_put(args->err_msg, cli_message("commands.leave-takes-all-none"));
+            mmgr_line_put(args->err_msg, command_line_message("commands.leave-takes-all-none"));
             return 0;
         }
         const char *const word_text = args->words_read[at + 1u];
-        if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "all", .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "all", .cap = POOL_BYTES}))
         {
             *leave = QUERY_LEAVE_ALL;
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "none", .cap = CLI_POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "none", .cap = POOL_BYTES}))
         {
             *leave = QUERY_LEAVE_NONE;
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "prompt", .cap = CLI_POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "prompt", .cap = POOL_BYTES}))
         {
             *leave = QUERY_LEAVE_PROMPT;
         }
         else
         {
-            cli_message_put(&(CliMessageCfg){.id = "commands.leave-takes-all-none-2",
+            command_line_message_put(&(MessageCfg){.id = "commands.leave-takes-all-none-2",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"word"},
                                              .values = (const char *const[]){word_text},
@@ -271,7 +271,7 @@ int query_run(const QueryCfg *args)
     memor.set(&(MemoriaCfg){.dst = &s_context, .val = 0, .bytes = sizeof(s_context)});
     // a path as the compilers and the tools take it: forward slashes throughout
     VerbaLinea root_line = {s_root, sizeof(s_root), 0ULL};
-    (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = &root_line, .text = root, .from = '\\',
+    (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &root_line, .text = root, .from = '\\',
                      .to = '/');
     mmgr_line_finish(&root_line);
     s_context.root = s_root;
@@ -322,7 +322,7 @@ int query_run(const QueryCfg *args)
         (reason != 0ULL) ? reason : cellul.len(&(CatenaFinitaCfg){.src = err_buf, .cap = sizeof(err_buf)});
     if ((code < 0) && (said != 0ULL))
     {
-        EMBED_CALL(sink.print, CliEachLineSizeCfg, .context = sink.context, .line = err_buf, .size = said);
+        EMBED_CALL(sink.print, EachLineSizeCfg, .context = sink.context, .line = err_buf, .size = said);
     }
     return code;
 }

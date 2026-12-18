@@ -134,7 +134,7 @@ int cli_scons_read(const CliSconsTextSizeClassOfCtx *args)
     {
         return 0;
     }
-    CliSconsFile *const file = args->file_out;
+    SconsFile *const file = args->file_out;
     file->text = text;
     file->size = size;
     file->class_of = class_of;
@@ -148,12 +148,12 @@ int cli_scons_read(const CliSconsTextSizeClassOfCtx *args)
         unsigned long long end = size;
         if (rest[0] == '#')
         {
-            end = EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = rest, .length_value = left,
+            end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = rest, .length_value = left,
                              .required = "\n", .size = 1u, .at_pointer = &found)
                       ? at + found
                       : size;
         }
-        else if (EMBED_CALL(cli_text_at_size.quoted_end, CliTextAtSizeCfg, .text = text, .size = size, .at = at,
+        else if (EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = text, .size = size, .at = at,
                             .end = &end))
         {
             type = CLI_SCONS_STRING;
@@ -174,22 +174,22 @@ void cli_scons_calls(const CliSconsNameCtx *args)
     const char *const text = args->file->text;
     const unsigned long long size = args->file->size;
     const unsigned char *const class_of = args->file->class_of;
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     unsigned long long at = 0ULL;
     while (at + length <= size)
     {
         unsigned long long before = 0ULL;
         if ((memor.cmp(&(MemoriaCfg){.src = text + at, .other = args->name, .bytes = length}) != 0) ||
             (class_of[at] != CLI_SCONS_CODE) ||
-            ((at > 0u) && EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg,
-                                     .character = EMBED_CALL(cli_text_length.character_before, CliTextLengthCfg,
+            ((at > 0u) && EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg,
+                                     .character = EMBED_CALL(text_text_length.character_before, TextLengthCfg,
                                                              .text = text, .end_value = at, .length = &before))))
         {
             at += 1u;
             continue;
         }
         unsigned long long open = at + length;
-        open = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = open,
+        open = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = open,
                           .size = size, .set = " \t");
         if ((open >= size) || (text[open] != '('))
         {
@@ -213,7 +213,7 @@ void cli_scons_calls(const CliSconsNameCtx *args)
                 break;
             }
         }
-        EMBED_CALL(args->each, CliSconsSpanCfg, .file = args->file, .context = args->context, .from = open + 1u,
+        EMBED_CALL(args->each, SconsSpanCfg, .file = args->file, .context = args->context, .from = open + 1u,
                    .to = end);
         at += length - 1u;
         at += 1u;
@@ -237,15 +237,15 @@ void cli_scons_strings(const CliSconsEachCtx *args)
         const unsigned long long end =
             at + memor.run(&(MemoriaCfg){
                      .src = class_of + at, .bytes = (size > at) ? (size - at) : 0ULL, .val = CLI_SCONS_STRING});
-        const unsigned long long quote = (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg,
+        const unsigned long long quote = (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg,
                                                      .text = text + at, .size = size - at, .prefix = "\"\"\"") ||
-                                          EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg,
+                                          EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg,
                                                      .text = text + at, .size = size - at, .prefix = "'''"))
                                              ? 3u
                                              : 1u;
         const unsigned long long inner_end =
             ((end - at >= 2u * quote) && (text[end - 1u] == text[at])) ? end - quote : end;
-        EMBED_CALL(args->each, CliSconsSpanCfg, .file = args->file, .context = args->context, .from = at + quote,
+        EMBED_CALL(args->each, SconsSpanCfg, .file = args->file, .context = args->context, .from = at + quote,
                    .to = (inner_end > at + quote) ? inner_end : at + quote);
         at = end;
     }
@@ -267,18 +267,18 @@ void cli_scons_arguments(const CliSconsEachCtx *args)
         depth -= ((byte == ')') || (byte == ']') || (byte == '}')) ? 1 : 0;
         if ((byte == ',') && (depth == 0))
         {
-            EMBED_CALL(args->each, CliSconsSpanCfg, .file = args->file, .context = args->context, .from = start,
+            EMBED_CALL(args->each, SconsSpanCfg, .file = args->file, .context = args->context, .from = start,
                        .to = at);
             start = at + 1u;
         }
     }
     unsigned long long trimmed_from = 0ULL;
     unsigned long long trimmed_to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = text + start,
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + start,
                .size = (args->to > start) ? args->to - start : 0u, .from_u64s = &trimmed_from, .to_u64s = &trimmed_to);
     if (trimmed_to > trimmed_from)
     {
-        EMBED_CALL(args->each, CliSconsSpanCfg, .file = args->file, .context = args->context, .from = start,
+        EMBED_CALL(args->each, SconsSpanCfg, .file = args->file, .context = args->context, .from = start,
                    .to = args->to);
     }
 }
@@ -298,7 +298,7 @@ int cli_scons_keyword(const CliSconsFromCtx *args)
     const unsigned long long at = (unsigned long long)(eq - part);
     unsigned long long name_from = 0ULL;
     unsigned long long name_to = 0ULL;
-    EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = part, .size = at, .from_u64s = &name_from,
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = part, .size = at, .from_u64s = &name_from,
                .to_u64s = &name_to);
     if ((name_to == name_from) || ((args->from + at + 1u < args->to) && (part[at + 1u] == '=')))
     {
@@ -307,8 +307,8 @@ int cli_scons_keyword(const CliSconsFromCtx *args)
     for (unsigned long long walk = name_from; walk < name_to;)
     {
         unsigned long long length = 0ULL;
-        if (!EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg,
-                        .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = part, .size = name_to,
+        if (!EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg,
+                        .character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = part, .size = name_to,
                                                 .at = walk, .length = &length)))
         {
             return 0;

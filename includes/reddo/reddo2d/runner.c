@@ -18,7 +18,7 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int sca
     const unsigned int height = runner->play.game.view_height * scale;
     const unsigned int tiles = ((width + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE) *
                                ((height + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE);
-    const GuiCompositorLimitsCfg limits = {.width_max = width,
+    const CompositorLimitsCfg limits = {.width_max = width,
                                            .height_max = height,
                                            .commands_max = REDDO2D_RUNNER_COMMANDS,
                                            .ring_max = REDDO2D_RUNNER_RING,
@@ -27,13 +27,13 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int sca
                                            .atlas_pages = REDDO2D_RUNNER_ATLAS_PAGES,
                                            .glyphs_max = REDDO2D_RUNNER_GLYPHS,
                                            .items_max = 1u};
-    const embed_u64 bytes = gui_compositor.bytes(&limits);
+    const embed_u64 bytes = compositor_compositor.bytes(&limits);
     runner->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, runner->owner) : NULL;
     const int begun =
         (runner->compositor_block != NULL) &&
-        EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &runner->compositor, .limits = limits,
+        EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &runner->compositor, .limits = limits,
                    .block = runner->compositor_block, .bytes = bytes) &&
-        EMBED_CALL(gui_compositor_surface.open, GuiCompositorSurfaceCfg, .compositor = &runner->compositor,
+        EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &runner->compositor,
                    .surface = 0u, .width = width, .height = height, .clear = REDDO2D_RUNNER_CLEAR,
                    .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
     unsigned int answer = begun ? EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &runner->play, .scale = scale,
@@ -69,11 +69,11 @@ static unsigned int run_view_begun(Reddo2dRunner *runner, unsigned int scale, un
 {
     const unsigned int width = runner->play.game.view_width * scale;
     const unsigned int height = runner->play.game.view_height * scale;
-    runner->view = (GuiRaster){.width = width, .height = height};
+    runner->view = (Raster){.width = width, .height = height};
     runner->scale = scale;
     const int fits = (width_max >= width) && (height_max >= height);
-    runner->view.pixels = fits ? (GuiColor *)g_platform_guard->persistent_buf_alloc(
-                                     (unsigned long long)width * height * sizeof(GuiColor), runner->owner)
+    runner->view.pixels = fits ? (Color *)g_platform_guard->persistent_buf_alloc(
+                                     (unsigned long long)width * height * sizeof(Color), runner->owner)
                                : NULL;
     return (runner->view.pixels != NULL) ? run_compositor_begun(runner, scale) : REDDO2D_NO_CELL;
 }
@@ -167,16 +167,16 @@ unsigned int reddo2d_runner_due(const Reddo2dRunnerCfg *args)
 void reddo2d_runner_input(const Reddo2dRunnerCfg *args)
 {
     Reddo2dRunner *const runner = args->runner;
-    const GuiInput *const input = args->input;
+    const Input *const input = args->input;
     const int key =
-        ((input->type == GUI_INPUT_KEY_PRESSED) && (input->repeat == 0u)) || (input->type == GUI_INPUT_KEY_RELEASED);
+        ((input->type == INPUT_KEY_PRESSED) && (input->repeat == 0u)) || (input->type == INPUT_KEY_RELEASED);
     if (key)
     {
         EMBED_CALL(reddo2d_world.keyed, Reddo2dWorldCfg, .world = &runner->world, .name = input->name,
-                   .down = (input->type == GUI_INPUT_KEY_PRESSED) ? 1u : 0u);
+                   .down = (input->type == INPUT_KEY_PRESSED) ? 1u : 0u);
     }
     // a blur takes the keys from the game, and thus each key that is down lets go
-    const embed_u64 blurred = (input->type == GUI_INPUT_BLUR) ? ~(embed_u64)0u : 0u;
+    const embed_u64 blurred = (input->type == INPUT_BLUR) ? ~(embed_u64)0u : 0u;
     runner->world.key_released |= runner->world.key_down & blurred;
     runner->world.key_down &= ~blurred;
     EMBED_CALL(reddo2d_pad.folded, Reddo2dPadCfg, .pads = &runner->pads, .input = input);
@@ -206,16 +206,16 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
     const embed_i32 alpha = (embed_i32)((runner->clock.remaining / runner->clock.step) * (float)PHYSICS_ONE);
     (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &runner->play.scene, .world_read = &runner->world,
                      .compositor = &runner->compositor, .surface = 0u, .alpha = alpha);
-    GuiCompositorRect texts = {0, 0, 0, 0};
+    CompositorRect texts = {0, 0, 0, 0};
     (void)EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &runner->play.scene, .world_read = &runner->world,
                      .compositor = &runner->compositor, .scale = runner->scale, .left = args->left, .top = args->top,
                      .clip = args->clip, .box_out = &texts);
     *args->box_out = texts;
     if ((args->whole == 0u) && (texts.width > 0) && (texts.height > 0))
     {
-        EMBED_CALL(gui_compositor.damage, GuiCompositorDamageCfg, .compositor = &runner->compositor, .surface = 0u,
+        EMBED_CALL(compositor_compositor.damage, CompositorDamageCfg, .compositor = &runner->compositor, .surface = 0u,
                    .rect = {texts.x - args->left, texts.y - args->top, texts.width, texts.height});
     }
-    (void)EMBED_CALL(gui_compositor.compose, GuiCompositorComposeCfg, .compositor = &runner->compositor, .surface = 0u,
-                     .raster = &runner->view, .made_out = args->made_out);
+    (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &runner->compositor,
+                     .surface = 0u, .raster = &runner->view, .made_out = args->made_out);
 }

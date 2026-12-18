@@ -17,11 +17,11 @@
 #define CHECK_RED_HALF 0x80ff0000u
 #define CHECK_GRAY 0xff808080u
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 static Reddo2dPlay s_play;
-static GuiCompositor s_compositor;
+static Compositor s_compositor;
 static unsigned char s_block[1u << 20u];
-static GuiColor s_pixels[64];
+static Color s_pixels[64];
 static unsigned char s_png[4096];
 
 static const char s_game[] = "game play\n"
@@ -72,7 +72,7 @@ static unsigned int length_of(const char *text)
 // the path `relative` of the folder of the check into `path`
 static void path_of(const char *relative, char *path)
 {
-    VerbaLinea line = mmgr_line_over(path, CLI_PATH_MAX_LEN);
+    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/");
     mmgr_line_put(&line, relative);
@@ -82,23 +82,23 @@ static void path_of(const char *relative, char *path)
 // the text `text` written to the file `relative` of the folder of the check
 static void text_written(const char *relative, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of(relative, path);
     (void)platform_file_written(path, text, length_of(text));
 }
 
 // a PNG of `width` by `height` in `color` written to the file `relative` of the folder of the check
-static void png_written(const char *relative, unsigned int width, unsigned int height, GuiColor color)
+static void png_written(const char *relative, unsigned int width, unsigned int height, Color color)
 {
     for (unsigned int at = 0u; at < width * height; at += 1u)
     {
         s_pixels[at] = color;
     }
-    const GuiRaster raster = {width, height, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    const Raster raster = {width, height, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     unsigned long long size = 0ULL;
     (void)EMBED_CALL(reddo2d_png_written, Reddo2dPngCfg, .width = width, .height = height, .raster = &raster,
-                     .out = s_png, .room = sizeof(s_png), .size_out = &size, .owner = g_cli_view_owner);
-    char path[CLI_PATH_MAX_LEN];
+                     .out = s_png, .room = sizeof(s_png), .size_out = &size, .owner = g_view_owner);
+    char path[PATH_MAX_LEN];
     path_of(relative, path);
     (void)platform_file_written(path, s_png, size);
 }
@@ -106,9 +106,9 @@ static void png_written(const char *relative, unsigned int width, unsigned int h
 // the play of the game of the check made: the answer
 static unsigned int play_of(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of("game.game", path);
-    return EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = &s_play, .path = path, .owner = g_cli_view_owner,
+    return EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = &s_play, .path = path, .owner = g_view_owner,
                       .scale = 1u);
 }
 
@@ -120,7 +120,7 @@ static void scaled_checked(unsigned int tiles)
     const Reddo2dSceneFrame *const read = &s_play.scene.frames[0];
     const Reddo2dSceneFrame *const baked = &s_play.scene.frames[last];
     const unsigned int answer =
-        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 2u, .owner = g_cli_view_owner);
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 2u, .owner = g_view_owner);
     const Reddo2dSceneFrame *const drawn = &s_play.scene.drawn_frames[last];
     cli_check((answer == REDDO2D_READ) && (s_play.scene.drawn_scale == 2u) && (s_play.drawn[tiles].width == 16u) &&
                   (s_play.drawn[tiles].pixels[(15u * 16u) + 15u] == CHECK_GRAY),
@@ -132,7 +132,7 @@ static void scaled_checked(unsigned int tiles)
                   (s_play.drawn[drawn->image].pixels != s_play.images[baked->image].pixels),
               "at the scale 2 the skeleton bakes again at twice its size, onto a page of its own");
     const unsigned int again =
-        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 1u, .owner = g_cli_view_owner);
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 1u, .owner = g_view_owner);
     cli_check((again == REDDO2D_READ) && (s_play.scene.drawn_scale == 1u) &&
                   (s_play.drawn[tiles].pixels == s_play.images[tiles].pixels) &&
                   (s_play.scene.drawn_frames[last].width == baked->width),
@@ -168,7 +168,7 @@ static unsigned int image_of(const char *end)
 static void made_checked(void)
 {
     cli_check_folder("play_tree", s_root);
-    char maps[CLI_PATH_MAX_LEN];
+    char maps[PATH_MAX_LEN];
     path_of("maps", maps);
     (void)platform_folder_made(maps);
     text_written("game.game", s_game);
@@ -192,16 +192,16 @@ static void made_checked(void)
               "the image of a tileset of its own file reads from beside that file");
     cli_check((s_play.scene.images_count == 3u) && (s_play.baked[1] == 1u),
               "the page of the bake is an image of the scene, with no file");
-    const GuiCompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
-    (void)EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
+    (void)EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                      .block = s_block, .bytes = sizeof(s_block));
     const unsigned int shown = EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &s_play,
-                                          .compositor = &s_compositor, .owner = g_cli_view_owner);
+                                          .compositor = &s_compositor, .owner = g_view_owner);
     cli_check((shown == REDDO2D_READ) && (s_compositor.image[tiles].width == 8u) &&
                   (s_compositor.image[tiles].pixels == s_play.images[tiles].pixels),
               "the compositor takes each image at its handle");
     scaled_checked(tiles);
-    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
 }
 
 // A tileset whose image is an SVG file paints the file once at its own size, with its colors multiplied by their
@@ -223,11 +223,11 @@ static void painted_checked(void)
                   (s_play.drawn[tiles].pixels[7] == 0u),
               "the SVG image of a tileset paints once at its own size, clear where it draws nothing");
     const unsigned int scaled =
-        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 3u, .owner = g_cli_view_owner);
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 3u, .owner = g_view_owner);
     cli_check((scaled == REDDO2D_READ) && (s_play.drawn[tiles].width == 24u) &&
                   (s_play.drawn[tiles].pixels[11u] == CHECK_GRAY) && (s_play.drawn[tiles].pixels[12u] == 0u),
               "at the scale 3 the SVG paints again at three times its size");
-    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
     text_written("tiles.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"8\"/>\n");
     cli_check((play_of() == REDDO2D_RANGE) && refused_at("tiles.svg"), "an SVG image with no size stops the play");
 }
@@ -259,7 +259,7 @@ static const unsigned char s_wave[] = {'R', 'I', 'F', 'F',  42u, 0u,   0u, 0u,  
 // WAV file, and a file that is not there, each stop the play at its path
 static void sounds_checked(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of("hit.wav", path);
     (void)platform_file_written(path, s_wave, sizeof(s_wave));
     text_written("game.game", "game play\nview 32 24\nsound hit hit.wav\n");
@@ -268,7 +268,7 @@ static void sounds_checked(void)
     cli_check((answer == REDDO2D_READ) && (s_play.sounds_read == 1u) && (s_play.sounds[0].count == 3u) &&
                   (frames[0] == 100) && (frames[1] == 100) && (frames[2] == -100) && (frames[5] == 7),
               "a sound reads into frames of two channels, its one channel in both");
-    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
     cli_check((s_play.sounds_read == 0u) && (s_play.sound_cells[0] == NULL),
               "the end of the play gives back each sound");
     text_written("hit.wav", "not a sound\n");
@@ -283,7 +283,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     made_checked();
     painted_checked();
     refusals_checked();

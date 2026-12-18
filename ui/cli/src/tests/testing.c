@@ -11,13 +11,13 @@
 void cli_test_write(const CliTestingCfg *args)
 {
     mmgr_line_put(args->out, "{\"id\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)args->test->id,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->test->id, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->test->id, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"file\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)args->test->file,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->test->file, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->test->file, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"class\":");
     if (args->test->class_name == NULL)
     {
@@ -25,14 +25,14 @@ void cli_test_write(const CliTestingCfg *args)
     }
     else
     {
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)args->test->class_name,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->test->class_name, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->test->class_name, .cap = POOL_BYTES}));
     }
     mmgr_line_put(args->out, ",\"name\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)args->test->name,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->test->name, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->test->name, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"line\":");
     mmgr_line_decimal(args->out, args->test->line, 1u);
     mmgr_line_ch(args->out, '}');
@@ -102,9 +102,9 @@ EMBED_INLINE void testing_values_get(const TestingCtx *args)
     args->rule->count = 0u;
     unsigned long long start = 0ULL;
     unsigned long long end = size;
-    start = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = args->raw, .at = start,
+    start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->raw, .at = start,
                        .size = end, .set = "[");
-    end = (start + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->raw + start,
+    end = (start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->raw + start,
                               .at = end - start, .set = "]"));
     for (unsigned long long at = start; at <= end; at += 1u)
     {
@@ -114,10 +114,10 @@ EMBED_INLINE void testing_values_get(const TestingCtx *args)
         }
         unsigned long long from = start;
         unsigned long long to = at;
-        from = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = args->raw, .at = from,
-                          .size = to, .set = CLI_TEXT_WHITE "\"'");
-        to = from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->raw + from,
-                               .at = to - from, .set = CLI_TEXT_WHITE "\"'");
+        from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->raw, .at = from,
+                          .size = to, .set = TEXT_WHITE "\"'");
+        to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->raw + from,
+                               .at = to - from, .set = TEXT_WHITE "\"'");
         if (to > from)
         {
             EMBED_CALL(testing_value_append, TestingCtx, .rules = args->rules, .rule = args->rule,
@@ -135,7 +135,7 @@ EMBED_INLINE void testing_set(const TestingCtx *args)
                                   &args->rules->functions};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = s_keys[at], .cap = CLI_POOL_BYTES}) == args->key_size) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = s_keys[at], .cap = POOL_BYTES}) == args->key_size) &&
             (memor.cmp(&(MemoriaCfg){.src = s_keys[at], .other = args->key, .bytes = (embed_word)args->key_size}) == 0))
         {
             EMBED_CALL(testing_values_get, TestingCtx, .rules = args->rules, .rule = rule[at], .raw = args->value,
@@ -171,11 +171,11 @@ int cli_test_rules_in(const CliTestingRulesCfg *args)
     int keyed = 0;
     int inside = 0;
     int found = 0;
-    const unsigned long long section_size = cellul.len(&(CatenaFinitaCfg){.src = args->section, .cap = CLI_POOL_BYTES});
+    const unsigned long long section_size = cellul.len(&(CatenaFinitaCfg){.src = args->section, .cap = POOL_BYTES});
     for (unsigned long long start = 0ULL; start < args->size;)
     {
         const unsigned long long end =
-            EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = args->text, .at = start, .size = args->size).stop;
+            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = args->text, .at = start, .size = args->size).stop;
         const char *const line = args->text + start;
         const unsigned long long line_size =
             ((end > start) && (args->text[end - 1u] == '\r')) ? end - start - 1u : end - start;
@@ -252,20 +252,20 @@ void cli_test_rules_get(const CliTestingRulesCfg *args)
     static const char *const s_sections[4] = {"[pytest]", "[tool.pytest.ini_options]", "[pytest]", "[tool:pytest]"};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        char path[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = s_files[at], .joined = path);
+        char path[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = s_files[at], .joined = path);
         unsigned long long size = 0ULL;
-        const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                      .size_pointer = &size, .owner = g_cli_tests_owner);
+        const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                      .size_pointer = &size, .owner = g_tests_owner);
         if (bytes == NULL)
         {
             continue;
         }
         const char *const text = (const char *)bytes;
-        const int read = EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = text, .size = size) &&
+        const int read = EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = text, .size = size) &&
                          EMBED_CALL(cli_testing_rules.test_rules_in, CliTestingRulesCfg, .text = text, .size = size,
                                     .section = s_sections[at], .rules = args->rules);
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_tests_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_tests_owner);
         if (read)
         {
             return;
@@ -300,7 +300,7 @@ EMBED_INLINE unsigned long long testing_character(const TestingCtx *args)
 
 int cli_test_glob(const CliTestingSizeCfg *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->pattern, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->pattern, .cap = POOL_BYTES});
     unsigned long long matched = 0ULL;
     unsigned long long at = 0ULL;
     unsigned long long star = length;
@@ -338,7 +338,7 @@ int cli_test_glob(const CliTestingSizeCfg *args)
             return 0;
         }
     }
-    matched = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = args->pattern,
+    matched = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->pattern,
                          .at = matched, .size = length, .set = "*");
     return matched == length;
 }
@@ -349,10 +349,10 @@ int cli_test_by_name(const CliTestingRulesRuleSizeCfg *args)
     {
         const char *const value = EMBED_CALL(cli_testing_rules_rule.test_rule_value, CliTestingRulesRuleCfg,
                                              .rules_read = args->rules_read, .rule = args->rule, .at = at);
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_POOL_BYTES});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES});
         const int globbed =
-            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = CLI_POOL_BYTES, .byte = '*'}) != NULL) ||
-            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = CLI_POOL_BYTES, .byte = '?'}) != NULL);
+            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '*'}) != NULL) ||
+            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '?'}) != NULL);
         if (globbed ? EMBED_CALL(cli_testing_size.test_glob, CliTestingSizeCfg, .pattern = value, .name = args->name,
                                  .size = args->size)
                     : ((length <= args->size) &&

@@ -8,10 +8,10 @@
 
 #if defined(__APPLE__)
 
-int cli_sea_older_node(const CliSeaSystemCfg *args)
+int sea_older_node(const SeaSystemCfg *args)
 {
     const unsigned long long version[2] = {args->major, args->minor};
-    cli_message_put(&(CliMessageCfg){.id = "sea.macos-needs-postject",
+    command_line_message_put(&(MessageCfg){.id = "sea.macos-needs-postject",
                                      .out = args->err_msg,
                                      .number_names = (const char *const[]){"major", "minor"},
                                      .numbers = version,

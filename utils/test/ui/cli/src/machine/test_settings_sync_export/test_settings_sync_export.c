@@ -14,11 +14,11 @@
 
 static char s_out[1u << 20u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
-static char s_home[CLI_PATH_MAX_LEN];
+static char s_home[PATH_MAX_LEN];
 
-static char s_repo[CLI_PATH_MAX_LEN];
+static char s_repo[PATH_MAX_LEN];
 
 static char s_error[1024];
 
@@ -27,10 +27,10 @@ static VerbaLinea s_err_msg;
 // `text` written to the file `name` under the root, its folder made
 static void file_written(const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
     {
         TEST_ASSERT_TRUE(
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
@@ -41,8 +41,8 @@ static void file_written(const char *name, const char *text)
 // whether the file `name` is under the root
 static int file_is(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
 }
 
@@ -62,8 +62,8 @@ static void repository_created(void)
     static const char *const s_email[3] = {"config", "user.email", "orior@example.com"};
     static const char *const s_name[3] = {"config", "user.name", "orior"};
     cli_unity_folder("settings_sync_repo", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "home", .joined = s_home);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "repo", .joined = s_repo);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "home", .joined = s_home);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "repo", .joined = s_repo);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_repo));
     file_written("home/settings.json", "{\"zoom\": 1.1}");
     file_written("home/themes/Day.json", "{\"name\": \"Day\"}");

@@ -22,7 +22,7 @@ int skeleton_editor_read(const SkeletonEditorRead *args)
     }
     // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
     const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
-    void *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_skeleton_owner);
+    void *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_skeleton_owner);
     if (cell == NULL)
     {
         return 0;
@@ -33,12 +33,12 @@ int skeleton_editor_read(const SkeletonEditorRead *args)
     // a text under REDDO2D_FILE_BYTES fits an unsigned int
     const int read =
         EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = args->text, .length = (unsigned int)args->length,
-                   .skeleton = &skeleton, .owner = g_cli_skeleton_owner, .line_out = &line) == REDDO2D_READ;
+                   .skeleton = &skeleton, .owner = g_skeleton_owner, .line_out = &line) == REDDO2D_READ;
     if (read)
     {
         args->use(&skeleton, args->context);
     }
-    g_platform_guard->buf_release(cell, g_cli_skeleton_owner);
+    g_platform_guard->buf_release(cell, g_skeleton_owner);
     return read;
 }
 
@@ -50,7 +50,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int count = EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton);
     Reddo2dTreeRow *const rows =
-        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dTreeRow), g_cli_skeleton_owner);
+        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dTreeRow), g_skeleton_owner);
     if (rows == NULL)
     {
         return;
@@ -69,10 +69,10 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                    .src = EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = &rows[at]),
                    .cap = REDDO2D_CHAIN_BYTES);
     }
-    g_platform_guard->buf_release(rows, g_cli_skeleton_owner);
+    g_platform_guard->buf_release(rows, g_skeleton_owner);
 }
 
-static void tree_text_read(const CliEachTextLengthCfg *args)
+static void tree_text_read(const EachTextLengthCfg *args)
 {
     (void)skeleton_editor_read(
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = tree_rows_made, .context = NULL});
@@ -80,6 +80,6 @@ static void tree_text_read(const CliEachTextLengthCfg *args)
 
 void skeleton_editor_tree_read(void)
 {
-    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = g_skeleton_editor.key,
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = g_skeleton_editor.key,
                      .each = tree_text_read, .context = NULL);
 }

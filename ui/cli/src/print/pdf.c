@@ -64,7 +64,7 @@ EMBED_INLINE unsigned char cli_win_ansi(const PdfCtx *args)
 // What one call of cli_string works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    unsigned int characters[CLI_PATH_MAX_LEN * 4u];
+    unsigned int characters[PATH_MAX_LEN * 4u];
 } CliStringCell;
 
 // cli_string, working in `cell`
@@ -77,7 +77,7 @@ EMBED_INLINE void cli_string_with(const PdfCtx *args, CliStringCell *cell)
     {
         // the text read a piece at a time, each piece cut where a character starts, or whole where none starts in it
         const unsigned long long left = args->length - done;
-        const unsigned long long max = (left < CLI_PATH_MAX_LEN) ? left : CLI_PATH_MAX_LEN;
+        const unsigned long long max = (left < PATH_MAX_LEN) ? left : PATH_MAX_LEN;
         unsigned long long cut = max;
         while ((cut > 0ULL) && (cut < left) && ((((unsigned char)text[done + cut]) & 0xc0u) == 0x80u))
         {
@@ -86,7 +86,7 @@ EMBED_INLINE void cli_string_with(const PdfCtx *args, CliStringCell *cell)
         const unsigned long long piece = (cut > 0ULL) ? cut : max;
         const unsigned long long count =
             EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text + done, .size = piece,
-                       .characters = cell->characters, .capacity_u64 = CLI_PATH_MAX_LEN * 4u);
+                       .characters = cell->characters, .capacity_u64 = PATH_MAX_LEN * 4u);
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {
             const unsigned char byte = EMBED_CALL(cli_win_ansi, PdfCtx, .character = cell->characters[at]);
@@ -105,7 +105,7 @@ EMBED_INLINE void cli_string_with(const PdfCtx *args, CliStringCell *cell)
 // `length` bytes of `text` as a PDF string of WinAnsi bytes, its brackets and backslashes escaped
 EMBED_INLINE void cli_string(const PdfCtx *args)
 {
-    CliStringCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_print_owner);
+    CliStringCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_print_owner);
     if (cell == NULL)
     {
         return;
@@ -113,7 +113,7 @@ EMBED_INLINE void cli_string(const PdfCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_string_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_print_owner);
+    g_platform_guard->buf_release(cell, g_print_owner);
 }
 
 // a hex digit in upper case
@@ -126,7 +126,7 @@ EMBED_INLINE char cli_upper_hex(const PdfCtx *args)
 // What one call of cli_text_string works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    unsigned int characters[CLI_PATH_MAX_LEN];
+    unsigned int characters[PATH_MAX_LEN];
 } CliTextStringCell;
 
 // cli_text_string, working in `cell`
@@ -136,8 +136,8 @@ EMBED_INLINE void cli_text_string_with(const PdfCtx *args, CliTextStringCell *ce
     mmgr_line_put(args->out, "<FEFF");
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}),
-                   .characters = cell->characters, .capacity_u64 = CLI_PATH_MAX_LEN);
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}),
+                   .characters = cell->characters, .capacity_u64 = PATH_MAX_LEN);
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         const unsigned int character = cell->characters[at];
@@ -163,7 +163,7 @@ EMBED_INLINE void cli_text_string_with(const PdfCtx *args, CliTextStringCell *ce
 // `text` as a PDF text string in UTF-16, for the document's title
 EMBED_INLINE void cli_text_string(const PdfCtx *args)
 {
-    CliTextStringCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_print_owner);
+    CliTextStringCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_print_owner);
     if (cell == NULL)
     {
         return;
@@ -171,7 +171,7 @@ EMBED_INLINE void cli_text_string(const PdfCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_text_string_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_print_owner);
+    g_platform_guard->buf_release(cell, g_print_owner);
 }
 
 // a number written with `positions` digits after the point, rounded
@@ -203,7 +203,7 @@ EMBED_INLINE void cli_shade(const PdfCtx *args)
 }
 
 // one row's number or piece written at `x` on its baseline
-EMBED_INLINE void cli_show(const PdfCtx *args)
+EMBED_INLINE void machine_show(const PdfCtx *args)
 {
     // the face at the text's size, 9.5 points
     mmgr_line_ch(args->out, '/');
@@ -251,8 +251,9 @@ EMBED_INLINE void cli_content(const PdfCtx *args)
                 (args->positioned->number_columns > 2ULL) ? (args->positioned->number_columns - 2ULL) : 0ULL;
             mmgr_line_decimal_columns(&line, row->number, (unsigned int)width);
             const unsigned long long length = mmgr_line_finish(&line);
-            EMBED_CALL(cli_show, PdfCtx, .out = args->out, .face = "F1", .x = CLI_PRINT_MARGIN, .baseline = baseline,
-                       .rgb = number_tint, .text = number, .length = (length < sizeof(number)) ? length : 0ULL);
+            EMBED_CALL(machine_show, PdfCtx, .out = args->out, .face = "F1", .x = CLI_PRINT_MARGIN,
+                       .baseline = baseline, .rgb = number_tint, .text = number,
+                       .length = (length < sizeof(number)) ? length : 0ULL);
         }
         for (unsigned int at = 0u; at < row->pieces; at += 1u)
         {
@@ -260,7 +261,7 @@ EMBED_INLINE void cli_content(const PdfCtx *args)
             static const char *const s_faces[4] = {"F1", "F2", "F3", "F4"};
             const float x =
                 CLI_PRINT_MARGIN + ((float)(args->positioned->number_columns + piece->column) * CLI_PRINT_ADVANCE);
-            EMBED_CALL(cli_show, PdfCtx, .out = args->out,
+            EMBED_CALL(machine_show, PdfCtx, .out = args->out,
                        .face = s_faces[(piece->bold ? 1u : 0u) | (piece->italic ? 2u : 0u)], .x = x,
                        .baseline = baseline, .rgb = piece->color, .text = args->positioned->text + piece->text,
                        .length = piece->length);
@@ -289,18 +290,18 @@ void cli_print_pdf(const CliPrintLayoutListingOutCfg *args)
     // the pages printed, the objects' offsets and a page's contents, in cells sized to the pages arranged
     const unsigned int max = (positioned->pages < CLI_PRINT_PAGES) ? positioned->pages : CLI_PRINT_PAGES;
     unsigned int *const printed = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)max + 1ULL) * sizeof(unsigned int), g_cli_print_owner);
+        ((unsigned long long)max + 1ULL) * sizeof(unsigned int), g_print_owner);
     unsigned long long *const offsets =
-        g_platform_guard->temporary_buf_alloc((7ULL + (2ULL * max)) * sizeof(unsigned long long), g_cli_print_owner);
+        g_platform_guard->temporary_buf_alloc((7ULL + (2ULL * max)) * sizeof(unsigned long long), g_print_owner);
     PlatformText content;
-    platform_text_begun(&content, CLI_PDF_CONTENT_CAPACITY, platform_place_g_cli_print_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&content, CLI_PDF_CONTENT_CAPACITY, platform_place_g_print_owner, PLATFORM_TIER_TEMPORARY);
     const int begun = content.cell != NULL;
     *pages = 0ULL;
     if ((printed == NULL) || (offsets == NULL) || !begun)
     {
         // with no capacity to write it in, the call writes nothing
-        g_platform_guard->buf_release(printed, g_cli_print_owner);
-        g_platform_guard->buf_release(offsets, g_cli_print_owner);
+        g_platform_guard->buf_release(printed, g_print_owner);
+        g_platform_guard->buf_release(offsets, g_print_owner);
         platform_text_ended(&content);
         return;
     }
@@ -380,7 +381,7 @@ void cli_print_pdf(const CliPrintLayoutListingOutCfg *args)
     mmgr_line_decimal(args->out, xref, 1u);
     mmgr_line_put(args->out, "\n%%EOF\n");
     *pages = count;
-    g_platform_guard->buf_release(printed, g_cli_print_owner);
-    g_platform_guard->buf_release(offsets, g_cli_print_owner);
+    g_platform_guard->buf_release(printed, g_print_owner);
+    g_platform_guard->buf_release(offsets, g_print_owner);
     platform_text_ended(&content);
 }

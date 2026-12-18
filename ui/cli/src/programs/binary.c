@@ -23,8 +23,8 @@ static const char *const s_debug_runtime[7] = {"vcruntime140d.dll", "vcruntime14
 // the call that grows as the libraries' imports fill it
 typedef struct
 {
-    char name[CLI_NAME_MAX_LEN];
-    char by[CLI_NAME_MAX_LEN];
+    char name[NAME_MAX_LEN];
+    char by[NAME_MAX_LEN];
 } CliQueued;
 
 // a movable cell of the call and its bytes
@@ -83,8 +83,8 @@ typedef struct
     unsigned long long rva;
     unsigned long long *offset;
     unsigned int machine;
-    char (*folders)[CLI_PATH_MAX_LEN];
-    const char (*folders_callback)[CLI_PATH_MAX_LEN];
+    char (*folders)[PATH_MAX_LEN];
+    const char (*folders_callback)[PATH_MAX_LEN];
     const CarcerMovableEntry *folders_cell;
     char *at;
     const char *path;
@@ -97,17 +97,17 @@ typedef struct
     unsigned int queued;
     const char *by;
 } BinaryCtx;
-// a name in lower case into `out`, sized for CLI_NAME_MAX_LEN
+// a name in lower case into `out`, sized for NAME_MAX_LEN
 EMBED_INLINE void cli_lower(const BinaryCtx *args)
 {
     char *out = args->out;
-    (void)EMBED_CALL(cli_text_out_capacity.lowered_into, CliTextOutCapacityCfg, .out_capacity = out,
-                     .capacity = CLI_NAME_MAX_LEN, .text = args->name);
+    (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = out,
+                     .capacity = NAME_MAX_LEN, .text = args->name);
 }
 
 // the cell of `store` grown to `needed` bytes where it is less, doubled from its size. The call copies its records
 // over, and gives the cell before back. 1, or 0 where the cells cannot meet it
-EMBED_INLINE int cli_cell_grown(const BinaryCtx *args)
+EMBED_INLINE int toolchains_cell_grown(const BinaryCtx *args)
 {
     CliBinaryCell *const store = args->store;
     if (args->needed <= store->bytes)
@@ -119,7 +119,7 @@ EMBED_INLINE int cli_cell_grown(const BinaryCtx *args)
     // the ask, and the coverage report drops the arm of an ask past it
     const unsigned long long bytes =
         (doubled < args->needed) ? args->needed : doubled; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_programs_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_programs_owner);
     if (cell == NULL)
     {
         return 0;
@@ -134,7 +134,7 @@ EMBED_INLINE int cli_cell_grown(const BinaryCtx *args)
     }
     if (store->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(store->cell, g_cli_programs_owner);
+        (void)g_platform_guard->movable_buf_release(store->cell, g_programs_owner);
     }
     store->cell = cell;
     store->bytes = bytes;
@@ -145,7 +145,7 @@ EMBED_INLINE int cli_cell_grown(const BinaryCtx *args)
 // 1, or 0 where the cells cannot hold it
 EMBED_INLINE int cli_queued_put(const BinaryCtx *args)
 {
-    if (!EMBED_CALL(cli_cell_grown, BinaryCtx, .store = args->store,
+    if (!EMBED_CALL(toolchains_cell_grown, BinaryCtx, .store = args->store,
                     .needed = ((unsigned long long)args->queued + 1ULL) * sizeof(CliQueued)))
     {
         return 0;
@@ -165,11 +165,11 @@ EMBED_INLINE int cli_queued_put(const BinaryCtx *args)
     return 1;
 }
 
-EMBED_INLINE int cli_on_list(const BinaryCtx *args)
+EMBED_INLINE int on_list(const BinaryCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->lower, .other = args->names[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->lower, .other = args->names[at], .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -213,14 +213,14 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
     unsigned int capacity = args->capacity_u32;
     if (size < 0x40ULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("binary.file-ends-inside-headers"));
+        mmgr_line_put(args->err_msg, command_line_message("binary.file-ends-inside-headers"));
         return -1;
     }
     const unsigned long long pe = EMBED_CALL(cli_binary_bytes_size.number, CliBinaryBytesSizeCfg, .bytes = bytes,
                                              .size = size, .at = 0x3cu, .width = 4u);
     if (((pe + 4ULL) > size) || (memor.cmp(&(MemoriaCfg){.src = bytes + pe, .other = "PE\0\0", .bytes = 4u}) != 0))
     {
-        mmgr_line_put(args->err_msg, cli_message("binary.file-not-windows-executable"));
+        mmgr_line_put(args->err_msg, command_line_message("binary.file-not-windows-executable"));
         return -1;
     }
     // a machine and a count of sections are 16 bits
@@ -235,7 +235,7 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
                                                 .size = size, .at = optional, .width = 2u);
     if ((magic != 0x20bu) && (magic != 0x10bu))
     {
-        mmgr_line_put(args->err_msg, cli_message("binary.impero-does-not-support"));
+        mmgr_line_put(args->err_msg, command_line_message("binary.impero-does-not-support"));
         return -1;
     }
     const unsigned long long directories = optional + ((magic == 0x20bu) ? 112ULL : 96ULL);
@@ -272,7 +272,7 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
             }
             at += step;
             unsigned long long name_at = 0ULL;
-            char name[CLI_NAME_MAX_LEN];
+            char name[NAME_MAX_LEN];
             if (!EMBED_CALL(cli_offset, BinaryCtx, .bytes = bytes, .size = size, .table = table, .sections = sections,
                             .rva = name_rva, .offset = &name_at) ||
                 !EMBED_CALL(cli_binary_bytes.text, CliBinaryBytesCfg, .bytes = bytes, .size = size, .at = name_at,
@@ -280,15 +280,15 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
             {
                 continue;
             }
-            char lower[CLI_NAME_MAX_LEN];
+            char lower[NAME_MAX_LEN];
             EMBED_CALL(cli_lower, BinaryCtx, .name = name, .out = lower);
             int known = 0;
             int index = 0;
             while (!known && (index < count))
             {
-                char other[CLI_NAME_MAX_LEN];
+                char other[NAME_MAX_LEN];
                 EMBED_CALL(cli_lower, BinaryCtx, .name = args->names[index], .out = other);
-                known = cellul.eq(&(CatenaFinitaCfg){.src = other, .other = lower, .cap = CLI_POOL_BYTES});
+                known = cellul.eq(&(CatenaFinitaCfg){.src = other, .other = lower, .cap = POOL_BYTES});
                 index += 1;
             }
             if (!known && ((unsigned int)count < capacity))
@@ -296,7 +296,7 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
                 memor.cpy(
                     &(MemoriaCfg){.dst = args->names[count],
                                   .src = name,
-                                  .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}) + 1u});
+                                  .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
                 count += 1;
             }
         }
@@ -308,34 +308,34 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
 // 64-bit system. Also the old 16-bit System folder, and the Windows folder
 EMBED_INLINE unsigned int cli_windows_folders(const BinaryCtx *args)
 {
-    char windows[CLI_PATH_MAX_LEN];
+    char windows[PATH_MAX_LEN];
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "SystemRoot",
                     .value_out = windows, .capacity = sizeof(windows)))
     {
         memor.cpy(
             &(MemoriaCfg){.dst = windows,
                           .src = "C:\\Windows",
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = "C:\\Windows", .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = "C:\\Windows", .cap = POOL_BYTES}) + 1u});
     }
-    char wow[CLI_PATH_MAX_LEN];
+    char wow[PATH_MAX_LEN];
     VerbaLinea line = {wow, sizeof(wow), 0ULL};
     mmgr_line_put(&line, windows);
     mmgr_line_put(&line, "\\SysWOW64");
     mmgr_line_finish(&line);
-    VerbaLinea system = {args->folders[0], CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea system = {args->folders[0], PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&system, windows);
     mmgr_line_put(&system, ((args->machine == 0x14cu) &&
                             EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = wow))
                                ? "\\SysWOW64"
                                : "\\System32");
     mmgr_line_finish(&system);
-    VerbaLinea old = {args->folders[1], CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea old = {args->folders[1], PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&old, windows);
     mmgr_line_put(&old, "\\System");
     mmgr_line_finish(&old);
     memor.cpy(&(MemoriaCfg){.dst = args->folders[2],
                             .src = windows,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = windows, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = windows, .cap = POOL_BYTES}) + 1u});
     return 3u;
 }
 
@@ -344,7 +344,7 @@ EMBED_INLINE int cli_in_folders(const BinaryCtx *args)
 {
     for (unsigned int each = 0u; each < args->count; each += 1u)
     {
-        VerbaLinea line = {args->at, CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea line = {args->at, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, args->folders_callback[each]);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, args->name);
@@ -357,18 +357,18 @@ EMBED_INLINE int cli_in_folders(const BinaryCtx *args)
     return 0;
 }
 
-// the library `name` in one of the `count` folders of the cell, each CLI_PATH_MAX_LEN bytes from its place, its path
+// the library `name` in one of the `count` folders of the cell, each PATH_MAX_LEN bytes from its place, its path
 // into `at`: 1, or 0
 EMBED_INLINE int cli_in_cell(const BinaryCtx *args)
 {
     for (unsigned int each = 0u; each < args->count; each += 1u)
     {
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->folders_cell,
-                                                                     .offset = (embed_word)each * CLI_PATH_MAX_LEN,
+                                                                     .offset = (embed_word)each * PATH_MAX_LEN,
                                                                      .dst = folder,
-                                                                     .bytes = CLI_PATH_MAX_LEN});
-        VerbaLinea line = {args->at, CLI_PATH_MAX_LEN, 0ULL};
+                                                                     .bytes = PATH_MAX_LEN});
+        VerbaLinea line = {args->at, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, folder);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, args->name);
@@ -389,18 +389,18 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
     unsigned long long size = args->size;
     const char *path = args->path;
     // the names one file imports, a cell of the temporary tier for the call, read again for each library found
-    char (*const imported)[CLI_NAME_MAX_LEN] = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)CLI_BINARY_LIBRARIES * CLI_NAME_MAX_LEN, g_cli_programs_owner);
+    char (*const imported)[NAME_MAX_LEN] = g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)CLI_BINARY_LIBRARIES * NAME_MAX_LEN, g_programs_owner);
     if (imported == NULL)
     {
         return 0;
     }
-    char folder[CLI_PATH_MAX_LEN];
-    char windows[3][CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char windows[3][PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){
-        .dst = folder, .src = path, .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
-    char *cut = folder + cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES});
-    cut = folder + EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = folder,
+        .dst = folder, .src = path, .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
+    char *cut = folder + cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES});
+    cut = folder + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = folder,
                               .at = (unsigned long long)(cut - folder), .set = "/\\");
     const char *const program = path + (cut - folder);
     if (cut > folder)
@@ -411,16 +411,16 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = folder,
                                 .src = ".",
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = POOL_BYTES}) + 1u});
     }
-    const CliToolchainsFolders system_folders = cli_toolchains_system_folders();
+    const ToolchainsFolders system_folders = toolchains_system_folders();
     unsigned int machine = 0u;
     const int imports =
         EMBED_CALL(cli_binary_err_msg.pe_imports, CliBinaryErrMsgCfg, .bytes = bytes, .size = size, .machine = &machine,
                    .names = imported, .count_i32 = 0, .capacity_u32 = CLI_BINARY_LIBRARIES, .err_msg = args->err_msg);
     if (imports < 0)
     {
-        g_platform_guard->buf_release(imported, g_cli_programs_owner);
+        g_platform_guard->buf_release(imported, g_programs_owner);
         return 0;
     }
     const unsigned int system = EMBED_CALL(cli_windows_folders, BinaryCtx, .machine = machine, .folders = windows);
@@ -441,15 +441,15 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
         CliQueued one;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = queue.cell, .offset = (embed_word)next * sizeof(CliQueued), .dst = &one, .bytes = sizeof(one)});
-        char lower[CLI_NAME_MAX_LEN];
+        char lower[NAME_MAX_LEN];
         EMBED_CALL(cli_lower, BinaryCtx, .name = one.name, .out = lower);
-        int known = (cellul.starts(&(CatenaFinitaCfg){.src = lower, .other = "api-ms-", .cap = CLI_POOL_BYTES})) ||
-                    (cellul.starts(&(CatenaFinitaCfg){.src = lower, .other = "ext-ms-", .cap = CLI_POOL_BYTES}));
+        int known = (cellul.starts(&(CatenaFinitaCfg){.src = lower, .other = "api-ms-", .cap = POOL_BYTES})) ||
+                    (cellul.starts(&(CatenaFinitaCfg){.src = lower, .other = "ext-ms-", .cap = POOL_BYTES}));
         // the report knows a library, case aside
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = one.name, .cap = CLI_NAME_MAX_LEN});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = one.name, .cap = NAME_MAX_LEN});
         for (unsigned int at = 0u; !known && (at < args->report->libraries); at += 1u)
         {
-            known = EMBED_CALL(cli_text_size_one.same_folded, CliTextSizeOneCfg, .one = one.name, .size = length,
+            known = EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .one = one.name, .size = length,
                                .other_pointer = args->report->library[at].name);
         }
         if (known || (args->report->libraries >= CLI_BINARY_LIBRARIES))
@@ -462,25 +462,25 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = library->name, .src = one.name, .bytes = length + 1ULL});
         memor.cpy(&(MemoriaCfg){.dst = library->by,
                                 .src = one.by,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = one.by, .cap = CLI_NAME_MAX_LEN}) + 1u});
-        char adjacent[1][CLI_PATH_MAX_LEN];
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = one.by, .cap = NAME_MAX_LEN}) + 1u});
+        char adjacent[1][PATH_MAX_LEN];
         memor.cpy(&(MemoriaCfg){.dst = adjacent[0],
                                 .src = folder,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}) + 1u});
         library->has_at = 1;
-        if (EMBED_CALL(cli_in_folders, BinaryCtx, .folders_callback = (const char (*)[CLI_PATH_MAX_LEN])adjacent,
+        if (EMBED_CALL(cli_in_folders, BinaryCtx, .folders_callback = (const char (*)[PATH_MAX_LEN])adjacent,
                        .count = 1u, .name = one.name, .at = library->at))
         {
             library->found = CLI_FOUND_ADJACENT;
         }
-        else if (EMBED_CALL(cli_in_folders, BinaryCtx, .folders_callback = (const char (*)[CLI_PATH_MAX_LEN])windows,
+        else if (EMBED_CALL(cli_in_folders, BinaryCtx, .folders_callback = (const char (*)[PATH_MAX_LEN])windows,
                             .count = system, .name = one.name, .at = library->at))
         {
-            if (EMBED_CALL(cli_on_list, BinaryCtx, .lower = lower, .names = s_debug_runtime, .count = 7u))
+            if (EMBED_CALL(on_list, BinaryCtx, .lower = lower, .names = s_debug_runtime, .count = 7u))
             {
                 library->found = CLI_FOUND_DEBUG_RUNTIME;
             }
-            else if (EMBED_CALL(cli_on_list, BinaryCtx, .lower = lower, .names = s_redistributable, .count = 9u))
+            else if (EMBED_CALL(on_list, BinaryCtx, .lower = lower, .names = s_redistributable, .count = 9u))
             {
                 library->found = CLI_FOUND_REDISTRIBUTABLE;
             }
@@ -501,7 +501,7 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
         }
         else
         {
-            library->found = EMBED_CALL(cli_on_list, BinaryCtx, .lower = lower, .names = s_debug_runtime, .count = 7u)
+            library->found = EMBED_CALL(on_list, BinaryCtx, .lower = lower, .names = s_debug_runtime, .count = 7u)
                                  ? CLI_FOUND_DEBUG_RUNTIME
                                  : CLI_FOUND_MISSING;
             library->has_at = 0;
@@ -511,12 +511,12 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
                                 (library->found == CLI_FOUND_ORIOR_PATH));
         unsigned long long more_size = 0ULL;
         const unsigned char *const more =
-            looked ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = library->at,
-                                .size_pointer = &more_size, .owner = g_cli_programs_owner)
+            looked ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = library->at,
+                                .size_pointer = &more_size, .owner = g_programs_owner)
                    : NULL;
         if (more != NULL)
         {
-            char err_buf[CLI_PATH_MAX_LEN];
+            char err_buf[PATH_MAX_LEN];
             VerbaLinea ignored = {err_buf, sizeof(err_buf), 0ULL};
             unsigned int more_machine = 0u;
             const int found = EMBED_CALL(cli_binary_err_msg.pe_imports, CliBinaryErrMsgCfg, .bytes = more,
@@ -528,15 +528,15 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
                                   .by = library->name);
                 queued += room ? 1u : 0u;
             }
-            g_platform_guard->buf_release((void *)(embed_word)more, g_cli_programs_owner);
+            g_platform_guard->buf_release((void *)(embed_word)more, g_programs_owner);
         }
         next += 1u;
     }
     if (queue.cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(queue.cell, g_cli_programs_owner);
+        (void)g_platform_guard->movable_buf_release(queue.cell, g_programs_owner);
     }
-    g_platform_guard->buf_release(imported, g_cli_programs_owner);
+    g_platform_guard->buf_release(imported, g_programs_owner);
     return 1;
 }
 
@@ -551,9 +551,9 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     report->has_glibc = 0;
     report->glibc[0] = '\0';
     // the reader names the program, and the readers below take its folder in the room of a path
-    if (cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}) == CLI_PATH_MAX_LEN)
+    if (cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) == PATH_MAX_LEN)
     {
-        cli_message_put(&(CliMessageCfg){.id = "binary.path-too-long",
+        command_line_message_put(&(MessageCfg){.id = "binary.path-too-long",
                                          .out = err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){path},
@@ -561,11 +561,11 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
         return 0;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                  .size_pointer = &size, .owner = g_cli_programs_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                  .size_pointer = &size, .owner = g_programs_owner);
     if (bytes == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "pages.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "pages.cannot-read",
                                          .out = err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){path},
@@ -589,16 +589,16 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     else if ((size >= 4u) && ((memor.cmp(&(MemoriaCfg){.src = bytes, .other = "\xcf\xfa\xed\xfe", .bytes = 4u}) == 0) ||
                               (memor.cmp(&(MemoriaCfg){.src = bytes, .other = "\xca\xfe\xba\xbe", .bytes = 4u}) == 0)))
     {
-        mmgr_line_put(err_msg, cli_message("binary.impero-reads-libraries-windows"));
+        mmgr_line_put(err_msg, command_line_message("binary.impero-reads-libraries-windows"));
     }
     else
     {
-        cli_message_put(&(CliMessageCfg){.id = "binary.not-executable-impero-supports",
+        command_line_message_put(&(MessageCfg){.id = "binary.not-executable-impero-supports",
                                          .out = err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){path},
                                          .count = 1u});
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_programs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_programs_owner);
     return read;
 }

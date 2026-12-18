@@ -4,12 +4,12 @@
 #include "../text/text.h"
 #include "executables_internal.h"
 
-void cli_executables_order(const CliExecutablesFoundCtx *args)
+void executables_order(const ExecutablesFoundCtx *args)
 {
-    g_platform_guard->buf_release(args->found->order, g_cli_executables_owner);
+    g_platform_guard->buf_release(args->found->order, g_executables_owner);
     args->found->order = (args->found->count != 0u)
                              ? g_platform_guard->temporary_buf_alloc(args->found->count * sizeof(*args->found->order),
-                                                                     g_cli_executables_owner)
+                                                                     g_executables_owner)
                              : NULL;
     if (args->found->order == NULL)
     {
@@ -22,11 +22,11 @@ void cli_executables_order(const CliExecutablesFoundCtx *args)
         unsigned int place = at;
         while (place > 0u)
         {
-            const CliExecutable *const before = &args->found->item[args->found->order[place - 1u]];
-            const CliExecutable *const one = &args->found->item[at];
-            const int order = EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = before->script,
+            const Executable *const before = &args->found->item[args->found->order[place - 1u]];
+            const Executable *const one = &args->found->item[at];
+            const int order = EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = before->script,
                                          .other_pointer = one->script);
-            if ((order < 0) || ((order == 0) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
+            if ((order < 0) || ((order == 0) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
                                                             .one = before->name, .other_pointer = one->name) <= 0)))
             {
                 break;

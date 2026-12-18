@@ -73,27 +73,27 @@ static void line_kept(VerbaLinea *into, const char *text, unsigned long long siz
     (void)mmgr_line_finish(into);
 }
 
-static void out_given(const CliCommandLineCtx *args)
+static void out_given(const CommandLineCommandLineCtx *args)
 {
     line_kept(&s_out, args->text, CLI_UNITY_LENGTH(args->text));
 }
 
-static void err_given(const CliCommandLineCtx *args)
+static void err_given(const CommandLineCommandLineCtx *args)
 {
     line_kept(&s_err, args->text, CLI_UNITY_LENGTH(args->text));
 }
 
-static void out_line_given(const CliCommandLineTextSizeCtx *args)
+static void out_line_given(const CommandLineTextSizeCtx *args)
 {
     line_kept(&s_out, args->text, args->size);
 }
 
-static void err_line_given(const CliCommandLineTextSizeCtx *args)
+static void err_line_given(const CommandLineTextSizeCtx *args)
 {
     line_kept(&s_err, args->text, args->size);
 }
 
-static int tree_given(const CliCommandLineNamedCfg *args)
+static int tree_given(const CommandLineNamedCfg *args)
 {
     if (!s_tree_found)
     {
@@ -110,10 +110,10 @@ static int language_given(const CliFormatCfg *args)
     const unsigned long long length = CLI_UNITY_LENGTH(args->path);
     const char *const id =
         ((length >= 2ULL) &&
-         cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 2ULL, .other = ".c", .cap = CLI_POOL_BYTES}))
+         cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 2ULL, .other = ".c", .cap = POOL_BYTES}))
             ? "c"
         : ((length >= 3ULL) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 3ULL, .other = ".py", .cap = CLI_POOL_BYTES}))
+           cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - 3ULL, .other = ".py", .cap = POOL_BYTES}))
             ? "python"
             : NULL;
     if (id != NULL)
@@ -138,7 +138,7 @@ static int run_line_given(const CliRunFileCfg *args)
     return 1;
 }
 
-static int bash_given(const CliRunnerNameCfg *args)
+static int bash_given(const RunnerNameCfg *args)
 {
     if (!s_bash_found)
     {
@@ -149,7 +149,7 @@ static int bash_given(const CliRunnerNameCfg *args)
     return 1;
 }
 
-static int spawn_given(const CliWordsErrMsgSettingsCtx *args)
+static int spawn_given(const WordsErrMsgSettingsCtx *args)
 {
     VerbaLinea words = {s_spawn_words, sizeof(s_spawn_words), 0ULL};
     for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
@@ -170,7 +170,7 @@ static int spawn_given(const CliWordsErrMsgSettingsCtx *args)
 // a validator for c alone
 static int tool_for_given(const CliValidateCfg *args)
 {
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "c", .cap = CLI_POOL_BYTES}))
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "c", .cap = POOL_BYTES}))
     {
         return 0;
     }
@@ -182,7 +182,7 @@ static int tool_for_given(const CliValidateCfg *args)
 static int validate_given(const CliValidatePathCfg *args)
 {
     if (cellul.find(&(CatenaFinitaCfg){
-            .src = args->path, .cap = CLI_POOL_BYTES, .other = "broken", .other_cap = CLI_POOL_BYTES}) != NULL)
+            .src = args->path, .cap = POOL_BYTES, .other = "broken", .other_cap = POOL_BYTES}) != NULL)
     {
         mmgr_line_put(args->err_msg, "the checker failed");
         return 0;
@@ -216,9 +216,9 @@ static int file_write_given(const QueryPathBytesSizeCtx *args)
 }
 
 // a trim as the tree trims, with an empty line read as one of text where the case asks
-static void trim_given(const CliTextSizeFromU64sCfg *args)
+static void trim_given(const TextSizeFromU64sCfg *args)
 {
-    cli_text_trim(args);
+    text_trim(args);
     if (s_trim_blank && (args->size == 0ULL))
     {
         *args->to_u64s = *args->from_u64s + 1ULL;
@@ -237,7 +237,7 @@ static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
 static void *temporary_counted(size_t size, const CellOwner *owner)
 {
-    if ((owner == g_cli_command_line_owner) && (s_grants != ~0u))
+    if ((owner == g_command_line_owner) && (s_grants != ~0u))
     {
         if (s_grants == 0u)
         {
@@ -248,23 +248,23 @@ static void *temporary_counted(size_t size, const CellOwner *owner)
     return pool_guard()->temporary_buf_alloc(size, owner);
 }
 
-static const CliTextSizeFromU64sNs s_test_trim = {.lead = cli_text_prefix, .trim = trim_given};
+static const TextSizeFromU64sNs s_test_trim = {.lead = text_prefix, .trim = trim_given};
 
 // whether the test's writer of JSON runs past the made buffer after what it writes
 static int s_pretty_long;
 
-static void json_write_given(const CliJsonTreeNodeOutCfg *args)
+static void json_write_given(const JsonTreeNodeOutCfg *args)
 {
-    cli_json_write(args);
+    json_tree_json_write(args);
     if (s_pretty_long)
     {
         long_put(args->out, 17ULL << 20u);
     }
 }
 
-static const CliJsonTreeNodeOutNs s_test_json_out = {.json_write = json_write_given,
-                                                     .json_write_capacity = cli_json_write_capacity,
-                                                     .json_pretty_capacity = cli_json_pretty_capacity};
+static const JsonTreeNodeOutNs s_test_json_out = {.json_write = json_write_given,
+                                                     .json_write_capacity = json_tree_json_write_capacity,
+                                                     .json_pretty_capacity = json_tree_json_pretty_capacity};
 
 // a path made full as the tree makes it, refused for a word that starts with !
 static int path_full_given(const QueryCapacityPathCtx *args)
@@ -273,16 +273,16 @@ static int path_full_given(const QueryCapacityPathCtx *args)
 }
 
 static const QueryCapacityPathNs s_test_capacity_path = {.path_full = path_full_given};
-static const CliCommandLineNsTable s_test_command_line = {
-    .out = out_given, .err = err_given, .contains_word = cli_contains_word};
-static const CliCommandLineTextSizeNs s_test_text_size = {
-    .out_line = out_line_given, .err_line = err_line_given, .cut = cli_cut};
-static const CliCommandLineNamedNs s_test_named = {.tree = tree_given};
+static const CommandLineNsTable s_test_command_line = {
+    .out = out_given, .err = err_given, .contains_word = command_line_contains_word};
+static const CommandLineTextSizeNs s_test_text_size = {
+    .out_line = out_line_given, .err_line = err_line_given, .cut = command_line_cut};
+static const CommandLineNamedNs s_test_named = {.tree = tree_given};
 static const CliFormatNs s_test_format = {.language_get = language_given};
 static const CliRunFileNs s_test_run_file = {.quote = cli_run_file_quote, .line = run_line_given};
-static const CliRunnerNameNs s_test_runner_name = {
-    .bash = bash_given, .python = cli_runner_python, .build = cli_runner_build};
-static const CliWordsErrMsgSettingsNs s_test_spawn = {.spawn_share = spawn_given};
+static const RunnerNameNs s_test_runner_name = {
+    .bash = bash_given, .python = runner_python, .build = runner_build};
+static const WordsErrMsgSettingsNs s_test_spawn = {.spawn_share = spawn_given};
 static const CliValidateNs s_test_validate = {.tool_for = tool_for_given};
 static const CliValidatePathNs s_test_validate_path = {.validate = validate_given};
 static const CliFormatPathNs s_test_format_path = {.format = format_given};
@@ -290,45 +290,45 @@ static const QueryPathBytesSizeNs s_test_bytes = {
     .file_write = file_write_given, .writer_file = query_writer_file, .writer_leave = query_writer_leave};
 
 // the source compiled here, with the test's output, tree, languages, runs, validator, formatter and writes
-#define cli_command_line_internal s_test_command_line
-#define cli_command_line_text_size_internal s_test_text_size
-#define cli_command_line_named s_test_named
+#define command_line_internal s_test_command_line
+#define command_line_text_size_internal s_test_text_size
+#define command_line_named s_test_named
 #define cli_format_table s_test_format
 #define cli_run_file s_test_run_file
-#define cli_runner_name s_test_runner_name
-#define cli_words_err_msg_settings_internal s_test_spawn
+#define runner_name s_test_runner_name
+#define words_err_msg_settings_internal s_test_spawn
 #define cli_validate s_test_validate
 #define cli_validate_path s_test_validate_path
 #define cli_format_path s_test_format_path
 #define query_path_bytes_size_internal s_test_bytes
-#define cli_text_size_from_u_64s s_test_trim
-#define cli_json_tree_node_out s_test_json_out
+#define text_size_from_u_64s s_test_trim
+#define json_tree_node_out s_test_json_out
 #define query_capacity_path_internal s_test_capacity_path
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/command_line/command_line_files.c"
-#undef cli_text_size_from_u_64s
-#undef cli_json_tree_node_out
+#undef text_size_from_u_64s
+#undef json_tree_node_out
 #undef query_capacity_path_internal
 #undef g_platform_guard
-#undef cli_command_line_internal
-#undef cli_command_line_text_size_internal
-#undef cli_command_line_named
+#undef command_line_internal
+#undef command_line_text_size_internal
+#undef command_line_named
 #undef cli_format_table
 #undef cli_run_file
-#undef cli_runner_name
-#undef cli_words_err_msg_settings_internal
+#undef runner_name
+#undef words_err_msg_settings_internal
 #undef cli_validate
 #undef cli_validate_path
 #undef cli_format_path
 #undef query_path_bytes_size_internal
 
 // the folder of a case's files
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 // the full path of the file `name` of the case's folder into `path`
 static void path_of(const char *name, char *path)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
 }
 
 void setUp(void)
@@ -366,22 +366,24 @@ void tearDown(void)
 void test_run_file_takes_one_file(void)
 {
     const char *const words[2] = {"a.py", "b.py"};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-files.run-file-needs-one"), s_err_text);
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-files.run-file-needs-one"), s_err_text);
 }
 
 void test_run_file_outside_a_tree_says_why(void)
 {
     const char *const words[1] = {"a.py"};
     s_tree_found = 0;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("no tree\n", s_err_text);
 }
 
 void test_run_file_of_a_language_with_no_runner_names_the_file(void)
 {
     const char *const words[1] = {"notes.txt"};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("notes.txt", s_err_text);
 }
 
@@ -389,7 +391,8 @@ void test_run_file_whose_runner_has_no_line_says_why(void)
 {
     const char *const words[1] = {"a.py"};
     s_run_json = NULL;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("no runner line\n", s_err_text);
 }
 
@@ -397,10 +400,12 @@ void test_run_file_whose_line_is_no_text_or_with_no_bash_runs_nothing(void)
 {
     const char *const words[1] = {"a.py"};
     s_run_json = "{\"line\": 3}";
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     s_run_json = "{\"line\": \"python3 a.py\"}";
     s_bash_found = 0;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("no bash", s_err_text);
     TEST_ASSERT_EQUAL_STRING("", s_spawn_words);
 }
@@ -409,7 +414,7 @@ void test_run_file_shows_its_command_and_exits_with_its_code(void)
 {
     const char *const words[1] = {"a.py"};
     s_spawn_code = 3LL;
-    TEST_ASSERT_EQUAL_INT(3, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(3, command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("python3 a.py", s_err_text);
     TEST_ASSERT_EQUAL_STRING(" /bin/bash -c python3 a.py", s_spawn_words);
 }
@@ -418,53 +423,58 @@ void test_run_file_ended_by_a_signal_or_that_cannot_spawn_has_no_code(void)
 {
     const char *const words[1] = {"a.py"};
     s_spawn_code = -1LL;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     s_spawned = 0;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("cannot spawn", s_err_text);
 }
 
 void test_a_file_named_past_the_length_of_a_path_is_taken_as_named(void)
 {
-    static char s_long[CLI_PATH_MAX_LEN + 64u];
+    static char s_long[PATH_MAX_LEN + 64u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = sizeof(s_long) - 1u});
     s_long[sizeof(s_long) - 1u] = '\0';
     const char *const words[1] = {s_long};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
 }
 
 void test_a_command_whose_work_state_the_pool_refuses_says_so(void)
 {
     const char *const words[1] = {"a.py"};
-    cli_unity_pool_filled(g_cli_command_line_owner);
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    cli_unity_pool_filled(g_command_line_owner);
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     cli_unity_pool_emptied();
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-files.not-enough-memory-file"), s_err_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-files.not-enough-memory-file"), s_err_text);
 }
 
 void test_a_reason_past_its_buffer_is_left_out(void)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     const char *const words[1] = {"a.py"};
     s_err_long = 1;
     s_tree_found = 0;
-    (void)cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u});
+    (void)command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u});
     s_tree_found = 1;
     s_run_json = NULL;
-    (void)cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u});
+    (void)command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u});
     s_run_json = "{\"line\": \"python3 a.py\"}";
     s_bash_found = 0;
-    (void)cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u});
+    (void)command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u});
     s_bash_found = 1;
     s_spawned = 0;
-    (void)cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u});
+    (void)command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u});
     cli_unity_file(s_dir, "a.c", "int  x;\n");
     path_of("a.c", file);
     const char *const format_words[1] = {file};
     s_format_fails = 1;
-    (void)cli_format_files(&(CliCommandLineWordsCountCtx){.words = format_words, .count = 1u});
+    (void)command_line_format_files(&(CommandLineWordsCountCtx){.words = format_words, .count = 1u});
     TEST_ASSERT_EQUAL_STRING("\n\n\n$ python3 a.py\n\n\n", s_err_text);
 }
 
@@ -474,18 +484,20 @@ void test_a_file_named_past_a_line_is_named_in_no_line(void)
     memor.set(&(MemoriaCfg){.dst = s_word, .val = 'w', .bytes = sizeof(s_word) - 1u});
     s_word[sizeof(s_word) - 1u] = '\0';
     const char *const words[1] = {s_word};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("\n", s_err_text);
 }
 
 void test_a_file_whose_path_cannot_be_made_full_is_taken_as_named_up_to_a_path(void)
 {
-    static char s_word[CLI_PATH_MAX_LEN + 64u];
+    static char s_word[PATH_MAX_LEN + 64u];
     memor.set(&(MemoriaCfg){.dst = s_word, .val = 'v', .bytes = sizeof(s_word) - 1u});
     s_word[0] = '!';
     s_word[sizeof(s_word) - 1u] = '\0';
     const char *const words[2] = {"!short.txt", s_word};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
     CLI_TEST_ASSERT_CONTAINS("!short.txt", s_err_text);
 }
 
@@ -493,7 +505,8 @@ void test_a_report_past_its_buffer_is_no_report(void)
 {
     const char *const words[1] = {"a.c"};
     s_out_long = 1;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("a.c: fails: \n", s_out_text);
 }
 
@@ -501,7 +514,7 @@ void test_a_report_whose_pretty_text_runs_past_its_buffer_prints_an_empty_line(v
 {
     const char *const words[2] = {"--json", "a.c"};
     s_pretty_long = 1;
-    TEST_ASSERT_EQUAL_INT(0, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(0, command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
     TEST_ASSERT_EQUAL_STRING("\n", s_out_text);
 }
 
@@ -509,7 +522,8 @@ void test_a_run_line_past_its_buffer_runs_nothing(void)
 {
     const char *const words[1] = {"a.py"};
     s_out_long = 1;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("", s_spawn_words);
 }
 
@@ -517,7 +531,7 @@ void test_a_run_whose_cell_of_the_path_the_pool_refuses_runs_nothing(void)
 {
     const char *const words[1] = {"a.py"};
     s_grants = 1u;
-    TEST_ASSERT_EQUAL_INT(0, cli_run_file_words(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(0, command_line_run_file_words(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("", s_spawn_words);
 }
 
@@ -533,7 +547,8 @@ void test_a_finding_or_verdict_past_a_line_prints_an_empty_line(void)
     TEST_ASSERT_TRUE(mmgr_line_finish(&report) != 0ULL);
     s_report = s_long_report;
     const char *const words[1] = {"a.c"};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("\n\n", s_out_text);
 }
 
@@ -542,7 +557,8 @@ void test_a_message_line_of_no_text_and_no_carriage_return_is_printed_as_it_is(v
     const char *const words[1] = {"a.c"};
     s_trim_blank = 1;
     s_report = "{\"findings\": [{\"type\": \"note\", \"message\": \"a\\n\\nb\"}]}";
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("a.c:1:1: note: a\n    \n    b\n", s_out_text);
 }
 
@@ -550,15 +566,16 @@ void test_validate_takes_files_and_json_alone(void)
 {
     const char *const none[1] = {"--json"};
     const char *const flag[2] = {"a.c", "--fix"};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = none, .count = 1u}));
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = flag, .count = 2u}));
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-files.validate-needs-json-files"), s_err_text);
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_validate_files(&(CommandLineWordsCountCtx){.words = none, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_validate_files(&(CommandLineWordsCountCtx){.words = flag, .count = 2u}));
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-files.validate-needs-json-files"), s_err_text);
 }
 
 void test_validate_names_a_file_with_no_language_or_no_validator(void)
 {
     const char *const words[2] = {"notes.txt", "a.py"};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
     CLI_TEST_ASSERT_CONTAINS("notes.txt", s_err_text);
     CLI_TEST_ASSERT_CONTAINS("a.py", s_err_text);
 }
@@ -566,7 +583,8 @@ void test_validate_names_a_file_with_no_language_or_no_validator(void)
 void test_validate_names_a_file_whose_validator_failed_with_why(void)
 {
     const char *const words[1] = {"broken.c"};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("broken.c", s_err_text);
     CLI_TEST_ASSERT_CONTAINS("the checker failed", s_err_text);
 }
@@ -574,7 +592,7 @@ void test_validate_names_a_file_whose_validator_failed_with_why(void)
 void test_validate_prints_a_passing_files_verdict(void)
 {
     const char *const words[1] = {"a.c"};
-    TEST_ASSERT_EQUAL_INT(0, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(0, command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("a.c: passes: clean\n", s_out_text);
 }
 
@@ -594,10 +612,11 @@ void test_validate_prints_each_check_each_finding_and_a_failing_verdict(void)
         "{\"line\": 0, \"col\": 0, \"message\": \"first\\r\\n\\n  second  \\nthird\"},"
         "{\"type\": \"note\", \"message\": \"  \\n \"},"
         "{\"type\": \"note\"}]}";
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("-O2 -Wall", s_out_text);
     CLI_TEST_ASSERT_CONTAINS("timeout, , memory", s_out_text);
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-files.message"), s_out_text);
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-files.message"), s_out_text);
     CLI_TEST_ASSERT_CONTAINS("a.c:5:3: warning: unused x\n    int x;\n", s_out_text);
     CLI_TEST_ASSERT_CONTAINS("a.c:1:1: : first\n      second  \n    third\n", s_out_text);
     CLI_TEST_ASSERT_CONTAINS("a.c:1:1: note: \n", s_out_text);
@@ -609,7 +628,7 @@ void test_validate_prints_each_check_each_finding_and_a_failing_verdict(void)
 void test_validate_with_json_prints_each_report_whole(void)
 {
     const char *const words[2] = {"--json", "a.c"};
-    TEST_ASSERT_EQUAL_INT(0, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(0, command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
     CLI_TEST_ASSERT_CONTAINS("\"verdict\": \"clean\"", s_out_text);
 }
 
@@ -617,26 +636,27 @@ void test_validate_with_json_of_a_report_that_is_no_json_prints_nothing_of_it(vo
 {
     const char *const words[2] = {"a.c", "--json"};
     s_report = "not json";
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_validate_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE,
+                          command_line_validate_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
     TEST_ASSERT_EQUAL_STRING("\n", s_out_text);
 }
 
 void test_format_takes_files_and_check_alone(void)
 {
     const char *const none[1] = {"--check"};
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, cli_format_files(&(CliCommandLineWordsCountCtx){.words = none, .count = 1u}));
-    CLI_TEST_ASSERT_CONTAINS(cli_message("command-line-files.format-needs-check-files"), s_err_text);
+    TEST_ASSERT_EQUAL_INT(WRONG, command_line_format_files(&(CommandLineWordsCountCtx){.words = none, .count = 1u}));
+    CLI_TEST_ASSERT_CONTAINS(command_line_message("command-line-files.format-needs-check-files"), s_err_text);
 }
 
 void test_format_names_a_file_with_no_formatter_or_that_it_cannot_read(void)
 {
-    char missing[CLI_PATH_MAX_LEN];
-    char invalid[CLI_PATH_MAX_LEN];
+    char missing[PATH_MAX_LEN];
+    char invalid[PATH_MAX_LEN];
     path_of("missing.c", missing);
     cli_unity_file(s_dir, "invalid.c", "\xff\xfe");
     path_of("invalid.c", invalid);
     const char *const words[3] = {"notes.txt", missing, invalid};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 3u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 3u}));
     CLI_TEST_ASSERT_CONTAINS("notes.txt", s_err_text);
     CLI_TEST_ASSERT_CONTAINS("missing.c", s_err_text);
     CLI_TEST_ASSERT_CONTAINS("invalid.c", s_err_text);
@@ -644,56 +664,56 @@ void test_format_names_a_file_with_no_formatter_or_that_it_cannot_read(void)
 
 void test_format_of_a_file_that_the_formatter_refuses_says_why(void)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     cli_unity_file(s_dir, "a.c", "int  x;\n");
     path_of("a.c", file);
     const char *const words[1] = {file};
     s_format_fails = 1;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     TEST_ASSERT_EQUAL_STRING("the formatter failed\n", s_err_text);
 }
 
 void test_format_leaves_a_file_formatted_already(void)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     cli_unity_file(s_dir, "a.c", "int x;\n");
     path_of("a.c", file);
     const char *const words[2] = {file, "--check"};
-    TEST_ASSERT_EQUAL_INT(0, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(0, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
     TEST_ASSERT_EQUAL_STRING("", s_out_text);
 }
 
 void test_format_with_check_names_a_file_that_would_change(void)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     cli_unity_file(s_dir, "a.c", "int  x;\n");
     path_of("a.c", file);
     const char *const words[2] = {"--check", file};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
     CLI_TEST_ASSERT_CONTAINS("a.c", s_out_text);
 }
 
 void test_format_of_a_text_past_its_buffer_or_of_the_same_length_and_other_bytes_changes_it(void)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     cli_unity_file(s_dir, "a.c", "int  x;\n");
     path_of("a.c", file);
     const char *const words[2] = {"--check", file};
     s_formatted = "\"int  y;\\n\"";
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
     s_out_long = 1;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 2u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 2u}));
     CLI_TEST_ASSERT_CONTAINS("a.c", s_out_text);
 }
 
 void test_format_writes_a_file_that_changes_and_names_it(void)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     char read[64];
     cli_unity_file(s_dir, "a.c", "int  x;\n");
     path_of("a.c", file);
     const char *const words[1] = {file};
-    TEST_ASSERT_EQUAL_INT(0, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(0, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("a.c", s_out_text);
     const unsigned long long size = qry_member_file_read(file, (unsigned char *)read, sizeof(read) - 1u);
     read[size] = '\0';
@@ -702,14 +722,14 @@ void test_format_writes_a_file_that_changes_and_names_it(void)
 
 void test_format_of_a_text_the_formatter_gives_as_no_string_or_that_cannot_be_written_names_it(void)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     cli_unity_file(s_dir, "a.c", "int  x;\n");
     path_of("a.c", file);
     const char *const words[1] = {file};
     s_formatted = "7";
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     s_formatted = "\"int y;\\n\"";
     s_write_fails = 1;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, cli_format_files(&(CliCommandLineWordsCountCtx){.words = words, .count = 1u}));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("a.c", s_err_text);
 }

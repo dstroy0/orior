@@ -66,7 +66,7 @@ static unsigned int read_of(const char *text, Reddo2dAtlas *atlas, Reddo2dAtlasR
     atlas->regions_room = CHECK_REGIONS;
     *line = 0u;
     return EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length_of(text), .atlas = atlas,
-                      .line_out = line, .owner = g_cli_view_owner);
+                      .line_out = line, .owner = g_view_owner);
 }
 
 // whether the terminated texts are the same
@@ -141,7 +141,7 @@ static void written_checked(void)
     // the text of the check is a few hundred bytes
     const unsigned int answer =
         (bytes != NULL) ? EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = bytes, .length = (unsigned int)size,
-                                     .atlas = &s_again, .line_out = &line, .owner = g_cli_view_owner)
+                                     .atlas = &s_again, .line_out = &line, .owner = g_view_owner)
                         : REDDO2D_NO_CELL;
     platform_text_ended(&text);
     cli_check((answer == REDDO2D_READ) && (s_again.pages_count == s_atlas.pages_count) &&
@@ -179,7 +179,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     read_checked();
     written_checked();
     refusals_checked();

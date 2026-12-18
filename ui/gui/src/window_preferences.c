@@ -8,12 +8,12 @@
 // whether `name` is `key`
 int window_is(const GuiWindowCtx *args)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->key, .cap = CLI_LABEL_MAX_LEN});
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->key, .cap = LABEL_MAX_LEN});
 }
 
 unsigned int window_words_split(const GuiWindowCtx *args)
 {
-    VerbaLinea line = {args->value_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->value_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->name);
     const unsigned long long length = mmgr_line_finish(&line);
     char *const end = args->value_out + length;
@@ -46,21 +46,21 @@ unsigned int window_words_split(const GuiWindowCtx *args)
 // words it needs, and the call gives 0
 int window_words_ask(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    CliItem item;
-    const int named = cli_menus_named(&(CliMenusCfg){.name = args->name, .item = &item});
+    WindowWindow *const window = args->window;
+    CommandLineItem item;
+    const int named = menus_named(&(MenusCfg){.name = args->name, .item = &item});
     if (!window->words_asking)
     {
-        char said[CLI_ERR_MSG_MAX_LEN];
+        char said[ERR_MSG_MAX_LEN];
         VerbaLinea line = {said, sizeof(said), 0ULL};
         const char *const wanted =
             (named && (item.input != NULL) && (item.input[0] != '\0')) ? item.input : (named ? item.args : "");
-        cli_message_put(&(CliMessageCfg){.id = "window-preferences.needs-arguments",
+        command_line_message_put(&(MessageCfg){.id = "window-preferences.needs-arguments",
                                          .out = &line,
                                          .names = (const char *const[]){"command", "arguments"},
                                          .values = (const char *const[]){args->name, wanted},
                                          .count = 2u});
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->name, .failed = 1});
+        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->name, .failed = 1});
         return 0;
     }
     VerbaLinea command = {window->words_command, sizeof(window->words_command), 0ULL};
@@ -78,7 +78,7 @@ int window_words_ask(const GuiWindowCtx *args)
 
 int window_words_rest_ask(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     if (!EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = args->name))
     {
         return 0;
@@ -91,16 +91,17 @@ int window_words_rest_ask(const GuiWindowCtx *args)
 // the setting `key` saved as `value` in orior's folder, or taken out where `value` is NULL
 void window_setting_save(const GuiWindowCtx *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder) &&
-        !cli_state_value_save(
-            &(CliStateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
+    if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder) &&
+        !state_value_save(
+            &(StateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
     {
-        cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-save-setting"),
-            .failed = 1});
+        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
+                                              ? why
+                                              : command_line_message("window-notice.cannot-save-setting"),
+                                  .failed = 1});
     }
 }
 
@@ -118,7 +119,7 @@ EMBED_INLINE void window_percent_save(const GuiWindowCtx *args)
 // a zoom reaches the ground, the frame and the view through it
 EMBED_INLINE void window_preferences_layout(const GuiWindowCtx *args)
 {
-    GuiWindow *window = args->window;
+    WindowWindow *window = args->window;
     (void)EMBED_CALL(gui_window_width.resize, GuiWindowWidthCfg, .window = window, .width = window->frame.width,
                      .height = window->frame.height, .system_scale = window->system_scale);
     window->pending = 1;
@@ -134,9 +135,9 @@ EMBED_INLINE void window_preferences_layout(const GuiWindowCtx *args)
 // 1, a zoom or a color changed, and the frame lays out again. That layout moves what a menu is on
 void window_settings_layout(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const GuiPreferenceValues *const values = &window->preference_values;
-    EMBED_CALL(gui_palette_own_bar_percent.opacity_layout, GuiPaletteOwnBarPercentCfg, .own = &window->palette_own,
+    EMBED_CALL(palette_own_bar_percent.opacity_layout, PaletteOwnBarPercentCfg, .own = &window->palette_own,
                .bar_percent = values->bar_percent, .editor_percent = values->editor_percent);
     EMBED_CALL(window_motion_layout, GuiWindowCtx, .window = window);
     window->preferences_pending = 1;
@@ -148,7 +149,7 @@ void window_settings_layout(const GuiWindowCtx *args)
 }
 
 // each plugin with a palette listed in Preferences by its id, without one the list holds already
-static void window_palette_id_each(const CliPluginIdCfg *args)
+static void window_palette_id_each(const PluginIdCfg *args)
 {
     GuiPreferences *const preferences = (GuiPreferences *)args->context;
     for (unsigned int at = 0u; at < preferences->palettes; at += 1u)
@@ -163,7 +164,7 @@ static void window_palette_id_each(const CliPluginIdCfg *args)
 }
 
 // the palette Preferences shows: the window's, or the window's colors with the chosen plugin's tokens
-EMBED_INLINE const GuiPalette *window_preferences_palette(const GuiWindowCtx *args)
+EMBED_INLINE const Palette *window_preferences_palette(const GuiWindowCtx *args)
 {
     return (args->window->preferences.palette_chosen == 0u) ? args->window->palette
                                                             : &args->window->palette_choice_own.colors;
@@ -181,8 +182,8 @@ void window_preferences_toggle(const GuiWindowCtx *args)
         EMBED_CALL(gui_preferences_size.palettes_clear, GuiPreferencesSizeCfg,
                    .preferences = &args->window->preferences);
         EMBED_CALL(gui_preferences_size.palette_add, GuiPreferencesSizeCfg, .preferences = &args->window->preferences,
-                   .text = cli_message("window-preferences.window-palette"));
-        EMBED_CALL(cli_plugins_each_id.palettes_each, CliPluginsEachIdCfg, .each = window_palette_id_each,
+                   .text = command_line_message("window-preferences.window-palette"));
+        EMBED_CALL(plugins_each_id.palettes_each, PluginsEachIdCfg, .each = window_palette_id_each,
                    .context = &args->window->preferences);
         // the rights' answers can change in a dialog while Preferences does not show
         EMBED_CALL(window_preference_rights_read, GuiWindowCtx, .window = args->window);
@@ -191,14 +192,14 @@ void window_preferences_toggle(const GuiWindowCtx *args)
     // follows the next move
     if (!args->window->preferences.displayed)
     {
-        GuiPointer *const pointer = &args->window->preferences_pointer;
-        (void)EMBED_CALL(gui_pointer_place_table.place, GuiPointerPlaceCfg, .pointer = pointer, .x = pointer->x,
+        Pointer *const pointer = &args->window->preferences_pointer;
+        (void)EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = pointer->x,
                          .y = pointer->y, .shape = pointer->shape, .shown = 0);
     }
     // Preferences' own lattice runs while its window shows, and its clock stays still while the window does not show
-    EMBED_CALL(gui_background.pause, GuiBackgroundCfg, .background_fill = &args->window->preferences_ground,
+    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &args->window->preferences_ground,
                .paused = !args->window->preferences.displayed || args->window->lattice_frozen,
-               .now_ms = cli_clock_milliseconds());
+               .now_ms = clock_milliseconds());
 }
 
 // the percent the text `value` writes into `percent_out`, digits alone, at most three, where it does
@@ -210,7 +211,7 @@ EMBED_INLINE void window_percent_read(const GuiWindowCtx *args)
     }
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = 8ULL});
     unsigned long long end = 0ULL;
-    const unsigned long long number = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = args->value,
+    const unsigned long long number = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->value,
                                                  .at = 0ULL, .size = size, .end = &end);
     if ((size != 0ULL) && (size <= 3ULL) && (end == size))
     {
@@ -252,7 +253,7 @@ EMBED_INLINE unsigned int window_preference_section(const GuiWindowCtx *args)
 // theme's commands go in Theme, and the settings files' in Modified. GUI_PREFERENCES_SECTIONS where it has no button
 EMBED_INLINE unsigned int window_preference_button_section(const GuiWindowCtx *args)
 {
-    if (cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "theme-", .cap = CLI_LABEL_MAX_LEN}))
+    if (cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "theme-", .cap = LABEL_MAX_LEN}))
     {
         return GUI_PREFERENCES_THEME;
     }
@@ -297,12 +298,12 @@ EMBED_INLINE int window_preference_line_add(const GuiWindowCtx *args)
 // run has a row. Its key is `keys.` and the command, and its value is the keys that run it now. A node's rows follow it
 EMBED_INLINE void window_preference_keys_under(const GuiWindowCtx *args)
 {
-    CliItem items[GUI_WINDOW_PREFERENCE_ITEMS];
+    CommandLineItem items[GUI_WINDOW_PREFERENCE_ITEMS];
     const unsigned int count =
-        cli_menu_rows(&(CliMenusCfg){.list = args->at, .items = items, .capacity = GUI_WINDOW_PREFERENCE_ITEMS});
+        command_line_menu_rows(&(MenusCfg){.list = args->at, .items = items, .capacity = GUI_WINDOW_PREFERENCE_ITEMS});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const CliItem *const item = &items[at];
+        const CommandLineItem *const item = &items[at];
         if ((item->command == NULL) || item->hidden || item->line || item->setting)
         {
             continue;
@@ -339,11 +340,11 @@ EMBED_INLINE void window_preference_keys_under(const GuiWindowCtx *args)
 // The rows of Keys: every menu's commands, each menu's in turn
 EMBED_INLINE void window_preference_keys_add(const GuiWindowCtx *args)
 {
-    for (unsigned int menu = 0u; menu < cli_menus(); menu += 1u)
+    for (unsigned int menu = 0u; menu < command_line_menus(); menu += 1u)
     {
         EMBED_CALL(window_preference_keys_under, GuiWindowCtx, .window = args->window,
-                   .at = cli_menu_list(&(CliMenusCfg){.menu = menu}),
-                   .name = cli_menu_title_text(&(CliMenusCfg){.menu = menu}));
+                   .at = command_line_menu_list(&(MenusCfg){.menu = menu}),
+                   .name = menu_title_text(&(MenusCfg){.menu = menu}));
     }
 }
 
@@ -351,14 +352,14 @@ EMBED_INLINE void window_preference_keys_add(const GuiWindowCtx *args)
 // so where no type is away
 EMBED_INLINE void window_preference_notices_add(const GuiWindowCtx *args)
 {
-    char *const away = cli_notices_away_alloc();
+    char *const away = notices_away_alloc();
     const unsigned long long size =
-        (away != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = away, .cap = CLI_POOL_BYTES}) : 0ULL;
+        (away != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = away, .cap = POOL_BYTES}) : 0ULL;
     int added = 0;
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = away, .at = at, .size = size, .set = "\n");
         if (end > at)
         {
@@ -368,18 +369,18 @@ EMBED_INLINE void window_preference_notices_add(const GuiWindowCtx *args)
             (void)mmgr_line_finish(&type_line);
             added = EMBED_CALL(window_preference_line_add, GuiWindowCtx, .window = args->window,
                                .section = GUI_PREFERENCES_NOTIFICATIONS, .at = GUI_PREFERENCE_TYPE_ACTION, .name = type,
-                               .key = "notice-show-again", .value = cli_message("window-preferences.show-again"),
-                               .value_out = type) ||
+                               .key = "notice-show-again",
+                               .value = command_line_message("window-preferences.show-again"), .value_out = type) ||
                     added;
         }
         at = end + 1ULL;
     }
-    cli_notices_away_end(&(CliNoticesCfg){.away = away});
+    notices_away_end(&(NoticesCfg){.away = away});
     if (!added)
     {
         (void)EMBED_CALL(window_preference_line_add, GuiWindowCtx, .window = args->window,
                          .section = GUI_PREFERENCES_NOTIFICATIONS, .at = GUI_PREFERENCE_TYPE_LINE,
-                         .name = cli_message("window-preferences.no-notice-put-away"), .key = "", .value = "");
+                         .name = command_line_message("window-preferences.no-notice-put-away"), .key = "", .value = "");
     }
 }
 
@@ -394,7 +395,7 @@ _Static_assert(GUI_PREFERENCES_PLUGINS + 1u == GUI_PREFERENCES_SECTIONS,
                "window_preference_rights_read reads Plugins' rows again as the last rows");
 
 // each plugin that declares a right listed in Plugins by its id, without one the list holds already
-static void window_plugin_rights_each(const CliPluginIdCfg *args)
+static void window_plugin_rights_each(const PluginIdCfg *args)
 {
     GuiPreferences *const preferences = (GuiPreferences *)args->context;
     for (unsigned int at = 0u; at < preferences->plugins; at += 1u)
@@ -413,19 +414,19 @@ static void window_plugin_rights_each(const CliPluginIdCfg *args)
 // its note holds the answers that it steps through. A key past its bound has no row
 EMBED_INLINE void window_preference_rights_add(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferences *const preferences = &window->preferences;
     const GuiPreferenceValues *const values = &window->preference_values;
     char choices[GUI_PREFERENCES_TEXT * 2u];
     VerbaLinea chosen = {choices, sizeof(choices), 0ULL};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        mmgr_line_put(&chosen, cli_message(s_window_rights_said[at]));
+        mmgr_line_put(&chosen, command_line_message(s_window_rights_said[at]));
         mmgr_line_ch(&chosen, '|');
     }
     (void)mmgr_line_finish(&chosen);
     EMBED_CALL(gui_preferences_size.plugins_clear, GuiPreferencesSizeCfg, .preferences = preferences);
-    EMBED_CALL(cli_scripts_rights_each.plugins_each, CliPluginsEachIdCfg, .each = window_plugin_rights_each,
+    EMBED_CALL(cli_scripts_rights_each.plugins_each, PluginsEachIdCfg, .each = window_plugin_rights_each,
                .context = preferences);
     const unsigned int first = preferences->section_first[GUI_PREFERENCES_PLUGINS];
     for (unsigned int plugin = 0u; plugin < preferences->plugins; plugin += 1u)
@@ -457,7 +458,8 @@ EMBED_INLINE void window_preference_rights_add(const GuiWindowCtx *args)
             }
             (void)EMBED_CALL(window_preference_line_add, GuiWindowCtx, .window = window,
                              .section = GUI_PREFERENCES_PLUGINS, .at = GUI_PREFERENCE_TYPE_CHOICE, .name = name,
-                             .key = key, .value = cli_message(s_window_rights_said[said]), .value_out = choices);
+                             .key = key, .value = command_line_message(s_window_rights_said[said]),
+                             .value_out = choices);
         }
         preferences->plugin_rows[plugin] = values->rows - first - preferences->plugin_first[plugin];
     }
@@ -467,7 +469,7 @@ EMBED_INLINE void window_preference_rights_add(const GuiWindowCtx *args)
 // rows are thus the last rows
 void window_preference_rights_read(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferences *const preferences = &window->preferences;
     GuiPreferenceValues *const values = &window->preference_values;
     values->rows = preferences->section_first[GUI_PREFERENCES_PLUGINS];
@@ -490,29 +492,29 @@ EMBED_INLINE void window_preference_force_add(const GuiWindowCtx *args)
 {
     typedef struct
     {
-        CliChain reader;
-        CliChain tree;
-        CliLayers layers;
+        MachineChain reader;
+        MachineChain tree;
+        Layers layers;
     } WindowForceRead;
-    WindowForceRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_cli_settings_owner);
+    WindowForceRead *const read = g_platform_guard->temporary_buf_alloc(sizeof(*read), g_settings_owner);
     if (read == NULL)
     {
         return;
     }
-    const char *const root = (cli_command_line_root() != NULL) ? cli_command_line_root() : "";
-    EMBED_CALL(cli_settings_path_table.reader, CliSettingsPathCfg, .chain = &read->reader);
-    EMBED_CALL(cli_settings_path_table.tree, CliSettingsPathCfg, .root = root, .chain = &read->tree);
-    EMBED_CALL(cli_settings_root.layers, CliSettingsRootCfg, .reader = &read->reader, .tree = &read->tree, .root = root,
+    const char *const root = (command_line_root() != NULL) ? command_line_root() : "";
+    EMBED_CALL(settings_path_table.reader, SettingsPathCfg, .chain = &read->reader);
+    EMBED_CALL(settings_path_table.tree, SettingsPathCfg, .root = root, .chain = &read->tree);
+    EMBED_CALL(settings_root.layers, SettingsRootCfg, .reader = &read->reader, .tree = &read->tree, .root = root,
                .layers = &read->layers);
-    const CliLayers *const layers = &read->layers;
+    const Layers *const layers = &read->layers;
     int added = 0;
     for (unsigned int at = 0u; (layers->text != NULL) && (at < layers->froms); at += 1u)
     {
-        const CliLayerSource *const source = &layers->from[at];
+        const LayerSource *const source = &layers->from[at];
         // the first part of a key's parts is the part in force; the parts under it repeat its key
         if ((at != 0u) && cellul.eq(&(CatenaFinitaCfg){.src = layers->text + layers->from[at - 1u].key,
                                                        .other = layers->text + source->key,
-                                                       .cap = CLI_POOL_BYTES}))
+                                                       .cap = POOL_BYTES}))
         {
             continue;
         }
@@ -535,13 +537,14 @@ EMBED_INLINE void window_preference_force_add(const GuiWindowCtx *args)
     {
         (void)EMBED_CALL(window_preference_line_add, GuiWindowCtx, .window = args->window,
                          .section = GUI_PREFERENCES_MODIFIED, .at = GUI_PREFERENCE_TYPE_LINE,
-                         .name = cli_message("window-preferences.no-settings-file-sets"), .key = "", .value = "");
+                         .name = command_line_message("window-preferences.no-settings-file-sets"), .key = "",
+                         .value = "");
     }
     if (read->layers.text != NULL)
     {
         platform_text_ended(&read->layers.grown);
     }
-    const CliChain *const chains[2] = {&read->reader, &read->tree};
+    const MachineChain *const chains[2] = {&read->reader, &read->tree};
     for (unsigned int chain = 0u; chain < 2u; chain += 1u)
     {
         if (chains[chain]->json.node != NULL)
@@ -550,7 +553,7 @@ EMBED_INLINE void window_preference_force_add(const GuiWindowCtx *args)
                                           mmgr_owner_of_buf(platform_pool_series(), chains[chain]->json.node));
         }
     }
-    g_platform_guard->buf_release(read, g_cli_settings_owner);
+    g_platform_guard->buf_release(read, g_settings_owner);
 }
 
 // One row of the section `section` for the catalog's setting `item`, where the chain `name` puts the item in that
@@ -560,7 +563,7 @@ EMBED_INLINE void window_preference_force_add(const GuiWindowCtx *args)
 // opacity with no value is 100%, and a switch with no value is off
 EMBED_INLINE void window_preference_row_add(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     if ((values->rows >= GUI_PREFERENCE_ROWS_MAX) ||
         (EMBED_CALL(window_preference_section, GuiWindowCtx, .name = args->name) != args->section))
@@ -585,7 +588,7 @@ EMBED_INLINE void window_preference_row_add(const GuiWindowCtx *args)
     }
     const char *const takes = (args->item->args != NULL) ? args->item->args : "";
     char saved_text[GUI_PREFERENCES_TEXT];
-    const char *const saved = cli_state_entry_value(&(CliStateEntryCfg){
+    const char *const saved = state_entry_value(&(StateEntryCfg){
         .entries = args->entries, .key = row->key, .out = saved_text, .capacity = sizeof(saved_text)});
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = row->key, .key = GUI_WINDOW_ZOOM_KEY))
     {
@@ -634,12 +637,12 @@ EMBED_INLINE void window_preference_row_add(const GuiWindowCtx *args)
 // where its section is one. A command in a node is a button of the node's section
 EMBED_INLINE void window_preference_rows_under(const GuiWindowCtx *args)
 {
-    CliItem items[GUI_WINDOW_PREFERENCE_ITEMS];
+    CommandLineItem items[GUI_WINDOW_PREFERENCE_ITEMS];
     const unsigned int count =
-        cli_menu_rows(&(CliMenusCfg){.list = args->at, .items = items, .capacity = GUI_WINDOW_PREFERENCE_ITEMS});
+        command_line_menu_rows(&(MenusCfg){.list = args->at, .items = items, .capacity = GUI_WINDOW_PREFERENCE_ITEMS});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const CliItem *const item = &items[at];
+        const CommandLineItem *const item = &items[at];
         if ((item->command == NULL) || item->hidden || item->each)
         {
             continue;
@@ -670,14 +673,14 @@ EMBED_INLINE void window_preference_rows_under(const GuiWindowCtx *args)
 // Less motion, the window's own switch, added as a row of Settings
 EMBED_INLINE void window_preference_reduce_add(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     if (values->rows < GUI_PREFERENCE_ROWS_MAX)
     {
         GuiPreferenceRow *const row = &values->row[values->rows];
         memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = sizeof(*row)});
         VerbaLinea label = {row->label, sizeof(row->label), 0ULL};
-        mmgr_line_put(&label, cli_message("window-preferences.reduce-motion"));
+        mmgr_line_put(&label, command_line_message("window-preferences.reduce-motion"));
         (void)mmgr_line_finish(&label);
         VerbaLinea key = {row->key, sizeof(row->key), 0ULL};
         mmgr_line_put(&key, GUI_WINDOW_REDUCE_KEY);
@@ -695,22 +698,22 @@ EMBED_INLINE void window_preference_reduce_add(const GuiWindowCtx *args)
 // no rows. Plugins' rows come from the plugins' rights
 void window_preference_rows_read(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     GuiPreferences *const preferences = &window->preferences;
     values->rows = 0u;
     // the settings' menu, found by its word and not by its title, which the reader's language changes
     unsigned int settings_menu = 0u;
     const int settings_listed =
-        cli_menu_by_name(&(CliCommandsWordCfg){.word_text = CLI_SETTINGS_MENU, .menu_pointer = &settings_menu});
+        command_line_menu_by_name(&(CommandsWordCfg){.word_text = SETTINGS_MENU, .menu_pointer = &settings_menu});
     for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
     {
         preferences->section_first[section] = values->rows;
         if ((section != GUI_PREFERENCES_COLORS) && settings_listed)
         {
             EMBED_CALL(window_preference_rows_under, GuiWindowCtx, .window = window,
-                       .at = cli_menu_list(&(CliMenusCfg){.menu = settings_menu}), .name = "", .entries = args->entries,
-                       .section = section);
+                       .at = command_line_menu_list(&(MenusCfg){.menu = settings_menu}), .name = "",
+                       .entries = args->entries, .section = section);
         }
         if (section == GUI_PREFERENCES_SETTINGS)
         {
@@ -747,7 +750,7 @@ void window_preference_rows_read(const GuiWindowCtx *args)
 // the zoom moved
 EMBED_INLINE void window_preference_zoom_set(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     GuiPreferenceRow *const row = &values->row[args->at];
     const int zoomed = args->step != values->zoom_step;
@@ -763,7 +766,7 @@ EMBED_INLINE void window_preference_zoom_set(const GuiWindowCtx *args)
 // zoom-reset. The steps stop at their ends. Preferences' zoom row shows the new zoom where Preferences has the row
 void window_zoom_stepped(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     unsigned int step = GUI_PREFERENCE_ZOOM_DEFAULT_STEP;
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "zoom-in"))
@@ -794,7 +797,7 @@ void window_zoom_stepped(const GuiWindowCtx *args)
 // opacity also move what the window draws
 EMBED_INLINE void window_preference_percent_set(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     GuiPreferenceRow *const row = &values->row[args->at];
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = row->key, .key = GUI_WINDOW_BAR_KEY))
@@ -851,7 +854,7 @@ EMBED_INLINE int window_preference_right_set(const GuiWindowCtx *args)
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = GUI_PREFERENCES_TEXT});
     const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = key, .cap = size, .byte = '.'});
     const unsigned long long from = sizeof(GUI_WINDOW_RIGHTS_KEY) - 1u;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     // the id ends at the key's last dot, after one byte of it at the least
     const unsigned long long end = (dot != NULL) ? (unsigned long long)(dot - key) : 0ULL;
@@ -873,9 +876,10 @@ EMBED_INLINE int window_preference_right_set(const GuiWindowCtx *args)
                                .answer = s_window_rights_answers[args->at], .err_msg = &err_msg);
     if (!set)
     {
-        cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-save-setting"),
-            .failed = 1});
+        notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
+                                              ? why
+                                              : command_line_message("window-notice.cannot-save-setting"),
+                                  .failed = 1});
     }
     return set;
 }
@@ -939,7 +943,7 @@ EMBED_INLINE void window_preference_choice_step(const GuiWindowCtx *args)
 // a row of Settings moved: the window takes what the row is at and saves it in orior's folder, by the row's type
 EMBED_INLINE void window_preference_step(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     if (args->change->at >= values->rows)
     {
@@ -988,7 +992,7 @@ EMBED_INLINE void window_preference_step(const GuiWindowCtx *args)
         // a count moved one at a time, never below 0
         unsigned long long end = 0ULL;
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = row->value, .cap = sizeof(row->value)});
-        unsigned long long count = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = row->value, .at = 0ULL,
+        unsigned long long count = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = row->value, .at = 0ULL,
                                               .size = size, .end = &end);
         count = (args->change->by < 0) ? ((count == 0ULL) ? 0ULL : count - 1ULL) : count + 1ULL;
         VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
@@ -1016,7 +1020,7 @@ EMBED_INLINE void window_preference_step(const GuiWindowCtx *args)
 // the text typed for the row `at` taken as its value and saved in orior's folder
 EMBED_INLINE void window_preference_typed(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     if (args->change->at >= values->rows)
     {
@@ -1074,13 +1078,13 @@ EMBED_INLINE void window_preference_acted(const GuiWindowCtx *args)
     {
         char said[GUI_PREFERENCES_TEXT * 2u];
         VerbaLinea line = {said, sizeof(said), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = "window-preferences.window-no-part-yet",
+        command_line_message_put(&(MessageCfg){.id = "window-preferences.window-no-part-yet",
                                          .out = &line,
                                          .names = (const char *const[]){"label"},
                                          .values = (const char *const[]){row->label},
                                          .count = 1u});
         (void)mmgr_line_finish(&line);
-        cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 1});
+        notice_post(&(NoticesCfg){.text = said, .failed = 1});
         return;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = row->key, .key = "notice-show-again"))
@@ -1106,28 +1110,28 @@ EMBED_INLINE void window_preference_keyed(const GuiWindowCtx *args)
     }
     (void)mmgr_line_finish(&value);
     EMBED_CALL(window_setting_save, GuiWindowCtx, .key = row->key, .value = row->value);
-    cli_commands_keys_own(&(CliMenusCfg){.command = row->key + sizeof(GUI_WINDOW_KEYS_KEY) - 1u, .keys = row->value});
+    commands_keys_own(&(MenusCfg){.command = row->key + sizeof(GUI_WINDOW_KEYS_KEY) - 1u, .keys = row->value});
 }
 
 // The palette `at` of Preferences' list chosen. The window's palette shows its own colors from the first. A plugin's
 // palette shows the window's colors with that plugin's tokens, from the first token
 void window_palette_choose(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferences *const preferences = &window->preferences;
     if (args->change->at == 0u)
     {
         preferences->color_first = 0u;
         return;
     }
-    GuiPaletteOwn *const choice = &window->palette_choice_own;
+    PaletteOwn *const choice = &window->palette_choice_own;
     choice->colors = window->palette_own.colors;
     choice->colors.token = choice->token;
-    EMBED_CALL(gui_palette_own.tokens_clear, GuiPaletteOwnCfg, .own = choice);
-    (void)EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg,
+    EMBED_CALL(window_palette_own.tokens_clear, PaletteOwnCfg, .own = choice);
+    (void)EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg,
                      .id = preferences->palette_name[args->change->at], .each = window_token_each, .context = choice);
     preferences->color_first =
-        EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = &choice->colors) -
+        EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = &choice->colors) -
         choice->colors.token_count;
 }
 
@@ -1136,8 +1140,8 @@ void window_palette_choose(const GuiWindowCtx *args)
 // displayed file is of that plugin
 EMBED_INLINE void window_plugin_color_set(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
-    GuiPaletteOwn *const choice = &window->palette_choice_own;
+    WindowWindow *const window = args->window;
+    PaletteOwn *const choice = &window->palette_choice_own;
     const GuiPreferences *const preferences = &window->preferences;
     if (args->change->at < preferences->color_first)
     {
@@ -1151,18 +1155,18 @@ EMBED_INLINE void window_plugin_color_set(const GuiWindowCtx *args)
     const char *const id = preferences->palette_name[preferences->palette_chosen];
     const char *const name = choice->token[token].name;
     char value[GUI_PREFERENCES_TEXT];
-    EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = choice, .at = args->change->at,
+    EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = choice, .at = args->change->at,
                .color = args->change->color);
-    EMBED_CALL(gui_palette_size_color.value_text, GuiPaletteSizeColorCfg, .color = args->change->color, .text = value,
+    EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = args->change->color, .text = value,
                .size = sizeof(value), .alpha_always = 1);
-    (void)EMBED_CALL(cli_plugins_id_name_value.palette_set, CliPluginsIdNameValueCfg, .id = id, .name = name,
+    (void)EMBED_CALL(plugins_id_name_value.palette_set, PluginsIdNameValueCfg, .id = id, .name = name,
                      .value = value);
     if (cellul.eq(&(CatenaFinitaCfg){.src = window->tokens_id, .other = id, .cap = sizeof(window->tokens_id)}))
     {
         for (unsigned int at = 0u; at < window->palette_own.colors.token_count; at += 1u)
         {
             if (cellul.eq(&(CatenaFinitaCfg){
-                    .src = window->palette_own.token[at].name, .other = name, .cap = GUI_PALETTE_TOKEN_NAME}))
+                    .src = window->palette_own.token[at].name, .other = name, .cap = PALETTE_TOKEN_NAME}))
             {
                 window->palette_own.token[at].color = args->change->color;
             }
@@ -1221,15 +1225,15 @@ EMBED_INLINE void window_preference_change(const GuiWindowCtx *args)
         char name[GUI_PREFERENCES_TEXT];
         char key[GUI_PREFERENCES_TEXT + 16u];
         char value[GUI_PREFERENCES_TEXT];
-        EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = args->window->palette, .at = args->change->at,
+        EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = args->window->palette, .at = args->change->at,
                    .name = name, .size = sizeof(name));
         VerbaLinea line = {key, sizeof(key), 0ULL};
         mmgr_line_put(&line, GUI_WINDOW_COLOR_KEY);
         mmgr_line_put(&line, name);
         (void)mmgr_line_finish(&line);
-        EMBED_CALL(gui_palette_size_color.value_text, GuiPaletteSizeColorCfg, .color = args->change->color,
+        EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = args->change->color,
                    .text = value, .size = sizeof(value));
-        EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &args->window->palette_own,
+        EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &args->window->palette_own,
                    .at = args->change->at, .color = args->change->color);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = value);
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = args->window, .on = 1);
@@ -1240,28 +1244,28 @@ EMBED_INLINE void window_preference_change(const GuiWindowCtx *args)
 // color other than the one located
 void window_color_apply(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     const unsigned int colors =
-        EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = window->palette);
+        EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = window->palette);
     for (unsigned int at = 0u; at < colors; at += 1u)
     {
         char name[GUI_PREFERENCES_TEXT];
-        EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = window->palette, .at = at, .name = name,
+        EMBED_CALL(window_palette_at.name_name, PaletteAtCfg, .palette = window->palette, .at = at, .name = name,
                    .size = sizeof(name));
         if (!cellul.eq(&(CatenaFinitaCfg){
                 .src = name, .other = args->key + sizeof(GUI_WINDOW_COLOR_KEY) - 1u, .cap = sizeof(name)}))
         {
             continue;
         }
-        const GuiColor current =
-            EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = window->palette, .at = at);
-        GuiColor color = 0u;
-        if (EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = args->value,
+        const Color current =
+            EMBED_CALL(window_palette_at.name_color, PaletteAtCfg, .palette = window->palette, .at = at);
+        Color color = 0u;
+        if (EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = args->value,
                        .length = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = GUI_PREFERENCES_TEXT}),
                        .current = current, .color_pointer = &color) &&
             (color != current))
         {
-            EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &window->palette_own, .at = at,
+            EMBED_CALL(window_palette_own.name_set, PaletteOwnCfg, .own = &window->palette_own, .at = at,
                        .color = color);
         }
         return;
@@ -1273,7 +1277,7 @@ void window_color_apply(const GuiWindowCtx *args)
 // `keys.`. The key of any other setting is the CLI's alone and changes nothing here
 void window_setting_apply(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_ZOOM_KEY))
     {
@@ -1284,12 +1288,12 @@ void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_LANGUAGE_KEY))
     {
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        if (!cli_messages_locale(&(CliMessageCfg){.tag = args->value, .err_msg = &err_msg}) &&
+        if (!messages_locale(&(MessageCfg){.tag = args->value, .err_msg = &err_msg}) &&
             (mmgr_line_finish(&err_msg) != 0ULL))
         {
-            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+            notice_post(&(NoticesCfg){.text = why, .failed = 1});
         }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_BAR_KEY))
@@ -1312,7 +1316,7 @@ void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_STICKY_KEY))
     {
-        cli_view_sticky_set(&(CliViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
+        view_sticky_set(&(ViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_FUZZY_KEY))
     {
@@ -1329,7 +1333,7 @@ void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_TOOLBAR_KEY))
     {
-        EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &window->frame,
+        EMBED_CALL(frame_displayed.toolbar, FrameDisplayedCfg, .frame = &window->frame,
                    .displayed = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
         EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
     }
@@ -1339,8 +1343,8 @@ void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PAST_ENDS_KEY))
     {
-        cli_view_past_ends_set(
-            &(CliViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
+        view_past_ends_set(
+            &(ViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PAIRS_KEY))
     {
@@ -1354,13 +1358,13 @@ void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_HIDE_COMMENTS_KEY))
     {
-        cli_view_comments_hidden_set(
-            &(CliViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
+        view_comments_hidden_set(
+            &(ViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_WORD_WRAP_KEY))
     {
-        cli_view_word_wrap_set(
-            &(CliViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
+        view_word_wrap_set(
+            &(ViewAtCfg){.on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)});
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_WHITESPACE_KEY))
     {
@@ -1381,22 +1385,22 @@ void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SIDE_TABS_KEY))
     {
-        EMBED_CALL(gui_frame_displayed.tabs_down, GuiFrameDisplayedCfg, .frame = &window->frame,
+        EMBED_CALL(frame_displayed.tabs_down, FrameDisplayedCfg, .frame = &window->frame,
                    .displayed = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
     {
         // the view's thread orders the system's decorations before the first frame shows
         window->system_title = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
-        EMBED_CALL(gui_frame_displayed.controls, GuiFrameDisplayedCfg, .frame = &window->frame,
+        EMBED_CALL(frame_displayed.controls, FrameDisplayedCfg, .frame = &window->frame,
                    .displayed = !window->system_title);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SCHEME_KEY))
     {
         // the themes, read after the settings, take the palette of the scheme
         window->scheme_chosen = EMBED_CALL(window_is, GuiWindowCtx, .name = args->value, .key = "light")
-                                    ? GUI_SCHEME_LIGHT
-                                    : GUI_SCHEME_DARK;
+                                    ? SCHEME_LIGHT
+                                    : SCHEME_DARK;
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY))
     {
@@ -1439,9 +1443,9 @@ void window_setting_apply(const GuiWindowCtx *args)
         // the margin's columns, or the view's own where the setting reads `none` or no number
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = 32ULL});
         unsigned long long end = 0ULL;
-        const unsigned long long columns = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = args->value,
+        const unsigned long long columns = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->value,
                                                       .at = 0ULL, .size = size, .end = &end);
-        cli_view_fill_set(&(CliViewAtCfg){.columns = ((size != 0ULL) && (end == size)) ? columns : 0ULL});
+        view_fill_set(&(ViewAtCfg){.columns = ((size != 0ULL) && (end == size)) ? columns : 0ULL});
     }
     else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_COLOR_KEY, .cap = 64ULL}))
     {
@@ -1452,7 +1456,7 @@ void window_setting_apply(const GuiWindowCtx *args)
         // a name that no tool has changes nothing
         const unsigned int tool =
             EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->key + sizeof(GUI_WINDOW_STRIP_ICON_KEY) - 1u);
-        const unsigned int bit = (tool < g_gui_tools_count) ? (1u << tool) : 0u;
+        const unsigned int bit = (tool < g_tools_count) ? (1u << tool) : 0u;
         window->frame.strip_hidden = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)
                                          ? (window->frame.strip_hidden & ~bit)
                                          : (window->frame.strip_hidden | bit);
@@ -1460,22 +1464,22 @@ void window_setting_apply(const GuiWindowCtx *args)
     else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_TOOL_DOCK_KEY, .cap = 64ULL}))
     {
         // a name that no tool has, or a word that no dock has, changes nothing
-        EMBED_CALL(gui_side_menu.dock_set, GuiSideMenuCfg,
+        EMBED_CALL(window_side_menu.dock_set, SideMenuCfg,
                    .at = EMBED_CALL(window_tool_named, GuiWindowCtx,
                                     .name = args->key + sizeof(GUI_WINDOW_TOOL_DOCK_KEY) - 1u),
                    .dock = EMBED_CALL(window_dock_named, GuiWindowCtx, .name = args->value));
     }
     else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_KEYS_KEY, .cap = 64ULL}))
     {
-        cli_commands_keys_own(
-            &(CliMenusCfg){.command = args->key + sizeof(GUI_WINDOW_KEYS_KEY) - 1u, .keys = args->value});
+        commands_keys_own(
+            &(MenusCfg){.command = args->key + sizeof(GUI_WINDOW_KEYS_KEY) - 1u, .keys = args->value});
     }
 }
 
 // the settings orior's folder saved, the CLI's `entries`, taken over the window's defaults one at a time
 void window_settings_read(const GuiWindowCtx *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     GuiPreferenceValues *const values = &window->preference_values;
     values->zoom_step = GUI_PREFERENCE_ZOOM_DEFAULT_STEP;
     values->bar_percent = GUI_WINDOW_BAR_PERCENT;
@@ -1486,11 +1490,11 @@ void window_settings_read(const GuiWindowCtx *args)
     window->autohide_wanted = 1;
     window->strip_edge = 0;
     window->frame.strip_hidden = 0u;
-    for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
+    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
     {
-        EMBED_CALL(gui_side_menu.dock_set, GuiSideMenuCfg, .at = at, .dock = GUI_TOOL_DOCK_OWN);
+        EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .at = at, .dock = TOOL_DOCK_OWN);
     }
-    window->scheme_chosen = GUI_SCHEME_DARK;
+    window->scheme_chosen = SCHEME_DARK;
     window->scheme_follows = 0;
     window->type_hints = 0;
     window->parameter_hints = 0;
@@ -1499,16 +1503,16 @@ void window_settings_read(const GuiWindowCtx *args)
     window->autosave_ms = GUI_WINDOW_AUTOSAVE_DEFAULT_MS;
     // the messages take the locale of the system until a saved language takes its place
     EMBED_CALL(window_setting_apply, GuiWindowCtx, .window = window, .key = GUI_WINDOW_LANGUAGE_KEY, .value = "system");
-    cli_view_sticky_set(&(CliViewAtCfg){.on = 1});
-    cli_view_fill_set(&(CliViewAtCfg){.columns = 0ULL});
+    view_sticky_set(&(ViewAtCfg){.on = 1});
+    view_fill_set(&(ViewAtCfg){.columns = 0ULL});
     window->operator_next_line = 0;
     for (unsigned int each = 0u; (args->entries != NULL) && (each < args->entries->count); each += 1u)
     {
-        char key[CLI_NAME_MAX_LEN];
+        char key[NAME_MAX_LEN];
         char value[GUI_PREFERENCES_TEXT];
-        if ((cli_state_entry_key(&(CliStateEntryCfg){
+        if ((state_entry_key(&(StateEntryCfg){
                  .entries = args->entries, .at = each, .out = key, .capacity = sizeof(key)}) != NULL) &&
-            (cli_state_entry_text(&(CliStateEntryCfg){
+            (state_entry_text(&(StateEntryCfg){
                  .entries = args->entries, .at = each, .out = value, .capacity = sizeof(value)}) != NULL))
         {
             EMBED_CALL(window_setting_apply, GuiWindowCtx, .window = window, .key = key, .value = value);
@@ -1519,7 +1523,7 @@ void window_settings_read(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_themes_read, GuiWindowCtx, .window = window, .entries = args->entries);
     }
-    else if (window_scheme(window) != GUI_SCHEME_DARK)
+    else if (window_scheme(window) != SCHEME_DARK)
     {
         EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
     }
@@ -1535,7 +1539,7 @@ static void window_preferences_resize_called(const GuiWindowWidthCfg *args)
     const int scale =
         (args->system_scale * (int)EMBED_CALL(gui_preferences_step.preference_zoom_percent, GuiPreferencesStepCfg,
                                               .step = args->window->preference_values.zoom_step)) /
-        GUI_SCALE_ONE;
+        SCALE_ONE;
     EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &args->window->preferences,
                .glyphs = &args->window->glyphs, .width = width, .height = height, .scale = scale);
     args->window->preferences_pending = 1;
@@ -1544,15 +1548,15 @@ static void window_preferences_resize_called(const GuiWindowWidthCfg *args)
     // are. The pages go back as the window closes. No paint draws into the ground's rasters while the block makes them
     // again
     EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &args->window->preferences_ground);
-    GuiRaster drawn = args->window->preferences_raster;
-    GuiRaster ground = args->window->preferences_ground_raster;
-    GuiRaster ground_next = args->window->preferences_ground_next;
-    if (!EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &drawn, .width = width, .height = height,
-                    .part = GUI_BLOCK_PREFERENCES) ||
-        !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &ground, .width = width, .height = height,
-                    .part = GUI_BLOCK_PREFERENCES_GROUND) ||
-        !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &ground_next, .width = width, .height = height,
-                    .part = GUI_BLOCK_PREFERENCES_GROUND, .segment = 1u))
+    Raster drawn = args->window->preferences_raster;
+    Raster ground = args->window->preferences_ground_raster;
+    Raster ground_next = args->window->preferences_ground_next;
+    if (!EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &drawn, .width = width, .height = height,
+                    .part = BLOCK_PREFERENCES) ||
+        !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &ground, .width = width, .height = height,
+                    .part = BLOCK_PREFERENCES_GROUND) ||
+        !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &ground_next, .width = width, .height = height,
+                    .part = BLOCK_PREFERENCES_GROUND, .segment = 1u))
     {
         return;
     }
@@ -1560,7 +1564,7 @@ static void window_preferences_resize_called(const GuiWindowWidthCfg *args)
     // Preferences' own lattice positioned over its window at its scale, as the main window's is over the main window
     args->window->preferences_ground_raster = ground;
     args->window->preferences_ground_next = ground_next;
-    (void)EMBED_CALL(gui_background_raster.layout, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
+    (void)EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                      .background_fill = &args->window->preferences_ground,
                      .raster = &args->window->preferences_ground_raster,
                      .raster_next = &args->window->preferences_ground_next, .width = width, .height = height,
@@ -1574,10 +1578,10 @@ void gui_window_preferences_resize(const GuiWindowWidthCfg *args)
     window_frames_given();
 }
 
-void window_preferences_press(const GuiInputHandlerCfg *args)
+void window_preferences_press(const InputHandlerCfg *args)
 {
-    GuiWindow *window = args->window;
-    if (args->input->button != GUI_BUTTON_LEFT)
+    WindowWindow *window = args->window;
+    if (args->input->button != BUTTON_LEFT)
     {
         return;
     }
@@ -1585,14 +1589,14 @@ void window_preferences_press(const GuiInputHandlerCfg *args)
     (void)EMBED_CALL(gui_preferences_palette_change.press, GuiPreferencesPaletteChangeCfg,
                      .preferences = &window->preferences,
                      .palette = EMBED_CALL(window_preferences_palette, GuiWindowCtx, .window = window),
-                     .x = args->input->x, .y = args->input->y, .change = &change, .time_ms = cli_clock_milliseconds());
+                     .x = args->input->x, .y = args->input->y, .change = &change, .time_ms = clock_milliseconds());
     window->preferences_pending = 1;
     EMBED_CALL(window_preference_change, GuiWindowCtx, .window = window, .change = &change);
 }
 
-void window_preferences_move(const GuiInputHandlerCfg *args)
+void window_preferences_move(const InputHandlerCfg *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     if (window->preferences.sliding || window->preferences.scrolling)
     {
         // a slider or the scrollbar's thumb pressed: the pointer drags it
@@ -1615,9 +1619,9 @@ void window_preferences_move(const GuiInputHandlerCfg *args)
 }
 
 // the left button let go: the press on a slider or the scrollbar's thumb ends
-void window_preferences_release(const GuiInputHandlerCfg *args)
+void window_preferences_release(const InputHandlerCfg *args)
 {
-    if (args->input->button != GUI_BUTTON_LEFT)
+    if (args->input->button != BUTTON_LEFT)
     {
         return;
     }
@@ -1626,17 +1630,17 @@ void window_preferences_release(const GuiInputHandlerCfg *args)
         EMBED_CALL(gui_preferences_palette_change.release, GuiPreferencesPaletteChangeCfg,
                    .preferences = &args->window->preferences,
                    .palette = EMBED_CALL(window_preferences_palette, GuiWindowCtx, .window = args->window),
-                   .x = args->input->x, .y = args->input->y, .change = &change, .time_ms = cli_clock_milliseconds()) ||
+                   .x = args->input->x, .y = args->input->y, .change = &change, .time_ms = clock_milliseconds()) ||
         args->window->preferences_pending;
 }
 
 // the pointer gone from its window: nothing is under it
-void window_preferences_leave(const GuiInputHandlerCfg *args)
+void window_preferences_leave(const InputHandlerCfg *args)
 {
-    EMBED_CALL(window_preferences_move, GuiInputHandlerCfg, .window = args->window, .input = GUI_MOVED_INPUT(-1, -1));
+    EMBED_CALL(window_preferences_move, InputHandlerCfg, .window = args->window, .input = MOVED_INPUT(-1, -1));
 }
 
-void window_preferences_wheel(const GuiInputHandlerCfg *args)
+void window_preferences_wheel(const InputHandlerCfg *args)
 {
     args->window->preferences_pending =
         EMBED_CALL(gui_preferences_palette.wheel, GuiPreferencesPaletteCfg, .preferences = &args->window->preferences,
@@ -1645,13 +1649,13 @@ void window_preferences_wheel(const GuiInputHandlerCfg *args)
         args->window->preferences_pending;
 }
 
-void window_preferences_key(const GuiInputHandlerCfg *args)
+void window_preferences_key(const InputHandlerCfg *args)
 {
-    GuiWindow *window = args->window;
+    WindowWindow *window = args->window;
     // the command's own keys close it from its own window as they open it from the main one
-    CliItem item;
-    if (cli_menus_keyed(&(CliMenusCfg){.name = args->input->name, .item = &item}) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = item.command, .other = "preferences", .cap = CLI_LABEL_MAX_LEN}))
+    CommandLineItem item;
+    if (menus_keyed(&(MenusCfg){.name = args->input->name, .item = &item}) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = item.command, .other = "preferences", .cap = LABEL_MAX_LEN}))
     {
         EMBED_CALL(window_preferences_toggle, GuiWindowCtx, .window = window);
         return;
@@ -1663,7 +1667,7 @@ void window_preferences_key(const GuiInputHandlerCfg *args)
     EMBED_CALL(window_preference_change, GuiWindowCtx, .window = window, .change = &change);
 }
 
-void window_preferences_text(const GuiInputHandlerCfg *args)
+void window_preferences_text(const InputHandlerCfg *args)
 {
     args->window->preferences_pending =
         EMBED_CALL(gui_preferences_size.type, GuiPreferencesSizeCfg, .preferences = &args->window->preferences,
@@ -1674,20 +1678,20 @@ void window_preferences_text(const GuiInputHandlerCfg *args)
 static void window_preferences_hits_called(const GuiWindowHitsCfg *args)
 {
     const GuiPreferences *const preferences = &args->window->preferences;
-    CliViewHits *const hits = args->hits;
+    ViewHits *const hits = args->hits;
     hits->width = preferences->width;
     hits->height = preferences->height;
     hits->border =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_BORDER, .scale = preferences->scale);
-    hits->minimize = (GuiRect){0, 0, 0, 0};
-    hits->maximize = (GuiRect){0, 0, 0, 0};
-    hits->close = (GuiRect){0, 0, 0, 0};
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BORDER, .scale = preferences->scale);
+    hits->minimize = (Rect){0, 0, 0, 0};
+    hits->maximize = (Rect){0, 0, 0, 0};
+    hits->close = (Rect){0, 0, 0, 0};
     // The close mark and each section's tab take their presses; the rest of the head moves the window. The head runs
     // from the window's top to the foot of the tabs' row
     hits->client[0] = EMBED_CALL(gui_preferences_row.close_rect, GuiPreferencesRowCfg, .preferences_read = preferences);
     hits->clients = 1u;
-    GuiRect tab = {0, 0, 0, 0};
-    for (unsigned int section = 0u; (section < GUI_PREFERENCES_SECTIONS) && (hits->clients < GUI_WINDOW_HIT_CLIENTS);
+    Rect tab = {0, 0, 0, 0};
+    for (unsigned int section = 0u; (section < GUI_PREFERENCES_SECTIONS) && (hits->clients < WINDOW_HIT_CLIENTS);
          section += 1u)
     {
         tab = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
@@ -1696,7 +1700,7 @@ static void window_preferences_hits_called(const GuiWindowHitsCfg *args)
         hits->clients += 1u;
     }
     // a client's sides are far inside what an int represents
-    hits->caption = (GuiRect){0, 0, (int)preferences->width, tab.y + tab.height};
+    hits->caption = (Rect){0, 0, (int)preferences->width, tab.y + tab.height};
 }
 
 void gui_window_preferences_hits(const GuiWindowHitsCfg *args)
@@ -1708,8 +1712,8 @@ void gui_window_preferences_hits(const GuiWindowHitsCfg *args)
 
 static unsigned int window_preferences_hit_called(const GuiWindowInputCfg *args)
 {
-    GuiRect client[GUI_WINDOW_HIT_CLIENTS];
-    CliViewHits hits = {.client = client};
+    Rect client[WINDOW_HIT_CLIENTS];
+    ViewHits hits = {.client = client};
     EMBED_CALL(gui_window_table.preferences_hits, GuiWindowHitsCfg, .window = args->window_read, .hits = &hits);
     return cli_view_hit_of(&(CliViewThreadCfg){.hits = &hits, .x = args->input->x, .y = args->input->y});
 }
@@ -1732,7 +1736,7 @@ static void window_preferences_draw_called(const GuiWindowCfg *args)
     args->window->preference_values.reduced = args->window->motion_still;
     // the lattice under the panes where its last layout was at the window's size, else none, with the deep color for
     // it
-    const GuiRaster *const ground = &args->window->preferences_ground.raster;
+    const Raster *const ground = &args->window->preferences_ground.raster;
     const int positioned = args->window->preferences_ground.positioned && (ground->pixels != NULL) &&
                            (ground->width == args->window->preferences_raster.width) &&
                            (ground->height == args->window->preferences_raster.height);
@@ -1741,7 +1745,7 @@ static void window_preferences_draw_called(const GuiWindowCfg *args)
                .glyphs = &args->window->glyphs,
                .palette = EMBED_CALL(window_preferences_palette, GuiWindowCtx, .window = args->window),
                .values = &args->window->preference_values, .ground = positioned ? ground : NULL,
-               .buttons = &args->window->preferences.buttons, .time_ms = cli_clock_milliseconds());
+               .buttons = &args->window->preferences.buttons, .time_ms = clock_milliseconds());
 }
 
 void gui_window_preferences_draw(const GuiWindowCfg *args)
@@ -1770,16 +1774,16 @@ void gui_window_preferences_close(const GuiWindowCfg *args)
 // its instance and gives back its pages. A draw then waits for the next size of the window
 static void window_preferences_given_called(const GuiWindowCfg *args)
 {
-    GuiWindow *const window = args->window;
+    WindowWindow *const window = args->window;
     EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &window->preferences_ground);
-    window->preferences_raster = (GuiRaster){0};
-    window->preferences_ground_raster = (GuiRaster){0};
-    window->preferences_ground_next = (GuiRaster){0};
-    EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES, .segment = 0u);
-    EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES_GROUND, .segment = 0u);
-    EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES_GROUND, .segment = 1u);
-    EMBED_CALL(gui_background.given, GuiBackgroundCfg, .background_fill = &window->preferences_ground,
-               .now_ms = cli_clock_milliseconds());
+    window->preferences_raster = (Raster){0};
+    window->preferences_ground_raster = (Raster){0};
+    window->preferences_ground_next = (Raster){0};
+    EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_PREFERENCES, .segment = 0u);
+    EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_PREFERENCES_GROUND, .segment = 0u);
+    EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_PREFERENCES_GROUND, .segment = 1u);
+    EMBED_CALL(window_background.given, BackgroundCfg, .background_fill = &window->preferences_ground,
+               .now_ms = clock_milliseconds());
 }
 
 void gui_window_preferences_given(const GuiWindowCfg *args)

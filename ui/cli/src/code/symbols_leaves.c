@@ -68,9 +68,9 @@ typedef struct
 // whether the segment of `name` from `from`, `length` bytes, is `segment`
 EMBED_INLINE int cli_leaf_segment_is(const SymbolsLeavesCtx *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->segment, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->segment, .cap = POOL_BYTES});
     return (args->length == size) &&
-           EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->name + args->from,
+           EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name + args->from,
                       .other_pointer = args->segment, .size = size);
 }
 
@@ -98,9 +98,9 @@ EMBED_INLINE unsigned char cli_leaf_operation(const SymbolsLeavesCtx *args)
 {
     for (unsigned int at = 0u; at < CLI_DOES_COUNT; at += 1u)
     {
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_operations[at], .cap = CLI_POOL_BYTES});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_operations[at], .cap = POOL_BYTES});
         if ((args->length == size) &&
-            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->name + args->from,
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name + args->from,
                        .other_pointer = s_operations[at], .size = size))
         {
             // CLI_DOES_COUNT is below 256
@@ -138,7 +138,7 @@ static void cli_leaf_get(const SymbolsLeavesCtx *args)
     args->leaf->base = 10u;
     args->leaf->does = 0u;
     int operating = 0;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     if (length == 0ULL)
     {
         args->leaf->is = CLI_LEAF_BLANK;
@@ -153,7 +153,7 @@ static void cli_leaf_get(const SymbolsLeavesCtx *args)
     while (from <= length)
     {
         unsigned long long to = from;
-        to = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->name, .at = to,
+        to = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->name, .at = to,
                         .size = length, .set = ".");
         const unsigned long long size = to - from;
         if (counts != 0u)
@@ -206,13 +206,13 @@ static void cli_leaf_get(const SymbolsLeavesCtx *args)
     args->leaf->is = is;
 }
 
-unsigned int cli_symbols_name_roles(const CliSymbolsQueryCfg *args)
+unsigned int symbols_name_roles(const SymbolsQueryCfg *args)
 {
     CliLeaf leaf;
     EMBED_CALL(cli_leaf_get, SymbolsLeavesCtx, .name = args->name, .leaf = &leaf);
     if ((leaf.is & (CLI_LEAF_STRING | CLI_LEAF_COMMENT)) != 0u)
     {
-        return CLI_ROLE_QUOTED;
+        return ROLE_QUOTED;
     }
     const int region = (leaf.is & CLI_LEAF_REGION) != 0u;
     const int opens = (leaf.is & CLI_LEAF_OPEN) != 0u;
@@ -221,14 +221,14 @@ unsigned int cli_symbols_name_roles(const CliSymbolsQueryCfg *args)
     const int named = (leaf.is & CLI_LEAF_NAME) != 0u;
     const int ends = (leaf.is & (CLI_LEAF_STATEMENT | CLI_LEAF_DIRECTIVE)) != 0u;
     const int depth = (leaf.is & CLI_LEAF_DEPTH) != 0u;
-    return ((region && opens) ? CLI_ROLE_REGION_OPENS : 0u) | ((region && closes) ? CLI_ROLE_REGION_CLOSES : 0u) |
-           ((depth && opens) ? CLI_ROLE_DEPTH_OPENS : 0u) | ((depth && closes) ? CLI_ROLE_DEPTH_CLOSES : 0u) |
-           ((closes || parts) ? CLI_ROLE_CLOSING : 0u) | ((leaf.is == CLI_LEAF_NAME) ? CLI_ROLE_NAME : 0u) |
-           ((named && ((leaf.is & CLI_LEAF_LOCAL) != 0u)) ? CLI_ROLE_LOCAL : 0u) |
-           ((named && ((leaf.is & CLI_LEAF_PARAMETER) != 0u)) ? CLI_ROLE_PARAMETER : 0u) | (ends ? CLI_ROLE_ENDS : 0u) |
-           (named ? CLI_ROLE_WORD : 0u) |
+    return ((region && opens) ? ROLE_REGION_OPENS : 0u) | ((region && closes) ? ROLE_REGION_CLOSES : 0u) |
+           ((depth && opens) ? ROLE_DEPTH_OPENS : 0u) | ((depth && closes) ? ROLE_DEPTH_CLOSES : 0u) |
+           ((closes || parts) ? ROLE_CLOSING : 0u) | ((leaf.is == CLI_LEAF_NAME) ? ROLE_NAME : 0u) |
+           ((named && ((leaf.is & CLI_LEAF_LOCAL) != 0u)) ? ROLE_LOCAL : 0u) |
+           ((named && ((leaf.is & CLI_LEAF_PARAMETER) != 0u)) ? ROLE_PARAMETER : 0u) | (ends ? ROLE_ENDS : 0u) |
+           (named ? ROLE_WORD : 0u) |
            ((((leaf.is & CLI_LEAF_MEMORY) != 0u) && (leaf.binds == 0u) && ((leaf.is & CLI_LEAF_UNARY) == 0u))
-                ? CLI_ROLE_REACHES
+                ? ROLE_REACHES
                 : 0u);
 }
 
@@ -247,7 +247,7 @@ EMBED_INLINE int cli_leaves_alloc(const SymbolsLeavesCtx *args)
     // the capacity is at max CLI_LEAVES_MAX, which an unsigned int counts
     const unsigned int capacity = (wanted < CLI_LEAVES_MAX) ? (unsigned int)wanted : CLI_LEAVES_MAX;
     CliLeaf *const grown =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)capacity * sizeof(CliLeaf), g_cli_leaves_owner);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)capacity * sizeof(CliLeaf), g_leaves_owner);
     if (grown == NULL)
     {
         return 0;
@@ -256,7 +256,7 @@ EMBED_INLINE int cli_leaves_alloc(const SymbolsLeavesCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = grown, .src = read->leaf, .bytes = (embed_word)read->count * sizeof(CliLeaf)});
     }
-    g_platform_guard->buf_release(read->leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read->leaf, g_leaves_owner);
     read->leaf = grown;
     read->capacity = capacity;
     return 1;
@@ -274,7 +274,7 @@ static void cli_leaves_line(const CliLeavesEachCfg *args)
     }
     // the line is in the copy at or past its first byte
     const unsigned long long start = (unsigned long long)(line - read->first);
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES});
     unsigned long long byte = 0ULL;
     unsigned int at = 0u;
     for (unsigned int run = 0u; !read->refused && (run < args->leaves->runs); run += 1u)
@@ -309,7 +309,7 @@ static void cli_leaves_line(const CliLeavesEachCfg *args)
                                      : NULL;
         if ((read->declared != NULL) && (type != NULL) && (type[0] != '\0'))
         {
-            EMBED_CALL(read->declared, CliDeclaredCfg, .context = read->declared_context, .name = line + from,
+            EMBED_CALL(read->declared, DeclaredCfg, .context = read->declared_context, .name = line + from,
                        .length = to - from, .type = type, .line = read->lines);
         }
     }

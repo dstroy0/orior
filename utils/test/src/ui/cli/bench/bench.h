@@ -4,7 +4,7 @@
 #ifndef CLI_BENCH_H
 #define CLI_BENCH_H
 
-#include "../../../../../../includes/command_line/cli_internal.h"
+#include "../../../../../../includes/command_line/command_line_base.h"
 
 // One file of the corpus loaded: its bytes and their count
 typedef struct
@@ -25,7 +25,7 @@ typedef struct
 typedef struct
 {
     const char *root;
-    char (*paths)[CLI_PATH_MAX_LEN];
+    char (*paths)[PATH_MAX_LEN];
     const BenchFile *files;
     unsigned int count;
     unsigned long long whole;

@@ -16,7 +16,7 @@ static void scale_released(Reddo2dPlay *play, const CellOwner *owner)
     {
         g_platform_guard->buf_release((play->drawn_taken[image] != 0u) ? play->drawn[image].pixels : NULL, owner);
         play->drawn_taken[image] = 0u;
-        play->drawn[image] = (GuiRaster){0};
+        play->drawn[image] = (Raster){0};
     }
     play->drawn_count = 0u;
 }
@@ -59,7 +59,7 @@ static unsigned int scale_page_handle(Reddo2dPlay *play, unsigned int file, unsi
 // The regions of the bake in the sheet of `play` made into the frames of the atlas `file` from the frame `first` on.
 // Each page of the bake in `pages` goes to its handle. The answer is REDDO2D_READ, REDDO2D_TABLE_FULL, or
 // REDDO2D_RANGE where the regions do not match those at the scale 1
-static unsigned int scale_bake_framed(Reddo2dPlay *play, unsigned int file, unsigned int first, GuiRaster *pages)
+static unsigned int scale_bake_framed(Reddo2dPlay *play, unsigned int file, unsigned int first, Raster *pages)
 {
     const Reddo2dAtlas *const scaled = &play->sheet.atlas;
     const Reddo2dAtlas *const read = &play->atlases[file];
@@ -102,7 +102,7 @@ static unsigned int scale_skeleton_baked(Reddo2dPlay *play, unsigned int file, u
     {
         return play_refused(play, play->game_path, play->game.atlases[file].line, REDDO2D_TEXT_LONG);
     }
-    GuiRaster pages[REDDO2D_PAGES] = {{0}};
+    Raster pages[REDDO2D_PAGES] = {{0}};
     unsigned int answer = play_sheet_baked(play, path, scale, 0u, pages, owner);
     if (answer == REDDO2D_READ)
     {

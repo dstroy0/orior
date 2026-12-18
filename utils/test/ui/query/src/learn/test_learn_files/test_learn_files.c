@@ -76,7 +76,7 @@ static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
     if (!fails && s_cubin_written && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "nvcc.txt", .cap = 64u}))
     {
         char folder[QUERY_PATH_MAX_LEN];
-        TEST_ASSERT_TRUE(EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->words[5],
+        TEST_ASSERT_TRUE(EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->words[5],
                                     .out = folder));
         TEST_ASSERT_TRUE(
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
@@ -193,8 +193,8 @@ void test_the_files_are_transferred_with_forward_slashes(void)
     EMBED_CALL(query_loops_root.files_get, QueryLoopsRootCfg, .root = "D:/top/tree", .part = "sm_86",
                .files = &s_files);
     const unsigned long long length = CLI_UNITY_LENGTH(s_files.costs);
-    TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = s_files.costs, .cap = CLI_POOL_BYTES, .byte = '\\'}));
-    TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = s_files.layout, .cap = CLI_POOL_BYTES, .byte = '\\'}));
+    TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = s_files.costs, .cap = POOL_BYTES, .byte = '\\'}));
+    TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = s_files.layout, .cap = POOL_BYTES, .byte = '\\'}));
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(16ULL, length);
     TEST_ASSERT_EQUAL_STRING("/table/sm_86.ksc", s_files.costs + length - 16u);
 }
@@ -244,7 +244,7 @@ void test_words_past_the_room_are_dropped_and_the_list_stays_ended(void)
 static char s_tree[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryRun s_run;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)

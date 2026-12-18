@@ -23,8 +23,8 @@ typedef struct GuiHoverCfg GuiHoverCfg;
 // box's rectangle where the call drew it last
 typedef struct
 {
-    const CliHoverPanel *panel;
-    GuiRect rect;
+    const HoverPanel *panel;
+    Rect rect;
 } GuiHover;
 
 // a hover that shows nothing
@@ -37,11 +37,11 @@ void gui_hover_draw(const GuiHoverRasterCfg *args);
 struct GuiHoverRasterCfg
 {
     GuiHover *hover;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
-    GuiRect anchor;
-    GuiRect bounds;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
+    Rect anchor;
+    Rect bounds;
     int scale;
 };
 

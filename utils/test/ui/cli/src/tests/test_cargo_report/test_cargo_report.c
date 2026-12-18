@@ -22,14 +22,14 @@ static char s_out[4096];
 // s_tests
 static void files_found(const char *const (*files)[2], unsigned int count, const char *folder_name)
 {
-    char dir[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder(folder_name, dir);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = files[at][0], .joined = path);
-        if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = files[at][0], .joined = path);
+        if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
         {
             TEST_ASSERT_TRUE(
                 EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
@@ -89,10 +89,10 @@ static unsigned long long found_written(void)
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
-    g_platform_guard->buf_release(s_tests.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
     *(&s_tests) = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
     return line.at;
 }
@@ -120,7 +120,7 @@ static const char *result_of(const char *line)
 }
 
 // a failure reported, `name: message @ path:line` appended on its own line
-static void failure_recorded(const CliEachNameMessagePathLineCfg *args)
+static void failure_recorded(const EachNameMessagePathLineCfg *args)
 {
     VerbaLinea *const out = args->context;
     mmgr_line_put(out, (out->at > 0ULL) ? "\n" : "");
@@ -179,10 +179,10 @@ void test_a_found_test_reports_its_line(void)
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
-    g_platform_guard->buf_release(s_tests.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
     *(&s_tests) = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
     TEST_ASSERT_EQUAL_UINT(3u, line);
 }
@@ -197,10 +197,10 @@ void test_the_tests_are_stored_in_grown_capacity_with_their_texts_in_one_piece(v
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
-    g_platform_guard->buf_release(s_tests.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
     *(&s_tests) = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
 }
 
@@ -211,13 +211,13 @@ void test_the_searchs_cells_are_released_as_it_ends(void)
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
-    g_platform_guard->buf_release(s_tests.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(s_tests.found, g_cargo_owner);
     *(&s_tests) = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_cargo_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_cargo_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cargo_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cargo_owner));
 }
 
 void test_a_passing_result_line(void)
@@ -260,7 +260,7 @@ void test_a_builds_first_error_and_its_location_are_read(void)
     static const char s_build_output[] =
         "   Compiling thing v0.1.0\nerror[E0308]: mismatched types\n --> src/lib.rs:3:18\n  |\n";
     char error[256];
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long length = 0ULL;
     long long line = 0LL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_cargo_report_size.cargo_build_error, CliCargoReportSizeCfg,
@@ -275,7 +275,7 @@ void test_a_place_is_read_from_path_line_column_and_the_last_line_that_is_not_bl
 {
     static const char s_place[] = "src\\a.rs:3:5";
     static const char s_lines[] = "first\n  last one  \n\n";
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char out[64];
     long long line = 0LL;
     unsigned long long length = 0ULL;
@@ -296,15 +296,15 @@ void test_a_place_is_read_from_path_line_column_and_the_last_line_that_is_not_bl
 
 void test_a_package_outside_a_workspace_writes_its_paths_from_its_own_folder(void)
 {
-    char dir[CLI_PATH_MAX_LEN];
-    char crate[CLI_PATH_MAX_LEN];
-    char workspace[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char crate[PATH_MAX_LEN];
+    char workspace[PATH_MAX_LEN];
     cli_unity_folder("cargo_workspace", dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "crate", .joined = crate);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "crate", .joined = crate);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = crate));
     cli_unity_file(dir, "crate/Cargo.toml", "[package]\nname = \"alone\"\n");
     EMBED_CALL(cli_cargo_report.cargo_workspace_get, CliCargoReportCfg, .root = dir, .package = "crate",
                .workspace = workspace);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = workspace,
+    TEST_ASSERT_TRUE(EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = workspace,
                                 .size = CLI_UNITY_LENGTH(workspace), .suffix = "crate"));
 }

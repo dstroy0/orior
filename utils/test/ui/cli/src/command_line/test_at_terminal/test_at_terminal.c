@@ -28,21 +28,21 @@ static char s_out[1u << 16u];
 
 static char s_err_buf[1u << 16u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_text[64];
 
 // git run in s_root with its words, ended by NULL. The test asserts that it ended well
 static void git_run_result(const char *const *words)
 {
-    CliRunResult *const run_result = cli_run_result_alloc();
+    RunResult *const run_result = run_result_alloc();
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = s_root,
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = s_root,
                                         .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg),
                              words[1]);
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, run_result->code, words[1]);
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
 }
 
 // a repository `name` at s_root with one commit of a.txt, a commit here not signed whatever the machine's configuration
@@ -81,8 +81,8 @@ static int command_run_result(const char *command, const char *const *args, unsi
 // the text of the file `name` under `root`, empty where it has none, in s_text
 static const char *file_text(const char *root, const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, sizeof(s_text) - 1u);
     s_text[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
     return s_text;
@@ -93,7 +93,7 @@ static int branches_contain(const char *text)
 {
     TEST_ASSERT_TRUE(command_run_result("branches", NULL, 0u));
     return cellul.find(&(CatenaFinitaCfg){
-               .src = s_out, .cap = CLI_POOL_BYTES, .other = text, .other_cap = CLI_POOL_BYTES}) != NULL;
+               .src = s_out, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}) != NULL;
 }
 
 // a repository with the branch side one commit past main, on main. Its id goes in `commit`, which holds 64 bytes
@@ -207,7 +207,7 @@ void test_a_git_command_with_no_tree_open_is_refused(void)
                                  .command = "branches", .request = NULL, .count = 0u, .out = &out,
                                  .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
-    TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), s_err_buf);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("root.no-folder-open"), s_err_buf);
 }
 
 void test_a_change_is_stashed(void)
@@ -226,7 +226,7 @@ void test_a_stash_is_listing(void)
     cli_unity_file(s_root, "a.txt", "two\n");
     (void)command_run_result("stash", s_append, 2u);
     TEST_ASSERT_TRUE(command_run_result("view-stash", NULL, 0u));
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "stash@{0}", .cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "stash@{0}", .cap = POOL_BYTES}));
 }
 
 void test_a_stash_popped_restores_the_change_and_leaves_the_list(void)
@@ -260,7 +260,7 @@ void test_a_test_run_with_none_failed_reports_its_counts(void)
     cli_unity_file(s_root, "test_good.py", s_test_good);
     TEST_ASSERT_TRUE(command_run_result("test-run", s_good, 1u));
     TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "1 passed, 0 failed", .cap = CLI_POOL_BYTES}));
+        cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "1 passed, 0 failed", .cap = POOL_BYTES}));
 }
 
 void test_a_test_run_that_run_result_no_test_fails(void)
@@ -270,7 +270,7 @@ void test_a_test_run_that_run_result_no_test_fails(void)
     cli_unity_file(s_root, "test_none.py", "x = 1\n");
     TEST_ASSERT_FALSE(command_run_result("test-run", s_none, 1u));
     TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_err_buf, .other = "0 passed, 0 failed", .cap = CLI_POOL_BYTES}));
+        cellul.starts(&(CatenaFinitaCfg){.src = s_err_buf, .other = "0 passed, 0 failed", .cap = POOL_BYTES}));
 }
 
 void test_a_side_branchs_commit_is_listing_to_cherry_pick(void)
@@ -297,10 +297,10 @@ void test_a_branch_with_its_own_commits_is_deleted_only_when_forced(void)
 void test_a_commit_is_cherry_picked_onto_main(void)
 {
     char commit[64];
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     side_created(commit);
     const char *const pick[1] = {commit};
     (void)command_run_result("cherry-pick", pick, 1u);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "b.txt", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "b.txt", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
 }

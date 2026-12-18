@@ -26,7 +26,7 @@
 #include "../../../../includes/terminal/terminal_tabs.h"
 #include "../../../../includes/messages/messages.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/command_line/rings.h"
@@ -85,17 +85,17 @@
 // starts to TERMINAL_PRINTED as the command ends
 typedef struct
 {
-    CliTerminalXterm xterm;
-    CliTerminalShell shell;
+    TerminalXterm xterm;
+    TerminalShell shell;
     unsigned int printed;
     int sized;
     int stored;
     unsigned int number;
     char key[TERMINAL_KEY_BYTES];
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long retain;
     unsigned long long wrote_ms;
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     char run_text[TERMINAL_RUN_BYTES];
     const char *run[TERMINAL_RUN_WORDS + 1u];
 } TerminalTab;
@@ -148,11 +148,11 @@ typedef struct
 // turnstiles, zeros at rest, and the next ticket that a thread takes. The next ticket that the window's thread pops,
 // which that thread alone touches. The wake that a thread sleeps on while every place is in flight, and the wake of the
 // window's thread. Last, 1 once the terminal ended, after which a print goes nowhere
-static EmbedTicketRing s_prints = {.mask = (1u << CLI_TERMINAL_PRINTED_SHIFT) - 1u};
+static EmbedTicketRing s_prints = {.mask = (1u << TERMINAL_PRINTED_SHIFT) - 1u};
 static EmbedTurnstiles s_prints_turnstiles;
 static embed_atomic_u32 s_prints_ticket;
 static embed_u32 s_prints_taken;
-static CliWake s_prints_room = CLI_WAKE_INIT;
+static Wake s_prints_room = WAKE_INIT;
 static void (*s_prints_woken)(void);
 static embed_atomic_u32 s_prints_closed;
 
@@ -193,7 +193,7 @@ static void terminal_tab_freed(const TerminalCtx *args)
 // the terminal's place stored TERMINAL_PLACE_REST_MS after this change where no other comes before then
 EMBED_INLINE void terminal_dirty(void)
 {
-    s_terminal.place_ms = cli_clock_milliseconds() + TERMINAL_PLACE_REST_MS;
+    s_terminal.place_ms = clock_milliseconds() + TERMINAL_PLACE_REST_MS;
 }
 
 // the tab the view `view` shows, 0 the one displayed and 1 the one beside it: -1 for none
@@ -219,7 +219,7 @@ EMBED_INLINE int terminal_target(void)
 EMBED_INLINE int terminal_folder(const TerminalCtx *args)
 {
     const char *const place = args->place;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = PATH_MAX_LEN});
     const unsigned long long end =
         length - cellul.span_last(&(CatenaFinitaCfg){.src = place, .cap = length, .other = "/\\"});
     const unsigned long long start =
@@ -266,10 +266,10 @@ EMBED_INLINE int terminal_start_folder(const TerminalCtx *args)
 // the tab's view scrolled to the line `first` at its top
 EMBED_INLINE void terminal_scroll(const TerminalCtx *args)
 {
-    const CliViewInput scrolled = {.type = CLI_VIEW_SCROLL, .top = args->first};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    const ViewInput scrolled = {.type = VIEW_SCROLL, .top = args->first};
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = args->tab->key, .input = &scrolled,
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->tab->key, .input = &scrolled,
                      .err_msg = &err_msg);
 }
 
@@ -277,7 +277,7 @@ EMBED_INLINE void terminal_scroll(const TerminalCtx *args)
 // over the lines above it
 EMBED_INLINE int terminal_follows(const TerminalCtx *args)
 {
-    return args->tab->stored && (cli_view_top(&(CliViewAtCfg){.key = args->tab->key}) >= args->tab->xterm.base);
+    return args->tab->stored && (editor_view_top(&(ViewAtCfg){.key = args->tab->key}) >= args->tab->xterm.base);
 }
 
 // the folder of the tabs' files, into `folder_out`, and the lines that each keeps, into `retain_out`, as the reader's
@@ -286,28 +286,28 @@ EMBED_INLINE int terminal_follows(const TerminalCtx *args)
 // orior's folder
 EMBED_INLINE int terminal_settings(const TerminalCtx *args)
 {
-    char home[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    char home[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         return 0;
     }
-    CliStateEntries entries =
-        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = home, .owner = g_cli_terminal_owner});
-    char why[CLI_ERR_MSG_MAX_LEN];
+    StateEntries entries =
+        state_entries_alloc(&(StateEntriesCfg){.folder = home, .owner = g_terminal_owner});
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const char *const folder = cli_state_entry_value(&(CliStateEntryCfg){
-        .entries = &entries, .key = TERMINAL_FOLDER_KEY, .out = args->folder_out, .capacity = CLI_PATH_MAX_LEN});
+    const char *const folder = state_entry_value(&(StateEntryCfg){
+        .entries = &entries, .key = TERMINAL_FOLDER_KEY, .out = args->folder_out, .capacity = PATH_MAX_LEN});
     if ((folder == NULL) || (folder[0] == '\0'))
     {
-        VerbaLinea line = {args->folder_out, CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea line = {args->folder_out, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, home);
         mmgr_line_put(&line, "/" TERMINAL_FOLDER);
         (void)mmgr_line_finish(&line);
-        (void)cli_state_value_save(&(CliStateValueCfg){
+        (void)state_value_save(&(StateValueCfg){
             .folder = home, .key = TERMINAL_FOLDER_KEY, .value = args->folder_out, .err_msg = &err_msg});
     }
     char lines_text[32];
-    const char *const lines = cli_state_entry_value(&(CliStateEntryCfg){
+    const char *const lines = state_entry_value(&(StateEntryCfg){
         .entries = &entries, .key = TERMINAL_LINES_KEY, .out = lines_text, .capacity = sizeof(lines_text)});
     unsigned long long retain = 0ULL;
     // Explicit cast reads the byte as its code point
@@ -324,11 +324,11 @@ EMBED_INLINE int terminal_settings(const TerminalCtx *args)
         mmgr_line_decimal(&line, retain, 1u);
         (void)mmgr_line_finish(&line);
         err_msg.at = 0ULL;
-        (void)cli_state_value_save(
-            &(CliStateValueCfg){.folder = home, .key = TERMINAL_LINES_KEY, .value = lines_text, .err_msg = &err_msg});
+        (void)state_value_save(
+            &(StateValueCfg){.folder = home, .key = TERMINAL_LINES_KEY, .value = lines_text, .err_msg = &err_msg});
     }
     *args->retain_out = retain;
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
     return 1;
 }
 
@@ -340,7 +340,7 @@ EMBED_INLINE unsigned long long terminal_file_empty_tail(const TerminalCtx *args
     const unsigned long long count = (args->size < sizeof(tail)) ? args->size : sizeof(tail);
     unsigned long long got = 0ULL;
     if ((count == 0ULL) ||
-        !EMBED_CALL(cli_path_from_internal.file_read_at, CliPathFromCtx, .path = args->path, .from = args->size - count,
+        !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = args->path, .from = args->size - count,
                     .bytes_bytes = tail, .count_u64 = count, .got = &got))
     {
         return 0ULL;
@@ -362,7 +362,7 @@ EMBED_INLINE void terminal_indexed(const TerminalCtx *args)
 EMBED_INLINE void terminal_store(const TerminalCtx *args)
 {
     TerminalTab *const tab = args->tab;
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     // The fit stores a tab's text only as it first sizes the tab's xterm, and that size always takes. Thus the tab is
     // never stored here yet
     if (tab->stored || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
@@ -370,7 +370,7 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
     {
         return;
     }
-    (void)EMBED_CALL(cli_words_err_msg_internal.private_folder_init, CliWordsErrMsgCtx, .folder = folder);
+    (void)EMBED_CALL(words_err_msg_internal.private_folder_init, WordsErrMsgCtx, .folder = folder);
     VerbaLinea path = {tab->path, sizeof(tab->path), 0ULL};
     mmgr_line_put(&path, folder);
     mmgr_line_ch(&path, '/');
@@ -381,16 +381,16 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
         return;
     }
     unsigned long long size = 0ULL;
-    if (!EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = tab->path, .size_pointer = &size))
+    if (!EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = tab->path, .size_pointer = &size))
     {
-        (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = tab->path, .bytes = "",
+        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = tab->path, .bytes = "",
                          .size = 0ULL, .fresh = 1);
         size = 0ULL;
     }
     unsigned long long empty = EMBED_CALL(terminal_file_empty_tail, TerminalCtx, .path = tab->path, .size = size);
     if ((size != 0ULL) && (empty == 0ULL))
     {
-        (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = tab->path, .bytes = "\n",
+        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = tab->path, .bytes = "\n",
                          .size = 1ULL, .fresh = 0);
         empty = 1ULL;
     }
@@ -402,7 +402,7 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
     for (unsigned long long left = (rows > empty) ? (rows - empty) : 0ULL; left > 0ULL;)
     {
         const unsigned long long run = (left < sizeof(ends)) ? left : sizeof(ends);
-        (void)EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = tab->path, .bytes = ends,
+        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = tab->path, .bytes = ends,
                          .size = run, .fresh = 0);
         left -= run;
     }
@@ -410,7 +410,7 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
     mmgr_line_put(&key, TERMINAL_KEY_HEAD);
     mmgr_line_decimal(&key, tab->number, 1u);
     (void)mmgr_line_finish(&key);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     char shape_text[128];
     VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
@@ -424,11 +424,11 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
     int whole = 0;
     (void)EMBED_CALL(cli_pages.count, CliPagesCfg, .key = tab->key, .lines = &lines, .whole = &whole);
     const int stored =
-        EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = tab->key, .from = 0ULL, .to = ~0ULL) &&
-        EMBED_CALL(cli_view_table.open, CliViewCfg, .key = tab->key, .path = "");
+        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = tab->key, .from = 0ULL, .to = ~0ULL) &&
+        EMBED_CALL(view_table.open, ViewCfg, .key = tab->key, .path = "");
     if (!stored)
     {
-        EMBED_CALL(cli_document.release, CliDocumentCfg, .key = tab->key);
+        EMBED_CALL(editor_document.release, DocumentCfg, .key = tab->key);
         EMBED_CALL(cli_pages.release, CliPagesCfg, .key = tab->key);
         return;
     }
@@ -436,23 +436,23 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
     tab->wrote_ms = 0ULL;
     // the xterm's rows are the file's last, the history every line above them
     const unsigned long long history = (lines > rows) ? (lines - rows) : 0ULL;
-    (void)EMBED_CALL(cli_terminal_xterm_size.init, CliTerminalXtermSizeCfg, .xterm = &tab->xterm,
+    (void)EMBED_CALL(terminal_xterm_size.init, TerminalXtermSizeCfg, .xterm = &tab->xterm,
                      .columns = tab->xterm.columns, .rows = rows, .key = tab->key, .paged = 1, .history = history,
                      .folder = tab->folder, .folder_size = sizeof(tab->folder));
     err_msg.at = 0ULL;
     // the text colored by the xterm grammar plugin, as a file is by its language's
-    char grammar[CLI_NAME_MAX_LEN];
+    char grammar[NAME_MAX_LEN];
     grammar[0] = '\0';
-    if (!EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "xterm", .key = grammar,
+    if (!EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "xterm", .key = grammar,
                     .err_msg = &err_msg))
     {
         grammar[0] = '\0';
     }
-    (void)EMBED_CALL(cli_document_key_grammar.colored_by, CliDocumentKeyGrammarCfg, .key = tab->key,
+    (void)EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = tab->key,
                      .grammar = grammar);
-    const CliViewInput sized = {.type = CLI_VIEW_SIZE, .rows = rows, .columns = tab->xterm.columns};
+    const ViewInput sized = {.type = VIEW_SIZE, .rows = rows, .columns = tab->xterm.columns};
     err_msg.at = 0ULL;
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = tab->key, .input = &sized,
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &sized,
                      .err_msg = &err_msg);
     EMBED_CALL(terminal_scroll, TerminalCtx, .tab = tab, .first = history);
 }
@@ -471,13 +471,13 @@ EMBED_INLINE void terminal_written_through(const TerminalCtx *args)
     }
     // GCOVR_EXCL_STOP
     const int follows = EMBED_CALL(terminal_follows, TerminalCtx, .tab = tab);
-    const unsigned long long dropped = EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermRetainCfg,
+    const unsigned long long dropped = EMBED_CALL(terminal_xterm_retain.trim, TerminalXtermRetainCfg,
                                                   .xterm = &tab->xterm, .retain = tab->retain);
     if ((dropped != 0ULL) && follows)
     {
         EMBED_CALL(terminal_scroll, TerminalCtx, .tab = tab, .first = tab->xterm.base);
     }
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     char shape_text[128];
     VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
@@ -501,8 +501,8 @@ EMBED_INLINE void terminal_unstore(const TerminalCtx *args)
     {
         EMBED_CALL(terminal_written_through, TerminalCtx, .tab = tab);
     }
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = tab->key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = tab->key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = tab->key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = tab->key);
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = tab->key);
     tab->stored = 0;
     if (args->on)
@@ -514,18 +514,18 @@ EMBED_INLINE void terminal_unstore(const TerminalCtx *args)
 // The span of a selection: its first place and the place after its end
 typedef struct
 {
-    CliPosition from;
-    CliPosition to;
+    Position from;
+    Position to;
 } TerminalCopied;
 
 // one run of plain text written into the clipboard's units
-static void terminal_run_copied(const CliEachTextLengthCfg *args)
+static void terminal_run_copied(const EachTextLengthCfg *args)
 {
-    (void)cli_clipboard_units_append_text(&(CliSizeTextCtx){.size = args->length, .text = args->text});
+    (void)clipboard_units_append_text(&(SizeTextCtx){.size = args->length, .text = args->text});
 }
 
 // the selection's span of the lines the document gives written to the clipboard
-static void terminal_copied(const CliEachTextLengthCfg *args)
+static void terminal_copied(const EachTextLengthCfg *args)
 {
     const TerminalCopied *const span = (const TerminalCopied *)args->context;
     const char *const text = args->text;
@@ -549,8 +549,8 @@ static void terminal_copied(const CliEachTextLengthCfg *args)
         unsigned long long consumed = 0ULL;
         const unsigned int character = (text[at] == '\n')
                                            ? (unsigned int)'\n'
-                                           : EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = size,
-                                                        .at = at, .length = &consumed);
+                                           : EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text,
+                                                        .size = size, .at = at, .length = &consumed);
         units = (character == (unsigned int)'\n') ? 0ULL : (units + ((character >= 0x10000u) ? 2ULL : 1ULL));
         line += (character == (unsigned int)'\n') ? 1ULL : 0ULL;
         at += (consumed != 0ULL) ? consumed : 1ULL;
@@ -559,13 +559,13 @@ static void terminal_copied(const CliEachTextLengthCfg *args)
     // straight into the clipboard's own units. A byte of UTF-8 makes one unit at most. The span's bytes are thus a
     // bound on the units
     const unsigned long long length = (end > start) ? (end - start) : 0ULL;
-    if (!cli_clipboard_units_take(&(CliClipboardUnitsCtx){.count = length, .breaks = 0ULL}))
+    if (!clipboard_units_take(&(ClipboardUnitsCtx){.count = length, .breaks = 0ULL}))
     {
         return;
     }
-    EMBED_CALL(cli_terminal_xterm_plain_each, CliTerminalXtermPlainEachCfg, .text = text + start, .size = length,
+    EMBED_CALL(terminal_xterm_plain_each, TerminalXtermPlainEachCfg, .text = text + start, .size = length,
                .each = terminal_run_copied, .context = NULL);
-    (void)cli_clipboard_units_put(&(CliClipboardUnitsCtx){.count = 0ULL});
+    (void)clipboard_units_put(&(ClipboardUnitsCtx){.count = 0ULL});
 }
 
 // the selection of the tab's view written to the clipboard, and the selection let go. 1, or 0 where the selection holds
@@ -573,30 +573,30 @@ static void terminal_copied(const CliEachTextLengthCfg *args)
 EMBED_INLINE int terminal_copy(const TerminalCtx *args)
 {
     const TerminalTab *const tab = args->tab;
-    CliPosition cursor = {0ULL, 0ULL};
-    CliPosition anchor = {0ULL, 0ULL};
+    Position cursor = {0ULL, 0ULL};
+    Position anchor = {0ULL, 0ULL};
     if ((tab == NULL) || !tab->stored ||
-        !EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = tab->key, .cursor = &cursor,
+        !EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = tab->key, .cursor = &cursor,
                     .anchor = &anchor) ||
         ((cursor.line == anchor.line) && (cursor.col == anchor.col)))
     {
         return 0;
     }
     const int forward = (anchor.line < cursor.line) || ((anchor.line == cursor.line) && (anchor.col < cursor.col));
-    const CliPosition from = forward ? anchor : cursor;
-    const CliPosition to = forward ? cursor : anchor;
+    const Position from = forward ? anchor : cursor;
+    const Position to = forward ? cursor : anchor;
     const TerminalCopied span = {from, to};
     char state[8];
-    if (!EMBED_CALL(cli_document_key.lines_each, CliDocumentKeyCfg, .key = tab->key, .first = from.line,
+    if (!EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = tab->key, .first = from.line,
                     .last = to.line, .state = state, .capacity = sizeof(state), .each = terminal_copied,
                     .context = (void *)&span))
     {
         return 0;
     }
-    const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = cursor.line, .column = cursor.col};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    const ViewInput placed = {.type = VIEW_POSITION, .row = cursor.line, .column = cursor.col};
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = tab->key, .input = &placed,
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &placed,
                      .err_msg = &err_msg);
     terminal_dirty();
     return 1;
@@ -607,19 +607,19 @@ EMBED_INLINE int terminal_copy(const TerminalCtx *args)
 EMBED_INLINE void terminal_start(const TerminalCtx *args)
 {
     TerminalTab *const tab = args->tab;
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
     const int own_folder = EMBED_CALL(terminal_start_folder, TerminalCtx, .tab = tab, .out = &folder_line) &&
                            (mmgr_line_finish(&folder_line) != 0ULL);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     mmgr_line_put(&err_msg, "\r\n");
-    if (!EMBED_CALL(cli_terminal_shell.start, CliTerminalShellCfg, .shell = &tab->shell, .xterm = &tab->xterm,
+    if (!EMBED_CALL(terminal_shell.start, TerminalShellCfg, .shell = &tab->shell, .xterm = &tab->xterm,
                     .words = (tab->run[0] != NULL) ? tab->run : NULL, .folder = own_folder ? folder : s_terminal.root,
                     .err_msg = &err_msg))
     {
         mmgr_line_put(&err_msg, "\r\n");
-        EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &tab->xterm,
+        EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = &tab->xterm,
                    .bytes = (const unsigned char *)why, .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
     }
     terminal_dirty();
@@ -643,20 +643,20 @@ EMBED_INLINE void terminal_fit(const TerminalCtx *args)
     {
         // the call stores the text that the xterm writes into once it knows its rows, which sets where it writes. A
         // folder that the shell reports goes into the tab's own
-        tab->sized = EMBED_CALL(cli_terminal_xterm_size.init, CliTerminalXtermSizeCfg, .xterm = &tab->xterm,
+        tab->sized = EMBED_CALL(terminal_xterm_size.init, TerminalXtermSizeCfg, .xterm = &tab->xterm,
                                 .columns = columns, .rows = rows, .key = NULL, .history = 0ULL, .folder = tab->folder,
                                 .folder_size = sizeof(tab->folder));
         EMBED_CALL(terminal_store, TerminalCtx, .tab = tab);
     }
     else if (((tab->xterm.columns != columns) || (tab->xterm.rows != rows)) &&
-             EMBED_CALL(cli_terminal_xterm_size.resize, CliTerminalXtermSizeCfg, .xterm = &tab->xterm,
+             EMBED_CALL(terminal_xterm_size.resize, TerminalXtermSizeCfg, .xterm = &tab->xterm,
                         .columns = columns, .rows = rows))
     {
-        EMBED_CALL(cli_terminal_shell.resize, CliTerminalShellCfg, .shell = &tab->shell, .xterm = &tab->xterm);
-        const CliViewInput sized = {.type = CLI_VIEW_SIZE, .rows = rows, .columns = columns};
-        char why[CLI_ERR_MSG_MAX_LEN];
+        EMBED_CALL(terminal_shell.resize, TerminalShellCfg, .shell = &tab->shell, .xterm = &tab->xterm);
+        const ViewInput sized = {.type = VIEW_SIZE, .rows = rows, .columns = columns};
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = tab->key, .input = &sized,
+        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &sized,
                          .err_msg = &err_msg);
         if (follows)
         {
@@ -665,7 +665,7 @@ EMBED_INLINE void terminal_fit(const TerminalCtx *args)
     }
     // the xterm's size always takes, and so the tab has its size here
     if (tab->sized && s_terminal.open && (tab->printed == TERMINAL_SHELL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/8
-        (tab->shell.state == CLI_TERMINAL_SHELL_IDLE))
+        (tab->shell.state == TERMINAL_SHELL_IDLE))
     {
         EMBED_CALL(terminal_start, TerminalCtx, .tab = tab);
     }
@@ -779,25 +779,25 @@ EMBED_INLINE int terminal_after(const TerminalCtx *args)
 // its cell go once it ends
 EMBED_INLINE void terminal_wait_free(const TerminalCtx *args)
 {
-    const unsigned long long last_ms = cli_clock_milliseconds() + TERMINAL_END_MS;
-    CliWake pause = CLI_WAKE_INIT;
-    while ((args->tab->shell.state == CLI_TERMINAL_SHELL_RUNNING) && (cli_clock_milliseconds() < last_ms))
+    const unsigned long long last_ms = clock_milliseconds() + TERMINAL_END_MS;
+    Wake pause = WAKE_INIT;
+    while ((args->tab->shell.state == TERMINAL_SHELL_RUNNING) && (clock_milliseconds() < last_ms))
     {
-        (void)EMBED_CALL(cli_terminal_shell.drain, CliTerminalShellCfg, .shell = &args->tab->shell, .xterm = NULL,
-                         .now_ms = cli_clock_milliseconds());
+        (void)EMBED_CALL(terminal_shell.drain, TerminalShellCfg, .shell = &args->tab->shell, .xterm = NULL,
+                         .now_ms = clock_milliseconds());
         // No system wait reads the pipe of a pseudo-terminal on each system, and so the drain looks again after a
         // pause. While the program runs, the system's wait on it is the pause, and the end of the shell ends it at once
         if (!args->tab->shell.ended && (args->tab->shell.spawned.process != 0ULL))
         {
-            (void)platform_program_ended_within(&args->tab->shell.spawned, CLI_TERMINAL_LOOK_MS * 1000ULL);
+            (void)platform_program_ended_within(&args->tab->shell.spawned, TERMINAL_LOOK_MS * 1000ULL);
         }
         else
         {
-            (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause,
-                             .milliseconds_u64 = CLI_TERMINAL_LOOK_MS);
+            (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause,
+                             .milliseconds_u64 = TERMINAL_LOOK_MS);
         }
     }
-    if (args->tab->shell.state != CLI_TERMINAL_SHELL_RUNNING)
+    if (args->tab->shell.state != TERMINAL_SHELL_RUNNING)
     {
         EMBED_CALL(terminal_tab_freed, TerminalCtx, .tab_read = args->tab);
     }
@@ -812,8 +812,8 @@ EMBED_INLINE void terminal_close(const TerminalCtx *args)
     const unsigned int out = (unsigned int)args->at;
     TerminalTab *const tab = s_terminal.tab[out];
     EMBED_CALL(terminal_unstore, TerminalCtx, .tab = tab, .on = args->on);
-    EMBED_CALL(cli_terminal_shell.end, CliTerminalShellCfg, .shell = &tab->shell, .now_ms = cli_clock_milliseconds());
-    if (tab->shell.state != CLI_TERMINAL_SHELL_RUNNING)
+    EMBED_CALL(terminal_shell.end, TerminalShellCfg, .shell = &tab->shell, .now_ms = clock_milliseconds());
+    if (tab->shell.state != TERMINAL_SHELL_RUNNING)
     {
         EMBED_CALL(terminal_tab_freed, TerminalCtx, .tab_read = tab);
     }
@@ -894,7 +894,7 @@ EMBED_INLINE void terminal_send(const TerminalCtx *args)
     {
         return;
     }
-    if ((tab->shell.state != CLI_TERMINAL_SHELL_RUNNING) && tab->sized)
+    if ((tab->shell.state != TERMINAL_SHELL_RUNNING) && tab->sized)
     {
         EMBED_CALL(terminal_start, TerminalCtx, .tab = tab);
     }
@@ -903,7 +903,7 @@ EMBED_INLINE void terminal_send(const TerminalCtx *args)
         EMBED_CALL(terminal_scroll, TerminalCtx, .tab = tab, .first = tab->xterm.base);
         terminal_dirty();
     }
-    EMBED_CALL(cli_terminal_shell.write, CliTerminalShellCfg, .shell = &tab->shell,
+    EMBED_CALL(terminal_shell.write, TerminalShellCfg, .shell = &tab->shell,
                .bytes = (const unsigned char *)args->bytes, .size = args->size);
 }
 
@@ -913,7 +913,7 @@ EMBED_INLINE void terminal_paste(const TerminalCtx *args)
 {
     const int at = terminal_target();
     char *const text =
-        (at >= 0) ? g_platform_guard->temporary_buf_alloc(TERMINAL_PASTE_MAX, g_cli_terminal_owner) : NULL;
+        (at >= 0) ? g_platform_guard->temporary_buf_alloc(TERMINAL_PASTE_MAX, g_terminal_owner) : NULL;
     if (text == NULL)
     {
         return;
@@ -928,7 +928,7 @@ EMBED_INLINE void terminal_paste(const TerminalCtx *args)
     }
     else
     {
-        (void)EMBED_CALL(cli_internal_table.clipboard_text_read, CliCtx, .text_verba_linea_pointer = &line);
+        (void)EMBED_CALL(internal_table.clipboard_text_read, Ctx, .text_verba_linea_pointer = &line);
     }
     // a line's end, CR LF or LF alone, read as one CR, the text closing up behind it
     unsigned long long written = from;
@@ -946,10 +946,10 @@ EMBED_INLINE void terminal_paste(const TerminalCtx *args)
     {
         EMBED_CALL(terminal_send, TerminalCtx, .bytes = text, .size = line.at);
     }
-    g_platform_guard->buf_release(text, g_cli_terminal_owner);
+    g_platform_guard->buf_release(text, g_terminal_owner);
 }
 
-int cli_terminal_tabs_run(const CliTerminalTabsCfg *args)
+int terminal_tabs_run(const TerminalTabsCfg *args)
 {
     // the words fit the tab's room, the program and its words each with its end, before the call adds the tab
     unsigned long long bytes = 0ULL;
@@ -982,7 +982,7 @@ int cli_terminal_tabs_run(const CliTerminalTabsCfg *args)
     return 1;
 }
 
-int cli_terminal_tabs_printed(const CliTerminalTabsCfg *args)
+int terminal_tabs_printed(const TerminalTabsCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = TERMINAL_RUN_BYTES});
     const int added = (length < TERMINAL_RUN_BYTES) ? EMBED_CALL(terminal_add, TerminalCtx, .number = 0u) : -1;
@@ -1000,7 +1000,7 @@ int cli_terminal_tabs_printed(const CliTerminalTabsCfg *args)
     return 1;
 }
 
-void cli_terminal_tabs_print(const CliTerminalTabsCfg *args)
+void terminal_tabs_print(const TerminalTabsCfg *args)
 {
     const unsigned long long length = args->ended ? 0ULL : args->length;
     const TerminalPrint print = {args->number, args->ended, args->code, length};
@@ -1008,7 +1008,7 @@ void cli_terminal_tabs_print(const CliTerminalTabsCfg *args)
     // meet, and every print after the terminal ended
     const CarcerMovableEntry *const cell =
         ((s_prints.slots != NULL) && (EMBED_ATOMIC_LOAD(&s_prints_closed) == 0u))
-            ? g_platform_guard->movable_buf_alloc(sizeof(print) + length, g_cli_terminal_owner)
+            ? g_platform_guard->movable_buf_alloc(sizeof(print) + length, g_terminal_owner)
             : NULL;
     if (cell == NULL)
     {
@@ -1026,12 +1026,12 @@ void cli_terminal_tabs_print(const CliTerminalTabsCfg *args)
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_prints_ticket, 1u);
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_prints_room);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_prints_room);
         if (ticket_order_room(&s_prints, ticket))
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_prints_room, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_prints_room, .seen = seen);
     }
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the cell's token as the pass's entry, and as the word the place holds
@@ -1066,7 +1066,7 @@ static char *terminal_print_popped(TerminalPrint *print)
     const CarcerMovableEntry *const cell = popped;
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = print, .bytes = sizeof(*print)});
-    char *const text = g_platform_guard->temporary_buf_alloc(print->length + 1ULL, g_cli_terminal_owner);
+    char *const text = g_platform_guard->temporary_buf_alloc(print->length + 1ULL, g_terminal_owner);
     if (text != NULL)
     {
         if (print->length != 0ULL)
@@ -1076,11 +1076,11 @@ static char *terminal_print_popped(TerminalPrint *print)
         }
         text[print->length] = '\0';
     }
-    (void)g_platform_guard->movable_buf_release(cell, g_cli_terminal_owner);
+    (void)g_platform_guard->movable_buf_release(cell, g_terminal_owner);
     (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_prints_turnstiles, &s_prints,
                      stamp, &seen_word);
     s_prints_taken += 1u;
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_prints_room);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_prints_room);
     return text;
 }
 
@@ -1098,11 +1098,11 @@ EMBED_INLINE void terminal_printed_write(const TerminalCtx *args)
         const unsigned long long piece =
             (end != NULL) ? (unsigned long long)(end - (args->bytes + at)) : (args->size - at);
         // Explicit cast reads the text's bytes as the xterm's bytes
-        EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &tab->xterm,
+        EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = &tab->xterm,
                    .bytes = (const unsigned char *)(args->bytes + at), .size = piece);
         if (end != NULL)
         {
-            EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &tab->xterm,
+            EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = &tab->xterm,
                        .bytes = (const unsigned char *)"\r\n", .size = 2ULL);
         }
         at += piece + ((end != NULL) ? 1ULL : 0ULL);
@@ -1119,7 +1119,7 @@ EMBED_INLINE void terminal_printed_ended(const TerminalCtx *args)
     mmgr_line_decimal_signed(&line, args->print->code);
     mmgr_line_put(&line, "]\r\n");
     // The 48 bytes hold the two lines' 13 and a code of 20 characters at most, its sign among them
-    EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+    EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
                .xterm = &args->tab->xterm, .bytes = (const unsigned char *)text,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     args->tab->printed = TERMINAL_PRINTED;
@@ -1161,18 +1161,18 @@ static int terminal_prints_drained(void)
             EMBED_CALL(terminal_printed_write, TerminalCtx, .tab = tab, .bytes = text, .size = print.length);
         }
         printed = printed || (tab != NULL);
-        g_platform_guard->buf_release(text, g_cli_terminal_owner);
+        g_platform_guard->buf_release(text, g_terminal_owner);
     }
     return printed;
 }
 
-int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)
+int terminal_tabs_command(const TerminalTabsCfg *args)
 {
     static const char *const s_commands[9] = {"terminal-view", "toggle", "terminal-close", "new",          "split",
                                               "clear",         "kill",   "terminal-paste", "terminal-copy"};
     unsigned int command = 0u;
     while ((command < 9u) &&
-           !cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_commands[command], .cap = CLI_LABEL_MAX_LEN}))
+           !cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_commands[command], .cap = LABEL_MAX_LEN}))
     {
         command += 1u;
     }
@@ -1205,7 +1205,7 @@ int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)
         terminal_split();
         return 1;
     case 5u:
-        if ((at >= 0) && (s_terminal.tab[at]->shell.state == CLI_TERMINAL_SHELL_RUNNING))
+        if ((at >= 0) && (s_terminal.tab[at]->shell.state == TERMINAL_SHELL_RUNNING))
         {
             EMBED_CALL(terminal_send, TerminalCtx, .bytes = "\x0c", .size = 1ULL);
         }
@@ -1218,7 +1218,7 @@ int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)
         return 1;
     case 7u: {
         // the args->words passed to the paste, a space between each, else the clipboard's text
-        char text_words[CLI_PATH_MAX_LEN];
+        char text_words[PATH_MAX_LEN];
         VerbaLinea line = {text_words, sizeof(text_words), 0ULL};
         for (unsigned int word_at = 0u; word_at < args->count; word_at += 1u)
         {
@@ -1239,7 +1239,7 @@ int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)
 
 // The command IDs of the panel's menu: Copy, Paste, a line, Clear, New Terminal, Split Terminal and Close. An empty
 // ID is the line. The catalog row of each ID gives its label, keys, needs and checks
-static const char *const s_terminal_menu[CLI_TERMINAL_MENU_ROWS] = {
+static const char *const s_terminal_menu[TERMINAL_MENU_ROWS] = {
     "terminal-copy", "terminal-paste", "", "clear", "new", "split", "terminal-close"};
 
 // the command ID of Copy, which Ctrl+C runs while the pane holds chosen text
@@ -1248,45 +1248,45 @@ static const char *const s_terminal_menu[CLI_TERMINAL_MENU_ROWS] = {
 // whether the pane of the tab `tab` holds chosen text: its view's cursor and anchor apart
 EMBED_INLINE int terminal_chosen(const TerminalCtx *args)
 {
-    CliPosition cursor = {0ULL, 0ULL};
-    CliPosition anchor = {0ULL, 0ULL};
+    Position cursor = {0ULL, 0ULL};
+    Position anchor = {0ULL, 0ULL};
     return (args->tab != NULL) && args->tab->stored &&
-           EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = args->tab->key, .cursor = &cursor,
+           EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->tab->key, .cursor = &cursor,
                       .anchor = &anchor) &&
            ((cursor.line != anchor.line) || (cursor.col != anchor.col));
 }
 
-int cli_terminal_tabs_checked(const CliTerminalTabsCfg *args)
+int terminal_tabs_checked(const TerminalTabsCfg *args)
 {
     const int at = terminal_target();
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "terminal-chosen", .cap = CLI_LABEL_MAX_LEN}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "terminal-chosen", .cap = LABEL_MAX_LEN}))
     {
         return EMBED_CALL(terminal_chosen, TerminalCtx, .tab = (at >= 0) ? s_terminal.tab[at] : NULL);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "terminal-keys", .cap = CLI_LABEL_MAX_LEN}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "terminal-keys", .cap = LABEL_MAX_LEN}))
     {
         return s_terminal.open && s_terminal.keys;
     }
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "terminal-split", .cap = CLI_LABEL_MAX_LEN}) &&
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "terminal-split", .cap = LABEL_MAX_LEN}) &&
            (s_terminal.beside >= 0);
 }
 
-const CliItem *cli_terminal_tabs_menu(void)
+const CommandLineItem *terminal_tabs_menu(void)
 {
     // the rows as the menu shows them, each the catalog row of its command. Its label is the text of its message ID in
     // the language of the moment. The reader's own keys of a row come in one buffer that the next read writes over.
     // Each row thus keeps a copy of its keys
-    static CliItem s_shown[CLI_TERMINAL_MENU_ROWS];
-    static char s_shown_keys[CLI_TERMINAL_MENU_ROWS][CLI_LABEL_MAX_LEN];
-    for (unsigned int at = 0u; at < CLI_TERMINAL_MENU_ROWS; at += 1u)
+    static CommandLineItem s_shown[TERMINAL_MENU_ROWS];
+    static char s_shown_keys[TERMINAL_MENU_ROWS][LABEL_MAX_LEN];
+    for (unsigned int at = 0u; at < TERMINAL_MENU_ROWS; at += 1u)
     {
         s_shown[at] =
-            (CliItem){.label = "", .command = "", .keys = "", .args = "", .needs = "", .checks = "", .line = 1};
+            (CommandLineItem){.label = "", .command = "", .keys = "", .args = "", .needs = "", .checks = "", .line = 1};
         if ((s_terminal_menu[at][0] != '\0') &&
-            cli_menus_named(&(CliMenusCfg){.name = s_terminal_menu[at], .item = &s_shown[at]}))
+            menus_named(&(MenusCfg){.name = s_terminal_menu[at], .item = &s_shown[at]}))
         {
             s_shown[at].line = 0;
-            s_shown[at].label = cli_message(s_shown[at].label);
+            s_shown[at].label = command_line_message(s_shown[at].label);
             VerbaLinea keys = {s_shown_keys[at], sizeof(s_shown_keys[at]), 0ULL};
             mmgr_line_put(&keys, s_shown[at].keys);
             s_shown_keys[at][mmgr_line_finish(&keys) != 0ULL ? keys.at : 0ULL] = '\0';
@@ -1296,19 +1296,19 @@ const CliItem *cli_terminal_tabs_menu(void)
     return s_shown;
 }
 
-int cli_terminal_tabs_key(const CliTerminalTabsCfg *args)
+int terminal_tabs_key(const TerminalTabsCfg *args)
 {
     if (!s_terminal.open || !s_terminal.keys)
     {
         return 0;
     }
     // a key that the catalog gives to a command of the panel's menu runs that command through the window
-    for (unsigned int row = 0u; row < CLI_TERMINAL_MENU_ROWS; row += 1u)
+    for (unsigned int row = 0u; row < TERMINAL_MENU_ROWS; row += 1u)
     {
-        CliItem item;
+        CommandLineItem item;
         if ((s_terminal_menu[row][0] != '\0') &&
-            cli_menus_named(&(CliMenusCfg){.name = s_terminal_menu[row], .item = &item}) && (item.keys[0] != '\0') &&
-            cli_menus_keys_name(&(CliMenusCfg){.keys = item.keys, .name = args->name}))
+            menus_named(&(MenusCfg){.name = s_terminal_menu[row], .item = &item}) && (item.keys[0] != '\0') &&
+            menus_keys_name(&(MenusCfg){.keys = item.keys, .name = args->name}))
         {
             *args->command_out = s_terminal_menu[row];
             return 0;
@@ -1361,7 +1361,7 @@ int cli_terminal_tabs_key(const CliTerminalTabsCfg *args)
     return !control || alt;
 }
 
-int cli_terminal_tabs_text(const CliTerminalTabsCfg *args)
+int terminal_tabs_text(const TerminalTabsCfg *args)
 {
     if (!s_terminal.open || !s_terminal.keys)
     {
@@ -1380,32 +1380,32 @@ EMBED_INLINE void terminal_point(const TerminalCtx *args)
         return;
     }
     // the pane's column counts characters alone; the view's counts the line's units, the SGR sequences among them too
-    const unsigned long long line = cli_view_top(&(CliViewAtCfg){.key = tab->key}) + args->row;
+    const unsigned long long line = editor_view_top(&(ViewAtCfg){.key = tab->key}) + args->row;
     unsigned long long count = 0ULL;
-    unsigned short *const units = EMBED_CALL(cli_terminal_xterm_line.units_alloc, CliTerminalXtermLineCfg,
+    unsigned short *const units = EMBED_CALL(terminal_xterm_line.units_alloc, TerminalXtermLineCfg,
                                              .xterm_read = &tab->xterm, .line = line, .count = &count);
     // a pane's column is far inside what an unsigned int counts
     const unsigned long long column =
-        (units != NULL) ? EMBED_CALL(cli_terminal_xterm_column_unit, CliTerminalXtermUnitsCfg, .units = units,
+        (units != NULL) ? EMBED_CALL(terminal_xterm_column_unit, TerminalXtermUnitsCfg, .units = units,
                                      .count = count, .column = (unsigned int)args->column)
                         : args->column;
-    g_platform_guard->buf_release(units, g_cli_terminal_owner);
-    const CliViewInput pointed = {.type = CLI_VIEW_POINTER,
+    g_platform_guard->buf_release(units, g_terminal_owner);
+    const ViewInput pointed = {.type = VIEW_POINTER,
                                   .pointer = args->pointer,
                                   .row = args->row,
                                   .column = column,
                                   .clicks = args->clicks,
                                   .shift = args->shift};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = tab->key, .input = &pointed,
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &pointed,
                      .err_msg = &err_msg);
     terminal_dirty();
 }
 
-int cli_terminal_tabs_keys_follow(const CliTerminalTabsPressCfg *args)
+int terminal_tabs_keys_follow(const TerminalTabsPressCfg *args)
 {
-    const int viewed = (args->hit == CLI_TERMINAL_HIT_PANE)
+    const int viewed = (args->hit == TERMINAL_HIT_PANE)
                            ? EMBED_CALL(terminal_viewed, TerminalCtx, .view = (args->index != 0u) ? 1u : 0u)
                            : -1;
     if (viewed >= 0)
@@ -1427,42 +1427,42 @@ int cli_terminal_tabs_keys_follow(const CliTerminalTabsPressCfg *args)
     return 1;
 }
 
-void cli_terminal_tabs_press(const CliTerminalTabsPressCfg *args)
+void terminal_tabs_press(const TerminalTabsPressCfg *args)
 {
     // a place pressed among the tabs is far inside what an int counts
     const int at = (args->index < s_terminal.tabs) ? (int)args->index : -1;
     switch (args->hit)
     {
-    case CLI_TERMINAL_HIT_PANE: {
+    case TERMINAL_HIT_PANE: {
         const int viewed = EMBED_CALL(terminal_viewed, TerminalCtx, .view = (args->index != 0u) ? 1u : 0u);
         if (viewed >= 0)
         {
             EMBED_CALL(terminal_focus, TerminalCtx, .at = viewed);
             s_terminal.choosing = viewed;
             EMBED_CALL(terminal_point, TerminalCtx, .at = viewed, .row = args->row, .column = args->column,
-                       .clicks = args->clicks, .shift = args->shift, .pointer = CLI_VIEW_POINTER_DOWN);
+                       .clicks = args->clicks, .shift = args->shift, .pointer = VIEW_POINTER_DOWN);
         }
         break;
     }
-    case CLI_TERMINAL_HIT_TAB:
+    case TERMINAL_HIT_TAB:
         if (at >= 0)
         {
             EMBED_CALL(terminal_show, TerminalCtx, .at = at);
         }
         break;
-    case CLI_TERMINAL_HIT_TAB_CLOSE:
+    case TERMINAL_HIT_TAB_CLOSE:
         if (at >= 0)
         {
             EMBED_CALL(terminal_close, TerminalCtx, .at = at, .on = 1);
         }
         break;
-    case CLI_TERMINAL_HIT_NEW:
-        (void)cli_terminal_tabs_command(
-            &(CliTerminalTabsCfg){.name = CLI_TERMINAL_NEW_COMMAND, .words = NULL, .count = 0u});
+    case TERMINAL_HIT_NEW:
+        (void)terminal_tabs_command(
+            &(TerminalTabsCfg){.name = TERMINAL_NEW_COMMAND, .words = NULL, .count = 0u});
         break;
-    case CLI_TERMINAL_HIT_SPLIT:
-        (void)cli_terminal_tabs_command(
-            &(CliTerminalTabsCfg){.name = CLI_TERMINAL_SPLIT_COMMAND, .words = NULL, .count = 0u});
+    case TERMINAL_HIT_SPLIT:
+        (void)terminal_tabs_command(
+            &(TerminalTabsCfg){.name = TERMINAL_SPLIT_COMMAND, .words = NULL, .count = 0u});
         break;
     default:
         s_terminal.keys = 0;
@@ -1471,7 +1471,7 @@ void cli_terminal_tabs_press(const CliTerminalTabsPressCfg *args)
     }
 }
 
-int cli_terminal_tabs_pointer(const CliTerminalTabsPressCfg *args)
+int terminal_tabs_pointer(const TerminalTabsPressCfg *args)
 {
     // A press sets the tab that the pointer chooses in, one among the tabs, and a close sets none. Thus the tab is
     // never past the tabs
@@ -1482,12 +1482,12 @@ int cli_terminal_tabs_pointer(const CliTerminalTabsPressCfg *args)
     }
     EMBED_CALL(terminal_point, TerminalCtx, .at = s_terminal.choosing, .row = args->row, .column = args->column,
                .clicks = args->clicks, .shift = args->shift,
-               .pointer = args->up ? CLI_VIEW_POINTER_UP : CLI_VIEW_POINTER_MOVED);
+               .pointer = args->up ? VIEW_POINTER_UP : VIEW_POINTER_MOVED);
     s_terminal.choosing = args->up ? -1 : s_terminal.choosing;
     return 1;
 }
 
-void cli_terminal_tabs_wheel(const CliTerminalTabsCfg *args)
+void terminal_tabs_wheel(const TerminalTabsCfg *args)
 {
     const int at = EMBED_CALL(terminal_viewed, TerminalCtx, .view = (args->view != 0u) ? 1u : 0u);
     if ((at < 0) || !s_terminal.tab[at]->stored)
@@ -1497,15 +1497,15 @@ void cli_terminal_tabs_wheel(const CliTerminalTabsCfg *args)
     const TerminalTab *const tab = s_terminal.tab[at];
     // the call moves the top of args->view by the wheel's args->notches, down where positive. The top stays between the
     // text's first line and the first line of the screen that the xterm draws on
-    const CliViewInput wheeled = {.type = CLI_VIEW_WHEEL, .wheel_rows = args->notches, .top = tab->xterm.base};
-    char why[CLI_ERR_MSG_MAX_LEN];
+    const ViewInput wheeled = {.type = VIEW_WHEEL, .wheel_rows = args->notches, .top = tab->xterm.base};
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = tab->key, .input = &wheeled,
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &wheeled,
                      .err_msg = &err_msg);
     terminal_dirty();
 }
 
-void cli_terminal_tabs_size(const CliTerminalTabsCfg *args)
+void terminal_tabs_size(const TerminalTabsCfg *args)
 {
     const unsigned int at = (args->view != 0u) ? 1u : 0u;
     s_terminal.columns[at] = args->columns;
@@ -1513,7 +1513,7 @@ void cli_terminal_tabs_size(const CliTerminalTabsCfg *args)
     EMBED_CALL(terminal_fit, TerminalCtx, .view = at);
 }
 
-void cli_terminal_tabs_height(const CliTerminalTabsCfg *args)
+void terminal_tabs_height(const TerminalTabsCfg *args)
 {
     s_terminal.height = args->height;
     terminal_dirty();
@@ -1530,8 +1530,8 @@ EMBED_INLINE void terminal_place_save(void)
     {
         return;
     }
-    const unsigned long long bytes = 64ULL + ((unsigned long long)s_terminal.tabs * (CLI_PATH_MAX_LEN + 16ULL));
-    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_terminal_owner);
+    const unsigned long long bytes = 64ULL + ((unsigned long long)s_terminal.tabs * (PATH_MAX_LEN + 16ULL));
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_terminal_owner);
     if (text == NULL)
     {
         return;
@@ -1553,23 +1553,23 @@ EMBED_INLINE void terminal_place_save(void)
         mmgr_line_put(&out, s_terminal.tab[at]->folder);
         mmgr_line_ch(&out, '\n');
     }
-    char folder[CLI_PATH_MAX_LEN];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     // The cell holds 64 bytes for the first line, and for each tab its number, a space, its folder and a line end.
     // Thus the place always fits it
     if (mmgr_line_ok(&out) && (mmgr_line_finish(&out) != 0ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/6
-        EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+        EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        (void)cli_state_value_save(
-            &(CliStateValueCfg){.folder = folder, .key = TERMINAL_PLACE_KEY, .value = text, .err_msg = &err_msg});
+        (void)state_value_save(
+            &(StateValueCfg){.folder = folder, .key = TERMINAL_PLACE_KEY, .value = text, .err_msg = &err_msg});
     }
-    g_platform_guard->buf_release(text, g_cli_terminal_owner);
+    g_platform_guard->buf_release(text, g_terminal_owner);
 }
 
-int cli_terminal_tabs_step(void)
+int terminal_tabs_step(void)
 {
-    const unsigned long long now_ms = cli_clock_milliseconds();
+    const unsigned long long now_ms = clock_milliseconds();
     if ((s_terminal.place_ms != 0ULL) && (now_ms >= s_terminal.place_ms))
     {
         terminal_place_save();
@@ -1580,7 +1580,7 @@ int cli_terminal_tabs_step(void)
     {
         TerminalTab *const tab = s_terminal.tab[at];
         const int follows = EMBED_CALL(terminal_follows, TerminalCtx, .tab = tab);
-        const int drained = EMBED_CALL(cli_terminal_shell.drain, CliTerminalShellCfg, .shell = &tab->shell,
+        const int drained = EMBED_CALL(terminal_shell.drain, TerminalShellCfg, .shell = &tab->shell,
                                        .xterm = tab->sized ? &tab->xterm : NULL, .now_ms = now_ms);
         const int moved = tab->sized && tab->xterm.moved;
         tab->xterm.moved = 0;
@@ -1603,9 +1603,9 @@ int cli_terminal_tabs_step(void)
     for (unsigned int at = 0u; at < s_terminal.closings; at += 1u)
     {
         TerminalTab *const tab = s_terminal.closing[at];
-        (void)EMBED_CALL(cli_terminal_shell.drain, CliTerminalShellCfg, .shell = &tab->shell, .xterm = NULL,
+        (void)EMBED_CALL(terminal_shell.drain, TerminalShellCfg, .shell = &tab->shell, .xterm = NULL,
                          .now_ms = now_ms);
-        if (tab->shell.state == CLI_TERMINAL_SHELL_RUNNING)
+        if (tab->shell.state == TERMINAL_SHELL_RUNNING)
         {
             s_terminal.closing[left] = tab;
             left += 1u;
@@ -1623,15 +1623,15 @@ int cli_terminal_tabs_step(void)
     return changed;
 }
 
-unsigned long long cli_terminal_tabs_next_ms(void)
+unsigned long long terminal_tabs_next_ms(void)
 {
-    const unsigned long long now_ms = cli_clock_milliseconds();
+    const unsigned long long now_ms = clock_milliseconds();
     unsigned long long earliest = s_terminal.place_ms;
     for (unsigned int at = 0u; at < (s_terminal.tabs + s_terminal.closings); at += 1u)
     {
         TerminalTab *const tab = (at < s_terminal.tabs) ? s_terminal.tab[at] : s_terminal.closing[at - s_terminal.tabs];
         const unsigned long long next =
-            EMBED_CALL(cli_terminal_shell.next_ms, CliTerminalShellCfg, .shell = &tab->shell, .now_ms = now_ms);
+            EMBED_CALL(terminal_shell.next_ms, TerminalShellCfg, .shell = &tab->shell, .now_ms = now_ms);
         earliest = ((next != 0ULL) && ((earliest == 0ULL) || (next < earliest))) ? next : earliest;
         // a tab with lines to write through wakes as the output's rest ends
         const unsigned long long write_ms =
@@ -1641,9 +1641,9 @@ unsigned long long cli_terminal_tabs_next_ms(void)
     return earliest;
 }
 
-CliTerminalPanel cli_terminal_tabs_panel(void)
+TerminalPanel terminal_tabs_panel(void)
 {
-    const CliTerminalPanel panel = {s_terminal.open,
+    const TerminalPanel panel = {s_terminal.open,
                                     s_terminal.keys,
                                     s_terminal.height,
                                     s_terminal.tabs,
@@ -1653,7 +1653,7 @@ CliTerminalPanel cli_terminal_tabs_panel(void)
     return panel;
 }
 
-int cli_terminal_tabs_view(const CliTerminalTabsCfg *args)
+int terminal_tabs_view(const TerminalTabsCfg *args)
 {
     const int at = EMBED_CALL(terminal_viewed, TerminalCtx, .view = (args->view != 0u) ? 1u : 0u);
     if (at < 0)
@@ -1661,8 +1661,8 @@ int cli_terminal_tabs_view(const CliTerminalTabsCfg *args)
         return 0;
     }
     const TerminalTab *const tab = s_terminal.tab[at];
-    const CliTerminalXterm *const xterm = &tab->xterm;
-    *args->out = (CliTerminalView){.key = tab->stored ? tab->key : NULL,
+    const TerminalXterm *const xterm = &tab->xterm;
+    *args->out = (TerminalView){.key = tab->stored ? tab->key : NULL,
                                    .xterm_line = xterm->base,
                                    .columns = tab->sized ? xterm->columns : 0u,
                                    .rows = tab->sized ? xterm->rows : 0u,
@@ -1673,7 +1673,7 @@ int cli_terminal_tabs_view(const CliTerminalTabsCfg *args)
     return 1;
 }
 
-int cli_terminal_tabs_label(const CliTerminalTabsCfg *args)
+int terminal_tabs_label(const TerminalTabsCfg *args)
 {
     if (args->at >= s_terminal.tabs)
     {
@@ -1692,7 +1692,7 @@ int cli_terminal_tabs_label(const CliTerminalTabsCfg *args)
     {
         mmgr_line_put(args->label_out, "shell");
     }
-    return tab->shell.state == CLI_TERMINAL_SHELL_EXITED;
+    return tab->shell.state == TERMINAL_SHELL_EXITED;
 }
 
 // a decimal number read from `size` bytes of `bytes` at `*read_at`, `*read_at` moved past it and one space after it:
@@ -1713,27 +1713,27 @@ EMBED_INLINE unsigned long long terminal_number_read(const TerminalCtx *args)
     return number;
 }
 
-void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args)
+void terminal_tabs_restore(const TerminalTabsCfg *args)
 {
     s_terminal.restored = 1;
     s_terminal.root = args->root;
     // the prints' ring positioned over its places, the printed part of the rings block, before any thread prints
     s_prints_woken = args->woken;
-    s_prints.slots =
-        (EmbedTicketRingSlot *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_TERMINAL_PRINTED);
+    s_prints.slots = (EmbedTicketRingSlot *)(void *)EMBED_CALL(command_line_rings.part, RingsPartCfg,
+                                                               .part = RINGS_TERMINAL_PRINTED);
     EMBED_ATOMIC_STORE(&s_prints_closed, 0u);
     // the place read out of the args->entries' cell into a cell of this call
     const unsigned long long size =
-        cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = TERMINAL_PLACE_KEY});
+        state_entry_size(&(StateEntryCfg){.entries = args->entries, .key = TERMINAL_PLACE_KEY});
     char *const place =
-        (size != CLI_STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_terminal_owner) : NULL;
+        (size != STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_terminal_owner) : NULL;
     // The size read just before measures the same text of the same entries, and the cell takes one byte past it.
     // Thus the value always reads
     if ((place == NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
-        (cli_state_entry_value(&(CliStateEntryCfg){
+        (state_entry_value(&(StateEntryCfg){
              .entries = args->entries, .key = TERMINAL_PLACE_KEY, .out = place, .capacity = size + 1ULL}) == NULL))
     {
-        g_platform_guard->buf_release(place, g_cli_terminal_owner);
+        g_platform_guard->buf_release(place, g_terminal_owner);
         return;
     }
     unsigned long long at = 0ULL;
@@ -1746,14 +1746,14 @@ void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args)
     const unsigned long long height =
         EMBED_CALL(terminal_number_read, TerminalCtx, .bytes = place, .size = size, .read_at = &at);
     // the first line's end and each tab line's end found a word at a time
-    at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = place, .at = at, .size = size,
+    at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = place, .at = at, .size = size,
                     .set = "\n") +
          1ULL;
     while (at < size)
     {
         const unsigned long long number =
             EMBED_CALL(terminal_number_read, TerminalCtx, .bytes = place, .size = size, .read_at = &at);
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = place, .at = at, .size = size, .set = "\n");
         int taken = (number == 0ULL) || (number > 0xFFFFULL);
         for (unsigned int tab = 0u; tab < s_terminal.tabs; tab += 1u)
@@ -1786,13 +1786,13 @@ void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args)
     {
         EMBED_CALL(terminal_toggle, TerminalCtx, .on = 1);
     }
-    g_platform_guard->buf_release(place, g_cli_terminal_owner);
+    g_platform_guard->buf_release(place, g_terminal_owner);
     terminal_dirty();
 }
 
-void cli_terminal_tabs_end(void)
+void terminal_tabs_end(void)
 {
-    const unsigned long long now_ms = cli_clock_milliseconds();
+    const unsigned long long now_ms = clock_milliseconds();
     // a print from here on goes nowhere, and the prints that wait go back. A thread that waits for a place gets one,
     // and pushes its print for the next restore to drop
     EMBED_ATOMIC_STORE(&s_prints_closed, 1u);
@@ -1804,7 +1804,7 @@ void cli_terminal_tabs_end(void)
         {
             break;
         }
-        g_platform_guard->buf_release(text, g_cli_terminal_owner);
+        g_platform_guard->buf_release(text, g_terminal_owner);
     }
     terminal_place_save();
     // the call fits no tab as the tabs close. Thus the fresh tab that the last close leaves reads back no history that
@@ -1816,19 +1816,19 @@ void cli_terminal_tabs_end(void)
         // each history stays for the tab of its number to read back
         EMBED_CALL(terminal_close, TerminalCtx, .at = (int)s_terminal.tabs - 1, .on = 0);
         // the last tab closed leaves a fresh one, whose shell never started
-        if ((s_terminal.tabs == 1u) && (s_terminal.tab[0]->shell.state == CLI_TERMINAL_SHELL_IDLE))
+        if ((s_terminal.tabs == 1u) && (s_terminal.tab[0]->shell.state == TERMINAL_SHELL_IDLE))
         {
             EMBED_CALL(terminal_unstore, TerminalCtx, .tab = s_terminal.tab[0], .on = 0);
             EMBED_CALL(terminal_tab_freed, TerminalCtx, .tab_read = s_terminal.tab[0]);
             s_terminal.tabs = 0u;
         }
     }
-    CliWake pause = CLI_WAKE_INIT;
-    while ((s_terminal.closings != 0u) && (cli_clock_milliseconds() < (now_ms + TERMINAL_END_MS)))
+    Wake pause = WAKE_INIT;
+    while ((s_terminal.closings != 0u) && (clock_milliseconds() < (now_ms + TERMINAL_END_MS)))
     {
-        (void)cli_terminal_tabs_step();
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause,
-                         .milliseconds_u64 = CLI_TERMINAL_LOOK_MS);
+        (void)terminal_tabs_step();
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause,
+                         .milliseconds_u64 = TERMINAL_LOOK_MS);
     }
     s_terminal =
         (TerminalModel){.displayed = -1, .beside = -1, .focused = -1, .choosing = -1, .height = TERMINAL_HEIGHT};

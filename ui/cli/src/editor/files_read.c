@@ -94,7 +94,7 @@ EMBED_INLINE int cli_utf8(const FilesReadCtx *args)
     {
         unsigned int character = 0u;
         const unsigned long long step =
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = args->bytes,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = args->bytes,
                        .length = args->size, .at = at, .character = &character);
         if ((step == 1ULL) && (args->bytes[at] >= 0x80u))
         {
@@ -117,7 +117,7 @@ EMBED_INLINE int cli_probe_zero(const FilesReadCtx *args)
 // that the call could not read a file, reported
 EMBED_INLINE void cli_unread(const FilesReadCtx *args)
 {
-    cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+    command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"file"},
                                      .values = (const char *const[]){args->file},
@@ -131,13 +131,13 @@ EMBED_INLINE const unsigned char *cli_map(const FilesReadCtx *args)
     char *path = args->path;
     unsigned long long *size = args->size_pointer;
     VerbaLinea *err_msg = args->err_msg;
-    if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = root, .relative = args->file, .joined = path,
+    if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = root, .relative = args->file, .joined = path,
                     .err_msg = err_msg))
     {
         return NULL;
     }
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                  .size_pointer = size, .owner = g_cli_editor_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                  .size_pointer = size, .owner = g_editor_owner);
     if (bytes == NULL)
     {
         EMBED_CALL(cli_unread, FilesReadCtx, .file = args->file, .err_msg = err_msg);
@@ -155,20 +155,20 @@ EMBED_INLINE const unsigned char *cli_piece(const FilesReadCtx *args)
     unsigned long long from = args->from;
     unsigned long long count = args->count;
     VerbaLinea *err_msg = args->err_msg;
-    if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = root, .relative = args->file, .joined = path,
+    if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = root, .relative = args->file, .joined = path,
                     .err_msg = err_msg))
     {
         return NULL;
     }
-    if (!EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = args->whole))
+    if (!EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = args->whole))
     {
         EMBED_CALL(cli_unread, FilesReadCtx, .file = args->file, .err_msg = err_msg);
         return NULL;
     }
     const unsigned long long capacity = (from < *args->whole) ? *args->whole - from : 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_piece_alloc, CliPathCtx, .path = path,
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_piece_alloc, CommandLinePathCtx, .path = path,
                                                   .from = from, .count_u64 = (count < capacity) ? count : capacity,
-                                                  .size_pointer = args->got, .owner = g_cli_editor_owner);
+                                                  .size_pointer = args->got, .owner = g_editor_owner);
     if (bytes == NULL)
     {
         EMBED_CALL(cli_unread, FilesReadCtx, .file = args->file, .err_msg = err_msg);
@@ -186,14 +186,14 @@ typedef struct
 } FilesStored;
 
 // the bytes passed checked for text, and the text stored under the context's key where they are
-static void files_bytes_stored(const CliEachBytesSizeCfg *args)
+static void files_bytes_stored(const EachBytesSizeCfg *args)
 {
     FilesStored *const retained = args->context;
     const unsigned char *const bytes = (const unsigned char *)args->bytes;
     retained->text = !EMBED_CALL(cli_probe_zero, FilesReadCtx, .bytes = bytes, .size = args->size) &&
                      EMBED_CALL(cli_utf8, FilesReadCtx, .bytes = bytes, .size = args->size, .cut = 0);
-    CliShape shape;
-    retained->stored = retained->text && EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = retained->key,
+    EditorShape shape;
+    retained->stored = retained->text && EMBED_CALL(document_text.store, DocumentTextCfg, .key = retained->key,
                                                     .text = args->bytes, .size = args->size, .shape = &shape);
 }
 
@@ -201,28 +201,28 @@ static void files_bytes_stored(const CliEachBytesSizeCfg *args)
 // are. The buffer goes back before the call returns
 static void files_archived_stored(const CliArchiveEachCfg *args)
 {
-    char *const bytes = g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_cli_editor_owner);
+    char *const bytes = g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_editor_owner);
     if ((bytes == NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                                .cell = args->cell, .offset = 0ULL, .dst = bytes, .bytes = args->size + 1ULL}))
     {
-        g_platform_guard->buf_release(bytes, g_cli_editor_owner);
+        g_platform_guard->buf_release(bytes, g_editor_owner);
         return;
     }
-    files_bytes_stored(&(CliEachBytesSizeCfg){.context = args->context, .bytes = bytes, .size = args->size});
-    g_platform_guard->buf_release(bytes, g_cli_editor_owner);
+    files_bytes_stored(&(EachBytesSizeCfg){.context = args->context, .bytes = bytes, .size = args->size});
+    g_platform_guard->buf_release(bytes, g_editor_owner);
 }
 
 // the text of a far file stored under the key of `context`
 static void files_remote_stored(void *context, const char *bytes, unsigned long long size)
 {
-    files_bytes_stored(&(CliEachBytesSizeCfg){.context = context, .bytes = bytes, .size = size});
+    files_bytes_stored(&(EachBytesSizeCfg){.context = context, .bytes = bytes, .size = size});
 }
 
 unsigned int cli_files_open(const CliFilesOpenCfg *args)
 {
     // In the remote mode the far imp sends the file's text. The first open asks for it. An open after it came stores
     // it as the call stores the text of a file on this machine
-    if (cli_command_line_remote())
+    if (command_line_remote())
     {
         FilesStored far = {args->key, 0, 0};
         const int answer = cli_remote_view_text(args->file, files_remote_stored, &far, args->err_msg);
@@ -232,21 +232,21 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
         }
         return !far.text ? CLI_FILES_OPEN_NOT_TEXT : (far.stored ? CLI_FILES_OPEN_WHOLE : CLI_FILES_OPEN_REFUSED);
     }
-    char archive[CLI_PATH_MAX_LEN];
-    char inner[CLI_PATH_MAX_LEN];
+    char archive[PATH_MAX_LEN];
+    char inner[PATH_MAX_LEN];
     const int archived = EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = args->root, .path = args->file,
                                     .file = archive, .inner = inner) &&
                          (inner[0] != '\0');
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long size = 0ULL;
     if (!archived)
     {
-        if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = args->root, .relative = args->file,
+        if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->root, .relative = args->file,
                         .joined = path, .err_msg = args->err_msg))
         {
             return CLI_FILES_OPEN_REFUSED;
         }
-        if (!EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &size))
+        if (!EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size))
         {
             EMBED_CALL(cli_unread, FilesReadCtx, .file = args->file, .err_msg = args->err_msg);
             return CLI_FILES_OPEN_REFUSED;
@@ -265,7 +265,7 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
             const unsigned long long probe = (got < CLI_PROBE_BYTES) ? got : CLI_PROBE_BYTES;
             const int paged_text = !EMBED_CALL(cli_probe_zero, FilesReadCtx, .bytes = first, .size = got) &&
                                    EMBED_CALL(cli_utf8, FilesReadCtx, .bytes = first, .size = probe, .cut = 1);
-            g_platform_guard->buf_release((void *)(embed_word)first, g_cli_editor_owner);
+            g_platform_guard->buf_release((void *)(embed_word)first, g_editor_owner);
             if (!paged_text)
             {
                 return CLI_FILES_OPEN_NOT_TEXT;
@@ -294,14 +294,14 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
         {
             return CLI_FILES_OPEN_REFUSED;
         }
-        files_bytes_stored(&(CliEachBytesSizeCfg){.context = &retained, .bytes = (const char *)bytes, .size = size});
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
+        files_bytes_stored(&(EachBytesSizeCfg){.context = &retained, .bytes = (const char *)bytes, .size = size});
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_editor_owner);
     }
     const int text = retained.text;
     const int stored = retained.stored;
     if (text && !stored)
     {
-        cli_message_put(&(CliMessageCfg){.id = "files-read.not-enough-memory-text",
+        command_line_message_put(&(MessageCfg){.id = "files-read.not-enough-memory-text",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->file},

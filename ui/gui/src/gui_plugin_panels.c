@@ -6,7 +6,7 @@
 // while a field has the keys
 #include "plugin_panels.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "../../../includes/text/text.h"
 
@@ -50,15 +50,15 @@ EMBED_INLINE int plugin_panels_line_y(const PluginPanelsPartCtx *args)
 }
 
 // the rectangle of the place `place` of `count` places, each an equal share of the head's row of `line`
-EMBED_INLINE GuiRect plugin_panels_cell_rect(const PluginPanelsPartCtx *args)
+EMBED_INLINE Rect plugin_panels_cell_rect(const PluginPanelsPartCtx *args)
 {
-    const GuiRect rect = args->pane->rect;
+    const Rect rect = args->pane->rect;
     // the places are few, far inside an int
     const int count = (int)args->count;
     const int share = (count > 0) ? rect.width / count : rect.width;
     // the place is under the count, far inside an int
     const int place = (int)args->place;
-    return (GuiRect){rect.x + (place * share),
+    return (Rect){rect.x + (place * share),
                      EMBED_CALL(plugin_panels_line_y, PluginPanelsPartCtx, .pane = args->pane, .line = args->line),
                      (args->place + 1u == args->count) ? rect.width - (place * share) : share,
                      EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_PANE_CHOICE)};
@@ -127,7 +127,7 @@ static unsigned int plugin_panels_place_hit(const GuiPaneCfg *args, unsigned int
 {
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                        .rect = EMBED_CALL(plugin_panels_cell_rect, PluginPanelsPartCtx, .pane = args, .line = line,
                                           .place = at, .count = count),
                        .x = args->x, .y = args->y))
@@ -183,7 +183,7 @@ int gui_plugin_panels_command_run(const GuiPaneCfg *args)
     for (unsigned int at = 0u; at < PLUGIN_PANELS_COMMANDS; at += 1u)
     {
         found = cellul.eq(&(CatenaFinitaCfg){
-                    .src = args->name, .other = s_plugin_panels_commands[at].command, .cap = CLI_NAME_MAX_LEN})
+                    .src = args->name, .other = s_plugin_panels_commands[at].command, .cap = NAME_MAX_LEN})
                     ? at
                     : found;
     }
@@ -192,10 +192,10 @@ int gui_plugin_panels_command_run(const GuiPaneCfg *args)
         return 0;
     }
     const char *const word = (args->text != NULL) ? args->text : "";
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = NAME_MAX_LEN});
     unsigned long long end = 0ULL;
     const unsigned long long number =
-        EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = word, .at = 0ULL, .size = size, .end = &end);
     // a word that is not a number, or a number past the kind's last action, runs nothing
     if ((size == 0ULL) || (end != size) || (number >= (unsigned long long)s_plugin_panels_commands[found].count))
     {
@@ -244,22 +244,22 @@ static void plugin_panels_action(const GuiPaneCfg *args)
 // A secret field shows a star for each character. The caret shows where the field has the keys and the pane has them
 static void plugin_panels_field_draw(const GuiPaneCfg *args, const CliScriptsPanelRow *row)
 {
-    const GuiRect rect = args->rect;
+    const Rect rect = args->rect;
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     const int left = rect.x + pad;
     const int column = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_LABEL);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)left, .text = row->status,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = row->status, .cap = sizeof(row->status)}),
-                     .color = args->palette->text_2, .clip = (GuiRect){left, rect.y, column, rect.height});
+                     .color = args->palette->text_2, .clip = (Rect){left, rect.y, column, rect.height});
     const int value = left + column;
-    const GuiRect box = {value, rect.y + 1, rect.x + rect.width - pad - value, rect.height - 2};
+    const Rect box = {value, rect.y + 1, rect.x + rect.width - pad - value, rect.height - 2};
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = row->detail, .cap = sizeof(row->detail)});
     // a secret field shows a star a character
     char stars[CLI_SCRIPTS_PANEL_DETAIL];
     VerbaLinea hidden = {stars, sizeof(stars), 0ULL};
     const unsigned long long characters =
-        row->secret ? EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = row->detail, .size = length)
+        row->secret ? EMBED_CALL(text_size_byte.characters, TextSizeByteCfg, .text = row->detail, .size = length)
                     : 0ULL;
     for (unsigned long long at = 0ULL; at < characters; at += 1ULL)
     {
@@ -286,35 +286,35 @@ static void plugin_panels_row_draw(const GuiPaneCfg *args)
         plugin_panels_field_draw(args, &row);
         return;
     }
-    const GuiPalette *const palette = args->palette;
-    const GuiRect rect = args->rect;
+    const Palette *const palette = args->palette;
+    const Rect rect = args->rect;
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_GAP);
     int x = rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
-    GuiColor name_color = palette->text_2;
-    GuiColor status_color = palette->text_3;
+    Color name_color = palette->text_2;
+    Color status_color = palette->text_3;
     if (row.type == CLI_SCRIPTS_ROW_ITEM)
     {
         const int dot = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_DOT);
-        const GuiColor dot_color = row.failed ? palette->error : palette->signal;
+        const Color dot_color = row.failed ? palette->error : palette->signal;
         EMBED_CALL(gui_pane_field.box_draw, GuiPaneFieldCfg, .pane = args,
-                   .rect = (GuiRect){x, rect.y + ((rect.height - dot) / 2), dot, dot},
+                   .rect = (Rect){x, rect.y + ((rect.height - dot) / 2), dot, dot},
                    .radius = GUI_PLUGIN_PANELS_DOT / 2, .color = dot_color, .inside = dot_color);
         x += dot + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_DOT_GAP);
         name_color = palette->text;
         status_color = palette->text_2;
     }
     const float after_name = EMBED_CALL(
-        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD, .size = GUI_PANE_ROW_SIZE,
+        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_PANE_ROW_SIZE,
         .x_f32 = (float)x, .text = row.name,
         .length = cellul.len(&(CatenaFinitaCfg){.src = row.name, .cap = sizeof(row.name)}), .color = name_color);
     const float after_status = EMBED_CALL(
-        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD, .size = GUI_PANE_ROW_SIZE,
+        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_PANE_ROW_SIZE,
         .x_f32 = after_name + (float)gap, .text = row.status,
         .length = cellul.len(&(CatenaFinitaCfg){.src = row.status, .cap = sizeof(row.status)}), .color = status_color);
     const unsigned long long detail = cellul.len(&(CatenaFinitaCfg){.src = row.detail, .cap = sizeof(row.detail)});
     if (detail != 0ULL)
     {
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_PANE_ROW_SIZE, .x_f32 = after_status + (float)gap, .text = row.detail,
                          .length = detail, .color = palette->text_3);
     }

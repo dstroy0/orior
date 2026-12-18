@@ -4,9 +4,9 @@
 // segment in, cuts the segments that the box covers, and joins the segments of one height side by side
 #include "skyline.h"
 
-void gui_skyline_cleared(const GuiSkylineCfg *args)
+void skyline_cleared(const SkylineCfg *args)
 {
-    GuiSkyline *const skyline = args->skyline;
+    Skyline *const skyline = args->skyline;
     skyline->segments = 1u;
     skyline->segment_x[0] = 0u;
     skyline->segment_y[0] = 0u;
@@ -14,9 +14,9 @@ void gui_skyline_cleared(const GuiSkylineCfg *args)
     skyline->segment_width[0] = (embed_u16)skyline->page_width;
 }
 
-embed_u32 gui_skyline_fit(const GuiSkylineCfg *args)
+embed_u32 skyline_fit(const SkylineCfg *args)
 {
-    const GuiSkyline *const skyline = args->skyline_read;
+    const Skyline *const skyline = args->skyline_read;
     embed_u32 best = skyline->segments;
     embed_u32 best_x = 0u;
     embed_u32 best_y = skyline->page_height;
@@ -49,7 +49,7 @@ embed_u32 gui_skyline_fit(const GuiSkylineCfg *args)
 }
 
 // the segment `at` of the skyline taken out, and each segment after it moved down one place
-static void skyline_segment_removed(GuiSkyline *skyline, embed_u32 at)
+static void skyline_segment_removed(Skyline *skyline, embed_u32 at)
 {
     for (embed_u32 move = at; (move + 1u) < skyline->segments; move += 1u)
     {
@@ -60,9 +60,9 @@ static void skyline_segment_removed(GuiSkyline *skyline, embed_u32 at)
     skyline->segments -= 1u;
 }
 
-void gui_skyline_taken(const GuiSkylineCfg *args)
+void skyline_taken(const SkylineCfg *args)
 {
-    GuiSkyline *const skyline = args->skyline;
+    Skyline *const skyline = args->skyline;
     const embed_u32 x = skyline->segment_x[args->at];
     const embed_u32 right = x + args->width;
     for (embed_u32 move = skyline->segments; move > args->at; move -= 1u)

@@ -26,17 +26,17 @@ typedef struct GuiReaderBarCfg GuiReaderBarCfg;
 // The rectangle of the button `at` in the frame's toolbar row, of no width for a line or past the items. Then the
 // button at x, y, the toolbar's count where none is. Then the row drawn, with the button `pointed` on its ground, -1
 // for none
-GuiRect gui_reader_bar_button(const GuiReaderBarCfg *args);
+Rect gui_reader_bar_button(const GuiReaderBarCfg *args);
 unsigned int gui_reader_bar_hit(const GuiReaderBarCfg *args);
 void gui_reader_bar_draw(const GuiReaderBarCfg *args);
 
 struct GuiReaderBarCfg
 {
-    const GuiFrame *frame;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    GuiIcons *icons;
-    const GuiPalette *palette;
+    const WindowFrame *frame;
+    Raster *raster;
+    Glyphs *glyphs;
+    Icons *icons;
+    const Palette *palette;
     unsigned int at;
     int x;
     int y;
@@ -45,7 +45,7 @@ struct GuiReaderBarCfg
 
 typedef struct
 {
-    GuiRect (*button)(const GuiReaderBarCfg *args);
+    Rect (*button)(const GuiReaderBarCfg *args);
     unsigned int (*hit)(const GuiReaderBarCfg *args);
     void (*draw)(const GuiReaderBarCfg *args);
 } GuiReaderBarNs;

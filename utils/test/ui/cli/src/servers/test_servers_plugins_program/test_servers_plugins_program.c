@@ -20,7 +20,7 @@ static char s_error[1024];
 
 static VerbaLinea s_err_msg;
 
-static char s_file[CLI_PATH_MAX_LEN];
+static char s_file[PATH_MAX_LEN];
 
 static int s_started;
 
@@ -41,12 +41,12 @@ void tearDown(void)
     {
         char closed[64];
         VerbaLinea closing = {closed, sizeof(closed), 0ULL};
-        (void)EMBED_CALL(cli_servers_path_out_err_msg_from_to.close, CliServersPathOutErrMsgFromToCfg, .path = s_file,
+        (void)EMBED_CALL(servers_path_out_err_msg_from_to.close, ServersPathOutErrMsgFromToCfg, .path = s_file,
                          .err_msg = &closing);
     }
     if (s_started)
     {
-        EMBED_CALL(cli_servers_root_sink.plugin_stop, CliServersRootSinkCfg, .id = "standin");
+        EMBED_CALL(servers_root_sink.plugin_stop, ServersRootSinkCfg, .id = "standin");
     }
 }
 
@@ -55,7 +55,7 @@ void test_the_folder_mark_in_options_is_the_folder_escaped_for_json(void)
     static const char s_text[] = "{\"at\":\"{folder}/x\"}";
     char out[256];
     VerbaLinea escaped = {out, sizeof(out), 0ULL};
-    EMBED_CALL(cli_servers_text_internal.plugin_folder_append, CliServersTextCtx, .written = &escaped, .text = s_text,
+    EMBED_CALL(servers_text_internal.plugin_folder_append, ServersTextCtx, .written = &escaped, .text = s_text,
                .length = sizeof(s_text) - 1u, .folder = "C:\\a \"b\"", .escaped = 1);
     (void)mmgr_line_finish(&escaped);
     TEST_ASSERT_EQUAL_STRING("{\"at\":\"C:\\\\a \\\"b\\\"/x\"}", out);
@@ -65,7 +65,7 @@ void test_the_folder_mark_in_an_argument_is_the_folder_unchanged(void)
 {
     char word[256];
     VerbaLinea plain = {word, sizeof(word), 0ULL};
-    EMBED_CALL(cli_servers_text_internal.plugin_folder_append, CliServersTextCtx, .written = &plain,
+    EMBED_CALL(servers_text_internal.plugin_folder_append, ServersTextCtx, .written = &plain,
                .text = "{folder}/x", .length = 10ULL, .folder = "C:\\a", .escaped = 0);
     (void)mmgr_line_finish(&plain);
     TEST_ASSERT_EQUAL_STRING("C:\\a/x", word);

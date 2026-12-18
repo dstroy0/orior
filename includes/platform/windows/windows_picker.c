@@ -21,22 +21,22 @@ typedef struct
     embed_word capacity;
     int chosen;
     int done;
-    CliThread thread;
-} CliPick;
+    Thread thread;
+} Pick;
 #endif
 
-static CliWake s_done = CLI_WAKE_INIT;
+static Wake s_done = WAKE_INIT;
 
 typedef struct
 {
 #if (defined(_WIN32))
-    CliPick *pick;
+    Pick *pick;
 #endif
 } WindowsPickerCtx;
 // the dialog displayed, and the choice of the user written into the path of the pick as UTF-8
 EMBED_INLINE void picker_show(const WindowsPickerCtx *args)
 {
-    const int saving = args->pick->type == CLI_PICK_SAVE;
+    const int saving = args->pick->type == PICK_SAVE;
     IFileDialog *dialog = NULL;
     const HRESULT made = CoCreateInstance(saving ? &CLSID_FileSaveDialog : &CLSID_FileOpenDialog, NULL,
                                           CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&dialog);
@@ -45,7 +45,7 @@ EMBED_INLINE void picker_show(const WindowsPickerCtx *args)
         return;
     }
     FILEOPENDIALOGOPTIONS options = 0u;
-    if ((args->pick->type == CLI_PICK_FOLDER) && SUCCEEDED(IFileDialog_GetOptions(dialog, &options)))
+    if ((args->pick->type == PICK_FOLDER) && SUCCEEDED(IFileDialog_GetOptions(dialog, &options)))
     {
         (void)IFileDialog_SetOptions(dialog, options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
     }
@@ -68,7 +68,7 @@ EMBED_INLINE void picker_show(const WindowsPickerCtx *args)
 // a pick's thread: its apartment entered, the dialog displayed, and the caller woken
 static void picker_run(void *context)
 {
-    CliPick *const pick = context;
+    Pick *const pick = context;
     const HRESULT entered = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (SUCCEEDED(entered))
     {
@@ -76,23 +76,23 @@ static void picker_run(void *context)
         CoUninitialize();
     }
     pick->done = 1;
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_done);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_done);
 }
 
-int cli_file_pick(const CliPathCapacityCtx *args)
+int platform_file_pick(const PathCapacityCtx *args)
 {
-    CliPick pick = {args->type, args->path_out, args->capacity_bytes, 0, 0, {picker_run, NULL, PLATFORM_PRIORITY_WORK}};
+    Pick pick = {args->type, args->path_out, args->capacity_bytes, 0, 0, {picker_run, NULL, PLATFORM_PRIORITY_WORK}};
     pick.thread.context = &pick;
     args->path_out[0] = '\0';
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &pick.thread))
+    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &pick.thread))
     {
         return 0;
     }
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_done);
+    unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_done);
     while (!pick.done)
     {
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_done, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_done);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_done, .seen = wake_seen);
+        wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_done);
     }
     return pick.chosen;
 }

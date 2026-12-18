@@ -3,7 +3,7 @@
 // test_remote_programs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/remote/remote_programs.c
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/job_ring/job_ring.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/remote/remote_internal.h"
@@ -282,7 +282,7 @@ static int polled_given(PlatformProgram *program, long long *code)
 static unsigned int s_wait_key;
 static long long s_wait_code;
 
-static void wait_seen_given(const CliWakeCtx *args)
+static void wait_seen_given(const WakeCtx *args)
 {
     (void)args;
     called("waited");
@@ -295,24 +295,24 @@ static void wait_seen_given(const CliWakeCtx *args)
     cli_remote_programs_taken(end, sizeof(end));
 }
 
-static const CliWakeNs s_test_wake = {.wake_all = cli_wake_all,
-                                      .wake_read = cli_wake_read,
+static const WakeNs s_test_wake = {.wake_all = system_calls_wake_all,
+                                      .wake_read = system_calls_wake_read,
                                       .wake_wait_seen = wait_seen_given,
-                                      .wake_wait_for = cli_wake_wait_for,
-                                      .wake_wait_seen_for = cli_wake_wait_seen_for};
+                                      .wake_wait_for = system_calls_wake_wait_for,
+                                      .wake_wait_seen_for = system_calls_wake_wait_seen_for};
 
 // What another thread does before a job of the ring of the states runs, NULL for none. A case sets it to land a move
 // of another thread between a find and a move of the call
 static void (*s_before_job)(void (*run)(void *context), void *context);
 
-static void job_ring_run_given(CliJobRing *ring, void (*run)(void *context), void *context)
+static void job_ring_run_given(JobRing *ring, void (*run)(void *context), void *context)
 {
     void (*const before)(void (*)(void *), void *) = s_before_job;
     if (before != NULL)
     {
         before(run, context);
     }
-    cli_job_ring_run(ring, run, context);
+    job_ring_run(ring, run, context);
 }
 
 // the guard of the pool as the tree gives it, read before the test's guard takes its name
@@ -360,8 +360,8 @@ static void *persistent_refused(size_t size, const CellOwner *owner)
 #define platform_program_closed program_closed_given
 #define platform_program_input_closed input_closed_given
 #define platform_program_polled polled_given
-#define cli_wake_internal s_test_wake
-#define cli_job_ring_run job_ring_run_given
+#define wake_internal s_test_wake
+#define job_ring_run job_ring_run_given
 #include "ui/cli/src/remote/remote_programs.c"
 #undef g_platform_guard
 #undef cli_remote
@@ -382,11 +382,11 @@ static void *persistent_refused(size_t size, const CellOwner *owner)
 #undef platform_program_closed
 #undef platform_program_input_closed
 #undef platform_program_polled
-#undef cli_wake_internal
-#undef cli_job_ring_run
+#undef wake_internal
+#undef job_ring_run
 
 // what a call says of why it failed
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)
@@ -547,7 +547,7 @@ void test_a_start_without_a_link_says_the_mode_has_none_and_gives_its_record_bac
 {
     cli_remote_programs_linked(&(CliRemoteProgramsCfg){.link = NULL});
     TEST_ASSERT_FALSE(started(0));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-programs.remote-mode-no-link"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.remote-mode-no-link"), why_read());
     TEST_ASSERT_EQUAL_UINT(NEAR_FREE, s_near.programs[0].state);
     TEST_ASSERT_EQUAL_UINT(0u, s_pairs);
 }
@@ -559,7 +559,7 @@ void test_a_start_with_every_record_taken_says_the_far_host_runs_no_more(void)
         s_near.programs[at].state = NEAR_RUNNING;
     }
     TEST_ASSERT_FALSE(started(0));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-programs.far-host-runs-no"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.far-host-runs-no"), why_read());
 }
 
 void test_a_start_sends_its_words_folder_and_settings_and_hands_over_the_pipes(void)
@@ -612,7 +612,7 @@ void test_a_start_whose_message_finds_no_cell_says_the_pipes_were_not_made(void)
 {
     s_refused_size = CLI_REMOTE_SMALL;
     TEST_ASSERT_FALSE(started(0));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-programs.pipes-not-created"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.pipes-not-created"), why_read());
     TEST_ASSERT_EQUAL_UINT(0u, s_pairs);
     TEST_ASSERT_EQUAL_STRING("", s_given_kinds);
     TEST_ASSERT_EQUAL_UINT(NEAR_FREE, s_near.programs[0].state);
@@ -622,7 +622,7 @@ void test_a_start_whose_kept_output_finds_no_cell_says_the_pipes_were_not_made(v
 {
     s_persistent_refused = 2ULL * CLI_REMOTE_HELD_OUTPUT;
     TEST_ASSERT_FALSE(started(0));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-programs.pipes-not-created"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.pipes-not-created"), why_read());
     TEST_ASSERT_EQUAL_UINT(0u, s_pairs);
 }
 
@@ -635,7 +635,7 @@ void test_a_start_whose_pipe_fails_closes_the_pipes_that_it_made(void)
         s_ends_closed = 0u;
         s_err.at = 0ULL;
         TEST_ASSERT_FALSE(started(0));
-        TEST_ASSERT_EQUAL_STRING(cli_message("remote-programs.pipes-not-created"), why_read());
+        TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.pipes-not-created"), why_read());
         TEST_ASSERT_EQUAL_UINT(2u * (refused - 1u), s_ends_closed);
         TEST_ASSERT_EQUAL_UINT64(0ULL, s_program.out);
     }
@@ -651,7 +651,7 @@ void test_a_start_of_too_many_words_says_it_is_too_long(void)
     words[PROGRAMS_WORDS_MAX] = NULL;
     s_start.words = words;
     TEST_ASSERT_FALSE(started(0));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-programs.start-too-long"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.start-too-long"), why_read());
     // the six ends of the three pairs, which the record kept
     TEST_ASSERT_EQUAL_UINT(6u, s_ends_closed);
     TEST_ASSERT_EQUAL_STRING("", s_given_kinds);
@@ -664,7 +664,7 @@ void test_a_start_past_the_room_of_its_message_says_it_is_too_long(void)
     folder[sizeof(folder) - 1u] = '\0';
     s_start.folder = folder;
     TEST_ASSERT_FALSE(started(0));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-programs.start-too-long"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.start-too-long"), why_read());
 }
 
 void test_a_start_of_too_many_settings_sends_none_of_them(void)
@@ -681,7 +681,7 @@ void test_a_start_that_the_mode_refuses_says_the_link_is_busy_and_closes_every_e
 {
     s_mode_answer = CLI_REMOTE_REFUSED;
     TEST_ASSERT_FALSE(started(0));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-programs.link-busy"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-programs.link-busy"), why_read());
     TEST_ASSERT_EQUAL_UINT(6u, s_ends_closed);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_program.id);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_program.out);
@@ -1156,9 +1156,9 @@ static const char *refusal_read(void)
 // the reason `key` of the catalog with its line end
 static const char *with_end(const char *key)
 {
-    static char text[CLI_ERR_MSG_MAX_LEN + 2u];
+    static char text[ERR_MSG_MAX_LEN + 2u];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&line, cli_message(key));
+    mmgr_line_put(&line, command_line_message(key));
     mmgr_line_ch(&line, '\n');
     (void)mmgr_line_finish(&line);
     return text;

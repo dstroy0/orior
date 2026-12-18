@@ -43,7 +43,7 @@ void test_an_ssh_address_names_its_host_as_the_machine(void)
 {
     CliLinkAddress address;
     TEST_ASSERT_TRUE(parsed("me@box.lan:/home/me/tree", &address));
-    char machine[CLI_PATH_MAX_LEN];
+    char machine[PATH_MAX_LEN];
     VerbaLinea line = {machine, sizeof(machine), 0ULL};
     EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = &address, .out = &line);
     (void)mmgr_line_finish(&line);
@@ -55,7 +55,7 @@ void test_a_written_address_parses_back_to_itself(void)
     CliLinkAddress address;
     CliLinkAddress again;
     TEST_ASSERT_TRUE(parsed("me@box.lan:/home/me/tree", &address));
-    char text[CLI_PATH_MAX_LEN * 2u];
+    char text[PATH_MAX_LEN * 2u];
     VerbaLinea written = {text, sizeof(text), 0ULL};
     EMBED_CALL(cli_link_out.address_text, CliLinkOutCfg, .address = &address, .out = &written);
     (void)mmgr_line_finish(&written);
@@ -90,7 +90,7 @@ void test_a_local_address_is_this_machine_and_writes_back_as_itself(void)
     TEST_ASSERT_EQUAL_INT(CLI_LINK_LOCAL, address.way);
     TEST_ASSERT_EQUAL_STRING("local", address.name);
     TEST_ASSERT_EQUAL_STRING("D:/work/tree", address.folder);
-    char text[CLI_PATH_MAX_LEN * 2u];
+    char text[PATH_MAX_LEN * 2u];
     VerbaLinea written = {text, sizeof(text), 0ULL};
     EMBED_CALL(cli_link_out.address_text, CliLinkOutCfg, .address = &address, .out = &written);
     (void)mmgr_line_finish(&written);

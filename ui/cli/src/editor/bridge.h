@@ -22,7 +22,7 @@ typedef struct CliBridgeCfg CliBridgeCfg;
 #define CLI_BRIDGE_DIR "src/cu/transpiler/lstar/protocol/table"
 
 // the bridge of the tree at `root`, read into `json` as the window and the command line read it. It goes in a cell of
-// its own sized to the bridge's files, which buf_release releases. CLI_JSON_NONE where the tree is full.
+// its own sized to the bridge's files, which buf_release releases. JSON_NONE where the tree is full.
 //
 // Its node is `{"dir", "klq", "maps", "rulesets"}`. Its `klq` is null, or `{"path", "keys": {name: {"line", "pairs":
 // [{"first", "second", "line", "verdict": note or null, "notes": [note...]}]}}, "identities": [note...]}`. Each of its
@@ -37,7 +37,7 @@ unsigned int cli_bridge_ruleset(const CliBridgePathCfg *args);
 
 struct CliBridgePathCfg
 {
-    CliJson *json;
+    Json *json;
     const char *path;
     const char *text;
     unsigned long long size;
@@ -45,7 +45,7 @@ struct CliBridgePathCfg
 
 struct CliBridgeCfg
 {
-    CliJson *json;
+    Json *json;
     const char *root;
 };
 

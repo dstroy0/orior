@@ -26,7 +26,7 @@ int cli_validate_code_get(const CliValidateTextCtx *args)
     while (at < args->size)
     {
         unsigned int character = 0u;
-        const unsigned long long reserved = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        const unsigned long long reserved = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                        .text_bytes = (const unsigned char *)args->text,
                                                        .length = args->size, .at = at, .character = &character);
         const char c = args->text[at];
@@ -58,7 +58,7 @@ int cli_validate_code_get(const CliValidateTextCtx *args)
             const int escapes = at + 1ULL < args->size;
             unsigned int escaped = 0u;
             const unsigned long long skipped =
-                escapes ? EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+                escapes ? EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                      .text_bytes = (const unsigned char *)args->text, .length = args->size,
                                      .at = at + 1ULL, .character = &escaped)
                         : 0ULL;
@@ -141,7 +141,7 @@ EMBED_INLINE int code_word_character(const ValidateCodeCtx *args)
                 ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character})) ||
                ((args->character != 0u) && (args->character < 0x80u) &&
                 (cellul.chr(&(CatenaFinitaCfg){
-                     .src = "_.'#!?", .cap = CLI_POOL_BYTES, .byte = (unsigned char)args->character}) != NULL));
+                     .src = "_.'#!?", .cap = POOL_BYTES, .byte = (unsigned char)args->character}) != NULL));
     }
     return !code_white(args) && (args->character != 0x27e8u) && (args->character != 0x27e9u);
 }
@@ -165,7 +165,7 @@ void cli_validate_words_get(CliValidateWorkState *work)
         }
         unsigned int character = 0u;
         unsigned long long reserved =
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                        .text_bytes = (const unsigned char *)code, .length = size, .at = at, .character = &character);
         if (!EMBED_CALL(code_word_character, ValidateCodeCtx, .work = work, .character = character))
         {
@@ -179,7 +179,7 @@ void cli_validate_words_get(CliValidateWorkState *work)
         {
             at += reserved;
             col += 1u;
-            reserved = (at < size) ? EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            reserved = (at < size) ? EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                 .text_bytes = (const unsigned char *)code, .length = size, .at = at,
                                                 .character = &character)
                                    : 0ULL;
@@ -196,7 +196,7 @@ void cli_validate_words_get(CliValidateWorkState *work)
 // whether a word is the text `with`
 EMBED_INLINE int code_word_is(const ValidateCodeCtx *args)
 {
-    return (cellul.len(&(CatenaFinitaCfg){.src = args->with, .cap = CLI_POOL_BYTES}) == args->word_text->size) &&
+    return (cellul.len(&(CatenaFinitaCfg){.src = args->with, .cap = POOL_BYTES}) == args->word_text->size) &&
            (memor.cmp(&(MemoriaCfg){.src = args->work->code + args->word_text->start,
                                     .other = args->with,
                                     .bytes = args->word_text->size}) == 0);
@@ -204,7 +204,7 @@ EMBED_INLINE int code_word_is(const ValidateCodeCtx *args)
 
 void cli_validate_theorems_in(CliValidateWorkState *work)
 {
-    const GuiTool *const tool = &work->tool;
+    const Tool *const tool = &work->tool;
     const CliCodeWord *const words = work->words;
     const unsigned int count = work->word_count;
     // the open namespaces and sections, each a word of the code, or none for a section
@@ -233,7 +233,7 @@ void cli_validate_theorems_in(CliValidateWorkState *work)
             if (EMBED_CALL(code_word_is, ValidateCodeCtx, .work = work, .word_text = word_text, .with = "section") &&
                 (open < CLI_VALIDATE_SPACES))
             {
-                spaces[open] = CLI_JSON_NONE;
+                spaces[open] = JSON_NONE;
                 open += 1u;
             }
             continue;
@@ -257,7 +257,7 @@ void cli_validate_theorems_in(CliValidateWorkState *work)
         VerbaLinea full = {work->names + work->name_used, CLI_VALIDATE_NAMES - work->name_used, 0ULL};
         for (unsigned int space = 0u; !rooted && (space < open); space += 1u)
         {
-            if (spaces[space] != CLI_JSON_NONE)
+            if (spaces[space] != JSON_NONE)
             {
                 const CliCodeWord *const named = &words[spaces[space]];
                 mmgr_line_put_n(&full, work->code + named->start, named->size);
@@ -287,15 +287,15 @@ EMBED_INLINE int code_flag_hit(const ValidateCodeCtx *args)
 
 void cli_validate_flags_in(CliValidateWorkState *work)
 {
-    const GuiTool *const tool = &work->tool;
-    const CliJson *const json = &work->json;
+    const Tool *const tool = &work->tool;
+    const Json *const json = &work->json;
     for (unsigned int at = 0u; at < work->word_count; at += 1u)
     {
         const CliCodeWord *const word_text = &work->words[at];
         const char *bare = work->code + word_text->start;
         unsigned long long size = word_text->size;
         {
-            const unsigned long long lead = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+            const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                        .text = bare, .at = 0ULL, .size = size, .set = "@");
             bare += lead;
             size -= lead;
@@ -305,14 +305,14 @@ void cli_validate_flags_in(CliValidateWorkState *work)
             const CliFlag *const flagged = &tool->flags[flag];
             int hit = 0;
             for (unsigned int index = 0u;
-                 !hit && (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
-                                     .array = flagged->words, .index = index) != CLI_JSON_NONE);
+                 !hit && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                     .array = flagged->words, .index = index) != JSON_NONE);
                  index += 1u)
             {
                 unsigned long long length = 0ULL;
                 const char *const one =
-                    EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                               .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                    EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                               .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                   .json_read = json, .array = flagged->words, .index = index),
                                .length_pointer = &length);
                 hit = (one != NULL) && EMBED_CALL(code_flag_hit, ValidateCodeCtx, .work = work, .bare = bare,

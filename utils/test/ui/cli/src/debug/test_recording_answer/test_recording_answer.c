@@ -24,7 +24,7 @@ static void sent(const char *text, unsigned long long size)
     (void)mmgr_line_finish(&line);
 }
 
-static int message_send_given(const CliDapMessageCfg *args)
+static int message_send_given(const DapMessageCfg *args)
 {
     sent(args->message, args->size);
     return 1;
@@ -35,20 +35,20 @@ static void stopped_send_given(const CliRecordingDapReasonCtx *args)
     sent(args->reason, CLI_UNITY_LENGTH(args->reason));
 }
 
-static const CliDapMessageNs s_test_message = {.send = message_send_given};
+static const DapMessageNs s_test_message = {.send = message_send_given};
 static const CliRecordingDapReasonNs s_test_reason = {.replay_stopped_send = stopped_send_given};
 
 // the source compiled here, with the case's messages to the client
-#define cli_dap_message s_test_message
+#define dap_message s_test_message
 #define cli_recording_dap_reason_internal s_test_reason
 #include "ui/cli/src/debug/recording_answer.c"
-#undef cli_dap_message
+#undef dap_message
 #undef cli_recording_dap_reason_internal
 
 // ---- the fixture ----
 
 static char s_body[8192];
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 
 void setUp(void)
 {
@@ -62,12 +62,12 @@ void setUp(void)
         "[\"raise\",3,3,\"ValueError\",\"too big\"]\n[\"return\",3,\"None\"]\n[\"line\",1,7,{\"b\":\"3\"},[]]\n"
         "[\"line\",1,8,{},[\"a\"]]\n[\"call\",4,9,0,\"orphan\",1]\n[\"line\",4,1,{},[]]\n"
         "[\"end\",0]\n";
-    char dir[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("recording_answer", dir);
     cli_unity_file(dir, "r.jsonl", s_lines);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
     memor.cpy(&(MemoriaCfg){.dst = g_cli_replay->root, .src = "/tree", .bytes = 6u});
     g_cli_replay->break_file_count = 0u;
@@ -85,8 +85,8 @@ void tearDown(void)
 // s_body and its why into s_why
 static int answered(const char *command, const char *arguments)
 {
-    unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(arguments, CLI_UNITY_LENGTH(arguments), &root);
+    unsigned int root = JSON_NONE;
+    const Json *const json = cli_unity_parsed(arguments, CLI_UNITY_LENGTH(arguments), &root);
     VerbaLinea body = {s_body, sizeof(s_body), 0ULL};
     VerbaLinea err_msg = {s_why, sizeof(s_why), 0ULL};
     const int answer = cli_replay_answer(&(CliRecordingDapCtx){
@@ -118,7 +118,7 @@ void test_a_run_still_recorded_answers_nothing_but_its_threads(void)
     const int answer = answered("stackTrace", "{}");
     g_cli_replay->recording.step_count = steps;
     TEST_ASSERT_FALSE(answer);
-    TEST_ASSERT_EQUAL_STRING(cli_message("recording-answer.run-still-being-recorded"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("recording-answer.run-still-being-recorded"), s_why);
 }
 
 // ---- the stack, the scopes and the names ----
@@ -178,7 +178,7 @@ void test_the_exception_is_the_one_raised_at_the_step_and_another_step_has_none(
                              s_body);
     g_cli_replay->at = 2u;
     TEST_ASSERT_FALSE(answered("exceptionInfo", "{}"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("recording-answer.no-exception-raised-step"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("recording-answer.no-exception-raised-step"), s_why);
 }
 
 void test_each_move_tells_the_client_the_run_went_on_and_then_where_it_stopped(void)
@@ -214,7 +214,7 @@ void test_a_step_gone_to_stops_there_and_one_past_the_run_says_so(void)
     TEST_ASSERT_EQUAL_UINT(5u, g_cli_replay->at);
     TEST_ASSERT_EQUAL_STRING("|goto", s_sent);
     TEST_ASSERT_FALSE(answered("orior/goto", "{\"step\":99}"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("recording-answer.no-such-step"), s_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("recording-answer.no-such-step"), s_why);
     TEST_ASSERT_FALSE(answered("orior/goto", "{}"));
     TEST_ASSERT_FALSE(answered("attach", "{}"));
     CLI_TEST_ASSERT_CONTAINS("attach", s_why);

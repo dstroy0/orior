@@ -16,7 +16,7 @@ int cli_view_edits_apply(const CliViewEditsCfg *args);
 struct CliViewEditsCfg
 {
     const char *key;
-    const CliEdit *edit;
+    const Edit *edit;
     unsigned int count;
     VerbaLinea *err_msg;
 };

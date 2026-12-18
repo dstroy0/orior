@@ -25,11 +25,11 @@ static CliStoredText *s_stored;
 static embed_atomic_u64 s_serial;
 
 // The jobs of the store, on a claim and job ring of their own
-static CliJobRing s_document_jobs = CLI_JOB_RING_INIT(s_document_jobs);
+static JobRing s_document_jobs = JOB_RING_INIT(s_document_jobs);
 
 void cli_document_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_document_jobs, run, context);
+    job_ring_run(&s_document_jobs, run, context);
 }
 
 CliStoredText *cli_document_texts(void)
@@ -51,19 +51,19 @@ typedef struct
 {
     const char *text;
     unsigned long long size;
-    CliLines *lines;
+    Lines *lines;
     unsigned long long units_max;
     unsigned long long lines_max;
     unsigned long long count;
     const char *key;
     CliStoredText *one;
-    CliShape *shape;
-    const CliEdit *edit;
+    EditorShape *shape;
+    const Edit *edit;
     CliStoredLines *stored;
     const CliStoredLines *stored_read;
-    const CliLines *lines_read;
-    const CliPosition *position_position_pointer;
-    CliLines *now;
+    const Lines *lines_read;
+    const Position *position_position_pointer;
+    Lines *now;
     unsigned long long more_units;
     unsigned long long more_lines;
     unsigned short *unit;
@@ -71,9 +71,9 @@ typedef struct
     unsigned long long to;
     unsigned long long *place;
     unsigned int *state;
-    void (*each)(const CliEachHunkCfg *args);
+    void (*each)(const EachHunkCfg *args);
     void *context;
-    const CliEdit *const *changes;
+    const Edit *const *changes;
     const unsigned int *edits;
     unsigned int count_u32;
     unsigned long long line;
@@ -103,15 +103,15 @@ EMBED_INLINE unsigned long long stored_lines_in(const DocumentStoreCtx *args)
 // each line's four words, `lines_max` lines of each. Returns 1, or 0 with `lines` empty where the cells cannot meet it
 EMBED_INLINE int stored_work_enter(const DocumentStoreCtx *args)
 {
-    CliLines *lines = args->lines;
+    Lines *lines = args->lines;
     const unsigned long long units = (args->units_max < CLI_DOC_UNITS) ? args->units_max : CLI_DOC_UNITS;
     const unsigned long long count = (args->lines_max < CLI_DOC_LINES) ? args->lines_max : CLI_DOC_LINES;
     // the units' bytes rounded up to a boundary of the starts after them
     const unsigned long long unit_bytes = ((units * sizeof(unsigned short)) + 7ULL) & ~7ULL;
     const unsigned long long bytes =
         unit_bytes + (2ULL * count * sizeof(unsigned long long)) + (CLI_DOC_WORDS * count * sizeof(unsigned int));
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_editor_owner);
-    *lines = (CliLines){NULL, 0ULL, 0ULL, NULL, NULL, 0u, 0u, 0};
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_editor_owner);
+    *lines = (Lines){NULL, 0ULL, 0ULL, NULL, NULL, 0u, 0u, 0};
     if (cell == NULL)
     {
         return 0;
@@ -119,7 +119,7 @@ EMBED_INLINE int stored_work_enter(const DocumentStoreCtx *args)
     unsigned long long *const start = (unsigned long long *)(void *)(cell + unit_bytes);
     unsigned int *const begun = (unsigned int *)(void *)(start + (2ULL * count));
     // CLI_DOC_LINES sets the max lines that a work cell holds, which an unsigned int counts
-    *lines = (CliLines){(unsigned short *)(void *)cell, units, 0ULL, start, start + count, (unsigned int)count, 0u, 0};
+    *lines = (Lines){(unsigned short *)(void *)cell, units, 0ULL, start, start + count, (unsigned int)count, 0u, 0};
     lines->begun = begun;
     lines->ended = begun + count;
     lines->regions = begun + (2ULL * count);
@@ -130,18 +130,18 @@ EMBED_INLINE int stored_work_enter(const DocumentStoreCtx *args)
 // the work cell given back, `lines` left empty
 EMBED_INLINE void stored_work_exit(const DocumentStoreCtx *args)
 {
-    g_platform_guard->buf_release(args->lines->unit, g_cli_editor_owner);
-    *args->lines = (CliLines){NULL, 0ULL, 0ULL, NULL, NULL, 0u, 0u, 0};
+    g_platform_guard->buf_release(args->lines->unit, g_editor_owner);
+    *args->lines = (Lines){NULL, 0ULL, 0ULL, NULL, NULL, 0u, 0u, 0};
 }
 
 // the movable cells of `stored` given back, `stored` left empty
 EMBED_INLINE void stored_cells_release(const DocumentStoreCtx *args)
 {
     CliStoredLines *stored = args->stored;
-    (void)g_platform_guard->movable_buf_release(stored->units, g_cli_editor_owner);
-    (void)g_platform_guard->movable_buf_release(stored->starts, g_cli_editor_owner);
-    (void)g_platform_guard->movable_buf_release(stored->lengths, g_cli_editor_owner);
-    (void)g_platform_guard->movable_buf_release(stored->words, g_cli_editor_owner);
+    (void)g_platform_guard->movable_buf_release(stored->units, g_editor_owner);
+    (void)g_platform_guard->movable_buf_release(stored->starts, g_editor_owner);
+    (void)g_platform_guard->movable_buf_release(stored->lengths, g_editor_owner);
+    (void)g_platform_guard->movable_buf_release(stored->words, g_editor_owner);
     memor.set(&(MemoriaCfg){.dst = stored, .val = 0, .bytes = sizeof(*stored)});
 }
 
@@ -155,10 +155,10 @@ EMBED_INLINE void stored_units_room(const DocumentStoreCtx *args)
     {
         return;
     }
-    (void)g_platform_guard->movable_buf_release(stored->units, g_cli_editor_owner);
+    (void)g_platform_guard->movable_buf_release(stored->units, g_editor_owner);
     const unsigned long long room = units + (units / 2ULL);
     stored->units =
-        (units != 0ULL) ? g_platform_guard->movable_buf_alloc(room * sizeof(unsigned short), g_cli_editor_owner) : NULL;
+        (units != 0ULL) ? g_platform_guard->movable_buf_alloc(room * sizeof(unsigned short), g_editor_owner) : NULL;
     stored->units_room = (stored->units != NULL) ? room : 0ULL;
 }
 
@@ -172,15 +172,15 @@ EMBED_INLINE void stored_lines_room(const DocumentStoreCtx *args)
     {
         return;
     }
-    (void)g_platform_guard->movable_buf_release(stored->starts, g_cli_editor_owner);
-    (void)g_platform_guard->movable_buf_release(stored->lengths, g_cli_editor_owner);
-    (void)g_platform_guard->movable_buf_release(stored->words, g_cli_editor_owner);
+    (void)g_platform_guard->movable_buf_release(stored->starts, g_editor_owner);
+    (void)g_platform_guard->movable_buf_release(stored->lengths, g_editor_owner);
+    (void)g_platform_guard->movable_buf_release(stored->words, g_editor_owner);
     const unsigned long long room = count + (count / 2ULL);
     const unsigned long long place_bytes = room * sizeof(unsigned long long);
-    stored->starts = (count != 0ULL) ? g_platform_guard->movable_buf_alloc(place_bytes, g_cli_editor_owner) : NULL;
-    stored->lengths = (count != 0ULL) ? g_platform_guard->movable_buf_alloc(place_bytes, g_cli_editor_owner) : NULL;
+    stored->starts = (count != 0ULL) ? g_platform_guard->movable_buf_alloc(place_bytes, g_editor_owner) : NULL;
+    stored->lengths = (count != 0ULL) ? g_platform_guard->movable_buf_alloc(place_bytes, g_editor_owner) : NULL;
     stored->words = (count != 0ULL) ? g_platform_guard->movable_buf_alloc(CLI_DOC_WORDS * room * sizeof(unsigned int),
-                                                                          g_cli_editor_owner)
+                                                                          g_editor_owner)
                                     : NULL;
     stored->lines_room = room;
 }
@@ -191,7 +191,7 @@ EMBED_INLINE void stored_lines_room(const DocumentStoreCtx *args)
 EMBED_INLINE int stored_cells_take(const DocumentStoreCtx *args)
 {
     CliStoredLines *stored = args->stored;
-    const CliLines *lines = args->lines_read;
+    const Lines *lines = args->lines_read;
     const unsigned long long count = lines->lines;
     const unsigned long long unit_bytes = lines->used * sizeof(unsigned short);
     const unsigned long long place_bytes = count * sizeof(unsigned long long);
@@ -238,7 +238,7 @@ EMBED_INLINE int stored_cells_take(const DocumentStoreCtx *args)
 EMBED_INLINE int stored_copy_enter(const DocumentStoreCtx *args)
 {
     const CliStoredLines *stored = args->stored_read;
-    CliLines *lines = args->lines;
+    Lines *lines = args->lines;
     if (!EMBED_CALL(stored_work_enter, DocumentStoreCtx, .lines = lines, .units_max = stored->used + args->more_units,
                     .lines_max = (unsigned long long)stored->lines + args->more_lines))
     {
@@ -285,7 +285,7 @@ static int stored_states_grow(const DocumentStoreCtx *args)
     {
         return 1;
     }
-    CliLines work;
+    Lines work;
     if (!EMBED_CALL(stored_copy_enter, DocumentStoreCtx, .stored_read = stored, .lines = &work,
                     .more_lines = args->count - stored->lines))
     {
@@ -293,10 +293,10 @@ static int stored_states_grow(const DocumentStoreCtx *args)
     }
     for (unsigned long long line = work.lines; line < args->count; line += 1ULL)
     {
-        work.begun[line] = CLI_DOC_UNCOLORED;
-        work.ended[line] = CLI_DOC_UNCOLORED;
+        work.begun[line] = DOC_UNCOLORED;
+        work.ended[line] = DOC_UNCOLORED;
         work.regions[line] = 0u;
-        work.runs[line] = CLI_DOC_NO_RUNS;
+        work.runs[line] = DOC_NO_RUNS;
     }
     // CLI_DOC_LINES sets the max of the count, which an unsigned int counts
     work.lines = (unsigned int)args->count;
@@ -304,7 +304,7 @@ static int stored_states_grow(const DocumentStoreCtx *args)
     unsigned short *const cell = work.unit;
     work.unit = NULL;
     const int taken = EMBED_CALL(stored_cells_take, DocumentStoreCtx, .stored = stored, .lines_read = &work);
-    g_platform_guard->buf_release(cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(cell, g_editor_owner);
     return taken;
 }
 
@@ -325,7 +325,7 @@ CliStoredText *cli_document_on_store(const CliDocumentKeyCtx *args)
 {
     for (CliStoredText *one = s_stored; one != NULL; one = one->next)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = POOL_BYTES}))
         {
             return one;
         }
@@ -371,7 +371,7 @@ EMBED_INLINE void hunks_forgotten(const DocumentStoreCtx *args)
 {
     if (args->one->hunks_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(args->one->hunks_cell, g_cli_editor_owner);
+        (void)g_platform_guard->movable_buf_release(args->one->hunks_cell, g_editor_owner);
     }
     args->one->hunks_cell = NULL;
     args->one->hunks = 0u;
@@ -385,10 +385,10 @@ EMBED_INLINE void stored_cells_free(const DocumentStoreCtx *args)
     EMBED_CALL(stored_cells_release, DocumentStoreCtx, .stored = &args->one->head);
     EMBED_CALL(hunks_forgotten, DocumentStoreCtx, .one = args->one);
     EMBED_CALL(cli_document_internal.states_released, CliDocumentCtx, .one = args->one);
-    (void)g_platform_guard->movable_buf_release(args->one->state_cells, g_cli_editor_owner);
-    (void)g_platform_guard->movable_buf_release(args->one->state_index, g_cli_editor_owner);
-    (void)g_platform_guard->movable_buf_release(args->one->roles, g_cli_editor_owner);
-    (void)g_platform_guard->movable_buf_release(args->one->run, g_cli_editor_owner);
+    (void)g_platform_guard->movable_buf_release(args->one->state_cells, g_editor_owner);
+    (void)g_platform_guard->movable_buf_release(args->one->state_index, g_editor_owner);
+    (void)g_platform_guard->movable_buf_release(args->one->roles, g_editor_owner);
+    (void)g_platform_guard->movable_buf_release(args->one->run, g_editor_owner);
     args->one->reserved = 0;
 }
 
@@ -425,14 +425,14 @@ void cli_document_holder_end(const CliDocumentCtx *args)
 // old text. Returns 1, or 0 where the cells cannot meet them
 EMBED_INLINE int stored_text_take(const DocumentStoreCtx *args)
 {
-    CliLines work;
+    Lines work;
     // a unit of the text takes a byte at the least, and the code counts every line
     if (!EMBED_CALL(stored_work_enter, DocumentStoreCtx, .lines = &work, .units_max = args->size,
                     .lines_max = EMBED_CALL(stored_lines_in, DocumentStoreCtx, .text = args->text, .size = args->size)))
     {
         return 0;
     }
-    EMBED_CALL(cli_document_text_size.lines_get, CliDocumentTextSizeCfg, .text = args->text, .size = args->size,
+    EMBED_CALL(document_text_size.lines_get, DocumentTextSizeCfg, .text = args->text, .size = args->size,
                .lines_out = &work);
     const int taken =
         !work.full && EMBED_CALL(stored_cells_take, DocumentStoreCtx, .stored = args->stored, .lines_read = &work);
@@ -456,7 +456,7 @@ EMBED_INLINE int stored_lines_init(const DocumentStoreCtx *args)
     one->regions_moved = 1;
     one->cached_from = 0u;
     one->cached_to = CLI_DOC_CACHED_ALL;
-    *args->shape = (CliShape){one->lines.lines, one->lines.used};
+    *args->shape = (EditorShape){one->lines.lines, one->lines.used};
     return 1;
 }
 
@@ -467,7 +467,7 @@ EMBED_INLINE CliStoredText *stored_full_text_get(const DocumentStoreCtx *args)
     return ((one != NULL) && !one->paged) ? one : NULL;
 }
 
-static int page_locked(const CliDocumentKeyFromCfg *args)
+static int page_locked(const DocumentKeyFromCfg *args)
 {
     unsigned long long count = 0ULL;
     int whole = 0;
@@ -503,14 +503,14 @@ static void page_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->answer = page_locked((const CliDocumentKeyFromCfg *)call->args);
+    call->answer = page_locked((const DocumentKeyFromCfg *)call->args);
 }
 
 // One read of a text's marks given to the store as a job: its key and the marks, and whether the store holds it
 typedef struct
 {
     const char *key;
-    CliDocumentMarks *marks;
+    DocumentMarks *marks;
     int there;
 } DocumentMarksCall;
 
@@ -521,19 +521,19 @@ static void marks_owned(void *context)
     DocumentMarksCall *const call = (DocumentMarksCall *)context;
     const CliStoredText *const one = cli_document_on_store(&(CliDocumentKeyCtx){.key = call->key});
     call->there = one != NULL;
-    *call->marks = (one != NULL) ? (CliDocumentMarks){one->lines.lines, one->paged, one->serial, one->state_count,
+    *call->marks = (one != NULL) ? (DocumentMarks){one->lines.lines, one->paged, one->serial, one->state_count,
                                                       EMBED_ATOMIC_LOAD(&one->colors_serial)}
-                                 : (CliDocumentMarks){0ULL, 0, 0ULL, 0u, 0u};
+                                 : (DocumentMarks){0ULL, 0, 0ULL, 0u, 0u};
 }
 
-int cli_document_marks(const char *key, CliDocumentMarks *marks)
+int document_marks(const char *key, DocumentMarks *marks)
 {
     DocumentMarksCall call = {key, marks, 0};
     cli_document_run(marks_owned, &call);
     return call.there;
 }
 
-int cli_document_page(const CliDocumentKeyFromCfg *args)
+int document_page(const DocumentKeyFromCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(page_owned, &call);
@@ -547,7 +547,7 @@ int cli_document_page(const CliDocumentKeyFromCfg *args)
 // lines
 EMBED_INLINE int stored_states_edit(const DocumentStoreCtx *args)
 {
-    CliLines *lines = args->lines;
+    Lines *lines = args->lines;
     unsigned long long written = 1ULL;
     for (const char *at = memor.chr(&(MemoriaCfg){.src = args->edit->text, .val = '\n', .bytes = args->edit->length});
          at != NULL;
@@ -594,10 +594,10 @@ EMBED_INLINE int stored_states_edit(const DocumentStoreCtx *args)
     }
     for (unsigned long long line = first; line < to; line += 1ULL)
     {
-        lines->begun[line] = CLI_DOC_UNCOLORED;
-        lines->ended[line] = CLI_DOC_UNCOLORED;
+        lines->begun[line] = DOC_UNCOLORED;
+        lines->ended[line] = DOC_UNCOLORED;
         lines->regions[line] = 0u;
-        lines->runs[line] = CLI_DOC_NO_RUNS;
+        lines->runs[line] = DOC_NO_RUNS;
     }
     // the count is no more than the work's capacity, which an unsigned int counts
     lines->lines = (unsigned int)count;
@@ -619,9 +619,9 @@ EMBED_INLINE unsigned long long stored_edits_lines(const DocumentStoreCtx *args)
     return more;
 }
 
-static int paged_edit_locked(const CliDocumentOutCfg *args)
+static int paged_edit_locked(const DocumentOutCfg *args)
 {
-    const CliEdit *const *changes = args->changes;
+    const Edit *const *changes = args->changes;
     CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     CliStoredText *const branch = ((one != NULL) && one->paged) ? one : NULL;
     // the words counted as far as the pages are before the edits, which the code places against those lines
@@ -632,7 +632,7 @@ static int paged_edit_locked(const CliDocumentOutCfg *args)
     if (written && carried && (branch != NULL))
     {
         // the words carried in a work copy sized for the lines the edits add, then stored again sized to them
-        CliLines work;
+        Lines work;
         carried = EMBED_CALL(stored_copy_enter, DocumentStoreCtx, .stored_read = &branch->lines, .lines = &work,
                              .more_lines = EMBED_CALL(stored_edits_lines, DocumentStoreCtx, .changes = changes,
                                                       .edits = args->edits, .count_u32 = args->count_u32));
@@ -653,7 +653,7 @@ static int paged_edit_locked(const CliDocumentOutCfg *args)
             work.unit = NULL;
             carried = carried &&
                       EMBED_CALL(stored_cells_take, DocumentStoreCtx, .stored = &branch->lines, .lines_read = &work);
-            g_platform_guard->buf_release(cell, g_cli_editor_owner);
+            g_platform_guard->buf_release(cell, g_editor_owner);
         }
     }
     if (written && (branch != NULL))
@@ -672,10 +672,10 @@ static void paged_edit_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->answer = paged_edit_locked((const CliDocumentOutCfg *)call->args);
+    call->answer = paged_edit_locked((const DocumentOutCfg *)call->args);
 }
 
-int cli_document_paged_edit(const CliDocumentOutCfg *args)
+int document_paged_edit(const DocumentOutCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(paged_edit_owned, &call);
@@ -683,7 +683,7 @@ int cli_document_paged_edit(const CliDocumentOutCfg *args)
     return (int)call.answer;
 }
 
-static int store_locked(const CliDocumentTextCfg *args)
+static int store_locked(const DocumentTextCfg *args)
 {
     CliStoredText *const one = EMBED_CALL(cli_stored_init, DocumentStoreCtx, .key = args->key);
     const int stored_ok = (one != NULL) && EMBED_CALL(stored_lines_init, DocumentStoreCtx, .one = one,
@@ -697,10 +697,10 @@ static void store_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->answer = store_locked((const CliDocumentTextCfg *)call->args);
+    call->answer = store_locked((const DocumentTextCfg *)call->args);
 }
 
-int cli_document_store(const CliDocumentTextCfg *args)
+int document_store(const DocumentTextCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(store_owned, &call);
@@ -708,7 +708,7 @@ int cli_document_store(const CliDocumentTextCfg *args)
     return (int)call.answer;
 }
 
-static void release_locked(const CliDocumentCfg *args)
+static void release_locked(const DocumentCfg *args)
 {
     CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     if (one != NULL)
@@ -723,16 +723,16 @@ static void release_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     const CliDocumentCall *const call = (const CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    release_locked((const CliDocumentCfg *)call->args);
+    release_locked((const DocumentCfg *)call->args);
 }
 
-void cli_document_release(const CliDocumentCfg *args)
+void document_release(const DocumentCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(release_owned, &call);
 }
 
-static int crlf_locked(const CliDocumentCfg *args)
+static int crlf_locked(const DocumentCfg *args)
 {
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     return (one != NULL) && one->lines.crlf;
@@ -744,10 +744,10 @@ static void crlf_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->answer = crlf_locked((const CliDocumentCfg *)call->args);
+    call->answer = crlf_locked((const DocumentCfg *)call->args);
 }
 
-int cli_document_crlf(const CliDocumentCfg *args)
+int document_crlf(const DocumentCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(crlf_owned, &call);
@@ -755,12 +755,12 @@ int cli_document_crlf(const CliDocumentCfg *args)
     return (int)call.answer;
 }
 
-static int shape_locked(const CliDocumentTextCfg *args)
+static int shape_locked(const DocumentTextCfg *args)
 {
     const CliStoredText *const one = EMBED_CALL(stored_full_text_get, DocumentStoreCtx, .key = args->key);
     if (one != NULL)
     {
-        *args->shape = (CliShape){one->lines.lines, one->lines.used};
+        *args->shape = (EditorShape){one->lines.lines, one->lines.used};
     }
     return one != NULL;
 }
@@ -771,10 +771,10 @@ static void shape_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->answer = shape_locked((const CliDocumentTextCfg *)call->args);
+    call->answer = shape_locked((const DocumentTextCfg *)call->args);
 }
 
-int cli_document_shape(const CliDocumentTextCfg *args)
+int document_shape(const DocumentTextCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(shape_owned, &call);
@@ -813,7 +813,7 @@ EMBED_INLINE unsigned long long stored_line_read(const DocumentStoreCtx *args)
     return length;
 }
 
-static unsigned long long line_units_locked(const CliDocumentLineUnitsCfg *args)
+static unsigned long long line_units_locked(const DocumentLineUnitsCfg *args)
 {
     const CliStoredText *const one = EMBED_CALL(stored_full_text_get, DocumentStoreCtx, .key = args->key);
     const unsigned long long count =
@@ -830,17 +830,17 @@ static void line_units_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->count = line_units_locked((const CliDocumentLineUnitsCfg *)call->args);
+    call->count = line_units_locked((const DocumentLineUnitsCfg *)call->args);
 }
 
-unsigned long long cli_document_line_units(const CliDocumentLineUnitsCfg *args)
+unsigned long long document_line_units(const DocumentLineUnitsCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(line_units_owned, &call);
     return call.count;
 }
 
-static unsigned long long head_line_units_locked(const CliDocumentLineUnitsCfg *args)
+static unsigned long long head_line_units_locked(const DocumentLineUnitsCfg *args)
 {
     const CliStoredText *const one = EMBED_CALL(stored_full_text_get, DocumentStoreCtx, .key = args->key);
     const int has = (one != NULL) && one->head_has;
@@ -858,10 +858,10 @@ static void head_line_units_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->count = head_line_units_locked((const CliDocumentLineUnitsCfg *)call->args);
+    call->count = head_line_units_locked((const DocumentLineUnitsCfg *)call->args);
 }
 
-unsigned long long cli_document_head_line_units(const CliDocumentLineUnitsCfg *args)
+unsigned long long document_head_line_units(const DocumentLineUnitsCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(head_line_units_owned, &call);
@@ -925,7 +925,7 @@ EMBED_INLINE int cli_edit_position(const DocumentStoreCtx *args)
     for (unsigned long long at = 0ULL; at < args->edit->length;)
     {
         unsigned int character = 0u;
-        at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                          .text_bytes = (const unsigned char *)args->edit->text, .length = args->edit->length, .at = at,
                          .character = &character);
         breaks += (character == '\n') ? 1ULL : 0ULL;
@@ -982,7 +982,7 @@ EMBED_INLINE int cli_edit_position(const DocumentStoreCtx *args)
         unsigned int character = '\n';
         if (at < args->edit->length)
         {
-            at += EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+            at += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                              .text_bytes = (const unsigned char *)args->edit->text, .length = args->edit->length,
                              .at = at, .character = &character);
         }
@@ -994,10 +994,10 @@ EMBED_INLINE int cli_edit_position(const DocumentStoreCtx *args)
         {
             const unsigned long long ends = (at > args->edit->length) ? (put + tail) : put;
             args->now->length[line] = ends - args->now->start[line];
-            args->now->begun[line] = CLI_DOC_UNCOLORED;
-            args->now->ended[line] = CLI_DOC_UNCOLORED;
+            args->now->begun[line] = DOC_UNCOLORED;
+            args->now->ended[line] = DOC_UNCOLORED;
             args->now->regions[line] = 0u;
-            args->now->runs[line] = CLI_DOC_NO_RUNS;
+            args->now->runs[line] = DOC_NO_RUNS;
             line += 1ULL;
             if (at <= args->edit->length)
             {
@@ -1029,13 +1029,13 @@ EMBED_INLINE int cli_fits(const DocumentStoreCtx *args)
            (args->position_position_pointer->col <= args->lines_read->length[args->position_position_pointer->line]);
 }
 
-static int edit_locked(const CliDocumentErrMsgCfg *args)
+static int edit_locked(const DocumentErrMsgCfg *args)
 {
-    const CliEdit *const *changes = args->changes;
+    const Edit *const *changes = args->changes;
     CliStoredText *const one = EMBED_CALL(stored_full_text_get, DocumentStoreCtx, .key = args->key);
     if (one == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "document-store.no-text-stored-under",
+        command_line_message_put(&(MessageCfg){.id = "document-store.no-text-stored-under",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"key"},
                                          .values = (const char *const[]){args->key},
@@ -1052,7 +1052,7 @@ static int edit_locked(const CliDocumentErrMsgCfg *args)
             more_units += changes[change][at].length;
         }
     }
-    CliLines work;
+    Lines work;
     int capacity = EMBED_CALL(stored_copy_enter, DocumentStoreCtx, .stored_read = &one->lines, .lines = &work,
                               .more_units = more_units,
                               .more_lines = EMBED_CALL(stored_edits_lines, DocumentStoreCtx, .changes = changes,
@@ -1063,7 +1063,7 @@ static int edit_locked(const CliDocumentErrMsgCfg *args)
         unsigned int at = args->edits[change];
         while (fits && capacity && (at > 0u))
         {
-            const CliEdit *const edit = &changes[change][at - 1u];
+            const Edit *const edit = &changes[change][at - 1u];
             const int before = (edit->to.line < edit->from.line) ||
                                ((edit->to.line == edit->from.line) && (edit->to.col < edit->from.col));
             fits =
@@ -1083,15 +1083,15 @@ static int edit_locked(const CliDocumentErrMsgCfg *args)
     if (!taken)
     {
         EMBED_CALL(cli_stored_let_go, DocumentStoreCtx, .one = one);
-        cli_message_put(
-            &(CliMessageCfg){.id = fits ? "document-store.lines-edit-writes-could" : "document-store.edit-does-not-fit",
+        command_line_message_put(
+            &(MessageCfg){.id = fits ? "document-store.lines-edit-writes-could" : "document-store.edit-does-not-fit",
                              .out = args->err_msg,
                              .names = (const char *const[]){"key"},
                              .values = (const char *const[]){args->key},
                              .count = 1u});
         return 0;
     }
-    *args->shape = (CliShape){one->lines.lines, one->lines.used};
+    *args->shape = (EditorShape){one->lines.lines, one->lines.used};
     EMBED_CALL(cli_document_internal.serial_move, CliDocumentCtx, .one = one);
     // the code tries a coloring that the cells or the grammar refused again from the edit on
     one->refused = 0;
@@ -1106,10 +1106,10 @@ static void edit_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->answer = edit_locked((const CliDocumentErrMsgCfg *)call->args);
+    call->answer = edit_locked((const DocumentErrMsgCfg *)call->args);
 }
 
-int cli_document_edit(const CliDocumentErrMsgCfg *args)
+int document_edit(const DocumentErrMsgCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(edit_owned, &call);
@@ -1117,7 +1117,7 @@ int cli_document_edit(const CliDocumentErrMsgCfg *args)
     return (int)call.answer;
 }
 
-static int has_head_locked(const CliDocumentCfg *args)
+static int has_head_locked(const DocumentCfg *args)
 {
     const CliStoredText *const one = EMBED_CALL(stored_full_text_get, DocumentStoreCtx, .key = args->key);
     return (one != NULL) && one->head_known;
@@ -1129,10 +1129,10 @@ static void has_head_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->answer = has_head_locked((const CliDocumentCfg *)call->args);
+    call->answer = has_head_locked((const DocumentCfg *)call->args);
 }
 
-int cli_document_has_head(const CliDocumentCfg *args)
+int document_has_head(const DocumentCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(has_head_owned, &call);
@@ -1144,7 +1144,7 @@ int cli_document_has_head(const CliDocumentCfg *args)
 // context, and the words of this call that the code lays them in. Also how many changes, and how many the words hold
 typedef struct
 {
-    void (*each)(const CliEachHunkCfg *args);
+    void (*each)(const EachHunkCfg *args);
     void *context;
     unsigned int *hunk_words;
     unsigned int count;
@@ -1152,11 +1152,11 @@ typedef struct
 } HunksLaying;
 
 // a change the diff found passed on to the reader and positioned among the words where they have room
-static void hunk_positioned(const CliEachHunkCfg *args)
+static void hunk_positioned(const EachHunkCfg *args)
 {
     HunksLaying *const positioning = args->context;
     positioning->each(
-        &(CliEachHunkCfg){positioning->context, args->now_from, args->now_to, args->then_from, args->then_to});
+        &(EachHunkCfg){positioning->context, args->now_from, args->now_to, args->then_from, args->then_to});
     if (positioning->count < positioning->max)
     {
         unsigned int *const hunk =
@@ -1178,7 +1178,7 @@ EMBED_INLINE void hunks_replayed(const DocumentStoreCtx *args)
         return;
     }
     const unsigned long long bytes = (unsigned long long)one->hunks * CLI_DOC_HUNK_WORDS * sizeof(unsigned int);
-    unsigned int *const hunk_words = g_platform_guard->temporary_buf_alloc(bytes, g_cli_editor_owner);
+    unsigned int *const hunk_words = g_platform_guard->temporary_buf_alloc(bytes, g_editor_owner);
     if (hunk_words == NULL)
     {
         return;
@@ -1188,9 +1188,9 @@ EMBED_INLINE void hunks_replayed(const DocumentStoreCtx *args)
     for (unsigned int at = 0u; at < one->hunks; at += 1u)
     {
         const unsigned int *const change = hunk_words + ((unsigned long long)at * CLI_DOC_HUNK_WORDS);
-        args->each(&(CliEachHunkCfg){args->context, change[0], change[1], change[2], change[3]});
+        args->each(&(EachHunkCfg){args->context, change[0], change[1], change[2], change[3]});
     }
-    g_platform_guard->buf_release(hunk_words, g_cli_editor_owner);
+    g_platform_guard->buf_release(hunk_words, g_editor_owner);
 }
 
 // the diff of the head against the lines run, with each change passed to `each` when the diff finds it. Where they all
@@ -1202,8 +1202,8 @@ EMBED_INLINE int hunks_found(const DocumentStoreCtx *args)
     EMBED_CALL(hunks_forgotten, DocumentStoreCtx, .one = one);
     // the two texts copied out for the diff, which reads them whole. A change takes a line of one text at the least.
     // Thus the words hold as many changes as the two have lines
-    CliLines then;
-    CliLines now;
+    Lines then;
+    Lines now;
     memor.set(&(MemoriaCfg){.dst = &then, .val = 0, .bytes = sizeof(then)});
     memor.set(&(MemoriaCfg){.dst = &now, .val = 0, .bytes = sizeof(now)});
     const int copied = EMBED_CALL(stored_copy_enter, DocumentStoreCtx, .stored_read = &one->head, .lines = &then) &&
@@ -1212,16 +1212,16 @@ EMBED_INLINE int hunks_found(const DocumentStoreCtx *args)
     const unsigned int max = copied ? (then.lines + now.lines) : 0u;
     unsigned int *const hunk_words =
         (max != 0u) ? g_platform_guard->temporary_buf_alloc(
-                          (unsigned long long)max * CLI_DOC_HUNK_WORDS * sizeof(unsigned int), g_cli_editor_owner)
+                          (unsigned long long)max * CLI_DOC_HUNK_WORDS * sizeof(unsigned int), g_editor_owner)
                     : NULL;
     HunksLaying positioning = {args->each, args->context, hunk_words, 0u, (hunk_words != NULL) ? max : 0u};
-    const int changed = copied && EMBED_CALL(cli_document_out_then.line_changes, CliDocumentOutThenCfg, .then = &then,
+    const int changed = copied && EMBED_CALL(document_out_then.line_changes, DocumentOutThenCfg, .then = &then,
                                              .now = &now, .each = hunk_positioned, .context = &positioning);
     if (changed && (positioning.count <= positioning.max))
     {
         const unsigned long long bytes =
             (unsigned long long)positioning.count * CLI_DOC_HUNK_WORDS * sizeof(unsigned int);
-        one->hunks_cell = (bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_editor_owner) : NULL;
+        one->hunks_cell = (bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(bytes, g_editor_owner) : NULL;
         if ((bytes == 0ULL) || (one->hunks_cell != NULL))
         {
             if (one->hunks_cell != NULL)
@@ -1234,7 +1234,7 @@ EMBED_INLINE int hunks_found(const DocumentStoreCtx *args)
             one->hunks_known = 1;
         }
     }
-    g_platform_guard->buf_release(hunk_words, g_cli_editor_owner);
+    g_platform_guard->buf_release(hunk_words, g_editor_owner);
     if (now.unit != NULL)
     {
         EMBED_CALL(stored_work_exit, DocumentStoreCtx, .lines = &now);
@@ -1246,7 +1246,7 @@ EMBED_INLINE int hunks_found(const DocumentStoreCtx *args)
     return changed;
 }
 
-static int changes_locked(const CliDocumentOutKeyHeadInputCfg *args)
+static int changes_locked(const DocumentOutKeyHeadInputCfg *args)
 {
     CliStoredText *const one = EMBED_CALL(stored_full_text_get, DocumentStoreCtx, .key = args->key);
     if (one == NULL)
@@ -1288,10 +1288,10 @@ static void changes_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->answer = changes_locked((const CliDocumentOutKeyHeadInputCfg *)call->args);
+    call->answer = changes_locked((const DocumentOutKeyHeadInputCfg *)call->args);
 }
 
-int cli_document_changes(const CliDocumentOutKeyHeadInputCfg *args)
+int editor_document_changes(const DocumentOutKeyHeadInputCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(changes_owned, &call);
@@ -1299,25 +1299,25 @@ int cli_document_changes(const CliDocumentOutKeyHeadInputCfg *args)
     return (int)call.answer;
 }
 
-static int find_locked(const CliDocumentOutNeedleCfg *args)
+static int find_locked(const DocumentOutNeedleCfg *args)
 {
     const CliStoredText *const one = EMBED_CALL(stored_full_text_get, DocumentStoreCtx, .key = args->key);
     if (one == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "document-store.no-text-stored-under",
+        command_line_message_put(&(MessageCfg){.id = "document-store.no-text-stored-under",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"key"},
                                          .values = (const char *const[]){args->key},
                                          .count = 1u});
         return 0;
     }
-    CliLines work;
+    Lines work;
     if (!EMBED_CALL(stored_copy_enter, DocumentStoreCtx, .stored_read = &one->lines, .lines = &work))
     {
-        mmgr_line_put(args->err_msg, cli_message("document.not-enough-memory-search"));
+        mmgr_line_put(args->err_msg, command_line_message("document.not-enough-memory-search"));
         return 0;
     }
-    const int found = EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg, .lines = &work,
+    const int found = EMBED_CALL(document_lines_out.find_in, DocumentLinesOutCfg, .lines = &work,
                                  .needle = args->needle, .max = args->max, .out = args->out, .err_msg = args->err_msg);
     EMBED_CALL(stored_work_exit, DocumentStoreCtx, .lines = &work);
     return found;
@@ -1329,10 +1329,10 @@ static void find_owned(void *context)
     // Explicit cast reads the context as the call that the caller gave
     CliDocumentCall *const call = (CliDocumentCall *)context;
     // Explicit cast reads the parameters of the call as the type that the entry took
-    call->answer = find_locked((const CliDocumentOutNeedleCfg *)call->args);
+    call->answer = find_locked((const DocumentOutNeedleCfg *)call->args);
 }
 
-int cli_document_find(const CliDocumentOutNeedleCfg *args)
+int document_find(const DocumentOutNeedleCfg *args)
 {
     CliDocumentCall call = {args, 0LL, 0ULL, NULL};
     cli_document_run(find_owned, &call);

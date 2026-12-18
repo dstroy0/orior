@@ -11,7 +11,7 @@ typedef struct CliFontFamiliesCfg CliFontFamiliesCfg;
 
 // the first family of `families`, `count` of them, whose regular face the system's font folders hold. Each family is
 // its files regular, bold, italic and bold italic, with an empty name for a face that it lacks. Each face's path goes
-// into `paths`, with room for four of CLI_PATH_MAX_LEN. A path is empty where the call finds no family or face
+// into `paths`, with room for four of PATH_MAX_LEN. A path is empty where the call finds no family or face
 void cli_font_find(const CliFontFamiliesCfg *args);
 // the monospace fonts that impero draws with: the first found of those that the editor uses and those that each system
 // has
@@ -24,7 +24,7 @@ struct CliFontFamiliesCfg
 {
     const char *const (*families)[4];
     unsigned int count;
-    char (*paths)[CLI_PATH_MAX_LEN];
+    char (*paths)[PATH_MAX_LEN];
 };
 
 typedef struct

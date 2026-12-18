@@ -68,7 +68,7 @@ static const float s_view_dots[] = {8.0f, 8.0f, 1.9f};
     "M3.4 3h9.2A1.4 1.4 0 0 1 14 4.4v7.2a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 11.6V4.4A1.4 1.4 0 0 1 3.4 3z"
 #define ICONS_LOCK_BODY "M4.6 7.4h6.8a.9.9 0 0 1 .9.9v4.6a.9.9 0 0 1-.9.9H4.6a.9.9 0 0 1-.9-.9V8.3a.9.9 0 0 1 .9-.9z"
 
-const GuiIconShape gui_icons_shapes[] = {
+const IconShape icons_shapes[] = {
     {"bell", {"M4.2 11.2V7.6a3.8 3.8 0 0 1 7.6 0v3.6l1.2 1.4H3z", "M6.6 13.9a1.5 1.5 0 0 0 2.8 0", NULL}, NULL, 0u, 0},
     {"check",
      {"M3.6 2.6h8.8a1 1 0 0 1 1 1v8.8a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1V3.6a1 1 0 0 1 1-1z", "M5.4 8.3l1.9 1.9 3.5-4",
@@ -173,4 +173,4 @@ const GuiIconShape gui_icons_shapes[] = {
      0u,
      0},
 };
-const unsigned int gui_icons_shapes_count = (unsigned int)(sizeof(gui_icons_shapes) / sizeof(gui_icons_shapes[0]));
+const unsigned int icons_shapes_count = (unsigned int)(sizeof(icons_shapes) / sizeof(icons_shapes[0]));

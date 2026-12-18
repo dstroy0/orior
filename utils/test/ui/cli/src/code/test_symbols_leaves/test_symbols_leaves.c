@@ -28,13 +28,13 @@ void tearDown(void)
 void test_a_token_names_roles_come_off_its_segments(void)
 {
     TEST_ASSERT_BITS_HIGH(
-        CLI_ROLE_REGION_OPENS | CLI_ROLE_DEPTH_OPENS,
-        EMBED_CALL(cli_symbols_query.name_roles, CliSymbolsQueryCfg, .name = "delimiter.bracket.region.depth.open"));
+        ROLE_REGION_OPENS | ROLE_DEPTH_OPENS,
+        EMBED_CALL(symbols_query.name_roles, SymbolsQueryCfg, .name = "delimiter.bracket.region.depth.open"));
     TEST_ASSERT_BITS_HIGH(
-        CLI_ROLE_REGION_CLOSES | CLI_ROLE_CLOSING,
-        EMBED_CALL(cli_symbols_query.name_roles, CliSymbolsQueryCfg, .name = "delimiter.bracket.region.depth.close"));
-    TEST_ASSERT_EQUAL_UINT(CLI_ROLE_QUOTED,
-                           EMBED_CALL(cli_symbols_query.name_roles, CliSymbolsQueryCfg, .name = "string"));
-    TEST_ASSERT_BITS_HIGH(CLI_ROLE_NAME | CLI_ROLE_WORD,
-                          EMBED_CALL(cli_symbols_query.name_roles, CliSymbolsQueryCfg, .name = "identifier"));
+        ROLE_REGION_CLOSES | ROLE_CLOSING,
+        EMBED_CALL(symbols_query.name_roles, SymbolsQueryCfg, .name = "delimiter.bracket.region.depth.close"));
+    TEST_ASSERT_EQUAL_UINT(ROLE_QUOTED,
+                           EMBED_CALL(symbols_query.name_roles, SymbolsQueryCfg, .name = "string"));
+    TEST_ASSERT_BITS_HIGH(ROLE_NAME | ROLE_WORD,
+                          EMBED_CALL(symbols_query.name_roles, SymbolsQueryCfg, .name = "identifier"));
 }

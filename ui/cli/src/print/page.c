@@ -81,7 +81,7 @@ typedef struct
     unsigned long long max;
     unsigned long long *value;
     const CliPrintLayout *layout;
-    int (*each)(const CliEachFromDashToCfg *args);
+    int (*each)(const EachFromDashToCfg *args);
     void *context;
     char digit;
     CliPrintLaid *positioned;
@@ -95,7 +95,7 @@ typedef struct
     unsigned long long tab;
 } PageCtx;
 // `length` bytes of `text` stored among the listing's texts: where they start
-EMBED_INLINE unsigned int cli_text_store(const PageCtx *args)
+EMBED_INLINE unsigned int json_tree_text_store(const PageCtx *args)
 {
     int *full = args->full;
     if ((args->listing->text_used + args->length) > args->listing->text_capacity)
@@ -115,7 +115,7 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
     CliPrintListing **listing = args->listing_pointer;
     if (s_work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("page.not-enough-memory-read"));
+        mmgr_line_put(args->err_msg, command_line_message("page.not-enough-memory-read"));
         return 0;
     }
     CliPrintListing *const listing_at = &s_work_state->listing;
@@ -126,30 +126,30 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
     listing_at->text_used = 0u;
     listing_at->tab = 4ULL;
     const char *const title =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "title"),
                    .length_pointer = NULL);
     // the title is for display alone, and a title past its room shows cut to it
     (void)cellul.copy(&(CatenaFinitaCfg){
         .dst = listing_at->title, .src = (title != NULL) ? title : "", .cap = sizeof(listing_at->title)});
-    const unsigned int tab = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+    const unsigned int tab = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                         .object = args->node, .name = "tab");
     unsigned long long tab_value = 0ULL;
-    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = tab,
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = tab,
                    .type = CFG_JSON_NUMBER))
     {
         const CfgJsonToken token = {CFG_JSON_NUMBER, args->json->node[tab].text,
                                     args->json->node[tab].text + args->json->node[tab].length, 0u, 0u};
         listing_at->tab = cfg_json_unsigned(args->json->text, &token, &tab_value) ? tab_value : listing_at->tab;
     }
-    const unsigned int lines = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int lines = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                           .json_read = args->json, .object = args->node, .name = "lines");
-    for (unsigned int item = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                         .json_read = args->json, .node = lines, .type = CFG_JSON_ARRAY)
                                  ? args->json->node[lines].first
-                                 : CLI_JSON_NONE;
-         item != CLI_JSON_NONE; item = args->json->node[item].next)
+                                 : JSON_NONE;
+         item != JSON_NONE; item = args->json->node[item].next)
     {
         if (listing_at->lines >= listing_at->lines_capacity)
         {
@@ -157,11 +157,11 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
             break;
         }
         CliPrintLine *const line = &listing_at->line[listing_at->lines];
-        const unsigned int number = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                .json_read = args->json, .object = item, .name = "number");
         unsigned long long value = 0ULL;
         line->numbered = 0;
-        if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = number,
+        if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = number,
                        .type = CFG_JSON_NUMBER))
         {
             const CfgJsonToken token = {CFG_JSON_NUMBER, args->json->node[number].text,
@@ -171,13 +171,13 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
         line->number = value;
         line->first = listing_at->runs;
         line->runs = 0u;
-        const unsigned int runs = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int runs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                              .json_read = args->json, .object = item, .name = "runs");
-        for (unsigned int run = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+        for (unsigned int run = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                            .json_read = args->json, .node = runs, .type = CFG_JSON_ARRAY)
                                     ? args->json->node[runs].first
-                                    : CLI_JSON_NONE;
-             run != CLI_JSON_NONE; run = args->json->node[run].next)
+                                    : JSON_NONE;
+             run != JSON_NONE; run = args->json->node[run].next)
         {
             if (listing_at->runs >= listing_at->runs_capacity)
             {
@@ -188,29 +188,29 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
             unsigned long long length = 0ULL;
             unsigned long long color_length = 0ULL;
             const char *const text =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = args->json, .object = run, .name = "text"),
                            .length_pointer = &length);
             const char *const color =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = args->json, .object = run, .name = "color"),
                            .length_pointer = &color_length);
-            run_at->text = EMBED_CALL(cli_text_store, PageCtx, .listing = listing_at,
+            run_at->text = EMBED_CALL(json_tree_text_store, PageCtx, .listing = listing_at,
                                       .text = (text != NULL) ? text : "", .length = length, .full = &full);
             run_at->length = (unsigned int)length;
             longest = (run_at->length > longest) ? run_at->length : longest;
-            run_at->color = EMBED_CALL(cli_text_store, PageCtx, .listing = listing_at,
+            run_at->color = EMBED_CALL(json_tree_text_store, PageCtx, .listing = listing_at,
                                        .text = (color != NULL) ? color : "", .length = color_length, .full = &full);
             run_at->color_length = (unsigned int)color_length;
-            run_at->bold = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
-                                      .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            run_at->bold = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                          .json_read = args->json, .object = run, .name = "bold"),
                                       .type = CFG_JSON_TRUE);
             run_at->italic =
-                EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
-                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = args->json, .object = run, .name = "italic"),
                            .type = CFG_JSON_TRUE);
             listing_at->runs += 1u;
@@ -222,7 +222,7 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
     full = full || ((longest + 1u) > s_work_state->characters_capacity);
     if (full)
     {
-        mmgr_line_put(args->err_msg, cli_message("page.listing-contains-more-than"));
+        mmgr_line_put(args->err_msg, command_line_message("page.listing-contains-more-than"));
         return 0;
     }
     *listing = listing_at;
@@ -232,41 +232,41 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
 int cli_print_layout_read(const CliPrintJsonNodeCfg *args)
 {
     const char *const paper =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "paper"),
                    .length_pointer = NULL);
     (void)cellul.copy(&(CatenaFinitaCfg){
         .dst = args->layout_out->paper, .src = (paper != NULL) ? paper : "a4", .cap = sizeof(args->layout_out->paper)});
     args->layout_out->landscape =
-        EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "landscape"),
                    .type = CFG_JSON_TRUE);
     args->layout_out->gray =
-        EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "gray"),
                    .type = CFG_JSON_TRUE);
     const char *const pages =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "pages"),
                    .length_pointer = NULL);
     // a list of pages cut short would print other pages
     if ((pages != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = pages, .cap = sizeof(args->layout_out->pages)}) ==
                             sizeof(args->layout_out->pages)))
     {
-        mmgr_line_put(args->err_msg, cli_message("page.pages-too-long"));
+        mmgr_line_put(args->err_msg, command_line_message("page.pages-too-long"));
         return 0;
     }
     args->layout_out->has_pages = pages != NULL;
     (void)cellul.copy(&(CatenaFinitaCfg){
         .dst = args->layout_out->pages, .src = (pages != NULL) ? pages : "", .cap = sizeof(args->layout_out->pages)});
-    const unsigned int copies = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int copies = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                            .json_read = args->json, .object = args->node, .name = "copies");
     unsigned long long value = 1ULL;
-    if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = copies,
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = copies,
                    .type = CFG_JSON_NUMBER))
     {
         const CfgJsonToken token = {CFG_JSON_NUMBER, args->json->node[copies].text,
@@ -281,7 +281,7 @@ int cli_print_layout_read(const CliPrintJsonNodeCfg *args)
 // whether a name is `word` in ASCII's either case
 EMBED_INLINE int cli_by_name(const PageCtx *args)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->word_text, .cap = CLI_POOL_BYTES, .ci = 1});
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->word_text, .cap = POOL_BYTES, .ci = 1});
 }
 
 void cli_print_size(const CliPrintLayoutWidthCfg *args)
@@ -307,10 +307,10 @@ EMBED_INLINE void cli_trim(const PageCtx *args)
 {
     const char **from = args->from;
     const char **to = args->to;
-    *from += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = *from, .at = 0ULL,
-                        .size = (unsigned long long)(*to - *from), .set = CLI_TEXT_WHITE);
-    *to = *from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = *from,
-                             .at = (unsigned long long)(*to - *from), .set = CLI_TEXT_WHITE);
+    *from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = *from, .at = 0ULL,
+                        .size = (unsigned long long)(*to - *from), .set = TEXT_WHITE);
+    *to = *from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = *from,
+                             .at = (unsigned long long)(*to - *from), .set = TEXT_WHITE);
 }
 
 // the whole number the bytes from `from` to `to` write, as an unsigned number reads, at max `max`: 1, or 0 where
@@ -341,10 +341,10 @@ EMBED_INLINE int cli_parse(const PageCtx *args)
 }
 
 // each part of the pages named, between commas, passed its two ends and the place of its `-`, NULL where it has none
-EMBED_INLINE int cli_parts(const PageCtx *args)
+EMBED_INLINE int executables_parts(const PageCtx *args)
 {
     const char *from = args->layout->pages;
-    const char *to = from + cellul.len(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES});
+    const char *to = from + cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES});
     EMBED_CALL(cli_trim, PageCtx, .from = &from, .to = &to);
     if (!args->layout->has_pages || (from == to))
     {
@@ -354,15 +354,15 @@ EMBED_INLINE int cli_parts(const PageCtx *args)
     while (part <= to)
     {
         const char *end = part;
-        end += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = end, .at = 0ULL,
+        end += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = end, .at = 0ULL,
                           .size = (unsigned long long)(to - end), .set = ",");
         const char *start = part;
         const char *stop = end;
         EMBED_CALL(cli_trim, PageCtx, .from = &start, .to = &stop);
         const char *dash = start;
-        dash += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = dash, .at = 0ULL,
+        dash += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = dash, .at = 0ULL,
                            .size = (unsigned long long)(stop - dash), .set = "-");
-        if (EMBED_CALL(args->each, CliEachFromDashToCfg, .context = args->context, .from = start,
+        if (EMBED_CALL(args->each, EachFromDashToCfg, .context = args->context, .from = start,
                        .dash = (dash < stop) ? dash : NULL, .to = stop))
         {
             return 1;
@@ -372,7 +372,7 @@ EMBED_INLINE int cli_parts(const PageCtx *args)
     return 0;
 }
 
-static int cli_prints_part(const CliEachFromDashToCfg *args)
+static int cli_prints_part(const EachFromDashToCfg *args)
 {
     const char *from = args->from;
     const char *to = args->to;
@@ -403,7 +403,8 @@ static int cli_prints_part(const CliEachFromDashToCfg *args)
 int cli_print_prints(const CliPrintCfg *args)
 {
     unsigned long long page = args->page_u64;
-    return EMBED_CALL(cli_parts, PageCtx, .layout = args->layout, .each = cli_prints_part, .context = &page) != 0;
+    return EMBED_CALL(executables_parts, PageCtx, .layout = args->layout, .each = cli_prints_part, .context = &page) !=
+           0;
 }
 
 // The ranges, stored as the read finds them
@@ -415,7 +416,7 @@ typedef struct
     unsigned int count;
 } CliRanges;
 
-static int cli_range_part(const CliEachFromDashToCfg *args)
+static int cli_range_part(const EachFromDashToCfg *args)
 {
     const char *from = args->from;
     const char *to = args->to;
@@ -461,7 +462,7 @@ static int cli_range_part(const CliEachFromDashToCfg *args)
 unsigned int cli_print_ranges(const CliPrintLayoutLowCfg *args)
 {
     CliRanges ranges = {args->low, args->high, args->capacity, 0u};
-    EMBED_CALL(cli_parts, PageCtx, .layout = args->layout, .each = cli_range_part, .context = &ranges);
+    EMBED_CALL(executables_parts, PageCtx, .layout = args->layout, .each = cli_range_part, .context = &ranges);
     return ranges.count;
 }
 
@@ -470,16 +471,16 @@ void cli_print_color(const CliPrintTextCfg *args)
     const char *from = args->text;
     const char *to = args->text + args->length;
     EMBED_CALL(cli_trim, PageCtx, .from = &from, .to = &to);
-    from += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = from, .at = 0ULL,
+    from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
                        .size = (unsigned long long)(to - from), .set = "#");
     const unsigned long long size = (unsigned long long)(to - from);
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         const unsigned long long place = 2ULL * at;
         const unsigned int high =
-            (place + 1ULL < size) ? EMBED_CALL(cli_text_byte.hex_digit, CliTextByteCfg, .byte = from[place]) : 16u;
+            (place + 1ULL < size) ? EMBED_CALL(text_byte.hex_digit, TextByteCfg, .byte = from[place]) : 16u;
         const unsigned int low =
-            (place + 1ULL < size) ? EMBED_CALL(cli_text_byte.hex_digit, CliTextByteCfg, .byte = from[place + 1u]) : 16u;
+            (place + 1ULL < size) ? EMBED_CALL(text_byte.hex_digit, TextByteCfg, .byte = from[place + 1u]) : 16u;
         // a byte is two hex digits, 0x22 where they are none
         args->rgb[at] = ((size >= 6ULL) && (high < 16u) && (low < 16u)) ? (unsigned char)((high << 4u) | low) : 0x22u;
     }
@@ -544,7 +545,7 @@ EMBED_INLINE void cli_character_append(const PageCtx *args)
     }
     VerbaLinea line = {args->positioned->text + args->positioned->text_used,
                        args->positioned->text_capacity - args->positioned->text_used, 0ULL};
-    EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line, .character = character);
+    EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line, .character = character);
     if (!mmgr_line_ok(&line))
     {
         args->positioned->full = 1;

@@ -35,9 +35,9 @@ static int curl_read(const char *line)
     {
         return 0;
     }
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(written, out.at, &read);
-    const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(written, out.at, &read);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = json, .node = read, .length_pointer = NULL);
     const char *const copied = (text != NULL) ? text : "";
     memor.cpy(&(MemoriaCfg){.dst = s_out, .src = copied, .bytes = CLI_UNITY_LENGTH(copied) + 1u});
@@ -58,9 +58,9 @@ static void curl_write(char *back)
     s_sent.body_size = 2ULL;
     VerbaLinea out = {written, sizeof(written), 0ULL};
     EMBED_CALL(cli_requests_out_internal.curl_write, CliRequestsOutCtx, .sent = &s_sent, .out = &out);
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(written, out.at, &read);
-    const char *const curl = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(written, out.at, &read);
+    const char *const curl = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = json, .node = read, .length_pointer = NULL);
     const char *const copied = (curl != NULL) ? curl : "";
     memor.cpy(&(MemoriaCfg){.dst = back, .src = copied, .bytes = CLI_UNITY_LENGTH(copied) + 1u});
@@ -68,7 +68,7 @@ static void curl_write(char *back)
 
 void setUp(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_begun();
     if (!s_home_set)
     {
@@ -83,8 +83,8 @@ void tearDown(void)
     if (s_parsed_live)
     {
         s_parsed_live = 0;
-        g_platform_guard->buf_release(s_parsed.requests, g_cli_requests_owner);
-        g_platform_guard->buf_release(s_parsed.text, g_cli_requests_owner);
+        g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
+        g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
         s_parsed.requests = NULL;
         s_parsed.requests_capacity = 0u;
         s_parsed.text = NULL;

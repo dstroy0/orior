@@ -17,12 +17,12 @@ int query_base_get(const QueryLoopsErrMsgWordsCfg *args)
         return 1;
     }
     if ((args->count == 2u) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "--base", .cap = CLI_POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "--base", .cap = POOL_BYTES})))
     {
         *base = args->words[1];
         return 1;
     }
-    mmgr_line_put(args->err_msg, cli_message("cross.cross-takes-base-cu"));
+    mmgr_line_put(args->err_msg, command_line_message("cross.cross-takes-base-cu"));
     return 0;
 }
 
@@ -64,10 +64,10 @@ EMBED_INLINE void query_list_by_name(const CrossCtx *args)
         unsigned long long walk = at;
         while ((walk < end) && (words < 3u))
         {
-            walk = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+            walk = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                               .text = (const char *)args->list, .at = walk, .size = end, .set = " \t\r");
             const unsigned long long first = walk;
-            walk = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+            walk = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                               .text = (const char *)args->list, .at = walk, .size = end, .set = " \t\r");
             if (walk > first)
             {
@@ -98,11 +98,11 @@ EMBED_INLINE int query_list_carried(const CrossCtx *args)
     unsigned long long size = 0ULL;
     memor.cpy(&(MemoriaCfg){.dst = s_other.qry,
                             .src = args->latest,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->latest, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->latest, .cap = POOL_BYTES}) + 1u});
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_other,
                     .name = "questions.txt", .bytes_u8s = &list, .size_pointer = &size))
     {
-        cli_message_put(&(CliMessageCfg){.id = "cross.contains-no-questions-txt",
+        command_line_message_put(&(MessageCfg){.id = "cross.contains-no-questions-txt",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"latest"},
                                          .values = (const char *const[]){args->latest},
@@ -176,7 +176,7 @@ EMBED_INLINE int query_cross_steps(const CrossCtx *args)
                            .code = args->code, .err_msg = args->err_msg);
     if (whole && (*args->code != 0LL))
     {
-        mmgr_line_put(args->err_msg, cli_message("cross.carrier-did-not-read"));
+        mmgr_line_put(args->err_msg, command_line_message("cross.carrier-did-not-read"));
         whole = 0;
     }
     if (whole && (args->base != NULL))
@@ -250,7 +250,7 @@ int query_cross_run(const QueryLoopCfg *args)
                         .own = s_here.writer.qry, .writer = &s_here.writer, .crystal = has_crystal ? crystal : NULL,
                         .found = latest, .capacity = sizeof(latest)))
         {
-            cli_message_put(&(CliMessageCfg){.id = "cross.no-run-contains-questions",
+            command_line_message_put(&(MessageCfg){.id = "cross.no-run-contains-questions",
                                              .out = err_msg,
                                              .names = (const char *const[]){"folder"},
                                              .values = (const char *const[]){folder},
@@ -267,7 +267,7 @@ int query_cross_run(const QueryLoopCfg *args)
     if (whole && !EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_here.writer,
                              .name = "questions.txt", .bytes_u8s = &questions_blob, .size_pointer = &questions_size))
     {
-        mmgr_line_put(err_msg, cli_message("cross.run-contains-no-questions"));
+        mmgr_line_put(err_msg, command_line_message("cross.run-contains-no-questions"));
         whole = 0;
     }
     const char *const read[3] = {s_files.machine, s_files.layout, base};

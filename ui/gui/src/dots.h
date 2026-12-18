@@ -23,13 +23,13 @@ typedef struct GuiDotsCfg GuiDotsCfg;
 // The x of the left edge of the dots, `right` where none shows
 int gui_dots_draw(const GuiDotsCfg *args);
 // the color of a dot of the state `state`, transparent where the state has no dot
-GuiColor gui_dots_color(const GuiDotsCfg *args);
+Color gui_dots_color(const GuiDotsCfg *args);
 
 struct GuiDotsCfg
 {
-    GuiRaster *raster;
-    const GuiPalette *palette;
-    GuiRect clip;
+    Raster *raster;
+    const Palette *palette;
+    Rect clip;
     int right;
     int top;
     int height;
@@ -51,7 +51,7 @@ EMBED_TABLE_STORAGE GuiDotsNs gui_dots EMBED_UNUSED = {
 
 typedef struct
 {
-    GuiColor (*color)(const GuiDotsCfg *args);
+    Color (*color)(const GuiDotsCfg *args);
 } GuiDotsColorNs;
 EMBED_TABLE_LAYOUT(GuiDotsColorNs, color);
 EMBED_TABLE_STORAGE GuiDotsColorNs gui_dots_color_of EMBED_UNUSED = {

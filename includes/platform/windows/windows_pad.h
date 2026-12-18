@@ -28,9 +28,9 @@ void windows_pads_polled(const WindowsPadsCfg *args);
 struct WindowsPadsCfg
 {
     HWND window;
-    void (*each)(void *context, const GuiInput *input);
+    void (*each)(void *context, const Input *input);
     void *context;
-    const GuiSystemPadsCfg *pads;
+    const SystemPadsCfg *pads;
     HRAWINPUT raw;
     WPARAM change;
     HANDLE device;

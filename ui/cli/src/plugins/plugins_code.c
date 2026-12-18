@@ -18,7 +18,7 @@
 // The files a plugin's `main` names
 typedef struct
 {
-    char main[CLI_PLUGINS_MAINS][CLI_PATH_MAX_LEN];
+    char main[CLI_PLUGINS_MAINS][PATH_MAX_LEN];
     unsigned int mains;
 } CliCodeMains;
 
@@ -39,7 +39,7 @@ EMBED_INLINE void code_main_append(const PluginsCodeCtx *args)
     CliCodeMains *mains = args->mains;
     if (mains->mains < CLI_PLUGINS_MAINS)
     {
-        VerbaLinea main_line = {mains->main[mains->mains], CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea main_line = {mains->main[mains->mains], PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&main_line, args->name);
         mains->mains += (mmgr_line_finish(&main_line) != 0ULL) ? 1u : 0u;
     }
@@ -51,63 +51,63 @@ EMBED_INLINE int code_mains_read(const PluginsCodeCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     CliCodeMains *mains = args->mains;
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    char why[CLI_PATH_MAX_LEN];
+    char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+    const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL,
-                                         .err_msg = &err_msg, .owner = g_cli_plugins_owner);
+                                         .err_msg = &err_msg, .owner = g_plugins_owner);
     mains->mains = 0u;
-    const unsigned int main = (root != CLI_JSON_NONE)
-                                  ? EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int main = (root != JSON_NONE)
+                                  ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                .json_read = &json, .object = root, .name = "main")
-                                  : CLI_JSON_NONE;
-    for (unsigned int item = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json,
+                                  : JSON_NONE;
+    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                         .node = main, .type = CFG_JSON_ARRAY)
                                  ? json.node[main].first
-                                 : CLI_JSON_NONE;
-         item != CLI_JSON_NONE; item = json.node[item].next)
+                                 : JSON_NONE;
+         item != JSON_NONE; item = json.node[item].next)
     {
-        const char *const name = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                             .json_read = &json, .node = item, .length_pointer = NULL);
         // the call records a name that is no string as empty, and refuses it as no file of the folder's
         EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains, .name = (name != NULL) ? name : "");
     }
-    const char *const one = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+    const char *const one = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                        .json_read = &json, .node = main, .length_pointer = NULL);
     const char *const type =
-        (root != CLI_JSON_NONE)
-            ? EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                         .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+        (root != JSON_NONE)
+            ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = root, .name = "type"),
                          .length_pointer = NULL)
             : NULL;
     const int font =
-        (type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = CLI_NAME_MAX_LEN});
+        (type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = NAME_MAX_LEN});
     if (mains->mains == 0u)
     {
         EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains,
                    .name = (one != NULL) ? one : (font ? "font.pen" : "plugin.js"));
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return root != CLI_JSON_NONE;
+    return root != JSON_NONE;
 }
 
 // whether `name` is a file of the plugin's own folder: each part of it none empty, `.` or `..`, and the name not whole
 EMBED_INLINE int code_own(const PluginsCodeCtx *args)
 {
     int own = (args->name[0] != '/') && (args->name[0] != '\\') &&
-              (cellul.chr(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES, .byte = ':'}) == NULL);
+              (cellul.chr(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES, .byte = ':'}) == NULL);
     const char *part = args->name;
     while (own && (part[0] != '\0'))
     {
         const char *end = part;
-        end += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = end, .at = 0ULL,
-                          .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        end += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = end, .at = 0ULL,
+                          .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}), .set = "/\\");
         const unsigned long long length = (unsigned long long)(end - part);
         own = (length != 0ULL) && !((length == 1u) && (part[0] == '.')) &&
               !((length == 2u) && (part[0] == '.') && (part[1] == '.'));
@@ -120,13 +120,13 @@ EMBED_INLINE int code_own(const PluginsCodeCtx *args)
 // its size goes onto `bytes_out`
 EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     VerbaLinea line = {file, sizeof(file), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     unsigned long long file_size = 0ULL;
-    const int sized = (mmgr_line_finish(&line) != 0ULL) && EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx,
+    const int sized = (mmgr_line_finish(&line) != 0ULL) && EMBED_CALL(path_size_internal.file_size, PathSizeCtx,
                                                                       .path = file, .size_pointer = &file_size);
     if ((args->out == NULL) && sized)
     {
@@ -141,7 +141,7 @@ EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
               : QRY_MEMBER_UNREAD;
     if (size == QRY_MEMBER_UNREAD)
     {
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){file},
@@ -152,20 +152,20 @@ EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
     return 1;
 }
 
-// What one call of cli_plugins_code_in works in, a cell of the temporary tier that the call takes and gives back
+// What one call of plugins_code_in works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
     CliCodeMains mains;
 } CliPluginsCodeInCell;
 
-// cli_plugins_code_in, working in `cell`
-static int cli_plugins_code_in_with(const CliPluginsIdCfg *args, CliPluginsCodeInCell *cell)
+// plugins_code_in, working in `cell`
+static int cli_plugins_code_in_with(const PluginsIdCfg *args, CliPluginsCodeInCell *cell)
 {
     int done =
         EMBED_CALL(code_mains_read, PluginsCodeCtx, .text = args->text, .size = args->size, .mains = &cell->mains);
     if (!done)
     {
-        cli_message_put(&(CliMessageCfg){.id = "plugins-code.plugin-json-does-not",
+        command_line_message_put(&(MessageCfg){.id = "plugins-code.plugin-json-does-not",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->id},
@@ -176,7 +176,7 @@ static int cli_plugins_code_in_with(const CliPluginsIdCfg *args, CliPluginsCodeI
         done = EMBED_CALL(code_own, PluginsCodeCtx, .name = cell->mains.main[at]);
         if (!done)
         {
-            cli_message_put(&(CliMessageCfg){.id = "plugins-code.names-which-not-file",
+            command_line_message_put(&(MessageCfg){.id = "plugins-code.names-which-not-file",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"id", "main"},
                                              .values = (const char *const[]){args->id, cell->mains.main[at]},
@@ -199,13 +199,13 @@ static int cli_plugins_code_in_with(const CliPluginsIdCfg *args, CliPluginsCodeI
     return done;
 }
 
-int cli_plugins_code_in(const CliPluginsIdCfg *args)
+int plugins_code_in(const PluginsIdCfg *args)
 {
     if (args->out == NULL)
     {
         *args->bytes_out = 0ULL;
     }
-    CliPluginsCodeInCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_plugins_owner);
+    CliPluginsCodeInCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_plugins_owner);
     if (cell == NULL)
     {
         return 0;
@@ -213,6 +213,6 @@ int cli_plugins_code_in(const CliPluginsIdCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_plugins_code_in_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_plugins_owner);
+    g_platform_guard->buf_release(cell, g_plugins_owner);
     return done;
 }

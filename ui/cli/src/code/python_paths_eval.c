@@ -20,15 +20,15 @@ void cli_py_value_append(const CliPythonPathsTextTypeCtx *args)
     }
 }
 
-CliValues cli_py_values_from(const CliPythonPathsFirstCtx *args)
+Values cli_py_values_from(const CliPythonPathsFirstCtx *args)
 {
-    return (CliValues){args->first, args->py->values - args->first};
+    return (Values){args->first, args->py->values - args->first};
 }
 
 // no values
-static CliValues cli_none(const CliPy *py)
+static Values cli_none(const CliPy *py)
 {
-    return (CliValues){py->values, 0u};
+    return (Values){py->values, 0u};
 }
 
 typedef struct
@@ -38,14 +38,14 @@ typedef struct
     const char *part;
     const char *base;
     VerbaLinea *out;
-    CliValues one;
-    CliValues other;
+    Values one;
+    Values other;
     int join;
-    CliValues values;
+    Values values;
     long long steps;
     const CliExpr *call;
     unsigned int at;
-    CliValues all;
+    Values all;
     unsigned int from;
     const CliExpr *index;
     const CliExpr *many;
@@ -63,7 +63,7 @@ EMBED_INLINE void cli_line_append(const PythonPathsEvalCtx *args)
 }
 
 // whether a byte parts a path
-EMBED_INLINE int cli_parts(const PythonPathsEvalCtx *args)
+EMBED_INLINE int executables_parts(const PythonPathsEvalCtx *args)
 {
     return (args->character == '/') || (args->character == '\\');
 }
@@ -71,8 +71,8 @@ EMBED_INLINE int cli_parts(const PythonPathsEvalCtx *args)
 void cli_py_parent(const CliPythonPathsOutCtx *args)
 {
     const unsigned long long last_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .set = "/\\");
     const char *const last = (last_end != 0ULL) ? (args->path + last_end - 1ULL) : NULL;
     if (last == NULL)
     {
@@ -85,7 +85,7 @@ void cli_py_parent(const CliPythonPathsOutCtx *args)
     {
         length = 1ULL;
     }
-    else if ((at == 2ULL) && (EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = args->path) == 3ULL))
+    else if ((at == 2ULL) && (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = args->path) == 3ULL))
     {
         length = 3ULL;
     }
@@ -99,7 +99,7 @@ void cli_py_parent(const CliPythonPathsOutCtx *args)
 // whether a path is alone when the call joins it onto another
 EMBED_INLINE int cli_absolute(const PythonPathsEvalCtx *args)
 {
-    return EMBED_CALL(cli_path_internal.absolute, CliPathCtx, .path = args->part);
+    return EMBED_CALL(path_internal.absolute, CommandLinePathCtx, .path = args->part);
 }
 
 // `part` joined onto `base` as `os.path.join` joins them, written into `out`
@@ -110,19 +110,19 @@ EMBED_INLINE void cli_join(const PythonPathsEvalCtx *args)
         mmgr_line_put(args->out, args->part);
         return;
     }
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES});
     mmgr_line_put(args->out, args->base);
-    if (!EMBED_CALL(cli_parts, PythonPathsEvalCtx, .py = args->py, .character = args->base[length - 1ULL]))
+    if (!EMBED_CALL(executables_parts, PythonPathsEvalCtx, .py = args->py, .character = args->base[length - 1ULL]))
     {
-        mmgr_line_ch(args->out, g_cli_system_facts.path_separator);
+        mmgr_line_ch(args->out, g_system_facts.path_separator);
     }
     mmgr_line_put(args->out, args->part);
 }
 
 // every pair of the values of `one` and `other`, joined, or added where `join` is 0, at max CLI_PY_PAIRS of them
-EMBED_INLINE CliValues cli_pairs(const PythonPathsEvalCtx *args)
+EMBED_INLINE Values cli_pairs(const PythonPathsEvalCtx *args)
 {
-    char created_text[CLI_PATH_MAX_LEN * 2u];
+    char created_text[PATH_MAX_LEN * 2u];
     const unsigned int mark = args->py->values;
     unsigned int made = 0u;
     for (unsigned int left = 0u; (left < args->one.count) && (made < CLI_PY_PAIRS); left += 1u)
@@ -152,18 +152,18 @@ EMBED_INLINE CliValues cli_pairs(const PythonPathsEvalCtx *args)
 }
 
 // each value's folder above, `steps` times over
-EMBED_INLINE CliValues cli_parents(const PythonPathsEvalCtx *args)
+EMBED_INLINE Values cli_parents(const PythonPathsEvalCtx *args)
 {
-    char at_text[CLI_PATH_MAX_LEN];
-    char up_text[CLI_PATH_MAX_LEN];
+    char at_text[PATH_MAX_LEN];
+    char up_text[PATH_MAX_LEN];
     const unsigned int mark = args->py->values;
     for (unsigned int index = 0u; index < args->values.count; index += 1u)
     {
         const char *const value = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py,
                                              .at = args->py->value[args->values.first + index]);
         // the script writes its own texts, and one past the room of a path names no folder to climb from
-        const unsigned long long value_length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_PATH_MAX_LEN});
-        if (value_length == CLI_PATH_MAX_LEN)
+        const unsigned long long value_length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = PATH_MAX_LEN});
+        if (value_length == PATH_MAX_LEN)
         {
             continue;
         }
@@ -178,14 +178,14 @@ EMBED_INLINE CliValues cli_parents(const PythonPathsEvalCtx *args)
             memor.cpy(&(MemoriaCfg){
                 .dst = at_text,
                 .src = (length == 0ULL) ? "" : up_text,
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = (length == 0ULL) ? "" : up_text, .cap = CLI_POOL_BYTES}) +
+                .bytes = cellul.len(&(CatenaFinitaCfg){.src = (length == 0ULL) ? "" : up_text, .cap = POOL_BYTES}) +
                          1u});
         }
         EMBED_CALL(cli_python_paths_text_type_internal.py_value_append, CliPythonPathsTextTypeCtx, .py = args->py,
                    .text_u32 =
                        EMBED_CALL(cli_python_paths_text_internal.py_text_append, CliPythonPathsTextCtx, .py = args->py,
                                   .text = at_text,
-                                  .length = cellul.len(&(CatenaFinitaCfg){.src = at_text, .cap = CLI_POOL_BYTES})));
+                                  .length = cellul.len(&(CatenaFinitaCfg){.src = at_text, .cap = POOL_BYTES})));
     }
     return EMBED_CALL(cli_python_paths_first_internal.py_values_from, CliPythonPathsFirstCtx, .py = args->py,
                       .first = mark);
@@ -212,7 +212,7 @@ int cli_py_dot(const CliPythonPathsExprCtx *args)
 }
 
 // what the argument `at` of a call may be, none where it has no such argument
-EMBED_INLINE CliValues cli_argument(const PythonPathsEvalCtx *args)
+EMBED_INLINE Values cli_argument(const PythonPathsEvalCtx *args)
 {
     return (args->at < args->call->count)
                ? EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py,
@@ -221,9 +221,9 @@ EMBED_INLINE CliValues cli_argument(const PythonPathsEvalCtx *args)
 }
 
 // a list of joined paths: `all` joined with each of the call's arguments from `from` on
-EMBED_INLINE CliValues cli_joined_all(const PythonPathsEvalCtx *args)
+EMBED_INLINE Values cli_joined_all(const PythonPathsEvalCtx *args)
 {
-    CliValues all = args->all;
+    Values all = args->all;
     for (unsigned int at = args->from; at < args->call->count; at += 1u)
     {
         all = EMBED_CALL(cli_pairs, PythonPathsEvalCtx, .py = args->py, .one = all,
@@ -235,15 +235,15 @@ EMBED_INLINE CliValues cli_joined_all(const PythonPathsEvalCtx *args)
 }
 
 // what a call may be: the calls of `os.path` and `pathlib` that give a path
-EMBED_INLINE CliValues cli_call(const PythonPathsEvalCtx *args)
+EMBED_INLINE Values cli_call(const PythonPathsEvalCtx *args)
 {
-    char dotted[CLI_NAME_MAX_LEN];
+    char dotted[NAME_MAX_LEN];
     VerbaLinea line = {dotted, sizeof(dotted), 0ULL};
     const int named = EMBED_CALL(cli_python_paths_expr_internal.py_dot, CliPythonPathsExprCtx, .py = args->py,
                                  .expr = args->call->left, .out = &line);
     mmgr_line_finish(&line);
     const char *const name = named ? dotted : "";
-    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "os.path.dirname", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "os.path.dirname", .cap = POOL_BYTES}))
     {
         return EMBED_CALL(
             cli_parents, PythonPathsEvalCtx, .py = args->py,
@@ -255,11 +255,11 @@ EMBED_INLINE CliValues cli_call(const PythonPathsEvalCtx *args)
     static const char *const s_join[5] = {"os.path.join", "Path", "pathlib.Path", "PurePath", "pathlib.PurePath"};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_same[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_same[at], .cap = POOL_BYTES}))
         {
             return EMBED_CALL(cli_argument, PythonPathsEvalCtx, .py = args->py, .call = args->call, .at = 0u);
         }
-        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_join[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_join[at], .cap = POOL_BYTES}))
         {
             return EMBED_CALL(
                 cli_joined_all, PythonPathsEvalCtx, .py = args->py,
@@ -274,13 +274,13 @@ EMBED_INLINE CliValues cli_call(const PythonPathsEvalCtx *args)
     }
     const char *const method =
         EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py, .at = callee->text);
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = method, .other = "resolve", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = method, .other = "absolute", .cap = CLI_POOL_BYTES})))
+    if ((cellul.eq(&(CatenaFinitaCfg){.src = method, .other = "resolve", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = method, .other = "absolute", .cap = POOL_BYTES})))
     {
         return EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py,
                           .expr = callee->left);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = method, .other = "joinpath", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = method, .other = "joinpath", .cap = POOL_BYTES}))
     {
         return EMBED_CALL(cli_joined_all, PythonPathsEvalCtx, .py = args->py,
                           .all = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx,
@@ -291,7 +291,7 @@ EMBED_INLINE CliValues cli_call(const PythonPathsEvalCtx *args)
 }
 
 // what an index may be: `parents[n]` of a path, and `rsplit(sep, ...)[0]` of a string
-EMBED_INLINE CliValues cli_index(const PythonPathsEvalCtx *args)
+EMBED_INLINE Values cli_index(const PythonPathsEvalCtx *args)
 {
     const CliExpr *const of = &args->py->expr[args->index->left];
     const CliExpr *const at = &args->py->expr[args->index->right];
@@ -303,7 +303,7 @@ EMBED_INLINE CliValues cli_index(const PythonPathsEvalCtx *args)
         (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx,
                                                         .py = args->py, .at = of->text),
                                       .other = "parents",
-                                      .cap = CLI_POOL_BYTES})))
+                                      .cap = POOL_BYTES})))
     {
         return EMBED_CALL(cli_parents, PythonPathsEvalCtx, .py = args->py,
                           .values = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx,
@@ -320,15 +320,15 @@ EMBED_INLINE CliValues cli_index(const PythonPathsEvalCtx *args)
         (!cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx,
                                                          .py = args->py, .at = callee->text),
                                        .other = "rsplit",
-                                       .cap = CLI_POOL_BYTES})))
+                                       .cap = POOL_BYTES})))
     {
         return cli_none(args->py);
     }
-    const CliValues values =
+    const Values values =
         EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py, .expr = callee->left);
     const char *const parting =
         EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py, .at = sep->text);
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = parting, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = parting, .cap = POOL_BYTES});
     const unsigned int mark = args->py->values;
     for (unsigned int one = 0u; one < values.count; one += 1u)
     {
@@ -338,11 +338,11 @@ EMBED_INLINE CliValues cli_index(const PythonPathsEvalCtx *args)
         for (const char *found =
                  (length != 0ULL)
                      ? cellul.find(&(CatenaFinitaCfg){
-                           .src = text, .cap = CLI_POOL_BYTES, .other = parting, .other_cap = CLI_POOL_BYTES})
+                           .src = text, .cap = POOL_BYTES, .other = parting, .other_cap = POOL_BYTES})
                      : NULL;
              found != NULL;
              found = cellul.find(&(CatenaFinitaCfg){
-                 .src = found + 1, .cap = CLI_POOL_BYTES, .other = parting, .other_cap = CLI_POOL_BYTES}))
+                 .src = found + 1, .cap = POOL_BYTES, .other = parting, .other_cap = POOL_BYTES}))
         {
             last = found;
         }
@@ -358,12 +358,12 @@ EMBED_INLINE CliValues cli_index(const PythonPathsEvalCtx *args)
 }
 
 // the lists of a tuple or list put one after another
-EMBED_INLINE CliValues cli_many(const PythonPathsEvalCtx *args)
+EMBED_INLINE Values cli_many(const PythonPathsEvalCtx *args)
 {
     const unsigned int base = args->py->ranged;
     for (unsigned int at = 0u; at < args->many->count; at += 1u)
     {
-        const CliValues one = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py,
+        const Values one = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py,
                                          .expr = args->py->item[args->many->first + at]);
         if (args->py->ranged < args->py->items_max)
         {
@@ -374,7 +374,7 @@ EMBED_INLINE CliValues cli_many(const PythonPathsEvalCtx *args)
     const unsigned int mark = args->py->values;
     for (unsigned int at = base; at < args->py->ranged; at += 1u)
     {
-        const CliValues one = args->py->range[at];
+        const Values one = args->py->range[at];
         for (unsigned int place = 0u; place < one.count; place += 1u)
         {
             EMBED_CALL(cli_python_paths_text_type_internal.py_value_append, CliPythonPathsTextTypeCtx, .py = args->py,
@@ -386,7 +386,7 @@ EMBED_INLINE CliValues cli_many(const PythonPathsEvalCtx *args)
                       .first = mark);
 }
 
-CliValues cli_py_eval(const CliPythonPathsExprCtx *args)
+Values cli_py_eval(const CliPythonPathsExprCtx *args)
 {
     const CliExpr *const one = &args->py->expr[args->expr];
     const unsigned int mark = args->py->values;
@@ -395,13 +395,13 @@ CliValues cli_py_eval(const CliPythonPathsExprCtx *args)
     case CLI_EXPR_NAME: {
         const char *const name =
             EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py, .at = one->text);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "__file__", .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "__file__", .cap = POOL_BYTES}))
         {
             EMBED_CALL(cli_python_paths_text_type_internal.py_value_append, CliPythonPathsTextTypeCtx, .py = args->py,
                        .text_u32 = EMBED_CALL(
                            cli_python_paths_text_internal.py_text_append, CliPythonPathsTextCtx, .py = args->py,
                            .text = args->py->file,
-                           .length = cellul.len(&(CatenaFinitaCfg){.src = args->py->file, .cap = CLI_POOL_BYTES})));
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = args->py->file, .cap = POOL_BYTES})));
             return EMBED_CALL(cli_python_paths_first_internal.py_values_from, CliPythonPathsFirstCtx, .py = args->py,
                               .first = mark);
         }
@@ -411,7 +411,7 @@ CliValues cli_py_eval(const CliPythonPathsExprCtx *args)
                     &(CatenaFinitaCfg){.src = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx,
                                                          .py = args->py, .at = args->py->name[at].name),
                                        .other = name,
-                                       .cap = CLI_POOL_BYTES}))
+                                       .cap = POOL_BYTES}))
             {
                 return args->py->name[at].values;
             }
@@ -427,9 +427,9 @@ CliValues cli_py_eval(const CliPythonPathsExprCtx *args)
         return EMBED_CALL(cli_many, PythonPathsEvalCtx, .py = args->py, .many = one);
     case CLI_EXPR_JOIN:
     case CLI_EXPR_ADD: {
-        const CliValues left = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py,
+        const Values left = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py,
                                           .expr = one->left);
-        const CliValues right = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx,
+        const Values right = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx,
                                            .py = args->py, .expr = one->right);
         return EMBED_CALL(cli_pairs, PythonPathsEvalCtx, .py = args->py, .one = left, .other = right,
                           .join = one->type == CLI_EXPR_JOIN);
@@ -437,14 +437,14 @@ CliValues cli_py_eval(const CliPythonPathsExprCtx *args)
     case CLI_EXPR_ATTR: {
         const char *const name =
             EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py, .at = one->text);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "parent", .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "parent", .cap = POOL_BYTES}))
         {
             return EMBED_CALL(cli_parents, PythonPathsEvalCtx, .py = args->py,
                               .values = EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx,
                                                    .py = args->py, .expr = one->left),
                               .steps = 1LL);
         }
-        return (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "path", .cap = CLI_POOL_BYTES}))
+        return (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "path", .cap = POOL_BYTES}))
                    ? EMBED_CALL(cli_python_paths_expr_internal.py_eval, CliPythonPathsExprCtx, .py = args->py,
                                 .expr = one->left)
                    : cli_none(args->py);
@@ -467,11 +467,11 @@ typedef struct
     unsigned int count;
 } CliPyFolders;
 
-static void cli_folder_each(const CliEachNameIsFolderCfg *args)
+static void cli_folder_each(const EachNameIsFolderCfg *args)
 {
     // Explicit cast reads the context as the folders of the call
     CliPyFolders *const folders = (CliPyFolders *)args->context;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) + 1ULL;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1ULL;
     if (!args->is_folder || (folders->count >= CLI_PY_FOLDERS) || ((folders->used + length) > CLI_PY_FOLDER_TEXT))
     {
         return;
@@ -483,19 +483,19 @@ static void cli_folder_each(const CliEachNameIsFolderCfg *args)
     folders->used += (unsigned int)length;
 }
 
-// the order of two names of folders, each a pointer to its text, as cli_text_size_one.order gives it
+// the order of two names of folders, each a pointer to its text, as text_size_one.order gives it
 static int cli_folder_order(const void *one, const void *other)
 {
     // Explicit casts read each record as the pointer to a name that the list holds
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = *(const char *const *)one,
+    return EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = *(const char *const *)one,
                       .other_pointer = *(const char *const *)other);
 }
 
-CliValues cli_py_folders_in(const CliPythonPathsCtx *args)
+Values cli_py_folders_in(const CliPythonPathsCtx *args)
 {
-    char path_text[CLI_PATH_MAX_LEN];
+    char path_text[PATH_MAX_LEN];
     // the names of the folder's folders, a cell of this call
-    CliPyFolders *const folders = g_platform_guard->temporary_buf_alloc(sizeof(*folders), g_cli_python_owner);
+    CliPyFolders *const folders = g_platform_guard->temporary_buf_alloc(sizeof(*folders), g_python_owner);
     if (folders == NULL)
     {
         return cli_none(args->py);
@@ -506,7 +506,7 @@ CliValues cli_py_folders_in(const CliPythonPathsCtx *args)
     if (!EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                     .each = cli_folder_each, .context_bytess = folders))
     {
-        g_platform_guard->buf_release(folders, g_cli_python_owner);
+        g_platform_guard->buf_release(folders, g_python_owner);
         return cli_none(args->py);
     }
     // the paths sort as their folder's names do, the folder before them the same, by one sort of the whole list
@@ -519,19 +519,19 @@ CliValues cli_py_folders_in(const CliPythonPathsCtx *args)
                    .out = &line);
         EMBED_CALL(cli_line_append, PythonPathsEvalCtx, .py = args->py, .line = &line);
     }
-    g_platform_guard->buf_release(folders, g_cli_python_owner);
+    g_platform_guard->buf_release(folders, g_python_owner);
     return EMBED_CALL(cli_python_paths_first_internal.py_values_from, CliPythonPathsFirstCtx, .py = args->py,
                       .first = mark);
 }
 
-CliValues cli_py_upward(const CliPythonPathsOutCtx *args)
+Values cli_py_upward(const CliPythonPathsOutCtx *args)
 {
-    char at_text[CLI_PATH_MAX_LEN];
-    char up_text[CLI_PATH_MAX_LEN];
+    char at_text[PATH_MAX_LEN];
+    char up_text[PATH_MAX_LEN];
     const unsigned int mark = args->py->values;
     // the script writes its own texts, and one past the room of a path names no folders above it
-    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
-    if (path_length == CLI_PATH_MAX_LEN)
+    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
+    if (path_length == PATH_MAX_LEN)
     {
         return EMBED_CALL(cli_python_paths_first_internal.py_values_from, CliPythonPathsFirstCtx, .py = args->py,
                           .first = mark);
@@ -540,7 +540,7 @@ CliValues cli_py_upward(const CliPythonPathsOutCtx *args)
     EMBED_CALL(cli_python_paths_text_type_internal.py_value_append, CliPythonPathsTextTypeCtx, .py = args->py,
                .text_u32 = EMBED_CALL(cli_python_paths_text_internal.py_text_append, CliPythonPathsTextCtx,
                                       .py = args->py, .text = at_text,
-                                      .length = cellul.len(&(CatenaFinitaCfg){.src = at_text, .cap = CLI_POOL_BYTES})));
+                                      .length = cellul.len(&(CatenaFinitaCfg){.src = at_text, .cap = POOL_BYTES})));
     for (;;)
     {
         VerbaLinea up = {up_text, sizeof(up_text), 0ULL};
@@ -549,7 +549,7 @@ CliValues cli_py_upward(const CliPythonPathsOutCtx *args)
         const unsigned long long length = up.at;
         mmgr_line_finish(&up);
         if ((length == 0ULL) ||
-            (cellul.eq(&(CatenaFinitaCfg){.src = up_text, .other = at_text, .cap = CLI_POOL_BYTES})))
+            (cellul.eq(&(CatenaFinitaCfg){.src = up_text, .other = at_text, .cap = POOL_BYTES})))
         {
             return EMBED_CALL(cli_python_paths_first_internal.py_values_from, CliPythonPathsFirstCtx, .py = args->py,
                               .first = mark);
@@ -559,6 +559,6 @@ CliValues cli_py_upward(const CliPythonPathsOutCtx *args)
                                           .py = args->py, .text = up_text, .length = length));
         memor.cpy(&(MemoriaCfg){.dst = at_text,
                                 .src = up_text,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = up_text, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = up_text, .cap = POOL_BYTES}) + 1u});
     }
 }

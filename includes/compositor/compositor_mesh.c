@@ -51,7 +51,7 @@ EMBED_INLINE unsigned long long mesh_mixed(unsigned long long first, unsigned lo
 }
 
 // The texel at `x`, `y` of the image, with its colors multiplied by its alpha
-EMBED_INLINE embed_u32 mesh_texel(const GuiCompositorTrianglesCfg *args, embed_u32 x, embed_u32 y)
+EMBED_INLINE embed_u32 mesh_texel(const CompositorTrianglesCfg *args, embed_u32 x, embed_u32 y)
 {
     const embed_u32 pixel = args->source->pixels[((size_t)y * args->source->width) + x];
     if (args->premultiplied != 0)
@@ -76,7 +76,7 @@ EMBED_INLINE embed_u32 mesh_texel_place(float place, embed_u32 size)
 }
 
 // The color of the image at `u`, `v`, each 0 to 1 across the image: the nearest texel, or the mix of the four nearest
-EMBED_INLINE embed_u32 mesh_sampled(const GuiCompositorTrianglesCfg *args, float u, float v)
+EMBED_INLINE embed_u32 mesh_sampled(const CompositorTrianglesCfg *args, float u, float v)
 {
     const float across = u * (float)args->source->width;
     const float down = v * (float)args->source->height;
@@ -128,7 +128,7 @@ EMBED_INLINE int mesh_edge_takes(const MeshVertex *from, const MeshVertex *to)
 }
 
 // The vertex `index` of the call in steps of the fill. 0 where its place passes MESH_FURTHEST
-static int mesh_vertex_read(const GuiCompositorTrianglesCfg *args, embed_u32 index, MeshVertex *vertex)
+static int mesh_vertex_read(const CompositorTrianglesCfg *args, embed_u32 index, MeshVertex *vertex)
 {
     const float x = args->positions[2u * index];
     const float y = args->positions[(2u * index) + 1u];
@@ -165,10 +165,10 @@ EMBED_INLINE long long mesh_bounded(long long pixel, long long low, long long hi
 
 // The triangle `a`, `b`, `c` filled into the target, whose area `area` is above 0. The box of the triangle goes one
 // pixel past each side, since a divide of a place below 0 rounds toward 0
-static void mesh_triangle_filled(const GuiCompositorTrianglesCfg *args, const MeshVertex *a, const MeshVertex *b,
+static void mesh_triangle_filled(const CompositorTrianglesCfg *args, const MeshVertex *a, const MeshVertex *b,
                                  const MeshVertex *c, long long area)
 {
-    const GuiRaster *const target = args->target;
+    const Raster *const target = args->target;
     const long long last_x = (long long)target->width - 1LL;
     const long long last_y = (long long)target->height - 1LL;
     const long long left = mesh_bounded((mesh_lowest(a->x, b->x, c->x) / MESH_STEPS) - 1LL, 0LL, last_x);
@@ -183,7 +183,7 @@ static void mesh_triangle_filled(const GuiCompositorTrianglesCfg *args, const Me
     for (long long y = top; y <= bottom; y += 1LL)
     {
         const long long center_y = (y * MESH_STEPS) + MESH_HALF;
-        GuiColor *const row = target->pixels + ((size_t)y * target->width);
+        Color *const row = target->pixels + ((size_t)y * target->width);
         for (long long x = left; x <= right; x += 1LL)
         {
             const long long center_x = (x * MESH_STEPS) + MESH_HALF;
@@ -204,7 +204,7 @@ static void mesh_triangle_filled(const GuiCompositorTrianglesCfg *args, const Me
     }
 }
 
-int gui_compositor_triangles(const GuiCompositorTrianglesCfg *args)
+int compositor_triangles(const CompositorTrianglesCfg *args)
 {
     if (((args->count % 3u) != 0u) || (args->source == NULL) || (args->source->width == 0u) ||
         (args->source->height == 0u))

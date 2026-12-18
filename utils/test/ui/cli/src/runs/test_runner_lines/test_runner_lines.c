@@ -9,8 +9,8 @@
 // waits on it, and then runs. The pool's temporary cells refuse the one that a case names. The run's sink records each
 // line it gets
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/cli_internal.h"
-#include "includes/command_line/cli_internal_calls.h"
+#include "includes/command_line/command_line_base.h"
+#include "includes/command_line/command_line_base_calls.h"
 #include "includes/runner/runner.h"
 #include "ui/cli/src/runs/runner_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -33,7 +33,7 @@ static const Piece *s_pieces[3];
 static unsigned int s_piece_at[3];
 static unsigned int s_piece_times[3];
 
-static unsigned long long spawn_read_given(const CliCapacityPipeHandleCtx *args)
+static unsigned long long spawn_read_given(const CapacityPipeHandleCtx *args)
 {
     const unsigned int pipe = (unsigned int)args->pipe_handle;
     const Piece *const piece = &s_pieces[pipe][s_piece_at[pipe]];
@@ -53,29 +53,29 @@ static unsigned long long spawn_read_given(const CliCapacityPipeHandleCtx *args)
 
 // whether the errors' thread starts, and the thread that waits to run
 static int s_thread_starts;
-static CliThread *s_waiting;
+static Thread *s_waiting;
 
-static int thread_start_given(const CliThreadCtx *args)
+static int thread_start_given(const ThreadCtx *args)
 {
     s_waiting = s_thread_starts ? args->thread : NULL;
     return s_thread_starts;
 }
 
-static unsigned int wake_read_given(const CliWakeCtx *args)
+static unsigned int wake_read_given(const WakeCtx *args)
 {
-    return cli_wake_internal.wake_read(args);
+    return wake_internal.wake_read(args);
 }
 
-static void wake_all_given(const CliWakeCtx *args)
+static void wake_all_given(const WakeCtx *args)
 {
-    cli_wake_internal.wake_all(args);
+    wake_internal.wake_all(args);
 }
 
 // the call that carries the streams waits on the errors' thread, which then runs
-static void wake_wait_seen_given(const CliWakeCtx *args)
+static void wake_wait_seen_given(const WakeCtx *args)
 {
     (void)args;
-    CliThread *const thread = s_waiting;
+    Thread *const thread = s_waiting;
     TEST_ASSERT_NOT_NULL(thread);
     s_waiting = NULL;
     thread->run(thread->context);
@@ -86,19 +86,19 @@ static const char *s_stored[8];
 static unsigned int s_stored_count;
 static unsigned int s_appended;
 
-static void lines_append_given(const CliRunnerLinesCfg *args)
+static void lines_append_given(const RunnerLinesCfg *args)
 {
     (void)args;
     s_appended += 1u;
 }
 
-static unsigned int lines_count_given(const CliRunnerLinesIndexCfg *args)
+static unsigned int lines_count_given(const RunnerLinesIndexCfg *args)
 {
     (void)args;
     return s_stored_count;
 }
 
-static unsigned long long lines_longest_given(const CliRunnerLinesIndexCfg *args)
+static unsigned long long lines_longest_given(const RunnerLinesIndexCfg *args)
 {
     (void)args;
     unsigned long long longest = 0ULL;
@@ -110,7 +110,7 @@ static unsigned long long lines_longest_given(const CliRunnerLinesIndexCfg *args
     return longest;
 }
 
-static unsigned long long lines_read_given(const CliRunnerLinesIndexCfg *args)
+static unsigned long long lines_read_given(const RunnerLinesIndexCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->out, .src = s_stored[args->index], .cap = args->capacity});
     return CLI_UNITY_LENGTH(args->out);
@@ -134,28 +134,28 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CliCapacityPipeHandleNs s_test_pipes = {.spawn_read = spawn_read_given};
-static const CliThreadNs s_test_threads = {.thread_start = thread_start_given};
-static const CliWakeNs s_test_wake = {
+static const CapacityPipeHandleNs s_test_pipes = {.spawn_read = spawn_read_given};
+static const ThreadNs s_test_threads = {.thread_start = thread_start_given};
+static const WakeNs s_test_wake = {
     .wake_all = wake_all_given, .wake_read = wake_read_given, .wake_wait_seen = wake_wait_seen_given};
-static const CliRunnerLinesNs s_test_lines = {.lines_append = lines_append_given};
-static const CliRunnerLinesIndexNs s_test_index = {
+static const RunnerLinesNs s_test_lines = {.lines_append = lines_append_given};
+static const RunnerLinesIndexNs s_test_index = {
     .lines_count = lines_count_given, .lines_longest = lines_longest_given, .lines_read = lines_read_given};
 static const CliRunnerNsTable s_test_runner = {.run_since = run_since_given};
 
-#define cli_capacity_pipe_handle_internal s_test_pipes
-#define cli_thread_internal s_test_threads
-#define cli_wake_internal s_test_wake
-#define cli_runner_lines s_test_lines
-#define cli_runner_lines_index s_test_index
+#define capacity_pipe_handle_internal s_test_pipes
+#define thread_internal s_test_threads
+#define wake_internal s_test_wake
+#define runner_lines s_test_lines
+#define runner_lines_index s_test_index
 #define cli_runner_internal s_test_runner
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/runs/runner_lines.c"
-#undef cli_capacity_pipe_handle_internal
-#undef cli_thread_internal
-#undef cli_wake_internal
-#undef cli_runner_lines
-#undef cli_runner_lines_index
+#undef capacity_pipe_handle_internal
+#undef thread_internal
+#undef wake_internal
+#undef runner_lines
+#undef runner_lines_index
 #undef cli_runner_internal
 #undef g_platform_guard
 
@@ -168,9 +168,9 @@ static char s_events[1u << 12u];
 static unsigned int s_event_count;
 static unsigned long long s_longest_event;
 
-static void event_recorded(const CliEachEventCfg *args)
+static void event_recorded(const EachEventCfg *args)
 {
-    TEST_ASSERT_EQUAL_UINT(CLI_RUN_EVENT_LINE, args->event->type);
+    TEST_ASSERT_EQUAL_UINT(RUN_EVENT_LINE, args->event->type);
     TEST_ASSERT_TRUE(args->event->ms == 7.5);
     s_event_count += 1u;
     const unsigned long long length = CLI_UNITY_LENGTH(args->event->text);
@@ -213,7 +213,7 @@ void setUp(void)
     s_stored_count = 0u;
     s_appended = 0u;
     s_run.run = 3ULL;
-    s_run.sink = (CliRunSink){event_recorded, NULL};
+    s_run.sink = (RunSink){event_recorded, NULL};
     s_run.has_first = 0;
     s_run.first = 0.0;
     s_spawned.out = 1ULL;
@@ -308,17 +308,17 @@ void test_a_byte_that_starts_no_character_becomes_the_replacement(void)
 
 // ---- cli_run_pages ----
 
-static char s_root[CLI_PATH_MAX_LEN];
-static char s_view[CLI_PATH_MAX_LEN];
-static char s_views[CLI_VIEWS_MAX][CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
+static char s_view[PATH_MAX_LEN];
+static char s_views[VIEWS_MAX][PATH_MAX_LEN];
 
 // a page written at `name` under the tree, its folder made
 static void page(const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
     {
         (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     }
@@ -334,7 +334,7 @@ static unsigned int pages(void)
 static void tree_made(void)
 {
     cli_unity_folder("runner_lines", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "view", .joined = s_view);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "view", .joined = s_view);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_view));
 }
 
@@ -345,11 +345,11 @@ void test_the_pages_of_the_view_folder_and_those_the_lines_name_are_found_in_ord
     page("view/a.html");
     page("view/notes.txt");
     page("view/README");
-    char dir[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "view/sub.html", .joined = dir);
+    char dir[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "view/sub.html", .joined = dir);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = dir));
     page("out/c.html");
-    static char s_whole[CLI_PATH_MAX_LEN + 64u];
+    static char s_whole[PATH_MAX_LEN + 64u];
     VerbaLinea line = {s_whole, sizeof(s_whole), 0ULL};
     mmgr_line_put(&line, "wrote \"");
     mmgr_line_put(&line, s_root);
@@ -367,14 +367,14 @@ void test_the_pages_of_the_view_folder_and_those_the_lines_name_are_found_in_ord
 void test_a_page_outside_the_tree_is_not_found(void)
 {
     tree_made();
-    char beside[CLI_PATH_MAX_LEN];
+    char beside[PATH_MAX_LEN];
     VerbaLinea line = {beside, sizeof(beside), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "2");
     TEST_ASSERT_TRUE(mmgr_line_finish(&line));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = beside));
     cli_unity_file(beside, "p.html", "<html></html>");
-    static char s_named[CLI_PATH_MAX_LEN + 16u];
+    static char s_named[PATH_MAX_LEN + 16u];
     VerbaLinea named = {s_named, sizeof(s_named), 0ULL};
     mmgr_line_put(&named, beside);
     mmgr_line_put(&named, "/p.html ../runner_lines2/p.html");
@@ -391,7 +391,7 @@ void test_a_page_beside_the_tree_whose_name_starts_with_the_trees_is_not_found(v
 #else
     tree_made();
     // a file beside the tree, named as the tree's folder and a backslash, which POSIX reads as a byte of its name
-    char beside[CLI_PATH_MAX_LEN];
+    char beside[PATH_MAX_LEN];
     VerbaLinea line = {beside, sizeof(beside), 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "\\p.html");
@@ -410,11 +410,11 @@ void test_a_page_beside_the_tree_whose_name_starts_with_the_trees_is_not_found(v
 void test_a_page_outside_the_trees_folder_is_not_found(void)
 {
     tree_made();
-    char parent[CLI_PATH_MAX_LEN];
+    char parent[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = s_root, .out = parent));
+        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = s_root, .out = parent));
     cli_unity_file(parent, "zz_page.html", "<html></html>");
-    static char s_named[CLI_PATH_MAX_LEN + 16u];
+    static char s_named[PATH_MAX_LEN + 16u];
     VerbaLinea named = {s_named, sizeof(s_named), 0ULL};
     mmgr_line_put(&named, parent);
     mmgr_line_put(&named, "/zz_page.html");
@@ -432,10 +432,10 @@ void test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found(void)
     TEST_IGNORE_MESSAGE("a link on Windows needs the right to make one");
 #else
     tree_made();
-    char deep[CLI_PATH_MAX_LEN * 2u];
+    char deep[PATH_MAX_LEN * 2u];
     VerbaLinea line = {deep, sizeof(deep), 0ULL};
     mmgr_line_put(&line, "runner_lines/view/deep");
-    while (line.at < (CLI_PATH_MAX_LEN + 32u))
+    while (line.at < (PATH_MAX_LEN + 32u))
     {
         mmgr_line_put(&line, "/dddddddddddddddd");
     }
@@ -445,7 +445,7 @@ void test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found(void)
     {
         TEST_IGNORE_MESSAGE("the system makes no folder at a path this long");
     }
-    char target[CLI_PATH_MAX_LEN * 2u];
+    char target[PATH_MAX_LEN * 2u];
     VerbaLinea to = {target, sizeof(target), 0ULL};
     mmgr_line_put(&to, deep);
     mmgr_line_put(&to, "/p.html");
@@ -454,8 +454,8 @@ void test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found(void)
     TEST_ASSERT_NOT_NULL(written);
     (void)platform_file_close(written);
     // the link leads to the file by a path from the view folder
-    char link[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "view/l.html", .joined = link);
+    char link[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "view/l.html", .joined = link);
     TEST_ASSERT_EQUAL_INT(0, kernel_symlink(target + CLI_UNITY_LENGTH("runner_lines/view/"), link));
     s_stored[0] = "view/l.html";
     s_stored_count = 1u;
@@ -483,10 +483,10 @@ void test_a_page_whose_full_path_passes_the_room_of_a_path_is_not_found(void)
 void test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_found(void)
 {
     tree_made();
-    char deep[CLI_PATH_MAX_LEN * 2u];
+    char deep[PATH_MAX_LEN * 2u];
     VerbaLinea line = {deep, sizeof(deep), 0ULL};
     mmgr_line_put(&line, "runner_lines/view");
-    while ((CLI_UNITY_LENGTH(s_root) + line.at) < (CLI_PATH_MAX_LEN - 200u))
+    while ((CLI_UNITY_LENGTH(s_root) + line.at) < (PATH_MAX_LEN - 200u))
     {
         mmgr_line_put(&line, "/dddddddddddddddd");
     }
@@ -496,7 +496,7 @@ void test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_
     {
         TEST_IGNORE_MESSAGE("the system makes no folder at a path this long");
     }
-    char page_path[CLI_PATH_MAX_LEN * 2u];
+    char page_path[PATH_MAX_LEN * 2u];
     VerbaLinea named = {page_path, sizeof(page_path), 0ULL};
     mmgr_line_put(&named, deep);
     mmgr_line_ch(&named, '/');
@@ -514,7 +514,7 @@ void test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_
     }
     (void)platform_file_close(written);
     // the deep folder as the view folder, by its full path
-    char view[CLI_PATH_MAX_LEN];
+    char view[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = deep,
                                 .full = view, .capacity = sizeof(view)));
     const unsigned int found =
@@ -538,11 +538,11 @@ void test_a_page_whose_name_passes_the_room_of_a_path_in_the_view_folder_is_not_
 void test_a_word_too_long_for_a_path_names_no_page(void)
 {
     tree_made();
-    static char s_long[(CLI_PATH_MAX_LEN * 2u) + 8u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = CLI_PATH_MAX_LEN * 2u});
-    memor.cpy(&(MemoriaCfg){.dst = s_long + (CLI_PATH_MAX_LEN * 2u), .src = ".html", .bytes = 6u});
+    static char s_long[(PATH_MAX_LEN * 2u) + 8u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = PATH_MAX_LEN * 2u});
+    memor.cpy(&(MemoriaCfg){.dst = s_long + (PATH_MAX_LEN * 2u), .src = ".html", .bytes = 6u});
     s_stored[0] = s_long;
-    s_stored[1] = s_long + CLI_PATH_MAX_LEN;
+    s_stored[1] = s_long + PATH_MAX_LEN;
     s_stored_count = 2u;
     TEST_ASSERT_EQUAL_UINT(0u, pages());
 }
@@ -562,7 +562,7 @@ void test_no_cell_for_the_lines_finds_only_the_view_folders_pages(void)
 void test_the_pages_stop_at_their_max(void)
 {
     tree_made();
-    for (unsigned int at = 0u; at < CLI_VIEWS_MAX + 1u; at += 1u)
+    for (unsigned int at = 0u; at < VIEWS_MAX + 1u; at += 1u)
     {
         char name[32];
         VerbaLinea line = {name, sizeof(name), 0ULL};
@@ -572,5 +572,5 @@ void test_the_pages_stop_at_their_max(void)
         (void)mmgr_line_finish(&line);
         page(name);
     }
-    TEST_ASSERT_EQUAL_UINT(CLI_VIEWS_MAX, pages());
+    TEST_ASSERT_EQUAL_UINT(VIEWS_MAX, pages());
 }

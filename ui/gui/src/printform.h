@@ -31,6 +31,6 @@ struct GuiPrintformCfg
 };
 
 // the form's table of the work's views
-extern const GuiWorkTable gui_printform_table;
+extern const WorkTable gui_printform_table;
 
 #endif

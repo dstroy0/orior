@@ -13,14 +13,14 @@
 // the pause of the pacer where the system has no refresh to wait for
 #define GAME_PAUSE_MS 16ULL
 
-void game_input_applied(void *context, const GuiInput *input)
+void game_input_applied(void *context, const Input *input)
 {
     GameCompositor *const game = (GameCompositor *)context;
     EMBED_CALL(reddo2d_runner.input, Reddo2dRunnerCfg, .runner = &game->runner, .input = input);
 }
 
 // an input of the window: to the world and to the record, but not in a play again, which takes its inputs from its file
-static void game_input(const GuiEachInputCfg *args)
+static void game_input(const EachInputCfg *args)
 {
     GameCompositor *const game = (GameCompositor *)args->context;
     if (game->replay_mode == GAME_REPLAY_PLAY)
@@ -76,7 +76,7 @@ static unsigned int game_stepped(GameCompositor *game)
 // the size of the window, makes and shows the whole frame
 static void game_shown(GameCompositor *game)
 {
-    GuiRaster *const frame = &game->frame;
+    Raster *const frame = &game->frame;
     const unsigned int width = game->runner.play.game.view_width;
     const unsigned int height = game->runner.play.game.view_height;
     const unsigned int across = (frame->width >= width) ? (frame->width / width) : 0u;
@@ -95,34 +95,34 @@ static void game_shown(GameCompositor *game)
     {
         return;
     }
-    const GuiRaster *const view = &game->runner.view;
+    const Raster *const view = &game->runner.view;
     // the sides of a frame and a view are far inside an int
     const embed_i32 left = (embed_i32)((frame->width - view->width) / 2u);
     const embed_i32 top = (embed_i32)((frame->height - view->height) / 2u);
-    const GuiCompositorRect clip = {left, top, (embed_i32)view->width, (embed_i32)view->height};
+    const CompositorRect clip = {left, top, (embed_i32)view->width, (embed_i32)view->height};
     const int whole = game->whole != 0u;
-    GuiCompositorRect texts = {0, 0, 0, 0};
-    GuiCompositorRect made = {0, 0, 0, 0};
+    CompositorRect texts = {0, 0, 0, 0};
+    CompositorRect made = {0, 0, 0, 0};
     EMBED_CALL(reddo2d_runner.drawn, Reddo2dRunnerCfg, .runner = &game->runner, .left = left, .top = top, .clip = clip,
                .whole = whole ? 1u : 0u, .box_out = &texts, .made_out = &made);
     if (!whole && ((made.width <= 0) || (made.height <= 0)))
     {
         return;
     }
-    GuiRect written = {0, 0, 0, 0};
-    const GuiRect part = {made.x, made.y, made.width, made.height};
-    (void)EMBED_CALL(gui_raster_scale.scaled, GuiRasterScaledCfg, .target = frame, .source = view, .clear = GAME_CLEAR,
+    Rect written = {0, 0, 0, 0};
+    const Rect part = {made.x, made.y, made.width, made.height};
+    (void)EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = frame, .source = view, .clear = GAME_CLEAR,
                      .part = whole ? NULL : &part, .written_out = &written);
     (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &game->runner.play.scene,
                      .compositor = &game->runner.compositor, .raster = frame,
-                     .clip = whole ? clip : (GuiCompositorRect){written.x, written.y, written.width, written.height});
+                     .clip = whole ? clip : (CompositorRect){written.x, written.y, written.width, written.height});
     if (whole)
     {
-        EMBED_CALL(gui_system_raster.present, GuiSystemRasterCfg, .system = game->system, .raster = frame);
+        EMBED_CALL(system_raster.present, SystemRasterCfg, .system = game->system, .raster = frame);
     }
     else
     {
-        EMBED_CALL(gui_system_raster.present_part, GuiSystemRasterCfg, .system = game->system, .raster = frame,
+        EMBED_CALL(system_raster.present_part, SystemRasterCfg, .system = game->system, .raster = frame,
                    .part = written);
     }
     game->whole = 0u;
@@ -147,14 +147,14 @@ static void game_woken(void *context)
     }
     if (game->ended != 0u)
     {
-        EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = game->system);
+        EMBED_CALL(system_table.close, SystemCfg, .system = game->system);
         return;
     }
     game_shown(game);
 }
 
 // the client sized: the frame takes the size, within the pixels of its cell
-static void game_sized(const GuiEachWidthHeightScaleCfg *args)
+static void game_sized(const EachWidthHeightScaleCfg *args)
 {
     GameCompositor *const game = (GameCompositor *)args->context;
     const int fits = ((unsigned long long)args->width * args->height) <= game->frame_pixels;
@@ -168,17 +168,17 @@ static void game_closing(void *context)
 {
     GameCompositor *const game = (GameCompositor *)context;
     game->ended = 1u;
-    EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = game->system);
+    EMBED_CALL(system_table.close, SystemCfg, .system = game->system);
 }
 
 // the whole client takes the input of the game, and none of it moves or sizes the window
-static unsigned int game_hit(const GuiEachInputCfg *args)
+static unsigned int game_hit(const EachInputCfg *args)
 {
     (void)args;
-    return GUI_HIT_CLIENT;
+    return HIT_CLIENT;
 }
 
-const GuiSystemEvents g_game_events = {
+const SystemEvents g_game_events = {
     .sized = game_sized,
     .input = game_input,
     .woken = game_woken,
@@ -191,10 +191,10 @@ void game_paced(void *context)
     GameCompositor *const game = (GameCompositor *)context;
     while (EMBED_ATOMIC_LOAD(&game->stopped) == 0u)
     {
-        if (gui_system_refresh_wait() == 0)
+        if (system_refresh_wait() == 0)
         {
             platform_paused(GAME_PAUSE_MS);
         }
-        EMBED_CALL(gui_system_table.wake, GuiSystemCfg, .system = game->system);
+        EMBED_CALL(system_table.wake, SystemCfg, .system = game->system);
     }
 }

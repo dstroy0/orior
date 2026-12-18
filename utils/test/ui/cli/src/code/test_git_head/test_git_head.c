@@ -16,7 +16,7 @@
 
 static char s_out[1u << 16u];
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_error[1024];
 
@@ -68,20 +68,20 @@ static void two_commits_made(const char *name, const char *first, const char *se
 
 void test_the_last_commits_text_is_stored_beside_a_document_on_a_worker(void)
 {
-    CliShape shape;
+    EditorShape shape;
     two_commits_made("head_later", "one\n", "two\n");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "git:head", .text = "two\n",
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = "git:head", .text = "two\n",
                                 .size = 4ULL, .shape = &shape));
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_document.has_head, CliDocumentCfg, .key = "git:head"));
+    TEST_ASSERT_FALSE(EMBED_CALL(editor_document.has_head, DocumentCfg, .key = "git:head"));
     cli_git_head_later(&(CliGitRootPathKeyCfg){.root = s_root, .path = "a.txt", .key = "git:head"});
-    CliWake pause = CLI_WAKE_INIT;
-    const unsigned long long last_ms = cli_clock_milliseconds() + 10000ULL;
-    while (!EMBED_CALL(cli_document.has_head, CliDocumentCfg, .key = "git:head") &&
-           (cli_clock_milliseconds() < last_ms))
+    Wake pause = WAKE_INIT;
+    const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
+    while (!EMBED_CALL(editor_document.has_head, DocumentCfg, .key = "git:head") &&
+           (clock_milliseconds() < last_ms))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 10ULL);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 10ULL);
     }
-    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_document.has_head, CliDocumentCfg, .key = "git:head"),
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(editor_document.has_head, DocumentCfg, .key = "git:head"),
                              "the head's text comes within ten seconds");
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "git:head");
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = "git:head");
 }

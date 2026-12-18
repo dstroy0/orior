@@ -60,14 +60,14 @@ static int read_state_of(const char *text, const char **mode)
 
 void setUp(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
     tables_set_up();
     if (s_ready)
     {
         return;
     }
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -237,7 +237,7 @@ static void print_given(const QueryTextCtx *args)
 static int names(const char *text, const char *word)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = CLI_POOL_BYTES, .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != NULL;
+               .src = text, .cap = POOL_BYTES, .other = word, .other_cap = CLI_UNITY_LENGTH(word) + 1u}) != NULL;
 }
 
 static int ran(const QueryLoopsContextErrMsgNameRunCfg *args)
@@ -301,7 +301,7 @@ static const QueryLoopsContextErrMsgNameRunNs s_test_runs = {.context_teed = ran
 // the tree of the case, its context, and why a call failed
 static char s_case_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)

@@ -11,12 +11,12 @@
 #if !defined(_WIN32)
 #include "posix_kernel.h"
 
-void cli_transfer_failed(VerbaLinea *err_msg, const char *what)
+void transfer_failed(VerbaLinea *err_msg, const char *what)
 {
     const int error = kernel_error_last();
     // the system's error numbers are above 0
     const unsigned long long code = (unsigned long long)error;
-    cli_message_put(&(CliMessageCfg){.id = "system.error",
+    command_line_message_put(&(MessageCfg){.id = "system.error",
                                      .out = err_msg,
                                      .names = (const char *const[]){"what"},
                                      .values = &what,
@@ -26,31 +26,31 @@ void cli_transfer_failed(VerbaLinea *err_msg, const char *what)
                                      .number_count = 1u});
 }
 
-int cli_transfer_region_made(unsigned long long size, VerbaLinea *err_msg)
+int transfer_region_made(unsigned long long size, VerbaLinea *err_msg)
 {
-    const int fd = cli_transfer_memory_opened(err_msg);
+    const int fd = transfer_memory_opened(err_msg);
     if (fd < 0)
     {
         return -1;
     }
-    // a region's size is at max CLI_TRANSFER_MAX, which an kernel_offset holds
+    // a region's size is at max TRANSFER_MAX, which an kernel_offset holds
     if (kernel_ftruncate(fd, (kernel_offset)size) != 0)
     {
-        cli_transfer_failed(err_msg, cli_message("transfer.not-sized"));
+        transfer_failed(err_msg, command_line_message("transfer.not-sized"));
         kernel_close(fd);
         return -1;
     }
     return fd;
 }
 
-int cli_region_with(const CliTransferRegionBytesCfg *args)
+int platform_region_with(const TransferRegionBytesCfg *args)
 {
     const void *bytes = args->bytes;
     memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
-    if (args->size > CLI_TRANSFER_MAX)
+    if (args->size > TRANSFER_MAX)
     {
         const unsigned long long asked = args->size;
-        cli_message_put(&(CliMessageCfg){.id = "transfer.region-too-large",
+        command_line_message_put(&(MessageCfg){.id = "transfer.region-too-large",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"bytes"},
                                          .numbers = &asked,
@@ -58,7 +58,7 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
         return 0;
     }
     const unsigned long long capacity = (args->size > 0ULL) ? args->size : 1ULL;
-    const int fd = cli_transfer_region_made(capacity, args->err_msg);
+    const int fd = transfer_region_made(capacity, args->err_msg);
     if (fd < 0)
     {
         return 0;
@@ -67,12 +67,12 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
         kernel_mmap(NULL, (embed_word)capacity, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, fd, 0);
     if (view == KERNEL_MAP_FAILED)
     {
-        cli_transfer_failed(args->err_msg, cli_message("transfer.not-mapped"));
+        transfer_failed(args->err_msg, command_line_message("transfer.not-mapped"));
         kernel_close(fd);
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = view, .src = bytes, .bytes = (embed_word)args->size});
-    view = cli_transfer_region_sealed(fd, view, capacity, args->err_msg);
+    view = transfer_region_sealed(fd, view, capacity, args->err_msg);
     if (view == NULL)
     {
         kernel_close(fd);
@@ -85,7 +85,7 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
     return 1;
 }
 
-int cli_region_receive(const CliTransferRegionCfg *args)
+int platform_region_receive(const TransferRegionCfg *args)
 {
     unsigned long long length = args->length;
     memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
@@ -93,10 +93,10 @@ int cli_region_receive(const CliTransferRegionCfg *args)
     const int fd = (int)args->handle;
     const kernel_offset size = kernel_lseek(fd, 0, KERNEL_SEEK_END);
     const unsigned long long capacity = (length > 0ULL) ? length : 1ULL;
-    if (length > CLI_TRANSFER_MAX)
+    if (length > TRANSFER_MAX)
     {
         const unsigned long long bytes = length;
-        cli_message_put(&(CliMessageCfg){.id = "transfer.region-too-large",
+        command_line_message_put(&(MessageCfg){.id = "transfer.region-too-large",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"bytes"},
                                          .numbers = &bytes,
@@ -108,7 +108,7 @@ int cli_region_receive(const CliTransferRegionCfg *args)
     {
         // a size below 0 is a failed read, and the message shows 0 bytes for it
         const unsigned long long numbers[2] = {(size < 0) ? 0ULL : (unsigned long long)size, length};
-        cli_message_put(&(CliMessageCfg){.id = "transfer.size-mismatch",
+        command_line_message_put(&(MessageCfg){.id = "transfer.size-mismatch",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"held", "declared"},
                                          .numbers = numbers,
@@ -117,7 +117,7 @@ int cli_region_receive(const CliTransferRegionCfg *args)
         return 0;
     }
     int section = -1;
-    const void *const view = cli_transfer_region_taken(fd, length, capacity, args->err_msg, &section);
+    const void *const view = transfer_region_taken(fd, length, capacity, args->err_msg, &section);
     if (view == NULL)
     {
         kernel_close(fd);
@@ -131,7 +131,7 @@ int cli_region_receive(const CliTransferRegionCfg *args)
     return 1;
 }
 
-void cli_region_close(const CliTransferRegionBytesCfg *args)
+void platform_region_close(const TransferRegionBytesCfg *args)
 {
     if (args->region->mapped)
     {
@@ -143,7 +143,7 @@ void cli_region_close(const CliTransferRegionBytesCfg *args)
     memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
 }
 
-int cli_socket_sent_with(const CliTransferSizeCfg *args)
+int socket_sent_with(const TransferSizeCfg *args)
 {
     int fd = args->fd;
     if (args->size == 0ULL)

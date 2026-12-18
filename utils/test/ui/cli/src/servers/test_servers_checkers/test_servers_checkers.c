@@ -50,7 +50,7 @@ static int by_name_given(const CliCheckersNameCfg *args)
 
 static int is(const char *id, const char *name)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = id, .other = name, .cap = CLI_NAME_MAX_LEN});
+    return cellul.eq(&(CatenaFinitaCfg){.src = id, .other = name, .cap = NAME_MAX_LEN});
 }
 
 static int checks_given(const CliCheckersCfg *args)
@@ -105,7 +105,7 @@ static int check_tree_given(const CliCheckersOutCfg *args)
     return s_check_works;
 }
 
-static int language_for_given(const CliPluginsLanguagesPathCfg *args)
+static int language_for_given(const PluginsLanguagesPathCfg *args)
 {
     const unsigned long long size = CLI_UNITY_LENGTH(args->path);
     if ((size < 3u) || !is(args->path + size - 3u, ".py"))
@@ -116,18 +116,18 @@ static int language_for_given(const CliPluginsLanguagesPathCfg *args)
     return 1;
 }
 
-static void key_get_given(const CliServersPathKeyCtx *args)
+static void key_get_given(const ServersPathKeyCtx *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->key_out, .src = args->path, .bytes = CLI_UNITY_LENGTH(args->path) + 1ULL});
 }
 
-static int later_given(const CliServersRunCtx *args)
+static int later_given(const ServersRunCtx *args)
 {
-    args->run(&(CliServersJobCfg){.job = args->job, .size = args->size});
+    args->run(&(ServersJobCfg){.job = args->job, .size = args->size});
     return 1;
 }
 
-static void findings_store_given(const CliServersSizeCtx *args)
+static void findings_store_given(const ServersSizeCtx *args)
 {
     TEST_ASSERT_EQUAL_INT(0, args->always);
     TEST_ASSERT_EQUAL_STRING("sinktree", args->sink->tree);
@@ -143,7 +143,7 @@ static const char *s_reader_json;
 static const char *s_over;
 static const char *s_under;
 
-static void reader_given(const CliSettingsPathCfg *args)
+static void reader_given(const SettingsPathCfg *args)
 {
     args->chain->files = 0u;
     if (s_reader_json == NULL)
@@ -152,19 +152,19 @@ static void reader_given(const CliSettingsPathCfg *args)
     }
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    args->chain->values[0] = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+    args->chain->values[0] = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                         .json = &args->chain->json, .text = s_reader_json,
                                         .size = CLI_UNITY_LENGTH(s_reader_json), .nodes_more = 0u, .text_more = 0ULL,
-                                        .err_msg = &err_msg, .owner = g_cli_servers_owner);
+                                        .err_msg = &err_msg, .owner = g_servers_owner);
     args->chain->files = 1u;
 }
 
-static void layers_given(const CliSettingsRootCfg *args)
+static void layers_given(const SettingsRootCfg *args)
 {
     (void)args;
 }
 
-static const char *layer_given(const CliSettingsKeyCfg *args)
+static const char *layer_given(const SettingsKeyCfg *args)
 {
     TEST_ASSERT_EQUAL_STRING("checkers", args->key);
     return args->over ? s_over : s_under;
@@ -186,51 +186,51 @@ static const CliCheckersNameNs s_test_name = {.by_name = by_name_given};
 static const CliCheckersNs s_test_checkers = {
     .reads_tree = reads_tree_given, .reads_input = reads_input_given, .checks = checks_given};
 static const CliCheckersOutNs s_test_out = {.check_file = check_file_given, .check_tree = check_tree_given};
-static const CliPluginsLanguagesPathNs s_test_language = {.language_for = language_for_given};
-static const CliServersPathKeyNs s_test_key_get = {.key_get = key_get_given};
-static const CliServersRunNs s_test_run = {.later = later_given};
-static const CliServersSizeNs s_test_size = {.findings_store = findings_store_given};
-static const CliSettingsPathNs s_test_reader = {.reader = reader_given};
-static const CliSettingsRootNs s_test_layers = {.layers = layers_given};
-static const CliSettingsKeyNs s_test_layer = {.layer = layer_given};
+static const PluginsLanguagesPathNs s_test_language = {.language_for = language_for_given};
+static const ServersPathKeyNs s_test_key_get = {.key_get = key_get_given};
+static const ServersRunNs s_test_run = {.later = later_given};
+static const ServersSizeNs s_test_size = {.findings_store = findings_store_given};
+static const SettingsPathNs s_test_reader = {.reader = reader_given};
+static const SettingsRootNs s_test_layers = {.layers = layers_given};
+static const SettingsKeyNs s_test_layer = {.layer = layer_given};
 
 #define cli_checkers_name s_test_name
 #define cli_checkers s_test_checkers
 #define cli_checkers_out s_test_out
-#define cli_plugins_languages_path s_test_language
-#define cli_servers_path_key_internal s_test_key_get
-#define cli_servers_run_internal s_test_run
-#define cli_servers_size_internal s_test_size
-#define cli_settings_path_table s_test_reader
-#define cli_settings_root s_test_layers
-#define cli_settings_key s_test_layer
+#define plugins_languages_path s_test_language
+#define servers_path_key_internal s_test_key_get
+#define servers_run_internal s_test_run
+#define servers_size_internal s_test_size
+#define settings_path_table s_test_reader
+#define settings_root s_test_layers
+#define settings_key s_test_layer
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/servers/servers_checkers.c"
 #undef cli_checkers_name
 #undef cli_checkers
 #undef cli_checkers_out
-#undef cli_plugins_languages_path
-#undef cli_servers_path_key_internal
-#undef cli_servers_run_internal
-#undef cli_servers_size_internal
-#undef cli_settings_path_table
-#undef cli_settings_root
-#undef cli_settings_key
+#undef plugins_languages_path
+#undef servers_path_key_internal
+#undef servers_run_internal
+#undef servers_size_internal
+#undef settings_path_table
+#undef settings_root
+#undef settings_key
 #undef g_platform_guard
 
 // ---- the fixture ----
 
-static CliServersSink s_sink;
+static ServersSink s_sink;
 
 // the checkers named in the servers' table, joined by `|`
 static const char *named(void)
 {
-    static char s_named[CLI_SERVERS_CHECKERS * CLI_NAME_MAX_LEN];
+    static char s_named[SERVERS_CHECKERS * NAME_MAX_LEN];
     VerbaLinea line = {s_named, sizeof(s_named), 0ULL};
-    for (unsigned int at = 0u; at < g_cli_servers.checkers; at += 1u)
+    for (unsigned int at = 0u; at < g_servers.checkers; at += 1u)
     {
         mmgr_line_ch(&line, '|');
-        mmgr_line_put(&line, g_cli_servers.checker[at]);
+        mmgr_line_put(&line, g_servers.checker[at]);
     }
     (void)mmgr_line_finish(&line);
     return s_named;
@@ -239,19 +239,19 @@ static const char *named(void)
 // the checkers `first` and `second` named, NULL for none
 static void checkers_set(const char *first, const char *second)
 {
-    g_cli_servers.checkers = 0u;
+    g_servers.checkers = 0u;
     const char *const ids[2] = {first, second};
     for (unsigned int at = 0u; (at < 2u) && (ids[at] != NULL); at += 1u)
     {
-        memor.cpy(&(MemoriaCfg){.dst = g_cli_servers.checker[at], .src = ids[at], .bytes = CLI_UNITY_LENGTH(ids[at]) + 1u});
-        g_cli_servers.checkers += 1u;
+        memor.cpy(&(MemoriaCfg){.dst = g_servers.checker[at], .src = ids[at], .bytes = CLI_UNITY_LENGTH(ids[at]) + 1u});
+        g_servers.checkers += 1u;
     }
 }
 
 // the file at `path` run past the checkers, its text `text` or none, and whether the disk has it as the text is
 static void run_on(const char *path, const char *text, unsigned long long size, int disk)
 {
-    cli_servers_run_checkers(&(CliServersPathSizeRootSinkCtx){
+    servers_run_checkers(&(ServersPathSizeRootSinkCtx){
         .path = path, .size = size, .root = "/tree", .sink = &s_sink, .text = text, .disk = disk});
 }
 
@@ -266,7 +266,7 @@ void setUp(void)
     s_reader_json = NULL;
     s_over = NULL;
     s_under = NULL;
-    g_cli_servers.checkers = 0u;
+    g_servers.checkers = 0u;
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
     s_refused = 0u;
@@ -277,58 +277,58 @@ void tearDown(void)
 {
 }
 
-// ---- cli_servers_checkers_named ----
+// ---- servers_checkers_named ----
 
 void test_the_setting_over_the_reader_s_own_names_the_checkers_once_each(void)
 {
     s_over = "ruff, mypy\tRuff  ,,unknown, ";
     s_reader_json = "{\"checkers\":[\"treechk\"]}";
-    cli_servers_checkers_named();
+    servers_checkers_named();
     TEST_ASSERT_EQUAL_STRING("|ruff|mypy", named());
 }
 
 void test_the_reader_s_own_settings_name_the_checkers_as_a_list_or_a_text(void)
 {
     s_reader_json = "{\"checkers\":[\"mypy\",1,\"ruff treechk\"]}";
-    cli_servers_checkers_named();
+    servers_checkers_named();
     TEST_ASSERT_EQUAL_STRING("|mypy|ruff|treechk", named());
     s_reader_json = "{\"checkers\":\"ruff\"}";
-    cli_servers_checkers_named();
+    servers_checkers_named();
     TEST_ASSERT_EQUAL_STRING("|ruff", named());
 }
 
 void test_the_setting_under_names_the_checkers_where_neither_over_nor_the_reader_s_own_names_any(void)
 {
     s_under = "treechk";
-    cli_servers_checkers_named();
+    servers_checkers_named();
     TEST_ASSERT_EQUAL_STRING("|treechk", named());
     s_reader_json = "{\"other\":1}";
     s_under = "mypy";
-    cli_servers_checkers_named();
+    servers_checkers_named();
     TEST_ASSERT_EQUAL_STRING("|mypy", named());
     s_under = NULL;
-    cli_servers_checkers_named();
+    servers_checkers_named();
     TEST_ASSERT_EQUAL_STRING("", named());
 }
 
 void test_names_past_their_room_or_the_count_of_checkers_are_left_out(void)
 {
-    static char s_names[(CLI_SERVERS_CHECKERS + 4u) * 8u + CLI_NAME_MAX_LEN + 8u];
+    static char s_names[(SERVERS_CHECKERS + 4u) * 8u + NAME_MAX_LEN + 8u];
     VerbaLinea line = {s_names, sizeof(s_names), 0ULL};
-    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < NAME_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'c');
     }
-    for (unsigned int at = 0u; at < (CLI_SERVERS_CHECKERS + 2u); at += 1u)
+    for (unsigned int at = 0u; at < (SERVERS_CHECKERS + 2u); at += 1u)
     {
         mmgr_line_put(&line, " c");
         mmgr_line_decimal(&line, at, 1u);
     }
     (void)mmgr_line_finish(&line);
     s_over = s_names;
-    cli_servers_checkers_named();
-    TEST_ASSERT_EQUAL_UINT(CLI_SERVERS_CHECKERS, g_cli_servers.checkers);
-    TEST_ASSERT_EQUAL_STRING("c0", g_cli_servers.checker[0]);
+    servers_checkers_named();
+    TEST_ASSERT_EQUAL_UINT(SERVERS_CHECKERS, g_servers.checkers);
+    TEST_ASSERT_EQUAL_STRING("c0", g_servers.checker[0]);
 }
 
 void test_a_read_whose_cell_the_pool_refuses_names_nothing_new(void)
@@ -336,36 +336,36 @@ void test_a_read_whose_cell_the_pool_refuses_names_nothing_new(void)
     checkers_set("ruff", NULL);
     s_over = "mypy";
     s_refused = 1u;
-    cli_servers_checkers_named();
+    servers_checkers_named();
     TEST_ASSERT_EQUAL_STRING("|ruff", named());
 }
 
-// ---- cli_servers_run_count and cli_servers_run_last ----
+// ---- servers_run_count and servers_run_last ----
 
 void test_each_run_of_a_checker_on_a_file_counts_and_only_the_last_is_the_last(void)
 {
-    const unsigned long long first = cli_servers_run_count(&(CliServersKeyCtx){.key = "/count.py", .id = "ruff"});
-    const unsigned long long second = cli_servers_run_count(&(CliServersKeyCtx){.key = "/count.py", .id = "ruff"});
+    const unsigned long long first = servers_run_count(&(ServersKeyCtx){.key = "/count.py", .id = "ruff"});
+    const unsigned long long second = servers_run_count(&(ServersKeyCtx){.key = "/count.py", .id = "ruff"});
     TEST_ASSERT_EQUAL_UINT64(first + 1ULL, second);
-    TEST_ASSERT_TRUE(cli_servers_run_last(&(CliServersKeyCtx){.key = "/count.py", .id = "ruff", .run_u64 = second}));
-    TEST_ASSERT_FALSE(cli_servers_run_last(&(CliServersKeyCtx){.key = "/count.py", .id = "ruff", .run_u64 = first}));
+    TEST_ASSERT_TRUE(servers_run_last(&(ServersKeyCtx){.key = "/count.py", .id = "ruff", .run_u64 = second}));
+    TEST_ASSERT_FALSE(servers_run_last(&(ServersKeyCtx){.key = "/count.py", .id = "ruff", .run_u64 = first}));
     // another checker counts its own runs, and a file never run has its last at 0
-    TEST_ASSERT_EQUAL_UINT64(1ULL, cli_servers_run_count(&(CliServersKeyCtx){.key = "/count.py", .id = "mypy"}));
-    TEST_ASSERT_TRUE(cli_servers_run_last(&(CliServersKeyCtx){.key = "/never.py", .id = "ruff", .run_u64 = 0ULL}));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, servers_run_count(&(ServersKeyCtx){.key = "/count.py", .id = "mypy"}));
+    TEST_ASSERT_TRUE(servers_run_last(&(ServersKeyCtx){.key = "/never.py", .id = "ruff", .run_u64 = 0ULL}));
 }
 
 void test_a_count_stored_at_another_size_starts_over(void)
 {
-    char joined[CLI_PATH_MAX_LEN + CLI_NAME_MAX_LEN + 2u];
+    char joined[PATH_MAX_LEN + NAME_MAX_LEN + 2u];
     EMBED_CALL(checkers_run_key, ServersCheckersCtx, .key = "/odd.py", .id = "ruff", .joined = joined,
                .capacity = sizeof(joined));
-    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_runs, .key = joined,
+    (void)EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &s_runs, .key = joined,
                      .adjacent_value = "", .text = "abc", .size_value = 3ULL);
-    TEST_ASSERT_FALSE(cli_servers_run_last(&(CliServersKeyCtx){.key = "/odd.py", .id = "ruff", .run_u64 = 5ULL}));
-    TEST_ASSERT_EQUAL_UINT64(1ULL, cli_servers_run_count(&(CliServersKeyCtx){.key = "/odd.py", .id = "ruff"}));
+    TEST_ASSERT_FALSE(servers_run_last(&(ServersKeyCtx){.key = "/odd.py", .id = "ruff", .run_u64 = 5ULL}));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, servers_run_count(&(ServersKeyCtx){.key = "/odd.py", .id = "ruff"}));
 }
 
-// ---- cli_servers_run_checkers and checkers_file_job ----
+// ---- servers_run_checkers and checkers_file_job ----
 
 void test_a_file_is_checked_by_each_checker_of_its_language_with_its_text_where_it_reads_it(void)
 {
@@ -383,7 +383,7 @@ void test_a_file_with_no_text_or_too_large_is_checked_as_the_disk_has_it(void)
     run_on("/tree/a.py", NULL, 0ULL, 1);
     TEST_ASSERT_EQUAL_STRING("|file:ruff|text:(disk)|stored:[\"ruff\"]", s_said);
     s_said[0] = '\0';
-    run_on("/tree/a.py", "x", CLI_SERVERS_LARGEST + 1ULL, 1);
+    run_on("/tree/a.py", "x", SERVERS_LARGEST + 1ULL, 1);
     TEST_ASSERT_EQUAL_STRING("|file:ruff|text:(disk)|stored:[\"ruff\"]", s_said);
 }
 
@@ -417,15 +417,15 @@ void test_a_run_that_a_later_one_took_the_place_of_stores_nothing(void)
     memor.cpy(&(MemoriaCfg){.dst = s_job.id, .src = "ruff", .bytes = 5u});
     memor.cpy(&(MemoriaCfg){.dst = s_job.key, .src = "/tree/old.py", .bytes = 13u});
     s_job.sink = s_sink;
-    s_job.run = cli_servers_run_count(&(CliServersKeyCtx){.key = "/tree/old.py", .id = "ruff"});
-    (void)cli_servers_run_count(&(CliServersKeyCtx){.key = "/tree/old.py", .id = "ruff"});
-    checkers_file_job(&(CliServersJobCfg){.job = &s_job, .size = sizeof(s_job)});
+    s_job.run = servers_run_count(&(ServersKeyCtx){.key = "/tree/old.py", .id = "ruff"});
+    (void)servers_run_count(&(ServersKeyCtx){.key = "/tree/old.py", .id = "ruff"});
+    checkers_file_job(&(ServersJobCfg){.job = &s_job, .size = sizeof(s_job)});
     TEST_ASSERT_EQUAL_STRING("|file:ruff|text:(disk)", s_said);
     // a job shorter than the text it holds does nothing
     s_said[0] = '\0';
     s_job.has_text = 1;
     s_job.size = 8ULL;
-    checkers_file_job(&(CliServersJobCfg){.job = &s_job, .size = sizeof(s_job)});
+    checkers_file_job(&(ServersJobCfg){.job = &s_job, .size = sizeof(s_job)});
     TEST_ASSERT_EQUAL_STRING("", s_said);
 }
 
@@ -437,12 +437,12 @@ void test_a_check_whose_job_cell_the_pool_refuses_goes_on_to_the_next_checker(vo
     TEST_ASSERT_EQUAL_STRING("|file:mypy|text:x|stored:[\"mypy\"]", s_said);
 }
 
-// ---- cli_servers_check_tree_with_checkers and checkers_tree_job ----
+// ---- servers_check_tree_with_checkers and checkers_tree_job ----
 
 void test_a_tree_is_checked_whole_by_each_checker_that_reads_a_tree(void)
 {
     checkers_set("ruff", "treechk");
-    cli_servers_check_tree_with_checkers(&(CliServersFilesCtx){.root = "/tree", .sink = &s_sink});
+    servers_check_tree_with_checkers(&(ServersServersFilesCtx){.root = "/tree", .sink = &s_sink});
     TEST_ASSERT_EQUAL_STRING("|tree:/tree|stored:[\"treechk\"]", s_said);
 }
 
@@ -450,15 +450,15 @@ void test_a_tree_check_that_fails_or_passes_its_room_or_a_short_job_stores_nothi
 {
     checkers_set("treechk", NULL);
     s_check_works = 0;
-    cli_servers_check_tree_with_checkers(&(CliServersFilesCtx){.root = "/tree", .sink = &s_sink});
+    servers_check_tree_with_checkers(&(ServersServersFilesCtx){.root = "/tree", .sink = &s_sink});
     TEST_ASSERT_EQUAL_STRING("|tree:/tree", s_said);
     s_said[0] = '\0';
     s_check_works = 1;
     s_check_big = 1;
-    cli_servers_check_tree_with_checkers(&(CliServersFilesCtx){.root = "/tree", .sink = &s_sink});
+    servers_check_tree_with_checkers(&(ServersServersFilesCtx){.root = "/tree", .sink = &s_sink});
     TEST_ASSERT_EQUAL_STRING("|tree:/tree", s_said);
     s_said[0] = '\0';
     static CliServersCheckerJob s_job;
-    checkers_tree_job(&(CliServersJobCfg){.job = &s_job, .size = 8ULL});
+    checkers_tree_job(&(ServersJobCfg){.job = &s_job, .size = 8ULL});
     TEST_ASSERT_EQUAL_STRING("", s_said);
 }

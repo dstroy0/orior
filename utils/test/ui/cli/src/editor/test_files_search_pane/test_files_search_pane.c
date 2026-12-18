@@ -41,8 +41,8 @@ static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *own
 #undef g_platform_guard
 
 // the case's home, its tree, and the times the pane woke
-static char s_home[CLI_PATH_MAX_LEN];
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_home[PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 static unsigned int s_woken_count;
 
 static void woken_counted(void)
@@ -55,13 +55,13 @@ static void begun(const char *sets, const char *chosen)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(cli_state_value_save(
-        &(CliStateValueCfg){.folder = s_home, .key = "search.sets", .value = sets, .err_msg = &err_msg}));
-    TEST_ASSERT_TRUE(cli_state_value_save(
-        &(CliStateValueCfg){.folder = s_home, .key = "search.set", .value = chosen, .err_msg = &err_msg}));
-    CliStateEntries entries = cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = s_home, .owner = g_checks_owner});
+    TEST_ASSERT_TRUE(state_value_save(
+        &(StateValueCfg){.folder = s_home, .key = "search.sets", .value = sets, .err_msg = &err_msg}));
+    TEST_ASSERT_TRUE(state_value_save(
+        &(StateValueCfg){.folder = s_home, .key = "search.set", .value = chosen, .err_msg = &err_msg}));
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_checks_owner});
     cli_search_pane_begin(&(CliSearchPaneCfg){.woken = woken_counted, .entries = &entries});
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
 }
 
 // the set chosen, its name into s_set_name, and how many there are
@@ -118,10 +118,10 @@ void setUp(void)
     s_movable_taken = 0u;
     s_woken_count = 0u;
     // the pane as new: its search's cell and its sets given back
-    (void)g_platform_guard->movable_buf_release(s_search.cell, g_cli_search_pane_owner);
-    (void)g_platform_guard->movable_buf_release(s_search.query.cell, g_cli_search_pane_owner);
+    (void)g_platform_guard->movable_buf_release(s_search.cell, g_search_pane_owner);
+    (void)g_platform_guard->movable_buf_release(s_search.query.cell, g_search_pane_owner);
     memor.set(&(MemoriaCfg){.dst = &s_search, .val = 0, .bytes = sizeof(s_search)});
-    (void)g_platform_guard->movable_buf_release(s_sets, g_cli_search_pane_owner);
+    (void)g_platform_guard->movable_buf_release(s_sets, g_search_pane_owner);
     s_sets = NULL;
     s_sets_bytes = 0ULL;
     s_woken = NULL;
@@ -130,8 +130,8 @@ void setUp(void)
     TEST_ASSERT_EQUAL_INT(1, platform_environment_set("ORIOR_HOME", s_home));
     cli_unity_folder("search_pane_tree", s_tree);
     cli_unity_file(s_tree, "a.c", "int foo;\nint food;\n");
-    char doc[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "doc", .joined = doc);
+    char doc[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "doc", .joined = doc);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = doc));
     cli_unity_file(doc, "b.md", "foo\n");
     cli_unity_file(s_tree, "u.txt", "caf\xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80 x\n");
@@ -165,7 +165,7 @@ void test_with_no_sets_the_search_covers_the_whole_tree(void)
 {
     begun(NULL, NULL);
     TEST_ASSERT_EQUAL_UINT(0u, set_named());
-    TEST_ASSERT_EQUAL_STRING(cli_message("search-pane.whole-project"), s_set_name);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("search-pane.whole-project"), s_set_name);
 }
 
 void test_the_set_saved_is_chosen_by_its_name_and_the_choice_moves_on_through_each(void)
@@ -179,12 +179,12 @@ void test_the_set_saved_is_chosen_by_its_name_and_the_choice_moves_on_through_ea
     TEST_ASSERT_EQUAL_UINT64(CLI_SEARCH_NAME_MAX - 1u, CLI_UNITY_LENGTH(s_set_name));
     cli_search_pane_option(&(CliSearchPaneCfg){.which = CLI_SEARCH_SET, .now_ms = 1000ULL});
     (void)set_named();
-    TEST_ASSERT_EQUAL_STRING(cli_message("search-pane.whole-project"), s_set_name);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("search-pane.whole-project"), s_set_name);
     // the pane saves the choice, and a begin after finds it again
     cli_search_pane_option(&(CliSearchPaneCfg){.which = CLI_SEARCH_SET, .now_ms = 1000ULL});
-    CliStateEntries entries = cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = s_home, .owner = g_checks_owner});
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = s_home, .owner = g_checks_owner});
     cli_search_pane_begin(&(CliSearchPaneCfg){.woken = NULL, .entries = &entries});
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
     (void)set_named();
     TEST_ASSERT_EQUAL_STRING("src", s_set_name);
     // a choice with no cell to save it in moves on, and changes nothing else
@@ -199,7 +199,7 @@ void test_a_saved_set_that_is_not_listed_or_sets_with_no_cell_cover_the_whole_tr
 {
     begun(s_sets_text, "gone");
     TEST_ASSERT_EQUAL_UINT(3u, set_named());
-    TEST_ASSERT_EQUAL_STRING(cli_message("search-pane.whole-project"), s_set_name);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("search-pane.whole-project"), s_set_name);
     // the cell of the sets' text refused as the pane begins, and as it reads them
     s_temporary_taken = 0u;
     s_temporary_refused = 1u;
@@ -303,7 +303,7 @@ void test_a_search_reports_one_result_none_or_more_than_it_shows(void)
     const char *const one = reported();
     TEST_ASSERT_NOT_EQUAL_UINT8('\0', one[0]);
     searched("nothing-here");
-    TEST_ASSERT_EQUAL_STRING(cli_message("files-search-pane.no-results-found"), reported());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("files-search-pane.no-results-found"), reported());
     // a file of more lines than the search keeps
     searched("m");
     TEST_ASSERT_NOT_EQUAL_UINT8('\0', reported()[0]);
@@ -434,10 +434,10 @@ void test_an_empty_set_or_a_saved_set_of_no_name_searches_the_whole_tree(void)
 {
     // the pane's set before it begins
     TEST_ASSERT_EQUAL_UINT(0u, set_named());
-    TEST_ASSERT_EQUAL_STRING(cli_message("search-pane.whole-project"), s_set_name);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("search-pane.whole-project"), s_set_name);
     begun("empty:\nnext:\n*.md\n", "");
     TEST_ASSERT_EQUAL_UINT(2u, set_named());
-    TEST_ASSERT_EQUAL_STRING(cli_message("search-pane.whole-project"), s_set_name);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("search-pane.whole-project"), s_set_name);
     begun("empty:\nnext:\n*.md\n", "empty");
     searched("foo");
     TEST_ASSERT_EQUAL_UINT(5u, cli_search_pane_rows(&(CliSearchPaneCfg){0}));
@@ -447,14 +447,14 @@ void test_a_choice_of_set_with_no_home_is_not_saved(void)
 {
     begun(s_sets_text, NULL);
     // every variable that names a home taken away for the call, and given back
-    static char s_kept[8][CLI_PATH_MAX_LEN];
+    static char s_kept[8][PATH_MAX_LEN];
     int had[8] = {0};
     const unsigned int count =
-        (g_cli_system_facts.config_folder_count < 8u) ? g_cli_system_facts.config_folder_count : 8u;
+        (g_system_facts.config_folder_count < 8u) ? g_system_facts.config_folder_count : 8u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *const variable = g_cli_system_facts.config_folders[at].variable;
-        had[at] = (variable != NULL) && (platform_environment(variable, s_kept[at], CLI_PATH_MAX_LEN) != 0ULL);
+        const char *const variable = g_system_facts.config_folders[at].variable;
+        had[at] = (variable != NULL) && (platform_environment(variable, s_kept[at], PATH_MAX_LEN) != 0ULL);
         if (variable != NULL)
         {
             (void)platform_environment_set(variable, "");
@@ -465,7 +465,7 @@ void test_a_choice_of_set_with_no_home_is_not_saved(void)
     (void)platform_environment_set("ORIOR_HOME", s_home);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const char *const variable = g_cli_system_facts.config_folders[at].variable;
+        const char *const variable = g_system_facts.config_folders[at].variable;
         if (variable != NULL)
         {
             (void)platform_environment_set(variable, had[at] ? s_kept[at] : "");

@@ -8,7 +8,7 @@
 // on the PATH. The search finds no cl past the room that the call gives
 #include "includes/platform/platform.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/messages/messages.h"
 #include "includes/text/text.h"
 #include "includes/system_calls/query_internal.h"
@@ -75,7 +75,7 @@ static void parts_joined(const char *const *parts, unsigned int count, char *out
     {
         if (at != 0u)
         {
-            mmgr_line_ch(&line, g_cli_system_facts.path_separator);
+            mmgr_line_ch(&line, g_system_facts.path_separator);
         }
         mmgr_line_put(&line, parts[at]);
     }
@@ -102,12 +102,12 @@ static void studio_written(void)
 // whether `text` is `other`
 static int same(const char *text, const char *other)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = text, .other = other, .cap = CLI_POOL_BYTES});
+    return cellul.eq(&(CatenaFinitaCfg){.src = text, .other = other, .cap = POOL_BYTES});
 }
 
 static int folder_each_given(const QueryFolderEachCtx *args)
 {
-    if (!cellul.starts(&(CatenaFinitaCfg){.src = args->folder, .other = "C:\\", .cap = CLI_POOL_BYTES}))
+    if (!cellul.starts(&(CatenaFinitaCfg){.src = args->folder, .other = "C:\\", .cap = POOL_BYTES}))
     {
         return query_folder_each(args);
     }
@@ -123,14 +123,14 @@ static int folder_each_given(const QueryFolderEachCtx *args)
     {
         if (same(args->folder, parents[s_rows[at].parent]))
         {
-            args->each(&(CliEachNameIsFolderCfg){
+            args->each(&(EachNameIsFolderCfg){
                 .context = args->context_bytess, .name = s_rows[at].name, .is_folder = s_rows[at].is_folder});
         }
     }
     // a name past a path's room at each depth that walks a level
     if (s_long_names && (same(args->folder, s_build_tools) || same(args->folder, s_year)))
     {
-        args->each(&(CliEachNameIsFolderCfg){.context = args->context_bytess, .name = s_long, .is_folder = 1});
+        args->each(&(EachNameIsFolderCfg){.context = args->context_bytess, .name = s_long, .is_folder = 1});
     }
     return 1;
 }
@@ -208,18 +208,18 @@ static char s_saved_path[QUERY_ENVIRONMENT_MAX_LEN];
 void test_a_file_without_the_systems_ending_is_not_the_program(void)
 {
     // Docker for Windows puts a shell script `docker` beside `docker.exe`, and Windows cannot start the script
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("query_programs_ending", folder);
     char ended[64];
     VerbaLinea ended_line = {ended, sizeof(ended), 0ULL};
     mmgr_line_put(&ended_line, "docker");
-    mmgr_line_put(&ended_line, g_cli_system_facts.program_end);
+    mmgr_line_put(&ended_line, g_system_facts.program_end);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&ended_line));
     cli_unity_file(folder, "docker", "#!/usr/bin/env sh\n");
     cli_unity_file(folder, ended, "program\n");
     const int had_path = platform_environment("PATH", s_saved_path, sizeof(s_saved_path)) != 0ULL;
     TEST_ASSERT_TRUE(platform_environment_set("PATH", folder));
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int found =
@@ -230,7 +230,7 @@ void test_a_file_without_the_systems_ending_is_not_the_program(void)
     const unsigned long long length = CLI_UNITY_LENGTH(path);
     const unsigned long long ended_length = CLI_UNITY_LENGTH(ended);
     TEST_ASSERT_TRUE(length > ended_length);
-    TEST_ASSERT_EQUAL_CHAR(g_cli_system_facts.path_separator, path[length - ended_length - 1u]);
+    TEST_ASSERT_EQUAL_CHAR(g_system_facts.path_separator, path[length - ended_length - 1u]);
     TEST_ASSERT_EQUAL_STRING(ended, path + (length - ended_length));
 }
 
@@ -266,10 +266,10 @@ static void path_written(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_first));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_second));
     VerbaLinea line = {s_run_path, sizeof(s_run_path), 0ULL};
-    mmgr_line_ch(&line, g_cli_system_facts.list_separator);
-    mmgr_line_ch(&line, g_cli_system_facts.list_separator);
+    mmgr_line_ch(&line, g_system_facts.list_separator);
+    mmgr_line_ch(&line, g_system_facts.list_separator);
     mmgr_line_put(&line, s_first);
-    mmgr_line_ch(&line, g_cli_system_facts.list_separator);
+    mmgr_line_ch(&line, g_system_facts.list_separator);
     mmgr_line_put(&line, s_second);
     (void)mmgr_line_finish(&line);
     s_path_given = s_run_path;
@@ -281,7 +281,7 @@ static void program_written(const char *folder, const char *name)
     char file[64];
     VerbaLinea line = {file, sizeof(file), 0ULL};
     mmgr_line_put(&line, name);
-    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    mmgr_line_put(&line, g_system_facts.program_end);
     (void)mmgr_line_finish(&line);
     cli_unity_file(folder, file, "program\n");
 }
@@ -304,7 +304,7 @@ static const char *in_folder(const char *folder, const char *name)
     char file[64];
     VerbaLinea line = {file, sizeof(file), 0ULL};
     mmgr_line_put(&line, name);
-    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    mmgr_line_put(&line, g_system_facts.program_end);
     (void)mmgr_line_finish(&line);
     parts_joined((const char *const[]){folder, file}, 2u, s_path);
     return s_path;
@@ -328,9 +328,9 @@ void test_each_name_of_a_role_is_looked_for_in_every_folder_before_the_next(void
     program_written(s_first, "g++");
     TEST_ASSERT_TRUE(found_of(QUERY_ROLE_CXX, sizeof(s_found)));
     TEST_ASSERT_EQUAL_STRING(in_folder(s_first, "g++"), s_found);
-    program_written(s_second, g_cli_system_facts.python_name);
+    program_written(s_second, g_system_facts.python_name);
     TEST_ASSERT_TRUE(found_of(QUERY_ROLE_PYTHON, sizeof(s_found)));
-    TEST_ASSERT_EQUAL_STRING(in_folder(s_second, g_cli_system_facts.python_name), s_found);
+    TEST_ASSERT_EQUAL_STRING(in_folder(s_second, g_system_facts.python_name), s_found);
     program_written(s_second, "docker");
     TEST_ASSERT_TRUE(found_of(QUERY_ROLE_DOCKER, sizeof(s_found)));
     TEST_ASSERT_EQUAL_STRING(in_folder(s_second, "docker"), s_found);
@@ -372,7 +372,7 @@ void test_nothing_is_beside_an_nvcc_not_found_or_with_no_folder(void)
     s_full_given = "nvcc";
     TEST_ASSERT_FALSE(found_of(QUERY_ROLE_NVDISASM, sizeof(s_found)));
     static char s_top[4] = {'?', 'n', 'v', '\0'};
-    s_top[0] = g_cli_system_facts.path_separator;
+    s_top[0] = g_system_facts.path_separator;
     s_full_given = s_top;
     TEST_ASSERT_FALSE(found_of(QUERY_ROLE_NVDISASM, sizeof(s_found)));
 }

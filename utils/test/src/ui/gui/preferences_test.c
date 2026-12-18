@@ -11,7 +11,7 @@
 // the bytes of `text`
 static unsigned long long text_length(const char *text)
 {
-    return cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
+    return cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
 }
 
 // whether two texts are the same
@@ -30,7 +30,7 @@ static int same_n(const char *bytes, const char *text, unsigned long long length
 }
 
 // whether a pixel of `rect` differs from `background_fill`
-static int painted(const GuiRaster *raster, GuiRect rect, GuiColor background_fill)
+static int painted(const Raster *raster, Rect rect, Color background_fill)
 {
     for (int row = rect.y; row < rect.y + rect.height; row += 1)
     {
@@ -47,7 +47,7 @@ static int painted(const GuiRaster *raster, GuiRect rect, GuiColor background_fi
 }
 
 // the brightest of the pixels of `rect`: the greatest sum of a pixel's channels
-static unsigned int brightest(const GuiRaster *raster, GuiRect rect)
+static unsigned int brightest(const Raster *raster, Rect rect)
 {
     unsigned int max = 0u;
     for (int row = rect.y; row < rect.y + rect.height; row += 1)
@@ -55,8 +55,8 @@ static unsigned int brightest(const GuiRaster *raster, GuiRect rect)
         for (int column = rect.x; column < rect.x + rect.width; column += 1)
         {
             // the place lies on the raster in every check here
-            const GuiColor pixel = raster->pixels[((unsigned int)row * raster->width) + (unsigned int)column];
-            const unsigned int sum = GUI_RED_OF(pixel) + GUI_GREEN_OF(pixel) + GUI_BLUE_OF(pixel);
+            const Color pixel = raster->pixels[((unsigned int)row * raster->width) + (unsigned int)column];
+            const unsigned int sum = RED_OF(pixel) + GREEN_OF(pixel) + BLUE_OF(pixel);
             max = (sum > max) ? sum : max;
         }
     }
@@ -109,18 +109,18 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    static GuiGlyphs glyphs;
-    cli_check(EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why),
+    static Glyphs glyphs;
+    cli_check(EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why),
               "the glyphs are read");
-    static GuiPaletteOwn own;
-    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &own, .scheme = GUI_SCHEME_DARK);
-    const GuiPalette *const palette = &own.colors;
+    static PaletteOwn own;
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &own, .scheme = SCHEME_DARK);
+    const Palette *const palette = &own.colors;
 
     // the zoom's steps and the opacities' ends
     cli_check(EMBED_CALL(gui_preferences_step.preference_zoom_percent, GuiPreferencesStepCfg,
@@ -210,7 +210,7 @@ int program_main(int word_count, char **words)
     // the edge all round, the tabs' row and half an edge under it, and the colors' rows in two columns under the row of
     // contrasts
     const unsigned int color_rows =
-        ((EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette) + 1u) / 2u) + 1u;
+        ((EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette) + 1u) / 2u) + 1u;
     const unsigned int wanted_width = (2u * GUI_PREFERENCES_EDGE) + GUI_PREFERENCES_LIST_WIDTH +
                                       GUI_PREFERENCES_FIELD_INSET + (2u * GUI_PREFERENCES_CELL_WIDTH);
     const unsigned int wanted_height = (2u * GUI_PREFERENCES_EDGE) + GUI_PREFERENCES_ROW + (GUI_PREFERENCES_EDGE / 2u) +
@@ -223,11 +223,11 @@ int program_main(int word_count, char **words)
                          .preferences_read = &preferences) == 2u,
               "at that size the grid has two columns");
     cli_check(
-        !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg,
+        !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
                     .rect = EMBED_CALL(
                         gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                         .preferences_read = &preferences,
-                        .at = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette) - 1u)),
+                        .at = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette) - 1u)),
         "and the last color in view");
     EMBED_CALL(gui_preferences_scale.want, GuiPreferencesScaleCfg, .palette = palette, .scale = 200,
                .width_pointer = &requested_width, .height_pointer = &requested_height);
@@ -237,15 +237,15 @@ int program_main(int word_count, char **words)
                .width_pointer = &requested_width, .height_pointer = &requested_height);
     EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &preferences, .glyphs = &glyphs,
                .width = requested_width, .height = requested_height, .scale = 100);
-    const GuiRect last_tab = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect last_tab = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
                                         .preferences_read = &preferences, .at = GUI_PREFERENCES_SECTIONS - 1u);
-    const GuiRect tabs_close =
+    const Rect tabs_close =
         EMBED_CALL(gui_preferences_row.close_rect, GuiPreferencesRowCfg, .preferences_read = &preferences);
     cli_check((requested_width >= wanted_width) && (last_tab.x + last_tab.width <= tabs_close.x),
               "with the glyphs, the width holds every tab before the close mark");
     EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &preferences, .glyphs = &glyphs,
                .width = 1200u, .height = 800u, .scale = 100);
-    const GuiRect whole = EMBED_CALL(gui_preferences_palette_values.rect, GuiPreferencesPaletteValuesCfg,
+    const Rect whole = EMBED_CALL(gui_preferences_palette_values.rect, GuiPreferencesPaletteValuesCfg,
                                      .preferences_read = &preferences);
     cli_check((whole.x == 0) && (whole.y == 0) && (whole.width == 1200) && (whole.height == 800),
               "it covers its window's client");
@@ -281,7 +281,7 @@ int program_main(int word_count, char **words)
 
     // a press moves a switch on and round, a press on a slider takes the value where it lands, and a press shows a
     // section
-    const GuiRect row = EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = &preferences,
+    const Rect row = EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = &preferences,
                                    .row = ROW_REDUCE);
     cli_check(EMBED_CALL(gui_preferences_palette_change.press, GuiPreferencesPaletteChangeCfg,
                          .preferences = &preferences, .palette = palette, .x = row.x + 5, .y = row.y + 5,
@@ -289,7 +289,7 @@ int program_main(int word_count, char **words)
                   (change.type == GUI_PREFERENCE_STEPPED) && (change.at == ROW_REDUCE) && (change.by == 1) &&
                   (preferences.marked == ROW_REDUCE),
               "a press on a row marks it and moves it a step");
-    const GuiRect slider = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
+    const Rect slider = EMBED_CALL(gui_preferences_row.control_rect, GuiPreferencesRowCfg,
                                       .preferences_read = &preferences, .row = ROW_EDITOR);
     cli_check(EMBED_CALL(gui_preferences_palette_change.press, GuiPreferencesPaletteChangeCfg,
                          .preferences = &preferences, .palette = palette, .x = slider.x,
@@ -353,11 +353,11 @@ int program_main(int word_count, char **words)
                   (change.type == GUI_PREFERENCE_NOTHING),
               "a press on its ground changes nothing");
     // the close mark at its head's right end
-    const GuiRect close_mark =
+    const Rect close_mark =
         EMBED_CALL(gui_preferences_row.close_rect, GuiPreferencesRowCfg, .preferences_read = &preferences);
     cli_check((close_mark.x + close_mark.width == 1200 - GUI_PREFERENCES_EDGE) &&
                   (close_mark.y == GUI_PREFERENCES_EDGE) &&
-                  !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = close_mark),
+                  !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = close_mark),
               "the close mark is at the right end of the tabs' row");
     cli_check(EMBED_CALL(gui_preferences_palette_change.move, GuiPreferencesPaletteChangeCfg,
                          .preferences = &preferences, .palette = palette, .x = close_mark.x + 4,
@@ -376,18 +376,18 @@ int program_main(int word_count, char **words)
     preferences.displayed = 1;
 
     // one section drawn at a time, how bright each thing tells them apart
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1200u, .height = 800u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1200u, .height = 800u),
               "a raster to draw on");
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1200, 800},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1200, 800},
                .color = palette->background_fill);
     static GuiPreferenceValues displayed_values;
     values_set(&displayed_values, "on");
     EMBED_CALL(gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg, .preferences_read = &preferences,
                .raster = &raster, .glyphs = &glyphs, .palette = palette, .values = &displayed_values);
     // the lattice shows clear in the margin, and the sheet floats in from it in the glass's ink
-    const GuiColor margin_pixel = raster.pixels[(400u * raster.width) + 2u];
-    const GuiColor sheet_pixel = raster.pixels[(780u * raster.width) + 600u];
+    const Color margin_pixel = raster.pixels[(400u * raster.width) + 2u];
+    const Color sheet_pixel = raster.pixels[(780u * raster.width) + 600u];
     cli_check((margin_pixel != sheet_pixel) && (margin_pixel != palette->surface),
               "the sheet floats on the lattice in from the window's sides");
     const unsigned int section_on =
@@ -399,7 +399,7 @@ int program_main(int word_count, char **words)
     cli_check(section_on > section_off, "the section displayed is brighter than the quiet list");
     cli_check(
         section_off >
-            brightest(&raster, (GuiRect){EMBED_CALL(gui_preferences_palette_values.rect, GuiPreferencesPaletteValuesCfg,
+            brightest(&raster, (Rect){EMBED_CALL(gui_preferences_palette_values.rect, GuiPreferencesPaletteValuesCfg,
                                                     .preferences_read = &preferences)
                                                  .x +
                                              2,
@@ -416,10 +416,10 @@ int program_main(int word_count, char **words)
     cli_check(marked_row > other_row, "the row marked is brighter than the others");
     cli_check(other_row > 0u, "and every row is drawn");
     // no ground or line under a row: the row's far end is as the ground was
-    const GuiRect far = EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = &preferences,
+    const Rect far = EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = &preferences,
                                    .row = ROW_ZOOM);
-    cli_check(brightest(&raster, (GuiRect){far.x + far.width - 6, far.y, 4, far.height}) <=
-                  brightest(&raster, (GuiRect){700, 760, 300, 30}),
+    cli_check(brightest(&raster, (Rect){far.x + far.width - 6, far.y, 4, far.height}) <=
+                  brightest(&raster, (Rect){700, 760, 300, 30}),
               "a row positions no ground or line about itself");
 
     // the colors' grid
@@ -483,71 +483,71 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "Left", .change = &change);
     cli_check(preferences.marked == 0u, "Up and Left go back");
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1200, 800},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1200, 800},
                .color = palette->background_fill);
     EMBED_CALL(gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg, .preferences_read = &preferences,
                .raster = &raster, .glyphs = &glyphs, .palette = palette, .values = &displayed_values);
-    const GuiRect first_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect first_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                           .preferences_read = &preferences, .at = 0u);
-    cli_check(!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = first_cell),
+    cli_check(!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = first_cell),
               "the first color has its cell");
     // the swatch of the window's ground shows on the widget's; the widget's own would not
-    const GuiRect second_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect second_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                            .preferences_read = &preferences, .at = 1u);
-    const GuiColor swatch = raster.pixels[((unsigned int)(first_cell.y + (first_cell.height / 2)) * raster.width) +
+    const Color swatch = raster.pixels[((unsigned int)(first_cell.y + (first_cell.height / 2)) * raster.width) +
                                           (unsigned int)(first_cell.x + 7)];
     cli_check(swatch == palette->background_fill, "a color's swatch is in its color");
 
     // The contrast marks: over the grid, a row says which colors are under the least. Each such color's cell ends in
     // its ratio. What a section shows starts at its first row, half an edge under the tabs
-    const GuiRect colors_row =
+    const Rect colors_row =
         EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = &preferences, .row = 0u);
-    const GuiRect tab = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect tab = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
                                    .preferences_read = &preferences, .at = GUI_PREFERENCES_COLORS);
     cli_check(colors_row.y == tab.y + tab.height + (GUI_PREFERENCES_EDGE / 2),
               "what a section shows is under the tabs");
-    cli_check(first_cell.y == colors_row.y + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+    cli_check(first_cell.y == colors_row.y + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                         .pixels = GUI_PREFERENCES_CELL, .scale = 100),
               "the grid is a row under the row of contrasts");
-    const GuiRect contrasts = {
+    const Rect contrasts = {
         first_cell.x, colors_row.y, (first_cell.width * 2),
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_CELL, .scale = 100)};
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PREFERENCES_CELL, .scale = 100)};
     cli_check(painted(&raster, contrasts, palette->surface), "the row over the grid says the colors under the least");
     const int mark_left =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                    .pixels = GUI_PREFERENCES_SWATCH + 8 + GUI_PREFERENCES_NAME_WIDTH + 5 + GUI_PREFERENCES_VALUE_WIDTH,
                    .scale = 100);
     unsigned int low_at = 0u;
     unsigned int low_tenths = 0u;
     char low_under[GUI_PREFERENCES_TEXT];
-    while ((low_at < EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette)) &&
-           !EMBED_CALL(gui_palette_at_size.name_low, GuiPaletteAtSizeCfg, .palette = palette, .at = low_at,
+    while ((low_at < EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette)) &&
+           !EMBED_CALL(palette_at_size.name_low, PaletteAtSizeCfg, .palette = palette, .at = low_at,
                        .tenths = &low_tenths, .under = low_under, .size = sizeof(low_under)))
     {
         low_at += 1u;
     }
-    const GuiRect low_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect low_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                         .preferences_read = &preferences, .at = low_at);
-    cli_check(!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = low_cell) &&
+    cli_check(!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = low_cell) &&
                   painted(&raster,
-                          (GuiRect){low_cell.x + mark_left, low_cell.y, low_cell.width - mark_left, low_cell.height},
+                          (Rect){low_cell.x + mark_left, low_cell.y, low_cell.width - mark_left, low_cell.height},
                           palette->surface),
               "a color under the least ends in its ratio");
-    cli_check(brightest(&raster, (GuiRect){second_cell.x + mark_left, second_cell.y, second_cell.width - mark_left,
-                                           second_cell.height}) <= brightest(&raster, (GuiRect){700, 760, 300, 30}),
+    cli_check(brightest(&raster, (Rect){second_cell.x + mark_left, second_cell.y, second_cell.width - mark_left,
+                                           second_cell.height}) <= brightest(&raster, (Rect){700, 760, 300, 30}),
               "a color over it does not");
-    static GuiPaletteOwn bright;
-    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &bright, .scheme = GUI_SCHEME_DARK);
+    static PaletteOwn bright;
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &bright, .scheme = SCHEME_DARK);
     bright.colors.number = bright.colors.text;
     for (unsigned int token = 0u; token < bright.colors.token_count; token += 1u)
     {
         bright.token[token].color = bright.colors.text;
     }
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1200, 800},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1200, 800},
                .color = palette->background_fill);
     EMBED_CALL(gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg, .preferences_read = &preferences,
                .raster = &raster, .glyphs = &glyphs, .palette = &bright.colors, .values = &displayed_values);
-    cli_check(brightest(&raster, contrasts) <= brightest(&raster, (GuiRect){700, 760, 300, 30}),
+    cli_check(brightest(&raster, contrasts) <= brightest(&raster, (Rect){700, 760, 300, 30}),
               "with none under the least the row says nothing");
 
     // a value that the reader types
@@ -583,9 +583,9 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "Enter", .change = &change);
     cli_check((change.type == GUI_PREFERENCE_COLORED) && (change.at == 0u) &&
-                  (change.color == GUI_RGB(0xa1u, 0xb2u, 0xc3u)) && !preferences.entering,
+                  (change.color == FORMATS_RGB(0xa1u, 0xb2u, 0xc3u)) && !preferences.entering,
               "a color typed is taken");
-    const GuiRect pressed_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect pressed_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                             .preferences_read = &preferences, .at = 3u);
     cli_check(EMBED_CALL(gui_preferences_palette_change.press, GuiPreferencesPaletteChangeCfg,
                          .preferences = &preferences, .palette = palette, .x = pressed_cell.x + 5,
@@ -596,7 +596,7 @@ int program_main(int word_count, char **words)
                .palette = palette, .name = "Escape", .change = &change);
 
     // the grid scrolled by the wheel, and by the keys, which keep the mark in view
-    const unsigned int count = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette);
+    const unsigned int count = EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = palette);
     EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &preferences, .glyphs = &glyphs,
                .width = 960u, .height = 400u, .scale = 100);
     preferences.marked = 0u;
@@ -604,7 +604,7 @@ int program_main(int word_count, char **words)
                          .palette = palette, .rows = 2) &&
                   (preferences.top == 2u),
               "the wheel moves the grid");
-    cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg,
+    cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
                          .rect = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                             .preferences_read = &preferences, .at = 0u)),
               "a color above the view has no cell");
@@ -621,7 +621,7 @@ int program_main(int word_count, char **words)
                    .palette = palette, .name = "Down", .change = &change);
     }
     cli_check(preferences.marked < count, "the mark stays among the colors");
-    cli_check(!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg,
+    cli_check(!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
                           .rect = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                              .preferences_read = &preferences, .at = preferences.marked)),
               "and in view");
@@ -629,7 +629,7 @@ int program_main(int word_count, char **words)
     cli_check(
         EMBED_CALL(gui_preferences_palette.wheel, GuiPreferencesPaletteCfg, .preferences = &preferences,
                    .palette = palette, .rows = 900) &&
-            !EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg,
+            !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
                         .rect = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                            .preferences_read = &preferences, .at = count - 1u)),
         "the wheel stops with the last color in view");
@@ -641,7 +641,7 @@ int program_main(int word_count, char **words)
                .palette = palette, .name = "PageUp", .change = &change);
     cli_check((preferences.section == GUI_PREFERENCES_THEME) && (preferences.marked == 0u) && (preferences.top == 0u),
               "PageUp shows the section before");
-    const GuiRect colors_name = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect colors_name = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
                                            .preferences_read = &preferences, .at = GUI_PREFERENCES_COLORS);
     cli_check(EMBED_CALL(gui_preferences_palette_change.press, GuiPreferencesPaletteChangeCfg,
                          .preferences = &preferences, .palette = palette, .x = colors_name.x + 3,
@@ -652,19 +652,19 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(gui_preferences_palette_change.release, GuiPreferencesPaletteChangeCfg,
                      .preferences = &preferences, .palette = palette, .x = colors_name.x + 3, .y = colors_name.y + 3,
                      .change = &change, .time_ms = 7100ULL);
-    cli_check((preferences.buttons.pressed == GUI_BEAD_TOOLS_MAX) &&
-                  (preferences.buttons.press[GUI_PREFERENCES_COLORS].to == GUI_FIXED_ONE),
+    cli_check((preferences.buttons.pressed == BEAD_TOOLS_MAX) &&
+                  (preferences.buttons.press[GUI_PREFERENCES_COLORS].to == FIXED_ONE),
               "the press let go springs the bead back");
 
     // the palettes' list at the grid's left: Window and each language plugin named, a row a palette. The one chosen
     // gives the grid its colors, a plugin's tokens alone from the first the window passes in
-    static GuiPaletteOwn plugin;
-    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &plugin, .scheme = GUI_SCHEME_DARK);
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &plugin, .name = "keyword",
-               .color = GUI_RGB(1u, 2u, 3u));
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &plugin, .name = "type",
-               .color = GUI_RGB(4u, 5u, 6u));
-    cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg,
+    static PaletteOwn plugin;
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &plugin, .scheme = SCHEME_DARK);
+    EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = &plugin, .name = "keyword",
+               .color = FORMATS_RGB(1u, 2u, 3u));
+    EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = &plugin, .name = "type",
+               .color = FORMATS_RGB(4u, 5u, 6u));
+    cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
                          .rect = EMBED_CALL(gui_preferences_palette_values.list_rect, GuiPreferencesPaletteValuesCfg,
                                             .preferences_read = &preferences, .at = 0u)),
               "with no palette listed the list has no rows");
@@ -674,13 +674,13 @@ int program_main(int word_count, char **words)
     cli_check((preferences.palettes == 2u) && (preferences.palette_chosen == 0u) &&
                   same_text(preferences.palette_name[1], "c"),
               "two palettes listed, Window chosen first");
-    const GuiRect window_row = EMBED_CALL(gui_preferences_palette_values.list_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect window_row = EMBED_CALL(gui_preferences_palette_values.list_rect, GuiPreferencesPaletteValuesCfg,
                                           .preferences_read = &preferences, .at = 0u);
-    const GuiRect c_row = EMBED_CALL(gui_preferences_palette_values.list_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect c_row = EMBED_CALL(gui_preferences_palette_values.list_rect, GuiPreferencesPaletteValuesCfg,
                                      .preferences_read = &preferences, .at = 1u);
-    const GuiRect listed_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect listed_cell = EMBED_CALL(gui_preferences_palette_values.cell_rect, GuiPreferencesPaletteValuesCfg,
                                            .preferences_read = &preferences, .at = 0u);
-    cli_check(!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = window_row) &&
+    cli_check(!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = window_row) &&
                   (c_row.y == window_row.y + window_row.height) && (c_row.x == window_row.x),
               "the list is a row a palette");
     cli_check((listed_cell.x >= window_row.x + window_row.width) && (listed_cell.y == window_row.y),
@@ -692,18 +692,18 @@ int program_main(int word_count, char **words)
                   (preferences.marked == 0u),
               "a press on a palette's row chooses it for the window to load");
     preferences.color_first =
-        EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = &plugin.colors) - 2u;
+        EMBED_CALL(palette_length.name_count, PaletteLengthCfg, .palette = &plugin.colors) - 2u;
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = &plugin.colors, .name = "Right", .change = &change);
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = &plugin.colors, .name = "Right", .change = &change);
     cli_check(preferences.marked == 1u, "the mark stays among the plugin's two tokens");
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1200, 800},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1200, 800},
                .color = palette->background_fill);
     EMBED_CALL(gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg, .preferences_read = &preferences,
                .raster = &raster, .glyphs = &glyphs, .palette = &plugin.colors, .values = &displayed_values);
     cli_check(raster.pixels[((unsigned int)(listed_cell.y + (listed_cell.height / 2)) * raster.width) +
-                            (unsigned int)(listed_cell.x + 7)] == GUI_RGB(1u, 2u, 3u),
+                            (unsigned int)(listed_cell.x + 7)] == FORMATS_RGB(1u, 2u, 3u),
               "the first cell shows the plugin's first token");
     cli_check(painted(&raster, c_row, palette->background_fill) &&
                   (brightest(&raster, c_row) > brightest(&raster, window_row)),
@@ -737,13 +737,13 @@ int program_main(int word_count, char **words)
     cli_check((preferences.section == GUI_PREFERENCES_PLUGINS) && (preferences.plugin_chosen == 0u) &&
                   (preferences.first == ROW_ZOOM) && (preferences.rows == 1u),
               "Plugins shows the rows of its first plugin");
-    const GuiRect lint_row = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect lint_row = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
                                         .preferences_read = &preferences, .at = 0u);
-    const GuiRect sonar_row = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
+    const Rect sonar_row = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
                                          .preferences_read = &preferences, .at = 1u);
-    const GuiRect right_row =
+    const Rect right_row =
         EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = &preferences, .row = 0u);
-    cli_check(!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = lint_row) &&
+    cli_check(!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = lint_row) &&
                   (sonar_row.y == lint_row.y + lint_row.height) && (sonar_row.x == lint_row.x),
               "the plugins' list is a row a plugin");
     cli_check((right_row.x >= lint_row.x + lint_row.width) && (right_row.y == lint_row.y),
@@ -754,7 +754,7 @@ int program_main(int word_count, char **words)
                   (preferences.plugin_chosen == 1u) && (preferences.first == ROW_ZOOM + 1u) &&
                   (preferences.rows == 2u) && (preferences.marked == 0u),
               "a press on a plugin's row shows its rows");
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1200, 800},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &raster, .rect = (Rect){0, 0, 1200, 800},
                .color = palette->background_fill);
     EMBED_CALL(gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg, .preferences_read = &preferences,
                .raster = &raster, .glyphs = &glyphs, .palette = palette, .values = &displayed_values);
@@ -766,7 +766,7 @@ int program_main(int word_count, char **words)
               "Tab chooses the plugin after, round to the first");
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "PageUp", .change = &change);
-    cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg,
+    cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
                          .rect = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
                                             .preferences_read = &preferences, .at = 0u)),
               "the plugins' list shows in Plugins alone");
@@ -774,6 +774,6 @@ int program_main(int word_count, char **words)
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

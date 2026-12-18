@@ -18,7 +18,7 @@ static int s_reached;
 static const char *s_reply;
 static char s_sent[1u << 16u];
 
-static int request_given(const CliJupyterErrMsgCfg *args)
+static int request_given(const JupyterErrMsgCfg *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sent, .src = args->content, .cap = sizeof(s_sent)});
     TEST_ASSERT_EQUAL_UINT64(CLI_UNITY_LENGTH(args->content), args->length);
@@ -33,34 +33,34 @@ static int request_given(const CliJupyterErrMsgCfg *args)
     return 1;
 }
 
-static const char *display_given(const CliJupyterCfg *args)
+static const char *display_given(const JupyterCfg *args)
 {
     (void)args;
     return "Python 3";
 }
 
-static const char *kernel_text_given(const CliJupyterSpecCtx *args)
+static const char *kernel_text_given(const JupyterSpecCtx *args)
 {
     (void)args;
     return "/opt/py/bin/python3";
 }
 
-static const CliJupyterErrMsgNs s_test_request = {.request = request_given};
-static const CliJupyterNs s_test_jupyter = {.display_name = display_given};
-static const CliJupyterSpecNs s_test_spec = {.kernel_text = kernel_text_given};
+static const JupyterErrMsgNs s_test_request = {.request = request_given};
+static const JupyterNs s_test_jupyter = {.display_name = display_given};
+static const JupyterSpecNs s_test_spec = {.kernel_text = kernel_text_given};
 
-#define cli_jupyter_err_msg s_test_request
-#define cli_jupyter s_test_jupyter
-#define cli_jupyter_spec_internal s_test_spec
+#define jupyter_err_msg s_test_request
+#define jupyter s_test_jupyter
+#define jupyter_spec_internal s_test_spec
 #include "ui/cli/src/notebooks/jupyter_debug.c"
-#undef cli_jupyter_err_msg
-#undef cli_jupyter
-#undef cli_jupyter_spec_internal
+#undef jupyter_err_msg
+#undef jupyter
+#undef jupyter_spec_internal
 
 // ---- the kernel ----
 
-static CliKernel s_kernel;
-static char s_reply_cell[CLI_KERNEL_REPLY_CAPACITY];
+static JupyterKernel s_kernel;
+static char s_reply_cell[KERNEL_REPLY_CAPACITY];
 static unsigned int s_port;
 static char s_why[1u << 16u];
 static VerbaLinea s_err_msg;
@@ -68,7 +68,7 @@ static VerbaLinea s_err_msg;
 // the kernel's next run of `file` readied: 1 with the port, or 0 with why
 static int readied(const char *file)
 {
-    return EMBED_CALL(cli_jupyter_debug_next, CliJupyterErrMsgKernelFileCfg, .kernel = &s_kernel, .file = file,
+    return EMBED_CALL(jupyter_debug_next, JupyterErrMsgKernelFileCfg, .kernel = &s_kernel, .file = file,
                       .port = &s_port, .err_msg = &s_err_msg);
 }
 
@@ -121,7 +121,7 @@ void tearDown(void)
 {
 }
 
-// ---- cli_jupyter_debug_next ----
+// ---- jupyter_debug_next ----
 
 void test_the_first_ask_starts_debugpy_and_reads_its_port(void)
 {

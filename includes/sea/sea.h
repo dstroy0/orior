@@ -17,24 +17,24 @@
 #include "embed_dispatch_layout.h"
 #include "../system_calls/query_calls.h"
 
-typedef struct CliSeaNodeCfg CliSeaNodeCfg;
-typedef struct CliSeaErrMsgCfg CliSeaErrMsgCfg;
-typedef struct CliSeaErrMsgProgramCfg CliSeaErrMsgProgramCfg;
-typedef struct CliSeaErrMsgProgramSizeCfg CliSeaErrMsgProgramSizeCfg;
-typedef struct CliSeaCfg CliSeaCfg;
-typedef struct CliSeaSystemCfg CliSeaSystemCfg;
+typedef struct SeaNodeCfg SeaNodeCfg;
+typedef struct SeaErrMsgCfg SeaErrMsgCfg;
+typedef struct SeaErrMsgProgramCfg SeaErrMsgProgramCfg;
+typedef struct SeaErrMsgProgramSizeCfg SeaErrMsgProgramSizeCfg;
+typedef struct SeaCfg SeaCfg;
+typedef struct SeaSystemCfg SeaSystemCfg;
 
 // the max program headers that the call reads a Linux node's with, with the two that this adds among them
-#define CLI_SEA_HEADERS 4096u
+#define SEA_HEADERS 4096u
 
 // the modules that a script requires and that Node does not contain itself, into `found`, sized for `capacity`. A
 // require(), an import or an import() names each, other than a `node:` name or one of Node's own. The call returns
 // their count
-unsigned int cli_sea_outside(const CliSeaCfg *args);
+unsigned int sea_outside(const SeaCfg *args);
 // the script at `main` built into the single executable `output` with `node`. `module` tells whether the script is an
 // ES module. Each step prints through `sink` as it goes. The executable's path goes into `made`, sized for
-// CLI_PATH_MAX_LEN. 1, or 0 with why, as where `main` or `output` passes that room (sea_build.c)
-int cli_sea_build(const CliSeaNodeCfg *args);
+// PATH_MAX_LEN. 1, or 0 with why, as where `main` or `output` passes that room (sea_build.c)
+int sea_build(const SeaNodeCfg *args);
 
 // What a note added to a Linux node changes: the program headers as they become, `table` bytes of them. Also where the
 // new segment starts, past every segment that the program loads, with the table at its head. Also where the note starts
@@ -42,34 +42,34 @@ int cli_sea_build(const CliSeaNodeCfg *args);
 // bytes after it
 typedef struct
 {
-    unsigned char table[(CLI_SEA_HEADERS + 2u) * 56u];
+    unsigned char table[(SEA_HEADERS + 2u) * 56u];
     unsigned long long table_size;
     unsigned long long region;
     unsigned long long note_at;
     unsigned char head[32];
     unsigned long long head_size;
-} CliSeaNote;
+} SeaNote;
 
 // what the checks check, each on a program's bytes.
 //
 // the place of the fuse's 0. 1, or 0 with why where the program has no fuse or has it turned
-int cli_sea_fuse_at(const CliSeaErrMsgProgramSizeCfg *args);
+int sea_fuse_at(const SeaErrMsgProgramSizeCfg *args);
 // a Windows program's signature. 1 with the place of the certificate table's entry to empty and the length of the cut
 // file. 0 where it has none, and -1 with why where it is no Windows program
-int cli_sea_signature(const CliSeaErrMsgProgramCfg *args);
+int sea_signature(const SeaErrMsgProgramCfg *args);
 // the note of `data_size` bytes that a Linux program takes. 1, or 0 with why
-int cli_sea_note(const CliSeaErrMsgCfg *args);
+int sea_note(const SeaErrMsgCfg *args);
 
 // What each system adds (windows_sea.c, posix_sea.c). First the extension a program's file takes here, or NULL where
 // it takes none. Then whether node `major`.`minor`, older than 25.5, gives a single executable here: 1, or 0 with why.
 //
 // Then the copy of `program`, `size` bytes, with the blob `data` added and the fuse turned, written to `output`. Each
 // step goes through `sink` as the copy makes it. The result is 1, or 0 with why
-const char *cli_sea_program_extension(void);
-int cli_sea_older_node(const CliSeaSystemCfg *args);
-int cli_sea_copy(const CliSeaSystemCfg *args);
+const char *sea_program_extension(void);
+int sea_older_node(const SeaSystemCfg *args);
+int sea_copy(const SeaSystemCfg *args);
 
-struct CliSeaNodeCfg
+struct SeaNodeCfg
 {
     const char *node;
     const char *main;
@@ -80,16 +80,16 @@ struct CliSeaNodeCfg
     VerbaLinea *err_msg;
 };
 
-struct CliSeaErrMsgCfg
+struct SeaErrMsgCfg
 {
     VerbaLinea *err_msg;
     const unsigned char *program;
     unsigned long long size;
     unsigned long long data_size;
-    CliSeaNote *note;
+    SeaNote *note;
 };
 
-struct CliSeaErrMsgProgramCfg
+struct SeaErrMsgProgramCfg
 {
     VerbaLinea *err_msg;
     const unsigned char *program;
@@ -98,7 +98,7 @@ struct CliSeaErrMsgProgramCfg
     unsigned long long *length;
 };
 
-struct CliSeaErrMsgProgramSizeCfg
+struct SeaErrMsgProgramSizeCfg
 {
     VerbaLinea *err_msg;
     const unsigned char *program;
@@ -106,14 +106,14 @@ struct CliSeaErrMsgProgramSizeCfg
     unsigned long long *at;
 };
 
-struct CliSeaCfg
+struct SeaCfg
 {
     const char *text;
-    char (*found)[CLI_NAME_MAX_LEN];
+    char (*found)[NAME_MAX_LEN];
     unsigned int capacity;
 };
 
-struct CliSeaSystemCfg
+struct SeaSystemCfg
 {
     QuerySink sink;
     VerbaLinea *err_msg;
@@ -129,59 +129,59 @@ struct CliSeaSystemCfg
 typedef struct
 {
     const char *(*program_extension)(void);
-    int (*older_node)(const CliSeaSystemCfg *args);
-    int (*copy)(const CliSeaSystemCfg *args);
-} CliSeaSystemNs;
-EMBED_TABLE_LAYOUT(CliSeaSystemNs, program_extension, older_node, copy);
-EMBED_TABLE_STORAGE CliSeaSystemNs cli_sea_system EMBED_UNUSED = {
-    .program_extension = cli_sea_program_extension,
-    .older_node = cli_sea_older_node,
-    .copy = cli_sea_copy,
+    int (*older_node)(const SeaSystemCfg *args);
+    int (*copy)(const SeaSystemCfg *args);
+} SeaSystemNs;
+EMBED_TABLE_LAYOUT(SeaSystemNs, program_extension, older_node, copy);
+EMBED_TABLE_STORAGE SeaSystemNs sea_system EMBED_UNUSED = {
+    .program_extension = sea_program_extension,
+    .older_node = sea_older_node,
+    .copy = sea_copy,
 };
 
 typedef struct
 {
-    unsigned int (*outside)(const CliSeaCfg *args);
-} CliSeaNs;
-EMBED_TABLE_LAYOUT(CliSeaNs, outside);
-EMBED_TABLE_STORAGE CliSeaNs cli_sea_table EMBED_UNUSED = {
-    .outside = cli_sea_outside,
+    unsigned int (*outside)(const SeaCfg *args);
+} SeaNs;
+EMBED_TABLE_LAYOUT(SeaNs, outside);
+EMBED_TABLE_STORAGE SeaNs sea_table EMBED_UNUSED = {
+    .outside = sea_outside,
 };
 
 typedef struct
 {
-    int (*build)(const CliSeaNodeCfg *args);
-} CliSeaNodeNs;
-EMBED_TABLE_LAYOUT(CliSeaNodeNs, build);
-EMBED_TABLE_STORAGE CliSeaNodeNs cli_sea_node EMBED_UNUSED = {
-    .build = cli_sea_build,
+    int (*build)(const SeaNodeCfg *args);
+} SeaNodeNs;
+EMBED_TABLE_LAYOUT(SeaNodeNs, build);
+EMBED_TABLE_STORAGE SeaNodeNs sea_node EMBED_UNUSED = {
+    .build = sea_build,
 };
 
 typedef struct
 {
-    int (*fuse_at)(const CliSeaErrMsgProgramSizeCfg *args);
-} CliSeaErrMsgProgramSizeNs;
-EMBED_TABLE_LAYOUT(CliSeaErrMsgProgramSizeNs, fuse_at);
-EMBED_TABLE_STORAGE CliSeaErrMsgProgramSizeNs cli_sea_err_msg_program_size EMBED_UNUSED = {
-    .fuse_at = cli_sea_fuse_at,
+    int (*fuse_at)(const SeaErrMsgProgramSizeCfg *args);
+} SeaErrMsgProgramSizeNs;
+EMBED_TABLE_LAYOUT(SeaErrMsgProgramSizeNs, fuse_at);
+EMBED_TABLE_STORAGE SeaErrMsgProgramSizeNs sea_err_msg_program_size EMBED_UNUSED = {
+    .fuse_at = sea_fuse_at,
 };
 
 typedef struct
 {
-    int (*signature)(const CliSeaErrMsgProgramCfg *args);
-} CliSeaErrMsgProgramNs;
-EMBED_TABLE_LAYOUT(CliSeaErrMsgProgramNs, signature);
-EMBED_TABLE_STORAGE CliSeaErrMsgProgramNs cli_sea_err_msg_program EMBED_UNUSED = {
-    .signature = cli_sea_signature,
+    int (*signature)(const SeaErrMsgProgramCfg *args);
+} SeaErrMsgProgramNs;
+EMBED_TABLE_LAYOUT(SeaErrMsgProgramNs, signature);
+EMBED_TABLE_STORAGE SeaErrMsgProgramNs sea_err_msg_program EMBED_UNUSED = {
+    .signature = sea_signature,
 };
 
 typedef struct
 {
-    int (*note)(const CliSeaErrMsgCfg *args);
-} CliSeaErrMsgNs;
-EMBED_TABLE_LAYOUT(CliSeaErrMsgNs, note);
-EMBED_TABLE_STORAGE CliSeaErrMsgNs cli_sea_err_msg EMBED_UNUSED = {
-    .note = cli_sea_note,
+    int (*note)(const SeaErrMsgCfg *args);
+} SeaErrMsgNs;
+EMBED_TABLE_LAYOUT(SeaErrMsgNs, note);
+EMBED_TABLE_STORAGE SeaErrMsgNs sea_err_msg EMBED_UNUSED = {
+    .note = sea_note,
 };
 
 #endif

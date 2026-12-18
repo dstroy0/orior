@@ -7,30 +7,30 @@
 //
 // The stages of a swirl are pictures that the call makes once as the circle comes, and gives back as it goes. The step
 // of a stage puts back the saved pixels from under the circle and blits the next picture over them (busy.c)
-#ifndef GUI_WINDOW_BUSY_H
-#define GUI_WINDOW_BUSY_H
+#ifndef WINDOW_BUSY_H
+#define WINDOW_BUSY_H
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "palette.h"
 
-typedef struct GuiBusyFrameCfg GuiBusyFrameCfg;
-typedef struct GuiBusyRunningCfg GuiBusyRunningCfg;
-typedef struct GuiBusyCfg GuiBusyCfg;
-typedef struct GuiBusyStillCfg GuiBusyStillCfg;
-typedef struct GuiBusySinceCfg GuiBusySinceCfg;
+typedef struct BusyFrameCfg BusyFrameCfg;
+typedef struct BusyRunningCfg BusyRunningCfg;
+typedef struct BusyCfg BusyCfg;
+typedef struct BusyStillCfg BusyStillCfg;
+typedef struct BusySinceCfg BusySinceCfg;
 
 // the milliseconds of a request before the circle comes, and the least time of the circle once it comes. Then the
 // stages of a swirl, a power of two, and the shift from milliseconds to a stage.
 // Then the sizes in the pixels of the page. The first is the side of the circle. The second is how far the middle of
 // the ring reaches from its center. Last, how far the circle keeps from the corner of the editor
-#define GUI_BUSY_SHOW_DELAY_MS 200ULL
-#define GUI_BUSY_MIN_VISIBLE_MS 256ULL
-#define GUI_BUSY_STAGES 64u
-#define GUI_BUSY_STAGE_SHIFT 4u
-#define GUI_BUSY_STAGE_MS (1ULL << GUI_BUSY_STAGE_SHIFT)
-#define GUI_BUSY_SIDE 20
-#define GUI_BUSY_REACH 7
-#define GUI_BUSY_EDGE 8
+#define BUSY_SHOW_DELAY_MS 200ULL
+#define BUSY_MIN_VISIBLE_MS 256ULL
+#define BUSY_STAGES 64u
+#define BUSY_STAGE_SHIFT 4u
+#define BUSY_STAGE_MS (1ULL << BUSY_STAGE_SHIFT)
+#define BUSY_SIDE 20
+#define BUSY_REACH 7
+#define BUSY_EDGE 8
 
 // The circle:
 //   - when the window last found a request in place, one past the millisecond, and 0 where none is.
@@ -51,120 +51,120 @@ typedef struct
     unsigned int *red_blue;
     unsigned int *green;
     unsigned int *rest;
-    GuiColor *under;
-    GuiRect under_rect;
-    GuiRect positioned_rect;
+    Color *under;
+    Rect under_rect;
+    Rect positioned_rect;
     int under_saved;
     unsigned int stage_drawn;
-} GuiBusy;
+} Busy;
 
 // a circle with nothing asked; and its cell given back
-void gui_busy_init(const GuiBusyStillCfg *args);
+void busy_init(const BusyStillCfg *args);
 // whether an ask is; and when it began to, in `*since`: 1, or 0 where none is
-void gui_busy_work(const GuiBusyRunningCfg *args);
-int gui_busy_waiting(const GuiBusySinceCfg *args);
+void busy_work(const BusyRunningCfg *args);
+int busy_waiting(const BusySinceCfg *args);
 // a tick. The circle comes where a request is past the wait. It goes where none is and its least time is past. The
 // result is 1 where it came or went. Then the milliseconds from `now` until the next tick, 0 where none is due
-int gui_busy_tick(const GuiBusyRunningCfg *args);
-unsigned long long gui_busy_next_deadline_ms(const GuiBusyCfg *args);
+int busy_tick(const BusyRunningCfg *args);
+unsigned long long busy_next_deadline_ms(const BusyCfg *args);
 // the stage located, the first while it is stationary; and whether it is stationary, its pictures made again
 // for it
-unsigned int gui_busy_stage_at(const GuiBusyCfg *args);
-void gui_busy_still(const GuiBusyStillCfg *args);
+unsigned int busy_stage_at(const BusyCfg *args);
+void busy_still(const BusyStillCfg *args);
 // the circle's rectangle in `frame`, at the editor's foot on its right
-GuiRect gui_busy_rect(const GuiBusyFrameCfg *args);
+Rect busy_rect(const BusyFrameCfg *args);
 // the circle positioned at the end of a whole frame, with its pictures made where the frame needs them. The code first
 // keeps the pixels under it. Then a step of its stage alone: the kept pixels go back and the stage blits over them.
 // The result is the rectangle to show again, empty where the code kept none
-void gui_busy_draw(const GuiBusyFrameCfg *args);
-GuiRect gui_busy_redrawn(const GuiBusyFrameCfg *args);
-struct GuiBusyFrameCfg
+void window_busy_draw(const BusyFrameCfg *args);
+Rect busy_redrawn(const BusyFrameCfg *args);
+struct BusyFrameCfg
 {
     unsigned long long now_ms;
-    GuiBusy *busy;
-    const GuiFrame *frame;
-    GuiRaster *raster;
-    const GuiPalette *palette;
+    Busy *busy;
+    const WindowFrame *frame;
+    Raster *raster;
+    const Palette *palette;
 };
 
-struct GuiBusyRunningCfg
+struct BusyRunningCfg
 {
     unsigned long long now_ms;
-    GuiBusy *busy;
+    Busy *busy;
     int running;
 };
 
-struct GuiBusyCfg
+struct BusyCfg
 {
     unsigned long long now_ms;
-    const GuiBusy *busy_read;
+    const Busy *busy_read;
 };
 
-struct GuiBusyStillCfg
+struct BusyStillCfg
 {
-    GuiBusy *busy;
+    Busy *busy;
     int still;
 };
 
-struct GuiBusySinceCfg
+struct BusySinceCfg
 {
-    const GuiBusy *busy_read;
+    const Busy *busy_read;
     unsigned long long *since;
 };
 
 typedef struct
 {
-    void (*init)(const GuiBusyStillCfg *args);
-    void (*still)(const GuiBusyStillCfg *args);
-} GuiBusyStillNs;
-EMBED_TABLE_LAYOUT(GuiBusyStillNs, init, still);
-EMBED_TABLE_STORAGE GuiBusyStillNs gui_busy_still_table EMBED_UNUSED = {
-    .init = gui_busy_init,
-    .still = gui_busy_still,
+    void (*init)(const BusyStillCfg *args);
+    void (*still)(const BusyStillCfg *args);
+} BusyStillNs;
+EMBED_TABLE_LAYOUT(BusyStillNs, init, still);
+EMBED_TABLE_STORAGE BusyStillNs busy_still_table EMBED_UNUSED = {
+    .init = busy_init,
+    .still = busy_still,
 };
 
 typedef struct
 {
-    void (*work)(const GuiBusyRunningCfg *args);
-    int (*tick)(const GuiBusyRunningCfg *args);
-} GuiBusyRunningNs;
-EMBED_TABLE_LAYOUT(GuiBusyRunningNs, work, tick);
-EMBED_TABLE_STORAGE GuiBusyRunningNs gui_busy_running EMBED_UNUSED = {
-    .work = gui_busy_work,
-    .tick = gui_busy_tick,
+    void (*work)(const BusyRunningCfg *args);
+    int (*tick)(const BusyRunningCfg *args);
+} BusyRunningNs;
+EMBED_TABLE_LAYOUT(BusyRunningNs, work, tick);
+EMBED_TABLE_STORAGE BusyRunningNs busy_running EMBED_UNUSED = {
+    .work = busy_work,
+    .tick = busy_tick,
 };
 
 typedef struct
 {
-    int (*waiting)(const GuiBusySinceCfg *args);
-} GuiBusySinceNs;
-EMBED_TABLE_LAYOUT(GuiBusySinceNs, waiting);
-EMBED_TABLE_STORAGE GuiBusySinceNs gui_busy_since EMBED_UNUSED = {
-    .waiting = gui_busy_waiting,
+    int (*waiting)(const BusySinceCfg *args);
+} BusySinceNs;
+EMBED_TABLE_LAYOUT(BusySinceNs, waiting);
+EMBED_TABLE_STORAGE BusySinceNs busy_since EMBED_UNUSED = {
+    .waiting = busy_waiting,
 };
 
 typedef struct
 {
-    unsigned long long (*next_deadline_ms)(const GuiBusyCfg *args);
-    unsigned int (*stage_at)(const GuiBusyCfg *args);
-} GuiBusyNs;
-EMBED_TABLE_LAYOUT(GuiBusyNs, next_deadline_ms, stage_at);
-EMBED_TABLE_STORAGE GuiBusyNs gui_busy EMBED_UNUSED = {
-    .next_deadline_ms = gui_busy_next_deadline_ms,
-    .stage_at = gui_busy_stage_at,
+    unsigned long long (*next_deadline_ms)(const BusyCfg *args);
+    unsigned int (*stage_at)(const BusyCfg *args);
+} BusyNs;
+EMBED_TABLE_LAYOUT(BusyNs, next_deadline_ms, stage_at);
+EMBED_TABLE_STORAGE BusyNs window_busy EMBED_UNUSED = {
+    .next_deadline_ms = busy_next_deadline_ms,
+    .stage_at = busy_stage_at,
 };
 
 typedef struct
 {
-    GuiRect (*rect)(const GuiBusyFrameCfg *args);
-    void (*draw)(const GuiBusyFrameCfg *args);
-    GuiRect (*redrawn)(const GuiBusyFrameCfg *args);
-} GuiBusyFrameNs;
-EMBED_TABLE_LAYOUT(GuiBusyFrameNs, rect, draw, redrawn);
-EMBED_TABLE_STORAGE GuiBusyFrameNs gui_busy_frame EMBED_UNUSED = {
-    .rect = gui_busy_rect,
-    .draw = gui_busy_draw,
-    .redrawn = gui_busy_redrawn,
+    Rect (*rect)(const BusyFrameCfg *args);
+    void (*draw)(const BusyFrameCfg *args);
+    Rect (*redrawn)(const BusyFrameCfg *args);
+} BusyFrameNs;
+EMBED_TABLE_LAYOUT(BusyFrameNs, rect, draw, redrawn);
+EMBED_TABLE_STORAGE BusyFrameNs busy_frame EMBED_UNUSED = {
+    .rect = busy_rect,
+    .draw = window_busy_draw,
+    .redrawn = busy_redrawn,
 };
 
 #endif

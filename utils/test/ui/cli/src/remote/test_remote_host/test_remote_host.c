@@ -26,7 +26,7 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #include "includes/platform/platform.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/messages/messages.h"
 #include "includes/plugins/plugins.h"
 #include "ui/cli/src/remote/remote_internal.h"
@@ -84,7 +84,7 @@ static unsigned long long s_now;
 static unsigned long long s_tick;
 // orior's folder, NULL where it has none, a folder of the run as it, and whether it finds its own program
 static const char *s_home;
-static char s_run_home[CLI_PATH_MAX_LEN];
+static char s_run_home[PATH_MAX_LEN];
 static int s_programless;
 // whether a link refuses to begin, whether it attaches, and whether the link loses its session. The link's begins,
 // detaches, sends and ends, and the host's steps, with the step after which the first session ends
@@ -226,24 +226,24 @@ static unsigned long long standard_given(int output)
 }
 
 // the host's thread, started by the CLI's thread call, or refused where the case says
-static int thread_start_given(const CliThreadCtx *args)
+static int thread_start_given(const ThreadCtx *args)
 {
     if (s_stand && s_worker_refused)
     {
         return 0;
     }
-    return cli_thread_internal.thread_start(args);
+    return thread_internal.thread_start(args);
 }
 
-static const CliThreadNs s_test_threads = {.thread_start = thread_start_given,
-                                           .job_start = cli_thread_job_start,
-                                           .job_waited = cli_thread_job_waited};
+static const ThreadNs s_test_threads = {.thread_start = thread_start_given,
+                                           .job_start = thread_job_start,
+                                           .job_waited = thread_job_waited};
 
 static unsigned long long clock_given(void)
 {
     if (!s_stand)
     {
-        return cli_clock_milliseconds();
+        return clock_milliseconds();
     }
     s_now += s_tick;
     return s_now;
@@ -261,32 +261,32 @@ static void pause_given(const QueryMillisecondsCtx *args)
 
 static const QueryMillisecondsNs s_test_pause = {.pause = pause_given};
 
-static int home_given(const CliFolderCtx *args)
+static int home_given(const FolderCtx *args)
 {
     if (!s_stand)
     {
-        return cli_home_folder(args);
+        return machine_home_folder(args);
     }
     if (s_home == NULL)
     {
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folder_out, .src = s_home, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folder_out, .src = s_home, .cap = PATH_MAX_LEN});
     return 1;
 }
 
-static const CliFolderNs s_test_folder = {.temp_folder = cli_temp_folder,
+static const FolderNs s_test_folder = {.temp_folder = platform_temp_folder,
                                           .home_folder = home_given,
-                                          .home_plugins = cli_home_plugins,
-                                          .home_languages = cli_home_languages};
+                                          .home_plugins = machine_home_plugins,
+                                          .home_languages = machine_home_languages};
 
-static int program_own_given(const CliPathCapacityCtx *args)
+static int program_own_given(const PathCapacityCtx *args)
 {
-    return (s_stand && s_programless) ? 0 : cli_program_own(args);
+    return (s_stand && s_programless) ? 0 : platform_program_own(args);
 }
 
-static const CliPathCapacityNs s_test_program = {
-    .program_own = program_own_given, .folder_current = cli_folder_current, .file_pick = cli_file_pick};
+static const PathCapacityNs s_test_program = {
+    .program_own = program_own_given, .folder_current = platform_folder_current, .file_pick = platform_file_pick};
 
 static int begun_given(const CliRemoteCfg *args)
 {
@@ -476,11 +476,11 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 #define platform_local_listened listened_given
 #define platform_local_joined joined_given
 #define platform_standard_stream standard_given
-#define cli_thread_internal s_test_threads
-#define cli_clock_milliseconds clock_given
+#define thread_internal s_test_threads
+#define clock_milliseconds clock_given
 #define query_milliseconds_internal s_test_pause
-#define cli_folder_internal s_test_folder
-#define cli_path_capacity_internal s_test_program
+#define folder_internal s_test_folder
+#define path_capacity_internal s_test_program
 #define cli_remote s_test_remote
 #define cli_remote_host_table s_test_host
 #define cli_remote_far_taken far_taken_given
@@ -498,11 +498,11 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 #undef platform_local_listened
 #undef platform_local_joined
 #undef platform_standard_stream
-#undef cli_thread_internal
-#undef cli_clock_milliseconds
+#undef thread_internal
+#undef clock_milliseconds
 #undef query_milliseconds_internal
-#undef cli_folder_internal
-#undef cli_path_capacity_internal
+#undef folder_internal
+#undef path_capacity_internal
 #undef cli_remote
 #undef cli_remote_host_table
 #undef cli_remote_far_taken
@@ -558,10 +558,10 @@ void tearDown(void)
 
 void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names(void)
 {
-    char none[CLI_PATH_MAX_LEN];
-    char one[CLI_PATH_MAX_LEN];
-    char again[CLI_PATH_MAX_LEN];
-    char other[CLI_PATH_MAX_LEN];
+    char none[PATH_MAX_LEN];
+    char one[PATH_MAX_LEN];
+    char again[PATH_MAX_LEN];
+    char other[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = none, .err_msg = &err_msg));
@@ -572,16 +572,16 @@ void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_pat
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = other, .tree = "/srv/other",
                                 .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING(one, again);
-    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = CLI_PATH_MAX_LEN}));
-    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = one, .other = none, .cap = CLI_PATH_MAX_LEN}));
+    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = PATH_MAX_LEN}));
+    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = one, .other = none, .cap = PATH_MAX_LEN}));
     // Each name of a socket is 32 hex digits and ".sock", in the folder "remote" of orior's own folder
-    const char *const named = cellul.chr_last(&(CatenaFinitaCfg){.src = one, .cap = CLI_PATH_MAX_LEN, .byte = '/'});
+    const char *const named = cellul.chr_last(&(CatenaFinitaCfg){.src = one, .cap = PATH_MAX_LEN, .byte = '/'});
     TEST_ASSERT_NOT_NULL(named);
     // the last '/' lies inside the path
     const size_t folder = (size_t)(named - one) + 1u;
     CLI_TEST_ASSERT_CONTAINS("/remote/", one);
     TEST_ASSERT_EQUAL_UINT64(folder + 32u + sizeof(".sock") - 1u,
-                             cellul.len(&(CatenaFinitaCfg){.src = one, .cap = CLI_PATH_MAX_LEN}));
+                             cellul.len(&(CatenaFinitaCfg){.src = one, .cap = PATH_MAX_LEN}));
     TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = none, .other = one, .bytes = folder}));
     CLI_TEST_ASSERT_CONTAINS(".sock", one + folder + 32u);
 }
@@ -592,7 +592,7 @@ void test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_
     // platform_local_listened of Windows listens on no socket, and so no host begins there
     TEST_IGNORE_MESSAGE("a host on Windows has no local socket to listen on");
 #endif
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = "/srv/held",
@@ -604,13 +604,13 @@ void test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_
     TEST_ASSERT_NULL(cli_remote_host_tree());
     cli_remote_host_ended();
     // a tree past the room of a path, which a copy would cut to another folder
-    static char s_long[CLI_PATH_MAX_LEN + 8u];
+    static char s_long[PATH_MAX_LEN + 8u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'f', .bytes = sizeof(s_long) - 1u});
     s_long[0] = '/';
     err_msg.at = 0ULL;
     TEST_ASSERT_FALSE(host_held(path, s_long, &err_msg));
     (void)mmgr_line_finish(&err_msg);
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-host.folder-host-too-long"), why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-host.folder-host-too-long"), why);
     TEST_ASSERT_NULL(cli_remote_host_tree());
 }
 
@@ -656,31 +656,31 @@ static int host_pathed(char *path)
 void test_a_hosts_path_needs_oriors_folder_a_path_that_fits_and_a_folder_it_can_make(void)
 {
     s_stand = 1;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     // with no folder of orior's, no path
     s_home = NULL;
     TEST_ASSERT_FALSE(host_pathed(path));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-host.cannot-find-orior-folder"), s_host_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-host.cannot-find-orior-folder"), s_host_why);
     // a folder whose socket's path passes a path's room
-    static char s_long_home[CLI_PATH_MAX_LEN - 20u];
+    static char s_long_home[PATH_MAX_LEN - 20u];
     memor.set(&(MemoriaCfg){.dst = s_long_home, .val = 'h', .bytes = sizeof(s_long_home) - 1u});
     s_long_home[0] = '/';
     s_home = s_long_home;
     TEST_ASSERT_FALSE(host_pathed(path));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-host.socket-path-host-too"), s_host_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-host.socket-path-host-too"), s_host_why);
 #if !defined(_WIN32)
     // a folder that the call cannot make
     s_home = "/proc/orior-no-such-folder";
     TEST_ASSERT_FALSE(host_pathed(path));
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-host.cannot-make-folder-socket"), s_host_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-host.cannot-make-folder-socket"), s_host_why);
 #endif
     // with no program of its own found, the path hashes the tree alone
-    char hashed[CLI_PATH_MAX_LEN];
+    char hashed[PATH_MAX_LEN];
     s_home = s_run_home;
     TEST_ASSERT_TRUE(host_pathed(hashed));
     s_programless = 1;
     TEST_ASSERT_TRUE(host_pathed(path));
-    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = path, .other = hashed, .cap = CLI_PATH_MAX_LEN}));
+    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){.src = path, .other = hashed, .cap = PATH_MAX_LEN}));
 }
 
 void test_a_host_that_cannot_listen_does_not_begin_or_hold_its_tree(void)
@@ -896,18 +896,18 @@ void test_a_serve_with_no_host_to_join_begins_one_or_says_why_it_could_not(void)
     s_joins_failed = 1000u;
     s_worker_refused = 1;
     TEST_ASSERT_FALSE(served());
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-host.thread-host-remote-mode"), s_host_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-host.thread-host-remote-mode"), s_host_why);
     // a host whose thread starts but never listens, and a host that cannot listen, which says why
     s_worker_refused = 0;
     s_tick = 1000ULL;
     TEST_ASSERT_FALSE(served());
-    TEST_ASSERT_EQUAL_STRING(cli_message("remote-host.host-remote-mode-did"), s_host_why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("remote-host.host-remote-mode-did"), s_host_why);
     TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_host_thread_live));
     cli_remote_host_ended();
     s_listen_refused = 1;
     TEST_ASSERT_FALSE(served());
     TEST_ASSERT_NOT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = s_host_why, .cap = sizeof(s_host_why), .other = ": ", .other_cap = CLI_POOL_BYTES}));
+        &(CatenaFinitaCfg){.src = s_host_why, .cap = sizeof(s_host_why), .other = ": ", .other_cap = POOL_BYTES}));
 }
 
 void test_a_serve_passes_its_input_to_the_host_and_the_hosts_bytes_to_its_output(void)

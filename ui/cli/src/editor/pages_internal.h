@@ -50,9 +50,9 @@ typedef struct CliPaged
 {
     int reserved;
     struct CliPaged *next;
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     FilePaged paged;
-    CliThread reader;
+    Thread reader;
     int viewed;
     unsigned long long view_top;
     unsigned long long view_at;
@@ -61,7 +61,7 @@ typedef struct CliPaged
 // the first of the paged texts stored, which only a job of the pages reads and writes (cli_pages.c)
 extern CliPaged *g_cli_paged;
 // the wake of the indexes (cli_pages.c)
-extern CliWake g_cli_index_wake;
+extern Wake g_cli_index_wake;
 // `run` with `context` run as one job of the pages (cli_pages.c)
 void cli_pages_run(void (*run)(void *context), void *context);
 

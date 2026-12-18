@@ -12,7 +12,7 @@
 #define REPLAY_RUN_BYTES 8u
 #define REPLAY_RUN_DIGITS 16u
 
-// the words of the types of the input of a pad, in the order of their types from GUI_INPUT_PAD_BUTTON on
+// the words of the types of the input of a pad, in the order of their types from INPUT_PAD_BUTTON on
 static const char *const s_pad_types[4] = {"button", "axis", "joined", "left"};
 
 // the words of a key that goes down and of a key that comes up
@@ -30,12 +30,12 @@ void reddo2d_replay_begun(const Reddo2dReplayCfg *args)
 
 void reddo2d_replay_input_put(const Reddo2dReplayCfg *args)
 {
-    const GuiInput *const input = args->input;
+    const Input *const input = args->input;
     VerbaLinea *const line = &args->replay->text.line;
     const int key =
-        ((input->type == GUI_INPUT_KEY_PRESSED) && (input->repeat == 0u)) || (input->type == GUI_INPUT_KEY_RELEASED);
-    const int pad = (input->type >= GUI_INPUT_PAD_BUTTON) && (input->type <= GUI_INPUT_PAD_LEFT);
-    const int blur = input->type == GUI_INPUT_BLUR;
+        ((input->type == INPUT_KEY_PRESSED) && (input->repeat == 0u)) || (input->type == INPUT_KEY_RELEASED);
+    const int pad = (input->type >= INPUT_PAD_BUTTON) && (input->type <= INPUT_PAD_LEFT);
+    const int blur = input->type == INPUT_BLUR;
     if (!key && !pad && !blur)
     {
         return;
@@ -50,14 +50,14 @@ void reddo2d_replay_input_put(const Reddo2dReplayCfg *args)
         mmgr_line_put(line, " key ");
         mmgr_line_put(line, input->name);
         mmgr_line_ch(line, ' ');
-        mmgr_line_put(line, (input->type == GUI_INPUT_KEY_PRESSED) ? s_pressed : s_released);
+        mmgr_line_put(line, (input->type == INPUT_KEY_PRESSED) ? s_pressed : s_released);
     }
     else
     {
         mmgr_line_put(line, " pad ");
         mmgr_line_decimal(line, input->pad, 1u);
         mmgr_line_ch(line, ' ');
-        mmgr_line_put(line, s_pad_types[input->type - GUI_INPUT_PAD_BUTTON]);
+        mmgr_line_put(line, s_pad_types[input->type - INPUT_PAD_BUTTON]);
         mmgr_line_ch(line, ' ');
         mmgr_line_decimal(line, input->control, 1u);
         mmgr_line_ch(line, ' ');
@@ -117,7 +117,7 @@ static unsigned int replay_input_read(const StatementWord *words, unsigned int c
     made->kind = REDDO2D_REPLAY_INPUT;
     if (statement_word_is(words[1], "blur"))
     {
-        made->type = GUI_INPUT_BLUR;
+        made->type = INPUT_BLUR;
         return (count == 2u) ? REDDO2D_READ : REDDO2D_UNKNOWN;
     }
     if (statement_word_is(words[1], "key"))
@@ -128,7 +128,7 @@ static unsigned int replay_input_read(const StatementWord *words, unsigned int c
             return REDDO2D_UNKNOWN;
         }
         const int pressed = statement_word_is(words[3], s_pressed);
-        made->type = pressed ? GUI_INPUT_KEY_PRESSED : GUI_INPUT_KEY_RELEASED;
+        made->type = pressed ? INPUT_KEY_PRESSED : INPUT_KEY_RELEASED;
         const unsigned int answer = statement_name_set(made->name, words[2]);
         return ((answer == REDDO2D_READ) && !pressed && !statement_word_is(words[3], s_released)) ? REDDO2D_UNKNOWN
                                                                                                   : answer;
@@ -149,7 +149,7 @@ static unsigned int replay_input_read(const StatementWord *words, unsigned int c
     {
         return REDDO2D_NUMBER;
     }
-    made->type = GUI_INPUT_PAD_BUTTON + type;
+    made->type = INPUT_PAD_BUTTON + type;
     // a pad, a control and a value of the window fit their fields, and a number past them reads as its own bits
     made->pad = (unsigned int)numbers[0];
     made->control = (unsigned int)numbers[1];
@@ -287,7 +287,7 @@ unsigned int reddo2d_replay_given(const Reddo2dReplayCfg *args)
          replay->at += 1u)
     {
         const Reddo2dReplayLine *const line = &replay->lines[replay->at];
-        const GuiInput input = {
+        const Input input = {
             .type = line->type, .name = line->name, .pad = line->pad, .control = line->control, .value = line->value};
         args->input_put(args->context, &input);
         given += 1u;

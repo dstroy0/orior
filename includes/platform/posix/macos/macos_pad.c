@@ -21,7 +21,7 @@ static const int s_usages[MACOS_PAD_USAGES] = {0x04, 0x05, 0x08};
 typedef struct
 {
     unsigned int count;
-    GuiGamepadElement elements[GUI_GAMEPAD_ELEMENTS];
+    GamepadElement elements[GAMEPAD_ELEMENTS];
 } MacosPadDevice;
 
 // The pads: 1 where the window reads them, the manager, the pads of the system, and a device for each pad. Then the
@@ -30,8 +30,8 @@ typedef struct
 {
     int on;
     IOHIDManagerRef manager;
-    GuiGamepads pads;
-    MacosPadDevice devices[GUI_GAMEPADS];
+    Gamepads pads;
+    MacosPadDevice devices[GAMEPADS];
     MacosPadDevice staged;
 } MacosPads;
 static MacosPads s_pads;
@@ -69,7 +69,7 @@ static void macos_pad_laid(IOHIDDeviceRef device, MacosPadDevice *staged)
         return;
     }
     const CFIndex count = CFArrayGetCount(elements);
-    for (CFIndex at = 0; (at < count) && (staged->count < GUI_GAMEPAD_ELEMENTS); at += 1)
+    for (CFIndex at = 0; (at < count) && (staged->count < GAMEPAD_ELEMENTS); at += 1)
     {
         const IOHIDElementRef element = (IOHIDElementRef)CFArrayGetValueAtIndex(elements, at);
         const IOHIDElementType type = IOHIDElementGetType(element);
@@ -80,7 +80,7 @@ static void macos_pad_laid(IOHIDDeviceRef device, MacosPadDevice *staged)
         }
         CFRetain(element);
         // the logical range and the size of a report of the HID fit in an int and an unsigned int
-        staged->elements[staged->count] = (GuiGamepadElement){
+        staged->elements[staged->count] = (GamepadElement){
             .handle = (void *)element,
             .page = IOHIDElementGetUsagePage(element),
             .usage = IOHIDElementGetUsage(element),
@@ -91,7 +91,7 @@ static void macos_pad_laid(IOHIDDeviceRef device, MacosPadDevice *staged)
         staged->count += 1u;
     }
     CFRelease(elements);
-    (void)EMBED_CALL(gui_gamepads.laid, GuiGamepadsCfg, .elements = staged->elements, .count = staged->count);
+    (void)EMBED_CALL(gamepads.laid, GamepadsCfg, .elements = staged->elements, .count = staged->count);
 }
 
 // A value that changed on a pad: its control found by its page and its usage, put in the raw state, and given
@@ -100,24 +100,24 @@ static void macos_pad_value(void *context, IOReturn result, void *sender, IOHIDV
     (void)context;
     (void)result;
     const unsigned int pad =
-        EMBED_CALL(gui_gamepads.found, GuiGamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)sender);
-    if ((s_pads.on == 0) || (pad == GUI_GAMEPADS))
+        EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)sender);
+    if ((s_pads.on == 0) || (pad == GAMEPADS))
     {
         return;
     }
     const IOHIDElementRef element = IOHIDValueGetElement(value);
     const MacosPadDevice *const device = &s_pads.devices[pad];
-    const GuiGamepadElement *const found = EMBED_CALL(
-        gui_gamepads.element_found, GuiGamepadsCfg, .elements_read = device->elements, .count = device->count,
+    const GamepadElement *const found = EMBED_CALL(
+        gamepads.element_found, GamepadsCfg, .elements_read = device->elements, .count = device->count,
         .page = IOHIDElementGetUsagePage(element), .usage = IOHIDElementGetUsage(element));
-    if ((found == NULL) || (found->kind == GUI_GAMEPAD_NONE))
+    if ((found == NULL) || (found->kind == GAMEPAD_NONE))
     {
         return;
     }
     // the value holds `bits` bits, and element_put takes the sign of a value below 0 from its top bit
-    EMBED_CALL(gui_gamepads.element_put, GuiGamepadsCfg, .element = found, .raw = &s_pads.pads.slots[pad].raw,
+    EMBED_CALL(gamepads.element_put, GamepadsCfg, .element = found, .raw = &s_pads.pads.slots[pad].raw,
                .value = (int)IOHIDValueGetIntegerValue(value));
-    EMBED_CALL(gui_gamepads.raw_given, GuiGamepadsCfg, .pads = &s_pads.pads, .pad = pad);
+    EMBED_CALL(gamepads.raw_given, GamepadsCfg, .pads = &s_pads.pads, .pad = pad);
 }
 
 // A device that the manager matched joined: its vendor, its product, its version and its name, then its controls.
@@ -127,12 +127,12 @@ static void macos_pad_matched(void *context, IOReturn result, void *sender, IOHI
     (void)context;
     (void)result;
     (void)sender;
-    if ((s_pads.on == 0) || (EMBED_CALL(gui_gamepads.found, GuiGamepadsCfg, .pads = &s_pads.pads,
-                                        .handle = (uintptr_t)device) != GUI_GAMEPADS))
+    if ((s_pads.on == 0) || (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads,
+                                        .handle = (uintptr_t)device) != GAMEPADS))
     {
         return;
     }
-    char name[GUI_GAMEPAD_NAME_BYTES] = {0};
+    char name[GAMEPAD_NAME_BYTES] = {0};
     const CFTypeRef product = IOHIDDeviceGetProperty(device, CFSTR(kIOHIDProductKey));
     if ((product != NULL) && (CFGetTypeID(product) == CFStringGetTypeID()))
     {
@@ -140,11 +140,11 @@ static void macos_pad_matched(void *context, IOReturn result, void *sender, IOHI
     }
     macos_pad_laid(device, &s_pads.staged);
     const unsigned int pad =
-        EMBED_CALL(gui_gamepads.joined, GuiGamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device,
+        EMBED_CALL(gamepads.joined, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device,
                    .vendor = macos_pad_number(device, CFSTR(kIOHIDVendorIDKey)),
                    .product = macos_pad_number(device, CFSTR(kIOHIDProductIDKey)),
                    .version = macos_pad_number(device, CFSTR(kIOHIDVersionNumberKey)), .name = name);
-    if (pad == GUI_GAMEPADS)
+    if (pad == GAMEPADS)
     {
         macos_pad_released(&s_pads.staged);
         return;
@@ -155,15 +155,15 @@ static void macos_pad_matched(void *context, IOReturn result, void *sender, IOHI
     for (unsigned int at = 0u; at < joined->count; at += 1u)
     {
         IOHIDValueRef value = NULL;
-        if ((joined->elements[at].kind != GUI_GAMEPAD_NONE) &&
+        if ((joined->elements[at].kind != GAMEPAD_NONE) &&
             (IOHIDDeviceGetValue(device, (IOHIDElementRef)joined->elements[at].handle, &value) == kIOReturnSuccess) &&
             (value != NULL))
         {
-            EMBED_CALL(gui_gamepads.element_put, GuiGamepadsCfg, .element = &joined->elements[at],
+            EMBED_CALL(gamepads.element_put, GamepadsCfg, .element = &joined->elements[at],
                        .raw = &s_pads.pads.slots[pad].raw, .value = (int)IOHIDValueGetIntegerValue(value));
         }
     }
-    EMBED_CALL(gui_gamepads.raw_given, GuiGamepadsCfg, .pads = &s_pads.pads, .pad = pad);
+    EMBED_CALL(gamepads.raw_given, GamepadsCfg, .pads = &s_pads.pads, .pad = pad);
     IOHIDDeviceRegisterInputValueCallback(device, macos_pad_value, NULL);
 }
 
@@ -174,13 +174,13 @@ static void macos_pad_removed(void *context, IOReturn result, void *sender, IOHI
     (void)result;
     (void)sender;
     const unsigned int pad =
-        EMBED_CALL(gui_gamepads.found, GuiGamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device);
-    if (pad == GUI_GAMEPADS)
+        EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device);
+    if (pad == GAMEPADS)
     {
         return;
     }
     macos_pad_released(&s_pads.devices[pad]);
-    EMBED_CALL(gui_gamepads.left, GuiGamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device);
+    EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device);
 }
 
 // The matches of the manager: a dictionary of page 1 and a usage for each usage of a pad. NULL where the system has no
@@ -188,7 +188,7 @@ static void macos_pad_removed(void *context, IOReturn result, void *sender, IOHI
 static CFArrayRef macos_pads_matching(void)
 {
     CFDictionaryRef matches[MACOS_PAD_USAGES] = {NULL, NULL, NULL};
-    const int page = (int)GUI_GAMEPAD_PAGE_DESKTOP;
+    const int page = (int)GAMEPAD_PAGE_DESKTOP;
     const CFNumberRef page_number = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &page);
     unsigned int made = 0u;
     for (unsigned int at = 0u; (at < MACOS_PAD_USAGES) && (page_number != NULL); at += 1u)
@@ -230,10 +230,10 @@ int macos_pads_on(const MacosPadsCfg *args)
     {
         return s_pads.pads.context == args->context;
     }
-    const GuiSystemPadsCfg *const given = args->pads;
-    if (EMBED_CALL(gui_gamepads.begun, GuiGamepadsCfg, .pads = &s_pads.pads, .platform = "Mac OS X",
+    const SystemPadsCfg *const given = args->pads;
+    if (EMBED_CALL(gamepads.begun, GamepadsCfg, .pads = &s_pads.pads, .platform = "Mac OS X",
                    .mappings = given->mappings, .mappings_count = given->mappings_count, .each = args->each,
-                   .context = args->context, .owner = given->owner) != GUI_GAMEPAD_READ)
+                   .context = args->context, .owner = given->owner) != GAMEPAD_READ)
     {
         return 0;
     }
@@ -275,12 +275,12 @@ void macos_pads_off(const MacosPadsCfg *args)
     {
         return;
     }
-    for (unsigned int pad = 0u; pad < GUI_GAMEPADS; pad += 1u)
+    for (unsigned int pad = 0u; pad < GAMEPADS; pad += 1u)
     {
         if (s_pads.pads.slots[pad].joined == 1u)
         {
             macos_pad_released(&s_pads.devices[pad]);
-            EMBED_CALL(gui_gamepads.left, GuiGamepadsCfg, .pads = &s_pads.pads,
+            EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads,
                        .handle = s_pads.pads.slots[pad].handle);
         }
     }

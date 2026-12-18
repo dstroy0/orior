@@ -20,7 +20,7 @@
 // A run viewed while its writer writes: its path and its shared memory mapped
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     QryShared *run;
 } CliView;
 
@@ -28,16 +28,16 @@ typedef struct
 // member of to append to. A job of the query ring reads and writes each
 static const CarcerMovableEntry *s_views;
 static unsigned int s_views_capacity;
-static char s_member[CLI_PATH_MAX_LEN];
+static char s_member[PATH_MAX_LEN];
 static int s_membered;
 
 // The jobs that reach the views and the runs of the window, one at a time, on a claim and job ring of their own
-static CliJobRing s_qry_jobs = CLI_JOB_RING_INIT(s_qry_jobs);
+static JobRing s_qry_jobs = JOB_RING_INIT(s_qry_jobs);
 
 // `run` with `context` run as one job of the query ring
 static void cli_qry_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_qry_jobs, run, context);
+    job_ring_run(&s_qry_jobs, run, context);
 }
 
 typedef struct
@@ -80,7 +80,7 @@ static QryShared *cli_view(const QryCtx *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_views, .offset = (embed_word)at * sizeof(view), .dst = &view, .bytes = sizeof(view)});
         found = ((view.run != NULL) &&
-                 (cellul.eq(&(CatenaFinitaCfg){.src = view.path, .other = args->path, .cap = CLI_POOL_BYTES})))
+                 (cellul.eq(&(CatenaFinitaCfg){.src = view.path, .other = args->path, .cap = POOL_BYTES})))
                     ? at
                     : found;
         free_view = ((view.run == NULL) && (free_view == s_views_capacity)) ? at : free_view;
@@ -90,7 +90,7 @@ static QryShared *cli_view(const QryCtx *args)
     {
         const unsigned int capacity = (s_views_capacity != 0u) ? s_views_capacity * 2u : 4u;
         const CarcerMovableEntry *const grown =
-            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(CliView), g_cli_runs_owner);
+            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(CliView), g_runs_owner);
         if (grown != NULL)
         {
             for (unsigned int at = 0u; at < capacity; at += 1u)
@@ -108,7 +108,7 @@ static QryShared *cli_view(const QryCtx *args)
             }
             if (s_views != NULL)
             {
-                (void)g_platform_guard->movable_buf_release(s_views, g_cli_runs_owner);
+                (void)g_platform_guard->movable_buf_release(s_views, g_runs_owner);
             }
             free_view = s_views_capacity;
             s_views = grown;
@@ -120,7 +120,7 @@ static QryShared *cli_view(const QryCtx *args)
     {
         QryShared *const run = qry_member_shared(args->path);
         if ((run == NULL) || (free_view == s_views_capacity) ||
-            (cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) >= CLI_PATH_MAX_LEN))
+            (cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) >= PATH_MAX_LEN))
         {
             if (run != NULL)
             {
@@ -133,7 +133,7 @@ static QryShared *cli_view(const QryCtx *args)
         memor.cpy(
             &(MemoriaCfg){.dst = view.path,
                           .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
         view.run = run;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = s_views, .offset = (embed_word)free_view * sizeof(view), .src = &view, .bytes = sizeof(view)});
@@ -157,7 +157,7 @@ static QryShared *cli_view(const QryCtx *args)
 // whether a record's name is `name`
 EMBED_INLINE int cli_by_name(const QryCtx *args)
 {
-    return (args->record->name_length == cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES})) &&
+    return (args->record->name_length == cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES})) &&
            (memor.cmp(&(MemoriaCfg){
                 .src = QRY_RECORD_NAME(args->record), .other = args->name, .bytes = args->record->name_length}) == 0);
 }
@@ -178,8 +178,8 @@ static int cli_qry_joined_bytes_run(const CliQryPathOutCfg *args)
         return 1;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->path,
-                                                  .size_pointer = &size, .owner = g_cli_runs_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
+                                                  .size_pointer = &size, .owner = g_runs_owner);
     unsigned long long at = 0ULL;
     while ((bytes != NULL) && qry_record_read(bytes, size, &at, &record))
     {
@@ -187,10 +187,10 @@ static int cli_qry_joined_bytes_run(const CliQryPathOutCfg *args)
                         EMBED_CALL(cli_by_name, QryCtx, .record = record, .name = args->name) ? record->blob_length
                                                                                               : 0ULL);
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_runs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_runs_owner);
     if ((bytes == NULL) || (at != size))
     {
-        cli_message_put(&(CliMessageCfg){.id = "qry.cannot-read-all-run",
+        command_line_message_put(&(MessageCfg){.id = "qry.cannot-read-all-run",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){args->path},
@@ -229,7 +229,7 @@ unsigned int cli_qry_member_names(const CliQryDataCfg *args)
     const QryRecord *record = NULL;
     while (qry_record_read(args->data, args->size, &at, &record))
     {
-        char name[CLI_NAME_MAX_LEN];
+        char name[NAME_MAX_LEN];
         VerbaLinea line = {name, sizeof(name), 0ULL};
         mmgr_line_put_n(&line, QRY_RECORD_NAME(record), record->name_length);
         mmgr_line_finish(&line);
@@ -237,14 +237,14 @@ unsigned int cli_qry_member_names(const CliQryDataCfg *args)
         unsigned int each = 0u;
         while (!seen && (each < count))
         {
-            seen = cellul.eq(&(CatenaFinitaCfg){.src = args->names[each], .other = name, .cap = CLI_POOL_BYTES});
+            seen = cellul.eq(&(CatenaFinitaCfg){.src = args->names[each], .other = name, .cap = POOL_BYTES});
             each += 1u;
         }
         if (!seen && (count < args->capacity))
         {
             memor.cpy(&(MemoriaCfg){.dst = args->names[count],
                                     .src = name,
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}) + 1u});
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
             count += 1u;
         }
     }
@@ -280,24 +280,24 @@ static int cli_qry_append_run(const CliQryPathCfg *args)
     const void *bytes = args->bytes;
     if (args->priority > QRY_ORDINARY)
     {
-        cli_message_put(&(CliMessageCfg){.id = "qry.not-priority-0-panic",
+        command_line_message_put(&(MessageCfg){.id = "qry.not-priority-0-panic",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"priority"},
                                          .numbers = (const unsigned long long[]){(unsigned long long)(args->priority)},
                                          .number_count = 1u});
         return 0;
     }
-    if (!s_membered || (!cellul.eq(&(CatenaFinitaCfg){.src = s_member, .other = args->path, .cap = CLI_POOL_BYTES})))
+    if (!s_membered || (!cellul.eq(&(CatenaFinitaCfg){.src = s_member, .other = args->path, .cap = POOL_BYTES})))
     {
         if (s_membered)
         {
             qry_member_parted();
             s_membered = 0;
         }
-        if ((cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) >= CLI_PATH_MAX_LEN) ||
+        if ((cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) >= PATH_MAX_LEN) ||
             (qry_member_joined(args->path) == NULL))
         {
-            cli_message_put(&(CliMessageCfg){.id = "qry.no-writer-runs-run",
+            command_line_message_put(&(MessageCfg){.id = "qry.no-writer-runs-run",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"path"},
                                              .values = (const char *const[]){args->path},
@@ -307,13 +307,13 @@ static int cli_qry_append_run(const CliQryPathCfg *args)
         memor.cpy(
             &(MemoriaCfg){.dst = s_member,
                           .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
         s_membered = 1;
     }
     const int appended = qry_member_append(args->name, bytes, args->size, args->priority) != 0ULL;
     if (!appended)
     {
-        cli_message_put(&(CliMessageCfg){.id = "qry.not-record-type-run",
+        command_line_message_put(&(MessageCfg){.id = "qry.not-record-type-run",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){args->name},
@@ -368,7 +368,7 @@ static int cli_qry_stop_run(const CliQryPathOutCfg *args)
     }
     if (qry_member_joined(args->path) == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "qry.no-writer-runs-run",
+        command_line_message_put(&(MessageCfg){.id = "qry.no-writer-runs-run",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){args->path},
@@ -450,8 +450,8 @@ static int cli_qry_records_run(const CliQryPathFromEachCfg *args)
         return 1;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->path,
-                                                  .size_pointer = &size, .owner = g_cli_runs_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
+                                                  .size_pointer = &size, .owner = g_runs_owner);
     while ((bytes != NULL) && qry_record_read(bytes, size, &at, &record))
     {
         EMBED_CALL(args->each, CliEachRecordCfg, .context = args->context, .record = record, .sequence = sequence);
@@ -459,7 +459,7 @@ static int cli_qry_records_run(const CliQryPathFromEachCfg *args)
     }
     *args->rest = ((bytes != NULL) && (size > at)) ? size - at : 0ULL;
     *args->next = at;
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_runs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_runs_owner);
     return 0;
 }
 

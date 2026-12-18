@@ -86,7 +86,7 @@ static void paint_covered(SvgPaint *paint, VectorOutline *outline, unsigned int 
                                         : svg_gradient_color(source->gradient, x, (float)y);
             paint->row[across] = (share == 0u) ? 0u : svg_pixel_scaled(color, share);
         }
-        EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg,
+        EMBED_CALL(compositor_over, CompositorOverCfg,
                    .target = layer + ((size_t)y * paint->width) + (unsigned int)box[0], .source = paint->row,
                    .count = width);
     }
@@ -305,7 +305,7 @@ void svg_paint_nested(const SvgPaint *outer, SvgPaint *inner)
 
 // The first layer of the paint put over the raster. A raster of straight pixels takes each pixel that the layer
 // covers multiplied by its alpha and back. A raster of `premultiplied` pixels takes the layer over it as it is
-static void paint_raster_put(const SvgPaint *paint, GuiRaster *raster, unsigned int premultiplied)
+static void paint_raster_put(const SvgPaint *paint, Raster *raster, unsigned int premultiplied)
 {
     const embed_u32 *const pixels = paint->stack[0];
     // the part that the paint writes lies inside the raster: its places are not negative
@@ -315,7 +315,7 @@ static void paint_raster_put(const SvgPaint *paint, GuiRaster *raster, unsigned 
         const size_t start = ((size_t)y * raster->width) + (unsigned int)paint->left;
         if (premultiplied != 0u)
         {
-            EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg, .target = raster->pixels + start,
+            EMBED_CALL(compositor_over, CompositorOverCfg, .target = raster->pixels + start,
                        .source = pixels + start, .count = width);
             continue;
         }
@@ -323,7 +323,7 @@ static void paint_raster_put(const SvgPaint *paint, GuiRaster *raster, unsigned 
         {
             paint->row[x] = svg_premultiplied(raster->pixels[start + x]);
         }
-        EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg, .target = paint->row, .source = pixels + start,
+        EMBED_CALL(compositor_over, CompositorOverCfg, .target = paint->row, .source = pixels + start,
                    .count = width);
         for (unsigned int x = 0u; x < width; x += 1u)
         {
@@ -347,9 +347,9 @@ static void paint_raster_put(const SvgPaint *paint, GuiRaster *raster, unsigned 
 
 unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
 {
-    GuiRaster *const raster = args->raster;
+    Raster *const raster = args->raster;
     *args->shape_out = args->first_shape;
-    const GuiRect clip = raster->clip;
+    const Rect clip = raster->clip;
     const int clipped = (clip.width > 0) && (clip.height > 0);
     // the sides of a raster are far inside what an int holds
     SvgPaint paint = {.document = args->document_read,

@@ -155,7 +155,7 @@ static const char s_head[] = "#define A 1\n#define TWICE(x) ((x) * 2)\n#define A
 #define TEST_HEAD_LINES 12u
 
 // the tree of the cases, walked once for the process, and the line of the definition that the last search found
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 static int s_begun;
 static unsigned int s_found_line;
 static unsigned int s_found;
@@ -200,18 +200,18 @@ static void tree_begun(void)
     cli_unity_file(s_tree, "conditions.c", s_text);
     const char *const add[2] = {"add", "-A"};
     cli_unity_git(s_tree, add, 2u);
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_tree);
-    EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = s_tree);
-    CliWake pause = CLI_WAKE_INIT;
-    const unsigned long long last_ms = cli_clock_milliseconds() + 10000ULL;
-    while (cli_tree_unwalked() && (cli_clock_milliseconds() < last_ms))
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_tree);
+    EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = s_tree);
+    Wake pause = WAKE_INIT;
+    const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
+    while (tree_unwalked() && (clock_milliseconds() < last_ms))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
     }
-    TEST_ASSERT_FALSE_MESSAGE(cli_tree_unwalked(), "the tree is walked");
+    TEST_ASSERT_FALSE_MESSAGE(tree_unwalked(), "the tree is walked");
 }
 
-static void definition_kept(const CliUsageCfg *args)
+static void definition_kept(const UsageCfg *args)
 {
     s_found_line = args->line;
     s_found += 1u;
@@ -220,14 +220,14 @@ static void definition_kept(const CliUsageCfg *args)
 // the line of the definition in effect of the name X<at>, as the line that uses it reads it
 static unsigned int definition_of(unsigned int at)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "conditions.c", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "conditions.c", .joined = path);
     s_found = 0u;
     const unsigned int use = TEST_HEAD_LINES + (5u * TEST_CONDITIONS) + at;
     TEST_ASSERT_EQUAL_INT(
-        1, cli_symbols_definition(&(CliSymbolsPathContextCfg){
+        1, symbols_definition(&(SymbolsPathContextCfg){
                .path = path, .line = use, .col = 9u, .err_msg = &err_msg, .each_usage = definition_kept}));
     TEST_ASSERT_EQUAL_UINT(1u, s_found);
     return s_found_line;

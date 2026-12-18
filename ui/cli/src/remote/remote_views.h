@@ -31,11 +31,11 @@ typedef void (*CliRemoteViewEach)(void *context, const char *bytes, unsigned lon
 // passes the text to `each` with `context`, and lets it go. The answer is one of the three above
 int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context, VerbaLinea *err_msg);
 // the input `input` of the view under `key` sent to the far end, where the key is a file's
-void cli_remote_view_input(const char *key, const CliViewInput *input);
+void cli_remote_view_input(const char *key, const ViewInput *input);
 // The save of the view under `key` sent to the far end. 1 where the link took it, else 0 with why given
 int cli_remote_view_save(const char *key, VerbaLinea *err_msg);
 // 1 once for each run of texts and answers that came since the last ask, read on the window's thread. Then the reason
-// of the last refusal of a save into `why`, sized for CLI_ERR_MSG_MAX_LEN, where one came: 1, else 0
+// of the last refusal of a save into `why`, sized for ERR_MSG_MAX_LEN, where one came: 1, else 0
 int cli_remote_views_changed(void);
 int cli_remote_views_refused(char *why);
 // A body of the channel that came to the near end, on the mode's thread under its gate

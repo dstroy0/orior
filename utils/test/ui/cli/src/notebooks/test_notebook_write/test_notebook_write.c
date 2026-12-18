@@ -20,22 +20,22 @@ static const char s_notebook[] =
     "   \"display_name\": \"Python 3\",\n   \"language\": \"python\",\n   \"name\": \"python3\"\n  }\n },\n"
     " \"nbformat\": 4,\n \"nbformat_minor\": 5\n}\n";
 
-static CliJsonNode s_node[1u << 14u];
+static JsonTreeJsonNode s_node[1u << 14u];
 
 static char s_text[1u << 18u];
 
 static CfgJsonToken s_token[1u << 14u];
 
-static CliJson s_json;
+static Json s_json;
 
 static char s_out[1u << 16u];
 
 static char s_error[256];
 
 // the tree emptied
-static CliJson *tree_emptied(void)
+static Json *tree_emptied(void)
 {
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &s_json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &s_json,
                .node_json_node_pointer = s_node, .nodes_max = sizeof(s_node) / sizeof(s_node[0]), .text_out = s_text,
                .text_max = sizeof(s_text));
     return &s_json;

@@ -5,12 +5,12 @@
 // writes of itself
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/jupyter/jupyter_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
-    CliKernel *kernel;
-    const CliKernelReader *reader;
+    JupyterKernel *kernel;
+    const KernelReader *reader;
     const char *message;
     unsigned long long size;
     const char *parent;
@@ -21,13 +21,13 @@ typedef struct
 EMBED_INLINE void jupyter_reader_end(const JupyterReadersCtx *args)
 {
     (void)EMBED_ATOMIC_ADD_32(&args->kernel->read_state, 0xffffffffu);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &args->kernel->wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &args->kernel->wake);
 }
 
 // A reply to a request: the kernel, the id of the request that it answers, the reply, and whether a waiter took it
 typedef struct
 {
-    CliKernel *kernel;
+    JupyterKernel *kernel;
     const char *parent;
     const char *message;
     unsigned long long size;
@@ -39,11 +39,11 @@ static void jupyter_answered_job(void *context)
 {
     // Explicit cast reads the context as the reply
     CliKernelAnswer *const answer = (CliKernelAnswer *)context;
-    for (unsigned int at = 0u; !answer->answered && (at < CLI_KERNEL_WAITERS); at += 1u)
+    for (unsigned int at = 0u; !answer->answered && (at < KERNEL_WAITERS); at += 1u)
     {
-        CliKernelWaiter *const waiter = &answer->kernel->waiters[at];
+        KernelWaiter *const waiter = &answer->kernel->waiters[at];
         if (waiter->waiting &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = waiter->id, .other = answer->parent, .cap = CLI_POOL_BYTES})))
+            (cellul.eq(&(CatenaFinitaCfg){.src = waiter->id, .other = answer->parent, .cap = POOL_BYTES})))
         {
             mmgr_line_put_n(waiter->reply, answer->message, answer->size);
             waiter->waiting = 0;
@@ -58,23 +58,23 @@ static void jupyter_answered_job(void *context)
 EMBED_INLINE void jupyter_recv(const JupyterReadersCtx *args)
 {
     const char *parent = args->parent;
-    CliKernel *const kernel = args->reader->kernel;
+    JupyterKernel *const kernel = args->reader->kernel;
     if ((args->reader->socket == &kernel->shell) && (parent[0] != '\0'))
     {
-        EMBED_CALL(cli_jupyter_kernel_parent_internal.kernel_shell_answer, CliJupyterKernelParentCtx, .kernel = kernel,
+        EMBED_CALL(jupyter_kernel_parent_internal.kernel_shell_answer, JupyterKernelParentCtx, .kernel = kernel,
                    .parent = parent);
     }
     if (args->reader->replies && (parent[0] != '\0'))
     {
         CliKernelAnswer answer = {kernel, parent, args->message, args->size, 0};
-        cli_kernel_run(jupyter_answered_job, &answer);
+        kernel_run(jupyter_answered_job, &answer);
         if (answer.answered)
         {
-            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &kernel->wake);
+            EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &kernel->wake);
             return;
         }
     }
-    EMBED_CALL(kernel->recv, CliKernelRecvCfg, .context = kernel->context, .message = args->message,
+    EMBED_CALL(kernel->recv, KernelRecvCfg, .context = kernel->context, .message = args->message,
                .size = args->size);
 }
 
@@ -86,23 +86,23 @@ EMBED_INLINE void jupyter_recv(const JupyterReadersCtx *args)
 // it, the process ends, and the reader ends with its static end signal alone
 static void jupyter_socket_read(void *context)
 {
-    CliKernelReader *const reader = (CliKernelReader *)context;
+    KernelReader *const reader = (KernelReader *)context;
     const unsigned long long half = reader->capacity_bytes / 2ULL;
-    CliZmtpFrame frames[CLI_KERNEL_FRAMES];
+    ZmtpFrame frames[KERNEL_FRAMES];
     PlatformPoolPass pass;
     for (;;)
     {
-        const unsigned int count = EMBED_CALL(cli_zmtp_socket.receive, CliZmtpSocketCfg, .socket = reader->socket,
+        const unsigned int count = EMBED_CALL(zmtp_socket.receive, ZmtpSocketCfg, .socket = reader->socket,
                                               .capacity = reader->capacity, .capacity_bytes = half,
-                                              .frames_out = frames, .max = CLI_KERNEL_FRAMES);
+                                              .frames_out = frames, .max = KERNEL_FRAMES);
         if ((count == 0u) || !platform_pool_pass_entered(&pass))
         {
             break;
         }
         VerbaLinea out = {(char *)reader->capacity + half, half, 0ULL};
-        char parent[CLI_KERNEL_ID];
+        char parent[KERNEL_ID];
         parent[0] = '\0';
-        if (EMBED_CALL(cli_jupyter_out_internal.kernel_message_write, CliJupyterOutCtx, .reader = reader,
+        if (EMBED_CALL(jupyter_out_internal.kernel_message_write, JupyterOutCtx, .reader = reader,
                        .frames = frames, .count = count, .out = &out, .parent_out = parent))
         {
             EMBED_CALL(jupyter_recv, JupyterReadersCtx, .reader = reader, .message = out.out, .size = out.at,
@@ -113,29 +113,30 @@ static void jupyter_socket_read(void *context)
     EMBED_CALL(jupyter_reader_end, JupyterReadersCtx, .kernel = reader->kernel);
 }
 
-// a line the kernel's process wrote of itself received as a message of the log channel, read as cli_lossy reads it
+// a line the kernel's process wrote of itself received as a message of the log channel, read as json_tree_lossy reads
+// it
 EMBED_INLINE void jupyter_line_recv(const JupyterReadersCtx *args)
 {
-    VerbaLinea out = {(char *)args->reader->capacity + CLI_KERNEL_LINE, args->reader->capacity_bytes - CLI_KERNEL_LINE,
+    VerbaLinea out = {(char *)args->reader->capacity + KERNEL_LINE, args->reader->capacity_bytes - KERNEL_LINE,
                       0ULL};
     mmgr_line_put(&out, "{\"channel\":\"log\",\"msg_type\":\"log\",\"msg_id\":\"\",\"parent\":\"\",\"content\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
                .text_bytes = args->line, .length = args->size);
     mmgr_line_ch(&out, '}');
     if (mmgr_line_ok(&out))
     {
-        EMBED_CALL(args->reader->kernel->recv, CliKernelRecvCfg, .context = args->reader->kernel->context,
+        EMBED_CALL(args->reader->kernel->recv, KernelRecvCfg, .context = args->reader->kernel->context,
                    .message = out.out, .size = out.at);
     }
 }
 
 // What the kernel's process writes of itself, read until the pipe closes, each line received. The call receives a line
-// longer than CLI_KERNEL_LINE in pieces of that length. The read blocks onto the reader's own stack with no pass of
+// longer than KERNEL_LINE in pieces of that length. The read blocks onto the reader's own stack with no pass of
 // the pool, and the work on each piece takes a pass. Where the pool refuses it, the process ends, and the reader ends
 // with its static end signal alone
 static void jupyter_log_read(void *context)
 {
-    CliKernelReader *const reader = (CliKernelReader *)context;
+    KernelReader *const reader = (KernelReader *)context;
     unsigned char *const line = reader->capacity;
     unsigned long long line_start = 0ULL;
     char piece[4096];
@@ -144,7 +145,7 @@ static void jupyter_log_read(void *context)
     unsigned long long count = 1ULL;
     while ((count != 0ULL) && open)
     {
-        count = EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+        count = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
                            .pipe_handle = reader->pipe, .piece = piece, .capacity = sizeof(piece));
         // a piece read takes a pass of the pool, and a pass refused ends the read
         open = (count == 0ULL) || platform_pool_pass_entered(&pass);
@@ -162,7 +163,7 @@ static void jupyter_log_read(void *context)
                 line_start = 0ULL;
                 continue;
             }
-            if (line_start == CLI_KERNEL_LINE)
+            if (line_start == KERNEL_LINE)
             {
                 EMBED_CALL(jupyter_line_recv, JupyterReadersCtx, .reader = reader, .line = line, .size = line_start);
                 line_start = 0ULL;
@@ -180,14 +181,14 @@ static void jupyter_log_read(void *context)
     EMBED_CALL(jupyter_reader_end, JupyterReadersCtx, .kernel = reader->kernel);
 }
 
-void cli_kernel_reader_start(const CliJupyterAtCtx *args)
+void jupyter_kernel_reader_start(const JupyterAtCtx *args)
 {
-    CliKernel *kernel = args->kernel;
-    CliKernelReader *const reader = &kernel->readers[args->at];
+    JupyterKernel *kernel = args->kernel;
+    KernelReader *const reader = &kernel->readers[args->at];
     reader->kernel = kernel;
-    reader->thread = (CliThread){(args->at < 3u) ? &jupyter_socket_read : &jupyter_log_read, reader};
+    reader->thread = (Thread){(args->at < 3u) ? &jupyter_socket_read : &jupyter_log_read, reader};
     (void)EMBED_ATOMIC_ADD_32(&kernel->read_state, 1u);
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &reader->thread))
+    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &reader->thread))
     {
         EMBED_CALL(jupyter_reader_end, JupyterReadersCtx, .kernel = kernel);
     }

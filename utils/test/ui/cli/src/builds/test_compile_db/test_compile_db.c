@@ -15,10 +15,10 @@
 
 static char s_text[1u << 16u];
 
-static CliWords s_words;
+static Words s_words;
 
 // a word of a command line appended, `|` between them
-static void word_recorded(const CliEachWordSizeCfg *args)
+static void word_recorded(const EachWordSizeCfg *args)
 {
     VerbaLinea *const line = args->context;
     mmgr_line_put(line, (line->at > 0ULL) ? "|" : "");

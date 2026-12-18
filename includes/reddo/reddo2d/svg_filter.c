@@ -68,8 +68,8 @@ embed_u32 *svg_filter_work(SvgFilter *filter)
 {
     if (filter->work == NULL)
     {
-        const GuiCompositorBlurCfg size = {.width = filter->width, .height = filter->height};
-        filter->work_bytes = gui_compositor_blur_bytes(&size);
+        const CompositorBlurCfg size = {.width = filter->width, .height = filter->height};
+        filter->work_bytes = compositor_blur_bytes(&size);
         // the work of a blur of the region fits in the memory that the pool gives
         filter->work = g_platform_guard->temporary_buf_alloc((size_t)filter->work_bytes, filter->paint->owner);
     }
@@ -195,7 +195,7 @@ static unsigned int filter_merged(SvgFilter *filter, unsigned int node, SvgPrimi
             return REDDO2D_NO_CELL;
         }
         // the count of the pixels of a region is far inside the range of the count of a blend
-        EMBED_CALL(gui_compositor_over, GuiCompositorOverCfg, .target = primitive->out, .source = in,
+        EMBED_CALL(compositor_over, CompositorOverCfg, .target = primitive->out, .source = in,
                    .count = (embed_u32)svg_filter_pixels(filter));
         *count += 1u;
     }

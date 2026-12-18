@@ -34,7 +34,7 @@ void query_words_text(const QueryLoopsWordsWordsTextCfg *args)
     s_next += 1u;
     memor.cpy(&(MemoriaCfg){.dst = text,
                             .src = args->text,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1u});
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
                .words_words_pointer = args->words_words_pointer, .word_text = text);
 }
@@ -200,8 +200,8 @@ int query_base_compile(const QueryLoopsContextErrMsgCfg *args)
     }
     const char *name = args->base;
     const unsigned long long name_end =
-        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->base,
-                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->base,
+                   .at = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (args->base + name_end) : name;
     char line[QUERY_LINE_MAX_LEN];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
@@ -226,7 +226,7 @@ int query_nvdisasm(const QueryLoopsErrMsgCfg *args)
                     .context = args->context_read->programs->context, .role = QUERY_ROLE_NVDISASM, .path = args->path,
                     .capacity = QUERY_PATH_MAX_LEN, .err_msg = &ignored))
     {
-        mmgr_line_put(args->err_msg, cli_message("learn-files.no-nvdisasm-beside-nvcc"));
+        mmgr_line_put(args->err_msg, command_line_message("learn-files.no-nvdisasm-beside-nvcc"));
         return 0;
     }
     return 1;

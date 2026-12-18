@@ -32,7 +32,7 @@ static char s_profile_reports[1u << 16u];
 
 static unsigned long long s_profile_reports_at;
 
-static CliWake s_profile_wake = CLI_WAKE_INIT;
+static Wake s_profile_wake = WAKE_INIT;
 
 // The reports as the profile gives them: a ticket ring of embedded_types over its places, behind its turnstiles, as
 // profile_pane.c holds them. The reader of the output and the reader of the errors each push a report's cell under the
@@ -50,12 +50,12 @@ static embed_atomic_u32 s_profile_report_ticket;
 
 static embed_u32 s_profile_report_taken;
 
-static CliWake s_profile_room_wake = CLI_WAKE_INIT;
+static Wake s_profile_room_wake = WAKE_INIT;
 
 // A report of the profile, its size and then its text, in a movable cell of its own. The reader's thread pushes it on
 // the ring under the next ticket. The reader waits while the place of the ticket holds the ticket of one lap before.
 // Then the test wakes. The code passes over a report that the cells cannot meet
-static void profile_reported(const CliEachJsonSizeCfg *args)
+static void profile_reported(const EachJsonSizeCfg *args)
 {
     const unsigned long long size = args->size;
     const unsigned long long bytes = sizeof(size) + size;
@@ -74,12 +74,12 @@ static void profile_reported(const CliEachJsonSizeCfg *args)
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_profile_report_ticket, 1u);
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_profile_room_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_profile_room_wake);
         if (ticket_order_room(&s_profile_report_ring, ticket))
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_profile_room_wake, .seen = seen);
+        EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_profile_room_wake, .seen = seen);
     }
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, ticket_order_epoch(), ticket);
     // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
@@ -89,7 +89,7 @@ static void profile_reported(const CliEachJsonSizeCfg *args)
                      &s_profile_report_ring, stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_profile_report_turnstiles, address,
                      &s_profile_report_ring, stamp, (void *)(embed_word)cell, &found);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_profile_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_profile_wake);
 }
 
 // Each report on the ring popped in order and put after the reports so far, each on a line. Its cell goes back, and
@@ -109,7 +109,7 @@ static void profile_reports_read(void)
                          &s_profile_report_ring, stamp, &found);
         s_profile_report_taken += 1u;
         // the reader that waits for the room of its place
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_profile_room_wake);
+        EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_profile_room_wake);
         // Explicit cast reads the job of the place as the token of the cell that the reader pushed
         const CarcerMovableEntry *const cell = (const CarcerMovableEntry *)popped;
         unsigned long long size = 0ULL;
@@ -134,15 +134,15 @@ static void profile_reports_read(void)
 
 void test_a_profile_reports_what_the_program_wrote_and_then_its_end(void)
 {
-    char python[CLI_PATH_MAX_LEN];
+    char python[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
         TEST_IGNORE_MESSAGE("no Python on this machine");
     }
-    char dir[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("debug_profile", dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "said.py", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "said.py", .joined = path);
     static const char s_program[] = "import sys\nprint('out here')\nprint('err here', file=sys.stderr)\n";
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = s_program, .size = CLI_UNITY_LENGTH(s_program)));
@@ -152,30 +152,30 @@ void test_a_profile_reports_what_the_program_wrote_and_then_its_end(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_profile.start, CliProfileCfg, .root = dir, .file = path, .remote = NULL,
                                 .sink = (CliJsonSink){profile_reported, NULL}, .err_msg = &err_msg));
     // the end comes after both readers of the program ended, the reader of its errors waited on its ticket
-    const unsigned long long until = cli_clock_milliseconds() + 60000ULL;
+    const unsigned long long until = clock_milliseconds() + 60000ULL;
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_profile_wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_profile_wake);
         profile_reports_read();
         s_profile_reports[s_profile_reports_at] = '\0';
-        const unsigned long long now = cli_clock_milliseconds();
+        const unsigned long long now = clock_milliseconds();
         if ((cellul.find(&(CatenaFinitaCfg){.src = s_profile_reports,
                                             .cap = sizeof(s_profile_reports),
                                             .other = "\"type\":\"done\"",
-                                            .other_cap = CLI_POOL_BYTES}) != NULL) ||
+                                            .other_cap = POOL_BYTES}) != NULL) ||
             (now >= until))
         {
             break;
         }
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &s_profile_wake, .seen = seen,
+        (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_profile_wake, .seen = seen,
                          .milliseconds_u64 = until - now);
     }
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_profile_reports, .cap = sizeof(s_profile_reports), .other = "out here", .other_cap = CLI_POOL_BYTES}));
+        .src = s_profile_reports, .cap = sizeof(s_profile_reports), .other = "out here", .other_cap = POOL_BYTES}));
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){
-        .src = s_profile_reports, .cap = sizeof(s_profile_reports), .other = "err here", .other_cap = CLI_POOL_BYTES}));
+        .src = s_profile_reports, .cap = sizeof(s_profile_reports), .other = "err here", .other_cap = POOL_BYTES}));
     TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = s_profile_reports,
                                                         .cap = sizeof(s_profile_reports),
                                                         .other = "The run ended.",
-                                                        .other_cap = CLI_POOL_BYTES}));
+                                                        .other_cap = POOL_BYTES}));
 }

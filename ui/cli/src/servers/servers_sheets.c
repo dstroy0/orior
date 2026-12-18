@@ -20,7 +20,7 @@
 typedef struct
 {
     int used;
-    char key[CLI_PATH_MAX_LEN];
+    char key[PATH_MAX_LEN];
     unsigned long long run;
     unsigned long long read_at;
     CliSheetMade made;
@@ -38,7 +38,7 @@ typedef struct
 static ServersSheets s_sheets;
 
 // the job ring of the store
-static CliJobRing s_sheets_jobs = CLI_JOB_RING_INIT(s_sheets_jobs);
+static JobRing s_sheets_jobs = JOB_RING_INIT(s_sheets_jobs);
 
 // One call of the store as a job: its key, its arguments and the sheet of a put, and the answer as the job ends
 typedef struct
@@ -56,7 +56,7 @@ static void sheets_cell_released(const CarcerMovableEntry *cell)
 {
     if (cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_servers_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_servers_owner);
     }
 }
 
@@ -82,7 +82,7 @@ static SheetsPlace *sheets_found(const char *key)
     {
         SheetsPlace *const place = &s_sheets.places[at];
         if (place->used &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = place->key, .other = key, .cap = CLI_PATH_MAX_LEN))
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = place->key, .other = key, .cap = PATH_MAX_LEN))
         {
             return place;
         }
@@ -129,7 +129,7 @@ static void sheets_marked_job(void *context)
 int cli_servers_sheets_marked(const char *key, CliSheetMark *mark_out)
 {
     SheetsJob job = {.key = key, .mark_out = mark_out};
-    cli_job_ring_run(&s_sheets_jobs, sheets_marked_job, &job);
+    job_ring_run(&s_sheets_jobs, sheets_marked_job, &job);
     return job.answer;
 }
 
@@ -152,7 +152,7 @@ static void sheets_put_job(void *context)
             job->answer = 0;
             return;
         }
-        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = place->key, .src = job->key, .cap = CLI_PATH_MAX_LEN);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = place->key, .src = job->key, .cap = PATH_MAX_LEN);
     }
     else
     {
@@ -173,7 +173,7 @@ static void sheets_put_job(void *context)
 int cli_servers_sheets_put(const char *key, unsigned long long run, CliSheetMade *made)
 {
     SheetsJob job = {.key = key, .made = made, .run = run};
-    cli_job_ring_run(&s_sheets_jobs, sheets_put_job, &job);
+    job_ring_run(&s_sheets_jobs, sheets_put_job, &job);
     if (!job.answer)
     {
         cli_servers_sheets_released(made);
@@ -276,10 +276,10 @@ static void sheets_bones_job(void *context)
 // The job `run` of the store for the file of the path of `args`. Its answer
 static int sheets_ran(const CliServersSheetsCfg *args, void (*run)(void *context))
 {
-    char key[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = args->path, .key_out = key);
+    char key[PATH_MAX_LEN];
+    EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = args->path, .key_out = key);
     SheetsJob job = {.key = key, .args = args};
-    cli_job_ring_run(&s_sheets_jobs, run, &job);
+    job_ring_run(&s_sheets_jobs, run, &job);
     return job.answer;
 }
 
@@ -321,5 +321,5 @@ static void sheets_end_job(void *context)
 
 void cli_servers_sheets_ended(void)
 {
-    cli_job_ring_run(&s_sheets_jobs, sheets_end_job, NULL);
+    job_ring_run(&s_sheets_jobs, sheets_end_job, NULL);
 }

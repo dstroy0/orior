@@ -45,7 +45,7 @@ typedef struct GuiThemeNameCfg GuiThemeNameCfg;
 typedef struct
 {
     char name[GUI_THEME_NAME];
-    GuiColor color;
+    Color color;
 } GuiThemeColor;
 
 // One icon that a theme gives: the pattern of the file names it covers, `*` for any characters and `?` for one. Also
@@ -171,9 +171,9 @@ struct GuiThemesAtColorCfg
     GuiThemes *themes;
     unsigned int at;
     const char *name;
-    GuiColor color;
+    Color color;
     int on;
-    GuiColor *color_pointer;
+    Color *color_pointer;
 };
 
 struct GuiThemesAtIconCfg

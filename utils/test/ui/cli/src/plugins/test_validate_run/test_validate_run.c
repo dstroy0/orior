@@ -7,8 +7,8 @@
 // The run of the prover is a stand-in, which records what it gets and gives what a case names. So is the search for
 // a program beside the toolchain's, which finds the one a case names. The pool's temporary cells refuse the one that
 // a case names. The tool's words come from JSON that each case gives
-#include "includes/command_line/cli_internal.h"
-#include "includes/command_line/cli_internal_calls.h"
+#include "includes/command_line/command_line_base.h"
+#include "includes/command_line/command_line_base_calls.h"
 #include "includes/pool/pool.h"
 #include "includes/messages/messages.h"
 #include "ui/cli/src/plugins/validate_internal.h"
@@ -40,14 +40,14 @@ static void ran_put(VerbaLinea *line, const char *text)
 // `size` bytes of `text` in a cell of the runs' own, as the run stores what it reads
 static char *run_cell(const char *text, unsigned long long size)
 {
-    char *const cell = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_runs_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_runs_owner);
     TEST_ASSERT_NOT_NULL(cell);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = text, .bytes = size});
     cell[size] = '\0';
     return cell;
 }
 
-static int within_given(const CliWordsCtx *args)
+static int within_given(const WordsCtx *args)
 {
     VerbaLinea line = {s_ran, sizeof(s_ran), 0ULL};
     for (unsigned int at = 0u; args->words[at] != NULL; at += 1u)
@@ -73,7 +73,7 @@ static int within_given(const CliWordsCtx *args)
     return 1;
 }
 
-static int program_in_given(const CliToolchainsDirCfg *args)
+static int program_in_given(const ToolchainsDirCfg *args)
 {
     VerbaLinea line = {s_searched, sizeof(s_searched), 0ULL};
     mmgr_line_put(&line, args->dir);
@@ -84,7 +84,7 @@ static int program_in_given(const CliToolchainsDirCfg *args)
     {
         return 0;
     }
-    VerbaLinea path = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea path = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&path, args->dir);
     mmgr_line_ch(&path, '/');
     mmgr_line_put(&path, args->names[0]);
@@ -103,26 +103,26 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CliWordsNs s_test_words = {.run_result_free = cli_run_result_free, .run_result_within = within_given};
-static const CliToolchainsDirNs s_test_dir = {.program_in = program_in_given};
+static const WordsNs s_test_words = {.run_result_free = runner_run_result_free, .run_result_within = within_given};
+static const ToolchainsDirNs s_test_dir = {.program_in = program_in_given};
 
-#define cli_words_internal s_test_words
-#define cli_toolchains_dir s_test_dir
+#define words_internal s_test_words
+#define toolchains_dir s_test_dir
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/plugins/validate_run.c"
-#undef cli_words_internal
-#undef cli_toolchains_dir
+#undef words_internal
+#undef toolchains_dir
 #undef g_platform_guard
 
 // ---- the work ----
 
 static CliValidateWorkState *s_work;
 // the words that the call made, where the settings go among them and how many, and the folder it runs in
-static CliWords s_words;
+static Words s_words;
 static unsigned int s_from;
 static unsigned int s_settings;
-static char s_dir[CLI_PATH_MAX_LEN];
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err_msg;
 
 // The tool's words: `args` outside a project and `inside` within one, each a JSON array. Its program is lean, and it
@@ -140,17 +140,17 @@ static void tool_set(const char *args, const char *inside)
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, size);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+    const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &s_work->json, .text = s_text, .size = size, .nodes_more = 0u,
-                                         .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_plugins_owner);
-    TEST_ASSERT_NOT_EQUAL_UINT(CLI_JSON_NONE, root);
-    GuiTool *const tool = &s_work->tool;
+                                         .text_more = 0ULL, .err_msg = &err_msg, .owner = g_plugins_owner);
+    TEST_ASSERT_NOT_EQUAL_UINT(JSON_NONE, root);
+    Tool *const tool = &s_work->tool;
     tool->name = "Lean";
     tool->program = "lean";
     tool->patience = 30ULL;
-    tool->args = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_work->json,
+    tool->args = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_work->json,
                             .object = root, .name = "args");
-    tool->in_project = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_work->json,
+    tool->in_project = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_work->json,
                                   .object = root, .name = "in");
 }
 
@@ -221,10 +221,10 @@ void setUp(void)
     s_dir[1] = '\0';
     s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
     s_why[0] = '\0';
-    s_words = (CliWords){0};
+    s_words = (Words){0};
     s_work = cli_validate_work_taken();
     TEST_ASSERT_NOT_NULL(s_work);
-    s_work->tool = (GuiTool){0};
+    s_work->tool = (Tool){0};
     for (unsigned int at = 0u; at < CLI_VALIDATE_BARRIERS; at += 1u)
     {
         s_work->has_grown[at] = 0;
@@ -234,8 +234,8 @@ void setUp(void)
 void tearDown(void)
 {
     g_platform_guard->buf_release(s_work->json.node, mmgr_owner_of_buf(platform_pool_series(), s_work->json.node));
-    g_platform_guard->buf_release(s_work->output, g_cli_plugins_owner);
-    g_platform_guard->buf_release(s_work, g_cli_plugins_owner);
+    g_platform_guard->buf_release(s_work->output, g_plugins_owner);
+    g_platform_guard->buf_release(s_work, g_plugins_owner);
 }
 
 // ---- cli_validate_command_for ----

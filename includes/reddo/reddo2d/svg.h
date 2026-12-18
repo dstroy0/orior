@@ -481,11 +481,11 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args);
 struct Reddo2dSvgPaintCfg
 {
     const Reddo2dSvgDocument *document_read;
-    GuiRaster *raster;
+    Raster *raster;
     VectorTransform transform;
     unsigned int first_shape;
     unsigned int shapes;
-    const GuiRaster *const *images;
+    const Raster *const *images;
     const FontProgram *const *programs;
     unsigned int programs_count;
     const Font *face;

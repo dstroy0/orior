@@ -4,28 +4,28 @@
 // install's lines said and recorded, and its paths joined and compared, are in install.c. The platform files hold how a
 // system names a program and finds its default folder. They also hold how it puts a name on its PATH, and removes the
 // folder of a running program
-#ifndef CLI_INSTALL_INTERNAL_H
-#define CLI_INSTALL_INTERNAL_H
+#ifndef INSTALL_INTERNAL_H
+#define INSTALL_INTERNAL_H
 #include "install_calls.h"
 #include "install.h"
 
 typedef struct
 {
-    int (*default_found)(const CliInstallCfg *args);
+    int (*default_found)(const InstallCfg *args);
     int (*runnable)(const InstallCtx *args);
     int (*place)(InstallCtx *args);
     void (*answers)(const InstallCtx *args);
     void (*home)(const InstallCtx *args);
     int (*removed_later)(const InstallCtx *args);
-} CliInstallSystemNs;
-EMBED_TABLE_LAYOUT(CliInstallSystemNs, default_found, runnable, place, answers, home, removed_later);
-EMBED_TABLE_STORAGE CliInstallSystemNs cli_install_system EMBED_UNUSED = {
-    .default_found = cli_install_default_found,
-    .runnable = cli_install_runnable,
-    .place = cli_install_place,
-    .answers = cli_install_answers,
-    .home = cli_install_home,
-    .removed_later = cli_install_removed_later,
+} InstallSystemNs;
+EMBED_TABLE_LAYOUT(InstallSystemNs, default_found, runnable, place, answers, home, removed_later);
+EMBED_TABLE_STORAGE InstallSystemNs install_system EMBED_UNUSED = {
+    .default_found = install_default_found,
+    .runnable = install_runnable,
+    .place = install_place,
+    .answers = install_answers,
+    .home = install_home,
+    .removed_later = install_removed_later,
 };
 
 #endif

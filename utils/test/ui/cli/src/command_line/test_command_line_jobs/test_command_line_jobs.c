@@ -48,60 +48,60 @@ static void written_put(const char *mark, const char *text, unsigned long long s
     (void)mmgr_line_finish(&line);
 }
 
-static void out_given(const CliCommandLineCtx *args)
+static void out_given(const CommandLineCommandLineCtx *args)
 {
     if (s_real)
     {
-        cli_command_line_internal.out(args);
+        command_line_internal.out(args);
         return;
     }
     written_put("o:", args->text, CLI_UNITY_LENGTH(args->text));
 }
 
-static void err_given(const CliCommandLineCtx *args)
+static void err_given(const CommandLineCommandLineCtx *args)
 {
     if (s_real)
     {
-        cli_command_line_internal.err(args);
+        command_line_internal.err(args);
         return;
     }
     written_put("e:", args->text, CLI_UNITY_LENGTH(args->text));
 }
 
-static int contains_given(const CliCommandLineCtx *args)
+static int contains_given(const CommandLineCommandLineCtx *args)
 {
-    return cli_command_line_internal.contains_word(args);
+    return command_line_internal.contains_word(args);
 }
 
-static void out_line_given(const CliCommandLineTextSizeCtx *args)
+static void out_line_given(const CommandLineTextSizeCtx *args)
 {
     if (s_real)
     {
-        cli_command_line_text_size_internal.out_line(args);
+        command_line_text_size_internal.out_line(args);
         return;
     }
     written_put("o:", args->text, args->size);
 }
 
-static void err_line_given(const CliCommandLineTextSizeCtx *args)
+static void err_line_given(const CommandLineTextSizeCtx *args)
 {
     if (s_real)
     {
-        cli_command_line_text_size_internal.err_line(args);
+        command_line_text_size_internal.err_line(args);
         return;
     }
     written_put("e:", args->text, args->size);
 }
 
-static void cut_given(const CliCommandLineTextSizeCtx *args)
+static void cut_given(const CommandLineTextSizeCtx *args)
 {
-    cli_command_line_text_size_internal.cut(args);
+    command_line_text_size_internal.cut(args);
 }
 
 // the catalog the command line reads
-static CliCatalog s_catalog;
+static Catalog s_catalog;
 
-static CliCatalog *catalog_given(const CliCommandLineWordCtx *args)
+static Catalog *catalog_given(const CommandLineWordCtx *args)
 {
     (void)args;
     return &s_catalog;
@@ -126,14 +126,14 @@ static int s_starts;
 // the reason each failure gives, and the first line a job's runs show
 static const char *s_reason;
 static const char *s_displayed;
-static const CliRunEvent *s_events;
+static const RunEvent *s_events;
 static unsigned int s_event_count;
 
-static int job_values_given(const CliCommandLineCatalogCtx *args)
+static int job_values_given(const CommandLineCatalogCtx *args)
 {
     if (s_real)
     {
-        return cli_command_line_catalog_internal.job_values(args);
+        return command_line_catalog_internal.job_values(args);
     }
     if (!s_values_read)
     {
@@ -142,24 +142,24 @@ static int job_values_given(const CliCommandLineCatalogCtx *args)
     return s_values_read;
 }
 
-static int show_given(const CliRunnerErrMsgRootCfg *args)
+static int show_given(const RunnerErrMsgRootCfg *args)
 {
     if (!s_shown)
     {
         mmgr_line_put(args->err_msg, (s_reason != NULL) ? s_reason : "no program");
         return 0;
     }
-    args->each(&(CliEachDisplayedCfg){.context = args->context,
+    args->each(&(EachDisplayedCfg){.context = args->context,
                                       .displayed = (s_displayed != NULL) ? s_displayed : "cc -o a a.c"});
-    args->each(&(CliEachDisplayedCfg){.context = args->context, .displayed = "./a"});
+    args->each(&(EachDisplayedCfg){.context = args->context, .displayed = "./a"});
     return 1;
 }
 
-static int runs_start_given(const CliRunnerErrMsgCfg *args)
+static int runs_start_given(const RunnerErrMsgCfg *args)
 {
     if (s_real)
     {
-        return cli_runner_err_msg.runs_start(args);
+        return runner_err_msg.runs_start(args);
     }
     if (!s_starts)
     {
@@ -168,17 +168,17 @@ static int runs_start_given(const CliRunnerErrMsgCfg *args)
     }
     for (unsigned int at = 0u; at < s_event_count; at += 1u)
     {
-        args->sink.emit(&(CliEachEventCfg){.context = args->sink.context, .event = &s_events[at]});
+        args->sink.emit(&(EachEventCfg){.context = args->sink.context, .event = &s_events[at]});
     }
     *args->run_number_pointer = 9ULL;
     return 1;
 }
 
-static void runs_wait_given(const CliRunnerErrMsgRunNumberCfg *args)
+static void runs_wait_given(const RunnerErrMsgRunNumberCfg *args)
 {
     if (s_real)
     {
-        cli_runner_err_msg_run_number.runs_wait(args);
+        runner_err_msg_run_number.runs_wait(args);
     }
 }
 
@@ -208,54 +208,54 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CliCommandLineNsTable s_test_out = {.out = out_given, .err = err_given, .contains_word = contains_given};
-static const CliCommandLineTextSizeNs s_test_lines = {
+static const CommandLineNsTable s_test_out = {.out = out_given, .err = err_given, .contains_word = contains_given};
+static const CommandLineTextSizeNs s_test_lines = {
     .out_line = out_line_given, .err_line = err_line_given, .cut = cut_given};
-static const CliCommandLineWordNs s_test_word = {.catalog = catalog_given};
+static const CommandLineWordNs s_test_word = {.catalog = catalog_given};
 static const CliTestingRootNs s_test_find = {.tests_find = tests_find_given};
-static const CliCommandLineCatalogNs s_test_values = {.job_values = job_values_given};
-static const CliRunnerErrMsgRootNs s_test_show = {.show = show_given};
-static const CliRunnerErrMsgNs s_test_start = {.runs_start = runs_start_given};
-static const CliRunnerErrMsgRunNumberNs s_test_wait = {.runs_wait = runs_wait_given};
+static const CommandLineCatalogNs s_test_values = {.job_values = job_values_given};
+static const RunnerErrMsgRootNs s_test_show = {.show = show_given};
+static const RunnerErrMsgNs s_test_start = {.runs_start = runs_start_given};
+static const RunnerErrMsgRunNumberNs s_test_wait = {.runs_wait = runs_wait_given};
 
-#define cli_command_line_internal s_test_out
-#define cli_command_line_text_size_internal s_test_lines
-#define cli_command_line_word_internal s_test_word
+#define command_line_internal s_test_out
+#define command_line_text_size_internal s_test_lines
+#define command_line_word_internal s_test_word
 #define cli_testing_root s_test_find
-#define cli_command_line_catalog_internal s_test_values
-#define cli_runner_err_msg_root s_test_show
-#define cli_runner_err_msg s_test_start
-#define cli_runner_err_msg_run_number s_test_wait
-#define cli_width width_given
-#define cli_output_terminal terminal_given
+#define command_line_catalog_internal s_test_values
+#define runner_err_msg_root s_test_show
+#define runner_err_msg s_test_start
+#define runner_err_msg_run_number s_test_wait
+#define command_line_width width_given
+#define output_terminal terminal_given
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/command_line/command_line_jobs.c"
-#undef cli_command_line_internal
-#undef cli_command_line_text_size_internal
-#undef cli_command_line_word_internal
+#undef command_line_internal
+#undef command_line_text_size_internal
+#undef command_line_word_internal
 #undef cli_testing_root
-#undef cli_command_line_catalog_internal
-#undef cli_runner_err_msg_root
-#undef cli_runner_err_msg
-#undef cli_runner_err_msg_run_number
-#undef cli_width
-#undef cli_output_terminal
+#undef command_line_catalog_internal
+#undef runner_err_msg_root
+#undef runner_err_msg
+#undef runner_err_msg_run_number
+#undef command_line_width
+#undef output_terminal
 #undef g_platform_guard
 
 // ---- the catalog ----
 
-#define JOBS_MAX (CLI_LINE_JOBS + 2u)
+#define JOBS_MAX (LINE_JOBS + 2u)
 
-static CliJob s_jobs[JOBS_MAX];
-static CliParam s_params[16];
-static CliStep s_steps[16];
-static CliArg s_args[16];
+static CatalogJob s_jobs[JOBS_MAX];
+static Param s_params[16];
+static CatalogStep s_steps[16];
+static Arg s_args[16];
 static unsigned int s_lists[64];
 static char s_text[1u << 20u];
 
 static void catalog_begun(void)
 {
-    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs,
                .jobs_max = JOBS_MAX, .params = s_params, .params_max = 16u, .steps = s_steps, .steps_max = 16u,
                .request = s_args, .args_max = 16u, .lists = s_lists, .lists_max = 64u, .text_out = s_text,
                .text_max = sizeof(s_text));
@@ -263,7 +263,7 @@ static void catalog_begun(void)
 
 static unsigned int job_add(const char *id, const char *title, const char *about)
 {
-    return EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = id, .group = "build",
+    return EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_catalog, .id = id, .group = "build",
                       .title = title, .file = "build.sh", .about = about, .opens = "");
 }
 
@@ -300,14 +300,14 @@ void tearDown(void)
 {
 }
 
-// ---- cli_tests_list ----
+// ---- command_line_tests_list ----
 
 static const CliTest s_two[2] = {{"tests/test_a.py::test_one", "tests/test_a.py", NULL, "test_one", 3u},
                                  {"tests/test_a.py::Checks::test_two", "tests/test_a.py", "Checks", "test_two", 9u}};
 
 static int tests_listed(const char *const *words, unsigned int count)
 {
-    return EMBED_CALL(cli_tests_list, CliCommandLineRootCtx, .root = "/tree", .words = words, .count = count);
+    return EMBED_CALL(command_line_tests_list, CommandLineRootCtx, .root = "/tree", .words = words, .count = count);
 }
 
 void test_the_tests_list_each_by_its_id_and_line(void)
@@ -322,7 +322,7 @@ void test_the_tests_list_each_by_its_id_and_line(void)
 
 void test_a_tree_with_no_test_says_so(void)
 {
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, tests_listed(NULL, 0u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, tests_listed(NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("|e:the project contains no test that pytest or unittest finds", said());
 }
 
@@ -344,15 +344,15 @@ void test_no_cell_for_the_json_list_says_so(void)
 {
     static const char *const s_words[1] = {"--json"};
     s_refused = 1u;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, tests_listed(s_words, 1u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, tests_listed(s_words, 1u));
     TEST_ASSERT_EQUAL_STRING("|e:not enough memory for the list of tests", said());
 }
 
-// ---- cli_jobs_list ----
+// ---- command_line_jobs_list ----
 
 static int jobs_listed(const char *word)
 {
-    return EMBED_CALL(cli_jobs_list, CliCommandLineWordCtx, .word_text = word, .root = "/tree");
+    return EMBED_CALL(command_line_jobs_list, CommandLineWordCtx, .word_text = word, .root = "/tree");
 }
 
 void test_the_jobs_list_each_padded_to_the_longest_id_with_its_whole_about(void)
@@ -377,7 +377,7 @@ void test_a_word_lists_the_jobs_whose_id_title_or_about_contains_it(void)
     TEST_ASSERT_EQUAL_INT(0, jobs_listed("build"));
     TEST_ASSERT_EQUAL_STRING("|o:build/a  builds a", said());
     s_written[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, jobs_listed("nothing"));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, jobs_listed("nothing"));
     TEST_ASSERT_EQUAL_STRING("|e:no job contains that word", said());
 }
 
@@ -415,7 +415,7 @@ void test_a_line_past_its_room_is_written_empty(void)
 
 void test_the_jobs_list_stops_at_its_max(void)
 {
-    for (unsigned int at = 0u; at < (CLI_LINE_JOBS + 1u); at += 1u)
+    for (unsigned int at = 0u; at < (LINE_JOBS + 1u); at += 1u)
     {
         char id[16];
         VerbaLinea line = {id, sizeof(id), 0ULL};
@@ -426,7 +426,7 @@ void test_the_jobs_list_stops_at_its_max(void)
     }
     TEST_ASSERT_EQUAL_INT(0, jobs_listed(NULL));
     TEST_ASSERT_NULL(cellul.find(
-        &(CatenaFinitaCfg){.src = said(), .cap = CLI_POOL_BYTES, .other = "j4096", .other_cap = CLI_POOL_BYTES}));
+        &(CatenaFinitaCfg){.src = said(), .cap = POOL_BYTES, .other = "j4096", .other_cap = POOL_BYTES}));
     CLI_TEST_ASSERT_CONTAINS("|o:j4095", said());
 }
 
@@ -438,21 +438,21 @@ void test_no_cell_for_the_jobs_list_lists_none(void)
     TEST_ASSERT_EQUAL_STRING("", said());
 }
 
-// ---- cli_job_show ----
+// ---- command_line_job_show ----
 
 static void shown(unsigned int job)
 {
-    EMBED_CALL(cli_job_show, CliCommandLineRootCtx, .root = "/tree", .catalog = &s_catalog, .job = job);
+    EMBED_CALL(command_line_job_show, CommandLineRootCtx, .root = "/tree", .catalog = &s_catalog, .job = job);
 }
 
 void test_a_job_shows_its_title_file_about_values_and_runs(void)
 {
     const unsigned int job = job_add("build/app", "App", "builds the app");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "mode", .type = "choice",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "mode", .type = "choice",
                .required = 1);
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "debug");
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "release");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "name", .type = "text",
+    EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "debug");
+    EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = "release");
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "name", .type = "text",
                .required = 0);
     shown(job);
     TEST_ASSERT_EQUAL_STRING(
@@ -486,23 +486,23 @@ void test_runs_that_do_not_show_say_why(void)
     CLI_TEST_ASSERT_CONTAINS("|o:runs|o:  the cells cannot meet the values a job is displayed with", said());
 }
 
-// ---- cli_job_run ----
+// ---- command_line_job_run ----
 
 static int job_ran(unsigned int job)
 {
-    return EMBED_CALL(cli_job_run, CliCommandLineRootCtx, .root = "/tree", .catalog = &s_catalog, .job = job,
+    return EMBED_CALL(command_line_job_run, CommandLineRootCtx, .root = "/tree", .catalog = &s_catalog, .job = job,
                       .words = NULL, .count = 0u);
 }
 
 void test_a_run_prints_its_lines_and_its_end_and_exits_with_its_code(void)
 {
-    static const char s_views[2][CLI_PATH_MAX_LEN] = {"out/a.html", "out/b.html"};
-    static const CliRunEvent s_run_events[6] = {
-        {CLI_RUN_EVENT_START, 9ULL, NULL, NULL, NULL, 0, 0LL, 0, NULL, 0u, NULL, 0.0},
-        {CLI_RUN_EVENT_LINE, 9ULL, NULL, "command", "cc -o a a.c", 0, 0LL, 0, NULL, 0u, NULL, 1.0},
-        {CLI_RUN_EVENT_LINE, 9ULL, NULL, "stdout", "built", 0, 0LL, 0, NULL, 0u, NULL, 2.0},
-        {CLI_RUN_EVENT_LINE, 9ULL, NULL, "stderr", "a warning", 0, 0LL, 0, NULL, 0u, NULL, 3.0},
-        {CLI_RUN_EVENT_LINE + 99u, 9ULL, NULL, NULL, NULL, 1, 3LL, 0, s_views, 2u, "out/a", 4.0},
+    static const char s_views[2][PATH_MAX_LEN] = {"out/a.html", "out/b.html"};
+    static const RunEvent s_run_events[6] = {
+        {RUN_EVENT_START, 9ULL, NULL, NULL, NULL, 0, 0LL, 0, NULL, 0u, NULL, 0.0},
+        {RUN_EVENT_LINE, 9ULL, NULL, "command", "cc -o a a.c", 0, 0LL, 0, NULL, 0u, NULL, 1.0},
+        {RUN_EVENT_LINE, 9ULL, NULL, "stdout", "built", 0, 0LL, 0, NULL, 0u, NULL, 2.0},
+        {RUN_EVENT_LINE, 9ULL, NULL, "stderr", "a warning", 0, 0LL, 0, NULL, 0u, NULL, 3.0},
+        {RUN_EVENT_LINE + 99u, 9ULL, NULL, NULL, NULL, 1, 3LL, 0, s_views, 2u, "out/a", 4.0},
     };
     const unsigned int job = job_add("a", "A", "");
     s_events = s_run_events;
@@ -514,31 +514,31 @@ void test_a_run_prints_its_lines_and_its_end_and_exits_with_its_code(void)
 
 void test_a_run_that_ends_with_no_code_or_does_not_end_exits_with_none(void)
 {
-    static const CliRunEvent s_run_events[1] = {
-        {CLI_RUN_EVENT_LINE + 99u, 9ULL, NULL, NULL, NULL, 0, 0LL, 1, NULL, 0u, NULL, 4.0}};
+    static const RunEvent s_run_events[1] = {
+        {RUN_EVENT_LINE + 99u, 9ULL, NULL, NULL, NULL, 0, 0LL, 1, NULL, 0u, NULL, 4.0}};
     const unsigned int job = job_add("a", "A", "");
     s_events = s_run_events;
     s_event_count = 1u;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_ran(job));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_ran(job));
     s_event_count = 0u;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_ran(job));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_ran(job));
 }
 
 void test_a_run_whose_values_or_start_fail_says_why(void)
 {
     const unsigned int job = job_add("a", "A", "");
     s_values_read = 0;
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, job_ran(job));
+    TEST_ASSERT_EQUAL_INT(WRONG, job_ran(job));
     TEST_ASSERT_EQUAL_STRING("|e:no value for name", said());
     s_written[0] = '\0';
     s_values_read = 1;
     s_taken = 0u;
     s_refused = 1u;
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, job_ran(job));
+    TEST_ASSERT_EQUAL_INT(WRONG, job_ran(job));
     TEST_ASSERT_EQUAL_STRING("|e:the cells cannot meet the values a job is run with", said());
     s_written[0] = '\0';
     s_starts = 0;
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, job_ran(job));
+    TEST_ASSERT_EQUAL_INT(WRONG, job_ran(job));
     TEST_ASSERT_EQUAL_STRING("|e:no runner", said());
 }
 
@@ -556,7 +556,7 @@ static const char *long_text(char byte, unsigned long long size)
 
 void test_a_test_whose_id_passes_its_line_is_written_empty(void)
 {
-    const CliTest one = {long_text('t', CLI_PATH_MAX_LEN * 2u), "a.py", NULL, "t", 0u};
+    const CliTest one = {long_text('t', PATH_MAX_LEN * 2u), "a.py", NULL, "t", 0u};
     s_tests = &one;
     s_test_count = 1u;
     static const char *const s_words[2] = {"--json", "--json"};
@@ -604,14 +604,14 @@ void test_a_shown_line_past_its_room_is_written_empty(void)
 void test_a_value_or_its_choices_past_their_room_are_written_empty(void)
 {
     const unsigned int job = job_add("a", "A", "");
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog,
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog,
                .key = long_text('k', 1u << 16u), .type = "text", .required = 0);
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "pick", .type = "choice",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = &s_catalog, .key = "pick", .type = "choice",
                .required = 0);
     const char *const choice = long_text('c', 4096u);
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
-        EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = choice);
+        EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = &s_catalog, .choice = choice);
     }
     TEST_ASSERT_FALSE(s_catalog.full);
     shown(job);
@@ -627,24 +627,24 @@ void test_a_reason_past_its_room_is_written_empty(void)
     CLI_TEST_ASSERT_CONTAINS("|o:runs|o:  ", said());
     s_written[0] = '\0';
     s_values_read = 0;
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, job_ran(job));
+    TEST_ASSERT_EQUAL_INT(WRONG, job_ran(job));
     TEST_ASSERT_EQUAL_STRING("|e:", said());
     s_written[0] = '\0';
     s_values_read = 1;
     s_starts = 0;
-    TEST_ASSERT_EQUAL_INT(CLI_WRONG, job_ran(job));
+    TEST_ASSERT_EQUAL_INT(WRONG, job_ran(job));
     TEST_ASSERT_EQUAL_STRING("|e:", said());
 }
 
 void test_a_run_line_past_its_room_is_written_empty(void)
 {
-    static CliRunEvent s_run_events[1] = {
-        {CLI_RUN_EVENT_LINE, 9ULL, NULL, "command", NULL, 0, 0LL, 0, NULL, 0u, NULL, 1.0}};
+    static RunEvent s_run_events[1] = {
+        {RUN_EVENT_LINE, 9ULL, NULL, "command", NULL, 0, 0LL, 0, NULL, 0u, NULL, 1.0}};
     s_run_events[0].text = long_text('l', 1u << 16u);
     const unsigned int job = job_add("a", "A", "");
     s_events = s_run_events;
     s_event_count = 1u;
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_ran(job));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_ran(job));
     TEST_ASSERT_EQUAL_STRING("|e:", said());
 }
 
@@ -655,16 +655,16 @@ static int s_run_code;
 
 static void run_result(void)
 {
-    static CliJob s_run_jobs[4];
-    static CliParam s_run_params[4];
-    static CliStep s_run_steps[4];
-    static CliArg s_run_args[4];
+    static CatalogJob s_run_jobs[4];
+    static Param s_run_params[4];
+    static CatalogStep s_run_steps[4];
+    static Arg s_run_args[4];
     static unsigned int s_run_lists[16];
     static char s_run_text[4096];
-    static CliCatalog s_run_catalog;
-    char python[CLI_PATH_MAX_LEN];
-    char root[CLI_PATH_MAX_LEN];
-    char script[CLI_PATH_MAX_LEN];
+    static Catalog s_run_catalog;
+    char python[PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char script[PATH_MAX_LEN];
     if (s_run_result)
     {
         return;
@@ -676,21 +676,21 @@ static void run_result(void)
         return;
     }
     cli_unity_folder("channel", root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "print.py", .joined = script);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "print.py", .joined = script);
     (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = script,
                      .bytes = "print('done')\n", .size = 14ULL);
-    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_run_catalog, .jobs = s_run_jobs,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &s_run_catalog, .jobs = s_run_jobs,
                .jobs_max = 4u, .params = s_run_params, .params_max = 4u, .steps = s_run_steps, .steps_max = 4u,
                .request = s_run_args, .args_max = 4u, .lists = s_run_lists, .lists_max = 16u, .text_out = s_run_text,
                .text_max = 4096u);
     const unsigned int job =
-        EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_run_catalog, .id = "test/print",
+        EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = &s_run_catalog, .id = "test/print",
                    .group = "test", .title = "print", .file = "print.py", .about = "", .opens = "");
-    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = &s_run_catalog,
-               .program = CLI_PROGRAM_PYTHON, .text = "print.py", .tool_program = NULL, .system = 0);
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = &s_run_catalog,
+               .program = PROGRAM_PYTHON, .text = "print.py", .tool_program = NULL, .system = 0);
     s_real = 1;
-    s_run_code = EMBED_CALL(cli_job_run, CliCommandLineRootCtx, .root = root, .catalog = &s_run_catalog, .job = job,
-                            .words = NULL, .count = 0u);
+    s_run_code = EMBED_CALL(command_line_job_run, CommandLineRootCtx, .root = root, .catalog = &s_run_catalog,
+                            .job = job, .words = NULL, .count = 0u);
 }
 
 void test_a_run_at_the_terminal_exits_0(void)

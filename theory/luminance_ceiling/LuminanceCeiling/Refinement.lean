@@ -9,7 +9,7 @@ here, with its wrap. The theorems prove that, within the bounds that `palette.c`
 function gives the value of the model.
 
 The bounds: a depth, an ink and a span are 2^16 at the most, as `palette_depth_of` and `palette_helix_place` keep
-them. A helix has 2^16 rungs at the most, since a concern has `GUI_PALETTE_TOKENS` colors. A start is below the turn.
+them. A helix has 2^16 rungs at the most, since a concern has `PALETTE_TOKENS` colors. A start is below the turn.
 
 The theorems:
 

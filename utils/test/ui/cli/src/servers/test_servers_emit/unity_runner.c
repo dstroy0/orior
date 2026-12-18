@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "embed_atomic.h"
 #include "includes/callback_cfg/callback_cfg.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/servers/servers_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

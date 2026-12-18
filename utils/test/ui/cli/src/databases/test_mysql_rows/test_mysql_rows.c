@@ -46,7 +46,7 @@ static int send_given(const CliMysqlFailureCtx *args)
     return 1;
 }
 
-static int socket_write_given(const CliBytesSizeCtx *args)
+static int socket_write_given(const BytesSizeCtx *args)
 {
     if (s_writes_left == 0u)
     {
@@ -76,19 +76,19 @@ static void close_given(const CliMysqlFailureSqlCfg *args)
 
 static const CliMysqlFailureNsTable s_test_failure_internal = {
     .packet = packet_given, .send = send_given, .failure_get = cli_mysql_failure_get};
-static const CliBytesSizeNs s_test_bytes = {.socket_write = socket_write_given};
+static const BytesSizeNs s_test_bytes = {.socket_write = socket_write_given};
 static const CliMysqlHostNs s_test_host = {.connect = connect_given};
 static const CliMysqlFailureSqlNs s_test_failure_sql = {
     .close = close_given, .start = cli_mysql_start, .finish = cli_mysql_finish, .all = cli_mysql_all};
 
 // the source compiled here, with the test's server, socket, connect and close
 #define cli_mysql_failure_internal s_test_failure_internal
-#define cli_bytes_size_internal s_test_bytes
+#define bytes_size_internal s_test_bytes
 #define cli_mysql_host s_test_host
 #define cli_mysql_failure_sql s_test_failure_sql
 #include "ui/cli/src/databases/mysql_rows.c"
 #undef cli_mysql_failure_internal
-#undef cli_bytes_size_internal
+#undef bytes_size_internal
 #undef cli_mysql_host
 #undef cli_mysql_failure_sql
 
@@ -342,7 +342,7 @@ void test_a_server_that_asks_for_a_local_file_gets_none(void)
     sent();
     ok_sent(0ULL, 0ULL, 0u, 0u, "");
     TEST_ASSERT_FALSE(started("LOAD DATA LOCAL INFILE 'x' INTO TABLE t"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("mysql-rows.impero-sends-no-file"), s_failure.message);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("mysql-rows.impero-sends-no-file"), s_failure.message);
 }
 
 void test_a_statement_whose_answer_does_not_come_fails(void)

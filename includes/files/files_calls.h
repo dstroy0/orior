@@ -8,31 +8,31 @@
 #include "../system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliFilesContextCfg CliFilesContextCfg;
-typedef struct CliFilesPasteCfg CliFilesPasteCfg;
-typedef struct CliFilesCountCfg CliFilesCountCfg;
-typedef struct CliFilesRootCfg CliFilesRootCfg;
-typedef struct CliFilesCountOutCfg CliFilesCountOutCfg;
-typedef struct CliFilesRootCountCfg CliFilesRootCountCfg;
-typedef struct CliFilesRootRowsCfg CliFilesRootRowsCfg;
-typedef struct CliFilesRankedAtCfg CliFilesRankedAtCfg;
-typedef struct CliFilesRootPathCfg CliFilesRootPathCfg;
-typedef struct CliFilesQueryCfg CliFilesQueryCfg;
-typedef struct CliFilesRootOutErrMsgCfg CliFilesRootOutErrMsgCfg;
-typedef struct CliFilesRootEachCfg CliFilesRootEachCfg;
-typedef struct CliFilesRootErrMsgCfg CliFilesRootErrMsgCfg;
-typedef struct CliFilesRootErrMsgTextCfg CliFilesRootErrMsgTextCfg;
-typedef struct CliFilesRootPathsCfg CliFilesRootPathsCfg;
-typedef struct CliFilesTextCfg CliFilesTextCfg;
-typedef struct CliFilesRootOutDirCfg CliFilesRootOutDirCfg;
-typedef struct CliFilesRootEachContextCfg CliFilesRootEachContextCfg;
-typedef struct CliFilesPathCfg CliFilesPathCfg;
-typedef struct CliFilesPathErrMsgCfg CliFilesPathErrMsgCfg;
-typedef struct CliFilesQueryLettersCfg CliFilesQueryLettersCfg;
-typedef struct CliFilesCfg CliFilesCfg;
-typedef struct CliFilesViewCfg CliFilesViewCfg;
-typedef struct CliFilesPathTypeCfg CliFilesPathTypeCfg;
-typedef struct CliFilesGitCfg CliFilesGitCfg;
+typedef struct FilesContextCfg FilesContextCfg;
+typedef struct FilesPasteCfg FilesPasteCfg;
+typedef struct FilesCountCfg FilesCountCfg;
+typedef struct FilesRootCfg FilesRootCfg;
+typedef struct FilesCountOutCfg FilesCountOutCfg;
+typedef struct FilesRootCountCfg FilesRootCountCfg;
+typedef struct FilesRootRowsCfg FilesRootRowsCfg;
+typedef struct FilesRankedAtCfg FilesRankedAtCfg;
+typedef struct FilesRootPathCfg FilesRootPathCfg;
+typedef struct FilesQueryCfg FilesQueryCfg;
+typedef struct FilesRootOutErrMsgCfg FilesRootOutErrMsgCfg;
+typedef struct FilesRootEachCfg FilesRootEachCfg;
+typedef struct FilesRootErrMsgCfg FilesRootErrMsgCfg;
+typedef struct FilesRootErrMsgTextCfg FilesRootErrMsgTextCfg;
+typedef struct FilesRootPathsCfg FilesRootPathsCfg;
+typedef struct FilesTextCfg FilesTextCfg;
+typedef struct FilesRootOutDirCfg FilesRootOutDirCfg;
+typedef struct FilesRootEachContextCfg FilesRootEachContextCfg;
+typedef struct FilesPathCfg FilesPathCfg;
+typedef struct FilesPathErrMsgCfg FilesPathErrMsgCfg;
+typedef struct FilesQueryLettersCfg FilesQueryLettersCfg;
+typedef struct FilesCfg FilesCfg;
+typedef struct FilesViewCfg FilesViewCfg;
+typedef struct FilesPathTypeCfg FilesPathTypeCfg;
+typedef struct FilesGitCfg FilesGitCfg;
 
 // A list of paths. It holds where each path starts in the text, a 0 after each, `count` of them in capacity for
 // `max`. It holds the bytes the text uses, in capacity for `text_max`. Its starts and text are cells of the cellblock,
@@ -45,7 +45,7 @@ typedef struct
     char *text;
     unsigned long long used;
     unsigned long long text_max;
-} CliFiles;
+} Files;
 
 // A sorted list of paths in one movable cell of the files module. Each path's place from `text_at` comes first, as
 // many as `count`, and the paths follow, a 0 after each. A reader reads a path into a buffer of its own call
@@ -54,52 +54,52 @@ typedef struct
     const CarcerMovableEntry *cell;
     unsigned int count;
     unsigned long long text_at;
-} CliPicked;
+} Picked;
 
 // What a view of the tree's files passes to its callback: `context`, and the files in the files module's movable
 // cell, valid for the call alone
 typedef struct
 {
     void *context;
-    const CliPicked *files;
-} CliFilesEachCfg;
+    const Picked *files;
+} FilesEachCfg;
 
 // Every file of the tree at `root`, at max CLI_FILES_MAX of them, sorted, in a movable cell of the files module. The
 // files go to `each` with `context`, and the module gives the cell back before it returns. Returns 1, or 0 where the
 // cellblock cannot meet the view and the files do not go to `each` (files_seen.c)
-int cli_files_each(const CliFilesRootPathsCfg *args);
-// The path at `index` of the view `view` read into `path_out`, CLI_PATH_MAX_LEN bytes: `path_out`, empty past the
+int files_each(const FilesRootPathsCfg *args);
+// The path at `index` of the view `view` read into `path_out`, PATH_MAX_LEN bytes: `path_out`, empty past the
 // view. Whether `path` is among the files of the view (files_cells.c)
-const char *cli_files_view_at(const CliFilesViewCfg *args);
-int cli_files_view_contains(const CliFilesViewCfg *args);
+const char *files_view_at(const FilesViewCfg *args);
+int files_view_contains(const FilesViewCfg *args);
 // The files of the folder at `root`, less `.git` and `target`, walked from its top. Each file's path from the top
 // goes to `each`, at max CLI_FILES_MAX of them (files_seen.c)
-void cli_files_walk(const CliFilesRootEachContextCfg *args);
+void files_walk(const FilesRootEachContextCfg *args);
 // Each path the tree lists off its trunk passed to `each`, git's where git reads the tree, its word into `*git`.
 // Returns 1 where the listing is whole. A folder's list alone works the same way. Then whether a path runs through a
 // folder a walk does not go into, `git` naming whether git decides the rest. Last, which of `paths`, `count` of them,
 // git ignores, 1 into `ignored` for each (files_seen.c)
-int cli_files_on_list(const CliFilesRootEachContextCfg *args);
-int cli_files_folder_list(const CliFilesRootEachCfg *args);
-int cli_files_path_skip(const CliFilesGitCfg *args);
-void cli_files_ignored_read(const CliFilesRootPathsCfg *args);
+int files_on_list(const FilesRootEachContextCfg *args);
+int files_folder_list(const FilesRootEachCfg *args);
+int files_path_skip(const FilesGitCfg *args);
+void files_ignored_read(const FilesRootPathsCfg *args);
 // The name of every file of the tree, and every ending, `.lean` from a name's last dot, each once, sorted. The view
-// goes to `each` as cli_files_each passes its files, and returns as it returns (files_seen.c)
-int cli_files_types_each(const CliFilesRootPathsCfg *args);
+// goes to `each` as files_each passes its files, and returns as it returns (files_seen.c)
+int files_types_each(const FilesRootPathsCfg *args);
 // The files' own report, `<pool's bytes> <their mark> 0`, written into `out`. The mark is the max of the cellblock
 // the views and lists occupied at once. Then the path at `index`, and whether `path` is among the files, which are in
 // order (files_cells.c)
-void cli_files_cells_usage_write(const CliFilesRootOutDirCfg *args);
-const char *cli_files_at(const CliFilesCfg *args);
-int cli_files_contains(const CliFilesPathTypeCfg *args);
+void files_cells_usage_write(const FilesRootOutDirCfg *args);
+const char *files_files_at(const FilesCfg *args);
+int files_contains(const FilesPathTypeCfg *args);
 // the place of `path` among the sorted files, their count where it is not among them
-unsigned int cli_files_index(const CliFilesPathTypeCfg *args);
+unsigned int files_index(const FilesPathTypeCfg *args);
 // The tree listed behind the window, as a tree opens. Then whether git tracks the path or would. It does for a file
 // it lists, and for a file in a folder that holds one it lists or at the tree's top. It does too for a file in a
 // folder the tree does not hold, as one just made, that git does not ignore. In a tree git cannot read, it does for
 // every path (files_seen.c, files_tracked.c)
-void cli_files_warm(const CliFilesRootPathsCfg *args);
-int cli_files_track(const CliFilesRootPathCfg *args);
+void files_warm(const FilesRootPathsCfg *args);
+int files_track(const FilesRootPathCfg *args);
 
 // Each of `from`, a file or a folder and all it contains, copied or moved into the folder `into` of the tree. A name
 // the folder holds already takes a number, `notes (2).txt` and on, and the pairs go out as `[{"from", "to"}]`. Then
@@ -109,13 +109,13 @@ int cli_files_track(const CliFilesRootPathCfg *args);
 // Then `size` bytes of `data` written at `at` of the file at the tree's `path` as it comes a part at a time. The last
 // part moves it over the file. Last, each of `from`, on this machine, copied into `into` of a tree on another machine
 // through `call`. Each returns 1, or 0 with why given (files_paste.c)
-int cli_files_paste(const CliFilesPasteCfg *args);
-int cli_files_free_in(const CliFilesRootErrMsgCfg *args);
-int cli_files_write_part(const CliFilesRootPathCfg *args);
+int files_paste(const FilesPasteCfg *args);
+int files_free_in(const FilesRootErrMsgCfg *args);
+int files_write_part(const FilesRootPathCfg *args);
 
 // A paste: the tree at `root`, the folder `into` under it, the `count` paths of `from` under it, and whether they move.
 // The pairs go into `out`, and why it failed into `err_msg`
-struct CliFilesPasteCfg
+struct FilesPasteCfg
 {
     const char *root;
     const char *into;
@@ -126,7 +126,7 @@ struct CliFilesPasteCfg
     VerbaLinea *err_msg;
 };
 
-struct CliFilesRootPathCfg
+struct FilesRootPathCfg
 {
     const char *root;
     const char *path;
@@ -137,16 +137,16 @@ struct CliFilesRootPathCfg
     int last;
 };
 
-struct CliFilesRootEachCfg
+struct FilesRootEachCfg
 {
     const char *root;
-    void (*each)(const CliEachPathLengthCfg *args);
+    void (*each)(const EachPathLengthCfg *args);
     void *context;
     const char *folder;
     int git;
 };
 
-struct CliFilesRootErrMsgCfg
+struct FilesRootErrMsgCfg
 {
     const char *root;
     VerbaLinea *err_msg;
@@ -155,17 +155,17 @@ struct CliFilesRootErrMsgCfg
     char *path_out;
 };
 
-struct CliFilesRootPathsCfg
+struct FilesRootPathsCfg
 {
     const char *root;
     const char *const *paths;
     unsigned int count;
     unsigned char *ignored;
-    void (*each)(const CliFilesEachCfg *args);
+    void (*each)(const FilesEachCfg *args);
     void *context;
 };
 
-struct CliFilesRootOutDirCfg
+struct FilesRootOutDirCfg
 {
     const char *root;
     VerbaLinea *out;
@@ -173,35 +173,35 @@ struct CliFilesRootOutDirCfg
     VerbaLinea *err_msg;
 };
 
-struct CliFilesRootEachContextCfg
+struct FilesRootEachContextCfg
 {
     const char *root;
-    void (*each)(const CliEachPathLengthCfg *args);
+    void (*each)(const EachPathLengthCfg *args);
     void *context;
     int *git_pointer;
 };
 
-struct CliFilesCfg
+struct FilesCfg
 {
-    const CliFiles *files;
+    const Files *files;
     unsigned int index;
 };
 
-struct CliFilesViewCfg
+struct FilesViewCfg
 {
-    const CliPicked *view;
+    const Picked *view;
     unsigned int index;
     char *path_out;
     const char *path;
 };
 
-struct CliFilesPathTypeCfg
+struct FilesPathTypeCfg
 {
-    const CliFiles *files;
+    const Files *files;
     const char *path;
 };
 
-struct CliFilesGitCfg
+struct FilesGitCfg
 {
     int git;
     const char *path;
@@ -209,22 +209,22 @@ struct CliFilesGitCfg
 
 typedef struct
 {
-    int (*path_skip)(const CliFilesGitCfg *args);
-} CliFilesGitNs;
-EMBED_TABLE_LAYOUT(CliFilesGitNs, path_skip);
-EMBED_TABLE_STORAGE CliFilesGitNs cli_files_git EMBED_UNUSED = {
-    .path_skip = cli_files_path_skip,
+    int (*path_skip)(const FilesGitCfg *args);
+} FilesGitNs;
+EMBED_TABLE_LAYOUT(FilesGitNs, path_skip);
+EMBED_TABLE_STORAGE FilesGitNs files_git EMBED_UNUSED = {
+    .path_skip = files_path_skip,
 };
 
 typedef struct
 {
-    int (*track)(const CliFilesRootPathCfg *args);
-    int (*write_part)(const CliFilesRootPathCfg *args);
-} CliFilesRootPathNs;
-EMBED_TABLE_LAYOUT(CliFilesRootPathNs, track, write_part);
-EMBED_TABLE_STORAGE CliFilesRootPathNs cli_files_root_path EMBED_UNUSED = {
-    .track = cli_files_track,
-    .write_part = cli_files_write_part,
+    int (*track)(const FilesRootPathCfg *args);
+    int (*write_part)(const FilesRootPathCfg *args);
+} FilesRootPathNs;
+EMBED_TABLE_LAYOUT(FilesRootPathNs, track, write_part);
+EMBED_TABLE_STORAGE FilesRootPathNs files_root_path EMBED_UNUSED = {
+    .track = files_track,
+    .write_part = files_write_part,
 };
 
 #endif

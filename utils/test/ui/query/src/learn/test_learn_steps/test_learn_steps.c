@@ -248,7 +248,7 @@ static const QueryLearnRunNs s_test_verdicts = {.verdicts_print = verdicts_given
 static char s_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
 static QueryFiles s_files;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)
@@ -278,7 +278,7 @@ static void written(const char *path, const char *text)
 {
     char folder[QUERY_PATH_MAX_LEN];
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = path, .cap = sizeof(folder)});
-    *(char *)EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = folder, .length_value = CLI_UNITY_LENGTH(folder),
+    *(char *)EMBED_CALL(text_byte.last, TextByteCfg, .text = folder, .length_value = CLI_UNITY_LENGTH(folder),
                         .byte = '/') = '\0';
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
@@ -471,7 +471,7 @@ void test_seeds_that_fail_end_the_pass(void)
     s_coded = "seeds.txt";
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.seeds-not-passed"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.seeds-not-passed"), why_read());
     // a listing whose full path passes the room runs no seeds
     s_coded = NULL;
     static char s_long[QUERY_PATH_MAX_LEN + 8u];
@@ -479,7 +479,7 @@ void test_seeds_that_fail_end_the_pass(void)
     s_long[sizeof(s_long) - 1u] = '\0';
     s_step = (QueryLearnStep){QUERY_LEARN_SEED, s_long, NULL, 0u};
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.seeds-not-passed"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.seeds-not-passed"), why_read());
     TEST_ASSERT_FALSE(called_any(" seeds.txt"));
     s_step = (QueryLearnStep){QUERY_LEARN_SEED, "listing.sass", NULL, 0u};
     // a seed whose files did not read runs no seeds
@@ -583,7 +583,7 @@ void test_a_dry_pass_whose_gate_file_is_not_written_carries_nothing(void)
     s_coded = "orior_khw_machine_write";
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.gate-not-written"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.gate-not-written"), why_read());
     TEST_ASSERT_FALSE(called_any(" orior_cubin_run"));
 }
 
@@ -603,11 +603,11 @@ void test_a_dry_pass_that_did_not_run_or_put_no_question_fails(void)
     s_coded = "orior_khw_learn";
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.protocol-did-not-run"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.protocol-did-not-run"), why_read());
     s_coded = NULL;
     s_questions = 0u;
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.protocol-put-no-question"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.protocol-put-no-question"), why_read());
     s_questions = 2u;
     s_fails = "orior_cubin_run";
     TEST_ASSERT_EQUAL_INT(-1, learned());
@@ -615,7 +615,7 @@ void test_a_dry_pass_that_did_not_run_or_put_no_question_fails(void)
     s_coded = "orior_cubin_run";
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    TEST_ASSERT_EQUAL_STRING(cli_message("cross.carrier-did-not-read"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("cross.carrier-did-not-read"), why_read());
     TEST_ASSERT_FALSE(called_any("verdicts"));
 }
 
@@ -649,11 +649,11 @@ void test_an_enumeration_that_did_not_run_or_put_no_question_fails(void)
     s_coded = "orior_khw_learn";
     s_code = 1LL;
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.enumerate-did-not-run"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.enumerate-did-not-run"), why_read());
     s_coded = NULL;
     s_questions = 0u;
     TEST_ASSERT_EQUAL_INT(-1, learned());
-    TEST_ASSERT_EQUAL_STRING(cli_message("learn-steps.enumerate-put-no-question"), why_read());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("learn-steps.enumerate-put-no-question"), why_read());
 }
 
 void test_an_enumeration_whose_place_passes_its_line_tells_no_place(void)

@@ -413,16 +413,16 @@ void world_game_run(Reddo2dWorld *world, unsigned int event, const Reddo2dPads *
 {
     const Reddo2dGame *const game = world->game;
     // the buttons of each pad in its states, and last those of any pad
-    embed_u32 buttons[GUI_GAMEPADS + 1u][3];
+    embed_u32 buttons[GAMEPADS + 1u][3];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = buttons, .val = 0, .bytes = sizeof(buttons));
-    for (unsigned int pad = 0u; (pads != NULL) && (pad < GUI_GAMEPADS); pad += 1u)
+    for (unsigned int pad = 0u; (pads != NULL) && (pad < GAMEPADS); pad += 1u)
     {
         buttons[pad][REDDO2D_PRESSED] = pads->pads[pad].pressed;
         buttons[pad][REDDO2D_RELEASED] = pads->pads[pad].released;
         buttons[pad][REDDO2D_DOWN] = pads->pads[pad].down;
-        buttons[GUI_GAMEPADS][REDDO2D_PRESSED] |= pads->pads[pad].pressed;
-        buttons[GUI_GAMEPADS][REDDO2D_RELEASED] |= pads->pads[pad].released;
-        buttons[GUI_GAMEPADS][REDDO2D_DOWN] |= pads->pads[pad].down;
+        buttons[GAMEPADS][REDDO2D_PRESSED] |= pads->pads[pad].pressed;
+        buttons[GAMEPADS][REDDO2D_RELEASED] |= pads->pads[pad].released;
+        buttons[GAMEPADS][REDDO2D_DOWN] |= pads->pads[pad].down;
     }
     const embed_u64 keys[3] = {world->key_pressed, world->key_released, world->key_down};
     const unsigned int first = world_rules_bound(game, event, REDDO2D_NONE, REDDO2D_NONE, 0u, 0);
@@ -432,7 +432,7 @@ void world_game_run(Reddo2dWorld *world, unsigned int event, const Reddo2dPads *
         const Reddo2dRule *const held = &game->rules[rule];
         const unsigned int key = world->rule_key[rule];
         const int keyed = (key != REDDO2D_NONE) && (((keys[held->state] >> key) & 1u) != 0u);
-        const unsigned int pad = (held->pad < GUI_GAMEPADS) ? held->pad : GUI_GAMEPADS;
+        const unsigned int pad = (held->pad < GAMEPADS) ? held->pad : GAMEPADS;
         const int pressed = ((buttons[pad][held->state] >> held->detail) & 1u) != 0u;
         const int runs = (event == REDDO2D_EVENT_KEY) ? keyed : ((event == REDDO2D_EVENT_PAD) ? pressed : 1);
         if (runs)

@@ -15,10 +15,10 @@
 // joined by `:`, and whether they are its RUNPATH. A RUNPATH comes before an RPATH where the file has one
 typedef struct
 {
-    char name[CLI_NAME_MAX_LEN];
-    char by[CLI_NAME_MAX_LEN];
-    char origin[CLI_PATH_MAX_LEN];
-    char paths[CLI_PATH_MAX_LEN * 2u];
+    char name[NAME_MAX_LEN];
+    char by[NAME_MAX_LEN];
+    char origin[PATH_MAX_LEN];
+    char paths[PATH_MAX_LEN * 2u];
 } CliElfQueued;
 // A reading of a program's libraries, one cell for the call. That is the program's dynamic section and a library's, and
 // the folders that the loader's settings name. Also the libraries queued, a cell of `capacity` at their max
@@ -26,7 +26,7 @@ typedef struct
 {
     CliDynamic *dynamic;
     CliDynamic *more;
-    char (*folders)[CLI_PATH_MAX_LEN];
+    char (*folders)[PATH_MAX_LEN];
     CliElfQueued *queue;
     unsigned int capacity;
 } CliElfReadState;
@@ -73,8 +73,8 @@ EMBED_INLINE int cli_glibc_order(const BinaryElfCtx *args)
 {
     const char *a = args->a;
     const char *b = args->b;
-    a += (cellul.starts(&(CatenaFinitaCfg){.src = a, .other = "GLIBC_", .cap = CLI_POOL_BYTES})) ? 6 : 0;
-    b += (cellul.starts(&(CatenaFinitaCfg){.src = b, .other = "GLIBC_", .cap = CLI_POOL_BYTES})) ? 6 : 0;
+    a += (cellul.starts(&(CatenaFinitaCfg){.src = a, .other = "GLIBC_", .cap = POOL_BYTES})) ? 6 : 0;
+    b += (cellul.starts(&(CatenaFinitaCfg){.src = b, .other = "GLIBC_", .cap = POOL_BYTES})) ? 6 : 0;
     for (;;)
     {
         unsigned long long left = 0ULL;
@@ -84,12 +84,12 @@ EMBED_INLINE int cli_glibc_order(const BinaryElfCtx *args)
         // Explicit cast reads the byte as its code point
         const int has_right = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)b[0]});
         unsigned long long end_left = 0ULL;
-        left = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = a, .at = 0ULL,
-                          .size = cellul.len(&(CatenaFinitaCfg){.src = a, .cap = CLI_POOL_BYTES}), .end = &end_left);
+        left = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = a, .at = 0ULL,
+                          .size = cellul.len(&(CatenaFinitaCfg){.src = a, .cap = POOL_BYTES}), .end = &end_left);
         a += end_left;
         unsigned long long end_right = 0ULL;
-        right = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = b, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = b, .cap = CLI_POOL_BYTES}), .end = &end_right);
+        right = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = b, .at = 0ULL,
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = b, .cap = POOL_BYTES}), .end = &end_right);
         b += end_right;
         if (!has_left || !has_right)
         {
@@ -160,7 +160,7 @@ EMBED_INLINE void cli_dynamic_texts(const BinaryElfCtx *args)
                        .offset = args->dynamic_start + (index * 16u) + 8u, .length = 8u);
         if ((tag == 1ULL) && (found->count < 64u) &&
             EMBED_CALL(cli_string, BinaryElfCtx, .bytes = args->bytes, .size = args->size, .strings = args->strings,
-                       .offset = value, .out = found->needed[found->count], .capacity = CLI_NAME_MAX_LEN))
+                       .offset = value, .out = found->needed[found->count], .capacity = NAME_MAX_LEN))
         {
             found->count += 1u;
             continue;
@@ -170,12 +170,12 @@ EMBED_INLINE void cli_dynamic_texts(const BinaryElfCtx *args)
             continue;
         }
         char *const into = (tag == 15ULL) ? found->rpath : found->runpath;
-        char text[CLI_PATH_MAX_LEN * 2u];
+        char text[PATH_MAX_LEN * 2u];
         if (EMBED_CALL(cli_string, BinaryElfCtx, .bytes = args->bytes, .size = args->size, .strings = args->strings,
                        .offset = value, .out = text, .capacity = sizeof(text)))
         {
-            VerbaLinea line = {into, CLI_PATH_MAX_LEN * 2u,
-                               cellul.len(&(CatenaFinitaCfg){.src = into, .cap = CLI_POOL_BYTES})};
+            VerbaLinea line = {into, PATH_MAX_LEN * 2u,
+                               cellul.len(&(CatenaFinitaCfg){.src = into, .cap = POOL_BYTES})};
             mmgr_line_put(&line, (into[0] != '\0') ? ":" : "");
             mmgr_line_put(&line, text);
             mmgr_line_finish(&line);
@@ -197,18 +197,18 @@ EMBED_INLINE void cli_glibc_needed(const BinaryElfCtx *args)
                                                         .size = args->size, .offset = at + 2u, .length = 2u);
         for (unsigned long long each = 0ULL; each < aux_count; each += 1ULL)
         {
-            char version[CLI_NAME_MAX_LEN];
+            char version[NAME_MAX_LEN];
             if (EMBED_CALL(cli_string, BinaryElfCtx, .bytes = args->bytes, .size = args->size, .strings = args->strings,
                            .offset = EMBED_CALL(cli_elf_number, BinaryElfCtx, .bytes = args->bytes, .size = args->size,
                                                 .offset = aux + 8u, .length = 4u),
                            .out = version, .capacity = sizeof(version)) &&
-                (cellul.starts(&(CatenaFinitaCfg){.src = version, .other = "GLIBC_2", .cap = CLI_POOL_BYTES})) &&
+                (cellul.starts(&(CatenaFinitaCfg){.src = version, .other = "GLIBC_2", .cap = POOL_BYTES})) &&
                 (!found->has_glibc || (EMBED_CALL(cli_glibc_order, BinaryElfCtx, .a = version, .b = found->glibc) > 0)))
             {
                 memor.cpy(
                     &(MemoriaCfg){.dst = found->glibc,
                                   .src = version,
-                                  .bytes = cellul.len(&(CatenaFinitaCfg){.src = version, .cap = CLI_POOL_BYTES}) + 1u});
+                                  .bytes = cellul.len(&(CatenaFinitaCfg){.src = version, .cap = POOL_BYTES}) + 1u});
                 found->has_glibc = 1;
             }
             const unsigned long long next = EMBED_CALL(cli_elf_number, BinaryElfCtx, .bytes = args->bytes,
@@ -235,12 +235,12 @@ int cli_elf_dynamic(const CliBinaryErrMsgBytesCfg *args)
     memor.set(&(MemoriaCfg){.dst = args->found, .val = 0, .bytes = sizeof(*args->found)});
     if ((args->size < 6u) || (bytes[4] != 2u) || (bytes[5] != 1u))
     {
-        mmgr_line_put(args->err_msg, cli_message("binary-elf.impero-reads-64-bit"));
+        mmgr_line_put(args->err_msg, command_line_message("binary-elf.impero-reads-64-bit"));
         return 0;
     }
     if (args->size < 0x28u)
     {
-        mmgr_line_put(args->err_msg, cli_message("binary.file-ends-inside-headers"));
+        mmgr_line_put(args->err_msg, command_line_message("binary.file-ends-inside-headers"));
         return 0;
     }
     const unsigned long long phoff = EMBED_CALL(cli_binary_bytes_size.number, CliBinaryBytesSizeCfg, .bytes = bytes,
@@ -300,7 +300,7 @@ int cli_elf_dynamic(const CliBinaryErrMsgBytesCfg *args)
     }
     if (!has_strings)
     {
-        mmgr_line_put(args->err_msg, cli_message("binary-elf.executable-no-string-table"));
+        mmgr_line_put(args->err_msg, command_line_message("binary-elf.executable-no-string-table"));
         return 0;
     }
     EMBED_CALL(cli_dynamic_texts, BinaryElfCtx, .bytes = bytes, .size = args->size, .dynamic_start = dynamic_start,
@@ -313,15 +313,15 @@ int cli_elf_dynamic(const CliBinaryErrMsgBytesCfg *args)
     return 1;
 }
 
-// the folder of a path into `out`, sized for CLI_PATH_MAX_LEN, "." where it has none
-EMBED_INLINE void cli_folder_get(const BinaryElfCtx *args)
+// the folder of a path into `out`, sized for PATH_MAX_LEN, "." where it has none
+EMBED_INLINE void executables_folder_get(const BinaryElfCtx *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = args->out,
                             .src = args->path,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
     char *const slash = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->out,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->out, .cap = CLI_POOL_BYTES}), .byte = '/');
+        text_byte.last, TextByteCfg, .text = args->out,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->out, .cap = POOL_BYTES}), .byte = '/');
     if (slash != NULL)
     {
         slash[0] = '\0';
@@ -330,7 +330,7 @@ EMBED_INLINE void cli_folder_get(const BinaryElfCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->out,
                                 .src = ".",
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = POOL_BYTES}) + 1u});
     }
 }
 
@@ -340,7 +340,7 @@ EMBED_INLINE unsigned int cli_on_queue(const BinaryElfCtx *args)
     if (args->read_state->capacity == 0u)
     {
         args->read_state->queue = g_platform_guard->temporary_buf_alloc(
-            CLI_BINARY_LIBRARIES * sizeof(*args->read_state->queue), g_cli_programs_owner);
+            CLI_BINARY_LIBRARIES * sizeof(*args->read_state->queue), g_programs_owner);
         args->read_state->capacity = (args->read_state->queue != NULL) ? CLI_BINARY_LIBRARIES : 0u;
     }
     if (args->queued >= args->read_state->capacity)
@@ -350,19 +350,19 @@ EMBED_INLINE unsigned int cli_on_queue(const BinaryElfCtx *args)
     CliElfQueued *const one = &args->read_state->queue[args->queued];
     memor.cpy(&(MemoriaCfg){.dst = one->name,
                             .src = args->name,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = one->by,
                             .src = args->by,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->by, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->by, .cap = POOL_BYTES}) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = one->origin,
                             .src = args->origin,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->origin, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->origin, .cap = POOL_BYTES}) + 1u});
     memor.cpy(&(MemoriaCfg){
         .dst = one->paths,
         .src = (args->dynamic->runpath[0] != '\0') ? args->dynamic->runpath : args->dynamic->rpath,
         .bytes = cellul.len(&(CatenaFinitaCfg){.src = (args->dynamic->runpath[0] != '\0') ? args->dynamic->runpath
                                                                                           : args->dynamic->rpath,
-                                               .cap = CLI_POOL_BYTES}) +
+                                               .cap = POOL_BYTES}) +
                  1u});
     return args->queued + 1u;
 }
@@ -370,7 +370,7 @@ EMBED_INLINE unsigned int cli_on_queue(const BinaryElfCtx *args)
 // a run path with $ORIGIN and ${ORIGIN} read as the folder of the file that names it into `out`
 EMBED_INLINE void cli_on_expand(const BinaryElfCtx *args)
 {
-    VerbaLinea line = {args->out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->out, PATH_MAX_LEN, 0ULL};
     for (unsigned long long at = 0ULL; at < args->length;)
     {
         if (((args->length - at) >= 9u) &&
@@ -398,10 +398,10 @@ EMBED_INLINE void cli_on_expand(const BinaryElfCtx *args)
 // path goes into `at`, and whether that path is beside its loader by $ORIGIN goes into `adjacent`
 EMBED_INLINE int cli_in_folder(const BinaryElfCtx *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     EMBED_CALL(cli_on_expand, BinaryElfCtx, .entry = args->entry, .length = args->length, .origin = args->one->origin,
                .out = folder);
-    VerbaLinea line = {args->at, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->at, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->one->name);
@@ -410,12 +410,12 @@ EMBED_INLINE int cli_in_folder(const BinaryElfCtx *args)
     {
         return 0;
     }
-    char entry[CLI_PATH_MAX_LEN];
+    char entry[PATH_MAX_LEN];
     VerbaLinea entry_line = {entry, sizeof(entry), 0ULL};
     mmgr_line_put_n(&entry_line, args->entry, args->length);
     mmgr_line_finish(&entry_line);
     *args->adjacent = cellul.find(&(CatenaFinitaCfg){
-                          .src = entry, .cap = CLI_POOL_BYTES, .other = "ORIGIN", .other_cap = CLI_POOL_BYTES}) != NULL;
+                          .src = entry, .cap = POOL_BYTES, .other = "ORIGIN", .other_cap = POOL_BYTES}) != NULL;
     return 1;
 }
 
@@ -455,11 +455,11 @@ EMBED_INLINE void cli_build_list(const BinaryElfCtx *args)
         }
         const unsigned long long length = (unsigned long long)(place - from);
         if ((length != 0ULL) &&
-            (!cellul.starts(&(CatenaFinitaCfg){.src = from, .other = "$ORIGIN", .cap = CLI_POOL_BYTES})) &&
-            (!cellul.starts(&(CatenaFinitaCfg){.src = from, .other = "${ORIGIN}", .cap = CLI_POOL_BYTES})) &&
+            (!cellul.starts(&(CatenaFinitaCfg){.src = from, .other = "$ORIGIN", .cap = POOL_BYTES})) &&
+            (!cellul.starts(&(CatenaFinitaCfg){.src = from, .other = "${ORIGIN}", .cap = POOL_BYTES})) &&
             (args->report->build_paths < CLI_BINARY_BUILD_PATHS))
         {
-            VerbaLinea line = {args->report->build_path[args->report->build_paths], CLI_PATH_MAX_LEN, 0ULL};
+            VerbaLinea line = {args->report->build_path[args->report->build_paths], PATH_MAX_LEN, 0ULL};
             mmgr_line_put_n(&line, from, length);
             args->report->build_paths += (mmgr_line_finish(&line) != 0ULL) ? 1u : 0u;
         }
@@ -489,7 +489,7 @@ EMBED_INLINE int cli_queued_before(const BinaryElfCtx *args)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->read_state_read->queue[at].name,
                                          .other = args->read_state_read->queue[args->next].name,
-                                         .cap = CLI_POOL_BYTES}))
+                                         .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -513,7 +513,7 @@ EMBED_INLINE void cli_library_found(const BinaryElfCtx *args)
     library->has_at = 0;
     for (unsigned int at = 0u; !library->has_at && (at < args->folders); at += 1u)
     {
-        VerbaLinea line = {library->at, CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea line = {library->at, PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, args->read_state_read->folders[at]);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, args->one->name);
@@ -532,9 +532,9 @@ EMBED_INLINE unsigned int cli_library_loaded(const BinaryElfCtx *args)
     CliBinaryReport *const report = args->report;
     unsigned int queued = args->queued;
     unsigned long long more_size = 0ULL;
-    const unsigned char *const more = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = library->at,
-                                                 .size_pointer = &more_size, .owner = g_cli_programs_owner);
-    char err_buf[CLI_PATH_MAX_LEN];
+    const unsigned char *const more = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = library->at,
+                                                 .size_pointer = &more_size, .owner = g_programs_owner);
+    char err_buf[PATH_MAX_LEN];
     VerbaLinea ignored = {err_buf, sizeof(err_buf), 0ULL};
     CliDynamic *const loaded = args->read_state->more;
     if ((more != NULL) && EMBED_CALL(cli_binary_err_msg_bytes.elf_dynamic, CliBinaryErrMsgBytesCfg, .bytes = more,
@@ -546,11 +546,11 @@ EMBED_INLINE unsigned int cli_library_loaded(const BinaryElfCtx *args)
             memor.cpy(&(MemoriaCfg){
                 .dst = report->glibc,
                 .src = loaded->glibc,
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = loaded->glibc, .cap = CLI_POOL_BYTES}) + 1u});
+                .bytes = cellul.len(&(CatenaFinitaCfg){.src = loaded->glibc, .cap = POOL_BYTES}) + 1u});
             report->has_glibc = 1;
         }
-        char more_origin[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_folder_get, BinaryElfCtx, .path = library->at, .out = more_origin);
+        char more_origin[PATH_MAX_LEN];
+        EMBED_CALL(executables_folder_get, BinaryElfCtx, .path = library->at, .out = more_origin);
         for (unsigned int at = 0u; at < loaded->count; at += 1u)
         {
             queued =
@@ -558,7 +558,7 @@ EMBED_INLINE unsigned int cli_library_loaded(const BinaryElfCtx *args)
                            .name = loaded->needed[at], .by = library->name, .origin = more_origin, .dynamic = loaded);
         }
     }
-    g_platform_guard->buf_release((void *)(embed_word)more, g_cli_programs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)more, g_programs_owner);
     return queued;
 }
 
@@ -581,15 +581,15 @@ EMBED_INLINE int cli_elf_read(const BinaryElfCtx *args)
     memor.cpy(
         &(MemoriaCfg){.dst = args->report->glibc,
                       .src = dynamic->glibc,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = dynamic->glibc, .cap = CLI_POOL_BYTES}) + 1u});
-    char origin[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_folder_get, BinaryElfCtx, .path = path, .out = origin);
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = dynamic->glibc, .cap = POOL_BYTES}) + 1u});
+    char origin[PATH_MAX_LEN];
+    EMBED_CALL(executables_folder_get, BinaryElfCtx, .path = path, .out = origin);
     const char *const program =
-        (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path,
-                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}),
+        (EMBED_CALL(text_byte.last, TextByteCfg, .text = path,
+                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}),
                     .byte = '/') != NULL)
-            ? (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}),
+            ? (EMBED_CALL(text_byte.last, TextByteCfg, .text = path,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}),
                           .byte = '/') +
                1)
             : path;
@@ -614,10 +614,10 @@ EMBED_INLINE int cli_elf_read(const BinaryElfCtx *args)
         args->report->libraries += 1u;
         memor.cpy(&(MemoriaCfg){.dst = library->name,
                                 .src = one->name,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = one->name, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = one->name, .cap = POOL_BYTES}) + 1u});
         memor.cpy(&(MemoriaCfg){.dst = library->by,
                                 .src = one->by,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = one->by, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = one->by, .cap = POOL_BYTES}) + 1u});
         EMBED_CALL(cli_library_found, BinaryElfCtx, .one = one, .library = library, .read_state_read = args->read_state,
                    .folders = folders);
         if (library->has_at && ((library->found == CLI_FOUND_ADJACENT) || (library->found == CLI_FOUND_BUILD_PATH)))
@@ -635,18 +635,18 @@ int cli_binary_elf_read(const CliBinaryPathReportCfg *args)
     // the two dynamic sections on the cell's boundary, then the folders
     const unsigned long long dynamics = 2ULL * sizeof(CliDynamic);
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        dynamics + ((unsigned long long)CLI_BINARY_LINUX_FOLDERS * CLI_PATH_MAX_LEN), g_cli_programs_owner);
+        dynamics + ((unsigned long long)CLI_BINARY_LINUX_FOLDERS * PATH_MAX_LEN), g_programs_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("binary-elf.not-enough-memory-read"));
+        mmgr_line_put(args->err_msg, command_line_message("binary-elf.not-enough-memory-read"));
         return 0;
     }
     CliElfReadState read_state = {(CliDynamic *)(void *)cell, ((CliDynamic *)(void *)cell) + 1,
-                                  (char (*)[CLI_PATH_MAX_LEN])(void *)(cell + dynamics), NULL, 0u};
+                                  (char (*)[PATH_MAX_LEN])(void *)(cell + dynamics), NULL, 0u};
     const int read =
         EMBED_CALL(cli_elf_read, BinaryElfCtx, .read_state = &read_state, .bytes = args->bytes, .size = args->size,
                    .path = args->path, .report = args->report, .err_msg = args->err_msg);
-    g_platform_guard->buf_release(read_state.queue, g_cli_programs_owner);
-    g_platform_guard->buf_release(cell, g_cli_programs_owner);
+    g_platform_guard->buf_release(read_state.queue, g_programs_owner);
+    g_platform_guard->buf_release(cell, g_programs_owner);
     return read;
 }

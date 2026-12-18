@@ -8,39 +8,39 @@
 #define JSON_TREE_H
 #include "json_tree_calls.h"
 #include "../formats/cfg_json/cfg_json.h"
-#include "../command_line/cli_internal.h"
+#include "../command_line/command_line_base.h"
 #include "../pool/pool.h"
 #include "embed_dispatch_layout.h"
 
 // no node: a member or item not found, or a tree too full to make one
-#define CLI_JSON_NONE 0xffffffffu
+#define JSON_NONE 0xffffffffu
 
 // a tree made empty over `node`, sized for `nodes_max`, and `text`, sized for `text_max`
-void cli_json_begin(const CliJsonTreeNodeNodeCfg *args);
+void json_tree_json_begin(const JsonTreeNodeNodeCfg *args);
 // the JSON `size` bytes of `text` contain read into the tree, `tokens` sized for `tokens_max` of them: its root, or
-// CLI_JSON_NONE with why given
-unsigned int cli_json_read(const CliJsonTreeTextSizeTokensCfg *args);
+// JSON_NONE with why given
+unsigned int json_tree_json_read(const JsonTreeTextSizeTokensCfg *args);
 // the tokens that cfg_json makes of `size` bytes of `text`, counted without the make. The count is exact where the text
 // is JSON. Where it is not, the read then refuses the count (json_allocated.c)
-unsigned int cli_json_tokens_count(const CliJsonTreeTextCfg *args);
+unsigned int json_tree_json_tokens_count(const JsonTreeTextCfg *args);
 // a tree made empty in a cell of the call's own, on the temporary tier, sized for `nodes_max` nodes and `text_max`
 // bytes of texts. 1, or 0 with the cell refused and reported, and the tree with nothing in it.
 //
 // Every take below counts the tree's cell to `owner`. The tree goes back for the owner that its cell counts to. A tree
-// that outlives the call goes into the store with cli_json_stored
-int cli_json_reserve(const CliJsonTreeNodesMaxCfg *args);
+// that outlives the call goes into the store with json_tree_json_stored
+int json_tree_json_reserve(const JsonTreeNodesMaxCfg *args);
 // room on the tree for `nodes` nodes and `text` bytes more. 1, or 0 with the tree full
-int cli_json_capacity(const CliJsonTreeNodesCfg *args);
+int json_tree_json_capacity(const JsonTreeNodesCfg *args);
 // a tree emptied, with its capacity kept
-void cli_json_clear(const CliJsonTreeCfg *args);
+void json_tree_json_clear(const JsonTreeCfg *args);
 // `size` bytes of `text` read into a tree in a cell of the call's own, sized to the tokens they contain and to their
-// bytes. It keeps `nodes_more` nodes and `text_more` bytes over for what comes after. Its root, or CLI_JSON_NONE with
+// bytes. It keeps `nodes_more` nodes and `text_more` bytes over for what comes after. Its root, or JSON_NONE with
 // why
-unsigned int cli_json_alloc(const CliJsonTreeTextSizeErrMsgCfg *args);
+unsigned int json_tree_json_alloc(const JsonTreeTextSizeErrMsgCfg *args);
 
-struct CliJsonTreeTextSizeErrMsgCfg
+struct JsonTreeTextSizeErrMsgCfg
 {
-    CliJson *json;
+    Json *json;
     const char *text;
     unsigned long long size;
     VerbaLinea *err_msg;
@@ -49,9 +49,9 @@ struct CliJsonTreeTextSizeErrMsgCfg
     unsigned long long text_more;
 };
 
-struct CliJsonTreeTextSizeTokensCfg
+struct JsonTreeTextSizeTokensCfg
 {
-    CliJson *json;
+    Json *json;
     const char *text;
     unsigned long long size;
     CfgJsonToken *tokens;
@@ -59,289 +59,289 @@ struct CliJsonTreeTextSizeTokensCfg
     VerbaLinea *err_msg;
 };
 
-struct CliJsonTreeNodeNodeCfg
+struct JsonTreeNodeNodeCfg
 {
-    CliJson *json;
-    CliJsonNode *node_json_node_pointer;
+    Json *json;
+    JsonTreeJsonNode *node_json_node_pointer;
     unsigned int nodes_max;
     char *text_out;
     unsigned long long text_max;
 };
 
-struct CliJsonTreeNodesMaxCfg
+struct JsonTreeNodesMaxCfg
 {
-    CliJson *json;
+    Json *json;
     unsigned int nodes_max;
     unsigned long long text_max;
     const CellOwner *owner;
 };
 
-struct CliJsonTreeNodesCfg
+struct JsonTreeNodesCfg
 {
-    CliJson *json;
+    Json *json;
     unsigned int nodes;
     unsigned long long text_u64;
 };
 
 typedef struct
 {
-    void (*json_begin)(const CliJsonTreeNodeNodeCfg *args);
-} CliJsonTreeNodeNodeNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeNodeNodeNs, json_begin);
-EMBED_TABLE_STORAGE CliJsonTreeNodeNodeNs cli_json_tree_node_node EMBED_UNUSED = {
-    .json_begin = cli_json_begin,
+    void (*json_begin)(const JsonTreeNodeNodeCfg *args);
+} JsonTreeNodeNodeNs;
+EMBED_TABLE_LAYOUT(JsonTreeNodeNodeNs, json_begin);
+EMBED_TABLE_STORAGE JsonTreeNodeNodeNs json_tree_node_node EMBED_UNUSED = {
+    .json_begin = json_tree_json_begin,
 };
 
 typedef struct
 {
-    unsigned int (*json_read)(const CliJsonTreeTextSizeTokensCfg *args);
-} CliJsonTreeTextSizeTokensNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeTextSizeTokensNs, json_read);
-EMBED_TABLE_STORAGE CliJsonTreeTextSizeTokensNs cli_json_tree_text_size_tokens EMBED_UNUSED = {
-    .json_read = cli_json_read,
+    unsigned int (*json_read)(const JsonTreeTextSizeTokensCfg *args);
+} JsonTreeTextSizeTokensNs;
+EMBED_TABLE_LAYOUT(JsonTreeTextSizeTokensNs, json_read);
+EMBED_TABLE_STORAGE JsonTreeTextSizeTokensNs json_tree_text_size_tokens EMBED_UNUSED = {
+    .json_read = json_tree_json_read,
 };
 
 typedef struct
 {
-    unsigned int (*json_tokens_count)(const CliJsonTreeTextCfg *args);
-    int (*json_compact)(const CliJsonTreeTextCfg *args);
-} CliJsonTreeTextNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeTextNs, json_tokens_count, json_compact);
-EMBED_TABLE_STORAGE CliJsonTreeTextNs cli_json_tree_text EMBED_UNUSED = {
-    .json_tokens_count = cli_json_tokens_count,
-    .json_compact = cli_json_compact,
+    unsigned int (*json_tokens_count)(const JsonTreeTextCfg *args);
+    int (*json_compact)(const JsonTreeTextCfg *args);
+} JsonTreeTextNs;
+EMBED_TABLE_LAYOUT(JsonTreeTextNs, json_tokens_count, json_compact);
+EMBED_TABLE_STORAGE JsonTreeTextNs json_tree_text EMBED_UNUSED = {
+    .json_tokens_count = json_tree_json_tokens_count,
+    .json_compact = json_tree_json_compact,
 };
 
 typedef struct
 {
-    int (*json_reserve)(const CliJsonTreeNodesMaxCfg *args);
-} CliJsonTreeNodesMaxNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeNodesMaxNs, json_reserve);
-EMBED_TABLE_STORAGE CliJsonTreeNodesMaxNs cli_json_tree_nodes_max EMBED_UNUSED = {
-    .json_reserve = cli_json_reserve,
+    int (*json_reserve)(const JsonTreeNodesMaxCfg *args);
+} JsonTreeNodesMaxNs;
+EMBED_TABLE_LAYOUT(JsonTreeNodesMaxNs, json_reserve);
+EMBED_TABLE_STORAGE JsonTreeNodesMaxNs json_tree_nodes_max EMBED_UNUSED = {
+    .json_reserve = json_tree_json_reserve,
 };
 
 typedef struct
 {
-    int (*json_stored)(const CliJsonTreeStoredCfg *args);
-    int (*json_pinned)(const CliJsonTreeStoredCfg *args);
-} CliJsonTreeStoredNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeStoredNs, json_stored, json_pinned);
-EMBED_TABLE_STORAGE CliJsonTreeStoredNs cli_json_tree_stored EMBED_UNUSED = {
-    .json_stored = cli_json_stored,
-    .json_pinned = cli_json_pinned,
+    int (*json_stored)(const JsonTreeStoredCfg *args);
+    int (*json_pinned)(const JsonTreeStoredCfg *args);
+} JsonTreeStoredNs;
+EMBED_TABLE_LAYOUT(JsonTreeStoredNs, json_stored, json_pinned);
+EMBED_TABLE_STORAGE JsonTreeStoredNs json_tree_stored EMBED_UNUSED = {
+    .json_stored = json_tree_json_stored,
+    .json_pinned = json_tree_json_pinned,
 };
 
 typedef struct
 {
-    int (*json_capacity)(const CliJsonTreeNodesCfg *args);
-} CliJsonTreeNodesNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeNodesNs, json_capacity);
-EMBED_TABLE_STORAGE CliJsonTreeNodesNs cli_json_tree_nodes EMBED_UNUSED = {
-    .json_capacity = cli_json_capacity,
+    int (*json_capacity)(const JsonTreeNodesCfg *args);
+} JsonTreeNodesNs;
+EMBED_TABLE_LAYOUT(JsonTreeNodesNs, json_capacity);
+EMBED_TABLE_STORAGE JsonTreeNodesNs json_tree_nodes EMBED_UNUSED = {
+    .json_capacity = json_tree_json_capacity,
 };
 
 typedef struct
 {
-    void (*json_clear)(const CliJsonTreeCfg *args);
-    unsigned int (*json_copy)(const CliJsonTreeCfg *args);
-} CliJsonTreeNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeNs, json_clear, json_copy);
-EMBED_TABLE_STORAGE CliJsonTreeNs cli_json_tree EMBED_UNUSED = {
-    .json_clear = cli_json_clear,
-    .json_copy = cli_json_copy,
+    void (*json_clear)(const JsonTreeCfg *args);
+    unsigned int (*json_copy)(const JsonTreeCfg *args);
+} JsonTreeNs;
+EMBED_TABLE_LAYOUT(JsonTreeNs, json_clear, json_copy);
+EMBED_TABLE_STORAGE JsonTreeNs json_tree EMBED_UNUSED = {
+    .json_clear = json_tree_json_clear,
+    .json_copy = json_tree_json_copy,
 };
 
 typedef struct
 {
-    unsigned int (*json_alloc)(const CliJsonTreeTextSizeErrMsgCfg *args);
-} CliJsonTreeTextSizeErrMsgNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeTextSizeErrMsgNs, json_alloc);
-EMBED_TABLE_STORAGE CliJsonTreeTextSizeErrMsgNs cli_json_tree_text_size_err_msg EMBED_UNUSED = {
-    .json_alloc = cli_json_alloc,
+    unsigned int (*json_alloc)(const JsonTreeTextSizeErrMsgCfg *args);
+} JsonTreeTextSizeErrMsgNs;
+EMBED_TABLE_LAYOUT(JsonTreeTextSizeErrMsgNs, json_alloc);
+EMBED_TABLE_STORAGE JsonTreeTextSizeErrMsgNs json_tree_text_size_err_msg EMBED_UNUSED = {
+    .json_alloc = json_tree_json_alloc,
 };
 
 typedef struct
 {
-    void (*json_extent)(const CliJsonTreeNodeNodesCfg *args);
-} CliJsonTreeNodeNodesNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeNodeNodesNs, json_extent);
-EMBED_TABLE_STORAGE CliJsonTreeNodeNodesNs cli_json_tree_node_nodes EMBED_UNUSED = {
-    .json_extent = cli_json_extent,
+    void (*json_extent)(const JsonTreeNodeNodesCfg *args);
+} JsonTreeNodeNodesNs;
+EMBED_TABLE_LAYOUT(JsonTreeNodeNodesNs, json_extent);
+EMBED_TABLE_STORAGE JsonTreeNodeNodesNs json_tree_node_nodes EMBED_UNUSED = {
+    .json_extent = json_tree_json_extent,
 };
 
 typedef struct
 {
-    unsigned int (*json_file_alloc)(const CliJsonTreeErrMsgCfg *args);
-} CliJsonTreeErrMsgNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeErrMsgNs, json_file_alloc);
-EMBED_TABLE_STORAGE CliJsonTreeErrMsgNs cli_json_tree_err_msg EMBED_UNUSED = {
-    .json_file_alloc = cli_json_file_alloc,
+    unsigned int (*json_file_alloc)(const JsonTreeErrMsgCfg *args);
+} JsonTreeErrMsgNs;
+EMBED_TABLE_LAYOUT(JsonTreeErrMsgNs, json_file_alloc);
+EMBED_TABLE_STORAGE JsonTreeErrMsgNs json_tree_err_msg EMBED_UNUSED = {
+    .json_file_alloc = json_tree_json_file_alloc,
 };
 
 typedef struct
 {
-    unsigned int (*json_init)(const CliJsonTreeTypeCfg *args);
-} CliJsonTreeTypeNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeTypeNs, json_init);
-EMBED_TABLE_STORAGE CliJsonTreeTypeNs cli_json_tree_type EMBED_UNUSED = {
-    .json_init = cli_json_init,
+    unsigned int (*json_init)(const JsonTreeTypeCfg *args);
+} JsonTreeTypeNs;
+EMBED_TABLE_LAYOUT(JsonTreeTypeNs, json_init);
+EMBED_TABLE_STORAGE JsonTreeTypeNs json_tree_type EMBED_UNUSED = {
+    .json_init = json_tree_json_init,
 };
 
 typedef struct
 {
-    unsigned int (*json_string_init)(const CliJsonTreeTextLengthTypeCfg *args);
-    unsigned int (*json_number_init)(const CliJsonTreeTextLengthTypeCfg *args);
-} CliJsonTreeTextLengthTypeNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeTextLengthTypeNs, json_string_init, json_number_init);
-EMBED_TABLE_STORAGE CliJsonTreeTextLengthTypeNs cli_json_tree_text_length_type EMBED_UNUSED = {
-    .json_string_init = cli_json_string_init,
-    .json_number_init = cli_json_number_init,
+    unsigned int (*json_string_init)(const JsonTreeTextLengthTypeCfg *args);
+    unsigned int (*json_number_init)(const JsonTreeTextLengthTypeCfg *args);
+} JsonTreeTextLengthTypeNs;
+EMBED_TABLE_LAYOUT(JsonTreeTextLengthTypeNs, json_string_init, json_number_init);
+EMBED_TABLE_STORAGE JsonTreeTextLengthTypeNs json_tree_text_length_type EMBED_UNUSED = {
+    .json_string_init = json_tree_json_string_init,
+    .json_number_init = json_tree_json_number_init,
 };
 
 typedef struct
 {
-    unsigned int (*json_member)(const CliJsonTreeObjectCfg *args);
-} CliJsonTreeObjectNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeObjectNs, json_member);
-EMBED_TABLE_STORAGE CliJsonTreeObjectNs cli_json_tree_object EMBED_UNUSED = {
-    .json_member = cli_json_member,
+    unsigned int (*json_member)(const JsonTreeObjectCfg *args);
+} JsonTreeObjectNs;
+EMBED_TABLE_LAYOUT(JsonTreeObjectNs, json_member);
+EMBED_TABLE_STORAGE JsonTreeObjectNs json_tree_object EMBED_UNUSED = {
+    .json_member = json_tree_json_member,
 };
 
 typedef struct
 {
-    unsigned int (*json_item)(const CliJsonTreeArrayIndexCfg *args);
-} CliJsonTreeArrayIndexNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeArrayIndexNs, json_item);
-EMBED_TABLE_STORAGE CliJsonTreeArrayIndexNs cli_json_tree_array_index EMBED_UNUSED = {
-    .json_item = cli_json_item,
+    unsigned int (*json_item)(const JsonTreeArrayIndexCfg *args);
+} JsonTreeArrayIndexNs;
+EMBED_TABLE_LAYOUT(JsonTreeArrayIndexNs, json_item);
+EMBED_TABLE_STORAGE JsonTreeArrayIndexNs json_tree_array_index EMBED_UNUSED = {
+    .json_item = json_tree_json_item,
 };
 
 typedef struct
 {
-    const char *(*json_string)(const CliJsonTreeNodeLengthCfg *args);
-} CliJsonTreeNodeLengthNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeNodeLengthNs, json_string);
-EMBED_TABLE_STORAGE CliJsonTreeNodeLengthNs cli_json_tree_node_length EMBED_UNUSED = {
-    .json_string = cli_json_string,
+    const char *(*json_string)(const JsonTreeNodeLengthCfg *args);
+} JsonTreeNodeLengthNs;
+EMBED_TABLE_LAYOUT(JsonTreeNodeLengthNs, json_string);
+EMBED_TABLE_STORAGE JsonTreeNodeLengthNs json_tree_node_length EMBED_UNUSED = {
+    .json_string = json_tree_json_string,
 };
 
 typedef struct
 {
-    int (*json_is)(const CliJsonTreeNodeTypeCfg *args);
-} CliJsonTreeNodeTypeNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeNodeTypeNs, json_is);
-EMBED_TABLE_STORAGE CliJsonTreeNodeTypeNs cli_json_tree_node_type EMBED_UNUSED = {
-    .json_is = cli_json_is,
+    int (*json_is)(const JsonTreeNodeTypeCfg *args);
+} JsonTreeNodeTypeNs;
+EMBED_TABLE_LAYOUT(JsonTreeNodeTypeNs, json_is);
+EMBED_TABLE_STORAGE JsonTreeNodeTypeNs json_tree_node_type EMBED_UNUSED = {
+    .json_is = json_tree_json_is,
 };
 
 typedef struct
 {
-    void (*json_set)(const CliJsonTreeObjectNameCfg *args);
-    void (*json_remove)(const CliJsonTreeObjectNameCfg *args);
-    void (*json_sort)(const CliJsonTreeObjectNameCfg *args);
-} CliJsonTreeObjectNameNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeObjectNameNs, json_set, json_remove, json_sort);
-EMBED_TABLE_STORAGE CliJsonTreeObjectNameNs cli_json_tree_object_name EMBED_UNUSED = {
-    .json_set = cli_json_set,
-    .json_remove = cli_json_remove,
-    .json_sort = cli_json_sort,
+    void (*json_set)(const JsonTreeObjectNameCfg *args);
+    void (*json_remove)(const JsonTreeObjectNameCfg *args);
+    void (*json_sort)(const JsonTreeObjectNameCfg *args);
+} JsonTreeObjectNameNs;
+EMBED_TABLE_LAYOUT(JsonTreeObjectNameNs, json_set, json_remove, json_sort);
+EMBED_TABLE_STORAGE JsonTreeObjectNameNs json_tree_object_name EMBED_UNUSED = {
+    .json_set = json_tree_json_set,
+    .json_remove = json_tree_json_remove,
+    .json_sort = json_tree_json_sort,
 };
 
 typedef struct
 {
-    void (*json_append)(const CliJsonTreeArrayCfg *args);
-} CliJsonTreeArrayNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeArrayNs, json_append);
-EMBED_TABLE_STORAGE CliJsonTreeArrayNs cli_json_tree_array EMBED_UNUSED = {
-    .json_append = cli_json_append,
+    void (*json_append)(const JsonTreeArrayCfg *args);
+} JsonTreeArrayNs;
+EMBED_TABLE_LAYOUT(JsonTreeArrayNs, json_append);
+EMBED_TABLE_STORAGE JsonTreeArrayNs json_tree_array EMBED_UNUSED = {
+    .json_append = json_tree_json_append,
 };
 
 typedef struct
 {
-    unsigned int (*json_copy_from)(const CliJsonTreeNodeCfg *args);
-} CliJsonTreeNodeNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeNodeNs, json_copy_from);
-EMBED_TABLE_STORAGE CliJsonTreeNodeNs cli_json_tree_node EMBED_UNUSED = {
-    .json_copy_from = cli_json_copy_from,
+    unsigned int (*json_copy_from)(const JsonTreeNodeCfg *args);
+} JsonTreeNodeNs;
+EMBED_TABLE_LAYOUT(JsonTreeNodeNs, json_copy_from);
+EMBED_TABLE_STORAGE JsonTreeNodeNs json_tree_node EMBED_UNUSED = {
+    .json_copy_from = json_tree_json_copy_from,
 };
 
 typedef struct
 {
-    int (*json_same)(const CliJsonTreeOneCfg *args);
-} CliJsonTreeOneNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeOneNs, json_same);
-EMBED_TABLE_STORAGE CliJsonTreeOneNs cli_json_tree_one EMBED_UNUSED = {
-    .json_same = cli_json_same,
+    int (*json_same)(const JsonTreeOneCfg *args);
+} JsonTreeOneNs;
+EMBED_TABLE_LAYOUT(JsonTreeOneNs, json_same);
+EMBED_TABLE_STORAGE JsonTreeOneNs json_tree_one EMBED_UNUSED = {
+    .json_same = json_tree_json_same,
 };
 
 typedef struct
 {
-    void (*json_write)(const CliJsonTreeNodeOutCfg *args);
-    unsigned long long (*json_write_capacity)(const CliJsonTreeNodeOutCfg *args);
-    unsigned long long (*json_pretty_capacity)(const CliJsonTreeNodeOutCfg *args);
-} CliJsonTreeNodeOutNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeNodeOutNs, json_write, json_write_capacity, json_pretty_capacity);
-EMBED_TABLE_STORAGE CliJsonTreeNodeOutNs cli_json_tree_node_out EMBED_UNUSED = {
-    .json_write = cli_json_write,
-    .json_write_capacity = cli_json_write_capacity,
-    .json_pretty_capacity = cli_json_pretty_capacity,
+    void (*json_write)(const JsonTreeNodeOutCfg *args);
+    unsigned long long (*json_write_capacity)(const JsonTreeNodeOutCfg *args);
+    unsigned long long (*json_pretty_capacity)(const JsonTreeNodeOutCfg *args);
+} JsonTreeNodeOutNs;
+EMBED_TABLE_LAYOUT(JsonTreeNodeOutNs, json_write, json_write_capacity, json_pretty_capacity);
+EMBED_TABLE_STORAGE JsonTreeNodeOutNs json_tree_node_out EMBED_UNUSED = {
+    .json_write = json_tree_json_write,
+    .json_write_capacity = json_tree_json_write_capacity,
+    .json_pretty_capacity = json_tree_json_pretty_capacity,
 };
 
 typedef struct
 {
-    void (*json_quote)(const CliJsonTreeTextLengthCfg *args);
-} CliJsonTreeTextLengthNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeTextLengthNs, json_quote);
-EMBED_TABLE_STORAGE CliJsonTreeTextLengthNs cli_json_tree_text_length EMBED_UNUSED = {
-    .json_quote = cli_json_quote,
+    void (*json_quote)(const JsonTreeTextLengthCfg *args);
+} JsonTreeTextLengthNs;
+EMBED_TABLE_LAYOUT(JsonTreeTextLengthNs, json_quote);
+EMBED_TABLE_STORAGE JsonTreeTextLengthNs json_tree_text_length EMBED_UNUSED = {
+    .json_quote = json_tree_json_quote,
 };
 
 typedef struct
 {
-    void (*json_quoting_begin)(const CliJsonTreeOutCfg *args);
-    void (*json_quoting_end)(const CliJsonTreeOutCfg *args);
-} CliJsonTreeOutNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeOutNs, json_quoting_begin, json_quoting_end);
-EMBED_TABLE_STORAGE CliJsonTreeOutNs cli_json_tree_out EMBED_UNUSED = {
-    .json_quoting_begin = cli_json_quoting_begin,
-    .json_quoting_end = cli_json_quoting_end,
+    void (*json_quoting_begin)(const JsonTreeOutCfg *args);
+    void (*json_quoting_end)(const JsonTreeOutCfg *args);
+} JsonTreeOutNs;
+EMBED_TABLE_LAYOUT(JsonTreeOutNs, json_quoting_begin, json_quoting_end);
+EMBED_TABLE_STORAGE JsonTreeOutNs json_tree_out EMBED_UNUSED = {
+    .json_quoting_begin = json_tree_json_quoting_begin,
+    .json_quoting_end = json_tree_json_quoting_end,
 };
 
 typedef struct
 {
-    unsigned long long (*lossy_character)(const CliJsonTreeLengthCfg *args);
-} CliJsonTreeLengthNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeLengthNs, lossy_character);
-EMBED_TABLE_STORAGE CliJsonTreeLengthNs cli_json_tree_length EMBED_UNUSED = {
-    .lossy_character = cli_lossy_character,
+    unsigned long long (*lossy_character)(const JsonTreeLengthCfg *args);
+} JsonTreeLengthNs;
+EMBED_TABLE_LAYOUT(JsonTreeLengthNs, lossy_character);
+EMBED_TABLE_STORAGE JsonTreeLengthNs json_tree_length EMBED_UNUSED = {
+    .lossy_character = json_tree_lossy_character,
 };
 
 typedef struct
 {
-    void (*json_double)(const CliJsonTreeOutValueCfg *args);
-} CliJsonTreeOutValueNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeOutValueNs, json_double);
-EMBED_TABLE_STORAGE CliJsonTreeOutValueNs cli_json_tree_out_value EMBED_UNUSED = {
-    .json_double = cli_json_double,
+    void (*json_double)(const JsonTreeOutValueCfg *args);
+} JsonTreeOutValueNs;
+EMBED_TABLE_LAYOUT(JsonTreeOutValueNs, json_double);
+EMBED_TABLE_STORAGE JsonTreeOutValueNs json_tree_out_value EMBED_UNUSED = {
+    .json_double = json_tree_json_double,
 };
 
 typedef struct
 {
-    unsigned long long (*json_value_end)(const CliJsonTreeTextSizeCfg *args);
-} CliJsonTreeTextSizeNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeTextSizeNs, json_value_end);
-EMBED_TABLE_STORAGE CliJsonTreeTextSizeNs cli_json_tree_text_size EMBED_UNUSED = {
-    .json_value_end = cli_json_value_end,
+    unsigned long long (*json_value_end)(const JsonTreeTextSizeCfg *args);
+} JsonTreeTextSizeNs;
+EMBED_TABLE_LAYOUT(JsonTreeTextSizeNs, json_value_end);
+EMBED_TABLE_STORAGE JsonTreeTextSizeNs json_tree_text_size EMBED_UNUSED = {
+    .json_value_end = json_tree_json_value_end,
 };
 
 typedef struct
 {
-    int (*utf8_valid)(const CliJsonTreeSizeCfg *args);
-} CliJsonTreeSizeNs;
-EMBED_TABLE_LAYOUT(CliJsonTreeSizeNs, utf8_valid);
-EMBED_TABLE_STORAGE CliJsonTreeSizeNs cli_json_tree_size EMBED_UNUSED = {
-    .utf8_valid = cli_utf8_valid,
+    int (*utf8_valid)(const JsonTreeSizeCfg *args);
+} JsonTreeSizeNs;
+EMBED_TABLE_LAYOUT(JsonTreeSizeNs, utf8_valid);
+EMBED_TABLE_STORAGE JsonTreeSizeNs json_tree_size EMBED_UNUSED = {
+    .utf8_valid = json_tree_utf8_valid,
 };
 
 #endif

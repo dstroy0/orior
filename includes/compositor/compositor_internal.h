@@ -3,8 +3,8 @@
 // compositor_internal.h: what the sources of the compositor share. That is the gate of the vector blend and the
 // vectors of four pixels, and the draw of a region into a tile. The compositor's own sources alone include this
 // (compositor.c, compositor_blend.c)
-#ifndef GUI_COMPOSITOR_INTERNAL_H
-#define GUI_COMPOSITOR_INTERNAL_H
+#ifndef COMPOSITOR_INTERNAL_H
+#define COMPOSITOR_INTERNAL_H
 #include "compositor.h"
 
 #include "embed_compiler_directives.h"
@@ -59,24 +59,24 @@ EMBED_INLINE embed_u32 compositor_covered(embed_u32 color, embed_u32 cover)
     return red_blue | (alpha_green << 8u);
 }
 
-typedef struct GuiCompositorDrawCfg GuiCompositorDrawCfg;
+typedef struct CompositorDrawCfg CompositorDrawCfg;
 
 // The region `command` drawn into the target. The pixels `left` to `right` across and `top` to `bottom` down are the
 // part that it draws, both ends in. The top left of the target is the pixel at the x and y of `rect`, `stride` pixels
 // a row. A row of the part is a tile's at most
-void gui_compositor_region_draw(const GuiCompositorDrawCfg *args);
+void compositor_region_draw(const CompositorDrawCfg *args);
 // The capsule `command` drawn into the target, its part `left` to `right` and `top` to `bottom`, as a region draws
 // (compositor_capsule.c)
-void gui_compositor_capsule_draw(const GuiCompositorDrawCfg *args);
+void compositor_capsule_draw(const CompositorDrawCfg *args);
 
-struct GuiCompositorDrawCfg
+struct CompositorDrawCfg
 {
-    const GuiCompositor *compositor_read;
-    const GuiCompositorSurface *surface_read;
-    const GuiCompositorCommand *command;
+    const Compositor *compositor_read;
+    const CompositorSurface *surface_read;
+    const CompositorCommand *command;
     embed_u32 *target;
     embed_u32 stride;
-    GuiCompositorRect rect;
+    CompositorRect rect;
     embed_i32 left;
     embed_i32 top;
     embed_i32 right;

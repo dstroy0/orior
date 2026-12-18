@@ -11,10 +11,10 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "files_internal.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 // the max paths a find returns
-#define CLI_FOUND_MAX 500u
+#define FOUND_MAX 500u
 
 void cli_hit_write(const CliFilesPathCtx *args)
 {
@@ -25,14 +25,14 @@ void cli_hit_write(const CliFilesPathCtx *args)
         return;
     }
     mmgr_line_put(args->out, args->first ? "{\"path\":" : ",{\"path\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out, .text = args->path,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = args->path,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"line\":");
     mmgr_line_decimal(args->out, args->line, 0u);
     mmgr_line_put(args->out, ",\"col\":");
     mmgr_line_decimal(args->out, args->col, 0u);
     mmgr_line_put(args->out, ",\"text\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = args->text, .length = cli_files_path_internal.hit_cut(args));
     mmgr_line_ch(args->out, '}');
 }
@@ -44,7 +44,7 @@ typedef struct
     unsigned long long *value;
     const char *root;
     char *prefix;
-    const CliRunResult *run_result;
+    const RunResult *run_result;
     const char *prefix_read;
     const CliPatterns *patterns;
     const CliPatterns *set;
@@ -85,10 +85,10 @@ EMBED_INLINE void cli_prefix(const FilesFindCtx *args)
 {
     static const char *const s_words[4] = {"git", "rev-parse", "--show-prefix", NULL};
     args->prefix[0] = '\0';
-    CliRunResult *const run_result = cli_run_result_alloc();
-    char why[CLI_NAME_MAX_LEN];
+    RunResult *const run_result = run_result_alloc();
+    char why[NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = s_words, .folder = args->root, .settings = NULL,
+    if (EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = NULL,
                    .count = 0u, .run_result = run_result, .err_msg = &unstarted))
     {
         const char *from = run_result->out;
@@ -96,13 +96,13 @@ EMBED_INLINE void cli_prefix(const FilesFindCtx *args)
         EMBED_CALL(cli_git_from_internal.trim, CliGitFromCtx, .from = &from, .to = &to);
         // the trimmed output lies in the output, its end at or past its start
         const unsigned long long length = (unsigned long long)(to - from);
-        if (length < CLI_PATH_MAX_LEN)
+        if (length < PATH_MAX_LEN)
         {
             memor.cpy(&(MemoriaCfg){.dst = args->prefix, .src = from, .bytes = length});
             args->prefix[length] = '\0';
         }
     }
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
 }
 
 // the lines git found, each `path:line:column:text`, written as hits, at max CLI_HITS_MAX of them, less those whose
@@ -112,7 +112,7 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
     const CliPatterns *patterns = args->patterns;
     VerbaLinea *out = args->out;
     const unsigned long long prefix_length =
-        cellul.len(&(CatenaFinitaCfg){.src = args->prefix_read, .cap = CLI_POOL_BYTES});
+        cellul.len(&(CatenaFinitaCfg){.src = args->prefix_read, .cap = POOL_BYTES});
     const char *at = args->run_result->out;
     const char *const end = args->run_result->out + args->run_result->out_size;
     unsigned int found = 0u;
@@ -122,7 +122,7 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
     }
     while ((at < end) && (found < CLI_HITS_MAX))
     {
-        const CliTextLine bounds = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = at, .at = 0ULL,
+        const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = at, .at = 0ULL,
                                               .size = (unsigned long long)(end - at));
         const char *const stop = at + bounds.cut;
         const char *field = at;
@@ -147,12 +147,12 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
         {
             continue;
         }
-        char file[CLI_PATH_MAX_LEN];
+        char file[PATH_MAX_LEN];
         const int prefixed =
             (length >= prefix_length) &&
             (memor.cmp(&(MemoriaCfg){.src = path, .other = args->prefix_read, .bytes = prefix_length}) == 0);
         const unsigned long long from = prefixed ? prefix_length : 0ULL;
-        if ((length - from) >= CLI_PATH_MAX_LEN)
+        if ((length - from) >= PATH_MAX_LEN)
         {
             continue;
         }
@@ -179,8 +179,8 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
 int cli_search_by_git(const CliFilesRootCtx *args)
 {
     static const char *const s_args[7] = {"grep", "-n", "--column", "-I", "--no-color", "--untracked", "--full-name"};
-    static const char *s_words[CLI_WORDS_MAX + 24u];
-    char prefix_text[CLI_PATH_MAX_LEN];
+    static const char *s_words[WORDS_MAX + 24u];
+    char prefix_text[PATH_MAX_LEN];
     EMBED_CALL(cli_prefix, FilesFindCtx, .root = args->root, .prefix = prefix_text);
     unsigned int count = 0u;
     s_words[count] = "git";
@@ -213,12 +213,12 @@ int cli_search_by_git(const CliFilesRootCtx *args)
         count += 1u;
     }
     s_words[count] = NULL;
-    CliRunResult *const run_result = cli_run_result_alloc();
-    char why[CLI_NAME_MAX_LEN];
+    RunResult *const run_result = run_result_alloc();
+    char why[NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
     int received = CLI_GIT_SEARCH_NONE;
     // git returns 1 where nothing matched, and more where it could not search
-    if (!EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = s_words, .folder = args->root, .settings = NULL,
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = NULL,
                     .count = 0u, .run_result = run_result, .err_msg = &unstarted))
     {
         received = CLI_GIT_SEARCH_NONE;
@@ -239,9 +239,9 @@ int cli_search_by_git(const CliFilesRootCtx *args)
         received = CLI_GIT_SEARCH_FOUND;
     }
     else if (cellul.find(&(CatenaFinitaCfg){.src = run_result->err,
-                                            .cap = CLI_POOL_BYTES,
+                                            .cap = POOL_BYTES,
                                             .other = "regular expression",
-                                            .other_cap = CLI_POOL_BYTES}) != NULL)
+                                            .other_cap = POOL_BYTES}) != NULL)
     {
         const char *from = run_result->err;
         const char *to = run_result->err + run_result->err_size;
@@ -250,6 +250,6 @@ int cli_search_by_git(const CliFilesRootCtx *args)
         mmgr_line_put_n(args->err_msg, from, (unsigned long long)(to - from));
         received = CLI_GIT_SEARCH_FAILED;
     }
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return received;
 }

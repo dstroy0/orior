@@ -6,7 +6,7 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "settings_sync_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max keys a settings comparison reads
 #define CLI_SETTINGS_SYNC_KEYS 4096u
@@ -54,23 +54,23 @@ EMBED_INLINE unsigned int cli_member_first(const SettingsSyncImportCtx *args)
 // the keys of two settings objects, in order, each once, less the settings of this machine alone
 EMBED_INLINE void cli_keys_get(const SettingsSyncImportCtx *args)
 {
-    const CliJson *const json = &s_alloc.work_state.json;
+    const Json *const json = &s_alloc.work_state.json;
     s_alloc.keys = 0u;
     for (unsigned int side = 0u; side < 2u; side += 1u)
     {
         for (unsigned int member = EMBED_CALL(cli_member_first, SettingsSyncImportCtx,
                                               .object = (side == 0u) ? args->ours_index : args->theirs);
-             member != CLI_JSON_NONE; member = json->node[member].next)
+             member != JSON_NONE; member = json->node[member].next)
         {
             const char *const key = json->text + json->node[member].key;
             unsigned int at = 0u;
-            while ((at < s_alloc.keys) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
+            while ((at < s_alloc.keys) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
                                                       .one = s_alloc.key[at], .other_pointer = key) < 0))
             {
                 at += 1u;
             }
             if (((at < s_alloc.keys) &&
-                 (cellul.eq(&(CatenaFinitaCfg){.src = s_alloc.key[at], .other = key, .cap = CLI_POOL_BYTES}))) ||
+                 (cellul.eq(&(CatenaFinitaCfg){.src = s_alloc.key[at], .other = key, .cap = POOL_BYTES}))) ||
                 EMBED_CALL(cli_settings_sync_internal.machine, CliSettingsSyncCtx, .key = key) ||
                 (s_alloc.keys >= CLI_SETTINGS_SYNC_KEYS))
             {
@@ -90,10 +90,10 @@ EMBED_INLINE void cli_keys_get(const SettingsSyncImportCtx *args)
 EMBED_INLINE void cli_value_write(const SettingsSyncImportCtx *args)
 {
     VerbaLinea *out = args->out;
-    const unsigned long long line_capacity = EMBED_CALL(cli_json_tree_node_out.json_write_capacity,
-                                                        CliJsonTreeNodeOutCfg, .json_read = &s_alloc.work_state.json);
-    char *const line_cell = (args->value != CLI_JSON_NONE)
-                                ? g_platform_guard->temporary_buf_alloc(line_capacity, g_cli_machine_owner)
+    const unsigned long long line_capacity = EMBED_CALL(json_tree_node_out.json_write_capacity,
+                                                        JsonTreeNodeOutCfg, .json_read = &s_alloc.work_state.json);
+    char *const line_cell = (args->value != JSON_NONE)
+                                ? g_platform_guard->temporary_buf_alloc(line_capacity, g_machine_owner)
                                 : NULL;
     VerbaLinea line = mmgr_line_over(line_cell, line_capacity);
     if (line_cell == NULL)
@@ -101,18 +101,18 @@ EMBED_INLINE void cli_value_write(const SettingsSyncImportCtx *args)
         mmgr_line_put(out, "null");
         return;
     }
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &s_alloc.work_state.json,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &s_alloc.work_state.json,
                .node = args->value, .out = &line, .indent = 0u, .sorted = 0);
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = line.out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = line.out,
                .length = mmgr_line_ok(&line) ? line.at : 0ULL);
-    g_platform_guard->buf_release(line.out, g_cli_machine_owner);
+    g_platform_guard->buf_release(line.out, g_machine_owner);
 }
 
 // the settings that differ between two settings texts written, each with its value here and there: 1 where any do
 EMBED_INLINE int cli_settings_differ(const SettingsSyncImportCtx *args)
 {
     VerbaLinea *out = args->out;
-    const CliJson *const json = &s_alloc.work_state.json;
+    const Json *const json = &s_alloc.work_state.json;
     const unsigned long long theirs_size =
         (args->theirs_at < args->there->count) ? args->there->size[args->theirs_at] : 0ULL;
     const unsigned int ours_index = EMBED_CALL(
@@ -125,7 +125,7 @@ EMBED_INLINE int cli_settings_differ(const SettingsSyncImportCtx *args)
         .size = (args->ours_at < s_alloc.here.count) ? s_alloc.here.size[args->ours_at] : 0ULL,
         .adjacent = theirs_size);
     unsigned int theirs;
-    if (ours_index != CLI_JSON_NONE)
+    if (ours_index != JSON_NONE)
     {
         theirs = EMBED_CALL(cli_settings_sync_capacity_internal.settings_adjacent, CliSettingsSyncWorkStateCtx,
                             .work_state = &s_alloc.work_state,
@@ -138,9 +138,9 @@ EMBED_INLINE int cli_settings_differ(const SettingsSyncImportCtx *args)
     }
     else
     {
-        theirs = CLI_JSON_NONE;
+        theirs = JSON_NONE;
     }
-    if (theirs == CLI_JSON_NONE)
+    if (theirs == JSON_NONE)
     {
         return 0;
     }
@@ -148,20 +148,20 @@ EMBED_INLINE int cli_settings_differ(const SettingsSyncImportCtx *args)
     unsigned int written = 0u;
     for (unsigned int at = 0u; at < s_alloc.keys; at += 1u)
     {
-        const unsigned int here = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        const unsigned int here = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                              .object = ours_index, .name = s_alloc.key[at]);
-        const unsigned int away = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        const unsigned int away = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                              .object = theirs, .name = s_alloc.key[at]);
-        const int same = (here != CLI_JSON_NONE) && (away != CLI_JSON_NONE) &&
-                         EMBED_CALL(cli_json_tree_one.json_same, CliJsonTreeOneCfg, .json_read = json, .one = here,
+        const int same = (here != JSON_NONE) && (away != JSON_NONE) &&
+                         EMBED_CALL(json_tree_one.json_same, JsonTreeOneCfg, .json_read = json, .one = here,
                                     .other_json = json, .other = away);
-        if (same || ((here == CLI_JSON_NONE) && (away == CLI_JSON_NONE)))
+        if (same || ((here == JSON_NONE) && (away == JSON_NONE)))
         {
             continue;
         }
         mmgr_line_put(out, (written != 0u) ? ",{\"key\":" : "{\"key\":");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = s_alloc.key[at],
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = s_alloc.key[at], .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = s_alloc.key[at],
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = s_alloc.key[at], .cap = POOL_BYTES}));
         mmgr_line_put(out, ",\"here\":");
         EMBED_CALL(cli_value_write, SettingsSyncImportCtx, .out = out, .value = here);
         mmgr_line_put(out, ",\"there\":");
@@ -175,7 +175,7 @@ EMBED_INLINE int cli_settings_differ(const SettingsSyncImportCtx *args)
 void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args)
 {
     PlatformText settings;
-    platform_text_begun(&settings, CLI_SETTINGS_SYNC_WRITTEN_CAPACITY, platform_place_g_cli_machine_owner,
+    platform_text_begun(&settings, CLI_SETTINGS_SYNC_WRITTEN_CAPACITY, platform_place_g_machine_owner,
                         PLATFORM_TIER_TEMPORARY);
     if (settings.cell == NULL)
     {
@@ -184,7 +184,7 @@ void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args)
     }
     EMBED_CALL(cli_settings_sync_capacity_object_internal.capacity_begin, CliSettingsSyncWorkStateObjectCtx,
                .work_state = &s_alloc.work_state);
-    char why[CLI_NAME_MAX_LEN];
+    char why[NAME_MAX_LEN];
     VerbaLinea unpacked = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_settings_sync.pack, CliSettingsSyncCfg, .home = args->home, .packed = &s_alloc.here,
                     .err_msg = &unpacked))
@@ -213,7 +213,7 @@ void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args)
         else
         {
             order = EMBED_CALL(
-                cli_text_size_one.order, CliTextSizeOneCfg,
+                text_size_one.order, TextSizeOneCfg,
                 .one = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_position,
                                   CliSettingsSyncTransferredAtCtx, .synced = &s_alloc.here, .at = ours_at),
                 .other_pointer = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_position,
@@ -230,7 +230,7 @@ void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args)
         theirs_at += (order >= 0) ? 1u : 0u;
         const char *how = NULL;
         platform_text_reset(&settings);
-        if (cellul.eq(&(CatenaFinitaCfg){.src = place, .other = "settings.json", .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = place, .other = "settings.json", .cap = POOL_BYTES}))
         {
             how = EMBED_CALL(cli_settings_differ, SettingsSyncImportCtx, .there = args->there, .ours_at = ours_index,
                              .theirs_at = theirs, .out = &settings.line)
@@ -258,8 +258,8 @@ void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args)
             continue;
         }
         mmgr_line_put(args->out, (written != 0u) ? ",{\"place\":" : "{\"place\":");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out, .text = place,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = place,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = POOL_BYTES}));
         mmgr_line_put(args->out, ",\"how\":\"");
         mmgr_line_put(args->out, how);
         mmgr_line_put(args->out, "\",\"settings\":[");
@@ -272,7 +272,7 @@ void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args)
                .transferred_out = &s_alloc.here);
     g_platform_guard->buf_release(s_alloc.work_state.json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), s_alloc.work_state.json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_alloc.work_state.json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_alloc.work_state.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     platform_text_ended(&settings);
 }
@@ -281,13 +281,13 @@ void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args)
 EMBED_INLINE int cli_write_on_to(const SettingsSyncImportCtx *args)
 {
     unsigned long long size = args->size;
-    char parent[CLI_PATH_MAX_LEN];
-    if ((EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->to, .out = parent) &&
+    char parent[PATH_MAX_LEN];
+    if ((EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->to, .out = parent) &&
          !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = parent)) ||
         !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = args->to,
                     .bytes = args->text, .size = size))
     {
-        cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-write",
+        command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-write",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"to"},
                                          .values = (const char *const[]){args->to},
@@ -302,7 +302,7 @@ EMBED_INLINE int cli_write_on_to(const SettingsSyncImportCtx *args)
 EMBED_INLINE int cli_settings_alloc(const SettingsSyncImportCtx *args)
 {
     VerbaLinea *out = args->out;
-    CliJson *const json = &s_alloc.work_state.json;
+    Json *const json = &s_alloc.work_state.json;
     const unsigned int theirs_at =
         EMBED_CALL(cli_settings_sync_transferred_internal.transferred_find, CliSettingsSyncTransferredCtx,
                    .synced = args->there, .place = "settings.json");
@@ -311,7 +311,7 @@ EMBED_INLINE int cli_settings_alloc(const SettingsSyncImportCtx *args)
         cli_settings_sync_capacity_internal.settings_get, CliSettingsSyncWorkStateCtx,
         .work_state = &s_alloc.work_state, .text = args->before, .size = args->before_size, .adjacent = theirs_size);
     unsigned int theirs;
-    if (ours_index != CLI_JSON_NONE)
+    if (ours_index != JSON_NONE)
     {
         theirs =
             EMBED_CALL(cli_settings_sync_capacity_internal.settings_adjacent, CliSettingsSyncWorkStateCtx,
@@ -324,9 +324,9 @@ EMBED_INLINE int cli_settings_alloc(const SettingsSyncImportCtx *args)
     }
     else
     {
-        theirs = CLI_JSON_NONE;
+        theirs = JSON_NONE;
     }
-    if (theirs == CLI_JSON_NONE)
+    if (theirs == JSON_NONE)
     {
         return 0;
     }
@@ -336,17 +336,17 @@ EMBED_INLINE int cli_settings_alloc(const SettingsSyncImportCtx *args)
         {
             continue;
         }
-        const unsigned int value = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        const unsigned int value = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = theirs, .name = args->keys[at]);
-        if (value != CLI_JSON_NONE)
+        if (value != JSON_NONE)
         {
-            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = ours_index,
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = ours_index,
                        .name = args->keys[at],
-                       .value = EMBED_CALL(cli_json_tree.json_copy, CliJsonTreeCfg, .json = json, .node = value));
+                       .value = EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json, .node = value));
         }
         else
         {
-            EMBED_CALL(cli_json_tree_object_name.json_remove, CliJsonTreeObjectNameCfg, .json = json,
+            EMBED_CALL(json_tree_object_name.json_remove, JsonTreeObjectNameCfg, .json = json,
                        .object = ours_index, .name = args->keys[at]);
         }
     }
@@ -360,22 +360,22 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
 {
     const char *place = args->place;
     PlatformText settings;
-    platform_text_begun(&settings, CLI_SETTINGS_SYNC_WRITTEN_CAPACITY, platform_place_g_cli_machine_owner,
+    platform_text_begun(&settings, CLI_SETTINGS_SYNC_WRITTEN_CAPACITY, platform_place_g_machine_owner,
                         PLATFORM_TIER_TEMPORARY);
     if (settings.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("settings-sync-import.not-enough-memory-settings"));
+        mmgr_line_put(args->err_msg, command_line_message("settings-sync-import.not-enough-memory-settings"));
         return 0;
     }
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->home, .relative = place, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->home, .relative = place, .joined = path);
     unsigned long long before_size = 0ULL;
-    const unsigned char *const before = EMBED_CALL(cli_path_internal.file_alloc_utf8, CliPathCtx, .path = path,
-                                                   .size_pointer = &before_size, .owner = g_cli_machine_owner);
+    const unsigned char *const before = EMBED_CALL(path_internal.file_alloc_utf8, CommandLinePathCtx, .path = path,
+                                                   .size_pointer = &before_size, .owner = g_machine_owner);
     const char *text = NULL;
     unsigned long long size = 0ULL;
     int reserved = 1;
-    if (cellul.eq(&(CatenaFinitaCfg){.src = place, .other = "settings.json", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = place, .other = "settings.json", .cap = POOL_BYTES}))
     {
         reserved =
             EMBED_CALL(cli_settings_alloc, SettingsSyncImportCtx,
@@ -383,7 +383,7 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
                        .there = args->there, .keys = args->keys, .key_count = args->key_count, .out = &settings.line);
         if (!reserved)
         {
-            mmgr_line_put(args->err_msg, cli_message("settings-sync-import.not-enough-memory-settings"));
+            mmgr_line_put(args->err_msg, command_line_message("settings-sync-import.not-enough-memory-settings"));
         }
         text = settings.cell;
         size = platform_text_size(&settings);
@@ -399,8 +399,8 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
     }
     if (reserved && (text != NULL) && (before != NULL))
     {
-        char saved[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->backup_dir, .relative = place, .joined = saved);
+        char saved[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->backup_dir, .relative = place, .joined = saved);
         reserved = EMBED_CALL(cli_write_on_to, SettingsSyncImportCtx, .to = saved, .text = (const char *)before,
                               .size = before_size, .err_msg = args->err_msg);
     }
@@ -408,7 +408,7 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
     // of a view of one that it cut is a fault elsewhere. What the write needs of it is in the written settings and the
     // saved copy already
     const unsigned int existed = (before != NULL) ? 1u : 0u;
-    g_platform_guard->buf_release((void *)(embed_word)before, g_cli_machine_owner);
+    g_platform_guard->buf_release((void *)(embed_word)before, g_machine_owner);
     if (reserved && (text != NULL))
     {
         reserved = EMBED_CALL(cli_write_on_to, SettingsSyncImportCtx, .to = path, .text = text, .size = size,
@@ -417,7 +417,7 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
     if (reserved && (text != NULL) && (s_alloc.allocating.files < CLI_ALLOCATING_FILES))
     {
         (void)cellul.copy(&(CatenaFinitaCfg){
-            .dst = s_alloc.allocating.place[s_alloc.allocating.files], .src = place, .cap = CLI_NAME_MAX_LEN});
+            .dst = s_alloc.allocating.place[s_alloc.allocating.files], .src = place, .cap = NAME_MAX_LEN});
         s_alloc.allocating.existed[s_alloc.allocating.files] = (unsigned char)((existed != 0u) ? 1u : 0u);
         s_alloc.allocating.files += 1u;
     }
@@ -428,9 +428,9 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
 int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
 {
     // the import records its source in the room of a path, and the reader types the source at the terminal
-    if (cellul.len(&(CatenaFinitaCfg){.src = args->from, .cap = CLI_PATH_MAX_LEN}) == CLI_PATH_MAX_LEN)
+    if (cellul.len(&(CatenaFinitaCfg){.src = args->from, .cap = PATH_MAX_LEN}) == PATH_MAX_LEN)
     {
-        cli_message_put(&(CliMessageCfg){.id = "settings-sync-import.source-path-too-long",
+        command_line_message_put(&(MessageCfg){.id = "settings-sync-import.source-path-too-long",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"from"},
                                          .values = (const char *const[]){args->from},
@@ -438,36 +438,36 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
         return 0;
     }
     PlatformText written;
-    platform_text_begun(&written, CLI_SETTINGS_SYNC_WRITTEN_CAPACITY, platform_place_g_cli_machine_owner,
+    platform_text_begun(&written, CLI_SETTINGS_SYNC_WRITTEN_CAPACITY, platform_place_g_machine_owner,
                         PLATFORM_TIER_TEMPORARY);
     if (written.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("settings-sync-import.not-enough-memory-import"));
+        mmgr_line_put(args->err_msg, command_line_message("settings-sync-import.not-enough-memory-import"));
         return 0;
     }
     EMBED_CALL(cli_settings_sync_capacity_object_internal.capacity_begin, CliSettingsSyncWorkStateObjectCtx,
                .work_state = &s_alloc.work_state);
     CliAllocating *const allocating = &s_alloc.allocating;
-    allocating->place = g_platform_guard->temporary_buf_alloc(CLI_ALLOCATING_BYTES, g_cli_machine_owner);
+    allocating->place = g_platform_guard->temporary_buf_alloc(CLI_ALLOCATING_BYTES, g_machine_owner);
     if (allocating->place == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("settings-sync-import.not-enough-memory-import"));
+        mmgr_line_put(args->err_msg, command_line_message("settings-sync-import.not-enough-memory-import"));
         platform_text_ended(&written);
         return 0;
     }
     allocating->existed = (unsigned char *)(void *)(allocating->place + CLI_ALLOCATING_FILES);
-    allocating->at = cli_wall_milliseconds();
+    allocating->at = wall_milliseconds();
     VerbaLinea id = {allocating->id, sizeof(allocating->id), 0ULL};
     mmgr_line_decimal(&id, allocating->at, 0u);
     mmgr_line_finish(&id);
     memor.cpy(&(MemoriaCfg){.dst = allocating->from,
                             .src = args->from,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->from, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->from, .cap = POOL_BYTES}) + 1u});
     allocating->files = 0u;
-    char synced[CLI_PATH_MAX_LEN];
-    char backup_dir[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->home, .relative = "synced", .joined = synced);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = synced, .relative = allocating->id, .joined = backup_dir);
+    char synced[PATH_MAX_LEN];
+    char backup_dir[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->home, .relative = "synced", .joined = synced);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = synced, .relative = allocating->id, .joined = backup_dir);
     int reserved = 1;
     for (unsigned int at = 0u; reserved && (at < args->count); at += 1u)
     {
@@ -479,8 +479,8 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
                                   .keys = args->keys, .key_count = args->key_count, .err_msg = args->err_msg);
         }
     }
-    char file[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = backup_dir, .relative = "import.json", .joined = file);
+    char file[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = backup_dir, .relative = "import.json", .joined = file);
     EMBED_CALL(cli_settings_sync_out_internal.allocating_write, CliSettingsSyncOutCtx, .allocating = allocating,
                .pretty = 1, .out = &written.line);
     reserved = reserved && mmgr_line_ok(&written.line) &&
@@ -494,9 +494,9 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
     }
     g_platform_guard->buf_release(s_alloc.work_state.json.node,
                                   mmgr_owner_of_buf(platform_pool_series(), s_alloc.work_state.json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_alloc.work_state.json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_alloc.work_state.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->buf_release(allocating->place, g_cli_machine_owner);
+    g_platform_guard->buf_release(allocating->place, g_machine_owner);
     allocating->place = NULL;
     platform_text_ended(&written);
     return reserved;

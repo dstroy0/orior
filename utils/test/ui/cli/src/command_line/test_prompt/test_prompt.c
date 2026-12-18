@@ -177,17 +177,17 @@ void test_a_password_row_carries_the_count_of_its_characters_only(void)
 
 void test_an_answer_calls_the_continuation_once_and_gives_the_cells_back(void)
 {
-    const unsigned long long before = mmgr_owner_in_use(g_cli_command_line_owner);
+    const unsigned long long before = mmgr_owner_in_use(g_command_line_owner);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_prompt.open, CliPromptCfg, .mode = CLI_PROMPT_ASK_LINE, .sentence = "The file",
                                 .preset = "a.csv", .choices = s_run_choices, .count = 2u, .then = answered));
-    TEST_ASSERT_GREATER_THAN_UINT64(before, mmgr_owner_in_use(g_cli_command_line_owner));
+    TEST_ASSERT_GREATER_THAN_UINT64(before, mmgr_owner_in_use(g_command_line_owner));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_prompt.answer, CliPromptCfg, .at = 1u));
     TEST_ASSERT_EQUAL_UINT(1u, s_answers);
     TEST_ASSERT_EQUAL_UINT(1u, s_answered_at);
     TEST_ASSERT_EQUAL_UINT64(5ULL, s_answered_size);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_prompt.answer, CliPromptCfg, .at = 0u));
     TEST_ASSERT_EQUAL_UINT(1u, s_answers);
-    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_cli_command_line_owner));
+    TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_command_line_owner));
 }
 
 void test_a_button_past_the_last_is_no_answer(void)

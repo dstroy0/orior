@@ -57,7 +57,7 @@ typedef struct
     unsigned char *page;
     FontContours contours;
     float scratch[1u << 20u];
-    unsigned int characters[CLI_PATH_MAX_LEN * 4u];
+    unsigned int characters[PATH_MAX_LEN * 4u];
 } CliRenderWorkState;
 
 static CliTypefaces *s_typefaces;
@@ -70,28 +70,28 @@ static void raster_faces_release(void)
     {
         for (unsigned int face = 0u; face < 4u; face += 1u)
         {
-            g_platform_guard->buf_release((void *)(embed_word)(s_typefaces->face_data[face]), g_cli_print_owner);
+            g_platform_guard->buf_release((void *)(embed_word)(s_typefaces->face_data[face]), g_print_owner);
         }
-        g_platform_guard->buf_release(s_typefaces->cover, g_cli_print_owner);
+        g_platform_guard->buf_release(s_typefaces->cover, g_print_owner);
     }
-    g_platform_guard->buf_release(s_typefaces, g_cli_print_owner);
+    g_platform_guard->buf_release(s_typefaces, g_print_owner);
     s_typefaces = NULL;
 }
 
 int cli_print_faces(const CliPrintJsonCfg *args)
 {
     raster_faces_release();
-    s_typefaces = g_platform_guard->temporary_buf_alloc(sizeof(*s_typefaces), g_cli_print_owner);
+    s_typefaces = g_platform_guard->temporary_buf_alloc(sizeof(*s_typefaces), g_print_owner);
     if (s_typefaces == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("raster.not-enough-memory-fonts"));
+        mmgr_line_put(args->err_msg, command_line_message("raster.not-enough-memory-fonts"));
         return 0;
     }
     // the cover cache lives for the program: a persistent cell, not a stack's
-    s_typefaces->cover = g_platform_guard->persistent_buf_alloc(CLI_COVER_CACHE * sizeof(float), g_cli_print_owner);
+    s_typefaces->cover = g_platform_guard->persistent_buf_alloc(CLI_COVER_CACHE * sizeof(float), g_print_owner);
     s_typefaces->cover_capacity = (s_typefaces->cover != NULL) ? CLI_COVER_CACHE : 0ULL;
     s_typefaces->cover_used = 0ULL;
-    char paths[4][CLI_PATH_MAX_LEN];
+    char paths[4][PATH_MAX_LEN];
     EMBED_CALL(cli_font_families.monospace, CliFontFamiliesCfg, .paths = paths);
     for (unsigned int face = 0u; face < 4u; face += 1u)
     {
@@ -100,20 +100,20 @@ int cli_print_faces(const CliPrintJsonCfg *args)
         unsigned long long size = 0ULL;
         unsigned char *data =
             ((paths[face][0] != '\0') &&
-             EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = paths[face], .size_pointer = &size) &&
+             EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = paths[face], .size_pointer = &size) &&
              (size <= FONT_BYTES))
-                ? g_platform_guard->temporary_buf_alloc(size + CLI_FILE_SLACK, g_cli_print_owner)
+                ? g_platform_guard->temporary_buf_alloc(size + FILE_SLACK, g_print_owner)
                 : NULL;
-        if ((data == NULL) || !EMBED_CALL(cli_path_from_internal.file_read_at, CliPathFromCtx, .path = paths[face],
+        if ((data == NULL) || !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = paths[face],
                                           .from = 0ULL, .bytes_bytes = data, .count_u64 = size, .got = &size))
         {
-            g_platform_guard->buf_release(data, g_cli_print_owner);
+            g_platform_guard->buf_release(data, g_print_owner);
             data = NULL;
             size = 0ULL;
         }
         else
         {
-            memor.set(&(MemoriaCfg){.dst = data + size, .val = 0, .bytes = CLI_FILE_SLACK});
+            memor.set(&(MemoriaCfg){.dst = data + size, .val = 0, .bytes = FILE_SLACK});
         }
         s_typefaces->face_data[face] = data;
         s_typefaces->face_size[face] = size;
@@ -128,7 +128,7 @@ int cli_print_faces(const CliPrintJsonCfg *args)
     s_typefaces->cover_used = 0ULL;
     if (!s_typefaces->has[0])
     {
-        mmgr_line_put(args->err_msg, cli_message("raster.system-no-monospace-font"));
+        mmgr_line_put(args->err_msg, command_line_message("raster.system-no-monospace-font"));
         return 0;
     }
     return 1;
@@ -328,7 +328,7 @@ EMBED_INLINE void cli_draw(const RasterCtx *args)
     const float font_scale = em / font->units;
     const unsigned long long count =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text, .size = args->length,
-                   .characters = s_work_state->characters, .capacity_u64 = CLI_PATH_MAX_LEN * 4u);
+                   .characters = s_work_state->characters, .capacity_u64 = PATH_MAX_LEN * 4u);
     for (unsigned long long offset = 0ULL; offset < count; offset += 1ULL)
     {
         if (s_work_state->characters[offset] == ' ')
@@ -359,7 +359,7 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
     const CliPrintListing *listing = args->listing;
     const CliPrintLayout *layout = args->layout;
     s_work_state =
-        (s_typefaces != NULL) ? g_platform_guard->temporary_buf_alloc(sizeof(*s_work_state), g_cli_print_owner) : NULL;
+        (s_typefaces != NULL) ? g_platform_guard->temporary_buf_alloc(sizeof(*s_work_state), g_print_owner) : NULL;
     if (s_work_state == NULL)
     {
         return;
@@ -376,11 +376,11 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
     // the page's pixels a cell of their own, sized to the page at the resolution asked
     const unsigned long long bytes = page.width * page.height * page.channels;
     s_work_state->page =
-        (bytes <= CLI_PAGE_BYTES) ? g_platform_guard->temporary_buf_alloc(bytes, g_cli_print_owner) : NULL;
+        (bytes <= CLI_PAGE_BYTES) ? g_platform_guard->temporary_buf_alloc(bytes, g_print_owner) : NULL;
     page.data = s_work_state->page;
     if (s_work_state->page == NULL)
     {
-        g_platform_guard->buf_release(s_work_state, g_cli_print_owner);
+        g_platform_guard->buf_release(s_work_state, g_print_owner);
         s_work_state = NULL;
         return;
     }
@@ -442,8 +442,8 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
                    .count = count);
         index += 1u;
     }
-    g_platform_guard->buf_release(s_work_state->page, g_cli_print_owner);
-    g_platform_guard->buf_release(s_work_state, g_cli_print_owner);
+    g_platform_guard->buf_release(s_work_state->page, g_print_owner);
+    g_platform_guard->buf_release(s_work_state, g_print_owner);
     s_work_state = NULL;
     // the print is complete: its faces go back with its work state
     raster_faces_release();

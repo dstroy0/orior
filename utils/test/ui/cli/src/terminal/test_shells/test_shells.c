@@ -31,7 +31,7 @@
 #include "includes/terminal/xterm.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static CliTerminalXterm s_xterm;
+static TerminalXterm s_xterm;
 
 static char s_text[1024];
 
@@ -39,9 +39,9 @@ static char s_text[1024];
 // is under the key
 static const char *const s_key = "terminal-check";
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 
-static char s_path[CLI_PATH_MAX_LEN];
+static char s_path[PATH_MAX_LEN];
 
 static int s_folder_created;
 
@@ -74,10 +74,10 @@ static void xterm_open(unsigned int columns, unsigned int rows)
     {
         lines[at] = '\n';
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_folder, .relative = "xterm.log", .joined = s_path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "xterm.log", .joined = s_path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_path,
                                 .bytes = lines, .size = rows - 1u));
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     char shape_text[128];
     VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
@@ -87,18 +87,18 @@ static void xterm_open(unsigned int columns, unsigned int rows)
     // the index of so small a file is whole at once or soon after. A wait past ten seconds is a failure, not a hang
     int whole = 0;
     unsigned long long counted = 0ULL;
-    static CliWake s_index_pause;
-    const unsigned long long index_last_ms = cli_clock_milliseconds() + 10000ULL;
+    static Wake s_index_pause;
+    const unsigned long long index_last_ms = clock_milliseconds() + 10000ULL;
     while (EMBED_CALL(cli_pages.count, CliPagesCfg, .key = s_key, .lines = &counted, .whole = &whole) && !whole &&
-           (cli_clock_milliseconds() < index_last_ms))
+           (clock_milliseconds() < index_last_ms))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_index_pause, .milliseconds_u64 = 1ULL);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_index_pause, .milliseconds_u64 = 1ULL);
     }
     TEST_ASSERT_TRUE_MESSAGE(whole, "the index of the xterm's file is whole within ten seconds");
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
+        EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = s_key, .from = 0ULL, .to = ~0ULL));
     TEST_ASSERT_EQUAL_UINT64(rows, text_lines());
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_terminal_xterm_size.init, CliTerminalXtermSizeCfg, .xterm = &s_xterm,
+    TEST_ASSERT_TRUE(EMBED_CALL(terminal_xterm_size.init, TerminalXtermSizeCfg, .xterm = &s_xterm,
                                 .columns = columns, .rows = rows, .key = s_key, .paged = 1, .history = 0ULL));
 }
 
@@ -111,7 +111,7 @@ static unsigned long long line_raw(const char *key, unsigned long long line)
     char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key, .from = line,
                                   .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
     const unsigned long long size = ((cell != NULL) && (count != 0ULL))
-                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = CLI_POOL_BYTES})
+                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
                                         : 0ULL;
     const unsigned long long fits = (size < (sizeof(s_text) - 1u)) ? size : (sizeof(s_text) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = s_text, .src = start, .bytes = fits});
@@ -138,7 +138,7 @@ static unsigned long long line_bytes(const char *key, unsigned long long line)
 static const char *line_characters(const char *key, unsigned long long line)
 {
     // the bytes read as unsigned are the same bytes
-    unsigned long long size = EMBED_CALL(cli_terminal_xterm_plain, CliTerminalXtermPlainCfg,
+    unsigned long long size = EMBED_CALL(terminal_xterm_plain, TerminalXtermPlainCfg,
                                          .bytes = (unsigned char *)s_text, .size = line_bytes(key, line));
     while ((size > 0ULL) && (s_text[size - 1ULL] == ' '))
     {
@@ -168,7 +168,7 @@ void tearDown(void)
 {
     if (s_stored)
     {
-        EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+        EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
         EMBED_CALL(cli_pages.release, CliPagesCfg, .key = s_key);
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_path);
         s_stored = 0;
@@ -180,38 +180,38 @@ void tearDown(void)
 // until it ends. Returns 1 where the shell ended of itself
 static int shell_run(const char *const *words, const char *typed)
 {
-    static CliTerminalShell s_shell;
-    static CliWake s_pause;
+    static TerminalShell s_shell;
+    static Wake s_pause;
     xterm_open(80u, 24u);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int started = EMBED_CALL(cli_terminal_shell.start, CliTerminalShellCfg, .shell = &s_shell, .xterm = &s_xterm,
+    const int started = EMBED_CALL(terminal_shell.start, TerminalShellCfg, .shell = &s_shell, .xterm = &s_xterm,
                                    .words = words, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(started, why);
     const unsigned long long typed_size =
-        (typed != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = CLI_POOL_BYTES}) : 0ULL;
-    EMBED_CALL(cli_terminal_shell.write, CliTerminalShellCfg, .shell = &s_shell, .bytes = (const unsigned char *)typed,
+        (typed != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = typed, .cap = POOL_BYTES}) : 0ULL;
+    EMBED_CALL(terminal_shell.write, TerminalShellCfg, .shell = &s_shell, .bytes = (const unsigned char *)typed,
                .size = typed_size);
-    const unsigned long long last_ms = cli_clock_milliseconds() + 10000ULL;
-    while ((s_shell.state == CLI_TERMINAL_SHELL_RUNNING) && (cli_clock_milliseconds() < last_ms))
+    const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
+    while ((s_shell.state == TERMINAL_SHELL_RUNNING) && (clock_milliseconds() < last_ms))
     {
-        (void)EMBED_CALL(cli_terminal_shell.drain, CliTerminalShellCfg, .shell = &s_shell, .xterm = &s_xterm,
-                         .now_ms = cli_clock_milliseconds());
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_pause, .milliseconds_u64 = 5ULL);
+        (void)EMBED_CALL(terminal_shell.drain, TerminalShellCfg, .shell = &s_shell, .xterm = &s_xterm,
+                         .now_ms = clock_milliseconds());
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_pause, .milliseconds_u64 = 5ULL);
     }
-    const int ended = s_shell.state == CLI_TERMINAL_SHELL_EXITED;
-    EMBED_CALL(cli_terminal_shell.end, CliTerminalShellCfg, .shell = &s_shell, .now_ms = cli_clock_milliseconds());
+    const int ended = s_shell.state == TERMINAL_SHELL_EXITED;
+    EMBED_CALL(terminal_shell.end, TerminalShellCfg, .shell = &s_shell, .now_ms = clock_milliseconds());
     // a shell hung up on ends within the hang-up's wait and its kill; past ten seconds the wait is a failure, not a
     // hang
-    const unsigned long long end_last_ms = cli_clock_milliseconds() + 10000ULL;
-    while ((s_shell.state == CLI_TERMINAL_SHELL_RUNNING) && (cli_clock_milliseconds() < end_last_ms))
+    const unsigned long long end_last_ms = clock_milliseconds() + 10000ULL;
+    while ((s_shell.state == TERMINAL_SHELL_RUNNING) && (clock_milliseconds() < end_last_ms))
     {
-        (void)EMBED_CALL(cli_terminal_shell.drain, CliTerminalShellCfg, .shell = &s_shell, .xterm = NULL,
-                         .now_ms = cli_clock_milliseconds());
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_pause, .milliseconds_u64 = 5ULL);
+        (void)EMBED_CALL(terminal_shell.drain, TerminalShellCfg, .shell = &s_shell, .xterm = NULL,
+                         .now_ms = clock_milliseconds());
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_pause, .milliseconds_u64 = 5ULL);
     }
-    TEST_ASSERT_EQUAL_INT_MESSAGE(CLI_TERMINAL_SHELL_EXITED, s_shell.state,
+    TEST_ASSERT_EQUAL_INT_MESSAGE(TERMINAL_SHELL_EXITED, s_shell.state,
                                   "the shell hung up on ends within ten seconds");
     return ended;
 }
@@ -222,7 +222,7 @@ static int xterm_holds(const char *text)
     for (unsigned int y = 0u; y < s_xterm.rows; y += 1u)
     {
         if (cellul.has(&(CatenaFinitaCfg){
-                .src = xterm_row_text(y), .cap = CLI_POOL_BYTES, .other = text, .other_cap = CLI_POOL_BYTES}))
+                .src = xterm_row_text(y), .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -233,8 +233,8 @@ static int xterm_holds(const char *text)
 // `text`, a C string, typed where the panel takes the keys: 1 where it does
 static int typed(const char *text)
 {
-    return cli_terminal_tabs_text(&(CliTerminalTabsCfg){
-        .bytes = text, .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})});
+    return terminal_tabs_text(&(TerminalTabsCfg){
+        .bytes = text, .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})});
 }
 
 void test_what_a_shell_writes_reaches_its_xterm_and_its_end_is_printed_after_it(void)

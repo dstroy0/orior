@@ -11,15 +11,15 @@
 // A folder to look in, and how deep it is below the top
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int depth;
 } CliEnvFolder;
 // An environment found: its type, its place in the tree, and where the call reads its requirements
 typedef struct
 {
     const char *type;
-    char place[CLI_PATH_MAX_LEN];
-    char requires_from[CLI_PATH_MAX_LEN];
+    char place[PATH_MAX_LEN];
+    char requires_from[PATH_MAX_LEN];
 } CliFoundEnv;
 // The search: the folders to look in, and the folder whose folders the call reads now and its depth. Also what it
 // found, the order that the call writes it in, and the names that an environment's folder requires

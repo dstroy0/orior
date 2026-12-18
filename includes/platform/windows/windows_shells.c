@@ -8,11 +8,11 @@
 
 #if defined(_WIN32)
 
-void cli_terminal_shell_system(const CliTerminalShellSystemCtx *args)
+void terminal_shell_system(const TerminalShellSystemCtx *args)
 {
-    char why[CLI_PATH_MAX_LEN];
+    char why[PATH_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(cli_runner_name.bash, CliRunnerNameCfg, .path = args->program, .err_msg = &unread))
+    if (EMBED_CALL(runner_name.bash, RunnerNameCfg, .path = args->program, .err_msg = &unread))
     {
         // Git's bash starts a login shell in its home unless told to stay in the folder it starts in
         args->words[1] = "--login";
@@ -22,7 +22,7 @@ void cli_terminal_shell_system(const CliTerminalShellSystemCtx *args)
         return;
     }
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ComSpec",
-                    .value_out = args->program, .capacity = CLI_PATH_MAX_LEN) ||
+                    .value_out = args->program, .capacity = PATH_MAX_LEN) ||
         (args->program[0] == '\0'))
     {
         args->words[0] = "cmd.exe";

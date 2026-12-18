@@ -21,33 +21,33 @@ typedef struct
 // a file in a folder joined, `under` and `name`, where it is a file: 1, its path into `path`
 EMBED_INLINE int runner_found_in(const WindowsRunnerCtx *args)
 {
-    VerbaLinea line = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->under);
     mmgr_line_put(&line, args->name);
     return (mmgr_line_finish(&line) != 0ULL) &&
            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->path);
 }
 
-int cli_runner_system_bash(const CliRunnerNameCfg *args)
+int runner_system_bash(const RunnerNameCfg *args)
 {
     // the folders of the PATH every step runs with, each read off the cell the process holds them in
-    const CliToolchainsFolders folders = cli_toolchains_run_folders();
+    const ToolchainsFolders folders = toolchains_run_folders();
     for (unsigned int at = 0u; at < folders.count; at += 1u)
     {
-        char folder[CLI_PATH_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = folders.cell,
-                                                                     .offset = (embed_word)at * CLI_PATH_MAX_LEN,
+                                                                     .offset = (embed_word)at * PATH_MAX_LEN,
                                                                      .dst = folder,
-                                                                     .bytes = CLI_PATH_MAX_LEN});
-        char git[CLI_PATH_MAX_LEN];
+                                                                     .bytes = PATH_MAX_LEN});
+        char git[PATH_MAX_LEN];
         if (!EMBED_CALL(runner_found_in, WindowsRunnerCtx, .under = folder, .name = "\\git.exe", .path = git))
         {
             continue;
         }
         // the folder above the one git is in: the folder cut at its last slash of either type, found a word at a time
         const unsigned long long past_slash =
-            EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = folder,
-                       .at = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_PATH_MAX_LEN}), .set = "\\/");
+            EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = folder,
+                       .at = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = PATH_MAX_LEN}), .set = "\\/");
         if (past_slash == 0ULL)
         {
             continue;
@@ -64,7 +64,7 @@ int cli_runner_system_bash(const CliRunnerNameCfg *args)
     static const char *const s_bases[3] = {"ProgramFiles", "ProgramW6432", "LOCALAPPDATA"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        char base[CLI_PATH_MAX_LEN];
+        char base[PATH_MAX_LEN];
         if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = s_bases[at],
                        .value_out = base, .capacity = sizeof(base)) &&
             (EMBED_CALL(runner_found_in, WindowsRunnerCtx, .under = base, .name = "\\Git\\bin\\bash.exe",
@@ -75,7 +75,7 @@ int cli_runner_system_bash(const CliRunnerNameCfg *args)
             return 1;
         }
     }
-    mmgr_line_put(args->err_msg, cli_message("runner.no-bash"));
+    mmgr_line_put(args->err_msg, command_line_message("runner.no-bash"));
     return 0;
 }
 #endif

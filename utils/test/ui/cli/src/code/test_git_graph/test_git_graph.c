@@ -30,11 +30,11 @@ static char s_out[1u << 16u];
 
 static int s_graph_created;
 
-static char s_first_id[CLI_NAME_MAX_LEN];
+static char s_first_id[NAME_MAX_LEN];
 
-static char s_second_id[CLI_NAME_MAX_LEN];
+static char s_second_id[NAME_MAX_LEN];
 
-static char s_graph_root[CLI_PATH_MAX_LEN];
+static char s_graph_root[PATH_MAX_LEN];
 
 // git run at `root` with the words sent, NULL past the last: 1, its output trimmed into s_out, or 0
 static int git_run_result(const char *root, const char *one, const char *two, const char *three, const char *four)
@@ -108,7 +108,7 @@ static void graph_created(void)
 static void graph_read(const char *words, int authors)
 {
     graph_created();
-    g_platform_guard->buf_release(s_graph.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_graph.text.bytes, g_git_owner);
     s_graph.text.bytes = NULL;
     s_graph.text.used = 0ULL;
     s_graph.text.capacity = 0ULL;
@@ -147,34 +147,34 @@ void test_a_search_nothing_contains_finds_nothing(void)
 void test_each_lists_texts_are_in_a_cell_grown_as_they_are_added_and_released(void)
 {
     graph_read("", 0);
-    g_platform_guard->buf_release(s_touched.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_touched.text.bytes, g_git_owner);
     s_touched.text.bytes = NULL;
     s_touched.text.used = 0ULL;
     s_touched.text.capacity = 0ULL;
-    g_platform_guard->buf_release(s_graph.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_graph.text.bytes, g_git_owner);
     s_graph.text.bytes = NULL;
     s_graph.text.used = 0ULL;
     s_graph.text.capacity = 0ULL;
-    g_platform_guard->buf_release(s_lines.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_lines.text.bytes, g_git_owner);
     s_lines.text.bytes = NULL;
     s_lines.text.used = 0ULL;
     s_lines.text.capacity = 0ULL;
-    g_platform_guard->buf_release(s_repos.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_repos.text.bytes, g_git_owner);
     s_repos.text.bytes = NULL;
     s_repos.text.used = 0ULL;
     s_repos.text.capacity = 0ULL;
-    g_platform_guard->buf_release(s_changed.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_changed.text.bytes, g_git_owner);
     s_changed.text.bytes = NULL;
     s_changed.text.used = 0ULL;
     s_changed.text.capacity = 0ULL;
-    g_platform_guard->buf_release(s_commits.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_commits.text.bytes, g_git_owner);
     s_commits.text.bytes = NULL;
     s_commits.text.used = 0ULL;
     s_commits.text.capacity = 0ULL;
-    g_platform_guard->buf_release(s_stashes.text.bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(s_stashes.text.bytes, g_git_owner);
     s_stashes.text.bytes = NULL;
     s_stashes.text.used = 0ULL;
     s_stashes.text.capacity = 0ULL;
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_git_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_git_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_git_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_git_owner));
 }

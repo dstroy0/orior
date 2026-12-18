@@ -6,7 +6,7 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "embed_dispatch_layout.h"
 #include "files.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 typedef struct CliFilesBytesRequestedCtx CliFilesBytesRequestedCtx;
 typedef struct CliFilesRootCtx CliFilesRootCtx;
@@ -47,7 +47,7 @@ typedef struct
 //
 // The files of the tree at `root` that `filter` admits, picked and sorted into a movable cell of the picked. Returns 1,
 // or 0 where the cellblock cannot meet them. The path of the file picked at `index` goes into `path_out`, sized
-// CLI_PATH_MAX_LEN, and the call returns `path_out`. The place of `path` among the picked comes next, their count where
+// PATH_MAX_LEN, and the call returns `path_out`. The place of `path` among the picked comes next, their count where
 // it is none of them. Last, their cell given back (files_cells.c)
 void *cli_files_work_alloc(const CliFilesBytesCtx *args);
 int cli_files_work_init(const CliFilesBytesCtx *args);
@@ -80,7 +80,7 @@ typedef struct
 } CliNeedle;
 
 // a line a search found passed on: its line and column counted from 1, and the bytes of its text a hit retains
-typedef void (*CliHitAppend)(const CliHitAppendCfg *args);
+typedef void (*CliHitAppend)(const HitAppendCfg *args);
 
 // Of `size` bytes of a line, the bytes a hit keeps: those before its whitespace at the end, at max CLI_HIT_TEXT
 // characters of them. Then whether a character joins a word, for a search of whole words. Each line of a file's `size`
@@ -106,12 +106,12 @@ int cli_search_by_git(const CliFilesRootCtx *args);
 
 // A file or folder of a paste's walk passed on: where it is, where it goes, and whether it is a folder. Returns 1, or
 // 0 with why given
-typedef int (*CliPasteEach)(const CliPasteEachCfg *args);
+typedef int (*CliPasteEach)(const PasteEachCfg *args);
 
-// The last part of `path`, without its slashes at the end, into `name`, sized for CLI_PATH_MAX_LEN. Returns 1, or 0
+// The last part of `path`, without its slashes at the end, into `name`, sized for PATH_MAX_LEN. Returns 1, or 0
 // where it has none. Then whether `path` is `folder` or inside it, a slash either way. Then the path for `name` in
 // `folder`, with a number where the folder holds that name already, `notes (2).txt` and on. It goes into `path`, sized
-// for CLI_PATH_MAX_LEN.
+// for PATH_MAX_LEN.
 //
 // `source` and all it contains walked, each passed to `each` with where it goes under `target`. A folder comes before
 // what it contains, and its entries come in the order the system lists them. Returns 1, or 0 with why given where
@@ -119,7 +119,7 @@ typedef int (*CliPasteEach)(const CliPasteEachCfg *args);
 // call gives none (files_paste.c)
 int cli_paste_name(const CliFilesPathNameCtx *args);
 int cli_paste_under(const CliFilesPathFolderCtx *args);
-// A paste or a bring begun: `into` inside the tree as `folder`, sized for CLI_PATH_MAX_LEN, a folder on the disk.
+// A paste or a bring begun: `into` inside the tree as `folder`, sized for PATH_MAX_LEN, a folder on the disk.
 // The answer's list opens on `out`. Returns 1, or 0 with why given. Then a source's name into `name`: 1, or 0 where
 // the source has none
 int cli_paste_begin(const CliFilesRootOutCtx *args);
@@ -164,7 +164,7 @@ struct CliFilesRootCtx
     VerbaLinea *out;
     const char *query;
     CliSearching how;
-    const CliWords *specs;
+    const Words *specs;
     const CliPatterns *patterns;
     const CliPatterns *set;
     VerbaLinea *err_msg;
@@ -214,10 +214,10 @@ struct CliFilesContextErrMsgCtx
 
 struct CliFilesPickedCtx
 {
-    CliPicked *picked;
-    const CliFiles *files_read;
+    Picked *picked;
+    const Files *files_read;
     const char *root;
-    int (*filter)(const CliEachPathCfg *args);
+    int (*filter)(const EachPathCfg *args);
     void *context;
 };
 
@@ -232,13 +232,13 @@ struct CliFilesOutCtx
 struct CliFilesBytesCtx
 {
     unsigned long long bytes;
-    CliFiles *files;
+    Files *files;
     unsigned long long count;
 };
 
 struct CliFilesPathLengthCtx
 {
-    CliFiles *files;
+    Files *files;
     const char *path;
     unsigned long long length;
 };
@@ -278,7 +278,7 @@ struct CliFilesPathFolderCtx
 
 struct CliFilesPickedIndexCtx
 {
-    const CliPicked *picked_read;
+    const Picked *picked_read;
     unsigned int index;
     char *path_out;
     const char *path;
@@ -476,14 +476,14 @@ EMBED_TABLE_STORAGE CliFilesBytesRequestedNs cli_files_bytes_requested_internal 
 // CLI_FILES_MAX, sorted, positioned flat in a temporary cell. The types view is each name and each ending once, sorted.
 // Each returns NULL where the cellblock cannot meet it. The source that takes a view gives it back with the let before
 // it returns (files_seen.c)
-const CliFiles *cli_files_view(const CliFilesRootPathsCfg *args);
-const CliFiles *cli_files_types_view(const CliFilesRootPathsCfg *args);
-void cli_files_let(const CliFilesCfg *args);
+const Files *cli_files_view(const FilesRootPathsCfg *args);
+const Files *cli_files_types_view(const FilesRootPathsCfg *args);
+void cli_files_let(const FilesCfg *args);
 
 typedef struct
 {
-    const CliFiles *(*view)(const CliFilesRootPathsCfg *args);
-    const CliFiles *(*types_view)(const CliFilesRootPathsCfg *args);
+    const Files *(*view)(const FilesRootPathsCfg *args);
+    const Files *(*types_view)(const FilesRootPathsCfg *args);
 } CliFilesViewNs;
 EMBED_TABLE_LAYOUT(CliFilesViewNs, view, types_view);
 EMBED_TABLE_STORAGE CliFilesViewNs cli_files_view_internal EMBED_UNUSED = {
@@ -493,7 +493,7 @@ EMBED_TABLE_STORAGE CliFilesViewNs cli_files_view_internal EMBED_UNUSED = {
 
 typedef struct
 {
-    void (*let)(const CliFilesCfg *args);
+    void (*let)(const FilesCfg *args);
 } CliFilesLetNs;
 EMBED_TABLE_LAYOUT(CliFilesLetNs, let);
 EMBED_TABLE_STORAGE CliFilesLetNs cli_files_let_internal EMBED_UNUSED = {

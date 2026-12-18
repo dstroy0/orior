@@ -8,7 +8,7 @@
 // changes. The command line reads it from the reader's settings at the first read.
 #ifndef CORES_H
 #define CORES_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCoresCfg CliCoresCfg;

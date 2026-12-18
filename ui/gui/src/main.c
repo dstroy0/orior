@@ -27,27 +27,27 @@ typedef struct
     const VerbaLinea *err_msg;
 } MainCtx;
 
-static GuiSystem *s_system;
-static GuiSystem *s_preferences;
-static GuiSystem *s_dialog;
-static GuiSystem *s_floated;
+static System *s_system;
+static System *s_preferences;
+static System *s_dialog;
+static System *s_floated;
 
 // each window's events come with the surface they are of
-static const unsigned int s_main_surface = CLI_VIEW_MAIN;
-static const unsigned int s_preferences_surface = CLI_VIEW_PREFERENCES;
-static const unsigned int s_dialog_surface = CLI_VIEW_DIALOG;
-static const unsigned int s_floated_surface = CLI_VIEW_FLOATED;
+static const unsigned int s_main_surface = VIEW_MAIN;
+static const unsigned int s_preferences_surface = VIEW_PREFERENCES;
+static const unsigned int s_dialog_surface = VIEW_DIALOG;
+static const unsigned int s_floated_surface = VIEW_FLOATED;
 
 static void main_woken_elsewhere(void *context)
 {
     (void)context;
     if (s_system != NULL)
     {
-        EMBED_CALL(gui_system_table.wake, GuiSystemCfg, .system = s_system);
+        EMBED_CALL(system_table.wake, SystemCfg, .system = s_system);
     }
 }
 
-static void main_sized(const GuiEachWidthHeightScaleCfg *args)
+static void main_sized(const EachWidthHeightScaleCfg *args)
 {
     cli_view_resize(&(CliViewResizeCfg){.surface = *(const unsigned int *)args->context,
                                         .width = args->width,
@@ -58,16 +58,16 @@ static void main_sized(const GuiEachWidthHeightScaleCfg *args)
 }
 
 // An input of the system put on the ring of the view. The editor reads a key by its whole name, with its modifiers, as
-// GUI_INPUT_KEY gives it. The game of the preview reads a key by its bare name, and the input of a pad. It takes them
+// INPUT_KEY gives it. The game of the preview reads a key by its bare name, and the input of a pad. It takes them
 // while it has the focus
-static void main_input(const GuiEachInputCfg *args)
+static void main_input(const EachInputCfg *args)
 {
     const CliViewEvent event = {
         .type = CLI_VIEW_EVENT_INPUT, .surface = *(const unsigned int *)args->context, .input = *args->input};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
 }
 
-static unsigned int main_hit(const GuiEachInputCfg *args)
+static unsigned int main_hit(const EachInputCfg *args)
 {
     return cli_view_hit(
         &(CliViewThreadCfg){.surface = *(const unsigned int *)args->context, .x = args->input->x, .y = args->input->y});
@@ -78,8 +78,8 @@ static void main_preferences_close(void)
 {
     if (s_preferences != NULL)
     {
-        EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = s_preferences);
-        EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = s_preferences);
+        EMBED_CALL(system_table.close, SystemCfg, .system = s_preferences);
+        EMBED_CALL(system_table.free, SystemCfg, .system = s_preferences);
         s_preferences = NULL;
     }
 }
@@ -89,8 +89,8 @@ static void main_dialog_close(void)
 {
     if (s_dialog != NULL)
     {
-        EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = s_dialog);
-        EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = s_dialog);
+        EMBED_CALL(system_table.close, SystemCfg, .system = s_dialog);
+        EMBED_CALL(system_table.free, SystemCfg, .system = s_dialog);
         s_dialog = NULL;
     }
 }
@@ -100,8 +100,8 @@ static void main_floated_close(void)
 {
     if (s_floated != NULL)
     {
-        EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = s_floated);
-        EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = s_floated);
+        EMBED_CALL(system_table.close, SystemCfg, .system = s_floated);
+        EMBED_CALL(system_table.free, SystemCfg, .system = s_floated);
         s_floated = NULL;
     }
 }
@@ -112,11 +112,11 @@ static void main_closing(void *context)
     main_dialog_close();
     main_floated_close();
     main_preferences_close();
-    CliWindowPosition place;
-    EMBED_CALL(gui_system_position.place, GuiSystemPositionCfg, .system_read = s_system, .position_out = &place);
-    cli_view_place_store(&(CliViewThreadCfg){.root = cli_command_line_root(), .place = &place});
-    EMBED_CALL(gui_system_pointer.close, GuiSystemPointerCfg, .shown = 0);
-    EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = s_system);
+    WindowPosition place;
+    EMBED_CALL(window_system_position.place, SystemPositionCfg, .system_read = s_system, .position_out = &place);
+    cli_view_place_store(&(CliViewThreadCfg){.root = command_line_root(), .place = &place});
+    EMBED_CALL(window_system_pointer.close, SystemPointerCfg, .shown = 0);
+    EMBED_CALL(system_table.close, SystemCfg, .system = s_system);
     s_system = NULL;
 }
 
@@ -129,11 +129,11 @@ static void main_preferences_nothing(void *context)
 static void main_preferences_closing(void *context)
 {
     (void)context;
-    const CliViewEvent event = {.type = CLI_VIEW_EVENT_CLOSING, .surface = CLI_VIEW_PREFERENCES};
+    const CliViewEvent event = {.type = CLI_VIEW_EVENT_CLOSING, .surface = VIEW_PREFERENCES};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
 }
 
-static void main_preferences_displayed(const GuiEachDisplayedCfg *args)
+static void main_preferences_displayed(const CallbackCfgEachDisplayedCfg *args)
 {
     (void)args;
 }
@@ -142,7 +142,7 @@ static void main_preferences_displayed(const GuiEachDisplayedCfg *args)
 static void main_dialog_closing(void *context)
 {
     (void)context;
-    const CliViewEvent event = {.type = CLI_VIEW_EVENT_CLOSING, .surface = CLI_VIEW_DIALOG};
+    const CliViewEvent event = {.type = CLI_VIEW_EVENT_CLOSING, .surface = VIEW_DIALOG};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
 }
 
@@ -150,11 +150,11 @@ static void main_dialog_closing(void *context)
 static void main_floated_closing(void *context)
 {
     (void)context;
-    const CliViewEvent event = {.type = CLI_VIEW_EVENT_CLOSING, .surface = CLI_VIEW_FLOATED};
+    const CliViewEvent event = {.type = CLI_VIEW_EVENT_CLOSING, .surface = VIEW_FLOATED};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
 }
 
-static void main_displayed(const GuiEachDisplayedCfg *args)
+static void main_displayed(const CallbackCfgEachDisplayedCfg *args)
 {
     const CliViewEvent event = {.type = CLI_VIEW_EVENT_DISPLAYED, .flag = args->displayed};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
@@ -166,11 +166,11 @@ static void main_motion(void *context)
     (void)context;
     const CliViewEvent event = {
         .type = CLI_VIEW_EVENT_MOTION,
-        .flag = EMBED_CALL(gui_system_position.motion_reduce, GuiSystemPositionCfg, .system_read = s_system)};
+        .flag = EMBED_CALL(window_system_position.motion_reduce, SystemPositionCfg, .system_read = s_system)};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
     const CliViewEvent scheme = {
         .type = CLI_VIEW_EVENT_SCHEME,
-        .flag = EMBED_CALL(gui_system_position.scheme_light, GuiSystemPositionCfg, .system_read = s_system)};
+        .flag = EMBED_CALL(window_system_position.scheme_light, SystemPositionCfg, .system_read = s_system)};
     cli_view_event(&(CliViewThreadCfg){.event = &scheme});
 }
 
@@ -178,73 +178,73 @@ static void main_motion(void *context)
 // view gets its size with the scale it is at, or a note that the system refused it
 static void main_preferences_open(const MainCtx *args)
 {
-    static const GuiSystemEvents s_events = {main_sized,
+    static const SystemEvents s_events = {main_sized,
                                              main_input,
                                              main_preferences_nothing,
                                              main_preferences_closing,
                                              main_hit,
                                              main_preferences_displayed,
                                              main_preferences_nothing};
-    CliWindowPosition over;
-    EMBED_CALL(gui_system_position.place, GuiSystemPositionCfg, .system_read = s_system, .position_out = &over);
+    WindowPosition over;
+    EMBED_CALL(window_system_position.place, SystemPositionCfg, .system_read = s_system, .position_out = &over);
     const unsigned int height = (args->order->height < over.height) ? args->order->height : over.height;
     // a window's sides are far inside what an int represents
-    const CliWindowPosition place = {over.x + (((int)over.width - (int)args->order->width) / 2),
+    const WindowPosition place = {over.x + (((int)over.width - (int)args->order->width) / 2),
                                      over.y + (((int)over.height - (int)height) / 2), args->order->width, height, 0};
-    char error_text[CLI_ERR_MSG_MAX_LEN];
+    char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    s_preferences = EMBED_CALL(gui_system_position_title.owner_open, GuiSystemPositionTitleCfg, .owner = s_system,
-                               .place = &place, .title = cli_message("menu.preferences"), .events = &s_events,
+    s_preferences = EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = s_system,
+                               .place = &place, .title = command_line_message("menu.preferences"), .events = &s_events,
                                .context = (void *)&s_preferences_surface, .err_msg = &why);
     if (s_preferences == NULL)
     {
-        const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = CLI_VIEW_PREFERENCES};
+        const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = VIEW_PREFERENCES};
         cli_view_event(&(CliViewThreadCfg){.event = &refused});
         return;
     }
     cli_view_resize(&(CliViewResizeCfg){
-        .surface = CLI_VIEW_PREFERENCES,
+        .surface = VIEW_PREFERENCES,
         .width = args->order->width,
         .height = height,
-        .scale = EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = s_preferences)});
+        .scale = EMBED_CALL(window_system_position.scale, SystemPositionCfg, .system_read = s_preferences)});
 }
 
 // The dialog's window opened modal in the middle of the window that owns it, at the size asked and no larger than the
 // owner. Its size goes to the view with the scale it is at, or the view hears that the system refused it
 static void main_dialog_open(const MainCtx *args)
 {
-    static const GuiSystemEvents s_events = {main_sized,
+    static const SystemEvents s_events = {main_sized,
                                              main_input,
                                              main_preferences_nothing,
                                              main_dialog_closing,
                                              main_hit,
                                              main_preferences_displayed,
                                              main_preferences_nothing};
-    GuiSystem *const owner =
-        ((args->order->owner == CLI_VIEW_PREFERENCES) && (s_preferences != NULL)) ? s_preferences : s_system;
-    CliWindowPosition over;
-    EMBED_CALL(gui_system_position.place, GuiSystemPositionCfg, .system_read = owner, .position_out = &over);
+    System *const owner =
+        ((args->order->owner == VIEW_PREFERENCES) && (s_preferences != NULL)) ? s_preferences : s_system;
+    WindowPosition over;
+    EMBED_CALL(window_system_position.place, SystemPositionCfg, .system_read = owner, .position_out = &over);
     const unsigned int width = (args->order->width < over.width) ? args->order->width : over.width;
     const unsigned int height = (args->order->height < over.height) ? args->order->height : over.height;
     // a window's sides are far inside what an int represents
-    const CliWindowPosition place = {over.x + (((int)over.width - (int)width) / 2),
+    const WindowPosition place = {over.x + (((int)over.width - (int)width) / 2),
                                      over.y + (((int)over.height - (int)height) / 2), width, height, 0};
-    char error_text[CLI_ERR_MSG_MAX_LEN];
+    char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    s_dialog = EMBED_CALL(gui_system_position_title.owner_open, GuiSystemPositionTitleCfg, .owner = owner,
+    s_dialog = EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = owner,
                           .place = &place, .title = "orior", .events = &s_events, .context = (void *)&s_dialog_surface,
                           .err_msg = &why, .modal = 1);
     if (s_dialog == NULL)
     {
-        const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = CLI_VIEW_DIALOG};
+        const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = VIEW_DIALOG};
         cli_view_event(&(CliViewThreadCfg){.event = &refused});
         return;
     }
     cli_view_resize(&(CliViewResizeCfg){
-        .surface = CLI_VIEW_DIALOG,
+        .surface = VIEW_DIALOG,
         .width = width,
         .height = height,
-        .scale = EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = s_dialog)});
+        .scale = EMBED_CALL(window_system_position.scale, SystemPositionCfg, .system_read = s_dialog)});
 }
 
 // The floated tool's window opened at the right of the main window at the size asked, no taller than the main window.
@@ -252,64 +252,64 @@ static void main_dialog_open(const MainCtx *args)
 // scale it is at, or a note that the system refused it
 static void main_floated_open(const MainCtx *args)
 {
-    static const GuiSystemEvents s_events = {main_sized,
+    static const SystemEvents s_events = {main_sized,
                                              main_input,
                                              main_preferences_nothing,
                                              main_floated_closing,
                                              main_hit,
                                              main_preferences_displayed,
                                              main_preferences_nothing};
-    CliWindowPosition over;
-    EMBED_CALL(gui_system_position.place, GuiSystemPositionCfg, .system_read = s_system, .position_out = &over);
+    WindowPosition over;
+    EMBED_CALL(window_system_position.place, SystemPositionCfg, .system_read = s_system, .position_out = &over);
     const unsigned int height = (args->order->height < over.height) ? args->order->height : over.height;
     // a window's sides are far inside what an int represents
-    const CliWindowPosition place = {over.x + (int)over.width - (int)args->order->width,
+    const WindowPosition place = {over.x + (int)over.width - (int)args->order->width,
                                      over.y + (((int)over.height - (int)height) / 2), args->order->width, height, 0};
-    char error_text[CLI_ERR_MSG_MAX_LEN];
+    char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     s_floated =
-        EMBED_CALL(gui_system_position_title.owner_open, GuiSystemPositionTitleCfg, .owner = s_system, .place = &place,
+        EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = s_system, .place = &place,
                    .title = "orior", .events = &s_events, .context = (void *)&s_floated_surface, .err_msg = &why);
     if (s_floated == NULL)
     {
-        const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = CLI_VIEW_FLOATED};
+        const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = VIEW_FLOATED};
         cli_view_event(&(CliViewThreadCfg){.event = &refused});
         return;
     }
     cli_view_resize(&(CliViewResizeCfg){
-        .surface = CLI_VIEW_FLOATED,
+        .surface = VIEW_FLOATED,
         .width = args->order->width,
         .height = height,
-        .scale = EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = s_floated)});
+        .scale = EMBED_CALL(window_system_position.scale, SystemPositionCfg, .system_read = s_floated)});
 }
 
 // the system that shows `surface`, NULL where its window no longer is
-static GuiSystem *main_system_of(const MainCtx *args)
+static System *main_system_of(const MainCtx *args)
 {
-    if (args->surface == CLI_VIEW_PREFERENCES)
+    if (args->surface == VIEW_PREFERENCES)
     {
         return s_preferences;
     }
-    if (args->surface == CLI_VIEW_FLOATED)
+    if (args->surface == VIEW_FLOATED)
     {
         return s_floated;
     }
-    return (args->surface == CLI_VIEW_DIALOG) ? s_dialog : s_system;
+    return (args->surface == VIEW_DIALOG) ? s_dialog : s_system;
 }
 
 // a raster shown on its surface, and the view told once it shows. A surface that is no longer there has nothing to show
 // it on
 static void main_present(const MainCtx *args)
 {
-    const GuiSystem *const system = EMBED_CALL(main_system_of, MainCtx, .surface = args->order->surface);
+    const System *const system = EMBED_CALL(main_system_of, MainCtx, .surface = args->order->surface);
     if ((system != NULL) && (args->order->type == CLI_VIEW_ORDER_PRESENT))
     {
-        EMBED_CALL(gui_system_raster.present, GuiSystemRasterCfg, .system = system, .raster = &args->order->raster,
+        EMBED_CALL(system_raster.present, SystemRasterCfg, .system = system, .raster = &args->order->raster,
                    .border_active = args->order->border_active, .border_inactive = args->order->border_inactive);
     }
     else if (system != NULL)
     {
-        EMBED_CALL(gui_system_raster.present_part, GuiSystemRasterCfg, .system = system, .raster = &args->order->raster,
+        EMBED_CALL(system_raster.present_part, SystemRasterCfg, .system = system, .raster = &args->order->raster,
                    .part = args->order->part, .border_active = args->order->border_active,
                    .border_inactive = args->order->border_inactive);
     }
@@ -323,9 +323,9 @@ static void main_present(const MainCtx *args)
 static void main_pointer_put(const MainCtx *args)
 {
     const CliViewOrder *const order = args->order;
-    const GuiSystem *const system = EMBED_CALL(main_system_of, MainCtx, .surface = order->surface);
+    const System *const system = EMBED_CALL(main_system_of, MainCtx, .surface = order->surface);
     // a picture's sides are a few dozen pixels, not negative
-    EMBED_CALL(gui_system_pointer.put, GuiSystemPointerCfg, .at = order->pointer, .system_read = system,
+    EMBED_CALL(window_system_pointer.put, SystemPointerCfg, .at = order->pointer, .system_read = system,
                .picture = order->raster.pixels, .width = (unsigned int)order->part.width,
                .height = (unsigned int)order->part.height, .x = order->part.x, .y = order->part.y,
                .shown = order->shown && (system != NULL));
@@ -351,14 +351,14 @@ static void main_woken(void *context)
             EMBED_CALL(main_present, MainCtx, .order = &order);
             break;
         case CLI_VIEW_ORDER_ACT:
-            EMBED_CALL(gui_system_table.act, GuiSystemCfg, .system = s_system, .act = order.act);
+            EMBED_CALL(system_table.act, SystemCfg, .system = s_system, .act = order.act);
             break;
         case CLI_VIEW_ORDER_PREFERENCES_OPEN:
             EMBED_CALL(main_preferences_open, MainCtx, .order = &order);
             break;
         case CLI_VIEW_ORDER_PREFERENCES_CLOSE: {
             main_preferences_close();
-            const CliViewEvent closed = {.type = CLI_VIEW_EVENT_CLOSED, .surface = CLI_VIEW_PREFERENCES};
+            const CliViewEvent closed = {.type = CLI_VIEW_EVENT_CLOSED, .surface = VIEW_PREFERENCES};
             cli_view_event(&(CliViewThreadCfg){.event = &closed});
             break;
         }
@@ -373,7 +373,7 @@ static void main_woken(void *context)
             break;
         case CLI_VIEW_ORDER_FLOATED_CLOSE: {
             main_floated_close();
-            const CliViewEvent closed = {.type = CLI_VIEW_EVENT_CLOSED, .surface = CLI_VIEW_FLOATED};
+            const CliViewEvent closed = {.type = CLI_VIEW_EVENT_CLOSED, .surface = VIEW_FLOATED};
             cli_view_event(&(CliViewThreadCfg){.event = &closed});
             break;
         }
@@ -381,7 +381,7 @@ static void main_woken(void *context)
             EMBED_CALL(main_pointer_put, MainCtx, .order = &order);
             break;
         case CLI_VIEW_ORDER_ICON:
-            EMBED_CALL(gui_system_title_icon.icon, GuiSystemTitleIconCfg, .system = s_system,
+            EMBED_CALL(system_title_icon.icon, SystemTitleIconCfg, .system = s_system,
                        .title_icon = &order.raster, .taskbar_icon = &order.raster_large);
             break;
         default:
@@ -393,7 +393,7 @@ static void main_woken(void *context)
 // a line of the errors, with `orior: ` before the text
 static void main_err(const MainCtx *args)
 {
-    char text[CLI_ERR_MSG_MAX_LEN + 8u];
+    char text[ERR_MSG_MAX_LEN + 8u];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "orior: ");
     mmgr_line_put_n(&line, args->err_msg->out, mmgr_line_ok(args->err_msg) ? args->err_msg->at : 0ULL);
@@ -407,7 +407,7 @@ unsigned long long program_pool_bytes(int count, char **words)
 {
     (void)count;
     (void)words;
-    return cli_pool_budget_bytes();
+    return pool_budget_bytes();
 }
 
 int program_main(int word_count, char **words)
@@ -415,31 +415,31 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     int window = 0;
-    const int code = cli_command_line_window(&(CliCommandLineWindowCfg){.window = &window});
+    const int code = command_line_window(&(CommandLineWindowCfg){.window = &window});
     if (!window)
     {
         return code;
     }
-    char error_text[CLI_ERR_MSG_MAX_LEN];
+    char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     unsigned int display_width = 0u;
     unsigned int display_height = 0u;
-    EMBED_CALL(gui_system_width.display_max, GuiSystemWidthCfg, .width = &display_width, .height = &display_height);
+    EMBED_CALL(system_width.display_max, SystemWidthCfg, .width = &display_width, .height = &display_height);
     const CliViewBeginCfg begin = {main_woken_elsewhere, NULL, display_width, display_height, &why};
     if (!cli_view_begin(&begin))
     {
         EMBED_CALL(main_err, MainCtx, .err_msg = &why);
         return 1;
     }
-    CliWindowArea areas[GUI_MONITORS];
+    WindowArea areas[MONITORS];
     const unsigned int count =
-        EMBED_CALL(cli_system_areas.areas, GuiSystemAreasCfg, .areas = areas, .max = GUI_MONITORS);
-    CliWindowPosition place;
+        EMBED_CALL(system_areas.areas, SystemAreasCfg, .areas = areas, .max = MONITORS);
+    WindowPosition place;
     if (!cli_view_place_saved(
-            &(CliViewThreadCfg){.root = cli_command_line_root(), .areas = areas, .count = count, .place = &place}))
+            &(CliViewThreadCfg){.root = command_line_root(), .areas = areas, .count = count, .place = &place}))
     {
         // the first size, in the middle of the main monitor where there is one
-        place = (CliWindowPosition){0, 0, GUI_FIRST_WIDTH, GUI_FIRST_HEIGHT, 0};
+        place = (WindowPosition){0, 0, GUI_FIRST_WIDTH, GUI_FIRST_HEIGHT, 0};
         if (count > 0u)
         {
             // the window's size is far inside what an int represents
@@ -447,9 +447,9 @@ int program_main(int word_count, char **words)
             place.y = areas[0].y + (((int)areas[0].height - (int)GUI_FIRST_HEIGHT) / 2);
         }
     }
-    static const GuiSystemEvents s_events = {main_sized, main_input,     main_woken, main_closing,
+    static const SystemEvents s_events = {main_sized, main_input,     main_woken, main_closing,
                                              main_hit,   main_displayed, main_motion};
-    s_system = EMBED_CALL(gui_system_position_title.open, GuiSystemPositionTitleCfg, .place = &place, .title = "orior",
+    s_system = EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place, .title = "orior",
                           .events = &s_events, .context = (void *)&s_main_surface, .err_msg = &why);
     if (s_system == NULL)
     {
@@ -462,15 +462,15 @@ int program_main(int word_count, char **words)
     main_motion(NULL);
     // the pads read for the game of the preview, which takes them while it has the focus. A system with no pads gives
     // none, and the editor goes on
-    (void)EMBED_CALL(gui_system_gamepads.pads, GuiSystemPadsCfg, .system = s_system, .on = 1,
-                     .owner = g_gui_pads_owner);
+    (void)EMBED_CALL(system_gamepads.pads, SystemPadsCfg, .system = s_system, .on = 1,
+                     .owner = g_pads_owner);
     // the orders written before the window was, whose wakes went nowhere
     main_woken(NULL);
     // the call keeps the record here, to give it back after the loop. A close of the window inside the loop lets go of
     // s_system, and leaves the record for the loop to read until it returns
-    GuiSystem *const system = s_system;
-    EMBED_CALL(gui_system_table.run, GuiSystemCfg, .system = system);
-    EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = system);
+    System *const system = s_system;
+    EMBED_CALL(system_table.run, SystemCfg, .system = system);
+    EMBED_CALL(system_table.free, SystemCfg, .system = system);
     // each script plugin's host stores its state and stops first. The overseer's records go back after the view's end,
     // once every server and session that reports to it stops
     cli_scripts_end();

@@ -25,7 +25,7 @@ enum
 // the grammar gives it. Where its words go, and whether the list holds one yet
 typedef struct
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int list;
     unsigned int column[CLI_DEFS_CELLS];
     unsigned int columns;
@@ -43,20 +43,20 @@ typedef struct
 #define CLI_TABLES_CHARACTERS 1024u
 
 // the tree of the tables, as the window opens it
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 static int s_has_tree;
 
-void cli_plugins_set_tree(const CliPluginsRootCfg *args)
+void plugins_set_tree(const PluginsRootCfg *args)
 {
     memor.cpy(&(MemoriaCfg){.dst = s_tree,
                             .src = args->root,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
     s_has_tree = 1;
     // a plugin maps the folders of the tree to its languages, and the call reads the languages again for the tree
-    cli_plugins_languages_changed();
+    plugins_languages_changed();
 }
 
-int cli_plugins_tree(const CliPluginsTreeCfg *args)
+int plugins_tree(const PluginsTreeCfg *args)
 {
     const int has = s_has_tree;
     memor.cpy(&(MemoriaCfg){.dst = args->tree_out, .src = s_tree, .bytes = sizeof(s_tree)});
@@ -69,7 +69,7 @@ typedef struct
     const char *text;
     unsigned long long length;
     const char *name;
-    const CliJson *json;
+    const Json *json;
     unsigned int table;
     const char *tree;
     char *path;
@@ -114,14 +114,14 @@ EMBED_INLINE void cli_tables_by_name(const PluginsTablesCtx *args)
 }
 
 // the table that the string `table` of `json` names, with `name` for `{name}`, as a path in the tree `tree`. It goes
-// into `path`, with room for CLI_PATH_MAX_LEN: 1, or 0 where it names none or the path does not fit
+// into `path`, with room for PATH_MAX_LEN: 1, or 0 where it names none or the path does not fit
 EMBED_INLINE int cli_tables_path(const PluginsTablesCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = json, .node = args->table, .length_pointer = &length);
-    VerbaLinea line = {args->path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->tree);
     mmgr_line_ch(&line, '/');
     EMBED_CALL(cli_tables_by_name, PluginsTablesCtx, .line = &line, .text = (text != NULL) ? text : "",
@@ -184,7 +184,7 @@ EMBED_INLINE int cli_tables_pattern_read(const PluginsTablesCtx *args)
     }
     if (args->pattern_out->groups >= CLI_TABLES_GROUPS)
     {
-        mmgr_line_put(err_msg, cli_message("plugins-tables.table-s-pattern-more"));
+        mmgr_line_put(err_msg, command_line_message("plugins-tables.table-s-pattern-more"));
         return 0;
     }
     return 1;
@@ -219,11 +219,11 @@ EMBED_INLINE void cli_tables_word(const PluginsTablesCtx *args)
                            .characters = characters, .capacity_u64 = CLI_TABLES_CHARACTERS);
         to = count;
     }
-    char word_text[CLI_NAME_MAX_LEN];
+    char word_text[NAME_MAX_LEN];
     VerbaLinea line = {word_text, sizeof(word_text), 0ULL};
     for (unsigned long long at = from; at < to; at += 1ULL)
     {
-        EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line,
+        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
                    .character = characters[at]);
     }
     const unsigned long long size = mmgr_line_finish(&line);
@@ -232,7 +232,7 @@ EMBED_INLINE void cli_tables_word(const PluginsTablesCtx *args)
         return;
     }
     mmgr_line_put(args->list->out, args->list->written ? "," : "");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->list->out,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->list->out,
                .text = word_text, .length = size);
     args->list->written = 1;
 }
@@ -259,19 +259,19 @@ static void cli_tables_line(const CliDefsLineEachCfg *args)
 {
     const CliDefsLine *line = args->line;
     CliTableList *const list = (CliTableList *)args->context;
-    const CliJson *const json = list->json;
+    const Json *const json = list->json;
     if (args->named)
     {
-        const unsigned int columns = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int columns = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                 .json_read = json, .object = list->list, .name = "columns");
-        for (unsigned int item = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+        for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                             .node = columns, .type = CFG_JSON_ARRAY)
                                      ? json->node[columns].first
-                                     : CLI_JSON_NONE;
-             (item != CLI_JSON_NONE) && (list->columns < CLI_DEFS_CELLS); item = json->node[item].next)
+                                     : JSON_NONE;
+             (item != JSON_NONE) && (list->columns < CLI_DEFS_CELLS); item = json->node[item].next)
         {
             unsigned long long length = 0ULL;
-            const char *const name = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+            const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                 .json_read = json, .node = item, .length_pointer = &length);
             const unsigned int place = (name != NULL)
                                            ? EMBED_CALL(cli_tables_column, PluginsTablesCtx,
@@ -285,9 +285,9 @@ static void cli_tables_line(const CliDefsLineEachCfg *args)
         }
         unsigned long long length = 0ULL;
         const char *const by =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                                          .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                          .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                                .json_read = json, .object = list->list, .name = "rows"),
                                           .name = "column"),
                        .length_pointer = &length);
@@ -326,36 +326,36 @@ static void cli_tables_line(const CliDefsLineEachCfg *args)
 // read. 1, or 0 with why where one of its patterns does not read
 EMBED_INLINE int cli_tables_list_write(const PluginsTablesCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     unsigned int list = args->list_u32;
     const char *name = args->name;
     VerbaLinea *out = args->out;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     RegexpWorkState *const work_state =
-        g_platform_guard->temporary_buf_alloc(CLI_TABLES_PATTERNS * sizeof(RegexpWorkState), g_cli_plugins_owner);
+        g_platform_guard->temporary_buf_alloc(CLI_TABLES_PATTERNS * sizeof(RegexpWorkState), g_plugins_owner);
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("plugins-tables.not-enough-memory-patterns"));
+        mmgr_line_put(args->err_msg, command_line_message("plugins-tables.not-enough-memory-patterns"));
         return 0;
     }
     CliTableList read = {.json = json, .list = list, .rows_by = CLI_DEFS_CELLS, .out = out};
-    const unsigned int rows = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int rows = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                          .object = list, .name = "rows");
     const char *const sources[CLI_TABLES_PATTERNS] = {
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = rows, .name = "match"),
                    .length_pointer = NULL),
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = rows, .name = "skip"),
                    .length_pointer = NULL),
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = list, .name = "match"),
                    .length_pointer = NULL),
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = list, .name = "skip"),
                    .length_pointer = NULL)};
     int patterns_read = 1;
@@ -371,14 +371,14 @@ EMBED_INLINE int cli_tables_list_write(const PluginsTablesCtx *args)
     }
     mmgr_line_ch(out, '[');
     if (patterns_read && EMBED_CALL(cli_tables_path, PluginsTablesCtx, .json = json,
-                                    .table = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                    .table = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                         .json_read = json, .object = list, .name = "table"),
                                     .tree = args->tree, .name = name, .path = path))
     {
         (void)EMBED_CALL(cli_defs_path.lines, CliDefsPathCfg, .path = path, .each = cli_tables_line, .context = &read);
     }
     mmgr_line_ch(out, ']');
-    g_platform_guard->buf_release(work_state, g_cli_plugins_owner);
+    g_platform_guard->buf_release(work_state, g_plugins_owner);
     return patterns_read;
 }
 
@@ -386,30 +386,30 @@ EMBED_INLINE int cli_tables_list_write(const PluginsTablesCtx *args)
 // given
 EMBED_INLINE int cli_tables_lists_write(const PluginsTablesCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     const char *name = args->name;
     VerbaLinea *out = args->out;
     int whole = 1;
     mmgr_line_ch(out, '{');
-    for (unsigned int member = json->node[args->grammar].first; whole && (member != CLI_JSON_NONE);
+    for (unsigned int member = json->node[args->grammar].first; whole && (member != JSON_NONE);
          member = json->node[member].next)
     {
         const char *const key = json->text + json->node[member].key;
         mmgr_line_put(out, (member != json->node[args->grammar].first) ? "," : "");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = key,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = key,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}));
         mmgr_line_ch(out, ':');
-        if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = member,
+        if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = member,
                        .type = CFG_JSON_OBJECT) &&
-            (EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = member,
-                        .name = "table") != CLI_JSON_NONE))
+            (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = member,
+                        .name = "table") != JSON_NONE))
         {
             whole = EMBED_CALL(cli_tables_list_write, PluginsTablesCtx, .json = json, .list_u32 = member,
                                .tree = args->tree, .name = name, .out = out, .err_msg = args->err_msg);
         }
         else
         {
-            EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = member,
+            EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = member,
                        .out = out, .indent = 0u, .sorted = 0);
         }
     }
@@ -421,20 +421,20 @@ EMBED_INLINE int cli_tables_lists_write(const PluginsTablesCtx *args)
 // `before` and `after` into `source` as one pattern. The return is the count of its words
 EMBED_INLINE unsigned int cli_tables_words_pattern(const PluginsTablesCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     const char *name = args->name;
-    const unsigned int list = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int list = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                          .object = args->grammar, .name = name);
-    if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = list,
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = list,
                     .type = CFG_JSON_ARRAY))
     {
         return 0u;
     }
     unsigned long long longest = 0ULL;
-    for (unsigned int item = json->node[list].first; item != CLI_JSON_NONE; item = json->node[item].next)
+    for (unsigned int item = json->node[list].first; item != JSON_NONE; item = json->node[item].next)
     {
         unsigned long long length = 0ULL;
-        longest = ((EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
+        longest = ((EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                .node = item, .length_pointer = &length) != NULL) &&
                    (length > longest))
                       ? length
@@ -445,17 +445,17 @@ EMBED_INLINE unsigned int cli_tables_words_pattern(const PluginsTablesCtx *args)
     unsigned int reserved = 0u;
     for (unsigned long long size = longest; size != 0ULL; size -= 1ULL)
     {
-        for (unsigned int item = json->node[list].first; item != CLI_JSON_NONE; item = json->node[item].next)
+        for (unsigned int item = json->node[list].first; item != JSON_NONE; item = json->node[item].next)
         {
             unsigned long long length = 0ULL;
-            const char *const word_text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+            const char *const word_text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                      .json_read = json, .node = item, .length_pointer = &length);
             if ((word_text == NULL) || (length != size))
             {
                 continue;
             }
             mmgr_line_put(args->source_verba_linea_pointer, (reserved != 0u) ? "|" : "");
-            EMBED_CALL(cli_text_size_set.append_marked_n, CliTextSizeSetCfg, .out = args->source_verba_linea_pointer,
+            EMBED_CALL(text_size_set.append_marked_n, TextSizeSetCfg, .out = args->source_verba_linea_pointer,
                        .text = word_text, .size = length, .set = "\\^$.|?*+()[]{}", .mark = '\\');
             reserved += 1u;
         }
@@ -470,35 +470,35 @@ EMBED_INLINE unsigned int cli_tables_words_pattern(const PluginsTablesCtx *args)
 // in `failed` where the pool refused its pattern a cell
 EMBED_INLINE int cli_tables_rule_write(const PluginsTablesCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     VerbaLinea *out = args->out;
     int *failed = args->failed;
-    const unsigned int pattern = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+    const unsigned int pattern = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = json, .array = args->rule, .index = 0u);
     const char *const words =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = pattern, .name = "words"),
                    .length_pointer = NULL);
     if (words == NULL)
     {
         mmgr_line_put(out, (args->written != 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = args->rule,
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = args->rule,
                    .out = out, .indent = 0u, .sorted = 0);
         return 1;
     }
     const char *const before =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = pattern, .name = "before"),
                    .length_pointer = NULL);
     const char *const after =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = pattern, .name = "after"),
                    .length_pointer = NULL);
     PlatformText source;
-    platform_text_begun(&source, CLI_TABLES_PATTERN_CAPACITY, platform_place_g_cli_plugins_owner,
+    platform_text_begun(&source, CLI_TABLES_PATTERN_CAPACITY, platform_place_g_plugins_owner,
                         PLATFORM_TIER_TEMPORARY);
     if (source.cell == NULL)
     {
@@ -512,12 +512,12 @@ EMBED_INLINE int cli_tables_rule_write(const PluginsTablesCtx *args)
     if (reserved != 0u)
     {
         mmgr_line_put(out, (args->written != 0u) ? ",[" : "[");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = source.cell,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = source.cell,
                    .length = platform_text_size(&source));
-        for (unsigned int item = json->node[pattern].next; item != CLI_JSON_NONE; item = json->node[item].next)
+        for (unsigned int item = json->node[pattern].next; item != JSON_NONE; item = json->node[item].next)
         {
             mmgr_line_ch(out, ',');
-            EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = item,
+            EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = item,
                        .out = out, .indent = 0u, .sorted = 0);
         }
         mmgr_line_ch(out, ']');
@@ -530,40 +530,40 @@ EMBED_INLINE int cli_tables_rule_write(const PluginsTablesCtx *args)
 // words of that list. 1, or 0 with why
 EMBED_INLINE int cli_tables_rules_write(const PluginsTablesCtx *args)
 {
-    const CliJson *json = args->json;
+    const Json *json = args->json;
     VerbaLinea *out = args->out;
     int failed = 0;
     mmgr_line_ch(out, '{');
-    for (unsigned int member = json->node[args->grammar].first; member != CLI_JSON_NONE;
+    for (unsigned int member = json->node[args->grammar].first; member != JSON_NONE;
          member = json->node[member].next)
     {
         const char *const key = json->text + json->node[member].key;
         mmgr_line_put(out, (member != json->node[args->grammar].first) ? "," : "");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = key,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = key,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}));
         mmgr_line_ch(out, ':');
-        if (!cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "tokenizer", .cap = CLI_POOL_BYTES}) ||
-            !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = member,
+        if (!cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "tokenizer", .cap = POOL_BYTES}) ||
+            !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = member,
                         .type = CFG_JSON_OBJECT))
         {
-            EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = member,
+            EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = member,
                        .out = out, .indent = 0u, .sorted = 0);
             continue;
         }
         mmgr_line_ch(out, '{');
-        for (unsigned int state = json->node[member].first; state != CLI_JSON_NONE; state = json->node[state].next)
+        for (unsigned int state = json->node[member].first; state != JSON_NONE; state = json->node[state].next)
         {
             const char *const name = json->text + json->node[state].key;
             mmgr_line_put(out, (state != json->node[member].first) ? "," : "");
-            EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = name,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+            EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = name,
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
             mmgr_line_put(out, ":[");
             unsigned int written = 0u;
-            for (unsigned int rule = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+            for (unsigned int rule = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                 .json_read = json, .node = state, .type = CFG_JSON_ARRAY)
                                          ? json->node[state].first
-                                         : CLI_JSON_NONE;
-                 rule != CLI_JSON_NONE; rule = json->node[rule].next)
+                                         : JSON_NONE;
+                 rule != JSON_NONE; rule = json->node[rule].next)
             {
                 written += EMBED_CALL(cli_tables_rule_write, PluginsTablesCtx, .json = json, .grammar = args->grammar,
                                       .rule = rule, .written = written, .out = out, .failed = &failed)
@@ -577,36 +577,36 @@ EMBED_INLINE int cli_tables_rules_write(const PluginsTablesCtx *args)
     mmgr_line_ch(out, '}');
     if (failed)
     {
-        mmgr_line_put(args->err_msg, cli_message("plugins-tables.not-enough-memory-pattern"));
+        mmgr_line_put(args->err_msg, command_line_message("plugins-tables.not-enough-memory-pattern"));
     }
     return !failed;
 }
 
-int cli_plugins_grammar_resolved(const CliPluginsErrMsgJsonCfg *args)
+int plugins_grammar_resolved(const PluginsErrMsgJsonCfg *args)
 {
     PlatformText lists;
-    platform_text_begun(&lists, CLI_TABLES_CAPACITY, platform_place_g_cli_plugins_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&lists, CLI_TABLES_CAPACITY, platform_place_g_plugins_owner, PLATFORM_TIER_TEMPORARY);
     if (lists.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("highlight-store.not-enough-memory-grammar"));
+        mmgr_line_put(args->err_msg, command_line_message("highlight-store.not-enough-memory-grammar"));
         return 0;
     }
     int whole = EMBED_CALL(cli_tables_lists_write, PluginsTablesCtx, .json = args->json, .grammar = args->grammar,
                            .tree = args->tree, .name = args->name, .out = &lists.line, .err_msg = args->err_msg) &&
                 mmgr_line_ok(&lists.line);
-    CliJson filled;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &filled,
+    Json filled;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &filled,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int filled_grammar =
-        whole ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &filled,
+        whole ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &filled,
                            .text = lists.cell, .size = platform_text_size(&lists), .nodes_more = 0u, .text_more = 0ULL,
-                           .err_msg = args->err_msg, .owner = g_cli_plugins_owner)
-              : CLI_JSON_NONE;
-    whole = (filled_grammar != CLI_JSON_NONE) &&
+                           .err_msg = args->err_msg, .owner = g_plugins_owner)
+              : JSON_NONE;
+    whole = (filled_grammar != JSON_NONE) &&
             EMBED_CALL(cli_tables_rules_write, PluginsTablesCtx, .json = &filled, .grammar = filled_grammar,
                        .out = args->out, .err_msg = args->err_msg);
     g_platform_guard->buf_release(filled.node, mmgr_owner_of_buf(platform_pool_series(), filled.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&filled),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&filled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     platform_text_ended(&lists);
     return whole;
@@ -616,7 +616,7 @@ int cli_plugins_grammar_resolved(const CliPluginsErrMsgJsonCfg *args)
 // row matched
 typedef struct
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int unless;
     unsigned int column;
     const Regexp *pattern;
@@ -631,8 +631,8 @@ static void cli_tables_unless_line(const CliDefsLineEachCfg *args)
     {
         unsigned long long length = 0ULL;
         const char *const by =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = unless->json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = unless->json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                           .json_read = unless->json, .object = unless->unless, .name = "column"),
                        .length_pointer = &length);
         unless->column = (by != NULL) ? EMBED_CALL(cli_tables_column, PluginsTablesCtx, .line_defs_line_pointer = line,
@@ -646,47 +646,47 @@ static void cli_tables_unless_line(const CliDefsLineEachCfg *args)
                                        .text = line->cell[unless->column], .length = line->length[unless->column]));
 }
 
-int cli_plugins_folder_exists(const CliPluginsJsonCfg *args)
+int plugins_folder_exists(const PluginsJsonCfg *args)
 {
-    const unsigned int except = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int except = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                            .json_read = args->json, .object = args->each_u32, .name = "except");
-    for (unsigned int item = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                         .json_read = args->json, .node = except, .type = CFG_JSON_ARRAY)
                                  ? args->json->node[except].first
-                                 : CLI_JSON_NONE;
-         item != CLI_JSON_NONE; item = args->json->node[item].next)
+                                 : JSON_NONE;
+         item != JSON_NONE; item = args->json->node[item].next)
     {
-        const char *const left_out = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const left_out = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                 .json_read = args->json, .node = item, .length_pointer = NULL);
         if ((left_out != NULL) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = left_out, .other = args->name, .cap = CLI_POOL_BYTES}))
+            cellul.eq(&(CatenaFinitaCfg){.src = left_out, .other = args->name, .cap = POOL_BYTES}))
         {
             return 0;
         }
     }
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_tables_path, PluginsTablesCtx, .json = args->json,
-                    .table = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+                    .table = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                         .object = args->each_u32, .name = "folder"),
                     .tree = args->tree, .name = args->name, .path = folder) ||
         !EMBED_CALL(cli_tables_path, PluginsTablesCtx, .json = args->json,
-                    .table = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+                    .table = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                         .object = args->each_u32, .name = "table"),
                     .tree = folder, .name = args->name, .path = path))
     {
         return 0;
     }
-    const unsigned int unless = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    const unsigned int unless = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                            .json_read = args->json, .object = args->each_u32, .name = "unless");
     const char *const source =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = unless, .name = "match"),
                    .length_pointer = NULL);
     RegexpWorkState *const work_state =
-        (source != NULL) ? g_platform_guard->temporary_buf_alloc(sizeof(RegexpWorkState), g_cli_plugins_owner) : NULL;
-    char why[CLI_PATH_MAX_LEN];
+        (source != NULL) ? g_platform_guard->temporary_buf_alloc(sizeof(RegexpWorkState), g_plugins_owner) : NULL;
+    char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     Regexp pattern;
     const int read =
@@ -697,6 +697,6 @@ int cli_plugins_folder_exists(const CliPluginsJsonCfg *args)
                        EMBED_CALL(cli_defs_path.lines, CliDefsPathCfg, .path = path, .each = cli_tables_unless_line,
                                   .context = &matched) &&
                        !matched.matched;
-    g_platform_guard->buf_release(work_state, g_cli_plugins_owner);
+    g_platform_guard->buf_release(work_state, g_plugins_owner);
     return exists;
 }

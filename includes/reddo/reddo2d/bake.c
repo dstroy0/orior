@@ -79,7 +79,7 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     const unsigned long long pixels = (unsigned long long)measure->width * measure->height;
     unsigned long long *const parts = measure->parts;
     parts[0] = bake_part_bytes(1ULL, sizeof(Bake));
-    parts[1] = bake_part_bytes(pixels, sizeof(GuiColor));
+    parts[1] = bake_part_bytes(pixels, sizeof(Color));
     parts[2] = parts[1];
     parts[3] = bake_part_bytes(pixels, sizeof(float));
     parts[4] = bake_part_bytes(measure->points, sizeof(VectorPoint));
@@ -97,14 +97,14 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     }
     measure->text = bake_art_bytes(skeleton);
     const unsigned long long side = measure->side;
-    measure->whole = measure->cell + measure->text + ((unsigned long long)measure->frames * pixels * sizeof(GuiColor));
+    measure->whole = measure->cell + measure->text + ((unsigned long long)measure->frames * pixels * sizeof(Color));
     measure->whole += (2ULL * bake_part_bytes(measure->frames, sizeof(BakeOrder))) +
-                      (3ULL * GUI_SKYLINE_SLOTS(side) * sizeof(embed_u16) * REDDO2D_PAGES);
-    measure->whole += side * side * sizeof(GuiColor);
+                      (3ULL * SKYLINE_SLOTS(side) * sizeof(embed_u16) * REDDO2D_PAGES);
+    measure->whole += side * side * sizeof(Color);
     if (args->art_read != NULL)
     {
         measure->whole += ((unsigned long long)arith_ceil_f32(args->art_read->width) *
-                           (unsigned long long)arith_ceil_f32(args->art_read->height) * sizeof(GuiColor)) +
+                           (unsigned long long)arith_ceil_f32(args->art_read->height) * sizeof(Color)) +
                           bake_part_bytes(args->art_read->groups_count, BAKE_GROUP_INTS * sizeof(unsigned int));
     }
     measure->whole += bake_mesh_image_bytes(args);
@@ -149,8 +149,8 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     bake->height = measure->height;
     // a whole scale is small, and a float holds it whole
     bake->scale = (float)bake_scale(args);
-    bake->frame = (GuiRaster){.width = bake->width, .height = bake->height, .pixels = (GuiColor *)(void *)parts[1]};
-    bake->layer = (GuiRaster){.width = bake->width, .height = bake->height, .pixels = (GuiColor *)(void *)parts[2]};
+    bake->frame = (Raster){.width = bake->width, .height = bake->height, .pixels = (Color *)(void *)parts[1]};
+    bake->layer = (Raster){.width = bake->width, .height = bake->height, .pixels = (Color *)(void *)parts[2]};
     bake->cover = (float *)(void *)parts[3];
     bake->clip.points = (VectorPoint *)(void *)parts[4];
     bake->clip.points_room = measure->points;
@@ -266,7 +266,7 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &bake->setup, .skin = args->skin,
                .x = (float)-skeleton->x, .y = (float)-skeleton->y);
     const unsigned long long pixels =
-        (unsigned long long)measure.frames * bake->width * bake->height * sizeof(GuiColor);
+        (unsigned long long)measure.frames * bake->width * bake->height * sizeof(Color);
     // the place of an owner in the table of owners is far inside an unsigned int
     platform_text_begun(&bake->pixels, (pixels == 0ULL) ? 1ULL : pixels, (unsigned int)args->owner->place,
                         PLATFORM_TIER_MOVABLE);

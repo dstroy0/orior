@@ -65,8 +65,8 @@ int query_version_get(const QueryTablesOutputCtx *args)
         unsigned long long end = at + 1ULL;
         // Explicit cast reads the output's bytes as the text that the class walk reads. The bytes do not change
         end =
-            EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = (const char *)args->output,
-                       .at = end, .size = size, .classes = CLI_TEXT_DIGITS, .set = ".");
+            EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = (const char *)args->output,
+                       .at = end, .size = size, .classes = TEXT_DIGITS, .set = ".");
         if ((end > (at + 1ULL)) &&
             ((end == size) || (args->output[end] == ' ') || (args->output[end] == '\n') || (args->output[end] == '\r')))
         {
@@ -95,10 +95,10 @@ unsigned int query_architectures_get(const QueryTablesCtx *args)
     unsigned long long at = 0ULL;
     while ((at < size) && (count < QUERY_ARCHITECTURES_MAX))
     {
-        at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = (const char *)args->output,
+        at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = (const char *)args->output,
                         .at = at, .size = size, .set = " \n\r\t");
         const unsigned long long first = at;
-        at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = (const char *)args->output,
+        at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)args->output,
                         .at = at, .size = size, .set = " \n\r\t");
         if (((at - first) > 8ULL) && ((at - first) < 18ULL) &&
             (memor.cmp(&(MemoriaCfg){.src = args->output + first, .other = "compute_", .bytes = 8u}) == 0))
@@ -115,15 +115,16 @@ unsigned int query_architectures_get(const QueryTablesCtx *args)
 // `path` under the tree as the container sees it, the tree mounted at /tree, into `inside`
 void query_in_container(const QueryTablesRootCtx *args)
 {
-    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = CLI_POOL_BYTES});
-    const char *under = (EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->path_read,
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
+    const char *under = (EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->path_read,
                                     .other_pointer = args->root, .size = length) &&
                          ((args->path_read[length] == '/') || (args->path_read[length] == '\\')))
                             ? (args->path_read + length + 1u)
                             : args->path_read;
     VerbaLinea line = {args->inside, QUERY_PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, "/tree/");
-    (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = &line, .text = under, .from = '\\', .to = '/');
+    (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line, .text = under, .from = '\\',
+                     .to = '/');
     mmgr_line_finish(&line);
 }
 
@@ -152,7 +153,7 @@ unsigned int query_architectures(const QueryTablesErrMsgCtx *args)
             const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = sizeof(args->arches[0])});
             if (length == sizeof(args->arches[0]))
             {
-                cli_message_put(&(CliMessageCfg){.id = "tables.architecture-too-long",
+                command_line_message_put(&(MessageCfg){.id = "tables.architecture-too-long",
                                                  .out = err_msg,
                                                  .names = (const char *const[]){"word"},
                                                  .values = (const char *const[]){words[at]},
@@ -180,14 +181,14 @@ unsigned int query_architectures(const QueryTablesErrMsgCtx *args)
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer,
                     .name = "nvcc_architectures.txt", .bytes_u8s = &bytes, .size_pointer = &size))
     {
-        mmgr_line_put(err_msg, cli_message("tables.run-contains-no-nvcc"));
+        mmgr_line_put(err_msg, command_line_message("tables.run-contains-no-nvcc"));
         return 0u;
     }
     const unsigned int found = EMBED_CALL(query_tables_internal.architectures_get, QueryTablesCtx, .output = bytes,
                                           .size = size, .arches = args->arches);
     if (found == 0u)
     {
-        mmgr_line_put(err_msg, cli_message("tables.nvcc-lists-no-architecture"));
+        mmgr_line_put(err_msg, command_line_message("tables.nvcc-lists-no-architecture"));
     }
     return found;
 }
@@ -217,7 +218,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
         !EMBED_CALL(query_tables_output_internal.version_get, QueryTablesOutputCtx, .output = bytes, .size = size,
                     .version = version, .capacity = sizeof(version)))
     {
-        mmgr_line_put(err_msg, cli_message("tables.nvcc-version-names-no"));
+        mmgr_line_put(err_msg, command_line_message("tables.nvcc-version-names-no"));
         return 0;
     }
     char archive[128];
@@ -238,7 +239,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
     }
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = download))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tables.could-not-made",
+        command_line_message_put(&(MessageCfg){.id = "tables.could-not-made",
                                          .out = err_msg,
                                          .names = (const char *const[]){"download"},
                                          .values = (const char *const[]){download},
@@ -282,7 +283,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
                     .err_msg = err_msg) ||
         (code != 0LL))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tables.vendor-s-archive-could",
+        command_line_message_put(&(MessageCfg){.id = "tables.vendor-s-archive-could",
                                          .out = err_msg,
                                          .names = (const char *const[]){"url"},
                                          .values = (const char *const[]){url},
@@ -295,7 +296,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
                     .err_msg = err_msg) ||
         (code != 0LL))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tables.could-not-unpacked",
+        command_line_message_put(&(MessageCfg){.id = "tables.could-not-unpacked",
                                          .out = err_msg,
                                          .names = (const char *const[]){"tar"},
                                          .values = (const char *const[]){tar},
@@ -304,7 +305,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->program))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tables.contains-no-nvdisasm",
+        command_line_message_put(&(MessageCfg){.id = "tables.contains-no-nvdisasm",
                                          .out = err_msg,
                                          .names = (const char *const[]){"tar"},
                                          .values = (const char *const[]){tar},
@@ -330,7 +331,7 @@ int query_key_cubin(const QueryTablesOutArchCtx *args)
          !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = key,
                      .bytes = QUERY_TABLES_KEY, .size = sizeof(QUERY_TABLES_KEY) - 1u)))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tables.could-not-written",
+        command_line_message_put(&(MessageCfg){.id = "tables.could-not-written",
                                          .out = err_msg,
                                          .names = (const char *const[]){"key"},
                                          .values = (const char *const[]){key},
@@ -363,7 +364,7 @@ int query_key_cubin(const QueryTablesOutArchCtx *args)
                     .err_msg = err_msg) ||
         (code != 0LL))
     {
-        cli_message_put(&(CliMessageCfg){.id = "tables.nvcc-did-not-compile",
+        command_line_message_put(&(MessageCfg){.id = "tables.nvcc-did-not-compile",
                                          .out = err_msg,
                                          .names = (const char *const[]){"arch"},
                                          .values = (const char *const[]){args->arch},

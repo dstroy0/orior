@@ -25,8 +25,8 @@
 // the line of the cursor of the view on show, from 1, and 0 where it has none
 static unsigned long long graph_cursor_line(void)
 {
-    CliPosition cursor = {0ULL, 0ULL};
-    return EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor)
+    Position cursor = {0ULL, 0ULL};
+    return EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor)
                ? (cursor.line + 1ULL)
                : 0ULL;
 }
@@ -290,13 +290,13 @@ static unsigned int graph_curves_made(const Reddo2dSkeleton *skeleton, unsigned 
                                       const unsigned int *places, unsigned int expansions)
 {
     Reddo2dDopesheetRow *const rows = g_platform_guard->temporary_buf_alloc(
-        (size_t)CLI_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_cli_skeleton_owner);
+        (size_t)CLI_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_skeleton_owner);
     Reddo2dDopesheetKey *const sheet_keys = g_platform_guard->temporary_buf_alloc(
-        (size_t)CLI_SKELETON_EDITOR_SHEET_KEYS * sizeof(Reddo2dDopesheetKey), g_cli_skeleton_owner);
+        (size_t)CLI_SKELETON_EDITOR_SHEET_KEYS * sizeof(Reddo2dDopesheetKey), g_skeleton_owner);
     Reddo2dGraphKey *const keys = g_platform_guard->temporary_buf_alloc(
-        (size_t)CLI_SKELETON_GRAPH_KEYS * sizeof(Reddo2dGraphKey), g_cli_skeleton_owner);
+        (size_t)CLI_SKELETON_GRAPH_KEYS * sizeof(Reddo2dGraphKey), g_skeleton_owner);
     Reddo2dGraphPoint *const points = g_platform_guard->temporary_buf_alloc(
-        (size_t)CLI_SKELETON_GRAPH_POINTS * sizeof(Reddo2dGraphPoint), g_cli_skeleton_owner);
+        (size_t)CLI_SKELETON_GRAPH_POINTS * sizeof(Reddo2dGraphPoint), g_skeleton_owner);
     unsigned int records = 0u;
     if ((rows != NULL) && (sheet_keys != NULL) && (keys != NULL) && (points != NULL))
     {
@@ -306,7 +306,7 @@ static unsigned int graph_curves_made(const Reddo2dSkeleton *skeleton, unsigned 
                          .expanded = places, .expansions = expansions, .rows_out = rows,
                          .rows_room = CLI_SKELETON_EDITOR_SHEET_ROWS, .keys_out = sheet_keys,
                          .keys_room = CLI_SKELETON_EDITOR_SHEET_KEYS, .rows_count_out = &rows_count,
-                         .keys_count_out = &keys_count, .owner = g_cli_skeleton_owner);
+                         .keys_count_out = &keys_count, .owner = g_skeleton_owner);
         const GraphCurve curve = {skeleton, animation, NULL, sheet_keys, "", keys, points};
         records = graph_rows_put(&curve, rows, rows_count);
     }
@@ -315,7 +315,7 @@ static unsigned int graph_curves_made(const Reddo2dSkeleton *skeleton, unsigned 
     {
         if (cells[at] != NULL)
         {
-            g_platform_guard->buf_release(cells[at], g_cli_skeleton_owner);
+            g_platform_guard->buf_release(cells[at], g_skeleton_owner);
         }
     }
     return records;
@@ -374,7 +374,7 @@ static void graph_used(const Reddo2dSkeleton *skeleton, void *context)
     skeleton_editor_graph_made(skeleton);
 }
 
-static void graph_text_read(const CliEachTextLengthCfg *args)
+static void graph_text_read(const EachTextLengthCfg *args)
 {
     (void)skeleton_editor_read(
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = graph_used, .context = NULL});
@@ -389,7 +389,7 @@ void skeleton_editor_graph_read(void)
     editor->graph_line = graph_cursor_line();
     if ((editor->tab == CLI_SKELETON_EDITOR_GRAPH) && (editor->span.frames != 0u))
     {
-        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = editor->key, .each = graph_text_read,
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = graph_text_read,
                          .context = NULL);
     }
 }

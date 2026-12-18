@@ -45,7 +45,7 @@ typedef struct GuiChangesFileCfg GuiChangesFileCfg;
 
 // the color of a `state` character: a changed file in the third mark's, and one added or not yet tracked in the
 // second's. One gone is in the first's, and any other is in the text's quieter color
-GuiColor gui_changes_state_color(const GuiChangesFileCfg *args);
+Color gui_changes_state_color(const GuiChangesFileCfg *args);
 // a changed file drawn in the pane's row from x. Its state character is at the row's right padding, in the state's
 // color, bold in the code face. Before it goes the file, through the explorer's file drawing: its name in `color`, and
 // its folder, `folder_length` bytes of `path`, quieter. Both stop before the character and at `clip`. The call returns
@@ -60,13 +60,13 @@ struct GuiChangesFileCfg
     unsigned long long name_length;
     unsigned long long folder_length;
     char state;
-    GuiColor color;
-    GuiRect clip;
+    Color color;
+    Rect clip;
 };
 
 typedef struct
 {
-    GuiColor (*state_color)(const GuiChangesFileCfg *args);
+    Color (*state_color)(const GuiChangesFileCfg *args);
     float (*file_draw)(const GuiChangesFileCfg *args);
 } GuiChangesFileNs;
 EMBED_TABLE_LAYOUT(GuiChangesFileNs, state_color, file_draw);

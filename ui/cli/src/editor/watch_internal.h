@@ -13,7 +13,7 @@ typedef struct CliWatchPathsCtx CliWatchPathsCtx;
 typedef struct CliWatchCtx CliWatchCtx;
 
 // a change put for the next batch, with its path from the tree's top
-void cli_watch_change(const CliEachPathTypeCfg *args);
+void cli_watch_change(const EachPathTypeCfg *args);
 // whether the watch stops now, and a rest of `milliseconds` that a stop ends at once: 1 where the watch stops
 int cli_watch_stopping(void);
 int cli_watch_rested(unsigned long long milliseconds);
@@ -28,7 +28,7 @@ int cli_watch_first_read_state(const CliWatchCtx *args);
 void cli_watch_poll(void *context);
 
 // a change reported: its path from the tree's top, and its type
-typedef void (*CliWatchChangeFn)(const CliEachPathTypeCfg *args);
+typedef void (*CliWatchChangeFn)(const EachPathTypeCfg *args);
 
 // the tree at `root` read again and set against the last reading, each change since it passed to `emit` (watch_read.c)
 void cli_watch_read_again(const CliWatchCtx *args);
@@ -56,7 +56,7 @@ struct CliWatchCtx
 
 typedef struct
 {
-    void (*change)(const CliEachPathTypeCfg *args);
+    void (*change)(const EachPathTypeCfg *args);
 } CliEachPathTypeNs;
 EMBED_TABLE_LAYOUT(CliEachPathTypeNs, change);
 EMBED_TABLE_STORAGE CliEachPathTypeNs cli_each_path_type EMBED_UNUSED = {

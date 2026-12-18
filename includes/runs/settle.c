@@ -56,7 +56,7 @@ EMBED_INLINE int query_named_before(const SettleCtx *args)
         if (cellul.eq(&(CatenaFinitaCfg){
                 .src = EMBED_CALL(query_run_path, SettleCtx, .run_read = args->run_read, .at = before),
                 .other = path,
-                .cap = CLI_POOL_BYTES}))
+                .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -96,7 +96,7 @@ EMBED_INLINE QueryAnswer query_leave_answer(const SettleCtx *args)
     {
         return QUERY_ANSWER_NO;
     }
-    return EMBED_CALL(args->prompter->prompt, CliEachPathCfg, .context = args->prompter->context, .path = args->what);
+    return EMBED_CALL(args->prompter->prompt, EachPathCfg, .context = args->prompter->context, .path = args->what);
 }
 
 // the answer that every later file gets after `answer`, with `leave` before it: all after all, none after none
@@ -215,7 +215,7 @@ EMBED_INLINE int query_filed_settled(const SettleCtx *args)
     QueryFiled *const filed = g_platform_guard->temporary_buf_alloc(bytes, g_query_owner);
     if (filed == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("settle.filed-names-do-not-fit"));
+        mmgr_line_put(args->err_msg, command_line_message("settle.filed-names-do-not-fit"));
         return 0;
     }
     // a cell of the temporary tier fits half the address space, whose bytes a size_t counts
@@ -251,7 +251,7 @@ EMBED_INLINE int query_filed_settled(const SettleCtx *args)
         mmgr_line_put(&path_line, filed[each].name);
         if (mmgr_line_finish(&path_line) == 0ULL)
         {
-            cli_message_put(&(CliMessageCfg){.id = "settle.filed-path-does-not-fit",
+            command_line_message_put(&(MessageCfg){.id = "settle.filed-path-does-not-fit",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"name"},
                                              .values = (const char *const[]){filed[each].name},

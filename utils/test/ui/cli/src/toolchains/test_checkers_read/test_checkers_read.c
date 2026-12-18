@@ -40,34 +40,34 @@ static const char *findings_written(const char *reads, const char *out, const ch
     for (unsigned int at = 0u; at < s_findings.findings; at += 1u)
     {
         const char *const file = s_findings.path[s_findings.file_of[at]];
-        const char *const slash = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = file,
+        const char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
                                              .length_value = CLI_UNITY_LENGTH(file), .byte = '/');
-        const char *const backslash = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = file,
+        const char *const backslash = EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
                                                  .length_value = CLI_UNITY_LENGTH(file), .byte = '\\');
         const char *const name = (backslash > slash) ? backslash + 1 : ((slash != NULL) ? slash + 1 : file);
-        unsigned int item = CLI_JSON_NONE;
-        const CliJson *const json =
+        unsigned int item = JSON_NONE;
+        const Json *const json =
             cli_unity_parsed(s_findings.text + s_findings.start[at], s_findings.length[at], &item);
         const unsigned int start =
-            EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                       .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+            EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                       .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                             .object = item, .name = "range"),
                        .name = "start");
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
         mmgr_line_put(&line, name);
         mmgr_line_ch(&line, ' ');
-        EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = start, .name = "line"),
                    .out = &line, .indent = 0u, .sorted = 0);
         mmgr_line_ch(&line, ':');
-        EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = start, .name = "character"),
                    .out = &line, .indent = 0u, .sorted = 0);
         mmgr_line_put(&line, " s");
-        EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                       .object = item, .name = "severity"),
                    .out = &line, .indent = 0u, .sorted = 0);
         mmgr_line_ch(&line, ' ');
@@ -109,12 +109,12 @@ void test_ruffs_findings_are_read(void)
 void test_ruffs_fix_title_is_read(void)
 {
     (void)findings_written("ruff", s_ruff, CHECKERS_ROOT, CHECKERS_ROOT "/a.py");
-    unsigned int item = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_findings.text + s_findings.start[0], s_findings.length[0], &item);
+    unsigned int item = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_findings.text + s_findings.start[0], s_findings.length[0], &item);
     const unsigned int fix =
-        EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
-                   .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                                       .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                   .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                       .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = json, .object = item, .name = "data"),
                                        .name = "orior"),
                    .index = 0u);
@@ -124,20 +124,20 @@ void test_ruffs_fix_title_is_read(void)
 void test_ruffs_fix_edits_are_read(void)
 {
     (void)findings_written("ruff", s_ruff, CHECKERS_ROOT, CHECKERS_ROOT "/a.py");
-    unsigned int item = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_findings.text + s_findings.start[0], s_findings.length[0], &item);
+    unsigned int item = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_findings.text + s_findings.start[0], s_findings.length[0], &item);
     const unsigned int fix =
-        EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
-                   .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                                       .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                   .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                       .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = json, .object = item, .name = "data"),
                                        .name = "orior"),
                    .index = 0u);
     char edit[256];
     VerbaLinea line = {edit, sizeof(edit), 0ULL};
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json,
-               .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
-                                  .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json,
+               .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                  .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                       .json_read = json, .object = fix, .name = "edits"),
                                   .index = 0u),
                .out = &line, .indent = 0u, .sorted = 0);

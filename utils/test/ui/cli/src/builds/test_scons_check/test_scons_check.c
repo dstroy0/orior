@@ -18,39 +18,39 @@ static const char s_top[] = "env = Environment(CPPPATH=['include'])\nExport('env
 
 static const char s_sub[] = "Import('env libs tools')\nenv.Program('hello', ['hello.c'])\n";
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 static char s_out[1u << 18u];
 
-static const CliJson *s_json;
+static const Json *s_json;
 
 // the findings of the file `name` of the folder, `text` its text, read into the shared tree: its node
 static unsigned int findings_of(const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = s_dir, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .out = &out);
-    unsigned int found = CLI_JSON_NONE;
+    unsigned int found = JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &found);
     return found;
 }
 
 // what completes `text` at its end in the top script
-static const CliCompletions *completed(const char *text)
+static const Completions *completed(const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "SConstruct", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "SConstruct", .joined = path);
     return cli_unity_build_completed(s_dir, path, text);
 }
 
 void setUp(void)
 {
-    char src[CLI_PATH_MAX_LEN];
+    char src[PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("scons", s_dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "src", .joined = src);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "src", .joined = src);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = src));
     cli_unity_file(s_dir, "SConstruct", s_top);
     cli_unity_file(s_dir, "src/SConscript", s_sub);
@@ -97,7 +97,7 @@ void test_the_scons_checks_report_their_peak_memory(void)
     VerbaLinea line = {report, sizeof(report), 0ULL};
     EMBED_CALL(cli_scons_internal.cells_usage_write, CliSconsCtx, .out = &line);
     (void)mmgr_line_finish(&line);
-    const char *const peak = cellul.chr(&(CatenaFinitaCfg){.src = report, .cap = CLI_POOL_BYTES, .byte = ' '});
+    const char *const peak = cellul.chr(&(CatenaFinitaCfg){.src = report, .cap = POOL_BYTES, .byte = ' '});
     TEST_ASSERT_NOT_NULL(peak);
     TEST_ASSERT_NOT_EQUAL('0', peak[1]);
 }

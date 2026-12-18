@@ -91,7 +91,7 @@ typedef struct
     CliCompare *compare;
 } ReviewCompareCtx;
 // the lines of `size` bytes of `text`: one more than its newlines
-EMBED_INLINE unsigned int cli_lines_count(const ReviewCompareCtx *args)
+EMBED_INLINE unsigned int runner_lines_count(const ReviewCompareCtx *args)
 {
     unsigned int lines = 1u;
     for (unsigned long long at = 0ULL; at < args->size; lines += 1u)
@@ -163,7 +163,7 @@ EMBED_INLINE void cli_lines_get(const ReviewCompareCtx *args)
     args->side->lines = 0u;
     for (unsigned long long at = 0ULL; (at < size) && (args->side->lines < args->side->lines_max);)
     {
-        const CliTextLine bounds = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = at, .size = size);
+        const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size);
         const unsigned long long end = bounds.stop;
         unsigned long long length = end - at;
         length -= bounds.stop - bounds.cut;
@@ -217,7 +217,7 @@ EMBED_INLINE int cli_blank_line(const ReviewCompareCtx *args)
     return length == 0ULL;
 }
 
-static void cli_declare(const CliDeclaredCfg *args)
+static void cli_declare(const DeclaredCfg *args)
 {
     unsigned long long length = args->length;
     CliSide *const side = (CliSide *)args->context;
@@ -228,7 +228,7 @@ static void cli_declare(const CliDeclaredCfg *args)
                                  .review = side->review, .text = args->name, .length = length),
                       EMBED_CALL(cli_review_text_length_internal.piece_text_append, CliReviewTextLengthCtx,
                                  .review = side->review, .text = args->type,
-                                 .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_POOL_BYTES})),
+                                 .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES})),
                       args->line, 0u};
         side->decls += 1u;
     }
@@ -245,7 +245,7 @@ EMBED_INLINE void cli_spans(const ReviewCompareCtx *args)
                .size = size, .side = args->side);
     args->side->decls = 0u;
     args->side->review = args->review;
-    EMBED_CALL(cli_symbols_path_text_size.declare, CliSymbolsPathTextSizeCfg, .path = path, .text = text, .size = size,
+    EMBED_CALL(symbols_path_text_size.declare, SymbolsPathTextSizeCfg, .path = path, .text = text, .size = size,
                .each_declared = cli_declare, .context = args->side);
     const unsigned int lines = args->side->lines;
     for (unsigned int at = 0u; at < args->side->decls; at += 1u)
@@ -279,10 +279,10 @@ EMBED_INLINE unsigned int cli_occurrence(const ReviewCompareCtx *args)
     {
         count += ((cellul.eq(&(CatenaFinitaCfg){.src = args->review->texts + args->side_read->decl[before].name,
                                                 .other = args->review->texts + args->side_read->decl[args->at_u32].name,
-                                                .cap = CLI_POOL_BYTES})) &&
+                                                .cap = POOL_BYTES})) &&
                   (cellul.eq(&(CatenaFinitaCfg){.src = args->review->texts + args->side_read->decl[before].type,
                                                 .other = args->review->texts + args->side_read->decl[args->at_u32].type,
-                                                .cap = CLI_POOL_BYTES})))
+                                                .cap = POOL_BYTES})))
                      ? 1u
                      : 0u;
     }
@@ -294,8 +294,8 @@ EMBED_INLINE int cli_same_trim(const ReviewCompareCtx *args)
 {
     const char *one = args->one;
     const char *other = args->other;
-    unsigned long long one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = CLI_POOL_BYTES});
-    unsigned long long other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = CLI_POOL_BYTES});
+    unsigned long long one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES});
+    unsigned long long other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES});
     EMBED_CALL(cli_review_text_length_type_internal.trim, CliReviewTextLengthTypeCtx, .review = args->review,
                .text_pointer = &one, .length_pointer = &one_length);
     EMBED_CALL(cli_review_text_length_type_internal.trim, CliReviewTextLengthTypeCtx, .review = args->review,
@@ -320,7 +320,7 @@ EMBED_INLINE CliReviewPiece cli_piece(const ReviewCompareCtx *args)
     return (CliReviewPiece){EMBED_CALL(cli_review_text_length_internal.piece_text_append, CliReviewTextLengthCtx,
                                        .review = args->review, .text = args->review->text + args->path,
                                        .length = cellul.len(&(CatenaFinitaCfg){.src = args->review->text + args->path,
-                                                                               .cap = CLI_POOL_BYTES})),
+                                                                               .cap = POOL_BYTES})),
                             args->decl->name,
                             args->decl->type,
                             args->how,
@@ -349,7 +349,7 @@ EMBED_INLINE void cli_piece_append(const ReviewCompareCtx *args)
 EMBED_INLINE void cli_file_compare(const ReviewCompareCtx *args)
 {
     const char *const path = args->review->text + args->file->path;
-    if (!EMBED_CALL(cli_symbols_path_name.reads, CliSymbolsPathNameCfg, .path = path))
+    if (!EMBED_CALL(symbols_path_name.reads, SymbolsPathNameCfg, .path = path))
     {
         EMBED_CALL(cli_other_append, ReviewCompareCtx, .review = args->review, .compare = args->compare,
                    .path = args->file->path);
@@ -362,16 +362,16 @@ EMBED_INLINE void cli_file_compare(const ReviewCompareCtx *args)
     const unsigned long long was_size = args->file->has_was ? args->file->was_size : 0ULL;
     const unsigned long long now_size = args->file->has_now ? args->file->now_size : 0ULL;
     // the two sides' lines and declarations in one cell sized to the file's newlines
-    const unsigned int was_lines = EMBED_CALL(cli_lines_count, ReviewCompareCtx, .review = args->review,
+    const unsigned int was_lines = EMBED_CALL(runner_lines_count, ReviewCompareCtx, .review = args->review,
                                               .compare = args->compare, .text = was_text, .size = was_size);
-    const unsigned int now_lines = EMBED_CALL(cli_lines_count, ReviewCompareCtx, .review = args->review,
+    const unsigned int now_lines = EMBED_CALL(runner_lines_count, ReviewCompareCtx, .review = args->review,
                                               .compare = args->compare, .text = now_text, .size = now_size);
     unsigned char *const cell =
         g_platform_guard->temporary_buf_alloc(EMBED_CALL(cli_side_bytes, ReviewCompareCtx, .review = args->review,
                                                          .compare = args->compare, .lines = was_lines) +
                                                   EMBED_CALL(cli_side_bytes, ReviewCompareCtx, .review = args->review,
                                                              .compare = args->compare, .lines = now_lines),
-                                              g_cli_code_owner);
+                                              g_code_owner);
     if (cell == NULL)
     {
         EMBED_CALL(cli_other_append, ReviewCompareCtx, .review = args->review, .compare = args->compare,
@@ -406,10 +406,10 @@ EMBED_INLINE void cli_file_compare(const ReviewCompareCtx *args)
         {
             const int same = (cellul.eq(&(CatenaFinitaCfg){.src = args->review->texts + was->decl[old].name,
                                                            .other = args->review->texts + one->name,
-                                                           .cap = CLI_POOL_BYTES})) &&
+                                                           .cap = POOL_BYTES})) &&
                              (cellul.eq(&(CatenaFinitaCfg){.src = args->review->texts + was->decl[old].type,
                                                            .other = args->review->texts + one->type,
-                                                           .cap = CLI_POOL_BYTES})) &&
+                                                           .cap = POOL_BYTES})) &&
                              (EMBED_CALL(cli_occurrence, ReviewCompareCtx, .review = args->review,
                                          .compare = args->compare, .side_read = was, .at_u32 = old) == occurrence);
             match = same ? old : match;
@@ -426,7 +426,7 @@ EMBED_INLINE void cli_file_compare(const ReviewCompareCtx *args)
         was->matched[match] = 1u;
         if (!cellul.eq(&(CatenaFinitaCfg){.src = args->review->texts + was->decl[match].text,
                                           .other = args->review->texts + one->text,
-                                          .cap = CLI_POOL_BYTES}))
+                                          .cap = POOL_BYTES}))
         {
             EMBED_CALL(cli_piece_append, ReviewCompareCtx, .review = args->review, .compare = args->compare,
                        .list = args->review->piece, .count = &args->review->pieces,
@@ -455,7 +455,7 @@ EMBED_INLINE void cli_file_compare(const ReviewCompareCtx *args)
                                        .path = args->file->was_path, .decl = &was->decl[min], .how = "removed",
                                        .was = was->decl[min].text, .now = empty));
     }
-    g_platform_guard->buf_release(cell, g_cli_code_owner);
+    g_platform_guard->buf_release(cell, g_code_owner);
 }
 
 // whether a piece comes before another: by path, then line
@@ -463,7 +463,7 @@ EMBED_INLINE int cli_piece_before(const ReviewCompareCtx *args)
 {
     const CliReviewPiece *one = args->one_review_piece_pointer;
     const CliReviewPiece *other = args->other_review_piece_pointer;
-    const int order = EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->review->texts + one->path,
+    const int order = EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = args->review->texts + one->path,
                                  .other_pointer = args->review->texts + other->path);
     return (order < 0) || ((order == 0) && (one->line < other->line));
 }
@@ -523,9 +523,9 @@ static void cli_moves(CliReview *review)
             if (compare->reserved[at] ||
                 (!cellul.eq(&(CatenaFinitaCfg){.src = review->texts + one->name,
                                                .other = review->texts + deleted->name,
-                                               .cap = CLI_POOL_BYTES})) ||
+                                               .cap = POOL_BYTES})) ||
                 (!cellul.eq(&(CatenaFinitaCfg){
-                    .src = review->texts + one->type, .other = review->texts + deleted->type, .cap = CLI_POOL_BYTES})))
+                    .src = review->texts + one->type, .other = review->texts + deleted->type, .cap = POOL_BYTES})))
             {
                 continue;
             }
@@ -557,7 +557,7 @@ static void cli_moves(CliReview *review)
         moved.how = "moved";
         moved.was = deleted->was;
         moved.has_from = !cellul.eq(&(CatenaFinitaCfg){
-            .src = review->texts + deleted->path, .other = review->texts + moved.path, .cap = CLI_POOL_BYTES});
+            .src = review->texts + deleted->path, .other = review->texts + moved.path, .cap = POOL_BYTES});
         moved.from = deleted->path;
         EMBED_CALL(cli_piece_append, ReviewCompareCtx, .review = review, .compare = compare, .list = review->piece,
                    .count = &review->pieces, .piece = moved);
@@ -580,11 +580,11 @@ typedef struct
     unsigned long long bytes;
 } CliDeclsCounted;
 
-static void cli_declare_counted(const CliDeclaredCfg *args)
+static void cli_declare_counted(const DeclaredCfg *args)
 {
     CliDeclsCounted *const counted = (CliDeclsCounted *)args->context;
     counted->decls += 1ULL;
-    counted->bytes += args->length + cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_POOL_BYTES}) + 2ULL;
+    counted->bytes += args->length + cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}) + 2ULL;
 }
 
 // The declarations come in the order of their lines. Thus the texts of a side's declarations and its head do not
@@ -598,7 +598,7 @@ unsigned long long cli_review_texts_bytes(const CliReview *review)
     {
         const CliReviewFile *const file = &review->file[at];
         const char *const path = review->text + file->path;
-        if (!EMBED_CALL(cli_symbols_path_name.reads, CliSymbolsPathNameCfg, .path = path))
+        if (!EMBED_CALL(symbols_path_name.reads, SymbolsPathNameCfg, .path = path))
         {
             continue;
         }
@@ -610,10 +610,10 @@ unsigned long long cli_review_texts_bytes(const CliReview *review)
             const unsigned long long size = has ? ((side == 0u) ? file->was_size : file->now_size) : 0ULL;
             const char *const side_path = (side == 0u) ? (review->text + file->was_path) : path;
             CliDeclsCounted counted = {0ULL, 0ULL};
-            EMBED_CALL(cli_symbols_path_text_size.declare, CliSymbolsPathTextSizeCfg, .path = side_path, .text = text,
+            EMBED_CALL(symbols_path_text_size.declare, SymbolsPathTextSizeCfg, .path = side_path, .text = text,
                        .size = size, .each_declared = cli_declare_counted, .context = &counted);
             const unsigned long long path_bytes =
-                cellul.len(&(CatenaFinitaCfg){.src = side_path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+                cellul.len(&(CatenaFinitaCfg){.src = side_path, .cap = PATH_MAX_LEN}) + 1ULL;
             bytes += size + counted.decls + 1ULL + counted.bytes + (counted.decls * path_bytes);
         }
     }
@@ -647,7 +647,7 @@ void cli_review_compare(CliReview *review)
     {
         CliReviewPiece *const piece = &review->piece[at];
         const char *const text = review->texts + ((review->texts[piece->now] != '\0') ? piece->now : piece->was);
-        const char *const newline = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES, .byte = '\n'});
+        const char *const newline = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .byte = '\n'});
         const char *const body = (newline != NULL) ? (newline + 1) : "";
         piece->first = review->calls;
         for (unsigned int other = 0u; other < review->pieces; other += 1u)
@@ -655,7 +655,7 @@ void cli_review_compare(CliReview *review)
             const char *const name = review->texts + review->piece[other].name;
             if ((other != at) &&
                 (!cellul.eq(
-                    &(CatenaFinitaCfg){.src = name, .other = review->texts + piece->name, .cap = CLI_POOL_BYTES})) &&
+                    &(CatenaFinitaCfg){.src = name, .other = review->texts + piece->name, .cap = POOL_BYTES})) &&
                 EMBED_CALL(cli_review_internal.calls, CliReviewCtx, .review = review, .text = body, .name = name) &&
                 compare_call_capacity(review))
             {
@@ -671,7 +671,7 @@ void cli_review_compare(CliReview *review)
         const unsigned int pivot = review->other[at];
         unsigned int place = at;
         while ((place > 0u) &&
-               (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = review->text + review->other[place - 1u],
+               (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = review->text + review->other[place - 1u],
                            .other_pointer = review->text + pivot) > 0))
         {
             review->other[place] = review->other[place - 1u];
@@ -684,7 +684,7 @@ void cli_review_compare(CliReview *review)
     {
         if ((remaining == 0u) || (!cellul.eq(&(CatenaFinitaCfg){.src = review->text + review->other[remaining - 1u],
                                                                 .other = review->text + review->other[at],
-                                                                .cap = CLI_POOL_BYTES})))
+                                                                .cap = POOL_BYTES})))
         {
             review->other[remaining] = review->other[at];
             remaining += 1u;

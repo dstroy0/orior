@@ -34,8 +34,8 @@
 // why the call commits nothing, and the bytes that git's own words of a commit, a pull or a push may take. Also the max
 // bytes of a file's text as the last commit has it, and the key of a file stored for its changes alone. Last, no place,
 // the max parts open at once, and the max paths out that the list's reads keep
-#define CHANGES_EMPTY cli_message("git-changes.message-empty")
-#define CHANGES_NONE cli_message("git-changes.no-file-chosen")
+#define CHANGES_EMPTY command_line_message("git-changes.message-empty")
+#define CHANGES_NONE command_line_message("git-changes.no-file-chosen")
 #define CHANGES_OUT 4096ULL
 #define CHANGES_TEXT_MAX (1ULL << 20u)
 #define CHANGES_KEY "changes:"
@@ -43,7 +43,7 @@
 #define CHANGES_PARTS_MAX 64u
 #define CHANGES_LEFT_MAX 256u
 // the bytes that a key goes into, and the bytes that the call zeroes at a time as it clears a part's line bytes
-#define CHANGES_KEY_MAX (CLI_PATH_MAX_LEN + sizeof(CHANGES_KEY))
+#define CHANGES_KEY_MAX (PATH_MAX_LEN + sizeof(CHANGES_KEY))
 #define CHANGES_ZERO_STEP 4096ULL
 
 // the list, located between the window's frames until the next read
@@ -90,7 +90,7 @@ typedef struct
     unsigned int keys;
 } ChangesCount;
 
-// The next commit: its message, and the paths that are out, CHANGES_LEFT_MAX of CLI_PATH_MAX_LEN each with its end, and
+// The next commit: its message, and the paths that are out, CHANGES_LEFT_MAX of PATH_MAX_LEN each with its end, and
 // how many. Also a byte for each file of the list, 1 where the file is out, and whether those bytes are in place. Also
 // how many files go in, and the parts open and how many.
 //
@@ -101,7 +101,7 @@ typedef struct
 // back, 0 for not armed
 typedef struct
 {
-    CliTyped message;
+    Typed message;
     const CarcerMovableEntry *left;
     unsigned int lefts;
     const CarcerMovableEntry *out;
@@ -124,7 +124,7 @@ typedef struct
 static Changes s_changes;
 
 // The jobs of the changes list, on a claim and job ring of their own. Only a job reads and writes them
-static CliJobRing s_changes_jobs = CLI_JOB_RING_INIT(s_changes_jobs);
+static JobRing s_changes_jobs = JOB_RING_INIT(s_changes_jobs);
 static void (*s_woken)(void);
 static embed_atomic_u32 s_stale;
 
@@ -156,7 +156,7 @@ static int cell_taken(const CarcerMovableEntry **cell, unsigned long long bytes)
 {
     if (*cell == NULL)
     {
-        *cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_git_owner);
+        *cell = g_platform_guard->movable_buf_alloc(bytes, g_git_owner);
     }
     return *cell != NULL;
 }
@@ -177,16 +177,16 @@ EMBED_INLINE void cell_zeroed(const ChangesCtx *args)
 // `path` written as the path left out at `at`, its end after it
 EMBED_INLINE void left_put(const ChangesCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN - 1ULL});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN - 1ULL});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_changes.left,
-                            .offset = (unsigned long long)args->at * CLI_PATH_MAX_LEN,
+                            .offset = (unsigned long long)args->at * PATH_MAX_LEN,
                             .src = args->path,
                             .bytes = length});
     const char end = '\0';
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_changes.left,
-                            .offset = ((unsigned long long)args->at * CLI_PATH_MAX_LEN) + length,
+                            .offset = ((unsigned long long)args->at * PATH_MAX_LEN) + length,
                             .src = &end,
                             .bytes = 1ULL});
 }
@@ -194,15 +194,15 @@ EMBED_INLINE void left_put(const ChangesCtx *args)
 // whether `path` is among the paths left out
 EMBED_INLINE int left_has(const ChangesCtx *args)
 {
-    char one[CLI_PATH_MAX_LEN];
+    char one[PATH_MAX_LEN];
     for (unsigned int at = 0u; (s_changes.left != NULL) && (at < s_changes.lefts); at += 1u)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = s_changes.left,
-                                .offset = (unsigned long long)at * CLI_PATH_MAX_LEN,
+                                .offset = (unsigned long long)at * PATH_MAX_LEN,
                                 .dst = one,
-                                .bytes = CLI_PATH_MAX_LEN});
-        if (cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->path, .cap = CLI_PATH_MAX_LEN}))
+                                .bytes = PATH_MAX_LEN});
+        if (cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->path, .cap = PATH_MAX_LEN}))
         {
             return 1;
         }
@@ -217,11 +217,11 @@ EMBED_INLINE int state_opens(const ChangesCtx *args)
     return (args->state == 'M') || (args->state == 'A') || (args->state == 'U');
 }
 
-// the path of the file `file` of the list copied into `path_out`, CLI_PATH_MAX_LEN bytes
+// the path of the file `file` of the list copied into `path_out`, PATH_MAX_LEN bytes
 EMBED_INLINE const char *file_path(const ChangesCtx *args)
 {
     return EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &s_changed.text,
-                      .at = s_changed.item[args->file].path, .dst = args->path_out, .capacity = CLI_PATH_MAX_LEN);
+                      .at = s_changed.item[args->file].path, .dst = args->path_out, .capacity = PATH_MAX_LEN);
 }
 
 // the choice settled after the bytes of a file changed. The call counts the files that go in. It writes the paths that
@@ -231,8 +231,8 @@ EMBED_INLINE void choice_settled(const ChangesCtx *args)
     (void)args;
     unsigned int taken = 0u;
     unsigned int lefts = 0u;
-    char path[CLI_PATH_MAX_LEN];
-    const int retained = s_changes.out_located && cell_taken(&s_changes.left, CHANGES_LEFT_MAX * CLI_PATH_MAX_LEN);
+    char path[PATH_MAX_LEN];
+    const int retained = s_changes.out_located && cell_taken(&s_changes.left, CHANGES_LEFT_MAX * PATH_MAX_LEN);
     for (unsigned int at = 0u; s_changes.out_located && (at < s_changed.count); at += 1u)
     {
         unsigned char out = 0u;
@@ -290,22 +290,22 @@ EMBED_INLINE void refusal_appended(const ChangesCtx *args)
 EMBED_INLINE int remote_run(const ChangesCtx *args)
 {
     s_changes.refusal_length = 0ULL;
-    char *const scratch = g_platform_guard->temporary_buf_alloc(CHANGES_OUT + CLI_ERR_MSG_MAX_LEN, g_cli_git_owner);
+    char *const scratch = g_platform_guard->temporary_buf_alloc(CHANGES_OUT + ERR_MSG_MAX_LEN, g_git_owner);
     if (scratch == NULL)
     {
         return 0;
     }
     VerbaLinea out = {scratch, CHANGES_OUT, 0ULL};
-    VerbaLinea err_msg = {scratch + CHANGES_OUT, CLI_ERR_MSG_MAX_LEN, 0ULL};
+    VerbaLinea err_msg = {scratch + CHANGES_OUT, ERR_MSG_MAX_LEN, 0ULL};
     const int ran = args->run(&(CliGitRootOutCountErrMsgCfg){.root = args->root, .out = &out, .err_msg = &err_msg});
     const unsigned long long refused = (!ran && mmgr_line_ok(&err_msg)) ? err_msg.at : 0ULL;
     EMBED_CALL(refusal_put, ChangesCtx, .text = scratch + CHANGES_OUT, .size = refused);
-    g_platform_guard->buf_release(scratch, g_cli_git_owner);
+    g_platform_guard->buf_release(scratch, g_git_owner);
     return ran;
 }
 
 // a change passed by the diff counted, with the lines it takes out and puts in
-static void changes_counted(const CliEachHunkCfg *args)
+static void changes_counted(const EachHunkCfg *args)
 {
     ChangesCount *const count = args->context;
     count->hunks += 1u;
@@ -313,7 +313,7 @@ static void changes_counted(const CliEachHunkCfg *args)
 }
 
 // a change passed by the diff written into the part's cell as the next
-static void changes_filled(const CliEachHunkCfg *args)
+static void changes_filled(const EachHunkCfg *args)
 {
     ChangesPart *const part = args->context;
     const unsigned int hunk[4] = {args->now_from, args->now_to, args->then_from, args->then_to};
@@ -331,7 +331,7 @@ static void changes_filled(const CliEachHunkCfg *args)
 // the texts are too far apart or the cells cannot meet the read
 EMBED_INLINE int head_stored(const ChangesCtx *args)
 {
-    char *const scratch = g_platform_guard->temporary_buf_alloc(CHANGES_TEXT_MAX, g_cli_git_owner);
+    char *const scratch = g_platform_guard->temporary_buf_alloc(CHANGES_TEXT_MAX, g_git_owner);
     if (scratch == NULL)
     {
         return 0;
@@ -342,10 +342,10 @@ EMBED_INLINE int head_stored(const ChangesCtx *args)
                                    .file = args->path, .out = &out) &&
                         mmgr_line_ok(&out);
     *args->count = (ChangesCount){0u, 0u};
-    const int found = EMBED_CALL(cli_document_out_key_head_input.changes, CliDocumentOutKeyHeadInputCfg,
+    const int found = EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg,
                                  .key = args->key_text, .head_given = 1, .head = scratch,
                                  .head_size = tracked ? out.at : 0ULL, .each = changes_counted, .context = args->count);
-    g_platform_guard->buf_release(scratch, g_cli_git_owner);
+    g_platform_guard->buf_release(scratch, g_git_owner);
     return found;
 }
 
@@ -357,14 +357,14 @@ EMBED_INLINE int part_positioned(const ChangesCtx *args)
     ChangesPart *const part = args->part;
     const ChangesCount *const count = args->count;
     const unsigned long long path_bytes =
-        cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN - 1ULL}) + 1ULL;
+        cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN - 1ULL}) + 1ULL;
     const unsigned long long key_bytes =
         cellul.len(&(CatenaFinitaCfg){.src = args->key_text, .cap = CHANGES_KEY_MAX - 1ULL}) + 1ULL;
     const unsigned long long texts = (path_bytes + key_bytes + 7ULL) & ~7ULL;
     const unsigned long long numbers =
         ((4ULL * count->hunks) + (count->hunks + 1ULL) + count->hunks) * sizeof(unsigned int);
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(texts + numbers + count->keys + 1ULL, g_cli_git_owner);
+        g_platform_guard->movable_buf_alloc(texts + numbers + count->keys + 1ULL, g_git_owner);
     if (cell == NULL)
     {
         return 0;
@@ -373,7 +373,7 @@ EMBED_INLINE int part_positioned(const ChangesCtx *args)
         &(CarcerMovableCfg){.cell = cell, .src = args->path, .bytes = path_bytes});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = path_bytes, .src = args->key_text, .bytes = key_bytes});
-    (void)g_platform_guard->movable_buf_release(part->cell, g_cli_git_owner);
+    (void)g_platform_guard->movable_buf_release(part->cell, g_git_owner);
     part->cell = cell;
     part->path_at = 0ULL;
     part->path_bytes = path_bytes;
@@ -384,7 +384,7 @@ EMBED_INLINE int part_positioned(const ChangesCtx *args)
     part->hunk_out_at = part->hunk_row_at + ((count->hunks + 1ULL) * sizeof(unsigned int));
     part->out_at = texts + numbers;
     part->hunks = 0u;
-    (void)EMBED_CALL(cli_document_out_key_head_input.changes, CliDocumentOutKeyHeadInputCfg, .key = args->key_text,
+    (void)EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = args->key_text,
                      .each = changes_filled, .context = part);
     unsigned int row = 0u;
     {
@@ -442,9 +442,9 @@ EMBED_INLINE void part_closed(const ChangesCtx *args)
         char key[CHANGES_KEY_MAX];
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = (&part)->cell, .offset = (&part)->key_at, .dst = key, .bytes = (&part)->key_bytes});
-        EMBED_CALL(cli_document.release, CliDocumentCfg, .key = key);
+        EMBED_CALL(editor_document.release, DocumentCfg, .key = key);
     }
-    (void)g_platform_guard->movable_buf_release(part.cell, g_cli_git_owner);
+    (void)g_platform_guard->movable_buf_release(part.cell, g_git_owner);
     for (unsigned int from = args->at + 1u; from < s_changes.parts; from += 1u)
     {
         ChangesPart moved = {0};
@@ -548,18 +548,18 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
                                                                      .offset = (unsigned long long)at * sizeof(part),
                                                                      .dst = &part,
                                                                      .bytes = sizeof(part)});
-        char part_path_text[CLI_PATH_MAX_LEN];
+        char part_path_text[PATH_MAX_LEN];
         char part_key_text[CHANGES_KEY_MAX];
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = (&part)->cell, .offset = (&part)->path_at, .dst = part_path_text, .bytes = (&part)->path_bytes});
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = (&part)->cell, .offset = (&part)->key_at, .dst = part_key_text, .bytes = (&part)->key_bytes});
         unsigned int file = CHANGES_NONE_AT;
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         for (unsigned int each = 0u; (file == CHANGES_NONE_AT) && (each < s_changed.count); each += 1u)
         {
             (void)EMBED_CALL(file_path, ChangesCtx, .file = each, .path_out = path);
-            file = cellul.eq(&(CatenaFinitaCfg){.src = path, .other = part_path_text, .cap = CLI_PATH_MAX_LEN})
+            file = cellul.eq(&(CatenaFinitaCfg){.src = path, .other = part_path_text, .cap = PATH_MAX_LEN})
                        ? each
                        : CHANGES_NONE_AT;
         }
@@ -576,7 +576,7 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
         // the changes as they were, for the choices to be where they are the same: a cell of the temporary tier
         const unsigned long long was_hunk_bytes = 4ULL * part.hunks * sizeof(unsigned int);
         unsigned char *const was =
-            g_platform_guard->temporary_buf_alloc(was_hunk_bytes + part.outs + 1ULL, g_cli_git_owner);
+            g_platform_guard->temporary_buf_alloc(was_hunk_bytes + part.outs + 1ULL, g_git_owner);
         const unsigned int was_hunks = part.hunks;
         const unsigned int was_outs = part.outs;
         const unsigned int was_out_count = part.out_count;
@@ -637,14 +637,14 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
                     }
                 }
             }
-            (void)g_platform_guard->movable_buf_release(part.cell, g_cli_git_owner);
+            (void)g_platform_guard->movable_buf_release(part.cell, g_git_owner);
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = s_changes.part,
                                     .offset = (unsigned long long)at * sizeof(ChangesPart),
                                     .src = &positioned,
                                     .bytes = sizeof(ChangesPart)});
         }
-        g_platform_guard->buf_release(was, g_cli_git_owner);
+        g_platform_guard->buf_release(was, g_git_owner);
         if (!relaid)
         {
             EMBED_CALL(part_closed, ChangesCtx, .at = at);
@@ -775,25 +775,25 @@ EMBED_INLINE int part_partial(const ChangesCtx *args)
 EMBED_INLINE unsigned long long part_line_written(const ChangesCtx *args)
 {
     unsigned long long count = 0ULL;
-    const CliDocumentLineUnitsNs *const read = &cli_document_line;
-    unsigned long long (*const units_read)(const CliDocumentLineUnitsCfg *) =
+    const DocumentLineUnitsNs *const read = &document_line;
+    unsigned long long (*const units_read)(const DocumentLineUnitsCfg *) =
         args->on ? read->head_line_units : read->line_units;
-    (void)EMBED_CALL(units_read, CliDocumentLineUnitsCfg, .key = args->key_text, .line = args->at, .count = &count);
+    (void)EMBED_CALL(units_read, DocumentLineUnitsCfg, .key = args->key_text, .line = args->at, .count = &count);
     if (args->written != NULL)
     {
         VerbaLinea *const line = (VerbaLinea *)(void *)args->written;
         mmgr_line_put(line, (args->key != 0u) ? (args->state ? "\r\n" : "\n") : "");
         // the line's units copied out into a cell of the temporary tier and written as UTF-8
         unsigned short *const units =
-            (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*units), g_cli_git_owner) : NULL;
+            (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*units), g_git_owner) : NULL;
         if (units != NULL)
         {
-            (void)EMBED_CALL(units_read, CliDocumentLineUnitsCfg, .key = args->key_text, .line = args->at,
+            (void)EMBED_CALL(units_read, DocumentLineUnitsCfg, .key = args->key_text, .line = args->at,
                              .count = &count, .dst = units, .capacity = count);
         }
-        EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = line, .units = units,
+        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = line, .units = units,
                    .count = (units != NULL) ? count : 0ULL);
-        g_platform_guard->buf_release(units, g_cli_git_owner);
+        g_platform_guard->buf_release(units, g_git_owner);
     }
     return count;
 }
@@ -808,7 +808,7 @@ EMBED_INLINE unsigned long long part_text_written(const ChangesCtx *args)
     char key[CHANGES_KEY_MAX];
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = part->cell, .offset = part->key_at, .dst = key, .bytes = part->key_bytes});
-    const int crlf = EMBED_CALL(cli_document.crlf, CliDocumentCfg, .key = key);
+    const int crlf = EMBED_CALL(editor_document.crlf, DocumentCfg, .key = key);
     unsigned long long units = 0ULL;
     unsigned int lines = 0u;
     unsigned int at = 0u;
@@ -827,7 +827,7 @@ EMBED_INLINE unsigned long long part_text_written(const ChangesCtx *args)
         unsigned long long count = 0ULL;
         // the older text's lines before the change, or after the last change to its end
         while ((!last && (at < one[2])) ||
-               (last && (EMBED_CALL(cli_document_line.head_line_units, CliDocumentLineUnitsCfg, .key = key, .line = at,
+               (last && (EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = key, .line = at,
                                     .count = &count) != 0ULL)))
         {
             units += EMBED_CALL(part_line_written, ChangesCtx, .key_text = key, .on = 1, .at = at, .key = lines,
@@ -920,7 +920,7 @@ static void cli_changes_step_job(void *context)
 int cli_changes_step(const CliGitChangesCfg *args)
 {
     CliChangesStepJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_step_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_step_job, &job);
     return job.out;
 }
 
@@ -950,7 +950,7 @@ static void cli_changes_read_run(const CliGitChangesCfg *args)
     s_changes.out_located = (s_changed.count != 0u) && cell_taken(&s_changes.out, CLI_GIT_CHANGED);
     for (unsigned int at = 0u; s_changes.out_located && (at < s_changed.count); at += 1u)
     {
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
         // a byte carries 0 or 1: whether a line or a file stays out of the commit
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -986,7 +986,7 @@ static void cli_changes_read_job(void *context)
 void cli_changes_read(const CliGitChangesCfg *args)
 {
     CliChangesReadJob job = {args};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_read_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_read_job, &job);
 }
 
 static unsigned int cli_changes_rows_run(const CliGitChangesCfg *args)
@@ -1017,7 +1017,7 @@ static void cli_changes_rows_job(void *context)
 unsigned int cli_changes_rows(const CliGitChangesCfg *args)
 {
     CliChangesRowsJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_rows_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_rows_job, &job);
     return job.out;
 }
 
@@ -1043,7 +1043,7 @@ static void cli_changes_files_job(void *context)
 unsigned int cli_changes_files(const CliGitChangesCfg *args)
 {
     CliChangesFilesJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_files_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_files_job, &job);
     return job.out;
 }
 
@@ -1156,12 +1156,12 @@ static int cli_changes_row_run(const CliGitChangesCfg *args)
     unsigned long long count = 0ULL;
     if (row->gone)
     {
-        (void)EMBED_CALL(cli_document_line.head_line_units, CliDocumentLineUnitsCfg, .key = key, .line = one[2] + line,
+        (void)EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = key, .line = one[2] + line,
                          .count = &count, .dst = row->units, .capacity = CLI_CHANGED_ROW_UNITS);
     }
     else
     {
-        (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = key,
+        (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key,
                          .line = one[0] + (line - outs), .count = &count, .dst = row->units,
                          .capacity = CLI_CHANGED_ROW_UNITS);
     }
@@ -1192,7 +1192,7 @@ static void cli_changes_row_job(void *context)
 int cli_changes_row(const CliGitChangesCfg *args)
 {
     CliChangesRowJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_row_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_row_job, &job);
     return job.out;
 }
 
@@ -1334,7 +1334,7 @@ static void cli_changes_toggle_job(void *context)
 void cli_changes_toggle(const CliGitChangesCfg *args)
 {
     CliChangesToggleJob job = {args};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_toggle_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_toggle_job, &job);
 }
 
 static int cli_changes_open_run(const CliGitChangesCfg *args)
@@ -1365,14 +1365,14 @@ static int cli_changes_open_run(const CliGitChangesCfg *args)
     }
     // the text's key: the view's where one is open on the file, else the file stored for the changes alone
     const char *key = NULL;
-    const unsigned int views = cli_view_count();
-    char open[CLI_PATH_MAX_LEN];
-    char opened_key[CLI_NAME_MAX_LEN];
+    const unsigned int views = editor_view_count();
+    char open[PATH_MAX_LEN];
+    char opened_key[NAME_MAX_LEN];
     for (unsigned int at = 0u; (key == NULL) && (at < views); at += 1u)
     {
-        key = (cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = open}) &&
-               cellul.eq(&(CatenaFinitaCfg){.src = open, .other = row.path, .cap = CLI_PATH_MAX_LEN}) &&
-               cli_view_key(&(CliViewAtCfg){.at = at, .key_out = opened_key}))
+        key = (view_path_at(&(ViewAtCfg){.at = at, .path_out = open}) &&
+               cellul.eq(&(CatenaFinitaCfg){.src = open, .other = row.path, .cap = PATH_MAX_LEN}) &&
+               editor_view_key(&(ViewAtCfg){.at = at, .key_out = opened_key}))
                   ? opened_key
                   : NULL;
     }
@@ -1384,7 +1384,7 @@ static int cli_changes_open_run(const CliGitChangesCfg *args)
         mmgr_line_put(&keyed_line, CHANGES_KEY);
         mmgr_line_put(&keyed_line, row.path);
         (void)mmgr_line_finish(&keyed_line);
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         if (EMBED_CALL(cli_files_opening.open, CliFilesOpenCfg, .root = args->root, .file = row.path, .key = keyed,
                        .err_msg = &err_msg) != CLI_FILES_OPEN_WHOLE)
@@ -1399,7 +1399,7 @@ static int cli_changes_open_run(const CliGitChangesCfg *args)
     {
         if (own)
         {
-            EMBED_CALL(cli_document.release, CliDocumentCfg, .key = key);
+            EMBED_CALL(editor_document.release, DocumentCfg, .key = key);
         }
         return 0;
     }
@@ -1411,7 +1411,7 @@ static int cli_changes_open_run(const CliGitChangesCfg *args)
     {
         if (own)
         {
-            EMBED_CALL(cli_document.release, CliDocumentCfg, .key = key);
+            EMBED_CALL(editor_document.release, DocumentCfg, .key = key);
         }
         return 0;
     }
@@ -1441,7 +1441,7 @@ static void cli_changes_open_job(void *context)
 int cli_changes_open(const CliGitChangesCfg *args)
 {
     CliChangesOpenJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_open_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_open_job, &job);
     return job.out;
 }
 
@@ -1467,7 +1467,7 @@ static void cli_changes_taken_job(void *context)
 unsigned int cli_changes_taken(const CliGitChangesCfg *args)
 {
     CliChangesTakenJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_taken_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_taken_job, &job);
     return job.out;
 }
 
@@ -1504,7 +1504,7 @@ static void cli_changes_take_all_job(void *context)
 void cli_changes_take_all(const CliGitChangesCfg *args)
 {
     CliChangesTakeAllJob job = {args};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_take_all_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_take_all_job, &job);
 }
 
 int cli_changes_menu(const CliGitChangesCfg *args)
@@ -1515,24 +1515,25 @@ int cli_changes_menu(const CliGitChangesCfg *args)
         return 0;
     }
     // the rows run with the file's path, which is in the list while the menu is open
-    cli_menus_own_begin();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("own-menu.open-file"), "file-open", "", read.path,
-                                                        (read.state == 'D') ? "never" : "", "", 0, 0, 0, 0, 0u}});
+    menus_own_begin();
+    menus_own_row(
+        &(MenusCfg){.item = &(CommandLineItem){command_line_message("own-menu.open-file"), "file-open", "", read.path,
+                                               (read.state == 'D') ? "never" : "", "", 0, 0, 0, 0, 0u}});
     // a file that is there shows its changes against the last commit, with the catalog's label
     if (read.state != 'D')
     {
-        (void)cli_menus_own_named(&(CliMenusCfg){.command = "change-show", .item_args = read.path});
+        (void)menus_own_named(&(MenusCfg){.command = "change-show", .item_args = read.path});
     }
-    cli_menus_own_line();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.files.file-copy-path"), "file-copy-path", "",
-                                                        read.path, "", "", 0, 0, 0, 0, 0u}});
+    menus_own_line();
+    menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.files.file-copy-path"),
+                                                         "file-copy-path", "", read.path, "", "", 0, 0, 0, 0, 0u}});
     return 1;
 }
 
 static void cli_changes_type_run(const CliGitChangesCfg *args)
 {
-    EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &s_changes.message, .text = args->text, .size = args->size,
-               .max = CLI_CHANGES_MESSAGE_MAX, .owner = g_cli_git_owner);
+    EMBED_CALL(text_typed.put, TypedCfg, .typed = &s_changes.message, .text = args->text, .size = args->size,
+               .max = CLI_CHANGES_MESSAGE_MAX, .owner = g_git_owner);
 }
 
 // One cli_changes_type as a job: what the caller asks
@@ -1550,7 +1551,7 @@ static void cli_changes_type_job(void *context)
 void cli_changes_type(const CliGitChangesCfg *args)
 {
     CliChangesTypeJob job = {args};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_type_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_type_job, &job);
 }
 
 static int cli_changes_key_run(const CliGitChangesCfg *args)
@@ -1559,7 +1560,7 @@ static int cli_changes_key_run(const CliGitChangesCfg *args)
     {
         return 0;
     }
-    EMBED_CALL(cli_typed.erase, CliTypedCfg, .typed = &s_changes.message, .owner = g_cli_git_owner);
+    EMBED_CALL(text_typed.erase, TypedCfg, .typed = &s_changes.message, .owner = g_git_owner);
     return 1;
 }
 
@@ -1579,13 +1580,13 @@ static void cli_changes_key_job(void *context)
 int cli_changes_key(const CliGitChangesCfg *args)
 {
     CliChangesKeyJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_key_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_key_job, &job);
     return job.out;
 }
 
 static unsigned long long cli_changes_message_run(const CliGitChangesCfg *args)
 {
-    return EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &s_changes.message, .dst = args->text_out,
+    return EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_changes.message, .dst = args->text_out,
                       .capacity = CLI_CHANGES_MESSAGE_MAX);
 }
 
@@ -1605,7 +1606,7 @@ static void cli_changes_message_job(void *context)
 unsigned long long cli_changes_message(const CliGitChangesCfg *args)
 {
     CliChangesMessageJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_message_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_message_job, &job);
     return job.out;
 }
 
@@ -1617,7 +1618,7 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
     {
         // why nothing is to commit
         const char *const why = (s_changes.message.length == 0ULL) ? CHANGES_EMPTY : CHANGES_NONE;
-        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = why, .cap = CLI_ERR_MSG_MAX_LEN});
+        const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = why, .cap = ERR_MSG_MAX_LEN});
         EMBED_CALL(refusal_put, ChangesCtx, .text = why, .size = size);
         return 0;
     }
@@ -1655,16 +1656,16 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
         partial += in_part ? 1u : 0u;
         whole += in_part ? 0u : 1u;
         texts += in_part ? EMBED_CALL(part_text_written, ChangesCtx, .part = &part) : 0ULL;
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
-        path_bytes += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+        path_bytes += cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) + 1ULL;
     }
     // the paths taken whole with their texts, the parts with their paths and texts, git's own words and the error
     // line, for this commit alone
     const unsigned long long paths_bytes = (unsigned long long)whole * sizeof(const char *);
     const unsigned long long parts_bytes = (unsigned long long)partial * sizeof(CliGitPart);
     char *const scratch = g_platform_guard->temporary_buf_alloc(
-        paths_bytes + parts_bytes + texts + path_bytes + CHANGES_OUT + CLI_ERR_MSG_MAX_LEN, g_cli_git_owner);
+        paths_bytes + parts_bytes + texts + path_bytes + CHANGES_OUT + ERR_MSG_MAX_LEN, g_git_owner);
     if (scratch == NULL)
     {
         return 0;
@@ -1674,7 +1675,7 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
     char *text_at = scratch + paths_bytes + parts_bytes;
     char *path_at = scratch + paths_bytes + parts_bytes + texts;
     VerbaLinea out = {scratch + paths_bytes + parts_bytes + texts + path_bytes, CHANGES_OUT, 0ULL};
-    VerbaLinea err_msg = {scratch + paths_bytes + parts_bytes + texts + path_bytes + CHANGES_OUT, CLI_ERR_MSG_MAX_LEN,
+    VerbaLinea err_msg = {scratch + paths_bytes + parts_bytes + texts + path_bytes + CHANGES_OUT, ERR_MSG_MAX_LEN,
                           0ULL};
     unsigned int put = 0u;
     unsigned int put_parts = 0u;
@@ -1687,9 +1688,9 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
         {
             continue;
         }
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
         memor.cpy(&(MemoriaCfg){.dst = path_at, .src = path, .bytes = length + 1ULL});
         const char *const path_copy = path_at;
         path_at += length + 1ULL;
@@ -1725,7 +1726,7 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
     }
     // the message copied out of the typed text's cell for git
     char message[CLI_CHANGES_MESSAGE_MAX];
-    (void)EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &s_changes.message, .dst = message,
+    (void)EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_changes.message, .dst = message,
                      .capacity = sizeof(message));
     const int committed =
         (partial != 0u)
@@ -1736,13 +1737,13 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
                          .count = taken, .message = message, .paths = paths, .err_msg = &err_msg, .push = args->push);
     if (committed)
     {
-        EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &s_changes.message, .owner = g_cli_git_owner);
+        EMBED_CALL(text_typed.release, TypedCfg, .typed = &s_changes.message, .owner = g_git_owner);
         EMBED_CALL(parts_released, ChangesCtx, .size = 0ULL);
     }
     // git's refusal
     const unsigned long long refused = (!committed && mmgr_line_ok(&err_msg)) ? err_msg.at : 0ULL;
     EMBED_CALL(refusal_put, ChangesCtx, .text = err_msg.out, .size = refused);
-    g_platform_guard->buf_release(scratch, g_cli_git_owner);
+    g_platform_guard->buf_release(scratch, g_git_owner);
     if (committed)
     {
         EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);
@@ -1766,7 +1767,7 @@ static void cli_changes_commit_job(void *context)
 int cli_changes_commit(const CliGitChangesCfg *args)
 {
     CliChangesCommitJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_commit_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_commit_job, &job);
     return job.out;
 }
 
@@ -1800,7 +1801,7 @@ static void cli_changes_refusal_job(void *context)
 unsigned long long cli_changes_refusal(const CliGitChangesCfg *args)
 {
     CliChangesRefusalJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_refusal_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_refusal_job, &job);
     return job.out;
 }
 
@@ -1827,7 +1828,7 @@ static void cli_changes_sync_job(void *context)
 int cli_changes_sync(const CliGitChangesCfg *args)
 {
     CliChangesSyncJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_sync_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_sync_job, &job);
     return job.out;
 }
 
@@ -1855,7 +1856,7 @@ static void cli_changes_pull_job(void *context)
 int cli_changes_pull(const CliGitChangesCfg *args)
 {
     CliChangesPullJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_pull_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_pull_job, &job);
     return job.out;
 }
 
@@ -1883,7 +1884,7 @@ static void cli_changes_push_job(void *context)
 int cli_changes_push(const CliGitChangesCfg *args)
 {
     CliChangesPushJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_push_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_push_job, &job);
     return job.out;
 }
 
@@ -1909,9 +1910,9 @@ static int cli_changes_rollback_run(const CliGitChangesCfg *args)
         {
             continue;
         }
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         (void)EMBED_CALL(file_path, ChangesCtx, .file = at, .path_out = path);
         const int rolled = EMBED_CALL(cli_git_root_err_msg_path.rollback, CliGitRootErrMsgPathCfg, .root = args->root,
                                       .path = path, .err_msg = &err_msg);
@@ -1941,6 +1942,6 @@ static void cli_changes_rollback_job(void *context)
 int cli_changes_rollback(const CliGitChangesCfg *args)
 {
     CliChangesRollbackJob job = {args, 0};
-    cli_job_ring_run(&s_changes_jobs, cli_changes_rollback_job, &job);
+    job_ring_run(&s_changes_jobs, cli_changes_rollback_job, &job);
     return job.out;
 }

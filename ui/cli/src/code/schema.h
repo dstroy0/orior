@@ -43,7 +43,7 @@ struct CliSchemaLineCfg
     unsigned long long size;
     unsigned int line;
     unsigned int col;
-    CliCompletions *items;
+    Completions *items;
 };
 
 struct CliSchemaCfg

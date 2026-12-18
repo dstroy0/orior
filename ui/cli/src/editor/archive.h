@@ -18,7 +18,7 @@
 // what the run did, and the code never writes it back
 #ifndef ARCHIVE_H
 #define ARCHIVE_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliArchiveSizeCfg CliArchiveSizeCfg;
@@ -121,7 +121,7 @@ unsigned long long cli_gzip(const CliArchiveSizeCfg *args);
 // `size` bytes read in the old DOS page, 437, written as UTF-8 after `out` (archive_zip.c)
 void cli_dos(const CliArchiveBytesSizeCfg *args);
 // where a path of the tree runs into an archive. The archive's file goes into `file`, and the path's parts past it,
-// joined by `/`, into `inner`. Each field has the size CLI_PATH_MAX_LEN: 1, or 0 where the path runs into no archive
+// joined by `/`, into `inner`. Each field has the size PATH_MAX_LEN: 1, or 0 where the path runs into no archive
 // (archive_path.c)
 int cli_archive_split(const CliArchiveRootCfg *args);
 // the children of the folder of the tree `path` that is an archive or runs into one: 1, or 0 with why given

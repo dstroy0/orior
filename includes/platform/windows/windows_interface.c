@@ -15,13 +15,13 @@
 
 // the bytes that each instance of the pipe buffers one way. Then how long a process that joins waits while other
 // processes hold every instance, in milliseconds
-#define CLI_IPC_PIPE_CAPACITY 65536u
-#define CLI_IPC_BUSY_WAIT 5000ULL
+#define IPC_PIPE_CAPACITY 65536u
+#define IPC_BUSY_WAIT 5000ULL
 
 typedef struct
 {
 #if (defined(_WIN32))
-    const CliIpcListener *listener;
+    const IpcListener *listener;
     int first;
     HANDLE handle;
     HANDLE shut;
@@ -29,7 +29,7 @@ typedef struct
     void *bytes;
     DWORD size;
     DWORD *moved;
-    CliIpcEnd *end;
+    IpcEnd *end;
 #endif
 } WindowsInterfaceCtx;
 // an instance of the listener's pipe made, the first where `first`: INVALID_HANDLE_VALUE where none was
@@ -38,7 +38,7 @@ EMBED_INLINE HANDLE ipc_instance(const WindowsInterfaceCtx *args)
     const DWORD mode = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (args->first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0u);
     return CreateNamedPipeW(args->listener->name, mode,
                             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                            PIPE_UNLIMITED_INSTANCES, CLI_IPC_PIPE_CAPACITY, CLI_IPC_PIPE_CAPACITY, 0u, NULL);
+                            PIPE_UNLIMITED_INSTANCES, IPC_PIPE_CAPACITY, IPC_PIPE_CAPACITY, 0u, NULL);
 }
 
 // one overlapped operation on `handle` of the kind `type`: 0 a read, 1 a write, 2 a wait for a join. The call starts
@@ -124,17 +124,17 @@ EMBED_INLINE int ipc_end_open(const WindowsInterfaceCtx *args)
     return 1;
 }
 
-int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
+int ipc_listening(const IpcListenerAddressCtx *args)
 {
     unsigned char secret[8];
-    if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
+    if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(args->err_msg, cli_message("interface.no-secret"));
+        mmgr_line_put(args->err_msg, command_line_message("interface.no-secret"));
         return 0;
     }
-    VerbaLinea named = {args->address, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea named = {args->address, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&named, "\\\\.\\pipe\\orior-comms-");
-    mmgr_line_decimal(&named, cli_process_own(), 1u);
+    mmgr_line_decimal(&named, process_own(), 1u);
     mmgr_line_ch(&named, '-');
     for (unsigned int at = 0u; at < sizeof(secret); at += 1u)
     {
@@ -142,14 +142,14 @@ int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
         mmgr_line_ch(&named, "0123456789abcdef"[secret[at] & 15u]);
     }
     mmgr_line_finish(&named);
-    (void)MultiByteToWideChar(CP_UTF8, 0u, args->address, -1, args->listener->name, CLI_PATH_MAX_LEN);
+    (void)MultiByteToWideChar(CP_UTF8, 0u, args->address, -1, args->listener->name, PATH_MAX_LEN);
     const HANDLE waiting = EMBED_CALL(ipc_instance, WindowsInterfaceCtx, .listener = args->listener, .first = 1);
     const DWORD error = GetLastError();
     args->listener->waiting = (unsigned long long)(embed_word)waiting;
     if (waiting == INVALID_HANDLE_VALUE)
     {
         const unsigned long long code = error;
-        cli_message_put(&(CliMessageCfg){.id = "interface.pipe-not-created",
+        command_line_message_put(&(MessageCfg){.id = "interface.pipe-not-created",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"code"},
                                          .numbers = &code,
@@ -159,7 +159,7 @@ int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
     return 1;
 }
 
-int cli_ipc_accept(const CliIpcListenerCtx *args)
+int ipc_accept(const IpcListenerCtx *args)
 {
     int *has_peer = args->has_peer;
     unsigned int *peer = args->peer;
@@ -176,7 +176,7 @@ int cli_ipc_accept(const CliIpcListenerCtx *args)
     {
         CloseHandle(joined);
         const unsigned long long code = error;
-        cli_message_put(&(CliMessageCfg){.id = "interface.no-process-joined",
+        command_line_message_put(&(MessageCfg){.id = "interface.no-process-joined",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"code"},
                                          .numbers = &code,
@@ -188,17 +188,17 @@ int cli_ipc_accept(const CliIpcListenerCtx *args)
     *peer = (unsigned int)id;
     if (!EMBED_CALL(ipc_end_open, WindowsInterfaceCtx, .end = args->end, .handle = joined))
     {
-        mmgr_line_put(args->err_msg, cli_message("interface.no-event"));
+        mmgr_line_put(args->err_msg, command_line_message("interface.no-event"));
         return 0;
     }
     return 1;
 }
 
-int cli_ipc_connect(const CliIpcCtx *args)
+int ipc_connect(const IpcCtx *args)
 {
-    wchar_t name[CLI_PATH_MAX_LEN];
-    (void)MultiByteToWideChar(CP_UTF8, 0u, args->address_read, -1, name, CLI_PATH_MAX_LEN);
-    const unsigned long long until = cli_clock_milliseconds() + CLI_IPC_BUSY_WAIT;
+    wchar_t name[PATH_MAX_LEN];
+    (void)MultiByteToWideChar(CP_UTF8, 0u, args->address_read, -1, name, PATH_MAX_LEN);
+    const unsigned long long until = clock_milliseconds() + IPC_BUSY_WAIT;
     for (;;)
     {
         const HANDLE handle =
@@ -207,16 +207,16 @@ int cli_ipc_connect(const CliIpcCtx *args)
         {
             if (!EMBED_CALL(ipc_end_open, WindowsInterfaceCtx, .end = args->end, .handle = handle))
             {
-                mmgr_line_put(args->err_msg, cli_message("interface.no-event"));
+                mmgr_line_put(args->err_msg, command_line_message("interface.no-event"));
                 return 0;
             }
             return 1;
         }
         const DWORD error = GetLastError();
-        if ((error != ERROR_PIPE_BUSY) || (cli_clock_milliseconds() >= until))
+        if ((error != ERROR_PIPE_BUSY) || (clock_milliseconds() >= until))
         {
             const unsigned long long code = error;
-            cli_message_put(&(CliMessageCfg){.id = "files.windows-error",
+            command_line_message_put(&(MessageCfg){.id = "files.windows-error",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"path"},
                                              .values = &args->address_read,
@@ -230,7 +230,7 @@ int cli_ipc_connect(const CliIpcCtx *args)
     }
 }
 
-int cli_ipc_read(const CliIpcEndBytesCtx *args)
+int ipc_read(const IpcEndBytesCtx *args)
 {
     unsigned char *const into = (unsigned char *)args->bytes;
     for (unsigned long long at = 0ULL; at < args->size;)
@@ -251,7 +251,7 @@ int cli_ipc_read(const CliIpcEndBytesCtx *args)
     return 1;
 }
 
-int cli_ipc_write(const CliIpcEndSizeCtx *args)
+int ipc_write(const IpcEndSizeCtx *args)
 {
     // the region's handle is in the frame already: the pipe carries the frame alone
     const unsigned char *const from = (const unsigned char *)args->bytes_read;
@@ -273,13 +273,13 @@ int cli_ipc_write(const CliIpcEndSizeCtx *args)
     return 1;
 }
 
-int cli_ipc_descriptor(const CliIpcErrMsgCtx *args)
+int ipc_descriptor(const IpcErrMsgCtx *args)
 {
     (void)args;
     return -1;
 }
 
-void cli_ipc_shut(const CliIpcCtx *args)
+void ipc_shut(const IpcCtx *args)
 {
     if (args->end->open)
     {
@@ -288,7 +288,7 @@ void cli_ipc_shut(const CliIpcCtx *args)
     }
 }
 
-void cli_ipc_close(const CliIpcCtx *args)
+void ipc_close(const IpcCtx *args)
 {
     if (args->end->open)
     {
@@ -300,11 +300,11 @@ void cli_ipc_close(const CliIpcCtx *args)
     args->end->shut = 0ULL;
 }
 
-int cli_ipc_dispatch(const CliIpcErrMsgRegionCtx *args)
+int ipc_dispatch(const IpcErrMsgRegionCtx *args)
 {
     // the region's section, as a handle made in the process `to` where the call names one
-    CliIpcTransfer transfer = {args->region->length, args->region->section};
-    if (args->has_to && !EMBED_CALL(cli_region_free, CliTransferCfg, .region_read = args->region, .process = args->to,
+    IpcTransfer transfer = {args->region->length, args->region->section};
+    if (args->has_to && !EMBED_CALL(region_free, TransferCfg, .region_read = args->region, .process = args->to,
                                     .theirs = &transfer.handle, .err_msg = args->err_msg))
     {
         return 0;
@@ -313,12 +313,12 @@ int cli_ipc_dispatch(const CliIpcErrMsgRegionCtx *args)
     return 1;
 }
 
-int cli_ipc_transferred_over(const CliIpcErrMsgCtx *args)
+int ipc_transferred_over(const IpcErrMsgCtx *args)
 {
     return args->has_from
-               ? EMBED_CALL(cli_region_alloc, CliTransferRegionCfg, .region = args->region_out, .process = args->from,
+               ? EMBED_CALL(region_alloc, TransferRegionCfg, .region = args->region_out, .process = args->from,
                             .handle = args->handle, .length = args->length, .err_msg = args->err_msg)
-               : EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = args->region_out,
+               : EMBED_CALL(transfer_region.region_receive, TransferRegionCfg, .region = args->region_out,
                             .handle = args->handle, .length = args->length, .err_msg = args->err_msg);
 }
 #endif

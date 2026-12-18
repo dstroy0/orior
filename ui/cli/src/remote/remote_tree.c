@@ -37,7 +37,7 @@ static void tree_placed(const CarcerMovableEntry *cell)
         embed_atomic_word_table.exchange, EmbedAtomicWordExchangeCfg, .word = &s_tree,
         .value = (embed_atomic_word_value)(embed_word)cell);
     EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_tree_turnstiles);
-    (void)g_platform_guard->movable_buf_release(before, g_cli_remote_owner);
+    (void)g_platform_guard->movable_buf_release(before, g_remote_owner);
 }
 
 int cli_remote_tree_asked(CliRemoteLink *link)
@@ -66,7 +66,7 @@ void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size)
     const unsigned long long index = (unsigned long long)count * sizeof(unsigned long long);
     const RemoteTreeHead head = {count, index + text};
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(sizeof(head) + index + text, g_cli_remote_owner);
+        g_platform_guard->movable_buf_alloc(sizeof(head) + index + text, g_remote_owner);
     if (cell == NULL)
     {
         return;
@@ -87,7 +87,7 @@ void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size)
     }
     if ((found != count) || (at > text))
     {
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_remote_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_remote_owner);
         return;
     }
     (void)g_platform_guard->movable_buf_write(
@@ -114,7 +114,7 @@ int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *cont
             &(CarcerMovableCfg){.cell = tree, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
     }
     unsigned char *const copy =
-        (head.bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(head.bytes + 1ULL, g_cli_remote_owner) : NULL;
+        (head.bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(head.bytes + 1ULL, g_remote_owner) : NULL;
     if (copy != NULL)
     {
         (void)g_platform_guard->movable_buf_read(
@@ -130,7 +130,7 @@ int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *cont
     }
     const unsigned long long *const offsets = (const unsigned long long *)(void *)copy;
     const char *const text = (const char *)(copy + ((unsigned long long)count * sizeof(offsets[0])));
-    char prefix[CLI_PATH_MAX_LEN];
+    char prefix[PATH_MAX_LEN];
     VerbaLinea line = {prefix, sizeof(prefix), 0ULL};
     mmgr_line_put(&line, dir);
     if (dir[0] != '\0')
@@ -145,25 +145,25 @@ int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *cont
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const int before = EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = text + offsets[middle],
+        const int before = EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = text + offsets[middle],
                                       .other_pointer = prefix) < 0;
         low = before ? (middle + 1u) : low;
         high = before ? high : middle;
     }
-    char folder[CLI_PATH_MAX_LEN];
-    char child[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char child[PATH_MAX_LEN];
     folder[0] = '\0';
     for (unsigned int at = low; at < count; at += 1u)
     {
         const char *const path = text + offsets[at];
-        if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = path, .cap = CLI_PATH_MAX_LEN, .other = prefix,
+        if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .other = prefix,
                         .other_cap = prefix_length))
         {
             break;
         }
         const char *const rest = path + prefix_length;
         const char *const slash =
-            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = rest, .cap = CLI_PATH_MAX_LEN, .byte = (uint8_t)'/');
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = rest, .cap = PATH_MAX_LEN, .byte = (uint8_t)'/');
         if (slash == NULL)
         {
             each(context, rest, path, 0);
@@ -183,14 +183,14 @@ int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *cont
         (void)mmgr_line_finish(&joined);
         each(context, folder, child, 1);
     }
-    g_platform_guard->buf_release(copy, g_cli_remote_owner);
+    g_platform_guard->buf_release(copy, g_remote_owner);
     return 1;
 }
 
 // two paths of the far tree in the order of their bytes
 static int tree_path_order(const void *one, const void *other)
 {
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = *(const char *const *)one,
+    return EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = *(const char *const *)one,
                       .other_pointer = *(const char *const *)other);
 }
 
@@ -205,14 +205,14 @@ void cli_remote_tree_far_taken(CliRemoteLink *link, const char *root, const unsi
     unsigned long long text = 0ULL;
     if (root != NULL)
     {
-        EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = root);
-        EMBED_CALL(cli_symbols_count.tree_files_count, CliSymbolsCountCfg, .count_pointer = &count, .bytes = &text);
+        EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = root);
+        EMBED_CALL(symbols_count.tree_files_count, SymbolsCountCfg, .count_pointer = &count, .bytes = &text);
     }
     // The cell of the call: the list of the paths, then their texts, then the message. The message's paths go in the
     // order of their bytes
     const unsigned long long list = (unsigned long long)count * sizeof(const char *);
     unsigned char *const cell =
-        g_platform_guard->temporary_buf_alloc(list + text + TREE_HEAD + text + 1ULL, g_cli_remote_owner);
+        g_platform_guard->temporary_buf_alloc(list + text + TREE_HEAD + text + 1ULL, g_remote_owner);
     if (cell == NULL)
     {
         return;
@@ -223,8 +223,8 @@ void cli_remote_tree_far_taken(CliRemoteLink *link, const char *root, const unsi
     unsigned long long used = 0ULL;
     unsigned int at = 0u;
     unsigned int listed = 0u;
-    char path[CLI_PATH_MAX_LEN];
-    while ((listed < count) && EMBED_CALL(cli_symbols_at.tree_next_file, CliSymbolsAtCfg, .at = &at, .path_out = path))
+    char path[PATH_MAX_LEN];
+    while ((listed < count) && EMBED_CALL(symbols_at.tree_next_file, SymbolsAtCfg, .at = &at, .path_out = path))
     {
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}) + 1ULL;
         if ((used + length) > text)
@@ -244,7 +244,7 @@ void cli_remote_tree_far_taken(CliRemoteLink *link, const char *root, const unsi
     for (unsigned int one = 0u; one < listed; one += 1u)
     {
         const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = paths[one], .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+            cellul.len(&(CatenaFinitaCfg){.src = paths[one], .cap = PATH_MAX_LEN}) + 1ULL;
         memor.cpy(&(MemoriaCfg){.dst = message + put, .src = paths[one], .bytes = length});
         put += length;
     }
@@ -252,5 +252,5 @@ void cli_remote_tree_far_taken(CliRemoteLink *link, const char *root, const unsi
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = link, .channel = CLI_REMOTE_TREE, .bytes = message,
                      .size = put, .err_msg = &err_msg);
-    g_platform_guard->buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_remote_owner);
 }

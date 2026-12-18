@@ -27,7 +27,7 @@ typedef struct Reddo2dBakeCfg Reddo2dBakeCfg;
 
 // The call that takes the page `page` of a bake. Each pixel holds its colors multiplied by its alpha. The raster lasts
 // until the call returns
-typedef void (*Reddo2dBakePagePut)(void *context, unsigned int page, const GuiRaster *raster);
+typedef void (*Reddo2dBakePagePut)(void *context, unsigned int page, const Raster *raster);
 
 // A bone in a frame: the place of its origin, then the place of its tip one length along its matrix. Both are in the
 // pixels of the frame before its trim, down from its top
@@ -82,7 +82,7 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
 typedef struct
 {
     void *cell;
-    GuiRaster frame;
+    Raster frame;
     unsigned int box[4];
 } Reddo2dPoseBake;
 
@@ -109,7 +109,7 @@ struct Reddo2dBakeCfg
     const Reddo2dSvgDocument *art_read;
     const Reddo2dPngPart *parts_read;
     unsigned int parts_count;
-    const GuiRaster *const *rasters;
+    const Raster *const *rasters;
     unsigned int skin;
     unsigned int page_side;
     unsigned int scale;

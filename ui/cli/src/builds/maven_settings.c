@@ -9,7 +9,7 @@
 #include "../../../../includes/toolchains/toolchains.h"
 #include "maven.h"
 #include "maven_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max bytes of a settings file read
 #define CLI_MAVEN_SETTINGS_TEXT (1ULL << 20u)
@@ -46,25 +46,25 @@ unsigned int cli_maven_compiler_plugin(const CliMavenXmlProjectCtx *args)
 int cli_maven_home(const CliMavenOutCtx *args)
 {
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "MAVEN_HOME",
-                   .value_out = args->out_capacity, .capacity = CLI_PATH_MAX_LEN) ||
+                   .value_out = args->out_capacity, .capacity = PATH_MAX_LEN) ||
         EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "M2_HOME",
-                   .value_out = args->out_capacity, .capacity = CLI_PATH_MAX_LEN))
+                   .value_out = args->out_capacity, .capacity = PATH_MAX_LEN))
     {
         return 1;
     }
-    char program[CLI_PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     int found =
-        EMBED_CALL(cli_toolchains_id_path.chosen_program, CliToolchainsIdPathCfg, .id = "maven", .path = program);
+        EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = "maven", .path = program);
     if (!found)
     {
         static const char *const s_names[1] = {"mvn"};
-        found = EMBED_CALL(cli_toolchains_names.on_path, CliToolchainsNamesCfg, .names = s_names, .count = 1u,
+        found = EMBED_CALL(toolchains_names.on_path, ToolchainsNamesCfg, .names = s_names, .count = 1u,
                            .program = program);
     }
-    char bin[CLI_PATH_MAX_LEN];
+    char bin[PATH_MAX_LEN];
     return found &&
-           EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = program, .out = bin) &&
-           EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = bin,
+           EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = program, .out = bin) &&
+           EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = bin,
                       .out = args->out_capacity);
 }
 

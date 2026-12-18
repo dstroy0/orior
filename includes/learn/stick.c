@@ -95,7 +95,7 @@ EMBED_INLINE int query_blob_file(const StickCtx *args)
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &args->run->writer,
                     .name = name, .bytes_u8s = &bytes, .size_pointer = &size))
     {
-        cli_message_put(&(CliMessageCfg){.id = "stick.run-contains-no",
+        command_line_message_put(&(MessageCfg){.id = "stick.run-contains-no",
                                          .out = err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
@@ -117,7 +117,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     EMBED_CALL(query_loops_context.stick_paths, QueryLoopsContextCfg, .context_read = context, .paths = &s_paths);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_paths.out))
     {
-        cli_message_put(&(CliMessageCfg){.id = "pairs-judged.could-not-made",
+        command_line_message_put(&(MessageCfg){.id = "pairs-judged.could-not-made",
                                          .out = err_msg,
                                          .names = (const char *const[]){"out"},
                                          .values = (const char *const[]){s_paths.out},
@@ -145,7 +145,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, cli_message("stick.stick-not-written"));
+        mmgr_line_put(err_msg, command_line_message("stick.stick-not-written"));
         return 0;
     }
     if (!EMBED_CALL(query_loops_cu.stick_change, QueryLoopsCuCfg, .cu = s_paths.cu, .fresh = s_paths.cu_new,
@@ -158,7 +158,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     }
     if (!EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = s_paths.cu_new, .to = s_paths.cu))
     {
-        cli_message_put(&(CliMessageCfg){.id = "stick.new-text-could-not",
+        command_line_message_put(&(MessageCfg){.id = "stick.new-text-could-not",
                                          .out = err_msg,
                                          .names = (const char *const[]){"cu"},
                                          .values = (const char *const[]){s_paths.cu},
@@ -196,7 +196,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, cli_message("stick.nvcc-did-not-compile"));
+        mmgr_line_put(err_msg, command_line_message("stick.nvcc-did-not-compile"));
         return 0;
     }
     const char *const listing[4] = {s_cuobjdump, "-sass", s_paths.cubin, NULL};
@@ -208,7 +208,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, cli_message("stick.cuobjdump-did-not-read"));
+        mmgr_line_put(err_msg, command_line_message("stick.cuobjdump-did-not-read"));
         return 0;
     }
     return EMBED_CALL(query_blob_file, StickCtx, .run = run, .name = "measuring_stick_nvcc.sass",
@@ -262,16 +262,16 @@ EMBED_INLINE int query_stick_vendor(const StickCtx *args)
 }
 
 // what the walk that clears the engine's folder records: the folder
-static void query_engine_clear(const CliEachNameIsFolderCfg *args)
+static void query_engine_clear(const EachNameIsFolderCfg *args)
 {
     const char *name = args->name;
     static const char *const s_types[4] = {".sass", ".bin", ".dis", ".registers"};
     const char *const dot =
-        EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = name,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .byte = '.');
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = name,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .byte = '.');
     for (unsigned int at = 0u; !args->is_folder && (dot != NULL) && (at < 4u); at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = dot, .other = s_types[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = dot, .other = s_types[at], .cap = POOL_BYTES}))
         {
             char path[QUERY_PATH_MAX_LEN];
             EMBED_CALL(query_in, StickCtx, .folder = (const char *)args->context, .name = name, .path = path);
@@ -302,7 +302,7 @@ EMBED_INLINE int query_stick_engine(const StickCtx *args)
     EMBED_CALL(query_in, StickCtx, .folder = s_paths.out, .name = "engine", .path = out);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out))
     {
-        cli_message_put(&(CliMessageCfg){.id = "pairs-judged.could-not-made",
+        command_line_message_put(&(MessageCfg){.id = "pairs-judged.could-not-made",
                                          .out = err_msg,
                                          .names = (const char *const[]){"out"},
                                          .values = (const char *const[]){out},
@@ -420,20 +420,20 @@ int query_stick_words(const QueryLoopsErrMsgWordsCfg *args)
 {
     if ((args->count == 0u) ||
         ((args->count == 1u) &&
-         (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "vendor", .cap = CLI_POOL_BYTES}))))
+         (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "vendor", .cap = POOL_BYTES}))))
     {
         return QUERY_STICK_VENDOR;
     }
     if ((args->count == 1u) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "engine", .cap = CLI_POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "engine", .cap = POOL_BYTES})))
     {
         return QUERY_STICK_ENGINE;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "read", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "read", .cap = POOL_BYTES}))
     {
         return QUERY_STICK_READ;
     }
-    mmgr_line_put(args->err_msg, cli_message("stick.stick-takes-nothing-vendor"));
+    mmgr_line_put(args->err_msg, command_line_message("stick.stick-takes-nothing-vendor"));
     return -1;
 }
 

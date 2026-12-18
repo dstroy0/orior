@@ -24,7 +24,7 @@ static char s_events[16][4096];
 
 static unsigned int s_event_count;
 
-static CliServersSink s_sink;
+static ServersSink s_sink;
 
 static char s_passed_on[256];
 
@@ -37,7 +37,7 @@ static unsigned long long s_check_done;
 static unsigned long long s_check_total;
 
 // an event received recorded as `event json`
-static void event_recorded(const CliEachEventJsonSizeCfg *args)
+static void event_recorded(const EachEventJsonSizeCfg *args)
 {
     if (s_event_count < 16u)
     {
@@ -51,7 +51,7 @@ static void event_recorded(const CliEachEventJsonSizeCfg *args)
 }
 
 // a file's diagnostics passed on, how many counted after those passed on before, a comma between
-static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
+static void diagnostics_counted(const ServerDiagnosticsCfg *args)
 {
     VerbaLinea line = {s_passed_on, sizeof(s_passed_on), s_passed_on_at};
     mmgr_line_put(&line, (line.at > 0ULL) ? "," : "");
@@ -61,7 +61,7 @@ static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
 }
 
 // the progress of the tree's check, at its last move
-static void check_counted(const CliServerCheckCfg *args)
+static void check_counted(const ServerCheckCfg *args)
 {
     s_check_moves += 1u;
     s_check_done = args->done;
@@ -71,7 +71,7 @@ static void check_counted(const CliServerCheckCfg *args)
 void setUp(void)
 {
     cli_unity_begun();
-    s_sink = (CliServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
+    s_sink = (ServersSink){.emit = event_recorded, .diagnostics = diagnostics_counted, .check_moved = check_counted};
     s_event_count = 0u;
     s_check_moves = 0u;
 }
@@ -89,7 +89,7 @@ static unsigned int s_window_first[SLICE_WINDOWS_MAX];
 
 static unsigned int s_window_last[SLICE_WINDOWS_MAX];
 
-static int window_recorded(const CliServersWindowCfg *args)
+static int window_recorded(const ServersWindowCfg *args)
 {
     if (s_windows < SLICE_WINDOWS_MAX)
     {
@@ -112,13 +112,13 @@ void test_the_check_slices_a_file_a_viewports_height_at_a_time(void)
     }
     mmgr_line_put(&line, "}\n");
     const unsigned long long size = mmgr_line_finish(&line);
-    char tree[CLI_PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     cli_unity_folder("servers_slices", tree);
     cli_unity_file(tree, "long.c", text);
     s_windows = 0u;
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int cut = EMBED_CALL(cli_servers_path_size_root_err_msg_internal.slices_cut, CliServersPathSizeRootErrMsgCtx,
+    const int cut = EMBED_CALL(servers_path_size_root_err_msg_internal.slices_cut, ServersPathSizeRootErrMsgCtx,
                                .path = "long.c", .size = size, .root = tree, .err_msg = &err_msg, .text = text,
                                .window = window_recorded, .context = NULL);
     (void)mmgr_line_finish(&err_msg);

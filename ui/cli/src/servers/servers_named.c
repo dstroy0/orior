@@ -10,10 +10,10 @@
 
 typedef struct
 {
-    CliKeyed *keyed;
+    Keyed *keyed;
     unsigned long long *size;
     const char *id;
     const char *key;
     const char *uri;
-    const CliServersSink *sink;
+    const ServersSink *sink;
 } ServersNamedCtx;

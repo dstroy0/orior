@@ -13,19 +13,19 @@
 static const char s_view_key[] = "entry_check";
 
 // the key of a sender that the layer grants the channels under input/ alone, as it grants a font
-static char s_sender[CLI_COMMS_KEY];
+static char s_sender[COMMS_KEY];
 static int s_sender_made;
 
 void setUp(void)
 {
     cli_unity_begun();
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_entry.open, CliEntryCfg, .err_msg = &err_msg));
     static const char *const s_send[1] = {CLI_ENTRY_GRANT};
     if (!s_sender_made)
     {
-        s_sender_made = EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = "font/entry-check",
+        s_sender_made = EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "font/entry-check",
                                    .send_grant = s_send, .send_grants = 1u, .key_out = s_sender, .err_msg = &err_msg);
     }
     TEST_ASSERT_TRUE(s_sender_made);
@@ -39,10 +39,10 @@ void tearDown(void)
 // `body` sent on `channel` as the sender: the count of the listeners that received it
 static unsigned long long sent(const char *channel, const char *body)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long delivered = 0ULL;
-    (void)EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = s_sender, .channel = channel,
+    (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_sender, .channel = channel,
                      .body = body, .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
     return delivered;
 }
@@ -99,29 +99,29 @@ void test_a_cancel_lets_the_composition_and_the_list_go(void)
 }
 
 // the lines that the document gives asserted to read as the text that the context holds
-static void text_matches(const CliEachTextLengthCfg *args)
+static void text_matches(const EachTextLengthCfg *args)
 {
     CLI_TEST_ASSERT_TEXT((const char *)args->context, args->text, args->length);
 }
 
 void test_a_commit_types_its_text_into_the_view_on_display(void)
 {
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_view_key, .text = "",
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_view_key, .text = "",
                                 .size = 0ULL, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_view_key, .path = "check/entry.txt"));
-    char why[CLI_ERR_MSG_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = s_view_key, .path = "check/entry.txt"));
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const CliViewInput size = {.type = CLI_VIEW_SIZE, .rows = 20u, .columns = 80u};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_view_key, .input = &size,
+    const ViewInput size = {.type = VIEW_SIZE, .rows = 20u, .columns = 80u};
+    TEST_ASSERT_TRUE(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_view_key, .input = &size,
                                 .err_msg = &err_msg));
-    for (unsigned int at = 0u; at < cli_view_count(); at += 1u)
+    for (unsigned int at = 0u; at < editor_view_count(); at += 1u)
     {
-        char named[CLI_NAME_MAX_LEN];
-        if (cli_view_key(&(CliViewAtCfg){.at = at, .key_out = named}) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = named, .other = s_view_key, .cap = CLI_NAME_MAX_LEN}))
+        char named[NAME_MAX_LEN];
+        if (editor_view_key(&(ViewAtCfg){.at = at, .key_out = named}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = named, .other = s_view_key, .cap = NAME_MAX_LEN}))
         {
-            cli_view_show(&(CliViewAtCfg){.at = at});
+            view_show(&(ViewAtCfg){.at = at});
         }
     }
     (void)sent("input/compose", "{\"text\": \"ni\"}");
@@ -129,24 +129,24 @@ void test_a_commit_types_its_text_into_the_view_on_display(void)
     TEST_ASSERT_EQUAL_UINT(CLI_ENTRY_TAKEN, cli_entry_state()->reason);
     TEST_ASSERT_EQUAL_UINT64(1ULL, cli_entry_state()->commits);
     TEST_ASSERT_EQUAL_UINT64_MESSAGE(0ULL, cli_entry_state()->length, "a commit lets the composition go");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = s_view_key,
+    TEST_ASSERT_TRUE(EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_view_key,
                                 .each = text_matches, .context = (void *)"\xe4\xbd\xa0"));
-    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_view_key);
-    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_view_key);
+    EMBED_CALL(view_table.close, ViewCfg, .key = s_view_key);
+    EMBED_CALL(editor_document.release, DocumentCfg, .key = s_view_key);
 }
 
 void test_a_part_whose_key_does_not_name_input_sends_nothing_there(void)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    char key[CLI_COMMS_KEY];
+    char key[COMMS_KEY];
     static const char *const s_other[1] = {"lsp/*"};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_name.comms_register, CliCommsNameCfg, .name = "entry-check-other",
+    TEST_ASSERT_TRUE(EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "entry-check-other",
                                 .send_grant = s_other, .send_grants = 1u, .key_out = key, .err_msg = &err_msg));
     unsigned long long delivered = 0ULL;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_comms_channel_err_msg.send, CliCommsChannelErrMsgCfg, .key = key,
+    TEST_ASSERT_FALSE(EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = key,
                                  .channel = "input/compose", .body = "{\"text\": \"x\"}", .size = 13ULL,
                                  .delivered = &delivered, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_UINT64(0ULL, cli_entry_state()->length);
-    EMBED_CALL(cli_comms_process.leave, CliCommsProcessCfg, .key = key);
+    EMBED_CALL(comms_process.leave, CommsProcessCfg, .key = key);
 }

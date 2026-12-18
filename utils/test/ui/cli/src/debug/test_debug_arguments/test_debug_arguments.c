@@ -20,9 +20,9 @@
 
 static char s_out[1u << 20u];
 
-static CliJson s_step_tree;
+static Json s_step_tree;
 
-static CliJsonNode s_to_nodes[1024];
+static JsonTreeJsonNode s_to_nodes[1024];
 
 static char s_to_text[1u << 14u];
 
@@ -33,18 +33,18 @@ static unsigned int step_tree_read(const char *text)
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     g_platform_guard->buf_release(s_step_tree.node, mmgr_owner_of_buf(platform_pool_series(), s_step_tree.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_step_tree),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_step_tree),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &s_step_tree,
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_step_tree,
                       .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 64u, .text_more = 4096ULL,
                       .err_msg = &err_msg, .owner = g_checks_owner);
 }
 
 // node `node` of `json` written compact, its keys in order, into s_out
-static const char *node_written(const CliJson *json, unsigned int node)
+static const char *node_written(const Json *json, unsigned int node)
 {
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
-    EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = node, .out = &out,
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = node, .out = &out,
                .indent = 0u, .sorted = 1);
     (void)mmgr_line_finish(&out);
     return s_out;
@@ -63,11 +63,11 @@ void test_launch_arguments_read_the_program_and_the_folder(void)
 {
     static const char *const s_names[3] = {"program", "path", "root"};
     static const char *const s_withs[3] = {"a.exe", "a.c", "/t"};
-    CliJson to;
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(
+    Json to;
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(
         "{\"program\":\"{program}\",\"cwd\":\"{root}\",\"args\":[],\"deep\":{\"file\":\"{path}\"}}", 73ULL, &read);
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &to,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &to,
                .node_json_node_pointer = s_to_nodes, .nodes_max = 1024u, .text_out = s_to_text,
                .text_max = sizeof(s_to_text));
     const unsigned int filled =
@@ -81,10 +81,10 @@ void test_a_number_filled_in_is_a_number(void)
 {
     static const char *const s_pid[1] = {"pid"};
     static const char *const s_number[1] = {"412"};
-    CliJson to;
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed("{\"processId\":\"{pid}\"}", 21ULL, &read);
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &to,
+    Json to;
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed("{\"processId\":\"{pid}\"}", 21ULL, &read);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &to,
                .node_json_node_pointer = s_to_nodes, .nodes_max = 1024u, .text_out = s_to_text,
                .text_max = sizeof(s_to_text));
     const unsigned int filled = EMBED_CALL(cli_debug_json_internal.fill, CliDebugJsonCtx, .to = &to, .json = json,
@@ -96,8 +96,8 @@ void test_breakpoints_retain_their_conditions_counts_and_messages(void)
 {
     static const char s_sent[] = "[{\"line\":4},{\"line\":9,\"condition\":\"x > 2\",\"hits\":\">= 3\",\"log\":\"\"},{"
                                  "\"line\":11,\"log\":\"x is {x}\"}]";
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_sent, sizeof(s_sent) - 1u, &read);
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_sent, sizeof(s_sent) - 1u, &read);
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_debug_session_internal.breakpoints_write, CliDebugSessionCtx, .json = json, .breakpoints = read,
                .out = &out);
@@ -136,14 +136,14 @@ void test_every_byte_of_memory_comes_through_base64(void)
 void test_debugpy_steps_only_in_the_users_code(void)
 {
     static const char s_python[] = "{\"mine_only\":true,\"skip\":[\"requests\",\"**/vendor/**\"]}";
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_python, sizeof(s_python) - 1u, &read);
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_python, sizeof(s_python) - 1u, &read);
     const unsigned int arguments = step_tree_read("{\"program\":\"a.py\"}");
     EMBED_CALL(cli_debug_json_language_internal.step_arguments, CliDebugJsonLanguageCtx, .language = "python",
                .json = json, .stepping = read, .to = &s_step_tree, .arguments = arguments);
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &s_step_tree,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_step_tree,
+        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &s_step_tree,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_step_tree,
                                       .object = arguments, .name = "justMyCode"),
                    .type = CFG_JSON_TRUE));
 }
@@ -151,27 +151,27 @@ void test_debugpy_steps_only_in_the_users_code(void)
 void test_debugpy_skips_a_module_or_a_path(void)
 {
     static const char s_python[] = "{\"mine_only\":true,\"skip\":[\"requests\",\"**/vendor/**\"]}";
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_python, sizeof(s_python) - 1u, &read);
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_python, sizeof(s_python) - 1u, &read);
     const unsigned int arguments = step_tree_read("{\"program\":\"a.py\"}");
     EMBED_CALL(cli_debug_json_language_internal.step_arguments, CliDebugJsonLanguageCtx, .language = "python",
                .json = json, .stepping = read, .to = &s_step_tree, .arguments = arguments);
     TEST_ASSERT_EQUAL_STRING(
         "[{\"include\":false,\"module\":\"requests\"},{\"include\":false,\"path\":\"**/vendor/**\"}]",
-        node_written(&s_step_tree, EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        node_written(&s_step_tree, EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = &s_step_tree, .object = arguments, .name = "rules")));
 }
 
 void test_lldb_avoids_the_patterns_it_is_sent(void)
 {
     static const char s_native[] = "{\"mine_only\":false,\"skip\":[\"^std::\",\"^boost::\"]}";
-    unsigned int read = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_native, sizeof(s_native) - 1u, &read);
+    unsigned int read = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_native, sizeof(s_native) - 1u, &read);
     const unsigned int arguments = step_tree_read("{\"program\":\"a.exe\",\"initCommands\":[\"x\"]}");
     EMBED_CALL(cli_debug_json_language_internal.step_arguments, CliDebugJsonLanguageCtx, .language = "c", .json = json,
                .stepping = read, .to = &s_step_tree, .arguments = arguments);
     TEST_ASSERT_EQUAL_STRING(
         "[\"x\",\"settings set target.process.thread.step-avoid-regexp ^std::|^boost::\"]",
-        node_written(&s_step_tree, EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        node_written(&s_step_tree, EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = &s_step_tree, .object = arguments, .name = "initCommands")));
 }

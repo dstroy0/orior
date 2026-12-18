@@ -27,12 +27,12 @@ static void table_written(const char *root, const char *const *files, unsigned i
 {
     char table[QUERY_PATH_MAX_LEN];
     char path[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = QUERY_TABLE, .joined = table);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = QUERY_TABLE, .joined = table);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = root);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = table);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = table, .relative = files[at], .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = table, .relative = files[at], .joined = path);
         (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "",
                          .size = 0ULL);
     }
@@ -58,13 +58,13 @@ static const char *joined_names(const char *root, const char *const *types, unsi
 
 void setUp(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
     if (s_ready)
     {
         return;
     }
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -101,7 +101,7 @@ void test_the_tables_complete_names_are_those_with_every_type(void)
     static const char *const s_languages[2] = {"klm", "krs"};
     static const char *const s_parts[3] = {"khw", "kqr", "ksc"};
     char root[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/whole",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build/query_test/whole",
                .joined = root);
     table_written(root, s_files, 9u);
     TEST_ASSERT_EQUAL_STRING("cu,sass", joined_names(root, s_languages, 2u));

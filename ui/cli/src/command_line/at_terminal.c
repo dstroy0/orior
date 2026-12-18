@@ -16,8 +16,8 @@
 
 int cli_at_terminal_runs(const CliAtTerminalCommandCfg *args)
 {
-    CliItem node;
-    return cli_chain_item(&(CliCommandsMenuCfg){.word_text = args->command, .item = &node}) && node.terminal;
+    CommandLineItem node;
+    return chain_item(&(CommandsMenuCfg){.word_text = args->command, .item = &node}) && node.terminal;
 }
 
 typedef struct
@@ -36,7 +36,7 @@ EMBED_INLINE const char *at_terminal_by_name(const AtTerminalCtx *args)
 {
     if ((args->count == 0u) || (args->request[0][0] == '\0'))
     {
-        cli_message_put(&(CliMessageCfg){.id = "at-terminal.takes",
+        command_line_message_put(&(MessageCfg){.id = "at-terminal.takes",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"command", "what"},
                                          .values = (const char *const[]){args->command, args->what},
@@ -46,31 +46,31 @@ EMBED_INLINE const char *at_terminal_by_name(const AtTerminalCtx *args)
     return args->request[0];
 }
 
-// orior's own folder into `home`, which sized for CLI_PATH_MAX_LEN: 1, or 0 with why given
+// orior's own folder into `home`, which sized for PATH_MAX_LEN: 1, or 0 with why given
 EMBED_INLINE int at_terminal_home(const AtTerminalCtx *args)
 {
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = args->home))
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = args->home))
     {
-        mmgr_line_put(args->err_msg, cli_message("at-terminal.impero-cannot-find-settings"));
+        mmgr_line_put(args->err_msg, command_line_message("at-terminal.impero-cannot-find-settings"));
         return 0;
     }
     return 1;
 }
 
 // the place for the settings' sync that this machine keeps, `sync.place` in orior's own folder, into `home`, sized for
-// CLI_PATH_MAX_LEN: `home`, or NULL where it keeps none
+// PATH_MAX_LEN: `home`, or NULL where it keeps none
 EMBED_INLINE const char *at_terminal_sync_place(const AtTerminalCtx *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         return NULL;
     }
-    CliStateEntries entries =
-        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
-    const char *const value = cli_state_entry_value(&(CliStateEntryCfg){
-        .entries = &entries, .key = CLI_SYNC_PLACE_KEY, .out = args->home, .capacity = CLI_PATH_MAX_LEN});
-    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    StateEntries entries =
+        state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
+    const char *const value = state_entry_value(&(StateEntryCfg){
+        .entries = &entries, .key = CLI_SYNC_PLACE_KEY, .out = args->home, .capacity = PATH_MAX_LEN});
+    state_entries_release(&(StateEntriesCfg){.entries = &entries});
     return ((value != NULL) && (value[0] != '\0')) ? args->home : NULL;
 }
 
@@ -78,7 +78,7 @@ EMBED_INLINE const char *at_terminal_sync_place(const AtTerminalCtx *args)
 EMBED_INLINE void at_terminal_branches(const AtTerminalCtx *args)
 {
     const char *root = args->root;
-    CliBranches *const found = g_platform_guard->temporary_buf_alloc(sizeof(*found), g_cli_git_owner);
+    CliBranches *const found = g_platform_guard->temporary_buf_alloc(sizeof(*found), g_git_owner);
     if (found == NULL)
     {
         return;
@@ -101,14 +101,14 @@ EMBED_INLINE void at_terminal_branches(const AtTerminalCtx *args)
         }
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &found->text);
-    g_platform_guard->buf_release(found, g_cli_git_owner);
+    g_platform_guard->buf_release(found, g_git_owner);
 }
 
 // every stash with its line, a line each
 EMBED_INLINE void at_terminal_stashes(const AtTerminalCtx *args)
 {
     const char *root = args->root;
-    CliStashes *const found = g_platform_guard->temporary_buf_alloc(sizeof(*found), g_cli_git_owner);
+    CliStashes *const found = g_platform_guard->temporary_buf_alloc(sizeof(*found), g_git_owner);
     if (found == NULL)
     {
         return;
@@ -125,7 +125,7 @@ EMBED_INLINE void at_terminal_stashes(const AtTerminalCtx *args)
                                             .at = found->item[at].subject));
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &found->text);
-    g_platform_guard->buf_release(found, g_cli_git_owner);
+    g_platform_guard->buf_release(found, g_git_owner);
 }
 
 // the commits of the other branches the branch open does not contain, each by its short id with its subject, a line
@@ -133,7 +133,7 @@ EMBED_INLINE void at_terminal_stashes(const AtTerminalCtx *args)
 EMBED_INLINE void at_terminal_elsewhere(const AtTerminalCtx *args)
 {
     const char *root = args->root;
-    CliCommits *const found = g_platform_guard->temporary_buf_alloc(sizeof(*found), g_cli_git_owner);
+    CliCommits *const found = g_platform_guard->temporary_buf_alloc(sizeof(*found), g_git_owner);
     if (found == NULL)
     {
         return;
@@ -143,7 +143,7 @@ EMBED_INLINE void at_terminal_elsewhere(const AtTerminalCtx *args)
     {
         const char *const id = EMBED_CALL(cli_git_text_at_table.text_get, CliGitTextAtCfg, .text_read = &found->text,
                                           .at = found->item[at].id);
-        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_POOL_BYTES});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES});
         mmgr_line_put(args->out, (at > 0u) ? "\n" : "");
         mmgr_line_put_n(args->out, id, (length < 7u) ? length : 7u);
         mmgr_line_put(args->out, "  ");
@@ -151,7 +151,7 @@ EMBED_INLINE void at_terminal_elsewhere(const AtTerminalCtx *args)
                                             .at = found->item[at].subject));
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &found->text);
-    g_platform_guard->buf_release(found, g_cli_git_owner);
+    g_platform_guard->buf_release(found, g_git_owner);
 }
 
 // a branch deleted, with --force where the caller gives it. The call refuses a branch whose commits no other branch
@@ -166,7 +166,7 @@ EMBED_INLINE int at_terminal_branch_delete(const AtTerminalCtx *args)
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const int flag =
-            (cellul.eq(&(CatenaFinitaCfg){.src = args->request[at], .other = "--force", .cap = CLI_POOL_BYTES}));
+            (cellul.eq(&(CatenaFinitaCfg){.src = args->request[at], .other = "--force", .cap = POOL_BYTES}));
         force |= flag;
         name = ((name == NULL) && !flag) ? args->request[at] : name;
     }
@@ -180,10 +180,10 @@ EMBED_INLINE int at_terminal_branch_delete(const AtTerminalCtx *args)
         return 1;
     }
     unsigned long long at = 0ULL;
-    if (EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = why, .length_value = refused.at,
+    if (EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = why, .length_value = refused.at,
                    .required = "not fully merged", .size = 16ULL, .at_pointer = &at))
     {
-        cli_message_put(&(CliMessageCfg){.id = "at-terminal.commits-no-other-branch",
+        command_line_message_put(&(MessageCfg){.id = "at-terminal.commits-no-other-branch",
                                          .out = err_msg,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
@@ -198,8 +198,8 @@ EMBED_INLINE int at_terminal_branch_delete(const AtTerminalCtx *args)
 // its output goes to the terminal as it comes. 1 where it ended with 0, else 0 with why given
 EMBED_INLINE int at_terminal_snapshots(const AtTerminalCtx *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     const char *flags[2] = {NULL, NULL};
     if (!EMBED_CALL(cli_builds_path_root.build_snapshots_words, CliBuildsPathRootCfg, .path = NULL, .root = args->root,
                     .folder_out = folder, .program_out = program, .flags_out = flags, .err_msg = args->err_msg))
@@ -219,14 +219,14 @@ EMBED_INLINE int at_terminal_snapshots(const AtTerminalCtx *args)
         VerbaLinea code_line = {code_text, sizeof(code_text), 0ULL};
         mmgr_line_decimal_signed(&code_line, code);
         (void)mmgr_line_finish(&code_line);
-        cli_message_put(&(CliMessageCfg){.id = "runs.program-exit-code",
+        command_line_message_put(&(MessageCfg){.id = "runs.program-exit-code",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"program", "code"},
                                          .values = (const char *const[]){program, code_text},
                                          .count = 2u});
         return 0;
     }
-    mmgr_line_put(args->out, cli_message("builds.snapshots-up-to-date"));
+    mmgr_line_put(args->out, command_line_message("builds.snapshots-up-to-date"));
     mmgr_line_ch(args->out, '\n');
     return 1;
 }
@@ -246,7 +246,7 @@ EMBED_INLINE int at_terminal_of_tree(const AtTerminalCtx *args)
     for (unsigned int at = 0u; (at < AT_TERMINAL_OF_TREE) && !of_tree; at += 1u)
     {
         of_tree = cellul.eq(
-            &(CatenaFinitaCfg){.src = args->command, .other = s_at_terminal_of_tree[at], .cap = CLI_POOL_BYTES});
+            &(CatenaFinitaCfg){.src = args->command, .other = s_at_terminal_of_tree[at], .cap = POOL_BYTES});
     }
     return of_tree;
 }
@@ -261,7 +261,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     // a window with no tree passes none
     if ((root == NULL) && EMBED_CALL(at_terminal_of_tree, AtTerminalCtx, .command = args->command))
     {
-        mmgr_line_put(err_msg, cli_message("root.no-folder-open"));
+        mmgr_line_put(err_msg, command_line_message("root.no-folder-open"));
         return 0;
     }
     const char *const first = (count > 0u) ? args->request[0] : "";
@@ -274,7 +274,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     }
     (void)mmgr_line_finish(&words);
     const char *name = NULL;
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "branches", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "branches", .cap = POOL_BYTES}))
     {
         EMBED_CALL(at_terminal_branches, AtTerminalCtx, .root = root, .out = out);
         return 1;
@@ -285,41 +285,41 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
                                              {"branch-rebase", "rebase"}};
     for (unsigned int act = 0u; act < 4u; act += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = s_acts[act][0], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = s_acts[act][0], .cap = POOL_BYTES}))
         {
-            name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                              .count = count,
-                              .what = cli_message((act == 0u) ? "at-terminal.new-branch-name" : "at-terminal.branch"),
-                              .err_msg = err_msg);
+            name = EMBED_CALL(
+                at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request, .count = count,
+                .what = command_line_message((act == 0u) ? "at-terminal.new-branch-name" : "at-terminal.branch"),
+                .err_msg = err_msg);
             return (name != NULL) &&
                    EMBED_CALL(cli_git_root_out.branch_act, CliGitRootOutCfg, .root = root, .act = s_acts[act][1],
                               .name_read = name, .to = "", .out = out, .err_msg = err_msg);
         }
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "branch-rename", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "branch-rename", .cap = POOL_BYTES}))
     {
         name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                          .count = count, .what = cli_message("at-terminal.branch"), .err_msg = err_msg);
+                          .count = count, .what = command_line_message("at-terminal.branch"), .err_msg = err_msg);
         if ((name != NULL) && (count < 2u))
         {
-            mmgr_line_put(err_msg, cli_message("at-terminal.branch-rename-needs-branch"));
+            mmgr_line_put(err_msg, command_line_message("at-terminal.branch-rename-needs-branch"));
             return 0;
         }
         return (name != NULL) &&
                EMBED_CALL(cli_git_root_out.branch_act, CliGitRootOutCfg, .root = root, .act = "rename",
                           .name_read = name, .to = args->request[1], .out = out, .err_msg = err_msg);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "branch-delete", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "branch-delete", .cap = POOL_BYTES}))
     {
         return EMBED_CALL(at_terminal_branch_delete, AtTerminalCtx, .root = root, .request = args->request,
                           .count = count, .out = out, .err_msg = err_msg);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "stash", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "stash", .cap = POOL_BYTES}))
     {
         return EMBED_CALL(cli_git_root_out_message.stash_act, CliGitRootOutMessageCfg, .root = root, .act = "push",
                           .name_read = "", .message = s_words, .out = out, .err_msg = err_msg);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "view-stash", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "view-stash", .cap = POOL_BYTES}))
     {
         EMBED_CALL(at_terminal_stashes, AtTerminalCtx, .root = root, .out = out);
         return 1;
@@ -327,16 +327,16 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     static const char *const s_stashes[3][2] = {{"stash-apply", "apply"}, {"stash-pop", "pop"}, {"stash-drop", "drop"}};
     for (unsigned int act = 0u; act < 3u; act += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = s_stashes[act][0], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = s_stashes[act][0], .cap = POOL_BYTES}))
         {
             name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                              .count = count, .what = cli_message("at-terminal.stash"), .err_msg = err_msg);
+                              .count = count, .what = command_line_message("at-terminal.stash"), .err_msg = err_msg);
             return (name != NULL) && EMBED_CALL(cli_git_root_out_message.stash_act, CliGitRootOutMessageCfg,
                                                 .root = root, .act = s_stashes[act][1], .name_read = name,
                                                 .message = "", .out = out, .err_msg = err_msg);
         }
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "cherry-pick", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "cherry-pick", .cap = POOL_BYTES}))
     {
         // with no commit named, the commits of the other branches the branch open does not contain, to name one of
         if (first[0] == '\0')
@@ -347,17 +347,17 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         return EMBED_CALL(cli_git_root_file.cherry_pick, CliGitRootFileCfg, .root = root, .id = first, .out = out,
                           .err_msg = err_msg);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "update-snapshots", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "update-snapshots", .cap = POOL_BYTES}))
     {
         return EMBED_CALL(at_terminal_snapshots, AtTerminalCtx, .root = root, .out = out, .err_msg = err_msg);
     }
-    const int cover = cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-cover", .cap = CLI_POOL_BYTES});
-    if ((cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-run", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-cover", .cap = CLI_POOL_BYTES})))
+    const int cover = cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-cover", .cap = POOL_BYTES});
+    if ((cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-run", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "test-cover", .cap = POOL_BYTES})))
     {
         if (count == 0u)
         {
-            cli_message_put(&(CliMessageCfg){.id = "at-terminal.needs-tests-test-files",
+            command_line_message_put(&(MessageCfg){.id = "at-terminal.needs-tests-test-files",
                                              .out = err_msg,
                                              .names = (const char *const[]){"command"},
                                              .values = (const char *const[]){args->command},
@@ -367,13 +367,13 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         return EMBED_CALL(cli_at_terminal_root.tests, CliAtTerminalRootCfg, .root = root, .supplied = args->request,
                           .count = count, .cover = cover, .out = out, .err_msg = err_msg);
     }
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     // An export or an import with no file or folder takes the place that this machine saved as `sync.place`
-    char placed[CLI_PATH_MAX_LEN];
+    char placed[PATH_MAX_LEN];
     const int sync_export =
-        cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.export", .cap = CLI_POOL_BYTES});
+        cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.export", .cap = POOL_BYTES});
     const int sync_import =
-        cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.import", .cap = CLI_POOL_BYTES});
+        cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.import", .cap = POOL_BYTES});
     const char *const saved = ((sync_export || sync_import) && ((count == 0u) || (args->request[0][0] == '\0')))
                                   ? EMBED_CALL(at_terminal_sync_place, AtTerminalCtx, .home = placed)
                                   : NULL;
@@ -381,33 +381,35 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     const unsigned int given = (saved != NULL) ? 1u : count;
     if (sync_export)
     {
-        name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = request,
-                          .count = given, .what = cli_message("at-terminal.settings-destination"), .err_msg = err_msg);
+        name =
+            EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = request, .count = given,
+                       .what = command_line_message("at-terminal.settings-destination"), .err_msg = err_msg);
         return (name != NULL) && EMBED_CALL(at_terminal_home, AtTerminalCtx, .home = home, .err_msg = err_msg) &&
                EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = home, .to = name,
                           .out = out, .err_msg = err_msg);
     }
     if (sync_import)
     {
-        name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = request,
-                          .count = given, .what = cli_message("at-terminal.settings-source"), .err_msg = err_msg);
+        name =
+            EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = request, .count = given,
+                       .what = command_line_message("at-terminal.settings-source"), .err_msg = err_msg);
         return (name != NULL) && EMBED_CALL(at_terminal_home, AtTerminalCtx, .home = home, .err_msg = err_msg) &&
                EMBED_CALL(cli_at_terminal_count.take, CliAtTerminalCountCfg, .home = home, .from = name,
                           .chosen = request + 1, .count = given - 1u, .out = out, .err_msg = err_msg);
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.undo", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.undo", .cap = POOL_BYTES}))
     {
         name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                          .count = count, .what = cli_message("at-terminal.import"), .err_msg = err_msg);
+                          .count = count, .what = command_line_message("at-terminal.import"), .err_msg = err_msg);
         return (name != NULL) && EMBED_CALL(at_terminal_home, AtTerminalCtx, .home = home, .err_msg = err_msg) &&
                EMBED_CALL(cli_at_terminal.undo, CliAtTerminalCfg, .home = home, .id = name, .out = out,
                           .err_msg = err_msg);
     }
     // a command of the catalog that the terminal does not run is the window's, and the refusal names the window
-    CliItem node;
+    CommandLineItem node;
     const int windows =
-        cli_chain_item(&(CliCommandsMenuCfg){.word_text = args->command, .item = &node}) && !node.terminal;
-    cli_message_put(&(CliMessageCfg){.id = windows ? "at-terminal.runs-window" : "at-terminal.no-part-imp",
+        chain_item(&(CommandsMenuCfg){.word_text = args->command, .item = &node}) && !node.terminal;
+    command_line_message_put(&(MessageCfg){.id = windows ? "at-terminal.runs-window" : "at-terminal.no-part-imp",
                                      .out = err_msg,
                                      .names = (const char *const[]){"command"},
                                      .values = (const char *const[]){args->command},
@@ -427,7 +429,7 @@ int cli_at_terminal_run(const CliAtTerminalCommandCfg *args)
                    .value_out = telemetry, .capacity = sizeof(telemetry)) &&
         (telemetry[0] != '\0'))
     {
-        char text[CLI_NAME_MAX_LEN * 2u];
+        char text[NAME_MAX_LEN * 2u];
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_put(&line, "command ");
         mmgr_line_put(&line, args->command);

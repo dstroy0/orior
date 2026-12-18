@@ -11,9 +11,9 @@ static char s_read[1u << 16u];
 
 static KsgSeal s_seal;
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
-static char s_gsm[CLI_PATH_MAX_LEN];
+static char s_gsm[PATH_MAX_LEN];
 
 static const char s_first[] = "1,1->2\n3,5->8\n";
 
@@ -46,7 +46,7 @@ static void assert_file(const char *path, const char *text)
 // whether the seal beside `path` ends with the root of `text`
 static int seal_holds_root_of(const char *path, const char *text)
 {
-    char sealed[CLI_PATH_MAX_LEN];
+    char sealed[PATH_MAX_LEN];
     VerbaLinea line = {sealed, sizeof(sealed), 0ULL};
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, KSG_SUFFIX);
@@ -64,9 +64,9 @@ void setUp(void)
 {
     cli_unity_begun();
     cli_unity_folder("file_writing", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "rel.gsm", .joined = s_gsm);
-    const CliFilePiece first[2] = {{"1,1->2\n", 7ULL}, {"3,5->8\n", 7ULL}};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = s_gsm,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "rel.gsm", .joined = s_gsm);
+    const FilePiece first[2] = {{"1,1->2\n", 7ULL}, {"3,5->8\n", 7ULL}};
+    TEST_ASSERT_TRUE(EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = s_gsm,
                                 .pieces = first, .count = 2u));
 }
 

@@ -43,21 +43,21 @@ struct CliNotebookAtCtx
 
 struct CliNotebookJsonCtx
 {
-    CliJson *json;
+    Json *json;
     const char *text;
     unsigned long long length;
 };
 
 struct CliNotebookJsonCellCtx
 {
-    const CliJson *json_read;
+    const Json *json_read;
     unsigned int cell;
     unsigned long long *length_pointer;
 };
 
 struct CliNotebookJsonValueCtx
 {
-    CliJson *json;
+    Json *json;
     unsigned int value;
 };
 

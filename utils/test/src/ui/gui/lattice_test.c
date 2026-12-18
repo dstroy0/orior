@@ -28,8 +28,8 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     const double step = 22.0 / arith_root(3.0) / arith_root(8.0);
@@ -55,14 +55,14 @@ int program_main(int word_count, char **words)
 
     // given back: a segment's pages go back, and the next span commits them again with each byte 0
     unsigned char *const span =
-        EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES, .segment = 0u, .bytes = 4096u);
+        EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_PREFERENCES, .segment = 0u, .bytes = 4096u);
     cli_check(span != NULL, "a segment of the preferences part commits");
     if (span != NULL)
     {
         span[0] = 0x5au;
         span[4095] = 0xa5u;
-        EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES, .segment = 0u);
-        unsigned char *const again = EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES,
+        EMBED_CALL(block_part.given, BlockPartCfg, .part = BLOCK_PREFERENCES, .segment = 0u);
+        unsigned char *const again = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_PREFERENCES,
                                                 .segment = 0u, .bytes = 4096u);
         cli_check((again == span) && (again[0] == 0u) && (again[4095] == 0u),
                   "a segment given back commits again at the same place, each byte 0");
@@ -142,87 +142,88 @@ int program_main(int word_count, char **words)
               "the soonest moment is never before the moment asked from");
 
     // the ground
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiBackground background_fill;
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    Background background_fill;
     g_test_clock_ms = 1000ULL;
-    cli_check(EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &background_fill,
-                         .now_ms = cli_clock_milliseconds()),
+    cli_check(EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &background_fill,
+                         .now_ms = clock_milliseconds()),
               "a ground takes its own lattice instance");
-    GuiRaster background_raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &background_raster,
-                         .width = EMBED_CALL(gui_raster_width.pitch, GuiRasterWidthCfg, .width = 200u), .height = 100u),
+    Raster background_raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &background_raster,
+                         .width = EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = 200u),
+                         .height = 100u),
               "a raster for the ground is made at the pitch");
     g_test_clock_ms = 1000ULL;
-    cli_check(EMBED_CALL(gui_background_raster.layout, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
+    cli_check(EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                          .background_fill = &background_fill, .raster = &background_raster, .width = 200u,
                          .height = 100u, .scale = 200, .palette = palette),
               "the ground is arranged at twice the scale");
-    cli_check((background_fill.raster.width == EMBED_CALL(gui_raster_width.pitch, GuiRasterWidthCfg, .width = 200u)) &&
-                  (background_fill.raster.height == 100u) &&
-                  (lattice_slot(background_fill.lattice_index)->count == 242u),
-              "the lattice is positioned in the page's pixels, half the window's");
+    cli_check(
+        (background_fill.raster.width == EMBED_CALL(frame_buffer_raster_width.pitch, RasterWidthCfg, .width = 200u)) &&
+            (background_fill.raster.height == 100u) && (lattice_slot(background_fill.lattice_index)->count == 242u),
+        "the lattice is positioned in the page's pixels, half the window's");
     cli_check(background_fill.frames == 1u, "the ground positioned is drawn once");
-    const GuiColor origin = background_fill.raster.pixels[(4u * 200u) + 4u];
+    const Color origin = background_fill.raster.pixels[(4u * 200u) + 4u];
     cli_check(origin != palette->deep, "a dot is at the first point's origin");
     cli_check(background_fill.raster.pixels[(99u * 200u) + 0u] == palette->deep,
               "the corner clear of every dot is the deep color");
     g_test_clock_ms = 1000ULL;
     const unsigned long long wait_ms =
-        EMBED_CALL(gui_background_clock.next_deadline_ms, GuiBackgroundClockCfg, .background_fill = &background_fill,
-                   .now_ms = cli_clock_milliseconds()) -
+        EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg, .background_fill = &background_fill,
+                   .now_ms = clock_milliseconds()) -
         1000ULL;
-    cli_check(((double)wait_ms >= 16000.0 * GUI_LATTICE_SLOWING) && ((double)wait_ms <= 20000.0 * GUI_LATTICE_SLOWING),
+    cli_check(((double)wait_ms >= 16000.0 * LATTICE_SLOWING) && ((double)wait_ms <= 20000.0 * LATTICE_SLOWING),
               "the next draw's deadline falls as the first change shows");
     g_test_clock_ms = 6000ULL;
-    cli_check(!EMBED_CALL(gui_background_raster.tick, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
+    cli_check(!EMBED_CALL(window_background_raster.tick, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                           .background_fill = &background_fill, .palette = palette) &&
                   (background_fill.frames == 1u),
               "a tick through the rest draws nothing");
-    // the lattice runs GUI_LATTICE_SLOWING times slower: its spread and every time after it shift by the same
-    const unsigned long long shift = (unsigned long long)(30000.0 * GUI_LATTICE_SLOWING) - 30000ULL;
+    // the lattice runs LATTICE_SLOWING times slower: its spread and every time after it shift by the same
+    const unsigned long long shift = (unsigned long long)(30000.0 * LATTICE_SLOWING) - 30000ULL;
     g_test_clock_ms = 31000ULL + shift;
-    cli_check(EMBED_CALL(gui_background_raster.tick, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
+    cli_check(EMBED_CALL(window_background_raster.tick, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                          .background_fill = &background_fill, .palette = palette) &&
                   (background_fill.frames == 2u),
               "a tick through the spread draws the ground again");
     cli_check(background_fill.next_draw_ms > 30000ULL, "the next draw falls after this one");
     g_test_clock_ms = 32000ULL + shift;
-    EMBED_CALL(gui_background.pause, GuiBackgroundCfg, .background_fill = &background_fill, .paused = 1,
-               .now_ms = cli_clock_milliseconds());
+    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &background_fill, .paused = 1,
+               .now_ms = clock_milliseconds());
     g_test_clock_ms = 40000ULL + shift;
-    cli_check(EMBED_CALL(gui_background_clock.next_deadline_ms, GuiBackgroundClockCfg,
-                         .background_fill = &background_fill, .now_ms = cli_clock_milliseconds()) == 0ULL,
+    cli_check(EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
+                         .background_fill = &background_fill, .now_ms = clock_milliseconds()) == 0ULL,
               "the ground off screen has no deadline");
     g_test_clock_ms = 40000ULL + shift;
-    cli_check(EMBED_CALL(gui_background_clock.elapsed_ms, GuiBackgroundClockCfg, .background_fill = &background_fill,
-                         .now_ms = cli_clock_milliseconds()) == 31000ULL + shift,
+    cli_check(EMBED_CALL(background_clock.elapsed_ms, BackgroundClockCfg, .background_fill = &background_fill,
+                         .now_ms = clock_milliseconds()) == 31000ULL + shift,
               "the clock is while the ground is lattice");
     g_test_clock_ms = 40000ULL + shift;
-    cli_check(!EMBED_CALL(gui_background_raster.tick, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
+    cli_check(!EMBED_CALL(window_background_raster.tick, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                           .background_fill = &background_fill, .palette = palette),
               "a tick while lattice draws nothing");
     g_test_clock_ms = 40000ULL + shift;
-    EMBED_CALL(gui_background.pause, GuiBackgroundCfg, .background_fill = &background_fill, .paused = 0,
-               .now_ms = cli_clock_milliseconds());
+    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &background_fill, .paused = 0,
+               .now_ms = clock_milliseconds());
     g_test_clock_ms = 41000ULL + shift;
-    cli_check(EMBED_CALL(gui_background_clock.elapsed_ms, GuiBackgroundClockCfg, .background_fill = &background_fill,
-                         .now_ms = cli_clock_milliseconds()) == 32000ULL + shift,
+    cli_check(EMBED_CALL(background_clock.elapsed_ms, BackgroundClockCfg, .background_fill = &background_fill,
+                         .now_ms = clock_milliseconds()) == 32000ULL + shift,
               "the clock takes up where it was");
-    GuiBackground other;
+    Background other;
     g_test_clock_ms = 0ULL;
-    cli_check(EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &other,
-                         .now_ms = cli_clock_milliseconds()) &&
+    cli_check(EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &other,
+                         .now_ms = clock_milliseconds()) &&
                   (other.lattice_index != background_fill.lattice_index),
               "another ground takes another lattice instance");
-    EMBED_CALL(gui_background.free, GuiBackgroundCfg, .background_fill = &other, .now_ms = cli_clock_milliseconds());
-    EMBED_CALL(gui_background.free, GuiBackgroundCfg, .background_fill = &background_fill,
-               .now_ms = cli_clock_milliseconds());
+    EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &other, .now_ms = clock_milliseconds());
+    EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &background_fill,
+               .now_ms = clock_milliseconds());
     cli_check((background_fill.raster.pixels == NULL) && !background_fill.positioned,
               "the ground given holds no raster");
     background_raster.pixels = NULL;
     background_raster.width = 0u;
     background_raster.height = 0u;
     lattice_given(CHECK_ENTRY);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

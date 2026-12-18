@@ -18,11 +18,11 @@
 static const char s_key[] = "structure_check";
 
 // the row whose name is `name`, into `row`: 1, or 0 where none is
-static int row_with_name(const char *name, CliOutlineRow *row)
+static int row_with_name(const char *name, CodeOutlineRow *row)
 {
-    for (unsigned int at = 0u; EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = at, .row = row); at += 1u)
+    for (unsigned int at = 0u; EMBED_CALL(code_outline.row, OutlineCfg, .at = at, .row = row); at += 1u)
     {
-        if ((row->length == cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES})) &&
+        if ((row->length == cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES})) &&
             (memor.cmp(&(MemoriaCfg){.src = name, .other = row->name, .bytes = row->length}) == 0))
         {
             return 1;
@@ -34,9 +34,9 @@ static int row_with_name(const char *name, CliOutlineRow *row)
 // Whether the row whose name is `name` has the type `type`, the depth `depth` and the line `line`
 static int row_is(const char *name, const char *type, unsigned int depth, unsigned long long line)
 {
-    CliOutlineRow row;
+    CodeOutlineRow row;
     return row_with_name(name, &row) && (row.depth == depth) && (row.line == line) &&
-           cellul.eq(&(CatenaFinitaCfg){.src = row.type, .other = type, .cap = CLI_NAME_MAX_LEN});
+           cellul.eq(&(CatenaFinitaCfg){.src = row.type, .other = type, .cap = NAME_MAX_LEN});
 }
 
 // The rows of a skeleton are the rows of its tree, at their depths, and the cursor's row is the row of its statement. A
@@ -54,15 +54,15 @@ static void skeleton_checked(const GuiPaneTable *table)
                                      "end\n";
     static const char s_refused[] = "skeleton t\nbone hero\nbone\n";
     static const char s_skeleton_key[] = "structure_skeleton";
-    CliShape shape;
-    cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_skeleton_key, .text = s_skeleton,
+    EditorShape shape;
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_skeleton_key, .text = s_skeleton,
                          .size = sizeof(s_skeleton) - 1u, .shape = &shape) &&
-                  EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = s_skeleton_key, .path = "hero.skeleton"),
+                  EMBED_CALL(code_outline.read, OutlineCfg, .key = s_skeleton_key, .path = "hero.skeleton"),
               "the outline of a skeleton is read");
-    const unsigned int rows = EMBED_CALL(cli_outline.rows, CliOutlineCfg, .at = 0u);
+    const unsigned int rows = EMBED_CALL(code_outline.rows, OutlineCfg, .at = 0u);
     cli_check(rows == 9u, "a skeleton has a row for each record and each group of its tree");
-    CliOutlineRow first;
-    cli_check(EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = 0u, .row = &first) && (first.line == 1ULL) &&
+    CodeOutlineRow first;
+    cli_check(EMBED_CALL(code_outline.row, OutlineCfg, .at = 0u, .row = &first) && (first.line == 1ULL) &&
                   row_is("hero", "bone", 0u, 1ULL),
               "the root bone is the first row");
     cli_check(row_is("arm", "bone", 1u, 2ULL) && row_is("sleeve", "slot", 2u, 4ULL) && row_is("hand", "bone", 2u, 3ULL),
@@ -73,15 +73,15 @@ static void skeleton_checked(const GuiPaneTable *table)
               "the cursor on the line of a `slot` is in the row of the `slot`, out of the order of the lines");
     cli_check(EMBED_CALL(table->current, GuiPaneCfg, .cursor_line = 7ULL) == 8,
               "the cursor in an animation is in the row of the animation");
-    cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_skeleton_key, .text = s_refused,
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_skeleton_key, .text = s_refused,
                          .size = sizeof(s_refused) - 1u, .shape = &shape) &&
-                  EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = s_skeleton_key, .path = "hero.skeleton") &&
-                  (EMBED_CALL(cli_outline.rows, CliOutlineCfg, .at = 0u) == rows),
+                  EMBED_CALL(code_outline.read, OutlineCfg, .key = s_skeleton_key, .path = "hero.skeleton") &&
+                  (EMBED_CALL(code_outline.rows, OutlineCfg, .at = 0u) == rows),
               "a skeleton that refuses keeps the rows of its last read");
-    cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "structure_refused", .text = s_refused,
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = "structure_refused", .text = s_refused,
                          .size = sizeof(s_refused) - 1u, .shape = &shape) &&
-                  EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = "structure_refused", .path = "other.skeleton") &&
-                  (EMBED_CALL(cli_outline.rows, CliOutlineCfg, .at = 0u) == 0u),
+                  EMBED_CALL(code_outline.read, OutlineCfg, .key = "structure_refused", .path = "other.skeleton") &&
+                  (EMBED_CALL(code_outline.rows, OutlineCfg, .at = 0u) == 0u),
               "a skeleton of another key that refuses has no rows");
 }
 
@@ -89,23 +89,23 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    EMBED_CALL(gui_frame_displayed.side, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
 
     static const char s_text[] = "int top;\n"
                                  "static void helper(void)\n"
@@ -116,34 +116,34 @@ int program_main(int word_count, char **words)
                                  "{\n"
                                  "    return 0;\n"
                                  "}\n";
-    CliShape shape;
-    cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
+    EditorShape shape;
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
                          .size = sizeof(s_text) - 1u, .shape = &shape),
               "the text is stored");
-    cli_check(EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = s_key, .path = "check.c"),
+    cli_check(EMBED_CALL(code_outline.read, OutlineCfg, .key = s_key, .path = "check.c"),
               "the text's outline is read");
-    const unsigned int rows = EMBED_CALL(cli_outline.rows, CliOutlineCfg, .at = 0u);
+    const unsigned int rows = EMBED_CALL(code_outline.rows, OutlineCfg, .at = 0u);
     cli_check(rows >= 2u, "the text's declarations are read as rows");
-    cli_check(!EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = s_key, .path = "check.c") &&
-                  (EMBED_CALL(cli_outline.rows, CliOutlineCfg, .at = 0u) == rows),
+    cli_check(!EMBED_CALL(code_outline.read, OutlineCfg, .key = s_key, .path = "check.c") &&
+                  (EMBED_CALL(code_outline.rows, OutlineCfg, .at = 0u) == rows),
               "read again for the same text, the outline located stands");
-    cli_check(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
+    cli_check(EMBED_CALL(document_text.store, DocumentTextCfg, .key = s_key, .text = s_text,
                          .size = sizeof(s_text) - 1u, .shape = &shape) &&
-                  EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = s_key, .path = "check.c"),
+                  EMBED_CALL(code_outline.read, OutlineCfg, .key = s_key, .path = "check.c"),
               "a text stored anew is read anew");
-    CliOutlineRow helper;
-    CliOutlineRow entry;
+    CodeOutlineRow helper;
+    CodeOutlineRow entry;
     cli_check(row_with_name("helper", &helper) && (helper.line == 1ULL) && (helper.depth == 0u) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = helper.type, .cap = CLI_POOL_BYTES, .other = "function", .other_cap = 9u}),
+                      .src = helper.type, .cap = POOL_BYTES, .other = "function", .other_cap = 9u}),
               "helper is a function on the second line at the top level");
     cli_check(row_with_name("main", &entry) && (entry.line == 5ULL), "main is on the sixth line");
-    CliOutlineRow first;
-    CliOutlineRow second;
-    cli_check(EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = 0u, .row = &first) &&
-                  EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = 1u, .row = &second) && (first.line <= second.line),
+    CodeOutlineRow first;
+    CodeOutlineRow second;
+    cli_check(EMBED_CALL(code_outline.row, OutlineCfg, .at = 0u, .row = &first) &&
+                  EMBED_CALL(code_outline.row, OutlineCfg, .at = 1u, .row = &second) && (first.line <= second.line),
               "the rows are in the order of their lines");
-    cli_check(!EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = rows, .row = &first), "no row is past the last");
+    cli_check(!EMBED_CALL(code_outline.row, OutlineCfg, .at = rows, .row = &first), "no row is past the last");
 
     const GuiPaneTable *const table = &gui_structure_table;
     cli_check(EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = "structure") == table,
@@ -153,7 +153,7 @@ int program_main(int word_count, char **words)
     cli_check((pane.pointed == GUI_PANE_NONE) && (pane.scroll == 0u) && (pane.action == 0u),
               "the pane begins pointing at no row and no action");
     unsigned int main_row = 0u;
-    for (unsigned int at = 0u; EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = at, .row = &first); at += 1u)
+    for (unsigned int at = 0u; EMBED_CALL(code_outline.row, OutlineCfg, .at = at, .row = &first); at += 1u)
     {
         main_row = (first.line == entry.line) ? at : main_row;
     }
@@ -162,19 +162,19 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(table->current, GuiPaneCfg, .cursor_line = 0ULL) <= 0,
               "the cursor on the first line is in the first row or none");
 
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Structure", .tree = "", .cursor_line = 7ULL);
-    const GuiRect main_rect =
+    const Rect main_rect =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_read = &pane, .row = main_row);
     const unsigned int other_row = (main_row == 0u) ? 1u : 0u;
-    const GuiRect other_rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame,
+    const Rect other_rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame,
                                           .pane_read = &pane, .row = other_row);
-    const GuiColor on_main =
+    const Color on_main =
         raster.pixels[((unsigned int)(main_rect.y + 2) * raster.width) + (unsigned int)main_rect.x + 2u];
-    const GuiColor on_other =
+    const Color on_other =
         raster.pixels[((unsigned int)(other_rect.y + 2) * raster.width) + (unsigned int)other_rect.x + 2u];
     cli_check(on_main != on_other, "the cursor's row is drawn on a ground of its own");
     cli_check(main_rect.y == EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame) +
@@ -209,13 +209,13 @@ int program_main(int word_count, char **words)
 
     skeleton_checked(table);
 
-    EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = "check:none", .path = "none.c");
-    cli_check(EMBED_CALL(cli_outline.rows, CliOutlineCfg, .at = 0u) == 0u, "no text under a key leaves no rows");
+    EMBED_CALL(code_outline.read, OutlineCfg, .key = "check:none", .path = "none.c");
+    cli_check(EMBED_CALL(code_outline.rows, OutlineCfg, .at = 0u) == 0u, "no text under a key leaves no rows");
 
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

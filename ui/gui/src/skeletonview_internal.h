@@ -51,43 +51,43 @@ extern const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS
 // show. The Graph takes the ruler, the names and the room of the keys of the Dopesheet
 typedef struct
 {
-    GuiRect bar;
-    GuiRect words[GUI_SKELETONVIEW_WORDS];
-    GuiRect viewport;
-    GuiRect box;
+    Rect bar;
+    Rect words[GUI_SKELETONVIEW_WORDS];
+    Rect viewport;
+    Rect box;
     float units;
-    GuiRect tree;
+    Rect tree;
     int row;
     unsigned int first;
-    GuiRect modes[GUI_SKELETONVIEW_MODES];
-    GuiRect sheet;
-    GuiRect controls[GUI_SKELETONVIEW_CONTROLS];
-    GuiRect head;
-    GuiRect ruler;
-    GuiRect names;
-    GuiRect keys;
+    Rect modes[GUI_SKELETONVIEW_MODES];
+    Rect sheet;
+    Rect controls[GUI_SKELETONVIEW_CONTROLS];
+    Rect head;
+    Rect ruler;
+    Rect names;
+    Rect keys;
     float step;
-    GuiRect keying[GUI_SKELETONVIEW_TOOLS];
-    GuiRect automatic;
-    GuiRect tabs[GUI_SKELETONVIEW_TABS];
-    GuiRect plotting[GUI_SKELETONVIEW_PLOT_WORDS];
+    Rect keying[GUI_SKELETONVIEW_TOOLS];
+    Rect automatic;
+    Rect tabs[GUI_SKELETONVIEW_TABS];
+    Rect plotting[GUI_SKELETONVIEW_PLOT_WORDS];
 } SkeletonviewLaid;
 
 typedef struct
 {
-    const GuiWorkCfg *work;
+    const WorkCfg *work;
     int pixels;
     const CliSkeletonEditorShown *shown;
     CliSkeletonEditorShown *shown_out;
     SkeletonviewLaid *laid_out;
     const SkeletonviewLaid *laid;
     unsigned int at;
-    GuiRect rect;
+    Rect rect;
     int x;
     int y;
     const char *text;
     unsigned long long length;
-    GuiColor color;
+    Color color;
     float place;
     int start;
     unsigned long long lit;
@@ -98,7 +98,7 @@ typedef struct
 // `pixels` of the page at the frame's scale
 EMBED_INLINE int skeletonview_scaled(const SkeletonviewCtx *args)
 {
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels,
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels,
                       .scale = args->work->frame->scale);
 }
 
@@ -119,25 +119,25 @@ EMBED_INLINE unsigned long long skeletonview_word_length(const SkeletonviewCtx *
 // `rect` filled with `color`, no further than the view
 EMBED_INLINE void skeletonview_fill(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = work->raster,
+    const WorkCfg *const work = args->work;
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
                .rect =
-                   EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->rect, .other = work->rect),
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect),
                .color = args->color);
 }
 
 // `length` bytes of `text` drawn from `x` in the interface face, its baseline centered in `rect`
 EMBED_INLINE void skeletonview_text(const SkeletonviewCtx *args)
 {
-    const GuiWorkCfg *const work = args->work;
+    const WorkCfg *const work = args->work;
     const unsigned int size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work);
     (void)EMBED_CALL(
-        gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
-        .face = GUI_FACE_HEAD, .size = size, .x_f32 = (float)args->x,
-        .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = work->glyphs, .face = GUI_FACE_HEAD,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = work->raster, .glyphs = work->glyphs,
+        .face = FACE_HEAD, .size = size, .x_f32 = (float)args->x,
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = work->glyphs, .face = FACE_HEAD,
                         .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
         .text = args->text, .length = args->length, .color = args->color,
-        .clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->rect, .other = work->rect));
+        .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
 }
 
 // the most pixels from the plot of the Graph that a place goes before it stops, far inside an int
@@ -146,7 +146,7 @@ EMBED_INLINE void skeletonview_text(const SkeletonviewCtx *args)
 // the place across the plot of the Graph of the frame `place`
 EMBED_INLINE int skeletonview_plot_x(const SkeletonviewCtx *args)
 {
-    const GuiRect plot = args->laid->keys;
+    const Rect plot = args->laid->keys;
     const float *const box = args->shown->plot;
     const float across = (box[2] > 0.0f) ? box[2] : 1.0f;
     const float x = (float)plot.x + (((args->place - box[0]) / across) * (float)plot.width);
@@ -157,7 +157,7 @@ EMBED_INLINE int skeletonview_plot_x(const SkeletonviewCtx *args)
 // the place down the plot of the Graph of the value `place`
 EMBED_INLINE int skeletonview_plot_y(const SkeletonviewCtx *args)
 {
-    const GuiRect plot = args->laid->keys;
+    const Rect plot = args->laid->keys;
     const float *const box = args->shown->plot;
     const float up = (box[3] > 0.0f) ? box[3] : 1.0f;
     const float y = (float)(plot.y + plot.height) - (((args->place - box[1]) / up) * (float)plot.height);
@@ -174,7 +174,7 @@ typedef struct
 
 EMBED_INLINE SkeletonviewPlotPlace skeletonview_plot_place(const SkeletonviewCtx *args)
 {
-    const GuiRect plot = args->laid->keys;
+    const Rect plot = args->laid->keys;
     const float *const box = args->shown->plot;
     // a place in the view is a few thousand pixels, far inside a float
     const float across = (float)((plot.width > 0) ? plot.width : 1);
@@ -186,7 +186,7 @@ EMBED_INLINE SkeletonviewPlotPlace skeletonview_plot_place(const SkeletonviewCtx
 // what the model shows into `shown_out`, and the view laid out from it (skeletonview.c)
 void skeletonview_read(const SkeletonviewCtx *args);
 // the view drawn (skeletonview_draw.c)
-void skeletonview_drawn(const GuiWorkCfg *args);
+void skeletonview_drawn(const WorkCfg *args);
 // The parts of the Dopesheet laid out in `laid_out` from its rectangle and the frames that `shown` gives
 // (skeletonview_sheet.c)
 void skeletonview_sheet_laid(const SkeletonviewCtx *args);
@@ -194,12 +194,12 @@ void skeletonview_sheet_laid(const SkeletonviewCtx *args);
 // place is outside the rows and the ruler (skeletonview_sheet.c)
 int skeletonview_sheet_hit(const SkeletonviewCtx *args);
 // The press on the part of the Dopesheet at the index of `work` used. The answer is that of the work host, and
-// GUI_WORK_PASSED where the index is outside the Dopesheet (skeletonview_sheet.c)
+// WORK_PASSED where the index is outside the Dopesheet (skeletonview_sheet.c)
 unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args);
 // the wheel over the rows of the Dopesheet scrolls them. 1, or 0 where the place is outside them (skeletonview_sheet.c)
 int skeletonview_sheet_wheel(const SkeletonviewCtx *args);
-// A move of the pointer while a press on the Dopesheet holds: a drag of keys or of a box. GUI_WORK_EDITED where the
-// text changed, GUI_WORK_CURSOR where the box moved, and else GUI_WORK_PASSED (skeletonview_sheet.c)
+// A move of the pointer while a press on the Dopesheet holds: a drag of keys or of a box. WORK_EDITED where the
+// text changed, WORK_CURSOR where the box moved, and else WORK_PASSED (skeletonview_sheet.c)
 unsigned int skeletonview_sheet_swept(const SkeletonviewCtx *args);
 // The ruler, the names and the keys of the Dopesheet drawn. The rows whose statement holds the line `lit` of the cursor
 // stand on the hover's ground (skeletonview_sheet.c)
@@ -208,12 +208,12 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args);
 // is outside the names, the plot and its ruler (skeletonview_graph.c)
 int skeletonview_graph_hit(const SkeletonviewCtx *args);
 // The press on the part of the Graph at the index of `work` used. The answer is that of the work host, and
-// GUI_WORK_PASSED where the index is outside the Graph (skeletonview_graph.c)
+// WORK_PASSED where the index is outside the Graph (skeletonview_graph.c)
 unsigned int skeletonview_graph_press(const SkeletonviewCtx *args);
 // The wheel over the plot zooms it, and the wheel over the names scrolls them. 1, or 0 where the place is outside
 // them (skeletonview_graph.c)
 int skeletonview_graph_wheel(const SkeletonviewCtx *args);
-// A press of the right button on the plot holds it for a drag, and the view takes it. GUI_WORK_PASSED elsewhere
+// A press of the right button on the plot holds it for a drag, and the view takes it. WORK_PASSED elsewhere
 // (skeletonview_graph.c)
 unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args);
 // A move while the plot holds pans it with the pointer, and with Alt down zooms each axis apart. 1, or 0 where the
@@ -225,11 +225,11 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args);
 // The key of a curve on show whose square holds the place of `work`, into its `index_out`. 1, or 0 where none does
 // (skeletonview_plot.c)
 int skeletonview_plot_hit(const SkeletonviewCtx *args);
-// The press on a key of the plot or on its empty room used. The answer is that of the work host, and GUI_WORK_PASSED
+// The press on a key of the plot or on its empty room used. The answer is that of the work host, and WORK_PASSED
 // where the index is neither (skeletonview_plot.c)
 unsigned int skeletonview_plot_press(const SkeletonviewCtx *args);
-// A move of the pointer while a press on the plot holds: a drag of keys or of a box. GUI_WORK_EDITED where the text
-// changed, GUI_WORK_CURSOR where the box moved, and else GUI_WORK_PASSED (skeletonview_plot.c)
+// A move of the pointer while a press on the plot holds: a drag of keys or of a box. WORK_EDITED where the text
+// changed, WORK_CURSOR where the box moved, and else WORK_PASSED (skeletonview_plot.c)
 unsigned int skeletonview_plot_moved(const SkeletonviewCtx *args);
 // the box of a drag in the plot, as an outline of the link color from its corners (skeletonview_plot.c)
 void skeletonview_plot_box_draw(const SkeletonviewCtx *args);

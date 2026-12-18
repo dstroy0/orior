@@ -11,7 +11,7 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the folder of the suite, and the bytes of the last PDF read back
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 static char s_pdf[1u << 23u];
 static unsigned long long s_pdf_bytes;
 
@@ -28,13 +28,13 @@ void tearDown(void)
 // `text` written as a PDF named `name` in the suite's folder, its pages counted, and its bytes read back
 static unsigned int pdf_read(const char *text, unsigned long long length, const char *name)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, name);
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned int pages = 0u;
     const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = text, .length = length, .path = path,
@@ -110,7 +110,7 @@ void test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf(void)
 {
     // the suite runs in build/cli_unit, two folders under the tree's top
     static const char s_paper[] = "../../theory/theory/crystallography";
-    char source[CLI_PATH_MAX_LEN];
+    char source[PATH_MAX_LEN];
     VerbaLinea named = {source, sizeof(source), 0ULL};
     mmgr_line_put(&named, s_paper);
     mmgr_line_put(&named, "/main.tex");
@@ -118,12 +118,12 @@ void test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf(void)
     static char s_text[1u << 16u];
     unsigned long long got = 0ULL;
     TEST_ASSERT_TRUE(platform_file_read(source, s_text, sizeof(s_text) - 1u, &got));
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, s_folder);
     mmgr_line_put(&line, "/crystallography.pdf");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned int pages = 0u;
     const int written = EMBED_CALL(cli_latex_pdf.written, CliLatexPdfCfg, .text = s_text, .length = got, .path = path,

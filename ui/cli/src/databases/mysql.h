@@ -28,10 +28,10 @@ typedef struct CliMysql CliMysql;
 // id there
 typedef struct
 {
-    char host[CLI_NAME_MAX_LEN];
+    char host[NAME_MAX_LEN];
     unsigned int port;
-    char user[CLI_NAME_MAX_LEN];
-    char password[CLI_NAME_MAX_LEN];
+    char user[NAME_MAX_LEN];
+    char password[NAME_MAX_LEN];
     unsigned int id;
 } CliMysqlCancel;
 

@@ -12,7 +12,7 @@ typedef struct
 {
     unsigned int from;
     unsigned int to;
-} CliSignatureParameter;
+} SignatureParameter;
 
 // A signature: the label and how long, and its parameters. Also the parameter that the cursor's argument answers, -1
 // for none, and the parameters that the arguments differ from, each a place among the parameters. Last, the
@@ -22,28 +22,28 @@ typedef struct
     const char *label;
     unsigned long long length;
     unsigned int parameters;
-    CliSignatureParameter *parameter;
+    SignatureParameter *parameter;
     int active;
     unsigned int differing;
     unsigned int *differs;
     const char *doc;
     unsigned long long doc_length;
-} CliSignaturePanel;
+} SignaturePanel;
 
 // the max parameters a signature's store holds, the max bytes of its label with its end, and of its documentation
-#define CLI_SIGNATURE_PARAMETERS 64u
-#define CLI_SIGNATURE_LABEL 4096u
-#define CLI_SIGNATURE_DOC (1u << 16u)
+#define SIGNATURE_PARAMETERS 64u
+#define SIGNATURE_LABEL 4096u
+#define SIGNATURE_DOC (1u << 16u)
 
 // A signature's store, which alone holds a signature: the panel, whose pointers point into the arrays after it. They
 // are the parameters, the places that differ, the label and the documentation
 typedef struct
 {
-    CliSignaturePanel panel;
-    CliSignatureParameter parameter[CLI_SIGNATURE_PARAMETERS];
-    unsigned int differs[CLI_SIGNATURE_PARAMETERS];
-    char label[CLI_SIGNATURE_LABEL];
-    char doc[CLI_SIGNATURE_DOC];
-} CliSignatureStore;
+    SignaturePanel panel;
+    SignatureParameter parameter[SIGNATURE_PARAMETERS];
+    unsigned int differs[SIGNATURE_PARAMETERS];
+    char label[SIGNATURE_LABEL];
+    char doc[SIGNATURE_DOC];
+} SignatureStore;
 
 #endif

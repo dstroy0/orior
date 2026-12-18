@@ -41,7 +41,7 @@ CROSS_WORDS = ["-std=c11", "-fsyntax-only", "-Wall", "-Wextra", "-Wconversion", 
                "-Wdouble-promotion", "-Wfloat-conversion", "-I", "includes/mmgr/include", "-I", "includes/mmgr/src",
                "-I", "includes/embedded_types/include", "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0",
                "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1",
-               "-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)"]
+               "-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)"]
 # A warning that the house style gives and keeps: a compound literal names the fields that it sets, and no others
 CROSS_HOUSE = "missing field"
 # The names that the tree bans, each as its length and the SHA-256 of its lower case. The file holds no name

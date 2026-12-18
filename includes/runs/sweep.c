@@ -293,7 +293,7 @@ int query_sweep_run(const QueryLoopCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     if (args->count != 0u)
     {
-        mmgr_line_put(err_msg, cli_message("sweep.sweep-takes-no-words"));
+        mmgr_line_put(err_msg, command_line_message("sweep.sweep-takes-no-words"));
         return -1;
     }
     EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "QRY", .value = "");
@@ -337,7 +337,7 @@ int query_sweep_run(const QueryLoopCfg *args)
     }
     if (!timed)
     {
-        mmgr_line_put(err_msg, cli_message("sweep.sweep-s-bytes-could"));
+        mmgr_line_put(err_msg, command_line_message("sweep.sweep-s-bytes-could"));
         return -1;
     }
     return EMBED_CALL(sweep_pick, SweepCtx, .context = context, .own = &own);
@@ -351,8 +351,8 @@ void query_swept_again(const QueryRetentionContextCtx *args)
     const int supplied = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
                                     .name = "QRY_SWEEP_HOURS", .value_out = text, .capacity = sizeof(text));
     hours = supplied
-                ? EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = text, .at = 0ULL,
-                             .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}), .end = NULL)
+                ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = 0ULL,
+                             .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), .end = NULL)
                 : 0ULL;
     hours = (hours != 0ULL) ? hours : 12ULL;
     char folder[QUERY_PATH_MAX_LEN];

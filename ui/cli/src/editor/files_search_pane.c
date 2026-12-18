@@ -27,7 +27,7 @@
 #define SEARCH_CHARACTERS (CLI_HIT_TEXT + 1u)
 #define SEARCH_SET_KEY "search.set"
 #define SEARCH_SETS_KEY "search.sets"
-#define SEARCH_WHOLE cli_message("search-pane.whole-project")
+#define SEARCH_WHOLE command_line_message("search-pane.whole-project")
 // a part of a cell rounded up to the alignment every part of it has
 #define SEARCH_ALIGNED(bytes_) ((((unsigned long long)(bytes_)) + 15ULL) & ~15ULL)
 
@@ -50,7 +50,7 @@ typedef struct
 // whether it holds the matches. The search run reads the set's patterns into its own scratch as it runs
 typedef struct
 {
-    CliTyped query;
+    Typed query;
     CliSearching how;
     unsigned int set;
     unsigned int sets;
@@ -104,7 +104,7 @@ EMBED_INLINE unsigned int search_sets_read(const FilesSearchPaneCtx *args)
     Search *const search = &s_search;
     // the sets' text read out of the pane's own cell into a cell of this call
     char *const sets_text =
-        (s_sets != NULL) ? g_platform_guard->temporary_buf_alloc(s_sets_bytes + 1ULL, g_cli_search_pane_owner) : NULL;
+        (s_sets != NULL) ? g_platform_guard->temporary_buf_alloc(s_sets_bytes + 1ULL, g_search_pane_owner) : NULL;
     if (sets_text != NULL)
     {
         (void)g_platform_guard->movable_buf_read(
@@ -123,12 +123,12 @@ EMBED_INLINE unsigned int search_sets_read(const FilesSearchPaneCtx *args)
         *args->count_out = 0u;
     }
     const unsigned long long size =
-        (sets != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = sets, .cap = CLI_POOL_BYTES}) : 0ULL;
+        (sets != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = sets, .cap = POOL_BYTES}) : 0ULL;
     for (unsigned long long at = 0ULL; at < size;)
     {
-        const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                   .text = sets, .at = at, .size = size, .set = "\n");
-        const unsigned long long from = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+        const unsigned long long from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                    .text = sets, .at = at, .size = end, .set = " \t\r");
         const unsigned long long to =
             end - cellul.span_last(&(CatenaFinitaCfg){.src = sets + from, .cap = end - from, .other = " \t\r"});
@@ -172,7 +172,7 @@ EMBED_INLINE unsigned int search_sets_read(const FilesSearchPaneCtx *args)
                    .size = ((args->set != 0u) && (lines_to > lines_from)) ? lines_to - lines_from : 0ULL,
                    .patterns_out = args->patterns);
     }
-    g_platform_guard->buf_release(sets_text, g_cli_search_pane_owner);
+    g_platform_guard->buf_release(sets_text, g_search_pane_owner);
     return count;
 }
 
@@ -292,7 +292,7 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
     search->searched = 0;
     if (search->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(search->cell, g_cli_search_pane_owner);
+        (void)g_platform_guard->movable_buf_release(search->cell, g_search_pane_owner);
     }
     search->cell = NULL;
     search->files = 0u;
@@ -303,9 +303,9 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
     // the query copied out of the typed text's cell for the search
     char query[CLI_SEARCH_QUERY_MAX];
     const unsigned long long query_length =
-        EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed_read = &search->query, .dst = query, .capacity = sizeof(query));
+        EMBED_CALL(text_typed.copy, TypedCfg, .typed_read = &search->query, .dst = query, .capacity = sizeof(query));
     // a query of blanks alone ends at its first byte that is not one
-    const unsigned long long blank = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+    const unsigned long long blank = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                 .text = query, .at = 0ULL, .size = query_length, .set = " \t");
     if ((blank == query_length) || (args->root == NULL))
     {
@@ -314,21 +314,21 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
     }
     // The run's scratch, in the temporary tier: the error line, and the set's patterns. For a regular expression it
     // holds the pattern, its work state, the match's spans and a line's characters, each part aligned
-    const unsigned long long patterns_at = SEARCH_ALIGNED(CLI_ERR_MSG_MAX_LEN);
+    const unsigned long long patterns_at = SEARCH_ALIGNED(ERR_MSG_MAX_LEN);
     const unsigned long long regexp_at = patterns_at + SEARCH_ALIGNED(sizeof(CliPatterns));
     const unsigned long long work_state_at = regexp_at + SEARCH_ALIGNED(sizeof(Regexp));
     const unsigned long long groups_at = work_state_at + SEARCH_ALIGNED(sizeof(RegexpWorkState));
     const unsigned long long characters_at = groups_at + SEARCH_ALIGNED(sizeof(RegexpSpan) * (REGEXP_GROUPS + 1ULL));
     const unsigned long long scratch_bytes =
         search->how.regex ? characters_at + SEARCH_ALIGNED(sizeof(unsigned int) * SEARCH_CHARACTERS) : regexp_at;
-    char *const scratch = g_platform_guard->temporary_buf_alloc(scratch_bytes, g_cli_search_pane_owner);
+    char *const scratch = g_platform_guard->temporary_buf_alloc(scratch_bytes, g_search_pane_owner);
     if (scratch == NULL)
     {
         cli_search_located_free();
         return;
     }
     search->searched = 1;
-    VerbaLinea err_msg = {scratch, CLI_ERR_MSG_MAX_LEN, 0ULL};
+    VerbaLinea err_msg = {scratch, ERR_MSG_MAX_LEN, 0ULL};
     CliPatterns *const patterns = (CliPatterns *)(void *)(scratch + patterns_at);
     search->sets = EMBED_CALL(search_sets_read, FilesSearchPaneCtx, .set = search->set, .patterns = patterns);
     Regexp *const regexp = search->how.regex ? (Regexp *)(void *)(scratch + regexp_at) : NULL;
@@ -343,7 +343,7 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
                                  .flags = search->how.match_case ? "" : "i", .err_msg = &err_msg);
         err_msg.at = 0ULL;
     }
-    const int found = EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = args->root,
+    const int found = EMBED_CALL(cli_files_root_out_err_msg.search, FilesRootOutErrMsgCfg, .root = args->root,
                                  .query = query, .how = search->how, .set = patterns, .out = NULL, .err_msg = &err_msg,
                                  .each = NULL, .context = NULL, .located = 1);
     const unsigned int files = cli_search_located_files();
@@ -353,24 +353,24 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
     const unsigned long long cell_bytes =
         SEARCH_FILE_AT(files) + (regexp_read ? (unsigned long long)hits * sizeof(unsigned int) : 0ULL);
     search->cell =
-        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_cli_search_pane_owner) : NULL;
+        (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_search_pane_owner) : NULL;
     if ((cell_bytes != 0ULL) && (search->cell == NULL))
     {
         search->searched = 0;
         cli_search_located_free();
-        g_platform_guard->buf_release(scratch, g_cli_search_pane_owner);
+        g_platform_guard->buf_release(scratch, g_search_pane_owner);
         return;
     }
     search->files = files;
     search->matched = regexp_read;
     for (unsigned int at = 0u; at < files; at += 1u)
     {
-        char path[CLI_PATH_MAX_LEN];
+        char path[PATH_MAX_LEN];
         (void)cli_search_located_path(&(CliSearchLocatedCfg){.file = at, .path_out = path});
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
-        // a path's bytes are below CLI_PATH_MAX_LEN, which an unsigned int counts
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
+        // a path's bytes are below PATH_MAX_LEN, which an unsigned int counts
         const SearchFile file = {0u, (unsigned int)length,
-                                 (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+                                 (unsigned int)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                           .text = path, .at = length, .set = "/"),
                                  0};
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -397,7 +397,7 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
     }
     else if (hits == 0u)
     {
-        mmgr_line_put(&report, cli_message("files-search-pane.no-results-found"));
+        mmgr_line_put(&report, command_line_message("files-search-pane.no-results-found"));
     }
     else
     {
@@ -405,30 +405,31 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
         const char *const results_id = (hits >= CLI_HITS_MAX) ? "files-search-pane.results-more"
                                        : (hits == 1u)         ? "files-search-pane.result"
                                                               : "files-search-pane.results";
-        char results[CLI_ERR_MSG_MAX_LEN];
-        char in_files[CLI_ERR_MSG_MAX_LEN];
+        char results[ERR_MSG_MAX_LEN];
+        char in_files[ERR_MSG_MAX_LEN];
         VerbaLinea results_line = {results, sizeof(results), 0ULL};
         VerbaLinea files_line = {in_files, sizeof(in_files), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = results_id,
+        command_line_message_put(&(MessageCfg){.id = results_id,
                                          .out = &results_line,
                                          .number_names = (const char *const[]){"count"},
                                          .numbers = (const unsigned long long[]){hits},
                                          .number_count = 1u});
-        cli_message_put(&(CliMessageCfg){.id = (files == 1u) ? "files-search-pane.file" : "files-search-pane.files",
-                                         .out = &files_line,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){files},
-                                         .number_count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = (files == 1u) ? "files-search-pane.file" : "files-search-pane.files",
+                          .out = &files_line,
+                          .number_names = (const char *const[]){"count"},
+                          .numbers = (const unsigned long long[]){files},
+                          .number_count = 1u});
         (void)mmgr_line_finish(&results_line);
         (void)mmgr_line_finish(&files_line);
-        cli_message_put(&(CliMessageCfg){.id = "files-search-pane.results-in-files",
+        command_line_message_put(&(MessageCfg){.id = "files-search-pane.results-in-files",
                                          .out = &report,
                                          .names = (const char *const[]){"results", "files"},
                                          .values = (const char *const[]){results, in_files},
                                          .count = 2u});
     }
     search->report_length = mmgr_line_finish(&report) ? report.at : 0ULL;
-    g_platform_guard->buf_release(scratch, g_cli_search_pane_owner);
+    g_platform_guard->buf_release(scratch, g_search_pane_owner);
 }
 
 // a change to the query or its choices at `now_ms`: the rest begins
@@ -442,31 +443,31 @@ void cli_search_pane_begin(const CliSearchPaneCfg *args)
 {
     s_woken = args->woken;
     // the sets' text copied out of the entries into the pane's own cell, through a cell of this call
-    (void)g_platform_guard->movable_buf_release(s_sets, g_cli_search_pane_owner);
+    (void)g_platform_guard->movable_buf_release(s_sets, g_search_pane_owner);
     s_sets = NULL;
     s_sets_bytes = 0ULL;
     const unsigned long long sets_size =
-        cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = SEARCH_SETS_KEY});
-    char *const sets_text = (sets_size != CLI_STATE_NONE)
-                                ? g_platform_guard->temporary_buf_alloc(sets_size + 1ULL, g_cli_search_pane_owner)
+        state_entry_size(&(StateEntryCfg){.entries = args->entries, .key = SEARCH_SETS_KEY});
+    char *const sets_text = (sets_size != STATE_NONE)
+                                ? g_platform_guard->temporary_buf_alloc(sets_size + 1ULL, g_search_pane_owner)
                                 : NULL;
     const int sets_read =
         (sets_text != NULL) &&
-        (cli_state_entry_value(&(CliStateEntryCfg){
+        (state_entry_value(&(StateEntryCfg){
              .entries = args->entries, .key = SEARCH_SETS_KEY, .out = sets_text, .capacity = sets_size + 1ULL}) !=
          NULL);
-    s_sets = sets_read ? g_platform_guard->movable_buf_alloc(sets_size + 1ULL, g_cli_search_pane_owner) : NULL;
+    s_sets = sets_read ? g_platform_guard->movable_buf_alloc(sets_size + 1ULL, g_search_pane_owner) : NULL;
     if (s_sets != NULL)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_sets, .offset = 0ULL, .src = sets_text, .bytes = sets_size + 1ULL});
         s_sets_bytes = sets_size;
     }
-    g_platform_guard->buf_release(sets_text, g_cli_search_pane_owner);
+    g_platform_guard->buf_release(sets_text, g_search_pane_owner);
     Search *const search = &s_search;
     // the set saved found by its name among the sets listed
     char saved_name[CLI_SEARCH_NAME_MAX];
-    const char *const saved = cli_state_entry_value(&(CliStateEntryCfg){
+    const char *const saved = state_entry_value(&(StateEntryCfg){
         .entries = args->entries, .key = SEARCH_SET_KEY, .out = saved_name, .capacity = sizeof(saved_name)});
     unsigned int found = 0u;
     search->sets = EMBED_CALL(search_sets_read, FilesSearchPaneCtx, .set = 0u,
@@ -478,8 +479,8 @@ void cli_search_pane_begin(const CliSearchPaneCfg *args)
 void cli_search_pane_type(const CliSearchPaneCfg *args)
 {
     const unsigned long long before = s_search.query.length;
-    EMBED_CALL(cli_typed.put, CliTypedCfg, .typed = &s_search.query, .text = args->text, .size = args->size,
-               .max = CLI_SEARCH_QUERY_MAX, .owner = g_cli_search_pane_owner);
+    EMBED_CALL(text_typed.put, TypedCfg, .typed = &s_search.query, .text = args->text, .size = args->size,
+               .max = CLI_SEARCH_QUERY_MAX, .owner = g_search_pane_owner);
     if (s_search.query.length != before)
     {
         EMBED_CALL(search_changed, FilesSearchPaneCtx, .now_ms = args->now_ms);
@@ -490,7 +491,7 @@ int cli_search_pane_key(const CliSearchPaneCfg *args)
 {
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))
     {
-        EMBED_CALL(cli_typed.erase, CliTypedCfg, .typed = &s_search.query, .owner = g_cli_search_pane_owner);
+        EMBED_CALL(text_typed.erase, TypedCfg, .typed = &s_search.query, .owner = g_search_pane_owner);
         EMBED_CALL(search_changed, FilesSearchPaneCtx, .now_ms = args->now_ms);
         return 1;
     }
@@ -528,22 +529,22 @@ void cli_search_pane_option(const CliSearchPaneCfg *args)
         search->sets = EMBED_CALL(search_sets_read, FilesSearchPaneCtx, .set = search->set);
         // the set's name as its own text, with the folder the save writes into, in the temporary tier for the save
         char *const folder = g_platform_guard->temporary_buf_alloc(
-            CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN + search->set_name_length + 1ULL, g_cli_search_pane_owner);
+            PATH_MAX_LEN + ERR_MSG_MAX_LEN + search->set_name_length + 1ULL, g_search_pane_owner);
         if (folder == NULL)
         {
             break;
         }
-        VerbaLinea err_msg = {folder + CLI_PATH_MAX_LEN, CLI_ERR_MSG_MAX_LEN, 0ULL};
-        char *const value = folder + CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN;
+        VerbaLinea err_msg = {folder + PATH_MAX_LEN, ERR_MSG_MAX_LEN, 0ULL};
+        char *const value = folder + PATH_MAX_LEN + ERR_MSG_MAX_LEN;
         const unsigned long long length = (search->set != 0u) ? search->set_name_length : 0ULL;
         memor.cpy(&(MemoriaCfg){.dst = value, .src = search->set_name, .bytes = length});
         value[length] = '\0';
-        if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+        if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
         {
-            (void)cli_state_value_save(
-                &(CliStateValueCfg){.folder = folder, .key = SEARCH_SET_KEY, .value = value, .err_msg = &err_msg});
+            (void)state_value_save(
+                &(StateValueCfg){.folder = folder, .key = SEARCH_SET_KEY, .value = value, .err_msg = &err_msg});
         }
-        g_platform_guard->buf_release(folder, g_cli_search_pane_owner);
+        g_platform_guard->buf_release(folder, g_search_pane_owner);
         break;
     }
     default:
@@ -571,7 +572,7 @@ int cli_search_pane_on(const CliSearchPaneCfg *args)
 
 unsigned long long cli_search_pane_query(const CliSearchPaneCfg *args)
 {
-    return EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed = &s_search.query, .dst = args->text_out,
+    return EMBED_CALL(text_typed.copy, TypedCfg, .typed = &s_search.query, .dst = args->text_out,
                       .capacity = CLI_SEARCH_QUERY_MAX);
 }
 

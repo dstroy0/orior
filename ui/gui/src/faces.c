@@ -3,7 +3,7 @@
 // faces.c: the window's faces as this system holds them, each face's file found once among its families
 #include "faces.h"
 
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/preview/latex_faces.h"
 #include "../../cli/src/print/font_families.h"
 
@@ -23,8 +23,8 @@ static const char *const s_symbol[3][4] = {
     {"seguisym.ttf", "", "", ""}, {"DejaVuSans.ttf", "", "", ""}, {"NotoSansSymbols2-Regular.ttf", "", "", ""}};
 
 // each face's path, looked for once; a face the system has none of retains an empty path
-static char s_path[GUI_FACES][CLI_PATH_MAX_LEN];
-static int s_looked[GUI_FACES];
+static char s_path[WINDOW_FACES][PATH_MAX_LEN];
+static int s_looked[WINDOW_FACES];
 
 typedef struct
 {
@@ -37,39 +37,39 @@ typedef struct
 // Its plugin names them, and they follow each change of its choice
 static const char *faces_path(const FacesCtx *args)
 {
-    if (args->face >= GUI_FACES)
+    if (args->face >= WINDOW_FACES)
     {
         return "";
     }
-    if (args->face >= GUI_FACE_SERIF)
+    if (args->face >= FACE_SERIF)
     {
         // the serif, the sans and the monospace of the pages, in the order of the files of the LaTeX preview
         static const unsigned int s_firsts[3] = {LATEX_FILE_SERIF, LATEX_FILE_SANS, LATEX_FILE_CODE};
-        const unsigned int family = (args->face - GUI_FACE_SERIF) / 4u;
-        return latex_file_path(s_firsts[family] + ((args->face - GUI_FACE_SERIF) % 4u));
+        const unsigned int family = (args->face - FACE_SERIF) / 4u;
+        return latex_file_path(s_firsts[family] + ((args->face - FACE_SERIF) % 4u));
     }
-    if (args->face == GUI_FACE_MATH)
+    if (args->face == FACE_MATH)
     {
         return latex_file_path(LATEX_FILE_MATH);
     }
     if (!s_looked[args->face])
     {
-        char paths[4][CLI_PATH_MAX_LEN];
-        if (args->face <= GUI_FACE_CODE_BOLD_ITALIC)
+        char paths[4][PATH_MAX_LEN];
+        if (args->face <= FACE_CODE_BOLD_ITALIC)
         {
             EMBED_CALL(cli_font_families.monospace, CliFontFamiliesCfg, .paths = paths);
-            for (unsigned int code = GUI_FACE_CODE; code <= GUI_FACE_CODE_BOLD_ITALIC; code += 1u)
+            for (unsigned int code = FACE_CODE; code <= FACE_CODE_BOLD_ITALIC; code += 1u)
             {
                 memor.cpy(&(MemoriaCfg){.dst = s_path[code], .src = paths[code], .bytes = sizeof(paths[code])});
                 s_looked[code] = 1;
             }
         }
-        else if ((args->face == GUI_FACE_HEAD) || (args->face == GUI_FACE_HEAD_BOLD) ||
-                 (args->face == GUI_FACE_HEAD_ITALIC) || (args->face == GUI_FACE_HEAD_BOLD_ITALIC))
+        else if ((args->face == FACE_HEAD) || (args->face == FACE_HEAD_BOLD) ||
+                 (args->face == FACE_HEAD_ITALIC) || (args->face == FACE_HEAD_BOLD_ITALIC))
         {
             // the family's regular, bold, italic and bold italic files, in the order of its row
-            static const unsigned int s_styled[4] = {GUI_FACE_HEAD, GUI_FACE_HEAD_BOLD, GUI_FACE_HEAD_ITALIC,
-                                                     GUI_FACE_HEAD_BOLD_ITALIC};
+            static const unsigned int s_styled[4] = {FACE_HEAD, FACE_HEAD_BOLD, FACE_HEAD_ITALIC,
+                                                     FACE_HEAD_BOLD_ITALIC};
             EMBED_CALL(cli_font_families.sans, CliFontFamiliesCfg, .paths = paths);
             for (unsigned int style = 0u; style < 4u; style += 1u)
             {
@@ -78,19 +78,19 @@ static const char *faces_path(const FacesCtx *args)
                 s_looked[s_styled[style]] = 1;
             }
         }
-        else if (args->face == GUI_FACE_TEXT)
+        else if (args->face == FACE_TEXT)
         {
             EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_serif,
                        .count = sizeof(s_serif) / sizeof(s_serif[0]), .paths = paths);
-            memor.cpy(&(MemoriaCfg){.dst = s_path[GUI_FACE_TEXT], .src = paths[0], .bytes = sizeof(paths[0])});
-            s_looked[GUI_FACE_TEXT] = 1;
+            memor.cpy(&(MemoriaCfg){.dst = s_path[FACE_TEXT], .src = paths[0], .bytes = sizeof(paths[0])});
+            s_looked[FACE_TEXT] = 1;
         }
         else
         {
             EMBED_CALL(cli_font_families.find, CliFontFamiliesCfg, .families = s_symbol,
                        .count = sizeof(s_symbol) / sizeof(s_symbol[0]), .paths = paths);
-            memor.cpy(&(MemoriaCfg){.dst = s_path[GUI_FACE_SYMBOL], .src = paths[0], .bytes = sizeof(paths[0])});
-            s_looked[GUI_FACE_SYMBOL] = 1;
+            memor.cpy(&(MemoriaCfg){.dst = s_path[FACE_SYMBOL], .src = paths[0], .bytes = sizeof(paths[0])});
+            s_looked[FACE_SYMBOL] = 1;
         }
     }
     return s_path[args->face];
@@ -100,16 +100,16 @@ static int faces_size(unsigned int face, unsigned long long *size)
 {
     const char *const path = EMBED_CALL(faces_path, FacesCtx, .face = face);
     return (path[0] != '\0') &&
-           EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = size);
+           EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = size);
 }
 
 static int faces_read(unsigned int face, unsigned char *at, unsigned long long size)
 {
     unsigned long long got = 0ULL;
-    return EMBED_CALL(cli_path_from_internal.file_read_at, CliPathFromCtx,
+    return EMBED_CALL(path_from_internal.file_read_at, PathFromCtx,
                       .path = EMBED_CALL(faces_path, FacesCtx, .face = face), .from = 0ULL, .bytes_bytes = at,
                       .count_u64 = size, .got = &got) &&
            (got == size);
 }
 
-const GuiGlyphsFaces g_gui_faces = {faces_size, faces_read};
+const GlyphsFaces g_gui_faces = {faces_size, faces_read};

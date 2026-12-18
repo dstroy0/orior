@@ -26,7 +26,7 @@ static QueryContext s_context;
 static int s_ready;
 
 // a line printed, discarded
-static void print_discarded(const CliEachLineSizeCfg *args)
+static void print_discarded(const EachLineSizeCfg *args)
 {
     (void)args;
 }
@@ -34,7 +34,7 @@ static void print_discarded(const CliEachLineSizeCfg *args)
 // the folder `under` the tree's top into `folder`, made empty
 static void folder_emptied(const char *under, char *folder)
 {
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = under, .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = under, .joined = folder);
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
 }
@@ -60,7 +60,7 @@ static int run_started(QueryRun *run, const char *under)
     char folder[QUERY_PATH_MAX_LEN];
     char why[1024];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = under, .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = under, .joined = folder);
     return EMBED_CALL(query_folder_context_internal.run_start, QueryFolderContextCtx, .run = run, .root = s_root,
                       .folder = folder, .programs = &s_programs, .context = &s_context, .err_msg = &err_msg);
 }
@@ -83,7 +83,7 @@ static void questions_run(char *folder, char *qry)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     compiler_required();
     folder_emptied("build/query_test/latest", base);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "qry", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = base, .relative = "qry", .joined = folder);
     TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/latest/qry"));
     (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_run.writer,
                      .name = "questions.txt", .bytes = "a question\n", .size = 11ULL, .priority = QRY_ORDINARY,
@@ -120,11 +120,11 @@ static void runs_numbered(char *folder)
     folder_emptied("build/query_test/each", folder);
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = s_names[at], .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = s_names[at], .joined = path);
         (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "",
                          .size = 0ULL);
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "query7-20260101T000001",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "query7-20260101T000001",
                .joined = path);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
 }
@@ -134,7 +134,7 @@ static void runs_pruned(char *folder)
 {
     char path[QUERY_PATH_MAX_LEN];
     folder_emptied("build/query_test/retained", folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "restored", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "restored", .joined = path);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
     for (unsigned int number = 1u; number <= 5u; number += 1u)
     {
@@ -146,7 +146,7 @@ static void runs_pruned(char *folder)
         mmgr_line_decimal(&line, number, 1u);
         mmgr_line_put(&line, ".qry");
         (void)mmgr_line_finish(&line);
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
         (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "",
                          .size = 0ULL);
     }
@@ -155,13 +155,13 @@ static void runs_pruned(char *folder)
 
 static void query_run_set_up(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
     if (s_ready)
     {
         return;
     }
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -194,7 +194,7 @@ void test_the_next_run_is_numbered_after_the_newest(void)
     runs_numbered(folder);
     EMBED_CALL(query_folder_capacity_internal.next_name, QueryFolderCapacityCtx, .folder = folder, .name_out = next,
                .capacity = sizeof(next));
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = next, .other = "query13-", .cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = next, .other = "query13-", .cap = POOL_BYTES}));
 }
 
 void test_retention_stores_the_newest(void)
@@ -209,7 +209,7 @@ void test_retention_removes_the_restored(void)
     char folder[QUERY_PATH_MAX_LEN];
     char path[QUERY_PATH_MAX_LEN];
     runs_pruned(folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "restored", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "restored", .joined = path);
     TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = path));
 }
 
@@ -218,7 +218,7 @@ void test_a_folders_runs_are_counted_to_the_query_while_in_use(void)
     char folder[QUERY_PATH_MAX_LEN];
     char path[QUERY_PATH_MAX_LEN];
     folder_emptied("build/query_test/cells", folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "query1-20260101T000000.qry",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "query1-20260101T000000.qry",
                .joined = path);
     (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = "",
                      .size = 0ULL);
@@ -254,12 +254,12 @@ void test_the_crystals_program_is_found_where_it_is_built(void)
     char program[QUERY_PATH_MAX_LEN];
     char found[QUERY_PATH_MAX_LEN];
     folder_emptied("build/query_test/crystal", root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "build/qry_crystal/engine",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "build/qry_crystal/engine",
                .joined = engine);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = engine);
     EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = "qry_crystal", .binary = name,
                .capacity = sizeof(name));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = engine, .relative = name, .joined = program);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = engine, .relative = name, .joined = program);
     (void)EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = program, .bytes = "",
                      .size = 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_root_internal.crystal, QueryCapacityRootCtx, .root = root,
@@ -271,7 +271,7 @@ void test_a_path_is_named_under_the_top_of_the_tree(void)
 {
     char path[QUERY_PATH_MAX_LEN];
     char name[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root,
                .relative = "src/cu/transpiler/lstar/protocol/table/sm_86.khw", .joined = path);
     EMBED_CALL(query_capacity_path_name_internal.by_name, QueryCapacityPathNameCtx, .top = s_root, .path = path,
                .name_out = name, .capacity = sizeof(name));
@@ -388,7 +388,7 @@ static unsigned long long s_printed_size;
 static int query_words_s_ready;
 
 // a line printed, recorded
-static void line_recorded(const CliEachLineSizeCfg *args)
+static void line_recorded(const EachLineSizeCfg *args)
 {
     VerbaLinea line = {s_printed, sizeof(s_printed), 0ULL};
     mmgr_line_put_n(&line, args->line, args->size);
@@ -414,13 +414,13 @@ static const char *empty_path(void *context)
 
 static void query_words_set_up(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
     if (query_words_s_ready)
     {
         return;
     }
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -442,7 +442,7 @@ void test_a_loop_missing_a_program_reports_it_and_starts_no_run(void)
     static char s_paths[QUERY_RUNS_MAX][QUERY_PATH_MAX_LEN];
     static const char *const s_learn[2] = {"learn", "turns"};
     char folder[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = query_words_s_root, .relative = QUERY_LEARN_FOLDER,
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = query_words_s_root, .relative = QUERY_LEARN_FOLDER,
                .joined = folder);
     const unsigned int before =
         EMBED_CALL(query_folder_number_internal.runs_each, QueryFolderNumberCtx, .folder = folder, .number = s_numbers,
@@ -454,10 +454,10 @@ void test_a_loop_missing_a_program_reports_it_and_starts_no_run(void)
                                             .words = s_learn, .count = 2u, .sink = sink));
     const int not_found =
         cellul.find(&(CatenaFinitaCfg){
-            .src = s_printed, .cap = CLI_POOL_BYTES, .other = "is not found", .other_cap = CLI_POOL_BYTES}) != NULL;
+            .src = s_printed, .cap = POOL_BYTES, .other = "is not found", .other_cap = POOL_BYTES}) != NULL;
     const int no_disassembler =
         cellul.find(&(CatenaFinitaCfg){
-            .src = s_printed, .cap = CLI_POOL_BYTES, .other = "no nvdisasm", .other_cap = CLI_POOL_BYTES}) != NULL;
+            .src = s_printed, .cap = POOL_BYTES, .other = "no nvdisasm", .other_cap = POOL_BYTES}) != NULL;
     TEST_ASSERT_TRUE(not_found || no_disassembler);
     TEST_ASSERT_EQUAL_UINT(before,
                            EMBED_CALL(query_folder_number_internal.runs_each, QueryFolderNumberCtx, .folder = folder,
@@ -485,7 +485,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

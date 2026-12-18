@@ -22,9 +22,9 @@
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the suite's own folder for orior's state, its tree, the displayed view's key and the text it shows
-static char s_home[CLI_PATH_MAX_LEN];
+static char s_home[PATH_MAX_LEN];
 
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 
 static int s_begun;
 
@@ -45,8 +45,8 @@ static void tree_file(const char *folder, const char *name, const char *text)
 {
     if (folder != NULL)
     {
-        char path[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = folder, .joined = path);
+        char path[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = folder, .joined = path);
         (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path);
     }
     cli_unity_file(s_tree, name, text);
@@ -65,17 +65,17 @@ void setUp(void)
         EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = s_home));
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg));
     cli_unity_folder("build/harness/quick_tree", s_tree);
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(s_tree, init, 2u);
     tree_file("src", "src/view.rs", "x");
     tree_file(NULL, "src/view_model.rs", "x");
     tree_file(NULL, "decl.c", "int gamma_value(void)\n{\n    return 3;\n}\n");
-    CliShape shape;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = VIEW_KEY, .text = s_view_text,
+    EditorShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.store, DocumentTextCfg, .key = VIEW_KEY, .text = s_view_text,
                                 .size = sizeof(s_view_text) - 1u, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = VIEW_KEY, .path = "check.c"));
+    TEST_ASSERT_TRUE(EMBED_CALL(view_table.open, ViewCfg, .key = VIEW_KEY, .path = "check.c"));
 }
 
 void tearDown(void)
@@ -170,8 +170,8 @@ void test_a_query_after_the_greater_marks_the_characters_it_matched(void)
 
 void test_a_leading_colon_answers_the_line_clamped_to_the_view(void)
 {
-    CliShape shape = {0ULL, 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = VIEW_KEY, .shape = &shape));
+    EditorShape shape = {0ULL, 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(document_text.shape, DocumentTextCfg, .key = VIEW_KEY, .shape = &shape));
     char asked[96];
     VerbaLinea asked_line = {asked, sizeof(asked), 0ULL};
     mmgr_line_put(&asked_line, "Type a line number from 1 to ");
@@ -234,9 +234,9 @@ void test_an_at_lists_the_views_declarations_with_type_and_line(void)
 
 void test_a_hash_lists_the_trees_declarations_with_path_and_line(void)
 {
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_tree);
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_tree);
     const char *const paths[1] = {"decl.c"};
-    EMBED_CALL(cli_symbols_root.tree_branches_walk, CliSymbolsRootCfg, .root = s_tree, .paths = paths, .count = 1u);
+    EMBED_CALL(symbols_root.tree_branches_walk, SymbolsRootCfg, .root = s_tree, .paths = paths, .count = 1u);
     opened("symbol-in-workspace", 0, "gamma");
     const CliQuickRow row = row_at(0u);
     TEST_ASSERT_EQUAL_UINT(CLI_QUICK_ROW_SYMBOL, row.type);
@@ -253,7 +253,7 @@ void test_a_hash_lists_the_trees_declarations_with_path_and_line(void)
 
 void test_a_path_with_line_and_column_opens_the_place_counted_from_0(void)
 {
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_tree);
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_tree);
     opened("file", 0, "view.rs:12:5");
     const CliQuickRow row = row_at(0u);
     TEST_ASSERT_EQUAL_UINT(CLI_QUICK_ROW_FILE, row.type);
@@ -392,7 +392,7 @@ void test_a_command_chosen_answers_its_word_and_runs_first_after(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.choose, CliQuickCfg, .at = 0u, .choice_out = &choice));
     TEST_ASSERT_EQUAL_UINT(CLI_QUICK_CHOSE_COMMAND, choice.type);
     TEST_ASSERT_EQUAL_STRING("close-all", choice.command);
-    char text[CLI_PATH_MAX_LEN];
+    char text[PATH_MAX_LEN];
     const char *rows[1];
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(cli_recent.read, CliRecentCfg, .list = CLI_RECENT_COMMANDS, .max = 1u,
                                           .text_out = text, .capacity = sizeof(text), .rows_out = rows));
@@ -401,7 +401,7 @@ void test_a_command_chosen_answers_its_word_and_runs_first_after(void)
 
 void test_the_rows_asked_again_while_the_tree_is_read_retain_the_chosen_row(void)
 {
-    static char s_unread[CLI_PATH_MAX_LEN];
+    static char s_unread[PATH_MAX_LEN];
     cli_unity_folder("build/harness/quick_unread", s_unread);
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(s_unread, init, 2u);
@@ -409,7 +409,7 @@ void test_the_rows_asked_again_while_the_tree_is_read_retain_the_chosen_row(void
     cli_unity_file(s_unread, "onex.c", "x");
     EMBED_CALL(cli_recent.push, CliRecentCfg, .list = CLI_RECENT_FILES, .entry = "onex.c");
     EMBED_CALL(cli_recent.push, CliRecentCfg, .list = CLI_RECENT_FILES, .entry = "one.c");
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_tree);
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_tree);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_quick.open, CliQuickCfg, .command = "file", .root = s_unread, .displayed = 8u,
                                 .now_ms = 5000ULL));
     EMBED_CALL(cli_quick.type, CliQuickCfg, .text = "one", .length = 3ULL, .now_ms = 5000ULL);

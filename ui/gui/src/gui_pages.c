@@ -5,5 +5,5 @@
 
 #include "../../../includes/platform/platform_internal.h"
 
-const GuiBlockPages g_gui_pages = {platform_pages_reserved, platform_pages_committed, platform_pages_decommitted,
+const BlockPages g_gui_pages = {platform_pages_reserved, platform_pages_committed, platform_pages_decommitted,
                                    platform_pages_released};

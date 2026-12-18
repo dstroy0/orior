@@ -9,7 +9,7 @@
 // (breakpoints.c)
 #ifndef CLI_BREAKPOINTS_H
 #define CLI_BREAKPOINTS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
 
@@ -24,7 +24,7 @@ typedef struct CliBreakpointsCfg CliBreakpointsCfg;
 // A breakpoint: the file's path under the tree, its line from 0, and its condition, hit count and message
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int line;
     char condition[CLI_BREAKPOINT_CONDITION];
     char hits[CLI_BREAKPOINT_HITS];
@@ -54,7 +54,7 @@ unsigned int cli_breakpoints_count(void);
 struct CliBreakpointsCfg
 {
     const char *root;
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     const char *path;
     unsigned int line;
     const char *condition;

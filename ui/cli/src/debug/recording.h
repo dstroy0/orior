@@ -22,10 +22,10 @@
 typedef struct CliRecordingCfg CliRecordingCfg;
 
 // the adapter begun that records a Python program's run in the tree at `root` and steps through it. Its context, for
-// cli_dap_within to hand `cli_recording_serve`, or NULL where no capacity for the replay remains (recording_request.c)
+// dap_within to hand `cli_recording_serve`, or NULL where no capacity for the replay remains (recording_request.c)
 void *cli_recording_begin(const CliRecordingCfg *args);
 // a request served
-int cli_recording_serve(const CliDapServeCfg *args);
+int cli_recording_serve(const DapServeCfg *args);
 
 struct CliRecordingCfg
 {
@@ -43,7 +43,7 @@ EMBED_TABLE_STORAGE CliRecordingNs cli_recording EMBED_UNUSED = {
 
 typedef struct
 {
-    int (*serve)(const CliDapServeCfg *args);
+    int (*serve)(const DapServeCfg *args);
 } CliDapServeNs;
 EMBED_TABLE_LAYOUT(CliDapServeNs, serve);
 EMBED_TABLE_STORAGE CliDapServeNs cli_dap_serve EMBED_UNUSED = {

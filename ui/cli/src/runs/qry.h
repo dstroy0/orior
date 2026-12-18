@@ -15,7 +15,7 @@
 // bytes. It reads at max 65536 bytes of it. Of any other record, it reads its name and its count
 #ifndef CLI_QRY_H
 #define CLI_QRY_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 
@@ -59,7 +59,7 @@ enum
 // them. They come from its shared memory while its writer runs, else from its .qry. 1, or 0 with why given (qry.c)
 int cli_qry_joined_bytes(const CliQryPathOutCfg *args);
 // the names of the records of the .qry whose bytes are `data`, in the order of their first records, into `names`, sized
-// for `capacity` of CLI_NAME_MAX_LEN. Returns their count (qry.c)
+// for `capacity` of NAME_MAX_LEN. Returns their count (qry.c)
 unsigned int cli_qry_member_names(const CliQryDataCfg *args);
 // each record of `name` in the .qry, joined into `out` (qry.c)
 void cli_qry_member_join(const CliQryOutCfg *args);
@@ -223,7 +223,7 @@ struct CliQryDataCfg
 {
     const unsigned char *data;
     unsigned long long size;
-    char (*names)[CLI_NAME_MAX_LEN];
+    char (*names)[NAME_MAX_LEN];
     unsigned int capacity;
 };
 

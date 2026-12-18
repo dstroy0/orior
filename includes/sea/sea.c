@@ -65,7 +65,7 @@ static const char *const s_builtin[51] = {"assert",
                                           "dns/promises",
                                           "readline/promises"};
 
-unsigned int cli_sea_outside(const CliSeaCfg *args)
+unsigned int sea_outside(const SeaCfg *args)
 {
     const char *text = args->text;
     static const char *const s_marks[4] = {"require(", "import(", "from ", "import "};
@@ -74,15 +74,15 @@ unsigned int cli_sea_outside(const CliSeaCfg *args)
     {
         const char *rest = text;
         for (const char *at = cellul.find(&(CatenaFinitaCfg){
-                 .src = rest, .cap = CLI_POOL_BYTES, .other = s_marks[mark], .other_cap = CLI_POOL_BYTES});
+                 .src = rest, .cap = POOL_BYTES, .other = s_marks[mark], .other_cap = POOL_BYTES});
              at != NULL; at = cellul.find(&(CatenaFinitaCfg){
-                             .src = rest, .cap = CLI_POOL_BYTES, .other = s_marks[mark], .other_cap = CLI_POOL_BYTES}))
+                             .src = rest, .cap = POOL_BYTES, .other = s_marks[mark], .other_cap = POOL_BYTES}))
         {
-            rest = at + cellul.len(&(CatenaFinitaCfg){.src = s_marks[mark], .cap = CLI_POOL_BYTES});
+            rest = at + cellul.len(&(CatenaFinitaCfg){.src = s_marks[mark], .cap = POOL_BYTES});
             const char *trimmed = rest;
             trimmed += EMBED_CALL(
-                cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = trimmed, .at = 0ULL,
-                .size = cellul.len(&(CatenaFinitaCfg){.src = trimmed, .cap = CLI_POOL_BYTES}), .set = CLI_TEXT_WHITE);
+                text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = trimmed, .at = 0ULL,
+                .size = cellul.len(&(CatenaFinitaCfg){.src = trimmed, .cap = POOL_BYTES}), .set = TEXT_WHITE);
             const char quote = trimmed[0];
             if ((quote != '"') && (quote != '\'') && (quote != '`'))
             {
@@ -92,15 +92,15 @@ unsigned int cli_sea_outside(const CliSeaCfg *args)
             const char *end = name;
             const char closing[2] = {quote, '\0'};
             end +=
-                EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = end, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = CLI_POOL_BYTES}), .set = closing);
+                EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = end, .at = 0ULL,
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}), .set = closing);
             const unsigned long long length = (unsigned long long)(end - name);
             int bare = (length >= 5ULL) && (memor.cmp(&(MemoriaCfg){.src = name, .other = "node:", .bytes = 5u}) == 0);
             unsigned int at_builtin = 0u;
             while (!bare && (at_builtin < 51u))
             {
                 bare =
-                    (cellul.len(&(CatenaFinitaCfg){.src = s_builtin[at_builtin], .cap = CLI_POOL_BYTES}) == length) &&
+                    (cellul.len(&(CatenaFinitaCfg){.src = s_builtin[at_builtin], .cap = POOL_BYTES}) == length) &&
                     (memor.cmp(&(MemoriaCfg){.src = s_builtin[at_builtin], .other = name, .bytes = length}) == 0);
                 at_builtin += 1u;
             }
@@ -109,13 +109,13 @@ unsigned int cli_sea_outside(const CliSeaCfg *args)
             while (!known && (at_found < count))
             {
                 known =
-                    (cellul.len(&(CatenaFinitaCfg){.src = args->found[at_found], .cap = CLI_POOL_BYTES}) == length) &&
+                    (cellul.len(&(CatenaFinitaCfg){.src = args->found[at_found], .cap = POOL_BYTES}) == length) &&
                     (memor.cmp(&(MemoriaCfg){.src = args->found[at_found], .other = name, .bytes = length}) == 0);
                 at_found += 1u;
             }
             if (!bare && (length != 0ULL) && !known && (count < args->capacity))
             {
-                VerbaLinea line = {args->found[count], CLI_NAME_MAX_LEN, 0ULL};
+                VerbaLinea line = {args->found[count], NAME_MAX_LEN, 0ULL};
                 mmgr_line_put_n(&line, name, length);
                 mmgr_line_finish(&line);
                 count += 1u;
@@ -125,7 +125,7 @@ unsigned int cli_sea_outside(const CliSeaCfg *args)
     return count;
 }
 
-int cli_sea_fuse_at(const CliSeaErrMsgProgramSizeCfg *args)
+int sea_fuse_at(const SeaErrMsgProgramSizeCfg *args)
 {
     unsigned long long *at = args->at;
     const unsigned long long length = sizeof(s_fuse) - 1u;
@@ -138,7 +138,7 @@ int cli_sea_fuse_at(const CliSeaErrMsgProgramSizeCfg *args)
             return 1;
         }
     }
-    mmgr_line_put(args->err_msg, cli_message("sea.node-contains-no-single"));
+    mmgr_line_put(args->err_msg, command_line_message("sea.node-contains-no-single"));
     return 0;
 }
 
@@ -153,7 +153,7 @@ typedef struct
     unsigned long long value_value;
 } SeaCtx;
 // a little-endian number of `width` bytes at `at`: 1 with it into `value`, or 0 where the bytes end first
-EMBED_INLINE int cli_number(const SeaCtx *args)
+EMBED_INLINE int sea_number(const SeaCtx *args)
 {
     unsigned long long *value = args->value;
     if ((args->at + args->width) > args->size)
@@ -169,7 +169,7 @@ EMBED_INLINE int cli_number(const SeaCtx *args)
 }
 
 // a little-endian number of `width` bytes written at `at`
-EMBED_INLINE void cli_append(const SeaCtx *args)
+EMBED_INLINE void sea_append(const SeaCtx *args)
 {
     for (unsigned int byte = 0u; byte < args->width; byte += 1u)
     {
@@ -178,18 +178,18 @@ EMBED_INLINE void cli_append(const SeaCtx *args)
     }
 }
 
-int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
+int sea_signature(const SeaErrMsgProgramCfg *args)
 {
     unsigned long long *entry = args->entry;
     unsigned long long *length = args->length;
-    const char *const s_ends = cli_message("sea.truncated");
+    const char *const s_ends = command_line_message("sea.truncated");
     unsigned long long pe = 0ULL;
     if ((args->size < 2ULL) || (args->program[0] != 'M') || (args->program[1] != 'Z'))
     {
-        mmgr_line_put(args->err_msg, cli_message("sea.node-not-windows-executable"));
+        mmgr_line_put(args->err_msg, command_line_message("sea.node-not-windows-executable"));
         return -1;
     }
-    if (!EMBED_CALL(cli_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x3cULL, .width = 4u,
+    if (!EMBED_CALL(sea_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x3cULL, .width = 4u,
                     .value = &pe))
     {
         mmgr_line_put(args->err_msg, s_ends);
@@ -198,12 +198,12 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
     if (((pe + 4ULL) > args->size) ||
         (memor.cmp(&(MemoriaCfg){.src = args->program + pe, .other = "PE\0\0", .bytes = 4u}) != 0))
     {
-        mmgr_line_put(args->err_msg, cli_message("sea.node-not-windows-executable"));
+        mmgr_line_put(args->err_msg, command_line_message("sea.node-not-windows-executable"));
         return -1;
     }
     const unsigned long long optional = pe + 24ULL;
     unsigned long long magic = 0ULL;
-    if (!EMBED_CALL(cli_number, SeaCtx, .bytes = args->program, .size = args->size, .at = optional, .width = 2u,
+    if (!EMBED_CALL(sea_number, SeaCtx, .bytes = args->program, .size = args->size, .at = optional, .width = 2u,
                     .value = &magic))
     {
         mmgr_line_put(args->err_msg, s_ends);
@@ -211,16 +211,16 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
     }
     if ((magic != 0x20bULL) && (magic != 0x10bULL))
     {
-        mmgr_line_put(args->err_msg, cli_message("sea.node-s-optional-header"));
+        mmgr_line_put(args->err_msg, command_line_message("sea.node-s-optional-header"));
         mmgr_line_hex(args->err_msg, magic, 1u);
         return -1;
     }
     *entry = optional + ((magic == 0x20bULL) ? 112ULL : 96ULL) + (4ULL * 8ULL);
     unsigned long long offset = 0ULL;
     unsigned long long table = 0ULL;
-    if (!EMBED_CALL(cli_number, SeaCtx, .bytes = args->program, .size = args->size, .at = *entry, .width = 4u,
+    if (!EMBED_CALL(sea_number, SeaCtx, .bytes = args->program, .size = args->size, .at = *entry, .width = 4u,
                     .value = &offset) ||
-        !EMBED_CALL(cli_number, SeaCtx, .bytes = args->program, .size = args->size, .at = *entry + 4ULL, .width = 4u,
+        !EMBED_CALL(sea_number, SeaCtx, .bytes = args->program, .size = args->size, .at = *entry + 4ULL, .width = 4u,
                     .value = &table))
     {
         mmgr_line_put(args->err_msg, s_ends);
@@ -236,9 +236,9 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
     return 1;
 }
 
-int cli_sea_note(const CliSeaErrMsgCfg *args)
+int sea_note(const SeaErrMsgCfg *args)
 {
-    const char *const s_ends = cli_message("sea.truncated");
+    const char *const s_ends = command_line_message("sea.truncated");
     const unsigned long long page = 0x1000ULL;
     if ((args->size < 6ULL) ||
         (memor.cmp(&(MemoriaCfg){.src = args->program,
@@ -247,17 +247,17 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
                                  .bytes = 4u}) != 0) ||
         (args->program[4] != 2u) || (args->program[5] != 1u))
     {
-        mmgr_line_put(args->err_msg, cli_message("sea.node-not-64-bit"));
+        mmgr_line_put(args->err_msg, command_line_message("sea.node-not-64-bit"));
         return 0;
     }
     unsigned long long phoff = 0ULL;
     unsigned long long entsize = 0ULL;
     unsigned long long count = 0ULL;
-    if (!EMBED_CALL(cli_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x20ULL, .width = 8u,
+    if (!EMBED_CALL(sea_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x20ULL, .width = 8u,
                     .value = &phoff) ||
-        !EMBED_CALL(cli_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x36ULL, .width = 2u,
+        !EMBED_CALL(sea_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x36ULL, .width = 2u,
                     .value = &entsize) ||
-        !EMBED_CALL(cli_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x38ULL, .width = 2u,
+        !EMBED_CALL(sea_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x38ULL, .width = 2u,
                     .value = &count))
     {
         mmgr_line_put(args->err_msg, s_ends);
@@ -265,16 +265,16 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
     }
     if (entsize != 56ULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "sea.node-s-program-headers",
+        command_line_message_put(&(MessageCfg){.id = "sea.node-s-program-headers",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"entsize"},
                                          .numbers = (const unsigned long long[]){(unsigned long long)(entsize)},
                                          .number_count = 1u});
         return 0;
     }
-    if (((phoff + (count * 56ULL)) > args->size) || (count > CLI_SEA_HEADERS))
+    if (((phoff + (count * 56ULL)) > args->size) || (count > SEA_HEADERS))
     {
-        mmgr_line_put(args->err_msg, cli_message("sea.node-ends-inside-program"));
+        mmgr_line_put(args->err_msg, command_line_message("sea.node-ends-inside-program"));
         return 0;
     }
     unsigned long long loaded_end = 0ULL;
@@ -288,10 +288,10 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
         unsigned long long offset = 0ULL;
         unsigned long long vaddr = 0ULL;
         unsigned long long memsz = 0ULL;
-        EMBED_CALL(cli_number, SeaCtx, .bytes = header, .size = 56ULL, .at = 0ULL, .width = 4u, .value = &type);
-        EMBED_CALL(cli_number, SeaCtx, .bytes = header, .size = 56ULL, .at = 8ULL, .width = 8u, .value = &offset);
-        EMBED_CALL(cli_number, SeaCtx, .bytes = header, .size = 56ULL, .at = 16ULL, .width = 8u, .value = &vaddr);
-        EMBED_CALL(cli_number, SeaCtx, .bytes = header, .size = 56ULL, .at = 40ULL, .width = 8u, .value = &memsz);
+        EMBED_CALL(sea_number, SeaCtx, .bytes = header, .size = 56ULL, .at = 0ULL, .width = 4u, .value = &type);
+        EMBED_CALL(sea_number, SeaCtx, .bytes = header, .size = 56ULL, .at = 8ULL, .width = 8u, .value = &offset);
+        EMBED_CALL(sea_number, SeaCtx, .bytes = header, .size = 56ULL, .at = 16ULL, .width = 8u, .value = &vaddr);
+        EMBED_CALL(sea_number, SeaCtx, .bytes = header, .size = 56ULL, .at = 40ULL, .width = 8u, .value = &memsz);
         if (type != 1ULL)
         {
             continue;
@@ -306,7 +306,7 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
     }
     if (!has_load)
     {
-        mmgr_line_put(args->err_msg, cli_message("sea.node-loads-no-segment"));
+        mmgr_line_put(args->err_msg, command_line_message("sea.node-loads-no-segment"));
         return 0;
     }
     loaded_end -= bias;
@@ -318,14 +318,14 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
     const unsigned long long name_size = sizeof(s_resource);
     if (args->data_size > 0xffffffffULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("sea.blob-past-4-gb"));
+        mmgr_line_put(args->err_msg, command_line_message("sea.blob-past-4-gb"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = args->note->head, .val = 0, .bytes = sizeof(args->note->head)});
-    EMBED_CALL(cli_append, SeaCtx, .bytes_out = args->note->head, .at = 0ULL, .value_value = name_size, .width = 4u);
-    EMBED_CALL(cli_append, SeaCtx, .bytes_out = args->note->head, .at = 4ULL, .value_value = args->data_size,
+    EMBED_CALL(sea_append, SeaCtx, .bytes_out = args->note->head, .at = 0ULL, .value_value = name_size, .width = 4u);
+    EMBED_CALL(sea_append, SeaCtx, .bytes_out = args->note->head, .at = 4ULL, .value_value = args->data_size,
                .width = 4u);
-    EMBED_CALL(cli_append, SeaCtx, .bytes_out = args->note->head, .at = 8ULL, .value_value = 0ULL, .width = 4u);
+    EMBED_CALL(sea_append, SeaCtx, .bytes_out = args->note->head, .at = 8ULL, .value_value = 0ULL, .width = 4u);
     memor.cpy(&(MemoriaCfg){.dst = args->note->head + 12, .src = s_resource, .bytes = name_size});
     args->note->head_size = 12ULL + (((name_size + 3ULL) / 4ULL) * 4ULL);
     const unsigned long long padded = ((args->data_size + 3ULL) / 4ULL) * 4ULL;
@@ -347,7 +347,7 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
                                                   page};
             for (unsigned int field = 0u; field < 7u; field += 1u)
             {
-                EMBED_CALL(cli_append, SeaCtx, .bytes_out = header, .at = field * 8ULL, .value_value = fields[field],
+                EMBED_CALL(sea_append, SeaCtx, .bytes_out = header, .at = field * 8ULL, .value_value = fields[field],
                            .width = 8u);
             }
             put += 1ULL;
@@ -359,7 +359,7 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
         unsigned char *const into = args->note->table + (put * 56ULL);
         memor.cpy(&(MemoriaCfg){.dst = into, .src = args->program + phoff + (at * 56ULL), .bytes = 56u});
         unsigned long long type = 0ULL;
-        EMBED_CALL(cli_number, SeaCtx, .bytes = into, .size = 56ULL, .at = 0ULL, .width = 4u, .value = &type);
+        EMBED_CALL(sea_number, SeaCtx, .bytes = into, .size = 56ULL, .at = 0ULL, .width = 4u, .value = &type);
         if (type == 6ULL)
         {
             const unsigned long long fields[7] = {6ULL | (4ULL << 32u),
@@ -371,7 +371,7 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
                                                   8ULL};
             for (unsigned int field = 0u; field < 7u; field += 1u)
             {
-                EMBED_CALL(cli_append, SeaCtx, .bytes_out = into, .at = field * 8ULL, .value_value = fields[field],
+                EMBED_CALL(sea_append, SeaCtx, .bytes_out = into, .at = field * 8ULL, .value_value = fields[field],
                            .width = 8u);
             }
         }
@@ -387,7 +387,7 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
                                           4ULL};
     for (unsigned int field = 0u; field < 7u; field += 1u)
     {
-        EMBED_CALL(cli_append, SeaCtx, .bytes_out = last, .at = field * 8ULL, .value_value = fields[field],
+        EMBED_CALL(sea_append, SeaCtx, .bytes_out = last, .at = field * 8ULL, .value_value = fields[field],
                    .width = 8u);
     }
     return 1;

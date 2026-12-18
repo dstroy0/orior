@@ -66,7 +66,7 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/includes/embedded_types/i
     -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)
 # the window block's parts of the program's own, as ui/cli/build.sh gives them. A check sees the block that the
 # library has
-WINDOW_WORDS=('-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)')
+WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)')
 
 source "$HERE/../sanitized.sh"
 source "$TOP/ui/cli/lto_words.sh"
@@ -139,7 +139,7 @@ optimized_of() {
     esac
 }
 COMPILE_WORDS=("--target=$HOST" -std=c11 -g ${LTO_WORDS[@]+"${LTO_WORDS[@]}"} ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}"
-    ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"} -Dcli_clock_milliseconds=test_clock_milliseconds)
+    ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"} -Dclock_milliseconds=test_clock_milliseconds)
 
 # The jobs that run at once: a compile for each processor, and fewer links, as each link optimizes the whole program on
 # all processors itself

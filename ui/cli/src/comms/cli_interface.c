@@ -6,67 +6,67 @@
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/comms/interface_internal.h"
 
-int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args)
+int ipc_frame_read(const IpcErrMsgEndCtx *args)
 {
     unsigned long long *size = args->size_pointer;
     unsigned char head[4];
-    if (!EMBED_CALL(cli_ipc_end_bytes_internal.read, CliIpcEndBytesCtx, .end = args->end, .bytes = head,
+    if (!EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = head,
                     .size = sizeof(head)))
     {
-        mmgr_line_put(args->err_msg, cli_message("interface.interface-s-end-closed"));
-        return CLI_IPC_FRAME_BROKEN;
+        mmgr_line_put(args->err_msg, command_line_message("interface.interface-s-end-closed"));
+        return IPC_FRAME_BROKEN;
     }
     const unsigned long long length = (unsigned long long)head[0] | ((unsigned long long)head[1] << 8u) |
                                       ((unsigned long long)head[2] << 16u) | ((unsigned long long)head[3] << 24u);
     *size = length;
-    if (length > CLI_IPC_MAX)
+    if (length > IPC_MAX)
     {
-        cli_message_put(&(CliMessageCfg){.id = "interface.frame-bytes-more-than",
+        command_line_message_put(&(MessageCfg){.id = "interface.frame-bytes-more-than",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"length"},
                                          .numbers = (const unsigned long long[]){(unsigned long long)(length)},
                                          .number_count = 1u});
-        return CLI_IPC_FRAME_BROKEN;
+        return IPC_FRAME_BROKEN;
     }
     if (length <= args->capacity)
     {
-        return EMBED_CALL(cli_ipc_end_bytes_internal.read, CliIpcEndBytesCtx, .end = args->end, .bytes = args->frame,
+        return EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = args->frame,
                           .size = length)
-                   ? CLI_IPC_FRAME_READ
-                   : CLI_IPC_FRAME_BROKEN;
+                   ? IPC_FRAME_READ
+                   : IPC_FRAME_BROKEN;
     }
     // the call reads past a frame larger than the capacity that it reads into, a piece at a time
     for (unsigned long long passed = 0ULL; passed < length;)
     {
         const unsigned long long piece = ((length - passed) < args->capacity) ? (length - passed) : args->capacity;
-        if (!EMBED_CALL(cli_ipc_end_bytes_internal.read, CliIpcEndBytesCtx, .end = args->end, .bytes = args->frame,
+        if (!EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = args->frame,
                         .size = piece))
         {
-            return CLI_IPC_FRAME_BROKEN;
+            return IPC_FRAME_BROKEN;
         }
         passed += piece;
     }
-    cli_message_put(&(CliMessageCfg){.id = "interface.frame-bytes-past-capacity",
+    command_line_message_put(&(MessageCfg){.id = "interface.frame-bytes-past-capacity",
                                      .out = args->err_msg,
                                      .number_names = (const char *const[]){"length"},
                                      .numbers = (const unsigned long long[]){(unsigned long long)(length)},
                                      .number_count = 1u});
-    return CLI_IPC_FRAME_PASSED;
+    return IPC_FRAME_PASSED;
 }
 
-int cli_ipc_frame_write(const CliIpcEndCtx *args)
+int ipc_frame_write(const IpcEndCtx *args)
 {
     const unsigned char head[4] = {(unsigned char)(args->size & 0xffu), (unsigned char)((args->size >> 8u) & 0xffu),
                                    (unsigned char)((args->size >> 16u) & 0xffu),
                                    (unsigned char)((args->size >> 24u) & 0xffu)};
     // the region goes with the frame's first byte, its length's
-    return EMBED_CALL(cli_ipc_end_size_internal.write, CliIpcEndSizeCtx, .end = args->end, .bytes_read = head,
+    return EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = args->end, .bytes_read = head,
                       .size = sizeof(head), .region = args->region) &&
-           EMBED_CALL(cli_ipc_end_size_internal.write, CliIpcEndSizeCtx, .end = args->end, .bytes_read = args->bytes,
+           EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = args->end, .bytes_read = args->bytes,
                       .size = args->size, .region = NULL);
 }
 
-unsigned long long cli_ipc_field_end(const CliIpcFrameCfg *args)
+unsigned long long ipc_field_end(const IpcFrameCfg *args)
 {
     if (args->at >= args->size)
     {
@@ -77,14 +77,14 @@ unsigned long long cli_ipc_field_end(const CliIpcFrameCfg *args)
     return ((args->at + length) < args->size) ? (args->at + length + 1ULL) : 0ULL;
 }
 
-int cli_ipc_transfer(const CliIpcErrMsgSizeCtx *args)
+int ipc_transfer(const IpcErrMsgSizeCtx *args)
 {
-    if (args->size != sizeof(CliIpcTransfer))
+    if (args->size != sizeof(IpcTransfer))
     {
-        mmgr_line_put(args->err_msg, cli_message("interface.transfer-names-length"));
+        mmgr_line_put(args->err_msg, command_line_message("interface.transfer-names-length"));
         return 0;
     }
-    CliIpcTransfer transfer;
+    IpcTransfer transfer;
     memor.cpy(&(MemoriaCfg){.dst = &transfer, .src = args->transfer, .bytes = sizeof(transfer)});
     *args->length_pointer = transfer.length;
     *args->handle_pointer = transfer.handle;

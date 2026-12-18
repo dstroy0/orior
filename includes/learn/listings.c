@@ -50,7 +50,7 @@ EMBED_INLINE int query_codes_answered(const ListingsCtx *args)
                 mmgr_line_put(&code, ".bin");
                 if (mmgr_line_finish(&code) == 0ULL)
                 {
-                    mmgr_line_put(args->err_msg, cli_message("stick.codes-vendor-reads-could"));
+                    mmgr_line_put(args->err_msg, command_line_message("stick.codes-vendor-reads-could"));
                     return 0;
                 }
             }
@@ -73,7 +73,7 @@ EMBED_INLINE int query_codes_dispatch(const ListingsCtx *args)
     char *const text = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_query_owner);
     if (text == NULL)
     {
-        mmgr_line_put(err_msg, cli_message("stick.codes-vendor-reads-could"));
+        mmgr_line_put(err_msg, command_line_message("stick.codes-vendor-reads-could"));
         return 0;
     }
     VerbaLinea list = {text, size + 1ULL, 0ULL};
@@ -120,7 +120,7 @@ EMBED_INLINE int query_codes_list(const ListingsCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, cli_message("stick.vendor-did-not-read"));
+        mmgr_line_put(err_msg, command_line_message("stick.vendor-did-not-read"));
         return 0;
     }
     for (unsigned int at = 0u; at < args->codes->count; at += 1u)
@@ -130,7 +130,7 @@ EMBED_INLINE int query_codes_list(const ListingsCtx *args)
         const size_t code_length = cellul.len(&(CatenaFinitaCfg){.src = inner_code, .cap = QUERY_PATH_MAX_LEN});
         // Each code's path is its folder, a slash and its name (query_codes_answered). The coverage report drops the
         // arm of a path with no slash
-        const char *name = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = inner_code,
+        const char *name = EMBED_CALL(text_byte.last, TextByteCfg, .text = inner_code,
                                       .length_value = code_length, .byte = '/');
         name = (name != NULL) ? (name + 1) : inner_code; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         char blob[QUERY_PATH_MAX_LEN];
@@ -148,7 +148,7 @@ EMBED_INLINE int query_codes_list(const ListingsCtx *args)
         if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer,
                         .name = blob, .bytes_u8s = &bytes, .size_pointer = &size))
         {
-            cli_message_put(&(CliMessageCfg){.id = "stick.run-contains-no",
+            command_line_message_put(&(MessageCfg){.id = "stick.run-contains-no",
                                              .out = err_msg,
                                              .names = (const char *const[]){"name"},
                                              .values = (const char *const[]){blob},
@@ -195,7 +195,7 @@ int query_listings_read(const QueryLoopsContextFolderCfg *args)
     codes.capacity = count;
     if (codes.path == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("stick.codes-vendor-reads-could"));
+        mmgr_line_put(args->err_msg, command_line_message("stick.codes-vendor-reads-could"));
         return 0;
     }
     const int read = EMBED_CALL(query_codes_answered, ListingsCtx, .folder = args->folder, .text = (const char *)bytes,

@@ -28,9 +28,9 @@ typedef struct
 int cli_cargo_is_rust(const CliCargoTestsIdCfg *args)
 {
     const char *const path = cellul.find(
-        &(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES, .other = "::", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
     const embed_word length = (path != NULL) ? (embed_word)(path - args->id)
-                                             : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES});
+                                             : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
     return (length >= 3u) &&
            (memor.cmp(&(MemoriaCfg){.src = args->id + length - 3u, .other = ".rs", .bytes = 3u}) == 0);
 }
@@ -61,7 +61,7 @@ EMBED_INLINE const char *found_append(const CargoFoundCtx *args)
         const unsigned long long capacity =
             ((args->length + 1ULL) > CLI_CARGO_PIECE) ? (args->length + 1ULL) : CLI_CARGO_PIECE;
         // the piece is the find's own, given back as the call that found the tests ends
-        piece = g_platform_guard->temporary_buf_alloc(sizeof(*piece) + capacity, g_cli_cargo_owner);
+        piece = g_platform_guard->temporary_buf_alloc(sizeof(*piece) + capacity, g_cargo_owner);
         if (piece == NULL)
         {
             args->tests->full = 1;
@@ -84,12 +84,12 @@ EMBED_INLINE int found_visit(const CargoFoundCtx *args)
     for (unsigned long long at = 0ULL; at < args->walk->seen_count; at += 1ULL)
     {
         if (cellul.eq(&(CatenaFinitaCfg){
-                .src = args->walk->seen_text + args->walk->seen[at], .other = args->file, .cap = CLI_POOL_BYTES}))
+                .src = args->walk->seen_text + args->walk->seen[at], .other = args->file, .cap = POOL_BYTES}))
         {
             return 1;
         }
     }
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}) + 1u;
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}) + 1u;
     if ((args->walk->seen_count < args->walk->seen_capacity) &&
         (args->walk->seen_used + length <= args->walk->seen_text_capacity))
     {
@@ -116,7 +116,7 @@ EMBED_INLINE void found_test(const CargoFoundCtx *args)
     }
     char inside[4096];
     char full[4096];
-    char id[CLI_PATH_MAX_LEN + 4096u];
+    char id[PATH_MAX_LEN + 4096u];
     EMBED_CALL(cli_cargo_tests_a_internal.cargo_join, CliCargoTestsACtx, .a = inline_names, .b = name,
                .between = "::", .out = inside, .capacity = sizeof(inside));
     EMBED_CALL(cli_cargo_tests_a_internal.cargo_join, CliCargoTestsACtx, .a = args->path, .b = inside,
@@ -125,22 +125,22 @@ EMBED_INLINE void found_test(const CargoFoundCtx *args)
                .between = "::", .out = id, .capacity = sizeof(id));
     CliCargoFound *const found = &tests->found[tests->count];
     found->test.id = EMBED_CALL(found_append, CargoFoundCtx, .tests = tests, .text = id,
-                                .length = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_POOL_BYTES}));
+                                .length = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}));
     found->test.file = EMBED_CALL(found_append, CargoFoundCtx, .tests = tests, .text = file,
-                                  .length = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES}));
+                                  .length = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}));
     found->test.class_name =
         (inline_names[0] != '\0')
             ? EMBED_CALL(found_append, CargoFoundCtx, .tests = tests, .text = inline_names,
-                         .length = cellul.len(&(CatenaFinitaCfg){.src = inline_names, .cap = CLI_POOL_BYTES}))
+                         .length = cellul.len(&(CatenaFinitaCfg){.src = inline_names, .cap = POOL_BYTES}))
             : NULL;
     found->test.name = EMBED_CALL(found_append, CargoFoundCtx, .tests = tests, .text = name,
-                                  .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}));
+                                  .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
     found->test.line = args->item->line;
     found->manifest = args->walk->manifest;
     found->package = args->walk->package;
     found->target = args->walk->target;
     found->full = EMBED_CALL(found_append, CargoFoundCtx, .tests = tests, .text = full,
-                             .length = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = CLI_POOL_BYTES}));
+                             .length = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES}));
     tests->count += 1u;
 }
 
@@ -154,11 +154,11 @@ static void found_walk(const CargoFoundCtx *args)
     {
         return;
     }
-    char full[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->walk->root, .relative = args->file, .joined = full);
+    char full[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->walk->root, .relative = args->file, .joined = full);
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
-                                                  .size_pointer = &size, .owner = g_cli_cargo_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
+                                                  .size_pointer = &size, .owner = g_cargo_owner);
     if (bytes == NULL)
     {
         return;
@@ -166,12 +166,12 @@ static void found_walk(const CargoFoundCtx *args)
     const unsigned int first = g_cli_cargo_scan.item_count;
     const unsigned long long names = g_cli_cargo_scan.name_used;
     unsigned int count = 0u;
-    if (EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
+    if (EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
     {
         EMBED_CALL(cli_cargo_tests_internal.cargo_tokens, CliCargoTestsCtx, .text = (const char *)bytes, .size = size);
         count = EMBED_CALL(cli_cargo_tests_internal.cargo_scan, CliCargoTestsCtx, .text = (const char *)bytes);
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_cargo_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cargo_owner);
     for (unsigned int at = first; at < first + count; at += 1u)
     {
         if (g_cli_cargo_scan.items[at].test)
@@ -180,12 +180,12 @@ static void found_walk(const CargoFoundCtx *args)
                        .item = &g_cli_cargo_scan.items[at]);
         }
     }
-    char base[CLI_PATH_MAX_LEN];
+    char base[PATH_MAX_LEN];
     const char *const slash = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->file,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}), .byte = '/');
+        text_byte.last, TextByteCfg, .text = args->file,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}), .byte = '/');
     const embed_word folder_size = (slash != NULL) ? (embed_word)(slash - args->file) : 0u;
-    embed_word stem_size = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}) -
+    embed_word stem_size = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}) -
                            ((slash != NULL) ? folder_size + 1u : 0u);
     const char *const stem = (slash != NULL) ? slash + 1 : args->file;
     while ((stem_size >= 3u) &&
@@ -210,8 +210,8 @@ static void found_walk(const CargoFoundCtx *args)
         }
         const char *const inline_names = g_cli_cargo_scan.names + item.inline_names;
         const char *const name = g_cli_cargo_scan.names + item.name;
-        char dir[CLI_PATH_MAX_LEN];
-        char tail[CLI_PATH_MAX_LEN];
+        char dir[PATH_MAX_LEN];
+        char tail[PATH_MAX_LEN];
         char whole[4096];
         char inner[4096];
         VerbaLinea dir_line = {dir, sizeof(dir), 0ULL};
@@ -219,10 +219,10 @@ static void found_walk(const CargoFoundCtx *args)
         for (const char *one = inline_names; *one != '\0';)
         {
             const char *const next = cellul.find(
-                &(CatenaFinitaCfg){.src = one, .cap = CLI_POOL_BYTES, .other = "::", .other_cap = CLI_POOL_BYTES});
+                &(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
             const embed_word length = (next != NULL)
                                           ? (embed_word)(next - one)
-                                          : cellul.len(&(CatenaFinitaCfg){.src = one, .cap = CLI_POOL_BYTES});
+                                          : cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES});
             mmgr_line_put(&dir_line, (dir_line.at > 0ULL) ? "/" : "");
             mmgr_line_put_n(&dir_line, one, length);
             one += length + ((next != NULL) ? 2u : 0u);
@@ -232,8 +232,8 @@ static void found_walk(const CargoFoundCtx *args)
                    .between = "::", .out = inner, .capacity = sizeof(inner));
         EMBED_CALL(cli_cargo_tests_a_internal.cargo_join, CliCargoTestsACtx, .a = path, .b = inner,
                    .between = "::", .out = whole, .capacity = sizeof(whole));
-        char flat[CLI_PATH_MAX_LEN];
-        char nested[CLI_PATH_MAX_LEN];
+        char flat[PATH_MAX_LEN];
+        char nested[PATH_MAX_LEN];
         VerbaLinea tail_line = {tail, sizeof(tail), 0ULL};
         mmgr_line_put(&tail_line, name);
         mmgr_line_put(&tail_line, ".rs");
@@ -246,10 +246,10 @@ static void found_walk(const CargoFoundCtx *args)
         mmgr_line_finish(&tail_line);
         EMBED_CALL(cli_cargo_tests_a_internal.cargo_join, CliCargoTestsACtx, .a = dir, .b = tail, .between = "/",
                    .out = nested, .capacity = sizeof(nested));
-        char flat_full[CLI_PATH_MAX_LEN];
-        char nested_full[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->walk->root, .relative = flat, .joined = flat_full);
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->walk->root, .relative = nested,
+        char flat_full[PATH_MAX_LEN];
+        char nested_full[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->walk->root, .relative = flat, .joined = flat_full);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->walk->root, .relative = nested,
                    .joined = nested_full);
         if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = flat_full))
         {
@@ -272,68 +272,68 @@ typedef struct
 } CargoFilesFound;
 
 // each Cargo.toml of the tree outside the folders the find does not search read, and its targets' tests found
-static void cargo_files_found(const CliFilesEachCfg *view)
+static void cargo_files_found(const FilesEachCfg *view)
 {
     static const char *const s_not_searched[4] = {"target", "node_modules", ".git", "build"};
     const CargoFilesFound *const finding = view->context;
     const CliCargoTestsCfg *const args = finding->args;
     CliCargoWalk *const walk = finding->walk;
-    const CliPicked *const files = view->files;
+    const Picked *const files = view->files;
     for (unsigned int index = 0u; index < files->count; index += 1u)
     {
-        char manifest_read[CLI_PATH_MAX_LEN];
-        const char *const manifest = EMBED_CALL(cli_files_view_read.at, CliFilesViewCfg, .view = files, .index = index,
+        char manifest_read[PATH_MAX_LEN];
+        const char *const manifest = EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = files, .index = index,
                                                 .path_out = manifest_read);
-        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = manifest, .cap = CLI_POOL_BYTES});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = manifest, .cap = POOL_BYTES});
         if (!((length == 10u) &&
-              (cellul.eq(&(CatenaFinitaCfg){.src = manifest, .other = "Cargo.toml", .cap = CLI_POOL_BYTES}))) &&
+              (cellul.eq(&(CatenaFinitaCfg){.src = manifest, .other = "Cargo.toml", .cap = POOL_BYTES}))) &&
             !((length > 10u) && (cellul.eq(&(CatenaFinitaCfg){
-                                    .src = manifest + length - 11u, .other = "/Cargo.toml", .cap = CLI_POOL_BYTES}))))
+                                    .src = manifest + length - 11u, .other = "/Cargo.toml", .cap = POOL_BYTES}))))
         {
             continue;
         }
         int searched = 1;
         for (const char *part = manifest; searched && (*part != '\0');)
         {
-            const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = CLI_POOL_BYTES, .byte = '/'});
+            const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES, .byte = '/'});
             const embed_word size = (slash != NULL)
                                         ? (embed_word)(slash - part)
-                                        : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = CLI_POOL_BYTES});
+                                        : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
             for (unsigned int skipped = 0u; skipped < 4u; skipped += 1u)
             {
                 searched =
                     searched &&
-                    !((cellul.len(&(CatenaFinitaCfg){.src = s_not_searched[skipped], .cap = CLI_POOL_BYTES}) == size) &&
+                    !((cellul.len(&(CatenaFinitaCfg){.src = s_not_searched[skipped], .cap = POOL_BYTES}) == size) &&
                       (memor.cmp(&(MemoriaCfg){.src = part, .other = s_not_searched[skipped], .bytes = size}) == 0));
             }
             part += size + ((slash != NULL) ? 1u : 0u);
         }
-        char manifest_full[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = manifest,
+        char manifest_full[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = manifest,
                    .joined = manifest_full);
         unsigned long long size = 0ULL;
         const unsigned char *const bytes =
-            searched ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = manifest_full,
-                                  .size_pointer = &size, .owner = g_cli_cargo_owner)
+            searched ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = manifest_full,
+                                  .size_pointer = &size, .owner = g_cargo_owner)
                      : NULL;
         if (bytes == NULL)
         {
             continue;
         }
-        char package[CLI_NAME_MAX_LEN];
-        char folder[CLI_PATH_MAX_LEN];
+        char package[NAME_MAX_LEN];
+        char folder[PATH_MAX_LEN];
         VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
         embed_word folder_size = length - 10u;
-        folder_size = (embed_word)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+        folder_size = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                              .text = manifest, .at = folder_size, .set = "/");
         mmgr_line_put_n(&folder_line, manifest, folder_size);
         mmgr_line_finish(&folder_line);
         const int read =
-            EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size) &&
+            EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size) &&
             EMBED_CALL(cli_cargo_tests_internal.cargo_package_name, CliCargoTestsCtx, .text = (const char *)bytes,
                        .size = size, .name = package);
-        char package_folder[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = folder,
+        char package_folder[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = folder,
                    .joined = package_folder);
         unsigned int target_count = 0u;
         const CliCargoFirst *const firsts =
@@ -341,7 +341,7 @@ static void cargo_files_found(const CliFilesEachCfg *view)
                               .folder = package_folder, .text = (const char *)bytes, .size = size, .package = package,
                               .count = &target_count)
                  : NULL;
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_cargo_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cargo_owner);
         if (!read)
         {
             continue;
@@ -349,13 +349,13 @@ static void cargo_files_found(const CliFilesEachCfg *view)
         walk->manifest =
             EMBED_CALL(found_append, CargoFoundCtx, .tests = args->tests, .text = manifest, .length = length);
         walk->package = EMBED_CALL(found_append, CargoFoundCtx, .tests = args->tests, .text = package,
-                                   .length = cellul.len(&(CatenaFinitaCfg){.src = package, .cap = CLI_POOL_BYTES}));
+                                   .length = cellul.len(&(CatenaFinitaCfg){.src = package, .cap = POOL_BYTES}));
         walk->seen_count = 0ULL;
         walk->seen_used = 0ULL;
         for (unsigned int target = 0u; target < target_count; target += 1u)
         {
             const CliCargoFirst *const first = &firsts[target];
-            char file[CLI_PATH_MAX_LEN];
+            char file[PATH_MAX_LEN];
             EMBED_CALL(cli_cargo_tests_a_internal.cargo_join, CliCargoTestsACtx, .a = folder, .b = first->path,
                        .between = "/", .out = file, .capacity = sizeof(file));
             walk->target = (CliCargoTarget){
@@ -363,7 +363,7 @@ static void cargo_files_found(const CliFilesEachCfg *view)
                 (first->type == CLI_CARGO_LIB)
                     ? NULL
                     : EMBED_CALL(found_append, CargoFoundCtx, .tests = args->tests, .text = first->name,
-                                 .length = cellul.len(&(CatenaFinitaCfg){.src = first->name, .cap = CLI_POOL_BYTES}))};
+                                 .length = cellul.len(&(CatenaFinitaCfg){.src = first->name, .cap = POOL_BYTES}))};
             EMBED_CALL(found_walk, CargoFoundCtx, .walk = walk, .file = file, .path = "", .owner_folder = 1);
         }
     }
@@ -376,20 +376,20 @@ void cli_cargo_find(const CliCargoTestsCfg *args)
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
-    g_platform_guard->buf_release(args->tests->found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(args->tests->found, g_cargo_owner);
     *args->tests = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
-    g_platform_guard->buf_release(g_cli_cargo_scan.tokens, g_cli_cargo_owner);
-    g_platform_guard->buf_release(g_cli_cargo_scan.items, g_cli_cargo_owner);
+    g_platform_guard->buf_release(g_cli_cargo_scan.tokens, g_cargo_owner);
+    g_platform_guard->buf_release(g_cli_cargo_scan.items, g_cargo_owner);
     memor.set(&(MemoriaCfg){.dst = &g_cli_cargo_scan, .val = 0, .bytes = sizeof(g_cli_cargo_scan)});
     // the tests found are the call's own: its caller gives them back as it ends
     args->tests->found = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)CLI_CARGO_FOUND * sizeof(*args->tests->found), g_cli_cargo_owner);
+        (unsigned long long)CLI_CARGO_FOUND * sizeof(*args->tests->found), g_cargo_owner);
     args->tests->capacity = (args->tests->found != NULL) ? CLI_CARGO_FOUND : 0u;
     const unsigned long long seen_bytes = (unsigned long long)CLI_CARGO_FOUND * sizeof(*walk.seen);
-    char *const seen_cell = g_platform_guard->temporary_buf_alloc(seen_bytes + CLI_CARGO_TEXT, g_cli_cargo_owner);
+    char *const seen_cell = g_platform_guard->temporary_buf_alloc(seen_bytes + CLI_CARGO_TEXT, g_cargo_owner);
     if (seen_cell != NULL)
     {
         walk.seen = (unsigned long long *)(void *)seen_cell;
@@ -398,11 +398,11 @@ void cli_cargo_find(const CliCargoTestsCfg *args)
         walk.seen_text_capacity = CLI_CARGO_TEXT;
     }
     CargoFilesFound finding = {args, &walk};
-    (void)EMBED_CALL(cli_files_root_paths.each, CliFilesRootPathsCfg, .root = args->root, .each = cargo_files_found,
+    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root, .each = cargo_files_found,
                      .context = &finding);
     cli_cargo_firsts_free();
-    g_platform_guard->buf_release(seen_cell, g_cli_cargo_owner);
-    g_platform_guard->buf_release(g_cli_cargo_scan.tokens, g_cli_cargo_owner);
-    g_platform_guard->buf_release(g_cli_cargo_scan.items, g_cli_cargo_owner);
+    g_platform_guard->buf_release(seen_cell, g_cargo_owner);
+    g_platform_guard->buf_release(g_cli_cargo_scan.tokens, g_cargo_owner);
+    g_platform_guard->buf_release(g_cli_cargo_scan.items, g_cargo_owner);
     memor.set(&(MemoriaCfg){.dst = &g_cli_cargo_scan, .val = 0, .bytes = sizeof(g_cli_cargo_scan)});
 }

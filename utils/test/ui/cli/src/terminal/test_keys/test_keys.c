@@ -37,9 +37,9 @@ static char s_text[1024];
 // is under the key
 static const char *const s_key = "terminal-check";
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 
-static char s_path[CLI_PATH_MAX_LEN];
+static char s_path[PATH_MAX_LEN];
 
 static int s_folder_created;
 
@@ -49,7 +49,7 @@ static int s_stored;
 static int key_sent(const char *name, unsigned int mods, int application_cursor)
 {
     // Explicit cast takes the length of a key's name, which an unsigned int counts
-    const unsigned int size = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
+    const unsigned int size = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES});
     VerbaLinea out = {s_text, sizeof(s_text), 0ULL};
     const int sends = EMBED_CALL(cli_terminal_key.bytes, CliTerminalKeyCfg, .name = name, .name_size = size,
                                  .mods = mods, .application_cursor = application_cursor, .out = &out);
@@ -71,7 +71,7 @@ void tearDown(void)
 {
     if (s_stored)
     {
-        EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+        EMBED_CALL(editor_document.release, DocumentCfg, .key = s_key);
         EMBED_CALL(cli_pages.release, CliPagesCfg, .key = s_key);
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_path);
         s_stored = 0;

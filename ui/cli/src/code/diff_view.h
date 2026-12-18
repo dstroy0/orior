@@ -24,7 +24,7 @@
 #ifndef DIFF_VIEW_H
 #define DIFF_VIEW_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
@@ -44,7 +44,7 @@ typedef struct CliDiffViewAtRowLengthCfg CliDiffViewAtRowLengthCfg;
 #define CLI_DIFF_VIEW_SNAPSHOT 6u
 
 // the bytes of a sentence of the view that a caller copies out, its zero among them: the longest, the sides' sentence
-#define CLI_DIFF_VIEW_TEXT_MAX ((2u * CLI_PATH_MAX_LEN) + (2u * CLI_NAME_MAX_LEN) + 64u)
+#define CLI_DIFF_VIEW_TEXT_MAX ((2u * PATH_MAX_LEN) + (2u * NAME_MAX_LEN) + 64u)
 
 // the two options: white space set aside, and the comparison by structure
 #define CLI_DIFF_VIEW_SPACE 0u
@@ -138,7 +138,7 @@ void cli_diff_view_option_get(const CliDiffViewOptionOnCfg *args);
 unsigned int cli_diff_view_option_toggle(const CliDiffViewOptionOnCfg *args);
 struct CliDiffViewOptionOnCfg
 {
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     unsigned int option;
     unsigned int at;
     int *on_out;

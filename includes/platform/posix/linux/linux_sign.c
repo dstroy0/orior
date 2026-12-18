@@ -6,18 +6,18 @@
 
 #if defined(__linux__)
 
-int cli_executables_signs(void)
+int executables_signs(void)
 {
     return 0;
 }
 
-int cli_executables_sign_steps(const CliExecutablesErrMsgCfg *args)
+int executables_sign_steps(const ExecutablesErrMsgCfg *args)
 {
     (void)args;
     return 0;
 }
 
-void cli_executables_signature_print(const CliExecutablesCfg *args)
+void executables_signature_print(const ExecutablesCfg *args)
 {
     (void)args;
 }

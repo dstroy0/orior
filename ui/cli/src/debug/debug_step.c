@@ -14,12 +14,12 @@ static const char s_spaces[] = " \t\n\r\f\v";
 int cli_debug_lldb_command(const CliDebugSessionErrMsgCtx *args)
 {
     CliDebugAnswer *const answer = cli_debug_answer_alloc();
-    char expression[CLI_PATH_MAX_LEN * 2u];
+    char expression[PATH_MAX_LEN * 2u];
     VerbaLinea command = {expression, sizeof(expression), 0ULL};
     mmgr_line_ch(&command, '`');
     mmgr_line_put(&command, args->text);
     mmgr_line_put(&answer->args.line, "{\"expression\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &answer->args.line,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &answer->args.line,
                .text_bytes = (const unsigned char *)command.out, .length = command.at);
     mmgr_line_put(&answer->args.line, ",\"context\":\"repl\"}");
     if (!EMBED_CALL(cli_debug_session_command_internal.request, CliDebugSessionCommandCtx, .session = args->session,
@@ -31,8 +31,8 @@ int cli_debug_lldb_command(const CliDebugSessionErrMsgCtx *args)
     }
     unsigned long long length = 0ULL;
     const char *const result =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &answer->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &answer->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                       .json_read = &answer->json, .object = answer->root, .name = "result"),
                    .length_pointer = &length);
     const char *const result_text = (result != NULL) ? result : "";
@@ -40,12 +40,12 @@ int cli_debug_lldb_command(const CliDebugSessionErrMsgCtx *args)
     unsigned long long start = 0ULL;
     unsigned long long end = size;
     while ((start < size) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = s_spaces, .cap = CLI_POOL_BYTES, .byte = result_text[start]}) != NULL))
+           (cellul.chr(&(CatenaFinitaCfg){.src = s_spaces, .cap = POOL_BYTES, .byte = result_text[start]}) != NULL))
     {
         start += 1ULL;
     }
     while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = s_spaces, .cap = CLI_POOL_BYTES, .byte = result_text[end - 1ULL]}) != NULL))
+                                 .src = s_spaces, .cap = POOL_BYTES, .byte = result_text[end - 1ULL]}) != NULL))
     {
         end -= 1ULL;
     }
@@ -54,12 +54,12 @@ int cli_debug_lldb_command(const CliDebugSessionErrMsgCtx *args)
     if (failed)
     {
         // lldb reports a command failed in the answer's text
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = args->err_msg,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->err_msg,
                    .text_bytes = (const unsigned char *)result_text + start, .length = end - start);
     }
     else
     {
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)result_text, .length = size);
     }
     EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
@@ -73,31 +73,32 @@ int cli_debug_lldb_script(const CliDebugSessionErrMsgCtx *args)
     {
         return 1;
     }
-    char temporary[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    char script[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = temporary);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = temporary, .relative = "orior-lldb", .joined = folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "orior_lldb.py", .joined = script);
+    char temporary[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char script[PATH_MAX_LEN];
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = temporary);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = temporary, .relative = "orior-lldb", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = "orior_lldb.py", .joined = script);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder) ||
         !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = script,
                     .bytes = g_cli_debug_lldb_script,
-                    .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_debug_lldb_script, .cap = CLI_POOL_BYTES})))
+                    .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_debug_lldb_script, .cap = POOL_BYTES})))
     {
-        cli_message_put(&(CliMessageCfg){.id = "debug-step.cannot-write-lldb-script",
+        command_line_message_put(&(MessageCfg){.id = "debug-step.cannot-write-lldb-script",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"script"},
                                          .values = (const char *const[]){script},
                                          .count = 1u});
         return 0;
     }
-    char command[CLI_PATH_MAX_LEN + 64u];
+    char command[PATH_MAX_LEN + 64u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
     mmgr_line_put(&line, "command script import \"");
-    (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = &line, .text = script, .from = '\\', .to = '/');
+    (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line, .text = script, .from = '\\',
+                     .to = '/');
     mmgr_line_ch(&line, '"');
     mmgr_line_finish(&line);
-    char out_buf[CLI_ERR_MSG_MAX_LEN];
+    char out_buf[ERR_MSG_MAX_LEN];
     VerbaLinea out = {out_buf, sizeof(out_buf), 0ULL};
     if (!EMBED_CALL(cli_debug_session_err_msg_internal.lldb_command, CliDebugSessionErrMsgCtx, .session = args->session,
                     .text = command, .out = &out, .err_msg = args->err_msg))
@@ -133,20 +134,20 @@ EMBED_INLINE int step_out_to_python(const DebugStepCtx *args)
         EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
         return -1;
     }
-    const CliJson *const reply = &answer->json;
+    const Json *const reply = &answer->json;
     const unsigned int caller =
-        EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = reply,
-                   .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = reply,
+        EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                   .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                        .object = answer->root, .name = "stackFrames"),
                    .index = 1u);
     const char *const path =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = reply,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = reply,
-                                      .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = reply,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
+                                      .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = reply, .object = caller, .name = "source"),
                                       .name = "path"),
                    .length_pointer = NULL);
-    const int out = (caller == CLI_JSON_NONE) || (path == NULL) ||
+    const int out = (caller == JSON_NONE) || (path == NULL) ||
                     !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
     EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
     return out;
@@ -164,36 +165,36 @@ EMBED_INLINE int step_send(const DebugStepCtx *args)
     mmgr_line_ch(&args_local, '}');
     if (wait)
     {
-        CliLspAnswer answer;
-        const int answered = EMBED_CALL(cli_dap_err_msg.request, CliDapErrMsgCfg, .dap = args->session->dap,
+        LspAnswer answer;
+        const int answered = EMBED_CALL(dap_err_msg.request, DapErrMsgCfg, .dap = args->session->dap,
                                         .command = args->how, .arguments = args_local.out, .length = args_local.at,
                                         .wait = CLI_DEBUG_REQUEST_TIMEOUT_MS, .answer = &answer, .err_msg = err_msg);
-        g_platform_guard->buf_release(answer.message, g_cli_debug_owner);
+        g_platform_guard->buf_release(answer.message, g_debug_owner);
         return answered;
     }
     unsigned long long seq = 0ULL;
-    if (!EMBED_CALL(cli_dap_err_msg_command.send, CliDapErrMsgCommandCfg, .dap = args->session->dap,
+    if (!EMBED_CALL(dap_err_msg_command.send, DapErrMsgCommandCfg, .dap = args->session->dap,
                     .command = args->how, .arguments = args_local.out, .length = args_local.at, .seq_pointer = &seq,
                     .err_msg = err_msg))
     {
         return 0;
     }
-    EMBED_CALL(cli_dap_err_msg_command_seq.forgotten, CliDapErrMsgCommandSeqCfg, .dap = args->session->dap, .seq = seq);
+    EMBED_CALL(dap_err_msg_command_seq.forgotten, DapErrMsgCommandSeqCfg, .dap = args->session->dap, .seq = seq);
     return 1;
 }
 
-int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args)
+int debug_step(const DebugOutErrMsgIdThreadHowCfg *args)
 {
     static const char *const s_hows[7] = {"continue", "next",     "stepIn",         "stepOut",
                                           "pause",    "stepBack", "reverseContinue"};
     int known = 0;
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
-        known = known || (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = s_hows[at], .cap = CLI_POOL_BYTES}));
+        known = known || (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = s_hows[at], .cap = POOL_BYTES}));
     }
     if (!known)
     {
-        cli_message_put(&(CliMessageCfg){.id = "debug-step.not-step",
+        command_line_message_put(&(MessageCfg){.id = "debug-step.not-step",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"how"},
                                          .values = (const char *const[]){args->how},
@@ -211,7 +212,7 @@ int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args)
     // a step out of the tree's C into the Python that called it lets the native code run on. It stops the Python at the
     // next line that it runs
     CliDebugSession *const sibling =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepOut", .cap = CLI_POOL_BYTES})) && has_parent
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "stepOut", .cap = POOL_BYTES})) && has_parent
             ? EMBED_CALL(cli_debug_err_msg_id_internal.native_get, CliDebugErrMsgIdCtx, .id = parent)
             : NULL;
     const int across = (sibling != NULL) && (sibling == session);
@@ -248,7 +249,7 @@ int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args)
     // Python's debugger, which answers from inside the process, reports that the step began. In a session whose process
     // a native session also debugs, the call sends the step and does not wait on it
     CliDebugSession *const native =
-        (!cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "pause", .cap = CLI_POOL_BYTES}))
+        (!cellul.eq(&(CatenaFinitaCfg){.src = args->how, .other = "pause", .cap = POOL_BYTES}))
             ? EMBED_CALL(cli_debug_err_msg_id_internal.native_get, CliDebugErrMsgIdCtx, .id = args->id)
             : NULL;
     const int stepped = EMBED_CALL(step_send, DebugStepCtx, .session = session, .how = args->how,
@@ -283,7 +284,7 @@ static void step_across_marked_job(void *context)
     across->native->across = across->native->info.id;
 }
 
-int cli_debug_step_across(const CliDebugRootOutErrMsgCfg *args)
+int debug_step_across(const DebugRootOutErrMsgCfg *args)
 {
     CliDebugSession *const python =
         EMBED_CALL(cli_debug_err_msg_id_internal.take, CliDebugErrMsgIdCtx, .id = args->id, .err_msg = args->err_msg);
@@ -296,21 +297,21 @@ int cli_debug_step_across(const CliDebugRootOutErrMsgCfg *args)
     if (native == NULL)
     {
         EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = python);
-        return EMBED_CALL(cli_debug_out_err_msg_id_thread_how.step, CliDebugOutErrMsgIdThreadHowCfg, .id = args->id,
+        return EMBED_CALL(debug_out_err_msg_id_thread_how.step, DebugOutErrMsgIdThreadHowCfg, .id = args->id,
                           .how = "stepIn", .thread = args->thread, .out = args->out, .err_msg = args->err_msg);
     }
-    char command[CLI_PATH_MAX_LEN * 2u];
+    char command[PATH_MAX_LEN * 2u];
     VerbaLinea line = {command, sizeof(command), 0ULL};
-    char slashed[CLI_PATH_MAX_LEN];
+    char slashed[PATH_MAX_LEN];
     VerbaLinea slashed_line = {slashed, sizeof(slashed), 0ULL};
-    (void)EMBED_CALL(cli_text_from.append_swap, CliTextFromCfg, .out = &slashed_line, .text = args->root, .from = '\\',
-                     .to = '/');
+    (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &slashed_line, .text = args->root,
+                     .from = '\\', .to = '/');
     mmgr_line_put(&line, "script print(orior_lldb.across(lldb.debugger.GetSelectedTarget(), ");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &line,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &line,
                .text_bytes = (const unsigned char *)slashed_line.out, .length = slashed_line.at);
     mmgr_line_put(&line, ", \"" CLI_DEBUG_ACROSS "\"))");
     mmgr_line_finish(&line);
-    char count_buf[CLI_ERR_MSG_MAX_LEN];
+    char count_buf[ERR_MSG_MAX_LEN];
     VerbaLinea count = {count_buf, sizeof(count_buf), 0ULL};
     if (!EMBED_CALL(cli_debug_session_err_msg_internal.lldb_script, CliDebugSessionErrMsgCtx, .session = native,
                     .err_msg = args->err_msg) ||
@@ -325,12 +326,12 @@ int cli_debug_step_across(const CliDebugRootOutErrMsgCfg *args)
     unsigned long long start = 0ULL;
     unsigned long long end = count.at;
     while ((start < end) &&
-           (cellul.chr(&(CatenaFinitaCfg){.src = s_spaces, .cap = CLI_POOL_BYTES, .byte = count.out[start]}) != NULL))
+           (cellul.chr(&(CatenaFinitaCfg){.src = s_spaces, .cap = POOL_BYTES, .byte = count.out[start]}) != NULL))
     {
         start += 1ULL;
     }
     while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = s_spaces, .cap = CLI_POOL_BYTES, .byte = count.out[end - 1ULL]}) != NULL))
+                                 .src = s_spaces, .cap = POOL_BYTES, .byte = count.out[end - 1ULL]}) != NULL))
     {
         end -= 1ULL;
     }
@@ -354,6 +355,6 @@ int cli_debug_step_across(const CliDebugRootOutErrMsgCfg *args)
     }
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = native);
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = python);
-    return EMBED_CALL(cli_debug_out_err_msg_id_thread_how.step, CliDebugOutErrMsgIdThreadHowCfg, .id = args->id,
+    return EMBED_CALL(debug_out_err_msg_id_thread_how.step, DebugOutErrMsgIdThreadHowCfg, .id = args->id,
                       .how = "stepIn", .thread = args->thread, .out = args->out, .err_msg = args->err_msg);
 }

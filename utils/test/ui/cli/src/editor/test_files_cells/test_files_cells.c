@@ -31,19 +31,19 @@ static unsigned long long s_temporary;
 
 static char s_bytes[2u * PAGE];
 
-static char s_folder[CLI_PATH_MAX_LEN];
+static char s_folder[PATH_MAX_LEN];
 
 // the pool made anew at its full size, which resets the peaks
 static void pool_created_anew(void)
 {
-    cli_plugins_languages_end();
-    TEST_ASSERT_TRUE(cli_pool_made(CLI_POOL_BYTES));
+    plugins_languages_end();
+    TEST_ASSERT_TRUE(pool_made(POOL_BYTES));
 }
 
 // the tiers' peaks read into s_pool, s_persistent and s_temporary
 static void peaks_read(void)
 {
-    cli_pool_report(&s_pool, &s_persistent, &s_temporary);
+    pool_report(&s_pool, &s_persistent, &s_temporary);
 }
 
 void setUp(void)
@@ -64,7 +64,7 @@ void tearDown(void)
 
 void test_a_list_is_sorted_and_its_reserve_list_stays_out_of_the_persistent_tier(void)
 {
-    CliFiles files;
+    Files files;
     pool_created_anew();
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_bytes_internal.work_init, CliFilesBytesCtx, .files = &files, .count = 2ULL,
                                 .bytes = 8ULL));

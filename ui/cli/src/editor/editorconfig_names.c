@@ -14,7 +14,7 @@ typedef struct
 {
     const unsigned int *target;
     unsigned long long target_length;
-    unsigned int built[CLI_PATH_MAX_LEN];
+    unsigned int built[PATH_MAX_LEN];
     unsigned int tried;
 } CliSpreading;
 // what of a pattern remains to spread after the piece at hand: a piece, and what remains after it
@@ -157,7 +157,7 @@ static int cli_glob(const EditorconfigNamesCtx *args)
 EMBED_INLINE int cli_build(const EditorconfigNamesCtx *args)
 {
     unsigned long long *built = args->built_pointer;
-    if ((*built + args->length) > CLI_PATH_MAX_LEN)
+    if ((*built + args->length) > PATH_MAX_LEN)
     {
         return 0;
     }
@@ -375,8 +375,8 @@ static int cli_spread_match(const EditorconfigNamesCtx *args)
 // What one call of cli_editorconfig_names works in, a cell of the temporary tier that the call takes and gives back
 typedef struct
 {
-    unsigned int pattern[CLI_PATH_MAX_LEN];
-    unsigned int target[CLI_PATH_MAX_LEN];
+    unsigned int pattern[PATH_MAX_LEN];
+    unsigned int target[PATH_MAX_LEN];
     CliSpreading spreading;
 } CliEditorconfigNamesCell;
 
@@ -385,7 +385,7 @@ static int cli_editorconfig_names_with(const CliEditorconfigPatternCfg *args, Cl
 {
     const unsigned long long length =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = args->pattern, .size = args->size,
-                   .characters = cell->pattern, .capacity_u64 = CLI_PATH_MAX_LEN);
+                   .characters = cell->pattern, .capacity_u64 = PATH_MAX_LEN);
     unsigned long long slash = 0ULL;
     while ((slash < length) && (cell->pattern[slash] != '/'))
     {
@@ -400,8 +400,8 @@ static int cli_editorconfig_names_with(const CliEditorconfigPatternCfg *args, Cl
     cell->spreading.target = cell->target;
     cell->spreading.target_length =
         EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = target,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = target, .cap = CLI_POOL_BYTES}),
-                   .characters = cell->target, .capacity_u64 = CLI_PATH_MAX_LEN);
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = target, .cap = POOL_BYTES}),
+                   .characters = cell->target, .capacity_u64 = PATH_MAX_LEN);
     cell->spreading.tried = 0u;
     return EMBED_CALL(cli_spread_match, EditorconfigNamesCtx, .spreading = &cell->spreading, .built = 0ULL,
                       .at = cell->pattern + from, .length = length - from, .pending = NULL);
@@ -411,7 +411,7 @@ static int cli_editorconfig_names_with(const CliEditorconfigPatternCfg *args, Cl
 // one
 int cli_editorconfig_names(const CliEditorconfigPatternCfg *args)
 {
-    CliEditorconfigNamesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_editor_owner);
+    CliEditorconfigNamesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_editor_owner);
     if (cell == NULL)
     {
         return 0;
@@ -419,6 +419,6 @@ int cli_editorconfig_names(const CliEditorconfigPatternCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_editorconfig_names_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(cell, g_editor_owner);
     return done;
 }

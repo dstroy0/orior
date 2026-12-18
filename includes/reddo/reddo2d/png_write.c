@@ -117,11 +117,11 @@ static void png_write_rows_put(const Reddo2dPngCfg *args, unsigned char *rows)
     const unsigned long long stride = 1ULL + (PNG_WRITE_PIXEL * args->width);
     for (unsigned int y = 0u; y < args->height; y += 1u)
     {
-        const GuiColor *const pixels = &args->raster->pixels[(unsigned long long)y * args->raster->width];
+        const Color *const pixels = &args->raster->pixels[(unsigned long long)y * args->raster->width];
         unsigned char *const row = rows + (y * stride) + 1ULL;
         for (unsigned int x = 0u; x < args->width; x += 1u)
         {
-            const GuiColor pixel = pixels[x];
+            const Color pixel = pixels[x];
             row[(x * PNG_WRITE_PIXEL) + 0u] = (unsigned char)((pixel >> 16u) & 0xffu);
             row[(x * PNG_WRITE_PIXEL) + 1u] = (unsigned char)((pixel >> 8u) & 0xffu);
             row[(x * PNG_WRITE_PIXEL) + 2u] = (unsigned char)(pixel & 0xffu);

@@ -108,7 +108,7 @@ EMBED_INLINE int found_declared_alloc(CliTestsWorkState *work)
 {
     const unsigned int capacity = (work->capacity == 0u) ? CLI_TESTS_DECLARED : (work->capacity * 2u);
     TestsDeclared *const grown =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)capacity * sizeof(TestsDeclared), g_cli_tests_owner);
+        g_platform_guard->temporary_buf_alloc((unsigned long long)capacity * sizeof(TestsDeclared), g_tests_owner);
     if (grown == NULL)
     {
         return 0;
@@ -118,18 +118,18 @@ EMBED_INLINE int found_declared_alloc(CliTestsWorkState *work)
         memor.cpy(&(MemoriaCfg){
             .dst = grown, .src = work->declared, .bytes = (embed_word)work->count * sizeof(TestsDeclared)});
     }
-    g_platform_guard->buf_release(work->declared, g_cli_tests_owner);
+    g_platform_guard->buf_release(work->declared, g_tests_owner);
     work->declared = grown;
     work->capacity = capacity;
     return 1;
 }
 
 // a declaration the walk names put on the file's declarations, where it declares a function or a class
-static void found_declared(const CliDeclaredCfg *args)
+static void found_declared(const DeclaredCfg *args)
 {
     CliTestsWorkState *const work = (CliTestsWorkState *)args->context;
-    const int class_of = cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "class", .cap = CLI_POOL_BYTES});
-    if (!class_of && !cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "function", .cap = CLI_POOL_BYTES}))
+    const int class_of = cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "class", .cap = POOL_BYTES});
+    if (!class_of && !cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = "function", .cap = POOL_BYTES}))
     {
         return;
     }
@@ -158,9 +158,9 @@ EMBED_INLINE unsigned int found_indent(const TestingFoundCtx *args)
     // The text gives where the line stops: at its "\n", or at the text's end. Where the text ends in a "\n",
     // found_bodies writes one start fewer than the room holds, and no start follows the last line
     const unsigned long long end =
-        EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = start, .size = size).stop;
+        EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = start, .size = size).stop;
     unsigned long long at = start;
-    at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = at, .size = end,
+    at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at, .size = end,
                     .set = " \t\r\f\v");
     *blank = (at == end);
     return (unsigned int)(at - start);
@@ -175,7 +175,7 @@ EMBED_INLINE void found_bodies(const TestingFoundCtx *args)
     for (unsigned long long at = 0ULL; (at < size) && (lines < args->work->lines); lines += 1u)
     {
         args->work->line_start[lines] = (unsigned int)at;
-        at = EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = at, .size = size).next;
+        at = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size).next;
     }
     for (unsigned int at = 0u; at < args->work->count; at += 1u)
     {
@@ -246,7 +246,7 @@ EMBED_INLINE unsigned int found_class_get(const TestingFoundCtx *args)
 EMBED_INLINE int found_named(const TestingFoundCtx *args)
 {
     const TestsDeclared *const one = &args->work->declared[args->at];
-    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES});
+    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES});
     return (one->size == size) &&
            (memor.cmp(&(MemoriaCfg){.src = args->text + one->at, .other = args->file, .bytes = size}) == 0);
 }
@@ -365,7 +365,7 @@ EMBED_INLINE int found_read(const TestingFoundCtx *args)
     }
     work->lines = EMBED_CALL(found_lines, TestingFoundCtx, .work = args->work, .text = args->text, .size = args->size);
     const unsigned long long bytes = ((unsigned long long)work->lines + (2ULL * work->count)) * sizeof(unsigned int);
-    work->line_start = g_platform_guard->temporary_buf_alloc(bytes, g_cli_tests_owner);
+    work->line_start = g_platform_guard->temporary_buf_alloc(bytes, g_tests_owner);
     if (work->line_start == NULL)
     {
         return 0;
@@ -378,15 +378,15 @@ EMBED_INLINE int found_read(const TestingFoundCtx *args)
 // the file's cells given back
 EMBED_INLINE void found_release(CliTestsWorkState *work)
 {
-    g_platform_guard->buf_release(work->read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(work->read.leaf, g_leaves_owner);
     work->read.leaf = NULL;
     work->read.count = 0u;
     work->read.capacity = 0u;
-    g_platform_guard->buf_release(work->declared, g_cli_tests_owner);
+    g_platform_guard->buf_release(work->declared, g_tests_owner);
     work->declared = NULL;
     work->count = 0u;
     work->capacity = 0u;
-    g_platform_guard->buf_release(work->line_start, g_cli_tests_owner);
+    g_platform_guard->buf_release(work->line_start, g_tests_owner);
     work->line_start = NULL;
 }
 
@@ -409,9 +409,9 @@ static void found_in(const TestingFoundCtx *args)
             const TestsDeclared *const function = &args->work->declared[args->work->test_function[at]];
             const unsigned int class_at = args->work->test_class[at];
             const TestsDeclared *const class_of = (class_at != TESTS_NONE) ? &args->work->declared[class_at] : NULL;
-            char id[CLI_PATH_MAX_LEN * 2u];
-            char class_name[CLI_NAME_MAX_LEN];
-            char name[CLI_NAME_MAX_LEN];
+            char id[PATH_MAX_LEN * 2u];
+            char class_name[NAME_MAX_LEN];
+            char name[NAME_MAX_LEN];
             VerbaLinea line = {id, sizeof(id), 0ULL};
             VerbaLinea class_line = {class_name, sizeof(class_name), 0ULL};
             VerbaLinea name_line = {name, sizeof(name), 0ULL};
@@ -442,20 +442,20 @@ static void found_in(const TestingFoundCtx *args)
 EMBED_INLINE int found_search(const TestingFoundCtx *args)
 {
     const CliTestRules *rules = args->rules;
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES});
     if ((length < 3u) ||
-        (!cellul.eq(&(CatenaFinitaCfg){.src = args->file + length - 3u, .other = ".py", .cap = CLI_POOL_BYTES})))
+        (!cellul.eq(&(CatenaFinitaCfg){.src = args->file + length - 3u, .other = ".py", .cap = POOL_BYTES})))
     {
         return 0;
     }
     for (const char *part = args->file; *part != '\0';)
     {
-        const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = CLI_POOL_BYTES, .byte = '/'});
+        const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES, .byte = '/'});
         const embed_word size = (slash != NULL) ? (embed_word)(slash - part)
-                                                : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = CLI_POOL_BYTES});
+                                                : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
         for (unsigned int at = 0u; at < 10u; at += 1u)
         {
-            if ((cellul.len(&(CatenaFinitaCfg){.src = s_not_searched[at], .cap = CLI_POOL_BYTES}) == size) &&
+            if ((cellul.len(&(CatenaFinitaCfg){.src = s_not_searched[at], .cap = POOL_BYTES}) == size) &&
                 (memor.cmp(&(MemoriaCfg){.src = part, .other = s_not_searched[at], .bytes = size}) == 0))
             {
                 return 0;
@@ -464,12 +464,12 @@ EMBED_INLINE int found_search(const TestingFoundCtx *args)
         part += size + ((slash != NULL) ? 1u : 0u);
     }
     const char *const slash = EMBED_CALL(
-        cli_text_byte.last, CliTextByteCfg, .text = args->file,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}), .byte = '/');
+        text_byte.last, TextByteCfg, .text = args->file,
+        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}), .byte = '/');
     const char *const base = (slash != NULL) ? slash + 1 : args->file;
     if (!EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = rules,
                     .rule = &rules->files, .name = base,
-                    .size = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES})))
+                    .size = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES})))
     {
         return 0;
     }
@@ -478,9 +478,9 @@ EMBED_INLINE int found_search(const TestingFoundCtx *args)
     {
         const char *const place = EMBED_CALL(cli_testing_rules_rule.test_rule_value, CliTestingRulesRuleCfg,
                                              .rules_read = rules, .rule = &rules->paths, .at = at);
-        embed_word position_size = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = CLI_POOL_BYTES});
-        inside = (cellul.eq(&(CatenaFinitaCfg){.src = args->file, .other = place, .cap = CLI_POOL_BYTES}));
-        position_size = (embed_word)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
+        embed_word position_size = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = POOL_BYTES});
+        inside = (cellul.eq(&(CatenaFinitaCfg){.src = args->file, .other = place, .cap = POOL_BYTES}));
+        position_size = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                                .text = place, .at = position_size, .set = "/");
         inside =
             inside || ((length > position_size) &&
@@ -491,28 +491,28 @@ EMBED_INLINE int found_search(const TestingFoundCtx *args)
 }
 
 // each of the tree's Python files the rules search read and its tests passed on, with the find's args the context
-static void python_files_found(const CliFilesEachCfg *view)
+static void python_files_found(const FilesEachCfg *view)
 {
     const TestingFoundCtx *const args = view->context;
     const char *root = args->root;
-    const CliPicked *const files = view->files;
+    const Picked *const files = view->files;
     for (unsigned int index = 0u; index < files->count; index += 1u)
     {
-        char file_read[CLI_PATH_MAX_LEN];
+        char file_read[PATH_MAX_LEN];
         const char *const file =
-            EMBED_CALL(cli_files_view_read.at, CliFilesViewCfg, .view = files, .index = index, .path_out = file_read);
+            EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = files, .index = index, .path_out = file_read);
         if (!EMBED_CALL(found_search, TestingFoundCtx, .work = args->work, .file = file, .rules = &args->work->rules))
         {
             continue;
         }
-        char path[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = file, .joined = path);
+        char path[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = file, .joined = path);
         unsigned long long size = 0ULL;
-        if (!EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &size))
+        if (!EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size))
         {
             continue;
         }
-        unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_tests_owner);
+        unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_tests_owner);
         if (bytes == NULL)
         {
             continue;
@@ -520,12 +520,12 @@ static void python_files_found(const CliFilesEachCfg *view)
         const unsigned long long read = qry_member_file_read(path, bytes, size + 1ULL);
         const char *const text = (const char *)bytes;
         if ((read != QRY_MEMBER_UNREAD) &&
-            EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = text, .size = read))
+            EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = text, .size = read))
         {
             EMBED_CALL(found_in, TestingFoundCtx, .work = args->work, .file = file, .text = text, .size = read,
                        .rules = &args->work->rules, .each = args->each, .context = args->context);
         }
-        g_platform_guard->buf_release(bytes, g_cli_tests_owner);
+        g_platform_guard->buf_release(bytes, g_tests_owner);
     }
 }
 
@@ -535,7 +535,7 @@ EMBED_INLINE void found_python(const TestingFoundCtx *args)
     const char *root = args->root;
     EMBED_CALL(cli_testing_rules.test_rules_get, CliTestingRulesCfg, .root = root, .rules = &args->work->rules);
     TestingFoundCtx found = *args;
-    (void)EMBED_CALL(cli_files_root_paths.each, CliFilesRootPathsCfg, .root = root, .each = python_files_found,
+    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = root, .each = python_files_found,
                      .context = &found);
 }
 
@@ -543,7 +543,7 @@ EMBED_INLINE void found_python(const TestingFoundCtx *args)
 // state, or NULL where the cells cannot meet it
 static CliTestsWorkState *found_work_taken(void)
 {
-    CliTestsWorkState *const work = g_platform_guard->temporary_buf_alloc(sizeof(*work), g_cli_tests_owner);
+    CliTestsWorkState *const work = g_platform_guard->temporary_buf_alloc(sizeof(*work), g_tests_owner);
     if (work != NULL)
     {
         memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = sizeof(*work)});
@@ -558,7 +558,7 @@ void cli_tests_in(const CliTestingRulesTextCfg *args)
     {
         EMBED_CALL(found_in, TestingFoundCtx, .work = work, .file = args->file, .text = args->text, .size = args->size,
                    .rules = args->rules_read, .each = args->each, .context = args->context);
-        g_platform_guard->buf_release(work, g_cli_tests_owner);
+        g_platform_guard->buf_release(work, g_tests_owner);
     }
 }
 
@@ -569,7 +569,7 @@ void cli_tests_python_find(const CliTestingRootCfg *args)
     {
         EMBED_CALL(found_python, TestingFoundCtx, .work = work, .root = args->root, .each = args->each,
                    .context = args->context);
-        g_platform_guard->buf_release(work, g_cli_tests_owner);
+        g_platform_guard->buf_release(work, g_tests_owner);
     }
 }
 
@@ -591,10 +591,10 @@ void cli_tests_find(const CliTestingRootCfg *args)
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cargo_owner);
         piece = next;
     }
-    g_platform_guard->buf_release(work->cargo.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(work->cargo.found, g_cargo_owner);
     work->cargo = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
-    g_platform_guard->buf_release(work, g_cli_tests_owner);
+    g_platform_guard->buf_release(work, g_tests_owner);
 }

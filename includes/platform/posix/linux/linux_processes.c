@@ -29,12 +29,12 @@ typedef struct
 } PosixProcessesCtx;
 
 // the max bytes of a process's name and line read
-#define CLI_PROCESS_TEXT (1u << 16u)
+#define PROCESS_TEXT (1u << 16u)
 
-static char s_name[CLI_PROCESS_TEXT];
-static char s_command[CLI_PROCESS_TEXT];
+static char s_name[PROCESS_TEXT];
+static char s_command[PROCESS_TEXT];
 
-static char s_line[CLI_PROCESS_TEXT];
+static char s_line[PROCESS_TEXT];
 
 // the file at `path` read into `out`, which has room for `capacity`: the bytes read, -1 where the call cannot open it
 EMBED_INLINE long long processes_read(const PosixProcessesCtx *args)
@@ -61,21 +61,21 @@ EMBED_INLINE long long processes_read(const PosixProcessesCtx *args)
 // The list that the call reads: where each process goes
 typedef struct
 {
-    void (*each)(const CliEachPidNameCommandCfg *args);
+    void (*each)(const EachPidNameCommandCfg *args);
     void *context;
-} CliProcessesRead;
+} ProcessesRead;
 
 // one entry of /proc read where its name is a process's number
-static void processes_entry(const CliEachNameIsFolderCfg *args)
+static void processes_entry(const EachNameIsFolderCfg *args)
 {
-    const CliProcessesRead *const read_list = (const CliProcessesRead *)args->context;
+    const ProcessesRead *const read_list = (const ProcessesRead *)args->context;
     unsigned long long pid = 0ULL;
     int number = args->is_folder && (args->name[0] != '\0') &&
-                 (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) <= 10u);
-    const unsigned long long digits = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
-    number = number && (EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->name,
-                                   .at = 0ULL, .size = digits, .classes = CLI_TEXT_DIGITS, .set = "") == digits);
-    pid = number ? EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = args->name, .at = 0ULL, .size = digits,
+                 (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) <= 10u);
+    const unsigned long long digits = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    number = number && (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->name,
+                                   .at = 0ULL, .size = digits, .classes = TEXT_DIGITS, .set = "") == digits);
+    pid = number ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->name, .at = 0ULL, .size = digits,
                               .end = NULL)
                  : 0ULL;
     if (!number || (pid > 0xffffffffULL))
@@ -97,7 +97,7 @@ static void processes_entry(const CliEachNameIsFolderCfg *args)
     }
     unsigned long long end = (unsigned long long)name_size;
     while ((end > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
-                                .src = " \t\n\r\f\v", .cap = CLI_POOL_BYTES, .byte = s_name[end - 1ULL]}) != NULL))
+                                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = s_name[end - 1ULL]}) != NULL))
     {
         end -= 1ULL;
     }
@@ -117,19 +117,19 @@ static void processes_entry(const CliEachNameIsFolderCfg *args)
         if (ends && (at > word_text))
         {
             mmgr_line_put(&command, (command.at > 0ULL) ? " " : "");
-            EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &command,
+            EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &command,
                        .text_bytes = (const unsigned char *)s_line + word_text, .length = at - word_text);
         }
         word_text = ends ? at + 1ULL : word_text;
     }
     mmgr_line_finish(&command);
-    EMBED_CALL(read_list->each, CliEachPidNameCommandCfg, .context = read_list->context, .pid = (unsigned int)pid,
+    EMBED_CALL(read_list->each, EachPidNameCommandCfg, .context = read_list->context, .pid = (unsigned int)pid,
                .name = s_name, .command = s_command);
 }
 
-void cli_processes_each(const CliContextCtx *args)
+void command_line_processes_each(const ContextCtx *args)
 {
-    CliProcessesRead read_list = {args->each_callback, args->context};
+    ProcessesRead read_list = {args->each_callback, args->context};
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = "/proc",
                      .each = processes_entry, .context_bytess = &read_list);
 }
@@ -138,21 +138,21 @@ EMBED_INLINE unsigned long long processes_kilobytes(const PosixProcessesCtx *arg
 {
     const char *text = args->text;
     const char *at = cellul.find(
-        &(CatenaFinitaCfg){.src = text, .cap = CLI_PROCESS_TEXT, .other = args->field, .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = text, .cap = PROCESS_TEXT, .other = args->field, .other_cap = POOL_BYTES});
     if (at == NULL)
     {
         return 0ULL;
     }
-    at += cellul.len(&(CatenaFinitaCfg){.src = args->field, .cap = CLI_POOL_BYTES});
-    at += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = at, .at = 0ULL,
-                     .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES}), .set = " \t");
+    at += cellul.len(&(CatenaFinitaCfg){.src = args->field, .cap = POOL_BYTES});
+    at += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at, .at = 0ULL,
+                     .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .set = " \t");
     unsigned long long kilobytes = 0ULL;
-    kilobytes = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = at, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES}), .end = NULL);
+    kilobytes = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at, .at = 0ULL,
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .end = NULL);
     return kilobytes * 1024ULL;
 }
 
-// the file `file` of the folder of the process `pid` in /proc, read into `out`, which has room for CLI_PROCESS_TEXT.
+// the file `file` of the folder of the process `pid` in /proc, read into `out`, which has room for PROCESS_TEXT.
 // A 0 goes after the bytes read. The return is 1, or 0 where the call cannot read it
 EMBED_INLINE int processes_proc_read(const PosixProcessesCtx *args)
 {
@@ -163,7 +163,7 @@ EMBED_INLINE int processes_proc_read(const PosixProcessesCtx *args)
     mmgr_line_put(&named, args->file);
     (void)mmgr_line_finish(&named);
     const long long size = EMBED_CALL(processes_read, PosixProcessesCtx, .path = path, .out = args->out,
-                                      .capacity = CLI_PROCESS_TEXT - 1u);
+                                      .capacity = PROCESS_TEXT - 1u);
     // a size read is below the capacity, which an unsigned long long counts
     args->out[(size > 0LL) ? (unsigned long long)size : 0ULL] = '\0';
     return size >= 0LL;
@@ -174,8 +174,8 @@ EMBED_INLINE int processes_proc_read(const PosixProcessesCtx *args)
 EMBED_INLINE unsigned long long processes_processor_us(const char *stat)
 {
     const char *at =
-        EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = stat,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = stat, .cap = CLI_PROCESS_TEXT}), .byte = ')');
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = stat,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = stat, .cap = PROCESS_TEXT}), .byte = ')');
     if (at == NULL)
     {
         return 0ULL;
@@ -191,8 +191,8 @@ EMBED_INLINE unsigned long long processes_processor_us(const char *stat)
             field += 1u;
             if ((field == 14u) || (field == 15u))
             {
-                ticks += EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = at + 1, .at = 0ULL,
-                                    .size = cellul.len(&(CatenaFinitaCfg){.src = at + 1, .cap = CLI_POOL_BYTES}),
+                ticks += EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 1, .at = 0ULL,
+                                    .size = cellul.len(&(CatenaFinitaCfg){.src = at + 1, .cap = POOL_BYTES}),
                                     .end = NULL);
             }
         }
@@ -202,7 +202,7 @@ EMBED_INLINE unsigned long long processes_processor_us(const char *stat)
     return (per_second > 0L) ? ((ticks * 1000000ULL) / (unsigned long long)per_second) : 0ULL;
 }
 
-int cli_process_memory(const CliPidCtx *args)
+int command_line_process_memory(const PidCtx *args)
 {
     const int read =
         EMBED_CALL(processes_proc_read, PosixProcessesCtx, .pid = args->pid, .file = "/smaps_rollup", .out = s_line) &&
@@ -224,13 +224,13 @@ int cli_process_memory(const CliPidCtx *args)
     return read;
 }
 
-int cli_process_by_name(const CliCapacityPidCtx *args)
+int command_line_process_by_name(const CapacityPidCtx *args)
 {
     const int read =
         EMBED_CALL(processes_proc_read, PosixProcessesCtx, .pid = args->pid, .file = "/comm", .out = s_name);
-    unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = s_name, .cap = CLI_PROCESS_TEXT});
+    unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = s_name, .cap = PROCESS_TEXT});
     while ((end > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
-                                .src = " \t\n\r\f\v", .cap = CLI_POOL_BYTES, .byte = s_name[end - 1ULL]}) != NULL))
+                                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = s_name[end - 1ULL]}) != NULL))
     {
         end -= 1ULL;
     }

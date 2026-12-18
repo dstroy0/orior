@@ -20,7 +20,7 @@
 // an address opened in the reader's browser here.
 #ifndef CLI_PREVIEW_H
 #define CLI_PREVIEW_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/machine/state.h"
 #include "embed_dispatch_layout.h"
@@ -194,7 +194,7 @@ typedef struct
 // one of CLI_PREVIEW_OPEN_*, and the preview's top, a place in it scrolled to
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long line;
     int placed;
     unsigned int target;
@@ -227,7 +227,7 @@ int cli_preview_step(const CliPreviewCfg *args);
 unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args);
 struct CliPreviewCfg
 {
-    const CliStateEntries *entries;
+    const StateEntries *entries;
     const char *key;
     const char *path;
     const char *root;

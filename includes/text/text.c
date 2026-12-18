@@ -12,19 +12,19 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-unsigned int cli_text_character(const CliTextAtCfg *args)
+unsigned int platform_text_character(const TextAtCfg *args)
 {
     return EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = args->text, .at = args->at, .size = args->size,
                       .length = args->length);
 }
 
-unsigned int cli_text_character_before(const CliTextLengthCfg *args)
+unsigned int text_character_before(const TextLengthCfg *args)
 {
     return EMBED_CALL(utf8_end.character_before, Utf8EndCfg, .text = args->text, .end = args->end_value,
                       .length = args->length);
 }
 
-int cli_text_white(const CliTextCfg *args)
+int text_white(const TextCfg *args)
 {
     return (args->character == ' ') || ((args->character >= '\t') && (args->character <= '\r')) ||
            (args->character == 0x85u) || (args->character == 0xA0u) || (args->character == 0x1680u) ||
@@ -33,7 +33,7 @@ int cli_text_white(const CliTextCfg *args)
            (args->character == 0x3000u);
 }
 
-int cli_text_alphabetic(const CliTextCfg *args)
+int text_alphabetic(const TextCfg *args)
 {
     unsigned int character = args->character;
     if (character < 0x80u)
@@ -44,13 +44,13 @@ int cli_text_alphabetic(const CliTextCfg *args)
     return EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_CHARACTER, .character = character);
 }
 
-int cli_text_alphanumeric(const CliTextCfg *args)
+int text_alphanumeric(const TextCfg *args)
 {
     unsigned int character = args->character;
     if (character < 0x80u)
     {
         // Explicit cast reads the byte as its code point
-        return EMBED_CALL(cli_text_table.alphabetic, CliTextCfg, .character = character) ||
+        return EMBED_CALL(text_table.alphabetic, TextCfg, .character = character) ||
                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character});
     }
     return EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_CHARACTER,
@@ -73,24 +73,24 @@ typedef struct
     embed_word valued;
     unsigned long long count;
 } TextCtx;
-unsigned long long cli_text_to_any(const CliTextAtSizeClassesCfg *args)
+unsigned long long text_to_any(const TextAtSizeClassesCfg *args)
 {
     return EMBED_CALL(utf8_set.to_any, Utf8SetCfg, .text = args->text, .at = args->at, .size = args->size,
                       .set = args->set);
 }
 
-unsigned long long cli_text_end_any(const CliTextAtSizeClassesCfg *args)
+unsigned long long text_end_any(const TextAtSizeClassesCfg *args)
 {
     return EMBED_CALL(utf8_set.end_any, Utf8SetCfg, .text = args->text, .at = args->at, .size = args->size,
                       .set = args->set);
 }
 
-unsigned long long cli_text_back_any(const CliTextAtSizeClassesCfg *args)
+unsigned long long text_back_any(const TextAtSizeClassesCfg *args)
 {
     return EMBED_CALL(utf8_set.back_any, Utf8SetCfg, .text = args->text, .at = args->at, .set = args->set);
 }
 
-unsigned long long cli_text_back_end(const CliTextAtSizeClassesCfg *args)
+unsigned long long text_back_end(const TextAtSizeClassesCfg *args)
 {
     return EMBED_CALL(utf8_set.back_end, Utf8SetCfg, .text = args->text, .at = args->at, .set = args->set);
 }
@@ -99,30 +99,30 @@ unsigned long long cli_text_back_end(const CliTextAtSizeClassesCfg *args)
 EMBED_INLINE embed_word text_word_of_class(const TextCtx *args)
 {
     embed_word hit = EMBED_CALL(utf8_word.in, Utf8WordCfg, .loaded = args->loaded, .filled = args->filled);
-    if ((args->classes & CLI_TEXT_CHARACTERS) != 0u)
+    if ((args->classes & TEXT_CHARACTERS) != 0u)
     {
         hit |= lane.alpha(&(ScrutLaneCfg){.word = args->loaded});
     }
-    if ((args->classes & CLI_TEXT_DIGITS) != 0u)
+    if ((args->classes & TEXT_DIGITS) != 0u)
     {
         hit |= lane.ge(&(ScrutLaneCfg){.word = args->loaded, .byte = '0'}) &
                lane.le(&(ScrutLaneCfg){.word = args->loaded, .byte = '9'});
     }
-    if ((args->classes & CLI_TEXT_END_ASCII) != 0u)
+    if ((args->classes & TEXT_END_ASCII) != 0u)
     {
         hit |= args->loaded & MMGR_VERBUM_SCRUTOR_HIGH;
     }
-    if ((args->classes & CLI_TEXT_UPPER) != 0u)
+    if ((args->classes & TEXT_UPPER) != 0u)
     {
         hit |= lane.ge(&(ScrutLaneCfg){.word = args->loaded, .byte = 'A'}) &
                lane.le(&(ScrutLaneCfg){.word = args->loaded, .byte = 'Z'});
     }
-    if ((args->classes & CLI_TEXT_LOWER) != 0u)
+    if ((args->classes & TEXT_LOWER) != 0u)
     {
         hit |= lane.ge(&(ScrutLaneCfg){.word = args->loaded, .byte = 'a'}) &
                lane.le(&(ScrutLaneCfg){.word = args->loaded, .byte = 'z'});
     }
-    if ((args->classes & CLI_TEXT_CONTROLS) != 0u)
+    if ((args->classes & TEXT_CONTROLS) != 0u)
     {
         // the bytes below the space: a byte past ASCII is above every ASCII byte and so no control
         hit |= lane.le(&(ScrutLaneCfg){.word = args->loaded, .byte = 0x1fu});
@@ -130,7 +130,7 @@ EMBED_INLINE embed_word text_word_of_class(const TextCtx *args)
     return hit;
 }
 
-unsigned long long cli_text_to_class(const CliTextAtSizeClassesCfg *args)
+unsigned long long text_to_class(const TextAtSizeClassesCfg *args)
 {
     Utf8Set filled;
     EMBED_CALL(utf8_set_fill_table.fill, Utf8SetFillCfg, .filled_out = &filled, .set = args->set);
@@ -153,7 +153,7 @@ unsigned long long cli_text_to_class(const CliTextAtSizeClassesCfg *args)
     return (args->at < args->size) ? args->size : args->at;
 }
 
-unsigned long long cli_text_end_class(const CliTextAtSizeClassesCfg *args)
+unsigned long long text_end_class(const TextAtSizeClassesCfg *args)
 {
     Utf8Set filled;
     EMBED_CALL(utf8_set_fill_table.fill, Utf8SetFillCfg, .filled_out = &filled, .set = args->set);
@@ -178,7 +178,7 @@ unsigned long long cli_text_end_class(const CliTextAtSizeClassesCfg *args)
     return (args->at < args->size) ? args->size : args->at;
 }
 
-unsigned long long cli_text_back_end_class(const CliTextAtSizeClassesCfg *args)
+unsigned long long text_back_end_class(const TextAtSizeClassesCfg *args)
 {
     Utf8Set filled;
     EMBED_CALL(utf8_set_fill_table.fill, Utf8SetFillCfg, .filled_out = &filled, .set = args->set);
@@ -202,25 +202,25 @@ unsigned long long cli_text_back_end_class(const CliTextAtSizeClassesCfg *args)
     return 0ULL;
 }
 
-unsigned long long cli_text_to_pair(const CliTextAtSizeFirstCfg *args)
+unsigned long long text_to_pair(const TextAtSizeFirstCfg *args)
 {
     const char set[2] = {args->first, '\0'};
-    unsigned long long place = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text,
+    unsigned long long place = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
                                           .at = args->at, .size = args->size, .set = set);
     while (((place + 1ULL) < args->size) && (args->text[place + 1ULL] != args->second))
     {
-        place = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text,
+        place = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
                            .at = place + 1ULL, .size = args->size, .set = set);
     }
     return ((place + 1ULL) < args->size) ? place : args->size;
 }
 
-unsigned long long cli_text_number(const CliTextAtSizeCfg *args)
+unsigned long long text_text_number(const TextAtSizeCfg *args)
 {
     unsigned long long *end = args->end;
     const unsigned long long stop =
-        EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->text, .at = args->at,
-                   .size = args->size, .classes = CLI_TEXT_DIGITS, .set = "");
+        EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text, .at = args->at,
+                   .size = args->size, .classes = TEXT_DIGITS, .set = "");
     if (end != NULL)
     {
         *end = stop;
@@ -258,7 +258,7 @@ EMBED_INLINE unsigned long long text_nibbles_packed(const TextCtx *args)
 // A word of the text at a time. The code classes each lane as a numeral, a character a through f in either case, or
 // neither. It cuts the digits' run at the first lane that is neither, and values each digit lane with no borrow between
 // lanes. Then it packs the run's nibbles onto the value
-unsigned long long cli_text_hex(const CliTextAtSizeCfg *args)
+unsigned long long text_text_hex(const TextAtSizeCfg *args)
 {
     EMBED_STATIC_ASSERT(MMGR_SWAR_BYTES == 8u, "the nibble packing folds eight lanes");
     unsigned long long value = 0ULL;
@@ -299,7 +299,7 @@ unsigned long long cli_text_hex(const CliTextAtSizeCfg *args)
     return ((at - args->at) > 16ULL) ? ~0ULL : value;
 }
 
-void cli_text_swap(const CliTextSizeFromCfg *args)
+void text_swap(const TextSizeFromCfg *args)
 {
     // Explicit casts read the bytes as unsigned before the code repeats them into every lane
     const embed_word required = MMGR_SWAR_ONES * (embed_word)(embed_u8)args->from;
@@ -322,7 +322,7 @@ void cli_text_swap(const CliTextSizeFromCfg *args)
     }
 }
 
-void cli_text_lower(const CliTextSizeFromCfg *args)
+void text_lower(const TextSizeFromCfg *args)
 {
     unsigned long long at = 0ULL;
     while (at < args->size)
@@ -337,7 +337,7 @@ void cli_text_lower(const CliTextSizeFromCfg *args)
     }
 }
 
-void cli_text_raise(const CliTextSizeFromCfg *args)
+void text_raise(const TextSizeFromCfg *args)
 {
     const embed_word flip = MMGR_SWAR_ONES * (embed_word)0x20u;
     unsigned long long at = 0ULL;
@@ -355,44 +355,44 @@ void cli_text_raise(const CliTextSizeFromCfg *args)
     }
 }
 
-unsigned long long cli_text_lowered_into(const CliTextOutCapacityCfg *args)
+unsigned long long text_lowered_into(const TextOutCapacityCfg *args)
 {
-    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     const unsigned long long length = (whole < args->capacity) ? whole : (args->capacity - 1ULL);
     memor.cpy(&(MemoriaCfg){.dst = args->out_capacity, .src = args->text, .bytes = (embed_word)length});
     args->out_capacity[length] = '\0';
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = args->out_capacity, .size = length);
+    EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->out_capacity, .size = length);
     return length;
 }
 
-CliTextLine cli_text_line_at(const CliTextAtCfg *args)
+TextLine text_line_at(const TextAtCfg *args)
 {
     const char *const newline =
         memor.chr(&(MemoriaCfg){.src = args->text + args->at, .val = '\n', .bytes = args->size - args->at});
     if (newline == NULL)
     {
-        return (CliTextLine){args->size, args->size, args->size};
+        return (TextLine){args->size, args->size, args->size};
     }
     // a newline found lies in the text, at or past `at`
     const unsigned long long stop = (unsigned long long)(newline - args->text);
-    return (CliTextLine){stop, ((stop > args->at) && (args->text[stop - 1ULL] == '\r')) ? stop - 1ULL : stop,
+    return (TextLine){stop, ((stop > args->at) && (args->text[stop - 1ULL] == '\r')) ? stop - 1ULL : stop,
                          stop + 1ULL};
 }
 
-void cli_text_save(const CliTextSizeCfg *args)
+void text_save(const TextSizeCfg *args)
 {
     for (unsigned long long at =
-             EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->text_out, .at = 0ULL,
+             EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text_out, .at = 0ULL,
                         .size = args->size, .classes = args->classes, .set = args->set);
          at < args->size;
-         at = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->text_out,
+         at = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text_out,
                          .at = at + 1ULL, .size = args->size, .classes = args->classes, .set = args->set))
     {
         args->text_out[at] = args->other;
     }
 }
 
-unsigned long long cli_text_count(const CliTextSizeByteCfg *args)
+unsigned long long text_text_count(const TextSizeByteCfg *args)
 {
     // Explicit cast reads the byte as unsigned before the code repeats it into every lane
     const embed_word required = MMGR_SWAR_ONES * (embed_word)(embed_u8)args->byte;
@@ -412,7 +412,7 @@ unsigned long long cli_text_count(const CliTextSizeByteCfg *args)
     return count;
 }
 
-int cli_text_ascii(const CliTextSizeByteCfg *args)
+int text_ascii(const TextSizeByteCfg *args)
 {
     unsigned long long at = 0ULL;
     while (at < args->size)
@@ -430,32 +430,32 @@ int cli_text_ascii(const CliTextSizeByteCfg *args)
     return 1;
 }
 
-unsigned long long cli_text_append_swap(const CliTextFromCfg *args)
+unsigned long long text_append_swap(const TextFromCfg *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     const embed_word start = args->out->at;
     const embed_word reserved = mmgr_line_put_n(args->out, args->text, (embed_word)size);
     if ((args->out->out != NULL) && (reserved != 0u))
     {
-        EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = args->out->out + start, .size = reserved,
+        EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->out->out + start, .size = reserved,
                    .from = args->from, .to = args->to);
     }
     return size;
 }
 
-void cli_text_append_mark(const CliTextSizeSetCfg *args)
+void text_append_mark(const TextSizeSetCfg *args)
 {
-    EMBED_CALL(cli_text_size_set.append_marked_n, CliTextSizeSetCfg, .out = args->out, .text = args->text,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}), .set = args->set,
+    EMBED_CALL(text_size_set.append_marked_n, TextSizeSetCfg, .out = args->out, .text = args->text,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}), .set = args->set,
                .mark = args->mark);
 }
 
-void cli_text_append_marked_n(const CliTextSizeSetCfg *args)
+void text_append_marked_n(const TextSizeSetCfg *args)
 {
     unsigned long long at = 0ULL;
     while (at < args->size)
     {
-        const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = args->text, .at = at, .size = args->size, .set = args->set);
         mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
         if (stop < args->size)
@@ -467,13 +467,13 @@ void cli_text_append_marked_n(const CliTextSizeSetCfg *args)
     }
 }
 
-void cli_text_append_double(const CliTextSetCfg *args)
+void text_append_double(const TextSetCfg *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = args->text, .at = at, .size = size, .set = args->set);
         mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
         if (stop < size)
@@ -485,44 +485,44 @@ void cli_text_append_double(const CliTextSetCfg *args)
     }
 }
 
-void cli_text_append_lower(const CliTextOutNameCfg *args)
+void text_append_lower(const TextOutNameCfg *args)
 {
     const embed_word start = args->out->at;
     const embed_word reserved = mmgr_line_put_n(
-        args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}));
+        args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
     if ((args->out->out != NULL) && (reserved != 0u))
     {
-        EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = args->out->out + start, .size = reserved);
+        EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->out->out + start, .size = reserved);
     }
 }
 
-void cli_text_append_save(const CliTextClassesCfg *args)
+void text_append_save(const TextClassesCfg *args)
 {
     const embed_word start = args->out->at;
     const embed_word reserved = mmgr_line_put_n(
-        args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES}));
+        args->out, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}));
     if ((args->out->out != NULL) && (reserved != 0u))
     {
-        EMBED_CALL(cli_text_size.save, CliTextSizeCfg, .text_out = args->out->out + start, .size = reserved,
+        EMBED_CALL(text_text_size.save, TextSizeCfg, .text_out = args->out->out + start, .size = reserved,
                    .classes = args->classes, .set = args->set, .other = args->other);
     }
 }
 
-void cli_text_append_unescaped(const CliTextSizeSetCfg *args)
+void text_append_unescaped(const TextSizeSetCfg *args)
 {
     unsigned long long at = 0ULL;
     while (at < args->size)
     {
-        const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = args->text, .at = at, .size = args->size, .set = "%");
         mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
         at = stop;
         if (stop < args->size)
         {
-            const unsigned int high = ((stop + 1ULL) < args->size) ? EMBED_CALL(cli_text_byte.hex_digit, CliTextByteCfg,
+            const unsigned int high = ((stop + 1ULL) < args->size) ? EMBED_CALL(text_byte.hex_digit, TextByteCfg,
                                                                                 .byte = args->text[stop + 1ULL])
                                                                    : 16u;
-            const unsigned int low = ((stop + 2ULL) < args->size) ? EMBED_CALL(cli_text_byte.hex_digit, CliTextByteCfg,
+            const unsigned int low = ((stop + 2ULL) < args->size) ? EMBED_CALL(text_byte.hex_digit, TextByteCfg,
                                                                                .byte = args->text[stop + 2ULL])
                                                                   : 16u;
             const int escaped = (high < 16u) && (low < 16u);
@@ -533,13 +533,13 @@ void cli_text_append_unescaped(const CliTextSizeSetCfg *args)
     }
 }
 
-void cli_text_append_replace(const CliTextSetCfg *args)
+void text_append_replace(const TextSetCfg *args)
 {
-    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = args->text, .at = at, .size = size, .set = args->set);
         mmgr_line_put_n(args->out, args->text + at, (embed_word)(stop - at));
         if (stop < size)
@@ -550,10 +550,10 @@ void cli_text_append_replace(const CliTextSetCfg *args)
     }
 }
 
-void cli_text_append_fill(const CliTextOutNameCfg *args)
+void text_append_fill(const TextOutNameCfg *args)
 {
-    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
-    const embed_word name_size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
+    const embed_word name_size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     const char *at = args->text;
     const char *const end = args->text + size;
     while (at < end)
@@ -572,22 +572,22 @@ void cli_text_append_fill(const CliTextOutNameCfg *args)
     }
 }
 
-unsigned long long cli_text_prefix(const CliTextSizeFromU64sCfg *args)
+unsigned long long text_prefix(const TextSizeFromU64sCfg *args)
 {
     unsigned long long at = 0ULL;
     int going = 1;
     while (going && (at < args->size))
     {
-        at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = args->text, .at = at,
-                        .size = args->size, .set = CLI_TEXT_WHITE);
+        at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->text, .at = at,
+                        .size = args->size, .set = TEXT_WHITE);
         if (at >= args->size)
         {
             going = 0;
             continue;
         }
         unsigned long long length = 0ULL;
-        if (!EMBED_CALL(cli_text_table.white, CliTextCfg,
-                        .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->text,
+        if (!EMBED_CALL(text_table.white, TextCfg,
+                        .character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->text,
                                                 .size = args->size, .at = at, .length = &length)))
         {
             going = 0;
@@ -598,22 +598,22 @@ unsigned long long cli_text_prefix(const CliTextSizeFromU64sCfg *args)
     return at;
 }
 
-unsigned long long cli_text_trimmed_end(const CliTextSizeByteCfg *args)
+unsigned long long text_trimmed_end(const TextSizeByteCfg *args)
 {
     unsigned long long end = args->size;
     int going = 1;
     while (going && (end > 0u))
     {
-        end = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->text, .at = end,
-                         .set = CLI_TEXT_WHITE);
+        end = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->text, .at = end,
+                         .set = TEXT_WHITE);
         if (end == 0ULL)
         {
             going = 0;
             continue;
         }
         unsigned long long length = 0ULL;
-        if (!EMBED_CALL(cli_text_table.white, CliTextCfg,
-                        .character = EMBED_CALL(cli_text_length.character_before, CliTextLengthCfg, .text = args->text,
+        if (!EMBED_CALL(text_table.white, TextCfg,
+                        .character = EMBED_CALL(text_text_length.character_before, TextLengthCfg, .text = args->text,
                                                 .end_value = end, .length = &length)))
         {
             going = 0;
@@ -624,21 +624,21 @@ unsigned long long cli_text_trimmed_end(const CliTextSizeByteCfg *args)
     return end;
 }
 
-void cli_text_trim(const CliTextSizeFromU64sCfg *args)
+void text_trim(const TextSizeFromU64sCfg *args)
 {
     unsigned long long *from = args->from_u64s;
     unsigned long long *to = args->to_u64s;
-    *from = cli_text_size_from_u_64s.lead(args);
-    *to = *from + EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = args->text + *from,
+    *from = text_size_from_u_64s.lead(args);
+    *to = *from + EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = args->text + *from,
                              .size = args->size - *from);
 }
 
-int cli_text_word(const CliTextSizeLengthCfg *args)
+int text_word(const TextSizeLengthCfg *args)
 {
     unsigned long long *at = args->at_pointer;
     unsigned long long *word_text = args->word_text;
     unsigned long long *length = args->length;
-    *at += EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg, .text = args->text + *at,
+    *at += EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = args->text + *at,
                       .size = args->size - *at);
     if (*at >= args->size)
     {
@@ -648,8 +648,8 @@ int cli_text_word(const CliTextSizeLengthCfg *args)
     while (*at < args->size)
     {
         unsigned long long character = 0ULL;
-        if (EMBED_CALL(cli_text_table.white, CliTextCfg,
-                       .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->text,
+        if (EMBED_CALL(text_table.white, TextCfg,
+                       .character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->text,
                                                .size = args->size, .at = *at, .length = &character)))
         {
             break;
@@ -696,7 +696,7 @@ EMBED_INLINE embed_word text_word_loaded(const TextCtx *args)
     return loaded;
 }
 
-unsigned long long cli_text_characters(const CliTextSizeByteCfg *args)
+unsigned long long text_characters(const TextSizeByteCfg *args)
 {
     // a word at a time: every byte that is no continuation byte starts a character
     unsigned long long count = 0ULL;
@@ -713,7 +713,7 @@ unsigned long long cli_text_characters(const CliTextSizeByteCfg *args)
     return count;
 }
 
-unsigned long long cli_text_units(const CliTextSizeByteCfg *args)
+unsigned long long text_units(const TextSizeByteCfg *args)
 {
     unsigned long long count = 0ULL;
     for (unsigned long long at = 0ULL; at < args->size; at += MMGR_SWAR_BYTES)
@@ -728,7 +728,7 @@ unsigned long long cli_text_units(const CliTextSizeByteCfg *args)
     return count;
 }
 
-unsigned long long cli_text_unit_byte(const CliTextAtSizeCfg *args)
+unsigned long long text_unit_byte(const TextAtSizeCfg *args)
 {
     // the words before the unit's word passed over whole, then the bytes of its word to the unit's start. Then the
     // continuation bytes of a character that the unit is the second half of
@@ -765,22 +765,22 @@ unsigned long long cli_text_unit_byte(const CliTextAtSizeCfg *args)
     return byte;
 }
 
-int cli_text_starts(const CliTextSizePrefixCfg *args)
+int text_text_starts(const TextSizePrefixCfg *args)
 {
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->prefix, .cap = CLI_POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->prefix, .cap = POOL_BYTES});
     return (length <= args->size) &&
            (cellul.diff(&(CatenaFinitaCfg){.src = args->text, .other = args->prefix, .cap = length}) == length);
 }
 
-int cli_text_ends(const CliTextSizeSuffixCfg *args)
+int text_text_ends(const TextSizeSuffixCfg *args)
 {
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->suffix, .cap = CLI_POOL_BYTES});
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->suffix, .cap = POOL_BYTES});
     return (length <= args->size) &&
            (cellul.diff(&(CatenaFinitaCfg){
                 .src = args->text + args->size - length, .other = args->suffix, .cap = length}) == length);
 }
 
-int cli_text_find(const CliTextSizeAtCfg *args)
+int text_find(const TextSizeAtCfg *args)
 {
     unsigned long long *at = args->at_pointer;
     // a wanted text of no bytes is at the start; find would measure one of 0 as terminated
@@ -799,16 +799,16 @@ int cli_text_find(const CliTextSizeAtCfg *args)
     return 1;
 }
 
-int cli_text_quoted_end(const CliTextAtSizeCfg *args)
+int text_quoted_end(const TextAtSizeCfg *args)
 {
     unsigned long long *end = args->end;
     const char *const rest = args->text + args->at;
     const unsigned long long left = args->size - args->at;
     unsigned long long found = 0ULL;
-    if (EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = rest, .size = left, .prefix = "\"\"\"") ||
-        EMBED_CALL(cli_text_size_prefix.starts, CliTextSizePrefixCfg, .text = rest, .size = left, .prefix = "'''"))
+    if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = rest, .size = left, .prefix = "\"\"\"") ||
+        EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = rest, .size = left, .prefix = "'''"))
     {
-        *end = EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = rest + 3u, .length_value = left - 3u,
+        *end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = rest + 3u, .length_value = left - 3u,
                           .required = rest, .size = 3u, .at_pointer = &found)
                    ? args->at + 3u + found + 3u
                    : args->size;
@@ -835,7 +835,7 @@ int cli_text_quoted_end(const CliTextAtSizeCfg *args)
     return 1;
 }
 
-int cli_text_find_last(const CliTextSizeAtCfg *args)
+int text_find_last(const TextSizeAtCfg *args)
 {
     unsigned long long *at = args->at_pointer;
     if (args->size > args->length_value)
@@ -850,9 +850,9 @@ int cli_text_find_last(const CliTextSizeAtCfg *args)
     // the places where the wanted text can start, with its first byte found by the word scan from the last of them
     // back. The code compares the whole only where that byte is
     unsigned long long positions = args->length_value - args->size + 1ULL;
-    for (const char *start = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->text,
+    for (const char *start = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->text,
                                         .length_value = positions, .byte = args->required[0]);
-         start != NULL; start = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->text,
+         start != NULL; start = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->text,
                                            .length_value = positions, .byte = args->required[0]))
     {
         if (cellul.diff(&(CatenaFinitaCfg){.src = start, .other = args->required, .cap = (embed_word)args->size}) ==
@@ -866,35 +866,35 @@ int cli_text_find_last(const CliTextSizeAtCfg *args)
     return 0;
 }
 
-int cli_text_order(const CliTextSizeOneCfg *args)
+int text_text_order(const TextSizeOneCfg *args)
 {
     const char *other = args->other_pointer;
     // The shorter text with its terminator: the two differ there at the latest. The first difference is thus the
     // order, and the compare reads no byte past the end of either text
-    const embed_word one_length = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = CLI_POOL_BYTES});
-    const embed_word other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = CLI_POOL_BYTES});
+    const embed_word one_length = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = POOL_BYTES});
+    const embed_word other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES});
     const embed_word length = ((one_length < other_length) ? one_length : other_length) + 1u;
     const embed_iword order = memor.cmp(&(MemoriaCfg){.src = args->one, .other = other, .bytes = length});
     return (order > 0) - (order < 0);
 }
 
-// the order of two path records for memor.sort, as cli_text_order gives it
-static int cli_paths_order(const void *left, const void *right)
+// the order of two path records for memor.sort, as text_text_order gives it
+static int paths_order(const void *left, const void *right)
 {
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = (const char *)left, .other_pointer = right);
+    return EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = (const char *)left, .other_pointer = right);
 }
 
-// The paths are records of CLI_PATH_MAX_LEN bytes. memor.sort merges them through room for each record on the
+// The paths are records of PATH_MAX_LEN bytes. memor.sort merges them through room for each record on the
 // temporary tier. The call gives the room back before it returns. Where the pool has no room, the paths keep their
 // order
-void cli_paths_sort(const CliTextPathsCfg *args)
+void text_paths_sort(const TextPathsCfg *args)
 {
     if (args->count < 2u)
     {
         return;
     }
-    const unsigned long long bytes = (unsigned long long)args->count * CLI_PATH_MAX_LEN;
-    char *const room = g_platform_guard->temporary_buf_alloc(bytes, g_cli_text_owner);
+    const unsigned long long bytes = (unsigned long long)args->count * PATH_MAX_LEN;
+    char *const room = g_platform_guard->temporary_buf_alloc(bytes, g_text_owner);
     if (room == NULL)
     {
         return;
@@ -902,12 +902,12 @@ void cli_paths_sort(const CliTextPathsCfg *args)
     (void)memor.sort(&(MemoriaCfg){.dst = args->paths,
                                    .scratch = room,
                                    .count = args->count,
-                                   .bytes = CLI_PATH_MAX_LEN,
-                                   .order = cli_paths_order});
-    g_platform_guard->buf_release(room, g_cli_text_owner);
+                                   .bytes = PATH_MAX_LEN,
+                                   .order = paths_order});
+    g_platform_guard->buf_release(room, g_text_owner);
 }
 
-int cli_text_utf8_valid(const CliTextSizeTypeCfg *args)
+int text_utf8_valid(const TextSizeTypeCfg *args)
 {
     const unsigned char *text = args->text_bytes;
     unsigned long long at = 0ULL;
@@ -921,7 +921,7 @@ int cli_text_utf8_valid(const CliTextSizeTypeCfg *args)
         }
         unsigned int character = 0u;
         const unsigned long long step =
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = text,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = text,
                        .length = args->size, .at = at, .character = &character);
         if ((step == 1ULL) && (text[at] >= 0x80u))
         {
@@ -932,7 +932,7 @@ int cli_text_utf8_valid(const CliTextSizeTypeCfg *args)
     return 1;
 }
 
-int cli_text_same(const CliTextSizeOneCfg *args)
+int text_text_same(const TextSizeOneCfg *args)
 {
     const char *other = args->other_pointer;
     return cellul.diff(&(CatenaFinitaCfg){.src = args->one, .other = other, .cap = (embed_word)args->size}) ==
@@ -946,10 +946,10 @@ EMBED_INLINE char text_folded(const TextCtx *args)
     return (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)args->byte});
 }
 
-int cli_text_same_folded(const CliTextSizeOneCfg *args)
+int text_same_folded(const TextSizeOneCfg *args)
 {
     const char *other = args->other_pointer;
-    if (cellul.len(&(CatenaFinitaCfg){.src = other, .cap = CLI_POOL_BYTES}) != args->size)
+    if (cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES}) != args->size)
     {
         return 0;
     }
@@ -958,13 +958,13 @@ int cli_text_same_folded(const CliTextSizeOneCfg *args)
            args->size;
 }
 
-int cli_text_before_folded(const CliTextSizeOneCfg *args)
+int text_before_folded(const TextSizeOneCfg *args)
 {
     // the first byte where the two differ past their case, read over the shorter text and its terminator
     const char *const one = args->one;
     const char *const other = args->other_pointer;
-    const size_t one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = CLI_POOL_BYTES});
-    const size_t other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = CLI_POOL_BYTES});
+    const size_t one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES});
+    const size_t other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES});
     const size_t reach = ((one_length < other_length) ? one_length : other_length) + 1u;
     const size_t at = cellul.diff(&(CatenaFinitaCfg){.src = one, .cap = reach, .other = other, .ci = EMBED_TRUE});
     if (at >= reach)
@@ -977,7 +977,7 @@ int cli_text_before_folded(const CliTextSizeOneCfg *args)
     return (unsigned char)left < (unsigned char)right;
 }
 
-unsigned int cli_text_hex_digit(const CliTextByteCfg *args)
+unsigned int text_hex_digit(const TextByteCfg *args)
 {
     // Explicit casts read the byte as its code point, and the folded letter as a count from 'a'
     const embed_u8 code = (embed_u8)args->byte;
@@ -991,22 +991,22 @@ unsigned int cli_text_hex_digit(const CliTextByteCfg *args)
 }
 
 // The bytes at the start of the text before the first byte that the set holds, or before the terminator
-unsigned long long cli_text_upto(const CliTextSetCfg *args)
+unsigned long long text_upto(const TextSetCfg *args)
 {
-    return cellul.span_not(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES, .other = args->set});
+    return cellul.span_not(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES, .other = args->set});
 }
 
 // The bytes at the start of the text that the set holds, before the first that it does not or the terminator
-unsigned long long cli_text_over(const CliTextSetCfg *args)
+unsigned long long text_over(const TextSetCfg *args)
 {
-    return cellul.span(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES, .other = args->set});
+    return cellul.span(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES, .other = args->set});
 }
 
 // Walks the aligned words that the text is in, a word at a time. The walk goes from the word that contains its last
 // byte back to the word that contains its first. The code tests each word against the byte in every lane at once, with
 // its lanes outside the text masked off. It takes the last lane that contains the byte. Every load is an aligned word
 // that contains a byte of the text. Thus the code reads nothing outside those words
-const char *cli_text_last(const CliTextByteCfg *args)
+const char *text_last(const TextByteCfg *args)
 {
     if (args->length_value == 0ULL)
     {

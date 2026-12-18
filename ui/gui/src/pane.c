@@ -5,7 +5,7 @@
 #include "pane.h"
 
 #include "../../../includes/glass/glass.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/machine/overseer.h"
 #include "changes.h"
 #include "comments.h"
@@ -57,14 +57,14 @@ const GuiPaneTable *gui_pane_table_of(const GuiPaneCfg *args)
 typedef struct
 {
     const GuiPaneTable *table;
-    const GuiFrame *frame;
+    const WindowFrame *frame;
     int pixels;
 } PaneCtx;
 
 // `pixels` of the page at the frame's scale
 EMBED_INLINE int pane_scaled(const PaneCtx *args)
 {
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels, .scale = args->frame->scale);
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels, .scale = args->frame->scale);
 }
 
 // the parts of the frame that a pane is in: the left side, the foot's panel, the definitions' column and the right
@@ -88,16 +88,16 @@ EMBED_INLINE unsigned int pane_part(const PaneCtx *args)
     {
         return PANE_PART_DEFINITIONS;
     }
-    for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
+    for (unsigned int at = 0u; at < g_tools_count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[at].name, .other = table->tool, .cap = 32ULL}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = table->tool, .cap = 32ULL}))
         {
-            const unsigned int dock = EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = at);
-            if (dock == GUI_TOOL_DOCK_RIGHT)
+            const unsigned int dock = EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = at);
+            if (dock == TOOL_DOCK_RIGHT)
             {
                 return PANE_PART_RIGHT;
             }
-            return (dock == GUI_TOOL_DOCK_BOTTOM) ? PANE_PART_FOOT : PANE_PART_SIDE;
+            return (dock == TOOL_DOCK_BOTTOM) ? PANE_PART_FOOT : PANE_PART_SIDE;
         }
     }
     return table->foot ? PANE_PART_FOOT : PANE_PART_SIDE;
@@ -105,7 +105,7 @@ EMBED_INLINE unsigned int pane_part(const PaneCtx *args)
 
 // the rectangle the table's pane is in, as the pane's part is: the terminal panel, the definitions' column, the right
 // side or the side
-EMBED_INLINE GuiRect pane_region(const PaneCtx *args)
+EMBED_INLINE Rect pane_region(const PaneCtx *args)
 {
     const unsigned int part = EMBED_CALL(pane_part, PaneCtx, .table = args->table);
     if (part == PANE_PART_DEFINITIONS)
@@ -126,7 +126,7 @@ EMBED_INLINE int pane_share(const PaneCtx *args)
     const unsigned int part = EMBED_CALL(pane_part, PaneCtx, .table = args->table);
     if ((part == PANE_PART_DEFINITIONS) || (part == PANE_PART_RIGHT))
     {
-        return GUI_FIXED_ONE;
+        return FIXED_ONE;
     }
     return (part == PANE_PART_FOOT) ? args->frame->terminal_share : args->frame->side_share;
 }
@@ -138,28 +138,28 @@ EMBED_INLINE int pane_head_top(const PaneCtx *args)
            EMBED_CALL(pane_scaled, PaneCtx, .frame = args->frame, .pixels = GUI_PANE_SIDE_HEAD + GUI_PANE_LINE);
 }
 
-GuiRect gui_pane_region(const GuiPaneCfg *args)
+Rect gui_pane_region(const GuiPaneCfg *args)
 {
     return EMBED_CALL(pane_region, PaneCtx, .table = args->table, .frame = args->frame);
 }
 
 // the rectangle of what the table is under the pane's head, empty where it is nothing
-EMBED_INLINE GuiRect pane_head_rect(const GuiPaneCfg *args)
+EMBED_INLINE Rect pane_head_rect(const GuiPaneCfg *args)
 {
     const GuiPaneTable *const table = args->table;
-    const GuiFrame *const frame = args->frame;
-    const GuiRect region = EMBED_CALL(pane_region, PaneCtx, .table = table, .frame = frame);
+    const WindowFrame *const frame = args->frame;
+    const Rect region = EMBED_CALL(pane_region, PaneCtx, .table = table, .frame = frame);
     const int top =
         EMBED_CALL(pane_head_top, PaneCtx, .table = table, .frame = frame) +
         EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = (table->title != NULL) ? GUI_PANE_HEAD : 0);
-    return (GuiRect){
+    return (Rect){
         region.x, top, region.width - EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 1),
         (table->head != NULL) ? EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = table->head(args)) : 0};
 }
 
 int gui_pane_rows_top(const GuiPaneCfg *args)
 {
-    const GuiRect head = EMBED_CALL(pane_head_rect, GuiPaneCfg, .table = args->table, .frame = args->frame);
+    const Rect head = EMBED_CALL(pane_head_rect, GuiPaneCfg, .table = args->table, .frame = args->frame);
     return head.y + head.height;
 }
 
@@ -169,7 +169,7 @@ int gui_pane_row_height(const GuiPaneCfg *args)
                       .pixels = (args->table->row_height != NULL) ? args->table->row_height(args) : GUI_PANE_ROW);
 }
 
-GuiRect gui_pane_row_rect(const GuiPaneCfg *args)
+Rect gui_pane_row_rect(const GuiPaneCfg *args)
 {
     const unsigned int scroll = args->pane_read->scroll;
     int y = gui_pane.rows_top(args);
@@ -187,15 +187,15 @@ GuiRect gui_pane_row_rect(const GuiPaneCfg *args)
             y += gui_pane.row_height(&each);
         }
     }
-    const GuiRect region = EMBED_CALL(pane_region, PaneCtx, .table = args->table, .frame = args->frame);
-    return (GuiRect){region.x, y, region.width - EMBED_CALL(pane_scaled, PaneCtx, .frame = args->frame, .pixels = 1),
+    const Rect region = EMBED_CALL(pane_region, PaneCtx, .table = args->table, .frame = args->frame);
+    return (Rect){region.x, y, region.width - EMBED_CALL(pane_scaled, PaneCtx, .frame = args->frame, .pixels = 1),
                      gui_pane.row_height(args)};
 }
 
 int gui_pane_hit(const GuiPaneCfg *args)
 {
     const int top = gui_pane.rows_top(args);
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                     .rect = EMBED_CALL(pane_region, PaneCtx, .table = args->table, .frame = args->frame), .x = args->x,
                     .y = args->y) ||
         (args->y < top))
@@ -235,8 +235,8 @@ unsigned int gui_pane_head_hit(const GuiPaneCfg *args)
     {
         return 0u;
     }
-    const GuiRect head = EMBED_CALL(pane_head_rect, GuiPaneCfg, .table = args->table, .frame = args->frame);
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = head, .x = args->x, .y = args->y))
+    const Rect head = EMBED_CALL(pane_head_rect, GuiPaneCfg, .table = args->table, .frame = args->frame);
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = head, .x = args->x, .y = args->y))
     {
         return 0u;
     }
@@ -263,14 +263,14 @@ unsigned int gui_pane_action_named(const GuiPaneCfg *args)
 // Ask the head which action each pixel is on, one pixel in GUI_PANE_ACTION_STEP across and down. Return the bounds of
 // the pixels on `which`.
 #define GUI_PANE_ACTION_STEP 2
-GuiRect gui_pane_action_rect(const GuiPaneCfg *args)
+Rect gui_pane_action_rect(const GuiPaneCfg *args)
 {
-    GuiRect found = {0, 0, 0, 0};
+    Rect found = {0, 0, 0, 0};
     if ((args->table == NULL) || (args->table->head == NULL) || (args->table->head_hit == NULL))
     {
         return found;
     }
-    const GuiRect head = EMBED_CALL(pane_head_rect, GuiPaneCfg, .table = args->table, .frame = args->frame);
+    const Rect head = EMBED_CALL(pane_head_rect, GuiPaneCfg, .table = args->table, .frame = args->frame);
     GuiPaneCfg hit = *args;
     hit.rect = head;
     int right = 0;
@@ -287,7 +287,7 @@ GuiRect gui_pane_action_rect(const GuiPaneCfg *args)
             }
             if (found.width == 0)
             {
-                found = (GuiRect){x, y, 1, 1};
+                found = (Rect){x, y, 1, 1};
                 right = x;
                 bottom = y;
             }
@@ -323,7 +323,7 @@ int gui_pane_move(const GuiPaneCfg *args)
 int gui_pane_wheel(const GuiPaneCfg *args)
 {
     const int pixel_height = EMBED_CALL(pane_scaled, PaneCtx, .frame = args->frame, .pixels = GUI_PANE_ROW);
-    const GuiRect region = EMBED_CALL(pane_region, PaneCtx, .table = args->table, .frame = args->frame);
+    const Rect region = EMBED_CALL(pane_region, PaneCtx, .table = args->table, .frame = args->frame);
     const int capacity = region.y + region.height - gui_pane.rows_top(args);
     const int displayed = (pixel_height > 0) ? capacity / pixel_height : 0;
     // the rows are far fewer than an int counts
@@ -354,45 +354,45 @@ int gui_pane_wheel(const GuiPaneCfg *args)
 
 void gui_pane_arrow_draw(const GuiPaneCfg *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiColor color = args->color;
+    Raster *raster = args->raster;
+    Color color = args->color;
     const int half = args->side / 2;
-    const GuiRect box = {args->x, args->y, args->side, args->side};
-    const GuiRect met = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = box, .other = args->clip);
+    const Rect box = {args->x, args->y, args->side, args->side};
+    const Rect met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = box, .other = args->clip);
     if ((met.width != box.width) || (met.height != box.height))
     {
         return;
     }
     if (args->open)
     {
-        EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = raster, .x0 = args->x, .y0 = args->y + 1,
+        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = args->x, .y0 = args->y + 1,
                    .x1 = args->x + half, .y1 = args->y + half + 1, .color = color);
-        EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = raster, .x0 = args->x + half,
+        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = args->x + half,
                    .y0 = args->y + half + 1, .x1 = args->x + args->side - 1, .y1 = args->y + 1, .color = color);
     }
     else
     {
-        EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = raster, .x0 = args->x + 1, .y0 = args->y,
+        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = args->x + 1, .y0 = args->y,
                    .x1 = args->x + half + 1, .y1 = args->y + half, .color = color);
-        EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = raster, .x0 = args->x + half + 1,
+        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = raster, .x0 = args->x + half + 1,
                    .y0 = args->y + half, .x1 = args->x + 1, .y1 = args->y + args->side - 1, .color = color);
     }
 }
 
 int gui_pane_guides(const GuiPaneCfg *args)
 {
-    const GuiFrame *const frame = args->frame;
+    const WindowFrame *const frame = args->frame;
     const int one = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 1);
     const int guide = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_GUIDE);
     const int in = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 7);
     int x = args->rect.x + EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_PAD_LEFT);
     for (unsigned int level = 0u; level < args->depth; level += 1u)
     {
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                    .rect =
-                       EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){x + in, args->rect.y, one, args->rect.height}, .other = args->clip),
-                   .color = GUI_FRAME_FADED(args->palette->line,
+                       EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){x + in, args->rect.y, one, args->rect.height}, .other = args->clip),
+                   .color = FRAME_FADED(args->palette->line,
                                             EMBED_CALL(pane_share, PaneCtx, .table = args->table, .frame = frame)));
         x += guide;
     }
@@ -401,12 +401,12 @@ int gui_pane_guides(const GuiPaneCfg *args)
 
 void gui_pane_draw(const GuiPaneCfg *args)
 {
-    GuiRaster *raster = args->raster;
-    GuiGlyphs *glyphs = args->glyphs;
-    const GuiFrame *const frame = args->frame;
+    Raster *raster = args->raster;
+    Glyphs *glyphs = args->glyphs;
+    const WindowFrame *const frame = args->frame;
     const GuiPaneTable *const table = args->table;
-    const GuiRect side = EMBED_CALL(pane_region, PaneCtx, .table = table, .frame = frame);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = side))
+    const Rect side = EMBED_CALL(pane_region, PaneCtx, .table = table, .frame = frame);
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = side))
     {
         return;
     }
@@ -414,46 +414,46 @@ void gui_pane_draw(const GuiPaneCfg *args)
     const int foot = part == PANE_PART_FOOT;
     const int right = (part == PANE_PART_DEFINITIONS) || (part == PANE_PART_RIGHT);
     const int one = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 1);
-    const GuiColor line_color =
-        GUI_FRAME_FADED(args->palette->line, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame));
+    const Color line_color =
+        FRAME_FADED(args->palette->line, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame));
     // the region no further than the work's inside, as it slides or arrives out of it. That is the side's edge at its
     // right and the definitions' edge at their left. It is also the foot panel's edge at its top, and the group's title
     // at its head
-    GuiRect edge = (GuiRect){side.x + side.width - one, side.y, one, side.height};
+    Rect edge = (Rect){side.x + side.width - one, side.y, one, side.height};
     if (foot)
     {
-        edge = (GuiRect){side.x, side.y, side.width, one};
+        edge = (Rect){side.x, side.y, side.width, one};
     }
     else if (right)
     {
-        edge = (GuiRect){side.x, side.y, one, side.height};
+        edge = (Rect){side.x, side.y, one, side.height};
     }
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = edge, .other = frame->inside),
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = edge, .other = frame->inside),
                .color = line_color);
-    const GuiRect inside =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                   .one = (GuiRect){right ? (side.x + one) : side.x, side.y, side.width - one, side.height},
+    const Rect inside =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                   .one = (Rect){right ? (side.x + one) : side.x, side.y, side.width - one, side.height},
                    .other = frame->inside);
     const int side_head = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_SIDE_HEAD);
     const unsigned int side_head_size =
         (unsigned int)EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE);
     const float title_end = EMBED_CALL(
-        gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = GUI_FACE_HEAD,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_HEAD,
         .size = side_head_size,
         .x_f32 = (float)(side.x + EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 15)),
-        .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = GUI_FACE_HEAD,
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
                         .size = side_head_size, .top = side.y, .pixel_height = side_head),
         .text = args->title, .length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = 64ULL}),
         .color =
-            GUI_FRAME_FADED(args->palette->text_2, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame)),
+            FRAME_FADED(args->palette->text_2, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame)),
         .clip = inside);
     if (foot)
     {
         // the title row of the panel at the foot. A dot for each language server goes at its right end, and a dot for
         // each script plugin's host goes left of them. The remote link's dot goes after the title where the pane shows
         // one
-        const unsigned long long now_ms = cli_clock_milliseconds();
+        const unsigned long long now_ms = clock_milliseconds();
         const int pad = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_PAD_LEFT);
         const int servers_left =
             EMBED_CALL(gui_dots.draw, GuiDotsCfg, .raster = raster, .palette = args->palette, .clip = inside,
@@ -479,9 +479,9 @@ void gui_pane_draw(const GuiPaneCfg *args)
     // the pane's line, and its head with the arrow open and the table's title where it has one. Also what the table is
     // under the head, and the body on the editor's ground
     const int line_y = side.y + side_head;
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){side.x, line_y, inside.width, one}, .other = inside),
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){side.x, line_y, inside.width, one}, .other = inside),
                .color = line_color);
     const char *const title = (table->title != NULL) ? table->title(args) : NULL;
     if (title != NULL)
@@ -491,22 +491,22 @@ void gui_pane_draw(const GuiPaneCfg *args)
         const int arrow = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_ARROW);
         const unsigned int head_size =
             (unsigned int)EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = (int)GUI_PANE_HEAD_SIZE);
-        const GuiColor head_color =
-            GUI_FRAME_FADED(args->palette->text, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame));
+        const Color head_color =
+            FRAME_FADED(args->palette->text, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame));
         EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = raster,
                    .x = side.x + EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 7),
                    .y = pane_y + ((pane_height - arrow) / 2), .side = arrow, .open = 1, .color = head_color,
                    .clip = inside);
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = GUI_FACE_HEAD, .size = head_size,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                         .face = FACE_HEAD, .size = head_size,
                          .x_f32 = (float)(side.x + EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 19)),
-                         .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
-                                         .face = GUI_FACE_HEAD, .size = head_size, .top = pane_y,
+                         .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
+                                         .face = FACE_HEAD, .size = head_size, .top = pane_y,
                                          .pixel_height = pane_height),
                          .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = 64ULL}),
                          .color = head_color, .clip = inside);
     }
-    const GuiRect head = EMBED_CALL(pane_head_rect, GuiPaneCfg, .table = table, .frame = frame);
+    const Rect head = EMBED_CALL(pane_head_rect, GuiPaneCfg, .table = table, .frame = frame);
     if ((head.height > 0) && (table->head_draw != NULL))
     {
         GuiPaneCfg under = *args;
@@ -515,15 +515,15 @@ void gui_pane_draw(const GuiPaneCfg *args)
         table->head_draw(&under);
     }
     const int rows_top = head.y + head.height;
-    const GuiRect body =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                   .one = (GuiRect){side.x, rows_top, inside.width, side.y + side.height - rows_top}, .other = inside);
-    if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = body))
+    const Rect body =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                   .one = (Rect){side.x, rows_top, inside.width, side.y + side.height - rows_top}, .other = inside);
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = body))
     {
         return;
     }
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = body,
-               .color = GUI_FRAME_FADED(args->palette->editor_background,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = body,
+               .color = FRAME_FADED(args->palette->editor_background,
                                         EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame)));
     // the rows from the one scrolled to, each on its ground where pointed or current, drawn by the table
     const unsigned int count = table->rows(args);
@@ -536,17 +536,17 @@ void gui_pane_draw(const GuiPaneCfg *args)
         {
             break;
         }
-        each.clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = each.rect, .other = body);
+        each.clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = each.rect, .other = body);
         // the rows are fewer than an int counts
         if (args->pane_read->pointed == (int)each.row)
         {
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = each.clip,
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = each.clip,
                        .color = line_color);
         }
         else if (current == (int)each.row)
         {
-            EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = each.clip,
-                       .color = GUI_FRAME_FADED(args->palette->selection_idle,
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = each.clip,
+                       .color = FRAME_FADED(args->palette->selection_idle,
                                                 EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame)));
         }
         table->row_draw(&each);
@@ -586,7 +586,7 @@ int gui_pane_part_scaled(const GuiPanePartCfg *args)
 
 float gui_pane_part_text_width(const GuiPanePartCfg *args)
 {
-    return EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->pane->glyphs,
+    return EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->pane->glyphs,
                       .face = args->face,
                       .size = (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane,
                                                        .x = (int)args->size),
@@ -598,14 +598,14 @@ float gui_pane_part_text_draw(const GuiPanePartCfg *args)
     const GuiPaneCfg *const pane = args->pane;
     const unsigned int size =
         (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = (int)args->size);
-    const GuiRect band = args->clipped ? args->clip : pane->rect;
-    return EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = pane->raster,
+    const Rect band = args->clipped ? args->clip : pane->rect;
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = pane->raster,
                       .glyphs = pane->glyphs, .face = args->face, .size = size, .x_f32 = args->x_f32,
-                      .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = pane->glyphs,
+                      .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = pane->glyphs,
                                       .face = args->face, .size = size, .top = band.y, .pixel_height = band.height),
                       .text = args->text, .length = args->length,
-                      .color = GUI_FRAME_FADED(args->color, gui_pane_part.share(args)),
-                      .clip = args->clipped ? EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
+                      .color = FRAME_FADED(args->color, gui_pane_part.share(args)),
+                      .clip = args->clipped ? EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                                                          .one = args->clip, .other = pane->clip)
                                             : pane->clip);
 }
@@ -618,24 +618,24 @@ int gui_pane_part_share(const GuiPanePartCfg *args)
 int gui_pane_part_count_draw(const GuiPanePartCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const GuiRect row = args->clip;
+    const Rect row = args->clip;
     char digits[24];
     VerbaLinea count = {digits, sizeof(digits), 0ULL};
     mmgr_line_decimal(&count, args->count, 1u);
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = args->x);
     const int count_pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_COUNT_PAD);
-    const float width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = GUI_FACE_CODE,
+    const float width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = FACE_CODE,
                                    .size = GUI_PANE_COUNT_SIZE, .text = digits, .length = count.at);
     const int pill_width = (int)(width + 0.5f) + (2 * count_pad);
     const int pill_height =
         row.height - (2 * EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_COUNT_GAP));
-    const GuiRect pill = {row.x + row.width - pad - pill_width, row.y + ((row.height - pill_height) / 2), pill_width,
+    const Rect pill = {row.x + row.width - pad - pill_width, row.y + ((row.height - pill_height) / 2), pill_width,
                           pill_height};
-    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = pane->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = pill, .other = pane->clip),
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = pane->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = pill, .other = pane->clip),
                .radius = (unsigned int)(pill_height / 2),
-               .color = GUI_FRAME_FADED(args->color, gui_pane_part.share(args)));
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_CODE,
+               .color = FRAME_FADED(args->color, gui_pane_part.share(args)));
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_CODE,
                      .size = GUI_PANE_COUNT_SIZE, .x_f32 = (float)(pill.x + count_pad), .text = digits,
                      .length = count.at, .color = pane->palette->text_2, .clip = row);
     return pill.x;
@@ -644,59 +644,59 @@ int gui_pane_part_count_draw(const GuiPanePartCfg *args)
 void gui_pane_box_draw(const GuiPaneFieldCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const GuiRect rect = args->rect;
+    const Rect rect = args->rect;
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = 1);
     const unsigned int radius =
         (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = args->radius);
-    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = pane->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = rect, .other = pane->clip),
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = pane->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect, .other = pane->clip),
                .radius = radius,
-               .color = GUI_FRAME_FADED(args->color, EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane)));
-    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = pane->raster,
+               .color = FRAME_FADED(args->color, EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane)));
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = pane->raster,
                .rect = EMBED_CALL(
-                   gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                   .one = (GuiRect){rect.x + one, rect.y + one, rect.width - (2 * one), rect.height - (2 * one)},
+                   raster_one.rect_intersect, RasterOneCfg,
+                   .one = (Rect){rect.x + one, rect.y + one, rect.width - (2 * one), rect.height - (2 * one)},
                    .other = pane->clip),
                .radius = (radius > (unsigned int)one) ? radius - (unsigned int)one : 0u,
-               .color = GUI_FRAME_FADED(args->inside, EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane)));
+               .color = FRAME_FADED(args->inside, EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane)));
 }
 
 void gui_pane_button_draw(const GuiPaneFieldCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     const int share = EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane);
-    const GuiColor tint = (args->inside != 0u) ? args->inside : pane->palette->button;
+    const Color tint = (args->inside != 0u) ? args->inside : pane->palette->button;
     EMBED_CALL(
-        gui_glass_button.draw, GuiGlassButtonCfg, .raster = pane->raster,
-        .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->rect, .other = pane->clip),
+        glass_button.draw, GlassButtonCfg, .raster = pane->raster,
+        .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = pane->clip),
         .radius = (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = args->radius),
-        .tint = GUI_FRAME_FADED(tint, share), .grain = GUI_FRAME_FADED(pane->palette->grain, share),
-        .lip = GUI_FRAME_FADED(args->color, share),
+        .tint = FRAME_FADED(tint, share), .grain = FRAME_FADED(pane->palette->grain, share),
+        .lip = FRAME_FADED(args->color, share),
         .lip_width = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = 1));
 }
 
-GuiRect gui_pane_field_rect(const GuiPaneFieldCfg *args)
+Rect gui_pane_field_rect(const GuiPaneFieldCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
     const int box_pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_BOX_PAD);
-    return (GuiRect){pane->rect.x + pad, args->y + box_pad, pane->rect.width - (2 * pad),
+    return (Rect){pane->rect.x + pad, args->y + box_pad, pane->rect.width - (2 * pad),
                      EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_BOX) - (2 * box_pad)};
 }
 
 void gui_pane_field_draw(const GuiPaneFieldCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const GuiPalette *const palette = pane->palette;
-    const GuiRect field = args->rect;
+    const Palette *const palette = pane->palette;
+    const Rect field = args->rect;
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = 1);
     EMBED_CALL(gui_pane_field.box_draw, GuiPaneFieldCfg, .pane = pane, .rect = field, .radius = GUI_PANE_RADIUS,
                .color = args->keys ? palette->signal : palette->line, .inside = palette->editor_background);
     const int field_pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_FIELD_PAD);
-    const GuiRect text_clip = {field.x + one, field.y, args->right - field.x - one, field.height};
+    const Rect text_clip = {field.x + one, field.y, args->right - field.x - one, field.height};
     const int empty = args->length == 0ULL;
     const float after = EMBED_CALL(
-        gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_CODE,
+        gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_CODE,
         .size = GUI_PANE_FIELD_SIZE, .x_f32 = (float)(field.x + field_pad),
         .text = empty ? args->placeholder : args->text,
         .length = empty ? cellul.len(&(CatenaFinitaCfg){.src = args->placeholder, .cap = 64ULL}) : args->length,
@@ -709,27 +709,27 @@ void gui_pane_field_draw(const GuiPaneFieldCfg *args)
     const int caret_pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_BOX_PAD);
     const int caret_x = empty ? field.x + field_pad : (int)(after + 0.5f);
     EMBED_CALL(
-        gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = pane->raster,
+        raster_rect_color.fill, RasterRectColorCfg, .raster = pane->raster,
         .rect = EMBED_CALL(
-            gui_raster_one.rect_intersect, GuiRasterOneCfg,
-            .one = (GuiRect){caret_x, field.y + caret_pad,
+            raster_one.rect_intersect, RasterOneCfg,
+            .one = (Rect){caret_x, field.y + caret_pad,
                              EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CARET),
                              field.height - (2 * caret_pad)},
-            .other = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = text_clip, .other = pane->clip)),
-        .color = GUI_FRAME_FADED(palette->caret, EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane)));
+            .other = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = text_clip, .other = pane->clip)),
+        .color = FRAME_FADED(palette->caret, EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane)));
 }
 
 void gui_pane_choice_draw(const GuiPaneFieldCfg *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const GuiPalette *const palette = pane->palette;
-    const GuiRect row = args->rect;
+    const Palette *const palette = pane->palette;
+    const Rect row = args->rect;
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
     const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = 1);
-    const GuiRect box = {row.x + pad, row.y + one, row.width - (2 * pad), row.height - (2 * one)};
+    const Rect box = {row.x + pad, row.y + one, row.width - (2 * pad), row.height - (2 * one)};
     EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = pane, .rect = box, .radius = GUI_PANE_RADIUS,
                .color = args->pointed ? palette->hover : palette->line);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_HEAD,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_HEAD,
                      .size = GUI_PANE_CHOICE_SIZE,
                      .x_f32 = (float)(box.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane,
                                                          .x = GUI_PANE_FIELD_PAD)),

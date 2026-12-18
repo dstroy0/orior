@@ -34,22 +34,22 @@ static void said(const char *word, const char *text)
     said_n(word, text, CLI_UNITY_LENGTH(text));
 }
 
-static void out_given(const CliCommandLineCtx *args)
+static void out_given(const CommandLineCommandLineCtx *args)
 {
     said("out:", args->text);
 }
 
-static void err_given(const CliCommandLineCtx *args)
+static void err_given(const CommandLineCommandLineCtx *args)
 {
     said("err:", args->text);
 }
 
-static void out_line_given(const CliCommandLineTextSizeCtx *args)
+static void out_line_given(const CommandLineTextSizeCtx *args)
 {
     said_n("out:", args->text, args->size);
 }
 
-static void err_line_given(const CliCommandLineTextSizeCtx *args)
+static void err_line_given(const CommandLineTextSizeCtx *args)
 {
     said_n("err:", args->text, args->size);
 }
@@ -66,7 +66,7 @@ static void copied(char *out, const char *text)
     memor.cpy(&(MemoriaCfg){.dst = out, .src = text, .bytes = CLI_UNITY_LENGTH(text) + 1ULL});
 }
 
-static unsigned int menu_groups_given(const CliCommandsMenuGroupsCfg *args)
+static unsigned int menu_groups_given(const CommandsMenuGroupsCfg *args)
 {
     if (s_groups[args->menu] == NULL)
     {
@@ -81,27 +81,27 @@ static unsigned int menu_groups_given(const CliCommandsMenuGroupsCfg *args)
     return 1u;
 }
 
-static void menu_word_given(const CliCommandsMenuWordCfg *args)
+static void menu_word_given(const CommandsMenuWordCfg *args)
 {
     copied(args->word_out, s_words[args->menu]);
 }
 
-static void menu_title_given(const CliCommandsMenuTitleCfg *args)
+static void menu_title_given(const CommandsMenuTitleCfg *args)
 {
     copied(args->title, s_titles[args->menu]);
 }
 
-static void menu_split_given(const CliCommandsMenuSplitCfg *args)
+static void menu_split_given(const CommandsMenuSplitCfg *args)
 {
     copied(args->split, s_splits[args->menu]);
 }
 
 // the args of a row past the room of its usage line, filled in by setUp
-static char s_long_args[(CLI_LABEL_MAX_LEN * 4u) + 64u];
+static char s_long_args[(LABEL_MAX_LEN * 4u) + 64u];
 
 // The rows: the list 1 is each menu's own. 2 is the rows under `more`, and 3 the rows under `loop`, which holds itself.
 // 4 holds no row
-static const CliItem s_top[6] = {
+static const CommandLineItem s_top[6] = {
     {.label = "Run", .command = "run", .args = "<file>", .console = 1},
     {.label = "Open", .command = "open", .args = ""},
     {.label = "Width", .command = "width", .args = "<n>", .setting = 1},
@@ -109,22 +109,23 @@ static const CliItem s_top[6] = {
     {.label = "Loop", .command = "loop", .args = "", .list = 3u},
     {.label = "Long", .command = "long", .args = s_long_args, .console = 1},
 };
-static const CliItem s_more[2] = {{.label = "Deep", .command = "deep", .args = "x", .console = 1},
+static const CommandLineItem s_more[2] = {{.label = "Deep", .command = "deep", .args = "x", .console = 1},
                                   {.label = "Empty", .command = "empty", .args = "", .list = 4u}};
-static const CliItem s_loop[1] = {{.label = "Loop", .command = "loop", .args = "<end>", .console = 1, .list = 3u}};
+static const CommandLineItem s_loop[1] = {
+    {.label = "Loop", .command = "loop", .args = "<end>", .console = 1, .list = 3u}};
 
-static const CliItem *rows_of(unsigned int list, unsigned int *count)
+static const CommandLineItem *rows_of(unsigned int list, unsigned int *count)
 {
     *count = (list == 1u) ? 6u : (list == 2u) ? 2u : (list == 3u) ? 1u : 0u;
     return (list == 1u) ? s_top : (list == 2u) ? s_more : s_loop;
 }
 
 // the cells of rows, one for each depth of the chains, and whether the stand-in refuses the next
-static CliItem s_cells[12][6];
+static CommandLineItem s_cells[12][6];
 static unsigned int s_cells_taken;
 static int s_items_refused;
 
-static CliItem *items_alloc_given(const CliMenusCfg *args)
+static CommandLineItem *items_alloc_given(const MenusCfg *args)
 {
     if ((args->count == 0u) || s_items_refused)
     {
@@ -134,7 +135,7 @@ static CliItem *items_alloc_given(const CliMenusCfg *args)
     return s_cells[s_cells_taken - 1u];
 }
 
-static void items_release_given(const CliMenusCfg *args)
+static void items_release_given(const MenusCfg *args)
 {
     if (args->items != NULL)
     {
@@ -142,32 +143,32 @@ static void items_release_given(const CliMenusCfg *args)
     }
 }
 
-static unsigned int menu_items_count_given(const CliMenusCfg *args)
+static unsigned int menu_items_count_given(const MenusCfg *args)
 {
     (void)args;
     return 6u;
 }
 
-static unsigned int menu_items_given(const CliCommandsMenuCapacityCfg *args)
+static unsigned int menu_items_given(const CommandsMenuCapacityCfg *args)
 {
     unsigned int count = 0u;
-    const CliItem *const rows = rows_of(1u, &count);
-    memor.cpy(&(MemoriaCfg){.dst = args->items, .src = rows, .bytes = count * sizeof(CliItem)});
+    const CommandLineItem *const rows = rows_of(1u, &count);
+    memor.cpy(&(MemoriaCfg){.dst = args->items, .src = rows, .bytes = count * sizeof(CommandLineItem)});
     return count;
 }
 
-static unsigned int rows_count_given(const CliMenusCfg *args)
+static unsigned int rows_count_given(const MenusCfg *args)
 {
     unsigned int count = 0u;
     (void)rows_of(args->list, &count);
     return count;
 }
 
-static unsigned int menu_rows_given(const CliMenusCfg *args)
+static unsigned int menu_rows_given(const MenusCfg *args)
 {
     unsigned int count = 0u;
-    const CliItem *const rows = rows_of(args->list, &count);
-    memor.cpy(&(MemoriaCfg){.dst = args->items, .src = rows, .bytes = count * sizeof(CliItem)});
+    const CommandLineItem *const rows = rows_of(args->list, &count);
+    memor.cpy(&(MemoriaCfg){.dst = args->items, .src = rows, .bytes = count * sizeof(CommandLineItem)});
     return count;
 }
 
@@ -175,27 +176,27 @@ static unsigned int menu_rows_given(const CliMenusCfg *args)
 // is its place among the names
 static const char *const s_names[6] = {"compile", "unit-a", "unit-b", "unit-c", "lint", "extra"};
 static const char *const s_subjects[6] = {"", "alpha", "alpha", "beta", "", ""};
-static CliJob s_jobs[6];
-static CliCatalog s_catalog;
+static CatalogJob s_jobs[6];
+static Catalog s_catalog;
 
-static CliCatalog *catalog_given(const CliCommandLineWordCtx *args)
+static Catalog *catalog_given(const CommandLineWordCtx *args)
 {
     said("catalog:", args->root);
     return &s_catalog;
 }
 
-static void job_subject_given(const CliCommandLineCatalogJobCtx *args)
+static void job_subject_given(const CommandLineCatalogJobCtx *args)
 {
     copied(args->subject, s_subjects[args->job]);
 }
 
-static const char *text_at_given(const CliCatalogTextCfg *args)
+static const char *text_at_given(const CatalogTextCfg *args)
 {
     TEST_ASSERT_EQUAL_PTR(&s_catalog, args->catalog_read);
     return s_names[args->text_u32];
 }
 
-static unsigned int job_by_name_given(const CliCommandLineCatalogAmongCtx *args)
+static unsigned int job_by_name_given(const CommandLineCatalogAmongCtx *args)
 {
     for (unsigned int at = 0u; at < args->among_count; at += 1u)
     {
@@ -206,10 +207,10 @@ static unsigned int job_by_name_given(const CliCommandLineCatalogAmongCtx *args)
     }
     mmgr_line_put(args->err_msg, "no job ");
     mmgr_line_put(args->err_msg, args->name);
-    return CLI_CATALOG_NONE;
+    return CATALOG_NONE;
 }
 
-static void job_show_given(const CliCommandLineRootCtx *args)
+static void job_show_given(const CommandLineRootCtx *args)
 {
     said("show:", s_names[args->job]);
     said("root:", args->root);
@@ -219,7 +220,7 @@ static void job_show_given(const CliCommandLineRootCtx *args)
 static int s_tree_found;
 static const char *s_tree_why;
 
-static int tree_given(const CliCommandLineNamedCfg *args)
+static int tree_given(const CommandLineNamedCfg *args)
 {
     if (!s_tree_found)
     {
@@ -242,58 +243,58 @@ static void *temporary_given(size_t size, const CellOwner *owner)
     return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
-static const CliCommandLineNsTable s_test_line = {.out = out_given, .err = err_given};
-static const CliCommandLineTextSizeNs s_test_text = {.out_line = out_line_given, .err_line = err_line_given};
-static const CliCommandsMenuGroupsNs s_test_groups = {.menu_groups = menu_groups_given};
-static const CliCommandsMenuWordNs s_test_word = {.menu_word = menu_word_given};
-static const CliCommandsMenuTitleNs s_test_title = {.menu_title = menu_title_given};
-static const CliCommandsMenuSplitNs s_test_split = {.menu_split = menu_split_given};
-static const CliCommandsMenuCapacityNs s_test_capacity = {.menu_items = menu_items_given};
-static const CliCommandLineWordNs s_test_word_internal = {.catalog = catalog_given, .menu_lines = cli_menu_lines};
-static const CliCommandLineCatalogJobNs s_test_subject = {.job_subject = job_subject_given};
-static const CliCatalogTextNsTable s_test_catalog_text = {.at = text_at_given};
-static const CliCommandLineCatalogAmongNs s_test_among = {.job_by_name = job_by_name_given};
-static const CliCommandLineRootNs s_test_root = {.job_show = job_show_given};
-static const CliCommandLineNamedNs s_test_named = {.tree = tree_given};
+static const CommandLineNsTable s_test_line = {.out = out_given, .err = err_given};
+static const CommandLineTextSizeNs s_test_text = {.out_line = out_line_given, .err_line = err_line_given};
+static const CommandsMenuGroupsNs s_test_groups = {.menu_groups = menu_groups_given};
+static const CommandsMenuWordNs s_test_word = {.menu_word = menu_word_given};
+static const CommandsMenuTitleNs s_test_title = {.menu_title = menu_title_given};
+static const CommandsMenuSplitNs s_test_split = {.menu_split = menu_split_given};
+static const CommandsMenuCapacityNs s_test_capacity = {.menu_items = menu_items_given};
+static const CommandLineWordNs s_test_word_internal = {.catalog = catalog_given, .menu_lines = command_line_menu_lines};
+static const CommandLineCatalogJobNs s_test_subject = {.job_subject = job_subject_given};
+static const CatalogTextNsTable s_test_catalog_text = {.at = text_at_given};
+static const CommandLineCatalogAmongNs s_test_among = {.job_by_name = job_by_name_given};
+static const CommandLineRootNs s_test_root = {.job_show = job_show_given};
+static const CommandLineNamedNs s_test_named = {.tree = tree_given};
 
-#define cli_command_line_internal s_test_line
-#define cli_command_line_text_size_internal s_test_text
-#define cli_commands_menu_groups s_test_groups
-#define cli_commands_menu_word s_test_word
-#define cli_commands_menu_title s_test_title
-#define cli_commands_menu_split s_test_split
-#define cli_commands_menu_capacity s_test_capacity
-#define cli_command_line_word_internal s_test_word_internal
-#define cli_command_line_catalog_job_internal s_test_subject
-#define cli_catalog_text_table s_test_catalog_text
-#define cli_command_line_catalog_among_internal s_test_among
-#define cli_command_line_root_internal s_test_root
-#define cli_command_line_named s_test_named
-#define cli_items_alloc items_alloc_given
-#define cli_items_release items_release_given
-#define cli_menu_items_count menu_items_count_given
-#define cli_rows_count rows_count_given
-#define cli_menu_rows menu_rows_given
+#define command_line_internal s_test_line
+#define command_line_text_size_internal s_test_text
+#define commands_menu_groups s_test_groups
+#define commands_menu_word s_test_word
+#define commands_menu_title s_test_title
+#define commands_menu_split s_test_split
+#define commands_menu_capacity s_test_capacity
+#define command_line_word_internal s_test_word_internal
+#define command_line_catalog_job_internal s_test_subject
+#define catalog_text_table s_test_catalog_text
+#define command_line_catalog_among_internal s_test_among
+#define command_line_root_internal s_test_root
+#define command_line_named s_test_named
+#define command_line_items_alloc items_alloc_given
+#define items_release items_release_given
+#define menu_items_count menu_items_count_given
+#define command_line_rows_count rows_count_given
+#define command_line_menu_rows menu_rows_given
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/command_line/command_line_menus.c"
-#undef cli_command_line_internal
-#undef cli_command_line_text_size_internal
-#undef cli_commands_menu_groups
-#undef cli_commands_menu_word
-#undef cli_commands_menu_title
-#undef cli_commands_menu_split
-#undef cli_commands_menu_capacity
-#undef cli_command_line_word_internal
-#undef cli_command_line_catalog_job_internal
-#undef cli_catalog_text_table
-#undef cli_command_line_catalog_among_internal
-#undef cli_command_line_root_internal
-#undef cli_command_line_named
-#undef cli_items_alloc
-#undef cli_items_release
-#undef cli_menu_items_count
-#undef cli_rows_count
-#undef cli_menu_rows
+#undef command_line_internal
+#undef command_line_text_size_internal
+#undef commands_menu_groups
+#undef commands_menu_word
+#undef commands_menu_title
+#undef commands_menu_split
+#undef commands_menu_capacity
+#undef command_line_word_internal
+#undef command_line_catalog_job_internal
+#undef catalog_text_table
+#undef command_line_catalog_among_internal
+#undef command_line_root_internal
+#undef command_line_named
+#undef command_line_items_alloc
+#undef items_release
+#undef menu_items_count
+#undef command_line_rows_count
+#undef command_line_menu_rows
 #undef g_platform_guard
 
 // ---- the fixture ----
@@ -301,13 +302,13 @@ static const CliCommandLineNamedNs s_test_named = {.tree = tree_given};
 // the lines of menu `menu` in the tree `root`: what the call answers
 static int lines_of(unsigned int menu, const char *root)
 {
-    return cli_menu_lines(&(CliCommandLineWordCtx){.root = root, .menu = menu});
+    return command_line_menu_lines(&(CommandLineWordCtx){.root = root, .menu = menu});
 }
 
 // the job of menu `menu` that `count` words name: what the call answers
 static int job_of(unsigned int menu, const char *const *words, unsigned int count)
 {
-    return cli_menu_job(&(CliCommandLineWordsCountMenuCtx){.words = words, .count = count, .menu = menu});
+    return command_line_menu_job(&(CommandLineWordsCountMenuCtx){.words = words, .count = count, .menu = menu});
 }
 
 // the message `id` of the test menu, with its title, word and the name `name`
@@ -315,7 +316,7 @@ static const char *no_name(const char *name)
 {
     static char s_text[1024];
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "command-line-menus.no-imp-names-what",
+    command_line_message_put(&(MessageCfg){.id = "command-line-menus.no-imp-names-what",
                                      .out = &line,
                                      .names = (const char *const[]){"title", "name", "word"},
                                      .values = (const char *const[]){"Test", name, "test"},
@@ -355,30 +356,30 @@ void tearDown(void)
     TEST_ASSERT_EQUAL_UINT(0u, s_cells_taken);
 }
 
-// ---- cli_menu_jobs ----
+// ---- command_line_menu_jobs ----
 
 void test_a_menus_jobs_are_those_of_its_groups_in_the_catalogs_order(void)
 {
-    unsigned int jobs[CLI_LINE_JOBS];
-    TEST_ASSERT_EQUAL_UINT(4u, cli_menu_jobs(&(CliCommandLineCatalogMenuCtx){
+    unsigned int jobs[LINE_JOBS];
+    TEST_ASSERT_EQUAL_UINT(4u, command_line_menu_jobs(&(CommandLineCatalogMenuCtx){
                                    .catalog = &s_catalog, .menu = 2u, .list_entries = jobs}));
     TEST_ASSERT_EQUAL_UINT(1u, jobs[0]);
     TEST_ASSERT_EQUAL_UINT(2u, jobs[1]);
     TEST_ASSERT_EQUAL_UINT(3u, jobs[2]);
     TEST_ASSERT_EQUAL_UINT(5u, jobs[3]);
-    TEST_ASSERT_EQUAL_UINT(0u, cli_menu_jobs(&(CliCommandLineCatalogMenuCtx){
+    TEST_ASSERT_EQUAL_UINT(0u, command_line_menu_jobs(&(CommandLineCatalogMenuCtx){
                                    .catalog = &s_catalog, .menu = 3u, .list_entries = jobs}));
 }
 
 void test_a_menus_jobs_whose_cell_the_pool_refuses_are_none(void)
 {
-    unsigned int jobs[CLI_LINE_JOBS];
+    unsigned int jobs[LINE_JOBS];
     s_refused = 1u;
-    TEST_ASSERT_EQUAL_UINT(0u, cli_menu_jobs(&(CliCommandLineCatalogMenuCtx){
+    TEST_ASSERT_EQUAL_UINT(0u, command_line_menu_jobs(&(CommandLineCatalogMenuCtx){
                                    .catalog = &s_catalog, .menu = 2u, .list_entries = jobs}));
 }
 
-// ---- cli_menu_lines and menus_chains ----
+// ---- command_line_menu_lines and menus_chains ----
 
 void test_a_menus_commands_are_written_as_imp_lines_marked_where_they_act_in_the_window(void)
 {
@@ -427,8 +428,8 @@ void test_a_menu_that_splits_its_jobs_names_each_subject_once(void)
 
 void test_a_menu_of_jobs_with_no_tree_says_there_is_no_project(void)
 {
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, lines_of(1u, NULL));
-    const char *const why = cli_message("command-line.no-orior-project-here");
+    TEST_ASSERT_EQUAL_INT(NO_CODE, lines_of(1u, NULL));
+    const char *const why = command_line_message("command-line.no-orior-project-here");
     CLI_TEST_ASSERT_CONTAINS(why, s_said);
     CLI_TEST_ASSERT_NOT_CONTAINS("catalog:", s_said);
 }
@@ -440,7 +441,7 @@ void test_the_lines_of_a_menu_whose_cell_the_pool_refuses_are_none(void)
     TEST_ASSERT_EQUAL_STRING("", s_said);
 }
 
-// ---- cli_menu_job ----
+// ---- command_line_menu_job ----
 
 void test_a_job_named_is_shown_in_the_tree_that_the_name_finds(void)
 {
@@ -452,7 +453,7 @@ void test_a_job_named_is_shown_in_the_tree_that_the_name_finds(void)
 void test_a_job_that_is_not_there_says_why(void)
 {
     const char *const words[1] = {"missing"};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_of(1u, words, 1u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(1u, words, 1u));
     TEST_ASSERT_EQUAL_STRING("|catalog:/tree|err:no job missing", s_said);
 }
 
@@ -475,14 +476,14 @@ void test_a_subject_named_alone_lists_its_jobs_and_with_a_name_shows_one(void)
     TEST_ASSERT_EQUAL_STRING("|catalog:/tree|show:unit-c|root:/tree", s_said);
     s_said[0] = '\0';
     const char *const other[2] = {"beta", "unit-a"};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_of(2u, other, 2u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(2u, other, 2u));
     TEST_ASSERT_EQUAL_STRING("|catalog:/tree|err:no job unit-a", s_said);
 }
 
 void test_a_subject_that_the_menu_does_not_have_says_what_it_names(void)
 {
     const char *const words[1] = {"gamma"};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_of(2u, words, 1u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(2u, words, 1u));
     char expected[1100];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
     mmgr_line_put(&line, "|catalog:/tree|err:");
@@ -495,14 +496,14 @@ void test_a_name_that_finds_no_tree_says_why_and_a_why_past_its_room_goes_out_em
 {
     s_tree_found = 0;
     const char *const words[1] = {"compile"};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_of(1u, words, 1u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(1u, words, 1u));
     TEST_ASSERT_EQUAL_STRING("|err:no tree named", s_said);
     static char s_long[4200];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = sizeof(s_long) - 1u});
     s_long[sizeof(s_long) - 1u] = '\0';
     s_tree_why = s_long;
     s_said[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_of(1u, words, 1u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(1u, words, 1u));
     TEST_ASSERT_EQUAL_STRING("|err:", s_said);
 }
 
@@ -512,11 +513,11 @@ void test_a_subject_or_job_name_past_the_room_of_its_why_goes_out_empty(void)
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'n', .bytes = sizeof(s_long) - 1u});
     s_long[sizeof(s_long) - 1u] = '\0';
     const char *const subject[1] = {s_long};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_of(2u, subject, 1u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(2u, subject, 1u));
     TEST_ASSERT_EQUAL_STRING("|catalog:/tree|err:", s_said);
     s_said[0] = '\0';
     const char *const job[1] = {s_long};
-    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, job_of(1u, job, 1u));
+    TEST_ASSERT_EQUAL_INT(NO_CODE, job_of(1u, job, 1u));
     TEST_ASSERT_EQUAL_STRING("|catalog:/tree|err:", s_said);
 }
 

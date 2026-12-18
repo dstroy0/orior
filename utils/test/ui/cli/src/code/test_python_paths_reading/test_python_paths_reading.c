@@ -11,9 +11,9 @@
 #include "ui/cli/src/code/python_paths_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
-static char s_file[CLI_PATH_MAX_LEN];
+static char s_file[PATH_MAX_LEN];
 
 // the reading that each test reads a script into
 static CliPy s_py;
@@ -26,12 +26,12 @@ void setUp(void)
     cli_unity_folder("python_paths", s_dir);
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        char folder[CLI_PATH_MAX_LEN];
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = s_folders[at], .joined = folder);
+        char folder[PATH_MAX_LEN];
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = s_folders[at], .joined = folder);
         TEST_ASSERT_TRUE(
             EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "examples/art/measure/a.py",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "examples/art/measure/a.py",
                .joined = s_file);
 }
 

@@ -25,7 +25,7 @@ static const char s_area_text[] = "#include \"shape.h\"\nint area(int n)\n{\n   
 static const char s_use_text[] =
     "#include \"shape.h\"\nint total(int n)\n{\n    int w = area(n) + SIDES;\n    return w + area(1);\n}\n";
 
-static char s_tree[CLI_PATH_MAX_LEN];
+static char s_tree[PATH_MAX_LEN];
 
 static int s_begun;
 
@@ -40,23 +40,23 @@ static void tree_begun(void)
     cli_unity_folder("build/harness/symbols_tree", s_tree);
     const char *const init[2] = {"init", "-q"};
     cli_unity_git(s_tree, init, 2u);
-    char src[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "src", .joined = src);
+    char src[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "src", .joined = src);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = src);
     cli_unity_file(s_tree, "src/shape.h", s_shape_text);
     cli_unity_file(s_tree, "src/area.c", s_area_text);
     cli_unity_file(s_tree, "src/use.c", s_use_text);
     const char *const add[2] = {"add", "-A"};
     cli_unity_git(s_tree, add, 2u);
-    EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = s_tree);
-    EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = s_tree);
-    CliWake pause = CLI_WAKE_INIT;
-    const unsigned long long last_ms = cli_clock_milliseconds() + 10000ULL;
-    while (cli_tree_unwalked() && (cli_clock_milliseconds() < last_ms))
+    EMBED_CALL(symbols_context.tree_list, SymbolsContextCfg, .root = s_tree);
+    EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = s_tree);
+    Wake pause = WAKE_INIT;
+    const unsigned long long last_ms = clock_milliseconds() + 10000ULL;
+    while (tree_unwalked() && (clock_milliseconds() < last_ms))
     {
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
     }
-    TEST_ASSERT_FALSE_MESSAGE(cli_tree_unwalked(), "the tree is walked");
+    TEST_ASSERT_FALSE_MESSAGE(tree_unwalked(), "the tree is walked");
 }
 
 void setUp(void)
@@ -73,7 +73,7 @@ static char s_stamps[1024];
 static VerbaLinea s_stamp_line;
 
 // a change the tree stamps written on a line of s_stamp_line
-static void stamp_recorded(const CliEachPathTypeCfg *args)
+static void stamp_recorded(const EachPathTypeCfg *args)
 {
     mmgr_line_put(&s_stamp_line, args->path);
     mmgr_line_ch(&s_stamp_line, '\n');
@@ -113,7 +113,7 @@ void test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_re
     s_stamp_line = (VerbaLinea){s_stamps, sizeof(s_stamps), 0ULL};
     cli_unity_file(s_tree, "src/use.c",
                    "#include \"shape.h\"\nint use(void)\n{\n    return area(1) + area(2) + SIDES;\n}\n");
-    EMBED_CALL(cli_symbols_context.tree_stamp, CliSymbolsContextCfg, .root = s_tree, .emit = stamp_recorded,
+    EMBED_CALL(symbols_context.tree_stamp, SymbolsContextCfg, .root = s_tree, .emit = stamp_recorded,
                .context = NULL);
     (void)mmgr_line_finish(&s_stamp_line);
     CLI_TEST_ASSERT_CONTAINS("src/use.c", s_stamps);
@@ -134,7 +134,7 @@ void test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last(v
                            EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = "src/new.c"));
     CliTreeBranch branch;
     EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = &branch,
                .path_out = path);
     TEST_ASSERT_EQUAL_STRING("src/new.c", path);
@@ -155,7 +155,7 @@ void test_a_branch_is_joined_read_counted_and_let_go_and_the_tree_cleared_last(v
     TEST_ASSERT_EQUAL_UINT(before, after);
     TEST_ASSERT_EQUAL_UINT(CLI_BRANCHES_MAX,
                            EMBED_CALL(cli_symbols_tree_path.branch_get, CliSymbolsTreePathCfg, .path = "src/new.c"));
-    cli_tree_walk_stop();
+    tree_walk_stop();
     cli_tree_clear();
     EMBED_CALL(cli_symbols_tree_count.branch_files_count, CliSymbolsTreeCountCfg, .count = &after,
                .bytes_u64s = &bytes);

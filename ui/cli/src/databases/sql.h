@@ -12,7 +12,7 @@
 // of a trigger's or a routine's body
 #ifndef SQL_H
 #define SQL_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliSqlTextCfg CliSqlTextCfg;
@@ -77,10 +77,10 @@ typedef struct
 // For an index or a trigger, also the table that it is on, where `has_on` is 1
 typedef struct
 {
-    char verb[CLI_NAME_MAX_LEN];
-    char type[CLI_NAME_MAX_LEN];
-    char name[CLI_PATH_MAX_LEN];
-    char on[CLI_PATH_MAX_LEN];
+    char verb[NAME_MAX_LEN];
+    char type[NAME_MAX_LEN];
+    char name[PATH_MAX_LEN];
+    char on[PATH_MAX_LEN];
     int has_on;
 } CliShaped;
 

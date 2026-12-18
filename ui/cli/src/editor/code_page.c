@@ -139,10 +139,10 @@ EMBED_INLINE void code_page_named(const CodePageCtx *args)
     }
 }
 
-// `file` in `folder` into `path_out`, sized CLI_PATH_MAX_LEN: 1 where it is a file there
+// `file` in `folder` into `path_out`, sized PATH_MAX_LEN: 1 where it is a file there
 EMBED_INLINE int code_page_found(const CodePageCtx *args)
 {
-    VerbaLinea line = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->path_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->file);
@@ -155,10 +155,10 @@ EMBED_INLINE int code_page_found(const CodePageCtx *args)
 EMBED_INLINE unsigned int *code_page_blocks_taken(const CodePageCtx *args)
 {
     const unsigned long long bytes = (unsigned long long)args->count * CLI_CODE_PAGE_BLOCK * sizeof(unsigned int);
-    unsigned int *const blocks = g_platform_guard->persistent_buf_alloc(bytes, g_cli_editor_owner);
+    unsigned int *const blocks = g_platform_guard->persistent_buf_alloc(bytes, g_editor_owner);
     if (blocks == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->path},
@@ -197,7 +197,7 @@ EMBED_INLINE unsigned int *code_page_nls(const CodePageCtx *args)
     }
     if (!inside)
     {
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->path},
@@ -237,7 +237,7 @@ EMBED_INLINE unsigned int code_page_hex(const CodePageCtx *args)
     while (((args->at + count) < args->size) && (count < 8u))
     {
         const unsigned int digit =
-            EMBED_CALL(cli_text_byte.hex_digit, CliTextByteCfg, .byte = (char)args->bytes[args->at + count]);
+            EMBED_CALL(text_byte.hex_digit, TextByteCfg, .byte = (char)args->bytes[args->at + count]);
         if (digit >= 16u)
         {
             break;
@@ -344,7 +344,7 @@ static int code_page_code_order(const void *left, const void *right)
 }
 
 // The lines of the charmap's text between CHARMAP and END CHARMAP, read once to count the codes, or again with
-// `codes` to fill them. The count of the codes, or CLI_POOL_BYTES where a code line is past what the call reads
+// `codes` to fill them. The count of the codes, or POOL_BYTES where a code line is past what the call reads
 typedef struct
 {
     const unsigned char *text;
@@ -379,7 +379,7 @@ EMBED_INLINE unsigned long long code_page_codes(const CodePageCodesCtx *args)
             if (!EMBED_CALL(code_page_line, CodePageLineCtx, .bytes = args->text + at, .size = length, .code = &code,
                             .count = &span))
             {
-                return CLI_POOL_BYTES;
+                return POOL_BYTES;
             }
             for (unsigned int step = 0u; (args->codes != NULL) && (step < span); step += 1u)
             {
@@ -437,7 +437,7 @@ EMBED_INLINE unsigned int *code_page_charmap_blocks(const CodePageCtx *args)
 // fills it, then sorts them once and makes the blocks. The blocks, or NULL with why given
 EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
 {
-    const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
     const int gzipped =
         (name > 3ULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->path + name - 3ULL, .other = ".gz", .cap = 4ULL});
     const unsigned char *text = args->bytes;
@@ -450,7 +450,7 @@ EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
         EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = args->bytes,
                    .size = args->size, .at = args->size - 4ULL, .width = 4u, .value = &whole, .err_msg = args->err_msg))
     {
-        unpacked = g_platform_guard->temporary_buf_alloc(whole + 1ULL, g_cli_editor_owner);
+        unpacked = g_platform_guard->temporary_buf_alloc(whole + 1ULL, g_editor_owner);
     }
     if (unpacked != NULL)
     {
@@ -461,15 +461,15 @@ EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
     {
         if (unpacked != NULL)
         {
-            g_platform_guard->buf_release(unpacked, g_cli_editor_owner);
+            g_platform_guard->buf_release(unpacked, g_editor_owner);
         }
         return NULL;
     }
     text = gzipped ? unpacked : text;
     const unsigned long long count = EMBED_CALL(code_page_codes, CodePageCodesCtx, .text = text, .size = size);
     const unsigned long long bytes = count * sizeof(CliCodePageCode);
-    CliCodePageCode *const codes = ((count != 0ULL) && (count < CLI_POOL_BYTES))
-                                       ? g_platform_guard->temporary_buf_alloc(2ULL * bytes, g_cli_editor_owner)
+    CliCodePageCode *const codes = ((count != 0ULL) && (count < POOL_BYTES))
+                                       ? g_platform_guard->temporary_buf_alloc(2ULL * bytes, g_editor_owner)
                                        : NULL;
     unsigned int *blocks = NULL;
     if (codes != NULL)
@@ -483,11 +483,11 @@ EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
         // the codes of one page are far fewer than an unsigned int counts
         blocks = EMBED_CALL(code_page_charmap_blocks, CodePageCtx, .count = (unsigned int)count, .codes = codes,
                             .path = args->path, .err_msg = args->err_msg);
-        g_platform_guard->buf_release(codes, g_cli_editor_owner);
+        g_platform_guard->buf_release(codes, g_editor_owner);
     }
     else
     {
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){args->path},
@@ -495,7 +495,7 @@ EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
     }
     if (unpacked != NULL)
     {
-        g_platform_guard->buf_release(unpacked, g_cli_editor_owner);
+        g_platform_guard->buf_release(unpacked, g_editor_owner);
     }
     return blocks;
 }
@@ -508,30 +508,30 @@ EMBED_INLINE int code_page_file(const CodePageCtx *args)
     unsigned int windows = 0u;
     char charmap[CLI_CODE_PAGE_WORD_MAX];
     EMBED_CALL(code_page_named, CodePageCtx, .word = args->word, .windows = &windows, .charmap = charmap);
-    char nls[CLI_NAME_MAX_LEN];
+    char nls[NAME_MAX_LEN];
     VerbaLinea nls_line = {nls, sizeof(nls), 0ULL};
     mmgr_line_put(&nls_line, "C_");
     mmgr_line_decimal(&nls_line, windows, 1u);
     mmgr_line_put(&nls_line, ".NLS");
     (void)mmgr_line_finish(&nls_line);
-    char gzipped[CLI_NAME_MAX_LEN];
+    char gzipped[NAME_MAX_LEN];
     VerbaLinea gz_line = {gzipped, sizeof(gzipped), 0ULL};
     mmgr_line_put(&gz_line, charmap);
     mmgr_line_put(&gz_line, ".gz");
     (void)mmgr_line_finish(&gz_line);
-    char folders[3][CLI_PATH_MAX_LEN] = {{0}, {0}, {0}};
+    char folders[3][PATH_MAX_LEN] = {{0}, {0}, {0}};
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_CODE_PAGES",
-                     .value_out = folders[0], .capacity = CLI_PATH_MAX_LEN);
-    char windows_folder[CLI_PATH_MAX_LEN];
+                     .value_out = folders[0], .capacity = PATH_MAX_LEN);
+    char windows_folder[PATH_MAX_LEN];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "SystemRoot",
                    .value_out = windows_folder, .capacity = sizeof(windows_folder)))
     {
-        VerbaLinea line = {folders[1], CLI_PATH_MAX_LEN, 0ULL};
+        VerbaLinea line = {folders[1], PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&line, windows_folder);
         mmgr_line_put(&line, "/System32");
         (void)mmgr_line_finish(&line);
     }
-    VerbaLinea charmaps = {folders[2], CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea charmaps = {folders[2], PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&charmaps, "/usr/share/i18n/charmaps");
     (void)mmgr_line_finish(&charmaps);
     for (unsigned int at = 0u; at < 3u; at += 1u)
@@ -564,20 +564,20 @@ unsigned int cli_code_page_read(const CliCodePageCfg *args)
             return at + 1u;
         }
     }
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->word, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->word, .cap = POOL_BYTES});
     if ((length == 0ULL) || (length >= CLI_CODE_PAGE_WORD_MAX) || (s_page_count == CLI_CODE_PAGES_MAX))
     {
-        cli_message_put(&(CliMessageCfg){.id = "scripts-calls.member-too-many",
+        command_line_message_put(&(MessageCfg){.id = "scripts-calls.member-too-many",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"member"},
-                                         .values = (const char *const[]){cli_message("code-page.code-pages")},
+                                         .values = (const char *const[]){command_line_message("code-page.code-pages")},
                                          .count = 1u});
         return 0u;
     }
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     if (!EMBED_CALL(code_page_file, CodePageCtx, .word = args->word, .path_out = path))
     {
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){path},
@@ -585,25 +585,25 @@ unsigned int cli_code_page_read(const CliCodePageCfg *args)
         return 0u;
     }
     unsigned long long size = 0ULL;
-    unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                            .size_pointer = &size, .owner = g_cli_editor_owner);
+    unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                            .size_pointer = &size, .owner = g_editor_owner);
     if (bytes == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){path},
                                          .count = 1u});
         return 0u;
     }
-    const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
     const int nls =
         (name > 4ULL) && cellul.eq(&(CatenaFinitaCfg){.src = path + name - 4ULL, .other = ".NLS", .cap = 5ULL});
     const unsigned int *const blocks = nls ? EMBED_CALL(code_page_nls, CodePageCtx, .bytes = bytes, .size = size,
                                                         .path = path, .err_msg = args->err_msg)
                                            : EMBED_CALL(code_page_charmap, CodePageCtx, .bytes = bytes, .size = size,
                                                         .path = path, .err_msg = args->err_msg);
-    g_platform_guard->buf_release(bytes, g_cli_editor_owner);
+    g_platform_guard->buf_release(bytes, g_editor_owner);
     if (blocks == NULL)
     {
         return 0u;
@@ -636,7 +636,7 @@ void cli_code_page_decode(const CliCodePageTextCfg *args)
             at += 1ULL;
         }
         const int has = ((entry & CLI_CODE_PAGE_NEXT) == 0u) && ((entry & CLI_CODE_PAGE_HAS) != 0u);
-        EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = args->out,
+        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = args->out,
                    .character = has ? (entry & CLI_CODE_PAGE_VALUE) : 0xfffdu);
         at = has ? at : (start + 1ULL);
     }

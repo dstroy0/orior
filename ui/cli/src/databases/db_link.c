@@ -16,7 +16,7 @@ typedef struct
 EMBED_INLINE int link_path_is_absolute(const DbLinkCtx *args)
 {
     // a drive with no separator after it is no root
-    const unsigned long long top = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = args->path);
+    const unsigned long long top = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = args->path);
     return (top != 0ULL) && (top != 2ULL);
 }
 
@@ -31,9 +31,9 @@ int cli_db_link_open(const CliDbLinkCtx *args)
 {
     const int read_only =
         args->config->matters &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->config->guard, .other = "read-only", .cap = CLI_POOL_BYTES}));
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->config->guard, .other = "read-only", .cap = POOL_BYTES}));
     memor.set(&(MemoriaCfg){.dst = args->link, .val = 0, .bytes = sizeof(*args->link)});
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->config->type, .other = "postgres", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->config->type, .other = "postgres", .cap = POOL_BYTES}))
     {
         static const char s_read_only[] = "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY";
         const char *const database = (args->config->database[0] != '\0') ? args->config->database : args->config->user;
@@ -55,7 +55,7 @@ int cli_db_link_open(const CliDbLinkCtx *args)
         }
         return 1;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->config->type, .other = "mysql", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->config->type, .other = "mysql", .cap = POOL_BYTES}))
     {
         static const char s_read_only[] = "SET SESSION TRANSACTION READ ONLY";
         args->link->my = EMBED_CALL(cli_mysql_host.connect, CliMysqlHostCfg, .host = args->host, .port = args->port,
@@ -76,19 +76,19 @@ int cli_db_link_open(const CliDbLinkCtx *args)
         }
         return 1;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->config->type, .other = "sqlite", .cap = CLI_POOL_BYTES}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->config->type, .other = "sqlite", .cap = POOL_BYTES}))
     {
-        char file[CLI_PATH_MAX_LEN];
+        char file[PATH_MAX_LEN];
         if (EMBED_CALL(link_path_is_absolute, DbLinkCtx, .path = args->config->file))
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = file,
                 .src = args->config->file,
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->config->file, .cap = CLI_POOL_BYTES}) + 1u});
+                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->config->file, .cap = POOL_BYTES}) + 1u});
         }
         else
         {
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = args->config->file,
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->root, .relative = args->config->file,
                        .joined = file);
         }
         // the schema's link reads alone, and the one that runs the reader's statements reads alone where the setting
@@ -98,9 +98,9 @@ int cli_db_link_open(const CliDbLinkCtx *args)
         args->link->type = (args->link->lite != NULL) ? CLI_DB_LINK_LITE : CLI_DB_LINK_NONE;
         return args->link->lite != NULL;
     }
-    char warned[CLI_NAME_MAX_LEN + 64u];
+    char warned[NAME_MAX_LEN + 64u];
     VerbaLinea line = {warned, sizeof(warned), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "db-link.no-type-database-impero",
+    command_line_message_put(&(MessageCfg){.id = "db-link.no-type-database-impero",
                                      .out = &line,
                                      .names = (const char *const[]){"type"},
                                      .values = (const char *const[]){args->config->type},
@@ -237,7 +237,7 @@ int cli_db_stop_send(const CliDbStopCtx *args)
 // The warnings MySQL gave, written each a row's values joined by spaces, and how many there are
 typedef struct
 {
-    void (*each)(const CliEachNoticeCfg *args);
+    void (*each)(const EachNoticeCfg *args);
     void *context;
     unsigned int warned;
 } CliDbLinkWarnings;
@@ -252,12 +252,12 @@ static int link_warning(const CliDbRowCfg *args)
         if (!args->values[at].null)
         {
             mmgr_line_put(&line, (line.at > 0ULL) ? " " : "");
-            EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &line,
+            EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line,
                        .text_bytes = (const unsigned char *)args->values[at].text, .length = args->values[at].size);
         }
     }
     mmgr_line_finish(&line);
-    EMBED_CALL(warnings->each, CliEachNoticeCfg, .context = warnings->context, .notice = notice);
+    EMBED_CALL(warnings->each, EachNoticeCfg, .context = warnings->context, .notice = notice);
     warnings->warned += 1u;
     return 1;
 }
@@ -270,7 +270,7 @@ void cli_db_link_notices(const CliDbLinkContextCtx *args)
         for (unsigned int at = 0u;
              EMBED_CALL(cli_pg_at.notice, CliPgAtCfg, .pg_read = args->link->pg, .at = at) != NULL; at += 1u)
         {
-            EMBED_CALL(args->each, CliEachNoticeCfg, .context = context,
+            EMBED_CALL(args->each, EachNoticeCfg, .context = context,
                        .notice = EMBED_CALL(cli_pg_at.notice, CliPgAtCfg, .pg_read = args->link->pg, .at = at));
         }
         return;
@@ -293,7 +293,7 @@ void cli_db_link_notices(const CliDbLinkContextCtx *args)
         mmgr_line_decimal(&line, count, 1u);
         mmgr_line_put(&line, (count == 1u) ? " warning" : " warnings");
         mmgr_line_finish(&line);
-        EMBED_CALL(args->each, CliEachNoticeCfg, .context = context, .notice = notice);
+        EMBED_CALL(args->each, EachNoticeCfg, .context = context, .notice = notice);
     }
 }
 

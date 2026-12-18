@@ -36,7 +36,7 @@
 #define GUI_REVIEWVIEW_ROWS 16u
 
 // the review's table of the work host
-extern const GuiWorkTable gui_reviewview_table;
+extern const WorkTable gui_reviewview_table;
 
 // the file and its line from 0 that the last press went to, into `path_out` and `line_out`: 1 once after each such
 // press, else 0

@@ -21,7 +21,7 @@
 static int s_connect_refused;
 static unsigned int s_closed;
 
-static int connect_given(const CliErrMsgCtx *args)
+static int connect_given(const ErrMsgCtx *args)
 {
     if (s_connect_refused)
     {
@@ -32,13 +32,13 @@ static int connect_given(const CliErrMsgCtx *args)
     return 1;
 }
 
-static void close_given(const CliErrMsgCtx *args)
+static void close_given(const ErrMsgCtx *args)
 {
     (void)args;
     s_closed += 1u;
 }
 
-static void wait_given(const CliSockCtx *args)
+static void wait_given(const SockCtx *args)
 {
     (void)args;
 }
@@ -49,7 +49,7 @@ static unsigned long long s_sent_size;
 static unsigned int s_writes;
 static unsigned int s_write_refused;
 
-static int write_given(const CliBytesSizeCtx *args)
+static int write_given(const BytesSizeCtx *args)
 {
     s_writes += 1u;
     if (s_writes == s_write_refused)
@@ -73,7 +73,7 @@ static unsigned long long s_reply_at;
 static unsigned long long s_piece;
 static int s_flood;
 
-static long long some_given(const CliCapacityCtx *args)
+static long long some_given(const CapacityCtx *args)
 {
     if (s_flood)
     {
@@ -117,29 +117,29 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
-static CliErrMsgNs s_test_connect;
-static CliSockNs s_test_wait;
-static const CliBytesSizeNs s_test_write = {.socket_write = write_given};
-static const CliCapacityNs s_test_some = {.socket_some = some_given};
+static ErrMsgNs s_test_connect;
+static SockNs s_test_wait;
+static const BytesSizeNs s_test_write = {.socket_write = write_given};
+static const CapacityNs s_test_some = {.socket_some = some_given};
 
 // the source compiled here, with the case's printer, text cell and guard
-#define cli_err_msg_internal s_test_connect
-#define cli_sock_internal s_test_wait
-#define cli_bytes_size_internal s_test_write
-#define cli_capacity_internal s_test_some
+#define err_msg_internal s_test_connect
+#define sock_internal s_test_wait
+#define bytes_size_internal s_test_write
+#define capacity_internal s_test_some
 #define platform_text_begun text_begun_given
 #define g_platform_guard s_test_guard
 #include "ui/cli/src/print/ipp_exchange.c"
-#undef cli_err_msg_internal
-#undef cli_sock_internal
-#undef cli_bytes_size_internal
-#undef cli_capacity_internal
+#undef err_msg_internal
+#undef sock_internal
+#undef bytes_size_internal
+#undef capacity_internal
 #undef platform_text_begun
 #undef g_platform_guard
 
 // ---- the fixture ----
 
-static char s_error[CLI_PATH_MAX_LEN * 4u];
+static char s_error[PATH_MAX_LEN * 4u];
 static VerbaLinea s_err_msg;
 
 static CliIppMessage s_request;
@@ -157,10 +157,10 @@ void setUp(void)
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_refused;
     s_refused_size = 0u;
-    s_test_connect = cli_err_msg_internal;
+    s_test_connect = err_msg_internal;
     s_test_connect.socket_connect = connect_given;
     s_test_connect.socket_close = close_given;
-    s_test_wait = cli_sock_internal;
+    s_test_wait = sock_internal;
     s_test_wait.socket_wait = wait_given;
     s_connect_refused = 0;
     s_closed = 0u;
@@ -193,16 +193,16 @@ void setUp(void)
     EMBED_CALL(cli_ipp_message_out_verba_linea.encode, CliIppMessageOutVerbaLineaCfg, .message_read = &answer,
                .out_verba_linea_pointer = &body);
     s_body_size = body.at;
-    g_platform_guard->buf_release(answer.group, g_cli_ipp_owner);
+    g_platform_guard->buf_release(answer.group, g_ipp_owner);
 }
 
 void tearDown(void)
 {
-    g_platform_guard->buf_release(s_request.group, g_cli_ipp_owner);
+    g_platform_guard->buf_release(s_request.group, g_ipp_owner);
     memor.set(&(MemoriaCfg){.dst = &s_request, .val = 0, .bytes = sizeof(s_request)});
     if (s_answer.group != NULL)
     {
-        g_platform_guard->buf_release(s_answer.group, g_cli_ipp_owner);
+        g_platform_guard->buf_release(s_answer.group, g_ipp_owner);
     }
     memor.set(&(MemoriaCfg){.dst = &s_answer, .val = 0, .bytes = sizeof(s_answer)});
 }
@@ -210,8 +210,8 @@ void tearDown(void)
 // `uri` reaches `host`, `port` and `path`
 static void assert_reaches(const char *uri, const char *host, unsigned int port, const char *path)
 {
-    char read_host[CLI_PATH_MAX_LEN];
-    char read_path[CLI_PATH_MAX_LEN];
+    char read_host[PATH_MAX_LEN];
+    char read_path[PATH_MAX_LEN];
     unsigned int read_port = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_ipp_err_msg.address, CliIppErrMsgCfg, .uri = uri, .host = read_host,
                                 .port = &read_port, .path = read_path, .err_msg = &s_err_msg));
@@ -223,17 +223,17 @@ static void assert_reaches(const char *uri, const char *host, unsigned int port,
 // `uri` refused with the message `id`
 static void assert_refused(const char *uri, const char *id)
 {
-    char read_host[CLI_PATH_MAX_LEN];
-    char read_path[CLI_PATH_MAX_LEN];
+    char read_host[PATH_MAX_LEN];
+    char read_path[PATH_MAX_LEN];
     unsigned int read_port = 0u;
     s_err_msg.at = 0ULL;
     TEST_ASSERT_FALSE_MESSAGE(EMBED_CALL(cli_ipp_err_msg.address, CliIppErrMsgCfg, .uri = uri, .host = read_host,
                                          .port = &read_port, .path = read_path, .err_msg = &s_err_msg),
                               uri);
     (void)mmgr_line_finish(&s_err_msg);
-    char expected[CLI_PATH_MAX_LEN * 2u];
+    char expected[PATH_MAX_LEN * 2u];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = id,
+    command_line_message_put(&(MessageCfg){.id = id,
                                      .out = &line,
                                      .names = (const char *const[]){"uri"},
                                      .values = (const char *const[]){uri},
@@ -277,7 +277,7 @@ static int exchanged(const char *uri, const char *document, unsigned long long s
 static int holds(const char *text, const char *needle)
 {
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = CLI_POOL_BYTES, .other = needle, .other_cap = CLI_POOL_BYTES}) != NULL;
+               .src = text, .cap = POOL_BYTES, .other = needle, .other_cap = POOL_BYTES}) != NULL;
 }
 
 // ---- an address ----
@@ -299,8 +299,8 @@ void test_an_ipv6_host_is_read_from_its_brackets(void)
 
 void test_an_encrypted_address_is_refused(void)
 {
-    char host[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char host[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int port = 0u;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_ipp_err_msg.address, CliIppErrMsgCfg, .uri = "ipps://printer.local/ipp/print",
                                  .host = host, .port = &port, .path = path, .err_msg = &s_err_msg));
@@ -329,11 +329,11 @@ void test_an_address_of_no_ipp_no_close_or_no_port_is_refused(void)
 
 void test_an_address_with_a_host_or_a_path_past_its_room_is_refused(void)
 {
-    static char s_uri[CLI_PATH_MAX_LEN * 2u];
-    // a path of CLI_PATH_MAX_LEN bytes has no room for its end
+    static char s_uri[PATH_MAX_LEN * 2u];
+    // a path of PATH_MAX_LEN bytes has no room for its end
     VerbaLinea line = {s_uri, sizeof(s_uri), 0ULL};
     mmgr_line_put(&line, "ipp://p/");
-    for (unsigned int at = 1u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 1u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'a');
     }
@@ -341,16 +341,16 @@ void test_an_address_with_a_host_or_a_path_past_its_room_is_refused(void)
     assert_refused(s_uri, "ipp-exchange.address-too-long");
     // one byte less fits
     s_uri[line.at - 1u] = '\0';
-    char host[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char host[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int port = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_ipp_err_msg.address, CliIppErrMsgCfg, .uri = s_uri, .host = host, .port = &port,
                                 .path = path, .err_msg = &s_err_msg));
-    TEST_ASSERT_EQUAL_UINT64(CLI_PATH_MAX_LEN - 1u, cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}));
-    // a host name that fills CLI_PATH_MAX_LEN bytes, plain and in brackets
+    TEST_ASSERT_EQUAL_UINT64(PATH_MAX_LEN - 1u, cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}));
+    // a host name that fills PATH_MAX_LEN bytes, plain and in brackets
     line.at = 0ULL;
     mmgr_line_put(&line, "ipp://");
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'h');
     }
@@ -359,7 +359,7 @@ void test_an_address_with_a_host_or_a_path_past_its_room_is_refused(void)
     assert_refused(s_uri, "ipp-exchange.address-too-long");
     line.at = 0ULL;
     mmgr_line_put(&line, "ipp://[");
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'f');
     }
@@ -473,7 +473,7 @@ void test_a_chunk_it_cannot_read_or_one_past_the_answer_ends_the_exchange(void)
         TEST_ASSERT_FALSE_MESSAGE(exchanged(PRINTER, NULL, 0ULL), s_kinds[at].reply);
         char expected[256];
         VerbaLinea line = {expected, sizeof(expected), 0ULL};
-        cli_message_put(&(CliMessageCfg){.id = s_kinds[at].id,
+        command_line_message_put(&(MessageCfg){.id = s_kinds[at].id,
                                          .out = &line,
                                          .names = (const char *const[]){"host"},
                                          .values = (const char *const[]){"printer.local"},
@@ -486,7 +486,7 @@ void test_a_chunk_it_cannot_read_or_one_past_the_answer_ends_the_exchange(void)
     setUp();
     replies_ok("HTTP/1.1 200 OK\r\nContent-Length: 9999\r\n\r\n");
     TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
-    TEST_ASSERT_EQUAL_STRING(cli_message("ipp.printer-response-ends-too"), s_error);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("ipp.printer-response-ends-too"), s_error);
 }
 
 void test_a_status_that_is_no_http_a_401_and_another_code_each_say_why(void)
@@ -552,7 +552,7 @@ void test_an_exchange_that_cannot_connect_send_or_hold_its_answer_says_why(void)
     replies_ok("HTTP/1.1 200 OK\r\n\r\n");
     s_refused_size = CLI_IPP_ANSWER;
     TEST_ASSERT_FALSE(exchanged(PRINTER, NULL, 0ULL));
-    TEST_ASSERT_EQUAL_STRING(cli_message("ipp-exchange.not-enough-memory-response"), s_error);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("ipp-exchange.not-enough-memory-response"), s_error);
     // an answer past the most that the exchange reads stops at it
     tearDown();
     setUp();

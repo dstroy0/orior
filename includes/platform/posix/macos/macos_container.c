@@ -23,7 +23,7 @@
 #include <libproc.h>
 #include <mach-o/dyld.h>
 
-unsigned int cli_processes_list(const CliCapacityProcessesCtx *args)
+unsigned int platform_processes_list(const CapacityProcessesCtx *args)
 {
     unsigned int count = 0u;
     static int s_ids[8192];
@@ -43,14 +43,14 @@ unsigned int cli_processes_list(const CliCapacityProcessesCtx *args)
     return count;
 }
 
-int cli_program_own(const CliPathCapacityCtx *args)
+int platform_program_own(const PathCapacityCtx *args)
 {
     // a capacity is far below what a embed_u32 counts
     embed_u32 size = (embed_u32)args->capacity_bytes;
     return _NSGetExecutablePath(args->path_out, &size) == 0;
 }
 
-unsigned int cli_arguments_own_read(const char **words, unsigned int capacity)
+unsigned int arguments_own_read(const char **words, unsigned int capacity)
 {
     unsigned int reserved = 0u;
     const int count = *_NSGetArgc();
@@ -67,10 +67,10 @@ unsigned int cli_arguments_own_read(const char **words, unsigned int capacity)
 static void macos_raised_word(VerbaLinea *script, const char *word)
 {
     mmgr_line_ch(script, '\'');
-    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_POOL_BYTES});
+    const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = POOL_BYTES});
     for (unsigned long long at = 0ULL; at < whole;)
     {
-        const unsigned long long stop = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                    .text = word, .at = at, .size = whole, .set = "'\"\\");
         mmgr_line_put_n(script, word + at, (embed_word)(stop - at));
         if (stop < whole)
@@ -82,16 +82,16 @@ static void macos_raised_word(VerbaLinea *script, const char *word)
     mmgr_line_ch(script, '\'');
 }
 
-int cli_raised_run(const CliRaisedRunCtx *args)
+int raised_run(const RaisedRunCtx *args)
 {
     // The script `do shell script "'<word>' ...; echo $?" with administrator privileges`. The shell's last line is the
     // exit code of the words, which osascript prints. A script that the reader declines ends osascript with an error,
     // and prints no line
-    static char s_script[(CLI_RAISED_WORDS * 2u * CLI_PATH_MAX_LEN) + 128u];
+    static char s_script[(RAISED_WORDS * 2u * PATH_MAX_LEN) + 128u];
     VerbaLinea script = {s_script, sizeof(s_script), 0ULL};
     mmgr_line_put(&script, "do shell script \"");
     unsigned int count = 0u;
-    while ((count < CLI_RAISED_WORDS) && (args->words[count] != NULL))
+    while ((count < RAISED_WORDS) && (args->words[count] != NULL))
     {
         if (count != 0u)
         {
@@ -103,7 +103,7 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     mmgr_line_put(&script, "; echo $?\" with administrator privileges");
     if ((args->words[count] != NULL) || (mmgr_line_finish(&script) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, cli_message("elevate.command-too-long"));
+        mmgr_line_put(args->err_msg, command_line_message("elevate.command-too-long"));
         return 0;
     }
     const char *const words[4] = {"/usr/bin/osascript", "-e", s_script, NULL};
@@ -111,7 +111,7 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_PIPED_ALONE))
     {
-        mmgr_line_put(args->err_msg, cli_message("elevate.osascript-not-started"));
+        mmgr_line_put(args->err_msg, command_line_message("elevate.osascript-not-started"));
         return 0;
     }
     // what the words printed, then their exit code on the last line
@@ -142,7 +142,7 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     }
     if ((ended != 0LL) || (digits == used))
     {
-        mmgr_line_put(args->err_msg, cli_message("elevate.cancelled"));
+        mmgr_line_put(args->err_msg, command_line_message("elevate.cancelled"));
         return 0;
     }
     long long code = 0LL;
@@ -154,23 +154,23 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     return 1;
 }
 
-int cli_raised_held(void)
+int raised_held(void)
 {
     return kernel_getuid() == 0u;
 }
 
-int cli_raised_platform(const CliErrMsgFromCtx *args)
+int command_line_raised_platform(const ErrMsgFromCtx *args)
 {
     const char *const words[4] = {"/bin/cp", args->from_text, args->to, NULL};
     long long code = 1LL;
-    if (!cli_raised_run(&(CliRaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
+    if (!raised_run(&(RaisedRunCtx){.words = words, .code = &code, .err_msg = args->err_msg}))
     {
         return 0;
     }
     if (code != 0LL)
     {
         const char *const named_path = args->to;
-        cli_message_put(&(CliMessageCfg){.id = "elevate.authorization-not-written",
+        command_line_message_put(&(MessageCfg){.id = "elevate.authorization-not-written",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = &named_path,

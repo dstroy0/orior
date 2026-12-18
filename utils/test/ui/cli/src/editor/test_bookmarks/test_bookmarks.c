@@ -11,7 +11,7 @@
 #include "ui/cli/src/editor/bookmarks.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 
 static VerbaLinea s_err_msg;
 
@@ -30,7 +30,7 @@ void tearDown(void)
 // the bookmark at the place `at` is `required`'s line `line`
 static void bookmark_is(unsigned int at, const char *required, unsigned int line)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int read = 0u;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_bookmarks.at, CliBookmarksCfg, .at = at, .path_out = path, .line_out = &read));
     TEST_ASSERT_EQUAL_STRING(required, path);
@@ -68,9 +68,9 @@ void test_bookmarks_hold_their_order(void)
 
 void test_a_path_past_its_bound_and_a_full_list_refuse(void)
 {
-    static char s_long[CLI_PATH_MAX_LEN + 1u];
-    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = CLI_PATH_MAX_LEN});
-    s_long[CLI_PATH_MAX_LEN] = '\0';
+    static char s_long[PATH_MAX_LEN + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'a', .bytes = PATH_MAX_LEN});
+    s_long[PATH_MAX_LEN] = '\0';
     TEST_ASSERT_EQUAL_INT(
         -1, EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = s_long, .line = 0u, .err_msg = &s_err_msg));
     TEST_ASSERT_NOT_EQUAL(0ULL, s_err_msg.at);

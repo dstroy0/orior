@@ -5,33 +5,33 @@
 // code in the code face line by line. Inline code is in the code face in the color of the type, and a rule is a line.
 // Also a box placed against the cell that it answers for: below it where the room allows, else above, inside its
 // bounds (panel.c)
-#ifndef GUI_WINDOW_PANEL_H
-#define GUI_WINDOW_PANEL_H
+#ifndef WINDOW_PANEL_H
+#define WINDOW_PANEL_H
 #include "embed_dispatch_layout.h"
 #include "glyphs.h"
 #include "palette.h"
 
-typedef struct GuiPanelRasterCfg GuiPanelRasterCfg;
-typedef struct GuiPanelWidthCfg GuiPanelWidthCfg;
-typedef struct GuiPanelCfg GuiPanelCfg;
+typedef struct PanelRasterCfg PanelRasterCfg;
+typedef struct PanelWidthCfg PanelWidthCfg;
+typedef struct PanelCfg PanelCfg;
 
 // the sizes in the pixels of the page. First the corner radius of a panel, --radius. Then the size of the text face
 // and the height of its line in a hover, 13.5px over 1.5. Then the size of the code face and the height of its line,
 // 12.5px over 1.45. Last, the margin of a paragraph, the margin of a rule, and how far a box is off its cell
-#define GUI_PANEL_RADIUS 6
-#define GUI_PANEL_TEXT_SIZE 13u
-#define GUI_PANEL_TEXT_LINE 20
-#define GUI_PANEL_CODE_SIZE 12u
-#define GUI_PANEL_CODE_LINE 18
-#define GUI_PANEL_PARAGRAPH 5
-#define GUI_PANEL_RULE 7
-#define GUI_PANEL_OFF 2
+#define PANEL_RADIUS 6
+#define PANEL_TEXT_SIZE 13u
+#define PANEL_TEXT_LINE 20
+#define PANEL_CODE_SIZE 12u
+#define PANEL_CODE_LINE 18
+#define PANEL_PARAGRAPH 5
+#define PANEL_RULE 7
+#define PANEL_OFF 2
 // the max bytes that a run of a line takes when the layout measures it
-#define GUI_PANEL_RUN 1024u
+#define PANEL_RUN 1024u
 
 // the box drawn: `rect` filled with the widget's ground inside a one pixel line of the widget's line color, the
 // corners rounded
-void gui_panel_box_draw(const GuiPanelCfg *args);
+void panel_box_draw(const PanelCfg *args);
 // `length` bytes of Markdown `text`, arranged `pixel_width` pixels wide at `scale` from the top left x, y. The call
 // draws them on `raster`, no further than `clip`, or measures them alone where `raster` is NULL. The return is the
 // height of the text in pixels.
@@ -41,69 +41,69 @@ void gui_panel_box_draw(const GuiPanelCfg *args);
 // dashes alone is a rule, and a blank line ends a paragraph. Every other run of lines is one paragraph, with its words
 // in the text face, wrapped at blanks. The text between single backticks goes in the code face, in the color of the
 // type
-int gui_panel_markdown(const GuiPanelRasterCfg *args);
-// a box `pixel_width` by `pixel_height` placed for the cell `anchor`: below the cell's row, off by GUI_PANEL_OFF, where
+int panel_markdown(const PanelRasterCfg *args);
+// a box `pixel_width` by `pixel_height` placed for the cell `anchor`: below the cell's row, off by PANEL_OFF, where
 // `bounds` has the capacity, else above it. Its left at the anchor's less `back`, saved inside the bounds; `above` 1
 // prefers above
-GuiRect gui_panel_position(const GuiPanelWidthCfg *args);
-struct GuiPanelRasterCfg
+Rect panel_position(const PanelWidthCfg *args);
+struct PanelRasterCfg
 {
-    GuiRaster *raster;
-    const GuiPalette *palette;
+    Raster *raster;
+    const Palette *palette;
     int scale;
-    GuiGlyphs *glyphs;
+    Glyphs *glyphs;
     const char *text;
     unsigned long long length;
     int x;
     int y;
     int pixel_width;
-    GuiRect clip;
+    Rect clip;
 };
 
-struct GuiPanelWidthCfg
+struct PanelWidthCfg
 {
     int scale;
     int pixel_width;
-    GuiRect anchor;
+    Rect anchor;
     int pixel_height;
     int back;
-    GuiRect bounds;
+    Rect bounds;
     int above;
 };
 
-struct GuiPanelCfg
+struct PanelCfg
 {
-    GuiRaster *raster;
-    const GuiPalette *palette;
-    GuiRect rect;
+    Raster *raster;
+    const Palette *palette;
+    Rect rect;
     int scale;
 };
 
 typedef struct
 {
-    void (*box_draw)(const GuiPanelCfg *args);
-} GuiPanelNs;
-EMBED_TABLE_LAYOUT(GuiPanelNs, box_draw);
-EMBED_TABLE_STORAGE GuiPanelNs gui_panel EMBED_UNUSED = {
-    .box_draw = gui_panel_box_draw,
+    void (*box_draw)(const PanelCfg *args);
+} PanelNs;
+EMBED_TABLE_LAYOUT(PanelNs, box_draw);
+EMBED_TABLE_STORAGE PanelNs window_panel EMBED_UNUSED = {
+    .box_draw = panel_box_draw,
 };
 
 typedef struct
 {
-    int (*markdown)(const GuiPanelRasterCfg *args);
-} GuiPanelRasterNs;
-EMBED_TABLE_LAYOUT(GuiPanelRasterNs, markdown);
-EMBED_TABLE_STORAGE GuiPanelRasterNs gui_panel_raster EMBED_UNUSED = {
-    .markdown = gui_panel_markdown,
+    int (*markdown)(const PanelRasterCfg *args);
+} PanelRasterNs;
+EMBED_TABLE_LAYOUT(PanelRasterNs, markdown);
+EMBED_TABLE_STORAGE PanelRasterNs panel_raster EMBED_UNUSED = {
+    .markdown = panel_markdown,
 };
 
 typedef struct
 {
-    GuiRect (*place)(const GuiPanelWidthCfg *args);
-} GuiPanelWidthNs;
-EMBED_TABLE_LAYOUT(GuiPanelWidthNs, place);
-EMBED_TABLE_STORAGE GuiPanelWidthNs gui_panel_width EMBED_UNUSED = {
-    .place = gui_panel_position,
+    Rect (*place)(const PanelWidthCfg *args);
+} PanelWidthNs;
+EMBED_TABLE_LAYOUT(PanelWidthNs, place);
+EMBED_TABLE_STORAGE PanelWidthNs panel_width EMBED_UNUSED = {
+    .place = panel_position,
 };
 
 #endif

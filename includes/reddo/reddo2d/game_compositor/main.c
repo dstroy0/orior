@@ -29,7 +29,7 @@ unsigned long long program_pool_bytes(int count, char **words)
     (void)count;
     (void)words;
     const unsigned long long least = GAME_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
-    const unsigned long long budget = cli_pool_budget_bytes();
+    const unsigned long long budget = pool_budget_bytes();
     return (budget > least) ? budget : least;
 }
 
@@ -161,12 +161,12 @@ static int game_window_opened(GameCompositor *game)
     const unsigned int height = game->runner.play.game.view_height;
     const unsigned int scale = game_scale(game);
     // a window at three quarters of a monitor at most has sides far below the range of an int
-    const CliWindowPosition place = {(int)((monitor_width - (width * scale)) / 2u),
+    const WindowPosition place = {(int)((monitor_width - (width * scale)) / 2u),
                                      (int)((monitor_height - (height * scale)) / 2u), width * scale, height * scale, 0};
     char reason[256];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
     game->system =
-        EMBED_CALL(gui_system_position_title.open, GuiSystemPositionTitleCfg, .place = &place,
+        EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place,
                    .title = game->runner.play.game.name, .events = &g_game_events, .context = game, .err_msg = &why);
     if (game->system == NULL)
     {
@@ -175,8 +175,8 @@ static int game_window_opened(GameCompositor *game)
         game_said(reason);
         return 0;
     }
-    EMBED_CALL(gui_system_table.act, GuiSystemCfg, .system = game->system, .act = GUI_ACT_DECORATED);
-    (void)EMBED_CALL(gui_system_gamepads.pads, GuiSystemPadsCfg, .system = game->system, .on = 1,
+    EMBED_CALL(system_table.act, SystemCfg, .system = game->system, .act = ACT_DECORATED);
+    (void)EMBED_CALL(system_gamepads.pads, SystemPadsCfg, .system = game->system, .on = 1,
                      .owner = g_game_owner);
     return 1;
 }
@@ -203,9 +203,9 @@ static void game_run(GameCompositor *game)
     const int watched =
         (game->replay_mode != GAME_REPLAY_PLAY) &&
         (play_beside(folder, game->runner.play.game_path, ".") == REDDO2D_READ) &&
-        EMBED_CALL(cli_folder_watch_internal.start, CliFolderWatchCtx, .folder = folder, .changed = game_files_changed);
+        EMBED_CALL(folder_watch_internal.start, FolderWatchCtx, .folder = folder, .changed = game_files_changed);
     const int paced = platform_worker_started(&game->pacer, game_paced, game);
-    EMBED_CALL(gui_system_table.run, GuiSystemCfg, .system = game->system);
+    EMBED_CALL(system_table.run, SystemCfg, .system = game->system);
     (void)EMBED_ATOMIC_EXCHANGE_32(&game->stopped, 1u);
     if (paced)
     {
@@ -213,9 +213,9 @@ static void game_run(GameCompositor *game)
     }
     if (watched)
     {
-        cli_folder_watch_stop();
+        folder_watch_stop();
     }
-    EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = game->system);
+    EMBED_CALL(system_table.free, SystemCfg, .system = game->system);
 }
 
 // the run of `game` given back: the text of its record, then the cells of its play
@@ -291,7 +291,7 @@ static int game_replay_ended(GameCompositor *game)
 // of the program. The cells of the game go back before it
 static int game_played(GameCompositor *game)
 {
-    EMBED_CALL(gui_system_width.display_max, GuiSystemWidthCfg, .width = &game->monitor_width,
+    EMBED_CALL(system_width.display_max, SystemWidthCfg, .width = &game->monitor_width,
                .height = &game->monitor_height);
     const char *path = NULL;
     unsigned int line = 0u;
@@ -301,9 +301,9 @@ static int game_played(GameCompositor *game)
         return game_refused(path, line, answer);
     }
     game->frame_pixels = (unsigned long long)game->monitor_width * game->monitor_height;
-    game->frame = (GuiRaster){.width = 0u, .height = 0u};
+    game->frame = (Raster){.width = 0u, .height = 0u};
     game->frame.pixels =
-        (GuiColor *)g_platform_guard->persistent_buf_alloc(game->frame_pixels * sizeof(GuiColor), g_game_owner);
+        (Color *)g_platform_guard->persistent_buf_alloc(game->frame_pixels * sizeof(Color), g_game_owner);
     int exit = 1;
     if (game->frame.pixels == NULL)
     {
@@ -333,6 +333,6 @@ int program_main(int word_count, char **words)
         game_said("reddo2d <game> [--record <replay> | --replay <replay>]\n");
         return 2;
     }
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     return game_played(game);
 }

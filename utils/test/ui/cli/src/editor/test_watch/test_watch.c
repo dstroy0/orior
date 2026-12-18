@@ -21,20 +21,20 @@ static char s_seen[1u << 14u];
 
 static VerbaLinea s_seen_line = {s_seen, sizeof(s_seen), 0ULL};
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // the tree `name`, its src/a.rs written, into s_root
 static void tree_written(const char *name)
 {
-    char src[CLI_PATH_MAX_LEN];
+    char src[PATH_MAX_LEN];
     cli_unity_folder(name, s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "src", .joined = src);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "src", .joined = src);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = src));
     cli_unity_file(s_root, "src/a.rs", "one");
 }
 
 // a change reported, `path type` appended to the others, `|` between them
-static void change_recorded(const CliEachPathTypeCfg *args)
+static void change_recorded(const EachPathTypeCfg *args)
 {
     mmgr_line_put(&s_seen_line, (s_seen_line.at > 0ULL) ? "|" : "");
     mmgr_line_put(&s_seen_line, args->path);
@@ -52,7 +52,7 @@ void tearDown(void)
 }
 
 // the ring of the jobs that read and write the counts that the threads of the watches add to
-static CliJobRing s_counts_jobs = CLI_JOB_RING_INIT(s_counts_jobs);
+static JobRing s_counts_jobs = JOB_RING_INIT(s_counts_jobs);
 
 // One job on a count: the count, and the value to set or the value as the job ends
 typedef struct
@@ -89,14 +89,14 @@ static void count_set_job(void *context)
 static void count_added(unsigned int *count)
 {
     WatchJobCount call = {count, 0u};
-    cli_job_ring_run(&s_counts_jobs, count_added_job, &call);
+    job_ring_run(&s_counts_jobs, count_added_job, &call);
 }
 
 // the value of `count`
 static unsigned int count_read(unsigned int *count)
 {
     WatchJobCount call = {count, 0u};
-    cli_job_ring_run(&s_counts_jobs, count_read_job, &call);
+    job_ring_run(&s_counts_jobs, count_read_job, &call);
     return call.value;
 }
 
@@ -104,7 +104,7 @@ static unsigned int count_read(unsigned int *count)
 static void count_set(unsigned int *count, unsigned int value)
 {
     WatchJobCount call = {count, value};
-    cli_job_ring_run(&s_counts_jobs, count_set_job, &call);
+    job_ring_run(&s_counts_jobs, count_set_job, &call);
 }
 
 // how many batches a watch started passed to its take
@@ -129,8 +129,8 @@ static void batch_recorded(const CliWatchBatchCfg *args)
     for (unsigned int at = 0u; at < args->folders->count; at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
-        char folder[CLI_PATH_MAX_LEN];
-        mmgr_line_put(&line, EMBED_CALL(cli_files_view_read.at, CliFilesViewCfg, .view = args->folders, .index = at,
+        char folder[PATH_MAX_LEN];
+        mmgr_line_put(&line, EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = args->folders, .index = at,
                                         .path_out = folder));
     }
     (void)mmgr_line_finish(&line);
@@ -164,14 +164,14 @@ void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
     cli_unity_file(s_root, "src/c.rs", "four");
     // a system that reports nothing reads the tree every two seconds, and a cold runner spawns git slowly: the wait
     // spans several readings
-    const unsigned long long began = cli_clock_milliseconds();
+    const unsigned long long began = clock_milliseconds();
     const unsigned long long until = began + 15000ULL;
-    while ((count_read(&s_live_batches) == 0u) && (cli_clock_milliseconds() < until))
+    while ((count_read(&s_live_batches) == 0u) && (clock_milliseconds() < until))
     {
-        CliWake pause = CLI_WAKE_INIT;
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 20ULL);
+        Wake pause = WAKE_INIT;
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 20ULL);
     }
-    const unsigned long long waited = cli_clock_milliseconds() - began;
+    const unsigned long long waited = clock_milliseconds() - began;
     cli_watch_stop();
     if (count_read(&s_live_batches) == 0u)
     {
@@ -196,15 +196,15 @@ void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
     TEST_ASSERT_NOT_EQUAL(0u, count_read(&s_live_batches));
     const unsigned int before = count_read(&s_live_batches);
     cli_unity_file(s_root, "src/d.rs", "five");
-    CliWake rest = CLI_WAKE_INIT;
-    (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &rest, .milliseconds_u64 = 500ULL);
+    Wake rest = WAKE_INIT;
+    (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &rest, .milliseconds_u64 = 500ULL);
     TEST_ASSERT_EQUAL_UINT(before, count_read(&s_live_batches));
 }
 
 void test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed(void)
 {
     static const char *const s_gone[1] = {"deps"};
-    static const unsigned int s_gone_types[1] = {CLI_CHANGE_REMOVED};
+    static const unsigned int s_gone_types[1] = {CHANGE_REMOVED};
     TEST_ASSERT_TRUE(hidden_gathered("deps", s_gone, s_gone_types, 1u));
     TEST_ASSERT_EQUAL_UINT(1u, s_folders_count);
     TEST_ASSERT_EQUAL_STRING("", s_folders);
@@ -214,6 +214,6 @@ void test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed(void)
 void test_a_hidden_file_written_is_left_out_whole(void)
 {
     static const char *const s_written[1] = {"deps/x.txt"};
-    static const unsigned int s_written_types[1] = {CLI_CHANGE_MODIFIED};
+    static const unsigned int s_written_types[1] = {CHANGE_MODIFIED};
     TEST_ASSERT_FALSE(hidden_gathered("deps/x.txt", s_written, s_written_types, 1u));
 }

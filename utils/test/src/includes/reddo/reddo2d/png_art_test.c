@@ -40,7 +40,7 @@ static int part_is(unsigned int at, const char *name, embed_i32 index)
 static unsigned int sorted(unsigned int count, unsigned int *refused)
 {
     return EMBED_CALL(reddo2d_png_art.sorted, Reddo2dPngArtCfg, .parts = s_parts, .count = count,
-                      .refused_out = refused, .owner = g_cli_view_owner);
+                      .refused_out = refused, .owner = g_view_owner);
 }
 
 static void names_checked(void)
@@ -88,16 +88,16 @@ static void parts_checked(void)
 
 static void reads_checked(void)
 {
-    GuiColor pixels[4] = {0xffff0000u, 0x8000ff00u, 0xff0000ffu, 0x00000000u};
-    const GuiRaster raster = {.width = 2u, .height = 2u, .pixels = pixels};
+    Color pixels[4] = {0xffff0000u, 0x8000ff00u, 0xff0000ffu, 0x00000000u};
+    const Raster raster = {.width = 2u, .height = 2u, .pixels = pixels};
     unsigned char file[1024];
     unsigned long long size = 0u;
     const unsigned int written =
         EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = 2u, .height = 2u, .raster = &raster, .out = file,
-                   .room = sizeof(file), .size_out = &size, .owner = g_cli_view_owner);
-    GuiRaster read = {0};
+                   .room = sizeof(file), .size_out = &size, .owner = g_view_owner);
+    Raster read = {0};
     const unsigned int answer = EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = file, .size = size,
-                                           .raster_out = &read, .owner = g_cli_view_owner);
+                                           .raster_out = &read, .owner = g_view_owner);
     int same = (written == REDDO2D_READ) && (answer == REDDO2D_READ) && (read.width == 2u) && (read.height == 2u);
     for (unsigned int at = 0u; same && (at < 4u); at += 1u)
     {
@@ -106,11 +106,11 @@ static void reads_checked(void)
     cli_check(same, "a PNG reads at its own size to the pixels that the writer gave");
     if (read.pixels != NULL)
     {
-        g_platform_guard->buf_release(read.pixels, g_cli_view_owner);
+        g_platform_guard->buf_release(read.pixels, g_view_owner);
     }
     file[1] = 'Q';
     cli_check(EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = file, .size = size, .raster_out = &read,
-                         .owner = g_cli_view_owner) == REDDO2D_NUMBER,
+                         .owner = g_view_owner) == REDDO2D_NUMBER,
               "bytes that are no PNG are a refusal");
 }
 
@@ -118,7 +118,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     names_checked();
     parts_checked();
     reads_checked();

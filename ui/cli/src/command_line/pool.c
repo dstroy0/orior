@@ -7,7 +7,7 @@
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/command_line/rings.h"
 
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/text/text.h"
 
 // One owner as the table holds it. The call reads its counts off their atomic words and writes them after. A line that
@@ -33,10 +33,10 @@ typedef struct
 // `cells/<type>`. It also writes it to the process's error stream, where the harness saves the window's
 EMBED_INLINE void pool_log(const PoolCtx *args)
 {
-    cli_pool_reported(args->type, args->line);
+    pool_reported(args->type, args->line);
     if (mmgr_line_ok(args->line))
     {
-        char text[CLI_ERR_MSG_MAX_LEN];
+        char text[ERR_MSG_MAX_LEN];
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_put(&line, "cells ");
         mmgr_line_put(&line, args->type);
@@ -81,7 +81,7 @@ EMBED_INLINE void pool_write(const PoolCtx *args)
     mmgr_line_decimal(args->out, args->temporary, 1u);
 }
 
-void cli_pool_reported(const char *name, const VerbaLinea *report)
+void pool_reported(const char *name, const VerbaLinea *report)
 {
     if ((qry_member_run() == NULL) || !mmgr_line_ok(report))
     {
@@ -97,23 +97,23 @@ void cli_pool_reported(const char *name, const VerbaLinea *report)
     }
 }
 
-// The pool that the entry of the platform places before program_main: CLI_POOL_BYTES whole, the regions of the
-// temporary tier among them. The open of cli_pool_made then finds it placed
-const unsigned long long g_program_pool_bytes = CLI_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
+// The pool that the entry of the platform places before program_main: POOL_BYTES whole, the regions of the
+// temporary tier among them. The open of pool_made then finds it placed
+const unsigned long long g_program_pool_bytes = POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
 
 // the max bytes of orior's settings that the budget's read takes
 #define CLI_POOL_BUDGET_SETTINGS (1u << 20u)
 
-unsigned long long cli_pool_budget_bytes(void)
+unsigned long long pool_budget_bytes(void)
 {
     // The settings go into a static buffer at its bound, with a terminator past them. The buffer is for the one read
     // before the pool is there
     static char s_settings[CLI_POOL_BUDGET_SETTINGS + 1u];
-    char folder[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea named = {path, sizeof(path), 0ULL};
     unsigned long long size = 0ULL;
-    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         return g_program_pool_bytes;
     }
@@ -124,7 +124,7 @@ unsigned long long cli_pool_budget_bytes(void)
         return g_program_pool_bytes;
     }
     s_settings[size] = '\0';
-    static const char s_key[] = "\"" CLI_POOL_BUDGET_KEY "\"";
+    static const char s_key[] = "\"" POOL_BUDGET_KEY "\"";
     const char *const key =
         cellul.find(&(CatenaFinitaCfg){.src = s_settings, .cap = size, .other = s_key, .other_cap = sizeof(s_key)});
     if (key == NULL)
@@ -137,8 +137,8 @@ unsigned long long cli_pool_budget_bytes(void)
         after + cellul.span(&(CatenaFinitaCfg){.src = s_settings + after, .cap = size - after, .other = " \t\r\n:\""});
     unsigned long long end = at;
     const unsigned long long mib =
-        cli_text_number(&(CliTextAtSizeCfg){.text = s_settings, .at = at, .size = size, .end = &end});
-    if ((end == at) || (mib < CLI_POOL_BUDGET_LEAST_MIB) || (mib > CLI_POOL_BUDGET_MOST_MIB))
+        text_text_number(&(TextAtSizeCfg){.text = s_settings, .at = at, .size = size, .end = &end});
+    if ((end == at) || (mib < POOL_BUDGET_LEAST_MIB) || (mib > POOL_BUDGET_MOST_MIB))
     {
         return g_program_pool_bytes;
     }
@@ -146,10 +146,10 @@ unsigned long long cli_pool_budget_bytes(void)
     return (rounded << 20u) - (unsigned long long)MMGR_CARCER_REGION_AREA;
 }
 
-int cli_pool_made(unsigned long long bytes)
+int pool_made(unsigned long long bytes)
 {
     // The platform opens the pool at the first request and empties it for each request while no cell is out. The pool
-    // is CLI_POOL_BYTES whole, the regions of the temporary tier among them. The platform places the regions past the
+    // is POOL_BYTES whole, the regions of the temporary tier among them. The platform places the regions past the
     // bytes that the request asks for. A request past the declared pool is a refusal.
     //
     // The rings' records take their places over their parts of the rings block before any thread takes a ticket. That
@@ -157,24 +157,24 @@ int cli_pool_made(unsigned long long bytes)
     // pool. The entry of the platform can leave a cell out before program_main, and the first request then empties
     // nothing. The mark of the first places goes to 1, and the old mark comes back, in one exchange
     static embed_atomic_u32 s_rings_placed;
-    const int emptied = (bytes <= CLI_POOL_BYTES) &&
-                        platform_open(CLI_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA) &&
+    const int emptied = (bytes <= POOL_BYTES) &&
+                        platform_open(POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA) &&
                         platform_pool_emptied(bytes);
     const unsigned int placed =
         EMBED_CALL(embed_atomic_u32_table.exchange, EmbedAtomicU32ExchangeCfg, .word = &s_rings_placed, .value = 1u);
     if (emptied || (placed == 0u))
     {
-        cli_rings.positioned();
+        command_line_rings.positioned();
     }
     return emptied;
 }
 
-void cli_pool_idle_released(void)
+void pool_idle_released(void)
 {
     platform_pool_idle_released();
 }
 
-void cli_pool_report(unsigned long long *pool, unsigned long long *persistent, unsigned long long *temporary)
+void pool_report(unsigned long long *pool, unsigned long long *persistent, unsigned long long *temporary)
 {
     const SeriesCellularum *const record = platform_pool_series();
     *pool = pool_bytes();
@@ -182,22 +182,22 @@ void cli_pool_report(unsigned long long *pool, unsigned long long *persistent, u
     *temporary = (unsigned long long)mmgr_series_cellularum_temporary_high_water(record);
 }
 
-void cli_pool_usage_write(VerbaLinea *out)
+void pool_usage_write(VerbaLinea *out)
 {
     unsigned long long pool = 0ULL;
     unsigned long long persistent = 0ULL;
     unsigned long long temporary = 0ULL;
-    cli_pool_report(&pool, &persistent, &temporary);
+    pool_report(&pool, &persistent, &temporary);
     EMBED_CALL(pool_write, PoolCtx, .out = out, .persistent = persistent, .temporary = temporary);
 }
 
-void cli_pool_owner_usage_write(const CellOwner *owner, VerbaLinea *out)
+void pool_owner_usage_write(const CellOwner *owner, VerbaLinea *out)
 {
     EMBED_CALL(pool_write, PoolCtx, .out = out, .persistent = (unsigned long long)mmgr_owner_high_water(owner),
                .temporary = 0ULL);
 }
 
-void cli_pool_owners_write(VerbaLinea *out)
+void pool_owners_write(VerbaLinea *out)
 {
     PoolOwnerRead owners[MMGR_CARCER_OWNERS];
     const unsigned int count = EMBED_CALL(pool_owners_read, PoolCtx, .owners = owners);
@@ -216,7 +216,7 @@ void cli_pool_owners_write(VerbaLinea *out)
 static unsigned long long s_pool_telemetry_in_use[MMGR_CARCER_OWNERS];
 
 // The jobs of the telemetry lines, on a claim and job ring of their own. Only a job reads and writes them
-static CliJobRing s_pool_telemetry_jobs = CLI_JOB_RING_INIT(s_pool_telemetry_jobs);
+static JobRing s_pool_telemetry_jobs = JOB_RING_INIT(s_pool_telemetry_jobs);
 
 static void cli_pool_telemetry_log_run(void)
 {
@@ -226,7 +226,7 @@ static void cli_pool_telemetry_log_run(void)
     unsigned long long pool = 0ULL;
     unsigned long long persistent = 0ULL;
     unsigned long long temporary = 0ULL;
-    cli_pool_report(&pool, &persistent, &temporary);
+    pool_report(&pool, &persistent, &temporary);
     unsigned long long in_use = 0ULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -304,19 +304,19 @@ static void cli_pool_telemetry_log_run(void)
     }
 }
 
-// cli_pool_telemetry_log as a job, with no context
+// pool_telemetry_log as a job, with no context
 static void cli_pool_telemetry_log_job(void *context)
 {
     (void)context;
     cli_pool_telemetry_log_run();
 }
 
-void cli_pool_telemetry_log(void)
+void pool_telemetry_log(void)
 {
-    cli_job_ring_run(&s_pool_telemetry_jobs, cli_pool_telemetry_log_job, NULL);
+    job_ring_run(&s_pool_telemetry_jobs, cli_pool_telemetry_log_job, NULL);
 }
 
-void cli_pool_peaks_report(void)
+void pool_peaks_report(void)
 {
     if (qry_member_run() == NULL)
     {
@@ -324,14 +324,14 @@ void cli_pool_peaks_report(void)
     }
     char report[96];
     VerbaLinea line = {report, sizeof(report), 0u, NULL, NULL, 0u};
-    cli_pool_usage_write(&line);
-    cli_pool_reported("cli_cells", &line);
+    pool_usage_write(&line);
+    pool_reported("cli_cells", &line);
     PoolOwnerRead owners[MMGR_CARCER_OWNERS];
     const unsigned int count = EMBED_CALL(pool_owners_read, PoolCtx, .owners = owners);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         line.at = 0u;
         EMBED_CALL(pool_write, PoolCtx, .out = &line, .persistent = owners[at].high_water, .temporary = 0ULL);
-        cli_pool_reported(owners[at].name, &line);
+        pool_reported(owners[at].name, &line);
     }
 }

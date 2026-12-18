@@ -17,8 +17,8 @@ static const char s_corner[] = "font corner\nbaseline 800\nglyph corner U+10FFFD
 // `text` written to the file `name` of the folder `folder`, the folders it is in made
 static void file_written(const char *folder, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = name, .joined = path);
     for (char *at = path + CLI_UNITY_LENGTH(folder) + 1u; at[0] != '\0'; at += 1)
     {
         if (at[0] == '/')
@@ -44,10 +44,10 @@ void tearDown(void)
 
 void test_a_font_that_declares_a_right_past_reads_is_refused(void)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     FontProgram program;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = "corner", .text = s_corner,
+    TEST_ASSERT_FALSE(EMBED_CALL(plugins_font.read, PluginsFontCfg, .id = "corner", .text = s_corner,
                                  .size = sizeof(s_corner) - 1ULL,
                                  .declared = (1u << CLI_SCRIPTS_READS) | (1u << CLI_SCRIPTS_REACHES),
                                  .program_out = &program, .err_msg = &err_msg));
@@ -59,10 +59,10 @@ void test_a_font_that_declares_a_right_past_reads_is_refused(void)
 void test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason(void)
 {
     static const char s_unknown[] = "font corner\nbaseline 800\nwobble 1\n";
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     FontProgram program;
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = "corner", .text = s_unknown,
+    TEST_ASSERT_FALSE(EMBED_CALL(plugins_font.read, PluginsFontCfg, .id = "corner", .text = s_unknown,
                                  .size = sizeof(s_unknown) - 1ULL, .program_out = &program, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_STRING("corner:3: a statement, a chain, a fact, a tip or a direction has no meaning here", why);
@@ -70,10 +70,10 @@ void test_a_font_whose_program_does_not_read_is_refused_with_its_line_and_reason
 
 void test_a_font_that_declares_reads_alone_reads_as_a_kept_program(void)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     FontProgram program;
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = "corner", .text = s_corner,
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_font.read, PluginsFontCfg, .id = "corner", .text = s_corner,
                                 .size = sizeof(s_corner) - 1ULL, .declared = 1u << CLI_SCRIPTS_READS,
                                 .program_out = &program, .err_msg = &err_msg));
     TEST_ASSERT_NOT_EQUAL_UINT(FONT_BASE, font_program_coded(&program, 0x10fffdu));
@@ -84,19 +84,19 @@ void test_a_font_that_declares_reads_alone_reads_as_a_kept_program(void)
 // one cell at that count, and gives the cell back once the program reads
 static void builtin_read(const char *id, FontProgram *program)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long bytes = 0ULL;
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = id, .err_msg = &err_msg, .bytes_out = &bytes));
-    char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_cli_plugins_owner);
+        EMBED_CALL(plugins_id.code_get, PluginsIdCfg, .id = id, .err_msg = &err_msg, .bytes_out = &bytes));
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_plugins_owner);
     TEST_ASSERT_NOT_NULL(text);
     VerbaLinea code = mmgr_line_over(text, bytes + 1ULL);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = id, .err_msg = &err_msg, .out = &code));
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_id.code_get, PluginsIdCfg, .id = id, .err_msg = &err_msg, .out = &code));
     (void)mmgr_line_finish(&code);
-    const int read = EMBED_CALL(cli_plugins_font.read, CliPluginsFontCfg, .id = id, .text = text, .size = code.at,
+    const int read = EMBED_CALL(plugins_font.read, PluginsFontCfg, .id = id, .text = text, .size = code.at,
                                 .program_out = program, .err_msg = &err_msg);
-    g_platform_guard->buf_release(text, g_cli_plugins_owner);
+    g_platform_guard->buf_release(text, g_plugins_owner);
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_TRUE_MESSAGE(read, why);
 }
@@ -138,7 +138,7 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
     const unsigned long long bytes = EMBED_CALL(font_bake_table.bytes, FontBakeCfg, .program = &program, .pixels = 16u);
     FontSheet sheet;
     TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
-                                                 .budget = bytes, .owner = g_cli_plugins_owner, .sheet_out = &sheet));
+                                                 .budget = bytes, .owner = g_plugins_owner, .sheet_out = &sheet));
     FontSheetGlyph glyph;
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x6c57u, .glyph = &glyph));
@@ -152,7 +152,7 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
     // writes it after its second
     static const unsigned char s_king[4] = {1u, 3u, 2u, 4u};
     TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
-                                                 .tag = "ja-JP", .budget = bytes, .owner = g_cli_plugins_owner,
+                                                 .tag = "ja-JP", .budget = bytes, .owner = g_plugins_owner,
                                                  .sheet_out = &sheet));
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x738bu, .glyph = &glyph));
@@ -181,7 +181,7 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
     static const unsigned char s_then[7] = {6u, 7u, 1u, 2u, 3u, 4u, 5u};
     static const unsigned char s_then_joined[7] = {0u, 1u, 0u, 1u, 1u, 1u, 1u};
     TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
-                                                 .tag = "zh-TW", .budget = bytes, .owner = g_cli_plugins_owner,
+                                                 .tag = "zh-TW", .budget = bytes, .owner = g_plugins_owner,
                                                  .sheet_out = &sheet));
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x4e43u, .glyph = &glyph));
@@ -202,7 +202,7 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
     static const unsigned char s_must[6] = {4u, 2u, 3u, 1u, 6u, 5u};
     static const unsigned char s_must_joined[6] = {0u, 0u, 1u, 0u, 0u, 0u};
     TEST_ASSERT_EQUAL_UINT(FONT_READ, EMBED_CALL(font_bake_table.bake, FontBakeCfg, .program = &program, .pixels = 16u,
-                                                 .tag = "zh-HK", .budget = bytes, .owner = g_cli_plugins_owner,
+                                                 .tag = "zh-HK", .budget = bytes, .owner = g_plugins_owner,
                                                  .sheet_out = &sheet));
     TEST_ASSERT_EQUAL_INT(
         1, EMBED_CALL(font_sheet.glyph, FontSheetCfg, .sheet = &sheet, .code = 0x5fc5u, .glyph = &glyph));
@@ -224,7 +224,7 @@ void test_the_cjk_font_that_comes_with_orior_draws_each_stroke_and_characters_of
 
 void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("plugins_font_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     file_written(home, "plugins/corner/plugin.json",
@@ -240,48 +240,48 @@ void test_the_font_plugins_load_in_order_and_a_refused_one_loads_no_part(void)
                  "\"writes\": [\"out\"]}");
     file_written(home, "plugins/writer/font.pen", s_corner);
     // the test tells the plugins module of the change, as the folder watch tells it in the window
-    cli_plugins_languages_changed();
+    plugins_languages_changed();
     unsigned long long bytes = 0ULL;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_plugins_id.code_get, CliPluginsIdCfg, .id = "corner", .err_msg = &err_msg, .bytes_out = &bytes));
+        EMBED_CALL(plugins_id.code_get, PluginsIdCfg, .id = "corner", .err_msg = &err_msg, .bytes_out = &bytes));
     TEST_ASSERT_EQUAL_UINT64_MESSAGE(sizeof(s_corner) - 1ULL, bytes,
                                      "a font's code with no `main` is font.pen, counted before it is read");
-    const FontProgram *programs[CLI_PLUGINS_FONTS];
+    const FontProgram *programs[PLUGINS_FONTS];
     unsigned int count = 0u;
-    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
+    EMBED_CALL(plugins_font.load, PluginsFontCfg, .programs_out = programs, .count_out = &count);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(
         4u, count, "the fonts that come with orior load first, and the font that declares a write loads no part");
     TEST_ASSERT_NOT_EQUAL_UINT(FONT_BASE, font_program_coded(programs[2], 0x10fffdu));
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 0xa000u),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, EMBED_CALL(plugins_font.width, PluginsFontCfg, .code = 0xa000u),
                                    "a category of the font file gives its width, with no glyph");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 0x10fffdu),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(plugins_font.width, PluginsFontCfg, .code = 0x10fffdu),
                                    "a glyph in no category is 1 wide");
-    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(cli_plugins_font.width, CliPluginsFontCfg, .code = 0x0e01u),
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, EMBED_CALL(plugins_font.width, PluginsFontCfg, .code = 0x0e01u),
                                    "a character that no font names is 1 wide");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(FONT_DIRECTION_W,
-                                   EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = 0xa000u),
+                                   EMBED_CALL(plugins_font.step, PluginsFontCfg, .code = 0xa000u),
                                    "a category that gives no step takes the step of its font");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(FONT_DIRECTION_E,
-                                   EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = 0x0661u),
+                                   EMBED_CALL(plugins_font.step, PluginsFontCfg, .code = 0x0661u),
                                    "a category of the font file gives its step");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(FONT_DIRECTION_E,
-                                   EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = 0x10fffdu),
+                                   EMBED_CALL(plugins_font.step, PluginsFontCfg, .code = 0x10fffdu),
                                    "a glyph in no category takes the step of its font");
     TEST_ASSERT_EQUAL_UINT_MESSAGE(FONT_DIRECTION_E,
-                                   EMBED_CALL(cli_plugins_font.step, CliPluginsFontCfg, .code = 0x0e01u),
+                                   EMBED_CALL(plugins_font.step, PluginsFontCfg, .code = 0x0e01u),
                                    "a character that no font names steps east");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(1, EMBED_CALL(cli_plugins_font.west, CliPluginsFontCfg, .code = 0u),
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, EMBED_CALL(plugins_font.west, PluginsFontCfg, .code = 0u),
                                   "a loaded font gives a step west");
-    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
+    EMBED_CALL(plugins_font.load, PluginsFontCfg, .programs_out = programs, .count_out = &count);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(4u, count, "a second load gives back the first and loads the same fonts");
     cli_unity_folder("plugins_font_empty_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
-    cli_plugins_languages_changed();
-    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
+    plugins_languages_changed();
+    EMBED_CALL(plugins_font.load, PluginsFontCfg, .programs_out = programs, .count_out = &count);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(2u, count, "with no font of the reader, the fonts that come with orior load alone");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(0, EMBED_CALL(cli_plugins_font.west, CliPluginsFontCfg, .code = 0u),
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, EMBED_CALL(plugins_font.west, PluginsFontCfg, .code = 0u),
                                   "the fonts that come with orior step east");
 }
 
@@ -291,14 +291,14 @@ static unsigned int input_typed(const char *keys)
     unsigned int answers = 0u;
     for (const char *at = keys; at[0] != '\0'; at += 1)
     {
-        answers |= EMBED_CALL(cli_plugins_font.input_key, CliPluginsFontCfg, .kind = FONT_INPUT_TYPED, .byte = at[0]);
+        answers |= EMBED_CALL(plugins_font.input_key, PluginsFontCfg, .kind = FONT_INPUT_TYPED, .byte = at[0]);
     }
     return answers;
 }
 
 void test_an_input_of_a_font_sends_the_macros_of_text_entry(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_folder("plugins_font_input_home", home);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     file_written(home, "plugins/letters/plugin.json",
@@ -306,24 +306,24 @@ void test_an_input_of_a_font_sends_the_macros_of_text_entry(void)
     file_written(home, "plugins/letters/font.pen",
                  "font letters\nglyph corner U+10FFFD\nline 100 100 400 100\nend\n"
                  "input letters\nkey ab U+00E5\nend\n");
-    cli_plugins_languages_changed();
-    const FontProgram *programs[CLI_PLUGINS_FONTS];
+    plugins_languages_changed();
+    const FontProgram *programs[PLUGINS_FONTS];
     unsigned int count = 0u;
-    EMBED_CALL(cli_plugins_font.load, CliPluginsFontCfg, .programs_out = programs, .count_out = &count);
+    EMBED_CALL(plugins_font.load, PluginsFontCfg, .programs_out = programs, .count_out = &count);
     TEST_ASSERT_EQUAL_UINT(3u, count);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, input_typed("ka"), "a load turns no input on, and the keys go to the view");
-    char names[CLI_ERR_MSG_MAX_LEN];
+    char names[ERR_MSG_MAX_LEN];
     VerbaLinea listed = {names, sizeof(names), 0ULL};
     char on[FONT_PROGRAM_NAME];
-    EMBED_CALL(cli_plugins_font.inputs, CliPluginsFontCfg, .err_msg = &listed, .name_out = on);
+    EMBED_CALL(plugins_font.inputs, PluginsFontCfg, .err_msg = &listed, .name_out = on);
     (void)mmgr_line_finish(&listed);
     TEST_ASSERT_EQUAL_STRING(" kana zhuyin hangul letters", names);
     TEST_ASSERT_EQUAL_STRING("off", on);
     // The kana of the CJK font composes k, and a commits ka, U+304B. No view is on display, and the part refuses the
     // commit with that reason
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "kana", .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_font.input_choose, PluginsFontCfg, .name = "kana", .err_msg = &err_msg));
     const unsigned int typed = input_typed("k");
     TEST_ASSERT_TRUE((typed & FONT_INPUT_TAKEN) != 0u);
     const CliEntry *const entry = cli_entry_state();
@@ -334,22 +334,22 @@ void test_an_input_of_a_font_sends_the_macros_of_text_entry(void)
     TEST_ASSERT_EQUAL_UINT(CLI_ENTRY_NO_VIEW, entry->reason);
     // Hangul composes the jamo of r and k into the syllable ga, U+AC00
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "hangul", .err_msg = &err_msg));
+        EMBED_CALL(plugins_font.input_choose, PluginsFontCfg, .name = "hangul", .err_msg = &err_msg));
     (void)input_typed("rk");
     TEST_ASSERT_EQUAL_STRING("\xea\xb0\x80", entry->compose);
     // A choice of another input lets the composition go
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "letters", .err_msg = &err_msg));
+        EMBED_CALL(plugins_font.input_choose, PluginsFontCfg, .name = "letters", .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("", entry->compose);
     // the reader's font gives its own keys, and Escape lets the composition go
     (void)input_typed("a");
     TEST_ASSERT_EQUAL_STRING("a", entry->compose);
-    (void)EMBED_CALL(cli_plugins_font.input_key, CliPluginsFontCfg, .kind = FONT_INPUT_ESCAPE);
+    (void)EMBED_CALL(plugins_font.input_key, PluginsFontCfg, .kind = FONT_INPUT_ESCAPE);
     TEST_ASSERT_EQUAL_STRING("", entry->compose);
     TEST_ASSERT_FALSE(
-        EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "none", .err_msg = &err_msg));
+        EMBED_CALL(plugins_font.input_choose, PluginsFontCfg, .name = "none", .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
     TEST_ASSERT_EQUAL_STRING("no font has the input none", why);
     TEST_ASSERT_EQUAL_UINT_MESSAGE(0u, input_typed("ab"), "a refused choice leaves no input on");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_font.input_choose, CliPluginsFontCfg, .name = "off", .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(plugins_font.input_choose, PluginsFontCfg, .name = "off", .err_msg = &err_msg));
 }

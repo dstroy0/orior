@@ -53,7 +53,7 @@ unsigned long long bake_mesh_image_bytes(const Reddo2dBakeCfg *args)
     const unsigned long long taken = (meshes < groups) ? meshes : groups;
     const unsigned long long area = (unsigned long long)arith_ceil_f32(args->art_read->width) *
                                     (unsigned long long)arith_ceil_f32(args->art_read->height);
-    return 2ULL * taken * area * sizeof(GuiColor);
+    return 2ULL * taken * area * sizeof(Color);
 }
 
 unsigned int bake_mesh_kinds_found(Bake *bake)
@@ -91,9 +91,9 @@ unsigned int bake_mesh_kinds_found(Bake *bake)
     return REDDO2D_READ;
 }
 
-unsigned int bake_mesh_kept(Bake *bake, const GuiRaster *raster, const unsigned int *box, unsigned int *place_out)
+unsigned int bake_mesh_kept(Bake *bake, const Raster *raster, const unsigned int *box, unsigned int *place_out)
 {
-    const unsigned long long before = platform_text_size(&bake->mesh_text) / sizeof(GuiColor);
+    const unsigned long long before = platform_text_size(&bake->mesh_text) / sizeof(Color);
     const unsigned long long after = before + ((unsigned long long)box[2] * box[3]);
     if (after > 0xffffffffULL)
     {
@@ -101,10 +101,10 @@ unsigned int bake_mesh_kept(Bake *bake, const GuiRaster *raster, const unsigned 
     }
     // the place is below 2 to the 32, as the test above holds
     *place_out = (unsigned int)before;
-    const size_t row_bytes = (size_t)box[2] * sizeof(GuiColor);
+    const size_t row_bytes = (size_t)box[2] * sizeof(Color);
     for (unsigned int y = 0u; y < box[3]; y += 1u)
     {
-        const GuiColor *const row = raster->pixels + ((size_t)(box[1] + y) * raster->width) + box[0];
+        const Color *const row = raster->pixels + ((size_t)(box[1] + y) * raster->width) + box[0];
         if (mmgr_line_put_n(&bake->mesh_text.line, (const char *)(const void *)row, row_bytes) != row_bytes)
         {
             return REDDO2D_NO_CELL;

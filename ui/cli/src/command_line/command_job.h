@@ -5,7 +5,7 @@
 // terminal as it comes, and its end prints there with its code. One such command runs at a time (command_job.c)
 #ifndef CLI_COMMAND_JOB_H
 #define CLI_COMMAND_JOB_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/command_line/commands.h"
 #include "embed_dispatch_layout.h"
 
@@ -36,7 +36,7 @@ struct CliCommandJobCfg
     // The catalog's item that the person chose, or NULL where the command comes by its name alone. Two items can give
     // one name, as Preferences' keys and Help's keys do, and a name alone reads as the first of them. A row that a part
     // builds reads as its name alone
-    const CliItem *item;
+    const CommandLineItem *item;
     const char *const *words;
     unsigned int count;
     const char *root;

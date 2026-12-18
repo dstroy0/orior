@@ -35,7 +35,7 @@ static void called(const char *word)
 static int holds(const char *text, const char *part)
 {
     return cellul.has(
-        &(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES, .other = part, .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
 }
 
 // a setting saved, as `key=value`
@@ -70,7 +70,7 @@ static void tool_toggle_given(const GuiWindowCtx *args)
     char word[64];
     VerbaLinea line = {word, sizeof(word), 0ULL};
     mmgr_line_put(&line, "toggle-");
-    mmgr_line_put(&line, g_gui_tools[args->at].name);
+    mmgr_line_put(&line, g_tools[args->at].name);
     (void)mmgr_line_finish(&line);
     called(word);
 }
@@ -99,9 +99,9 @@ static void menus_positioned_given(const GuiWindowCtx *args)
 }
 
 // the last notice's text
-static char s_notice[CLI_ERR_MSG_MAX_LEN];
+static char s_notice[ERR_MSG_MAX_LEN];
 
-static void notice_given(const CliNoticesCfg *args)
+static void notice_given(const NoticesCfg *args)
 {
     VerbaLinea line = {s_notice, sizeof(s_notice), 0ULL};
     mmgr_line_put(&line, args->text);
@@ -118,9 +118,9 @@ static int view_displayed_given(void)
     return s_displayed;
 }
 
-static int view_path_at_given(const CliViewAtCfg *args)
+static int view_path_at_given(const ViewAtCfg *args)
 {
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_displayed_path, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_displayed_path, .cap = PATH_MAX_LEN});
     return s_path_reads;
 }
 
@@ -141,7 +141,7 @@ static int same_end(const char *path, unsigned long long length, const char *end
 }
 
 // a file's language by the end of its name: .py is Python and .c is C, and any other has none
-static int language_given(const CliPluginsLanguagesPathCfg *args)
+static int language_given(const PluginsLanguagesPathCfg *args)
 {
     const unsigned long long length = CLI_UNITY_LENGTH(args->path);
     const char *const language = ((length > 3u) && same_end(args->path, length, ".py"))  ? "python"
@@ -149,7 +149,7 @@ static int language_given(const CliPluginsLanguagesPathCfg *args)
                                                                                          : NULL;
     if (language != NULL)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = language, .cap = CLI_NAME_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = language, .cap = NAME_MAX_LEN});
     }
     return language != NULL;
 }
@@ -158,12 +158,12 @@ static int language_given(const CliPluginsLanguagesPathCfg *args)
 static const char *s_processes;
 static const char *s_sessions;
 
-static void processes_given(const CliDebugOutErrMsgIdStepCfg *args)
+static void processes_given(const DebugOutErrMsgIdStepCfg *args)
 {
     mmgr_line_put(args->out, s_processes);
 }
 
-static void sessions_given(const CliDebugOutErrMsgIdStepCfg *args)
+static void sessions_given(const DebugOutErrMsgIdStepCfg *args)
 {
     mmgr_line_put(args->out, s_sessions);
 }
@@ -171,7 +171,7 @@ static void sessions_given(const CliDebugOutErrMsgIdStepCfg *args)
 // The start of a session: the members of the start that it got, and whether it starts. A start that does not start
 // gives why where the case names one. One that starts writes its record, `{"id":` and the session's number
 static char s_start_type[32];
-static char s_start_language[CLI_NAME_MAX_LEN];
+static char s_start_language[NAME_MAX_LEN];
 static char s_start_parent[32];
 static char s_start_host[64];
 static char s_start_port[32];
@@ -181,14 +181,14 @@ static const char *s_start_why;
 static const char *s_started;
 
 // the member `name` of the object `object` of `json`, as text into `out`, empty where there is none
-static void member_text(const CliJson *json, unsigned int object, const char *name, char *out, unsigned long long size)
+static void member_text(const Json *json, unsigned int object, const char *name, char *out, unsigned long long size)
 {
-    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                            .object = object, .name = name);
     unsigned long long length = 0ULL;
-    const char *text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
+    const char *text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                   .node = member, .length_pointer = &length);
-    if ((text == NULL) && (member != CLI_JSON_NONE))
+    if ((text == NULL) && (member != JSON_NONE))
     {
         // a number reads as its text
         text = json->text + json->node[member].text;
@@ -199,7 +199,7 @@ static void member_text(const CliJson *json, unsigned int object, const char *na
     (void)mmgr_line_finish(&line);
 }
 
-static int start_given(const CliDebugRootCfg *args)
+static int start_given(const DebugRootCfg *args)
 {
     member_text(args->json, args->start, "type", s_start_type, sizeof(s_start_type));
     member_text(args->json, args->start, "language", s_start_language, sizeof(s_start_language));
@@ -220,33 +220,33 @@ static int start_given(const CliDebugRootCfg *args)
 // the Debug pane's own commands: the tree's own names and least words, and a run that the case records
 static int s_command_runs;
 
-static int command_is_given(const CliDebugPaneCommandCfg *args)
+static int command_is_given(const DebugPaneCommandCfg *args)
 {
-    return cli_debug_pane_commands.command_is(args);
+    return debug_pane_commands.command_is(args);
 }
 
-static unsigned int least_given(const CliDebugPaneCommandCfg *args)
+static unsigned int least_given(const DebugPaneCommandCfg *args)
 {
-    return cli_debug_pane_commands.least(args);
+    return debug_pane_commands.least(args);
 }
 
-static int command_given(const CliDebugPaneCommandCfg *args)
+static int command_given(const DebugPaneCommandCfg *args)
 {
     called((args->path != NULL) ? "command-at-file" : "command");
     return s_command_runs;
 }
 
-static void options_given(const CliDebugPaneCommandCfg *args)
+static void options_given(const DebugPaneCommandCfg *args)
 {
-    cli_debug_pane_commands.options(args);
+    debug_pane_commands.options(args);
 }
 
-static CliDebugSink sink_given(const CliDebugPaneViewCfg *args)
+static DebugSink sink_given(const DebugPaneViewCfg *args)
 {
-    return cli_debug_pane_view.sink(args);
+    return debug_pane_view.sink(args);
 }
 
-static void view_set_given(const CliDebugPaneViewCfg *args)
+static void view_set_given(const DebugPaneViewCfg *args)
 {
     (void)args;
     called("pane-view");
@@ -290,7 +290,7 @@ static int marks_at_given(const CliMarksCfg *args)
     {
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_marked[args->at], .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = s_marked[args->at], .cap = PATH_MAX_LEN});
     return 1;
 }
 
@@ -310,7 +310,7 @@ static const char *displayed_key_given(const GuiWindowCtx *args)
 
 static void file_open_given(const GuiWindowCtx *args)
 {
-    char word[CLI_PATH_MAX_LEN + 8u];
+    char word[PATH_MAX_LEN + 8u];
     VerbaLinea line = {word, sizeof(word), 0ULL};
     mmgr_line_put(&line, "open-");
     mmgr_line_put(&line, args->name);
@@ -319,7 +319,7 @@ static void file_open_given(const GuiWindowCtx *args)
 }
 
 // The print's form: the path it got, "(none)" for none. Whether its print works, with why where it does not
-static char s_print_path[CLI_PATH_MAX_LEN];
+static char s_print_path[PATH_MAX_LEN];
 static int s_prints;
 static const char *s_print_why;
 
@@ -335,7 +335,7 @@ static int printform_print_given(const GuiPrintformCfg *args)
     return s_prints;
 }
 
-static void work_open_given(const GuiWorkCfg *args)
+static void work_open_given(const WorkCfg *args)
 {
     (void)args;
     called("print-form");
@@ -360,9 +360,9 @@ static void text_release_given(const CliGitTextCfg *args)
     called("release");
 }
 
-static int text_each_given(const CliDocumentKeyCfg *args)
+static int text_each_given(const DocumentKeyCfg *args)
 {
-    args->each(&(CliEachTextLengthCfg){.text = "one\n", .length = 4ULL, .context = args->context});
+    args->each(&(EachTextLengthCfg){.text = "one\n", .length = 4ULL, .context = args->context});
     return 1;
 }
 
@@ -374,7 +374,7 @@ static int language_get_given(const CliFormatCfg *args)
 {
     if (s_format_language != NULL)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id, .src = s_format_language, .cap = CLI_NAME_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id, .src = s_format_language, .cap = NAME_MAX_LEN});
     }
     return s_format_language != NULL;
 }
@@ -390,14 +390,14 @@ static int width_given(const CliFormatPathLanguageCfg *args)
 static int s_mount_refused;
 static const char *s_mount_why;
 
-static int mount_given(const CliPathErrMsgNameCtx *args)
+static int mount_given(const PathErrMsgNameCtx *args)
 {
     if (s_mount_refused)
     {
         mmgr_line_put(args->err_msg, s_mount_why);
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->name_out, .src = "m1", .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->name_out, .src = "m1", .cap = NAME_MAX_LEN});
     return 1;
 }
 
@@ -405,13 +405,13 @@ static int mount_given(const CliPathErrMsgNameCtx *args)
 static int s_program_known;
 static const char *s_picked;
 
-static int program_own_given(const CliPathCapacityCtx *args)
+static int program_own_given(const PathCapacityCtx *args)
 {
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "/bin/tab", .cap = args->capacity_bytes});
     return s_program_known;
 }
 
-static int file_pick_given(const CliPathCapacityCtx *args)
+static int file_pick_given(const PathCapacityCtx *args)
 {
     if (s_picked != NULL)
     {
@@ -425,11 +425,11 @@ static int file_pick_given(const CliPathCapacityCtx *args)
 static int s_spawns;
 static const char *s_spawn_why;
 
-static int spawn_given(const CliWordsErrMsgCtx *args)
+static int spawn_given(const WordsErrMsgCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        char word[CLI_PATH_MAX_LEN + 32u];
+        char word[PATH_MAX_LEN + 32u];
         VerbaLinea line = {word, sizeof(word), 0ULL};
         mmgr_line_put(&line, args->settings[at].name);
         if (args->settings[at].value != NULL)
@@ -454,7 +454,7 @@ static int s_folder_refused;
 static int s_long_target;
 static int s_clones;
 static const char *s_git_why;
-static char s_parent[CLI_PATH_MAX_LEN];
+static char s_parent[PATH_MAX_LEN];
 
 static int opened_parent_given(const CliGitErrMsgFolderCfg *args)
 {
@@ -463,7 +463,7 @@ static int opened_parent_given(const CliGitErrMsgFolderCfg *args)
         mmgr_line_put(args->err_msg, s_git_why);
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folder, .src = s_parent, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folder, .src = s_parent, .cap = PATH_MAX_LEN});
     return 1;
 }
 
@@ -476,17 +476,17 @@ static int clone_folder_given(const CliGitErrMsgFolderCfg *args)
     }
     if (s_long_target)
     {
-        memor.set(&(MemoriaCfg){.dst = args->folder, .val = 'r', .bytes = CLI_PATH_MAX_LEN - 3u});
-        args->folder[CLI_PATH_MAX_LEN - 3u] = '\0';
+        memor.set(&(MemoriaCfg){.dst = args->folder, .val = 'r', .bytes = PATH_MAX_LEN - 3u});
+        args->folder[PATH_MAX_LEN - 3u] = '\0';
         return 1;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->parent, .relative = "repo", .joined = args->folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->parent, .relative = "repo", .joined = args->folder);
     return 1;
 }
 
 static int clone_given(const CliGitErrMsgCfg *args)
 {
-    args->progress_line(&(CliEachLineEndedCfg){.context = args->context, .line = "Cloning", .ended = 1});
+    args->progress_line(&(EachLineEndedCfg){.context = args->context, .line = "Cloning", .ended = 1});
     if (!s_clones)
     {
         mmgr_line_put(args->err_msg, s_git_why);
@@ -497,7 +497,7 @@ static int clone_given(const CliGitErrMsgCfg *args)
 // a thread's start: it runs the thread's call at once, or refuses
 static int s_threads_start;
 
-static int thread_start_given(const CliThreadCtx *args)
+static int thread_start_given(const ThreadCtx *args)
 {
     if (s_threads_start)
     {
@@ -508,7 +508,7 @@ static int thread_start_given(const CliThreadCtx *args)
 
 static int file_run_given(const GuiWindowCtx *args)
 {
-    char word[CLI_PATH_MAX_LEN + 16u];
+    char word[PATH_MAX_LEN + 16u];
     VerbaLinea line = {word, sizeof(word), 0ULL};
     mmgr_line_put(&line, "file-run-");
     mmgr_line_put(&line, args->name);
@@ -524,7 +524,7 @@ static int file_run_given(const GuiWindowCtx *args)
 static int s_answered;
 static int s_trusted;
 static int s_dialog_opens;
-static char s_dialog_body[GUI_DIALOG_BODY];
+static char s_dialog_body[DIALOG_BODY];
 static unsigned int s_dialog_owner;
 static int s_answer_refused;
 
@@ -594,7 +594,7 @@ static int selected_given(void)
     return s_selected;
 }
 
-static unsigned int rows_given(const CliJobRunsRowCfg *args)
+static unsigned int rows_given(const JobRunsRowCfg *args)
 {
     (void)args;
     return s_rows;
@@ -603,47 +603,47 @@ static unsigned int rows_given(const CliJobRunsRowCfg *args)
 // a row of the run that gives no line, ~0 for none
 static unsigned int s_row_lineless;
 
-static int line_given(const CliJobRunsRowCfg *args)
+static int line_given(const JobRunsRowCfg *args)
 {
     if ((args->row_at >= s_rows) || (args->row_at == s_row_lineless))
     {
         return 0;
     }
-    *args->line_out = (CliJobRunLine){.text = "out", .length = 3ULL};
+    *args->line_out = (JobRunLine){.text = "out", .length = 3ULL};
     return 1;
 }
 
-static int choose_given(const CliJobRunsRowCfg *args)
+static int choose_given(const JobRunsRowCfg *args)
 {
     s_chosen_stays = args->chosen_stays;
     if (s_job_chosen)
     {
-        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "jobs/build.json", .cap = CLI_PATH_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "jobs/build.json", .cap = PATH_MAX_LEN});
     }
     return s_job_chosen;
 }
 
-static int job_start_given(const CliJobRunsRunCfg *args)
+static int job_start_given(const JobRunsRunCfg *args)
 {
     (void)args;
     called("job-start");
     return 1;
 }
 
-static int job_stop_given(const CliJobRunsRunCfg *args)
+static int job_stop_given(const JobRunsRunCfg *args)
 {
     (void)args;
     called("job-stop");
     return 1;
 }
 
-static const char *job_chosen_given(const CliJobRunsRunCfg *args)
+static const char *job_chosen_given(const JobRunsRunCfg *args)
 {
     (void)args;
     return s_chosen_id;
 }
 
-static int clipboard_write_given(const CliSizeTextCtx *args)
+static int clipboard_write_given(const SizeTextCtx *args)
 {
     VerbaLinea line = {s_clipboard, sizeof(s_clipboard), 0ULL};
     mmgr_line_put_n(&line, args->text, args->size);
@@ -715,31 +715,31 @@ static void *persistent_refused(size_t size, const CellOwner *owner)
 
 static const CliMarksNs s_test_marks = {
     .toggle = marks_toggle_given, .let_go = marks_let_go_given, .up = marks_up_given, .at = marks_at_given};
-static const GuiWorkNs s_test_work = {.open = work_open_given};
+static const WorkNs s_test_work = {.open = work_open_given};
 static const CliGitTextNs s_test_git_text = {.text_release = text_release_given};
 static const CliGitLengthNs s_test_git_length = {.line_history = line_history_given};
-static const CliDocumentKeyNs s_test_document_key = {.text_each = text_each_given};
+static const DocumentKeyNs s_test_document_key = {.text_each = text_each_given};
 static const CliFormatNs s_test_format = {.language_get = language_get_given};
 static const CliFormatPathLanguageNs s_test_format_width = {.width = width_given};
-static const CliPathErrMsgNameNs s_test_mount = {.mount = mount_given};
-static const CliPathCapacityNs s_test_program = {.program_own = program_own_given, .file_pick = file_pick_given};
-static const CliWordsErrMsgNs s_test_spawn = {.spawn = spawn_given};
+static const PathErrMsgNameNs s_test_mount = {.mount = mount_given};
+static const PathCapacityNs s_test_program = {.program_own = program_own_given, .file_pick = file_pick_given};
+static const WordsErrMsgNs s_test_spawn = {.spawn = spawn_given};
 static const QueryNameValueNs s_test_environment = {.environment_read = environment_read_given};
 static const CliGitErrMsgNs s_test_git = {.clone = clone_given};
 static const CliGitErrMsgFolderNs s_test_git_folder = {.opened_parent = opened_parent_given,
                                                        .clone_folder = clone_folder_given};
-static const CliThreadNs s_test_thread = {.thread_start = thread_start_given};
+static const ThreadNs s_test_thread = {.thread_start = thread_start_given};
 static const GuiWindowDialogAskNs s_test_dialog = {.ask = dialog_ask_given};
 static const CliTrustFolderNs s_test_trust = {.answer_set = answer_set_given};
 static const CliScriptsQuestionNs s_test_question = {.question = question_given, .answered = answered_given};
-static const CliJobRunsRowNs s_test_rows = {.rows = rows_given, .line = line_given, .choose = choose_given};
-static const CliJobRunsRunNs s_test_runs = {
+static const JobRunsRowNs s_test_rows = {.rows = rows_given, .line = line_given, .choose = choose_given};
+static const JobRunsRunNs s_test_runs = {
     .start = job_start_given, .stop = job_stop_given, .chosen = job_chosen_given};
-static const CliDebugRootNs s_test_debug_root = {.start = start_given};
-static const CliDebugPaneCommandNs s_test_pane_commands = {
+static const DebugRootNs s_test_debug_root = {.start = start_given};
+static const DebugPaneCommandNs s_test_pane_commands = {
     .command_is = command_is_given, .least = least_given, .command = command_given, .options = options_given};
-static const CliDebugPaneViewNs s_test_pane_view = {.sink = sink_given, .view_set = view_set_given};
-static const CliPluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
+static const DebugPaneViewNs s_test_pane_view = {.sink = sink_given, .view_set = view_set_given};
+static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 
 // the source compiled here, with the case's window parts, notices, view, tree, languages, debugger and guard
 #define g_platform_guard s_test_guard
@@ -750,45 +750,45 @@ static const CliPluginsLanguagesPathNs s_test_languages = {.language_for = langu
 #define window_tool_shown tool_shown_given
 #define window_words_ask words_ask_given
 #define window_menus_positioned menus_positioned_given
-#define cli_notice_post notice_given
-#define cli_view_displayed view_displayed_given
-#define cli_view_path_at view_path_at_given
-#define cli_command_line_root root_given
-#define cli_plugins_languages_path s_test_languages
-#define cli_debug_processes processes_given
-#define cli_debug_sessions sessions_given
-#define cli_debug_root s_test_debug_root
-#define cli_debug_pane_commands s_test_pane_commands
-#define cli_debug_pane_view s_test_pane_view
+#define notice_post notice_given
+#define editor_view_displayed view_displayed_given
+#define view_path_at view_path_at_given
+#define command_line_root root_given
+#define plugins_languages_path s_test_languages
+#define debug_processes processes_given
+#define debug_sessions sessions_given
+#define debug_root s_test_debug_root
+#define debug_pane_commands s_test_pane_commands
+#define debug_pane_view s_test_pane_view
 #define cli_marks s_test_marks
 #define cli_marks_count marks_count_given
 #define window_displayed_key displayed_key_given
 #define window_file_open file_open_given
 #define gui_printform_set printform_set_given
 #define gui_printform_print printform_print_given
-#define gui_work s_test_work
+#define window_work s_test_work
 #define cli_git_text s_test_git_text
 #define cli_git_length s_test_git_length
-#define cli_document_key s_test_document_key
+#define document_key s_test_document_key
 #define cli_format_table s_test_format
 #define cli_format_path_language s_test_format_width
-#define cli_path_err_msg_name_internal s_test_mount
-#define cli_path_capacity_internal s_test_program
-#define cli_words_err_msg_internal s_test_spawn
+#define path_err_msg_name_internal s_test_mount
+#define path_capacity_internal s_test_program
+#define words_err_msg_internal s_test_spawn
 #define query_name_value_internal s_test_environment
 #define cli_git_err_msg s_test_git
 #define cli_git_err_msg_folder s_test_git_folder
-#define cli_thread_internal s_test_thread
+#define thread_internal s_test_thread
 #define window_file_run file_run_given
 #define cli_trust_answer trust_answer_given
 #define gui_window_dialog_asking s_test_dialog
 #define cli_trust_folder s_test_trust
 #define cli_scripts_question_table s_test_question
-#define cli_job_runs_select_all select_all_given
-#define cli_job_runs_selected selected_given
-#define cli_job_runs_row s_test_rows
-#define cli_job_runs_run s_test_runs
-#define cli_clipboard_text_write clipboard_write_given
+#define job_runs_select_all select_all_given
+#define job_runs_selected selected_given
+#define job_runs_row s_test_rows
+#define job_runs_run s_test_runs
+#define command_line_clipboard_text_write clipboard_write_given
 #define window_clipboard_put clipboard_put_given
 #define window_save_all save_all_given
 #include "ui/gui/src/window_runs.c"
@@ -800,53 +800,53 @@ static const CliPluginsLanguagesPathNs s_test_languages = {.language_for = langu
 #undef window_tool_shown
 #undef window_words_ask
 #undef window_menus_positioned
-#undef cli_notice_post
-#undef cli_view_displayed
-#undef cli_view_path_at
-#undef cli_command_line_root
-#undef cli_plugins_languages_path
-#undef cli_debug_processes
-#undef cli_debug_sessions
-#undef cli_debug_root
-#undef cli_debug_pane_commands
-#undef cli_debug_pane_view
+#undef notice_post
+#undef editor_view_displayed
+#undef view_path_at
+#undef command_line_root
+#undef plugins_languages_path
+#undef debug_processes
+#undef debug_sessions
+#undef debug_root
+#undef debug_pane_commands
+#undef debug_pane_view
 #undef cli_marks
 #undef cli_marks_count
 #undef window_displayed_key
 #undef window_file_open
 #undef gui_printform_set
 #undef gui_printform_print
-#undef gui_work
+#undef window_work
 #undef cli_git_text
 #undef cli_git_length
-#undef cli_document_key
+#undef document_key
 #undef cli_format_table
 #undef cli_format_path_language
-#undef cli_path_err_msg_name_internal
-#undef cli_path_capacity_internal
-#undef cli_words_err_msg_internal
+#undef path_err_msg_name_internal
+#undef path_capacity_internal
+#undef words_err_msg_internal
 #undef query_name_value_internal
 #undef cli_git_err_msg
 #undef cli_git_err_msg_folder
-#undef cli_thread_internal
+#undef thread_internal
 #undef window_file_run
 #undef cli_trust_answer
 #undef gui_window_dialog_asking
 #undef cli_trust_folder
 #undef cli_scripts_question_table
-#undef cli_job_runs_select_all
-#undef cli_job_runs_selected
-#undef cli_job_runs_row
-#undef cli_job_runs_run
-#undef cli_clipboard_text_write
+#undef job_runs_select_all
+#undef job_runs_selected
+#undef job_runs_row
+#undef job_runs_run
+#undef command_line_clipboard_text_write
 #undef window_clipboard_put
 #undef window_save_all
 
 // ---- the fixture ----
 
-static GuiWindow s_window;
-static CliViewFrame s_frame;
-static char s_tree[CLI_PATH_MAX_LEN];
+static WindowWindow s_window;
+static ViewFrame s_frame;
+static char s_tree[PATH_MAX_LEN];
 
 void setUp(void)
 {
@@ -932,7 +932,7 @@ void setUp(void)
     s_window_debug_mixed = 0ULL;
     // no breakpoint stays from an earlier case
     cli_unity_file(s_tree, "none.json", "{}");
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     TEST_ASSERT_TRUE_MESSAGE(
         EMBED_CALL(window_breakpoints_filed, GuiWindowCtx, .name = "none.json", .on = 0, .value_out = why), why);
 }
@@ -974,9 +974,9 @@ void test_a_tool_is_found_by_its_name_and_a_switch_turns_or_takes_its_word(void)
 {
     // the tool's place in the list, wherever a tool put before it moves it
     const unsigned int debug = window_tool_named(&(GuiWindowCtx){.name = "debug"});
-    TEST_ASSERT_TRUE(debug < g_gui_tools_count);
-    TEST_ASSERT_EQUAL_STRING("debug", g_gui_tools[debug].name);
-    TEST_ASSERT_EQUAL_UINT(g_gui_tools_count, window_tool_named(&(GuiWindowCtx){.name = "nowhere"}));
+    TEST_ASSERT_TRUE(debug < g_tools_count);
+    TEST_ASSERT_EQUAL_STRING("debug", g_tools[debug].name);
+    TEST_ASSERT_EQUAL_UINT(g_tools_count, window_tool_named(&(GuiWindowCtx){.name = "nowhere"}));
     const char *const on[1] = {"on"};
     const char *const off[1] = {"off"};
     TEST_ASSERT_TRUE(window_switch_next(&(GuiWindowCtx){.words = on, .count = 1u, .on = 1}));
@@ -1005,8 +1005,8 @@ void test_each_switch_of_the_view_menu_turns_and_goes_into_its_setting(void)
     }
     // the view reads its switch again, and the bracket pairs read their colors again
     TEST_ASSERT_TRUE(holds(s_calls, "autohide-off"));
-    TEST_ASSERT_FALSE(cli_view_sticky());
-    TEST_ASSERT_FALSE(cli_view_past_ends());
+    TEST_ASSERT_FALSE(view_sticky());
+    TEST_ASSERT_FALSE(view_past_ends());
     s_window.flick_down = 4.0;
     TEST_ASSERT_TRUE(view_ran("flick-scroll", on, 1u));
     TEST_ASSERT_TRUE(s_window.flick_down == 4.0);
@@ -1021,7 +1021,7 @@ void test_a_pane_opens_shows_or_hides_its_tool_and_a_tool_view_turns_it(void)
     TEST_ASSERT_EQUAL_STRING(" ask-pane-open", s_calls);
     const char *const nowhere[1] = {"nowhere"};
     TEST_ASSERT_FALSE(view_ran("pane-open", nowhere, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("view.tool-window-needed"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("view.tool-window-needed"), s_notice);
     const char *const more[1] = {"more"};
     TEST_ASSERT_FALSE(view_ran("pane-show", more, 1u));
     // Open a Pane shows a tool that does not show, and leaves one that does
@@ -1048,7 +1048,7 @@ void test_a_pane_opens_shows_or_hides_its_tool_and_a_tool_view_turns_it(void)
 
 void test_a_path_under_no_tree_is_empty_and_a_whole_one_stays(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     s_root = NULL;
     EMBED_CALL(window_path_whole, GuiWindowCtx, .name = "a/b.c", .value_out = path);
     TEST_ASSERT_EQUAL_STRING("", path);
@@ -1061,7 +1061,7 @@ void test_a_path_under_no_tree_is_empty_and_a_whole_one_stays(void)
 
 void test_the_place_on_display_is_its_file_and_its_cursors_line(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned long long row = 0ULL;
     TEST_ASSERT_FALSE(
         window_displayed_place(&(GuiWindowCtx){.window_read = &s_window, .value_out = path, .row_out = &row}));
@@ -1107,11 +1107,11 @@ void test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_l
         s_notice[0] = '\0';
         const char *const words[2] = {"b.c", s_lines[at]};
         TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-edit", words, 2u));
-        TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.type-file-path-line"), s_notice);
+        TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.type-file-path-line"), s_notice);
     }
     s_notice[0] = '\0';
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-remove", edit, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.type-file-path-line"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.type-file-path-line"), s_notice);
     TEST_ASSERT_FALSE(breakpoint_ran("nowhere", NULL, 0u));
 }
 
@@ -1139,10 +1139,10 @@ void test_a_breakpoints_file_that_cannot_be_written_or_read_says_why(void)
     s_root = NULL;
     s_notice[0] = '\0';
     TEST_ASSERT_TRUE(breakpoint_ran("import-breakpoints", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.cannot-set-breakpoint"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.cannot-set-breakpoint"), s_notice);
     s_root = s_tree;
     // a folder where the file goes, and a write with no cell
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder("window_runs_tree/taken.json", folder);
     const char *const taken[1] = {"taken.json"};
     TEST_ASSERT_TRUE(breakpoint_ran("export-breakpoints", taken, 1u));
@@ -1167,12 +1167,12 @@ void test_a_breakpoints_file_that_cannot_be_written_or_read_says_why(void)
 
 void test_the_debug_pane_shows_once_with_its_view(void)
 {
-    window_debug_shown(&(GuiWindowCtx){.window = &s_window, .at = CLI_DEBUG_VIEW_CONSOLE});
+    window_debug_shown(&(GuiWindowCtx){.window = &s_window, .at = DEBUG_VIEW_CONSOLE});
     TEST_ASSERT_EQUAL_STRING(" toggle-debug pane-view", s_calls);
     // the debugger's tool is the foot's, at its place in the list
     s_window.side_menu.foot = (int)window_tool_named(&(GuiWindowCtx){.name = "debug"});
     s_calls[0] = '\0';
-    window_debug_shown(&(GuiWindowCtx){.window = &s_window, .at = CLI_DEBUG_VIEW_CONSOLE});
+    window_debug_shown(&(GuiWindowCtx){.window = &s_window, .at = DEBUG_VIEW_CONSOLE});
     TEST_ASSERT_EQUAL_STRING(" pane-view", s_calls);
 }
 
@@ -1180,20 +1180,20 @@ void test_a_file_debugs_in_a_session_of_its_language_and_record_and_its_c_take_p
 {
     // no file named and none on display, a name past a path's room, and a file of no language
     TEST_ASSERT_EQUAL_INT(2, debug_ran("debug", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug.no-file"), s_notice);
-    static char s_long[CLI_PATH_MAX_LEN + 8u];
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-file"), s_notice);
+    static char s_long[PATH_MAX_LEN + 8u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = sizeof(s_long) - 1u});
     const char *const long_name[1] = {s_long};
     TEST_ASSERT_EQUAL_INT(2, debug_ran("debug", long_name, 1u));
     const char *const text[1] = {"notes.txt"};
     TEST_ASSERT_EQUAL_INT(2, debug_ran("debug", text, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug.no-plugin"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-plugin"), s_notice);
     // Record and Debug File with Its C take Python alone
     const char *const c_file[1] = {"main.c"};
     TEST_ASSERT_EQUAL_INT(2, debug_ran("record", c_file, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.record-debug-python"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.record-debug-python"), s_notice);
     TEST_ASSERT_EQUAL_INT(2, debug_ran("debug-mixed", c_file, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.debug-c-python"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.debug-c-python"), s_notice);
     // the file on display, and a start that refuses with why and with no why
     displayed("main.c", 0ULL);
     s_start_why = "no debugger here";
@@ -1205,7 +1205,7 @@ void test_a_file_debugs_in_a_session_of_its_language_and_record_and_its_c_take_p
     const char *const py[1] = {"tool.py"};
     TEST_ASSERT_EQUAL_INT(2, debug_ran("record", py, 1u));
     TEST_ASSERT_EQUAL_STRING("record", s_start_type);
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.debug-not-started"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.debug-not-started"), s_notice);
 }
 
 void test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_process(void)
@@ -1251,11 +1251,11 @@ void test_a_session_followed_that_ends_or_has_no_cell_goes(void)
 
 void test_a_session_with_no_cell_for_its_request_does_not_start(void)
 {
-    const unsigned long long request = (2ULL * WINDOW_DEBUG_OPTION_TEXTS * (CLI_NAME_MAX_LEN + 3u)) + 256ULL;
+    const unsigned long long request = (2ULL * WINDOW_DEBUG_OPTION_TEXTS * (NAME_MAX_LEN + 3u)) + 256ULL;
     s_refused_size = request + CLI_UNITY_LENGTH("{\"type\":\"test\",\"id\":\"t1\"}");
     const char *const test[1] = {"t1"};
     TEST_ASSERT_EQUAL_INT(2, debug_ran("test-debug", test, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug.no-memory"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-memory"), s_notice);
     s_refused_size = 0u;
     TEST_ASSERT_EQUAL_INT(2, debug_ran("test-debug", test, 1u));
     TEST_ASSERT_EQUAL_STRING("test", s_start_type);
@@ -1324,19 +1324,19 @@ void test_an_attach_with_no_words_lists_the_processes_in_a_menu_and_one_with_no_
     s_processes = "[{\"pid\":10,\"name\":\"python3.12\",\"command\":\"\"},{\"pid\":20,\"command\":\"\"}]";
     TEST_ASSERT_EQUAL_INT(1, debug_ran("attach-process", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" menus", s_calls);
-    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
-    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
+    menus_close(&(MenusCfg){.level = 0u});
     // no process, a list past its cell, and a number with more after it
     s_processes = "[]";
     TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug.no-process"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-process"), s_notice);
     s_refused_size = WINDOW_DEBUG_LISTED;
     TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.window-cannot-get-memory"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.window-cannot-get-memory"), s_notice);
     s_refused_size = 0u;
     const char *const odd[1] = {"12x"};
     TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", odd, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug.process-id-needed"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.process-id-needed"), s_notice);
     const char *const empty[1] = {""};
     TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", empty, 1u));
 }
@@ -1366,7 +1366,7 @@ void test_a_list_of_processes_or_sessions_past_its_cell_or_no_json_reads_as_none
 {
     s_processes = past_a_list("[");
     TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("debug.no-process"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-process"), s_notice);
     s_processes = "[";
     TEST_ASSERT_EQUAL_INT(2, debug_ran("attach-process", NULL, 0u));
     s_window_debug_mixed = 7ULL;
@@ -1388,7 +1388,7 @@ void test_a_start_whose_text_passes_its_room_starts_nothing(void)
     const char *const file[1] = {s_name};
     TEST_ASSERT_EQUAL_INT(2, debug_ran("debug", file, 1u));
     TEST_ASSERT_EQUAL_STRING("", s_start_type);
-    static char s_test[CLI_NAME_MAX_LEN];
+    static char s_test[NAME_MAX_LEN];
     memor.set(&(MemoriaCfg){.dst = s_test, .val = '\x01', .bytes = sizeof(s_test) - 1u});
     const char *const test[1] = {s_test};
     TEST_ASSERT_EQUAL_INT(2, debug_ran("test-debug", test, 1u));
@@ -1405,7 +1405,7 @@ void test_a_plain_debug_that_starts_follows_no_process_and_a_call_with_no_key_re
     TEST_ASSERT_TRUE(window_debug_started(&(GuiWindowCtx){.window = &s_window, .name = "tool.py", .key = NULL}));
     TEST_ASSERT_EQUAL_STRING("file", s_start_type);
     // a record of the session longer than the call reads
-    static char s_record[CLI_ERR_MSG_MAX_LEN + 64u];
+    static char s_record[ERR_MSG_MAX_LEN + 64u];
     memor.set(&(MemoriaCfg){.dst = s_record, .val = '9', .bytes = sizeof(s_record) - 1u});
     memor.cpy(&(MemoriaCfg){.dst = s_record, .src = "{\"id\":", .bytes = 6u});
     s_started = s_record;
@@ -1414,7 +1414,7 @@ void test_a_plain_debug_that_starts_follows_no_process_and_a_call_with_no_key_re
 
 void test_a_request_that_the_pool_has_no_room_to_read_starts_nothing(void)
 {
-    const unsigned long long options = 2ULL * WINDOW_DEBUG_OPTION_TEXTS * (CLI_NAME_MAX_LEN + 3u);
+    const unsigned long long options = 2ULL * WINDOW_DEBUG_OPTION_TEXTS * (NAME_MAX_LEN + 3u);
     s_filled_after = options + 256ULL + CLI_UNITY_LENGTH("{\"type\":\"test\",\"id\":\"t1\"}");
     const char *const test[1] = {"t1"};
     const int ran = debug_ran("test-debug", test, 1u);
@@ -1447,7 +1447,7 @@ void test_a_file_is_marked_by_its_word_or_on_display_and_a_refusal_says_why(void
     TEST_ASSERT_EQUAL_STRING("no more marks", s_notice);
     s_mark_why = "";
     TEST_ASSERT_TRUE(marks_ran("mark-file", named, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.cannot-mark-file"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.cannot-mark-file"), s_notice);
 }
 
 void test_a_mark_moves_up_or_goes_and_a_marked_file_opens_by_its_place(void)
@@ -1472,15 +1472,15 @@ void test_a_mark_moves_up_or_goes_and_a_marked_file_opens_by_its_place(void)
 void test_the_marked_files_list_in_a_menu_and_none_says_so(void)
 {
     TEST_ASSERT_TRUE(marks_ran("marked-files", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("marks.none"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("marks.none"), s_notice);
     const char *const one[1] = {"x.c"};
     const char *const two[1] = {"y.c"};
     TEST_ASSERT_TRUE(marks_ran("mark-file", one, 1u));
     TEST_ASSERT_TRUE(marks_ran("mark-file", two, 1u));
     TEST_ASSERT_TRUE(marks_ran("marked-files", NULL, 0u));
     TEST_ASSERT_EQUAL_STRING(" menus", s_calls);
-    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
-    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
+    menus_close(&(MenusCfg){.level = 0u});
 }
 
 // ---- Attach to Address ----
@@ -1540,14 +1540,14 @@ void test_a_line_on_display_turns_bookmarked_and_a_refusal_says_why(void)
         (void)EMBED_CALL(cli_bookmarks.toggle, CliBookmarksCfg, .path = "z.c", .line = at, .err_msg = NULL);
     }
     TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("bookmarks.project-maximum-number-bookmarks"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("bookmarks.project-maximum-number-bookmarks"), s_notice);
     TEST_ASSERT_FALSE(bookmarks_ran("bookmark-no-such"));
 }
 
 void test_the_bookmarks_list_in_a_menu_that_opens_each_at_its_line_and_none_says_so(void)
 {
     TEST_ASSERT_TRUE(bookmarks_ran("bookmarks"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("bookmarks.none"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("bookmarks.none"), s_notice);
     displayed("x.c", 0ULL);
     TEST_ASSERT_TRUE(bookmarks_ran("bookmark"));
     displayed("x.c", 41ULL);
@@ -1555,14 +1555,14 @@ void test_the_bookmarks_list_in_a_menu_that_opens_each_at_its_line_and_none_says
     s_calls[0] = '\0';
     TEST_ASSERT_TRUE(bookmarks_ran("bookmarks"));
     TEST_ASSERT_EQUAL_STRING(" menus", s_calls);
-    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
+    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
     // the row's label and its word are the path, a colon and the line from 1, and the row opens the file there
-    CliItem item;
-    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 1u, .item = &item}));
+    CommandLineItem item;
+    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = 1u, .item = &item}));
     TEST_ASSERT_EQUAL_STRING("x.c:42", item.label);
     TEST_ASSERT_EQUAL_STRING("x.c:42", item.args);
     TEST_ASSERT_EQUAL_STRING("file-open", item.command);
-    cli_menus_close(&(CliMenusCfg){.level = 0u});
+    menus_close(&(MenusCfg){.level = 0u});
 }
 
 // ---- the print ----
@@ -1578,16 +1578,16 @@ void test_print_opens_its_form_with_the_files_pdf_and_print_here_says_where_it_w
     TEST_ASSERT_FALSE(print_ran("nowhere"));
     // no key on display, and a key with no file
     TEST_ASSERT_TRUE(print_ran("print"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("print.no-file"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("print.no-file"), s_notice);
     s_displayed_key = "view-1";
     s_notice[0] = '\0';
     TEST_ASSERT_TRUE(print_ran("print"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("print.no-file"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("print.no-file"), s_notice);
     displayed("a.c", 0ULL);
     TEST_ASSERT_TRUE(print_ran("print"));
     TEST_ASSERT_EQUAL_STRING(" print-form", s_calls);
-    char pdf[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "a.c.pdf", .joined = pdf);
+    char pdf[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "a.c.pdf", .joined = pdf);
     TEST_ASSERT_EQUAL_STRING(pdf, s_print_path);
     TEST_ASSERT_TRUE(print_ran("print-here"));
     TEST_ASSERT_EQUAL_STRING(pdf, s_notice);
@@ -1598,7 +1598,7 @@ void test_print_opens_its_form_with_the_files_pdf_and_print_here_says_where_it_w
     TEST_ASSERT_EQUAL_STRING("no printer", s_notice);
     s_print_why = "";
     TEST_ASSERT_TRUE(print_ran("print-here"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.print-failed"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.print-failed"), s_notice);
 }
 
 void test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can(void)
@@ -1608,7 +1608,7 @@ void test_a_print_with_no_tree_or_a_path_past_its_room_names_what_it_can(void)
     s_root = NULL;
     TEST_ASSERT_TRUE(print_ran("print"));
     TEST_ASSERT_EQUAL_STRING("/a.c.pdf", s_print_path);
-    static char s_long[CLI_PATH_MAX_LEN - 2u];
+    static char s_long[PATH_MAX_LEN - 2u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'p', .bytes = sizeof(s_long) - 1u});
     displayed(s_long, 0ULL);
     TEST_ASSERT_TRUE(print_ran("print"));
@@ -1728,7 +1728,7 @@ void test_the_file_menus_commands_and_the_quick_opens_are_known_by_name(void)
 
 void test_a_path_is_whole_from_a_root_and_else_under_the_tree_and_a_notice_names_it(void)
 {
-    char whole[CLI_PATH_MAX_LEN];
+    char whole[PATH_MAX_LEN];
     window_path_whole(&(GuiWindowCtx){.name = "/etc/x", .value_out = whole});
     TEST_ASSERT_EQUAL_STRING("/etc/x", whole);
     window_path_whole(&(GuiWindowCtx){.name = "x", .value_out = whole});
@@ -1743,14 +1743,14 @@ void test_a_workspaces_folder_is_whole_or_from_its_files_own_folder_and_a_missin
 {
     cli_unity_file(s_tree, "w.code-workspace",
                    "{\"folders\":[{\"path\":\"/abs\"},{\"path\":\"rel\"},{\"path\":\"\"},{\"name\":\"x\"}]}");
-    char workspace[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "w.code-workspace", .joined = workspace);
-    char folder[CLI_PATH_MAX_LEN];
+    char workspace[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "w.code-workspace", .joined = workspace);
+    char folder[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 0u, .value_out = folder}));
     TEST_ASSERT_EQUAL_STRING("/abs", folder);
     TEST_ASSERT_TRUE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 1u, .value_out = folder}));
-    char relative[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "rel", .joined = relative);
+    char relative[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "rel", .joined = relative);
     TEST_ASSERT_EQUAL_STRING(relative, folder);
     TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 2u, .value_out = folder}));
     TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 3u, .value_out = folder}));
@@ -1760,25 +1760,25 @@ void test_a_workspaces_folder_is_whole_or_from_its_files_own_folder_and_a_missin
 
 void test_a_workspaces_folder_past_a_paths_room_is_none(void)
 {
-    static char s_text[(2u * CLI_PATH_MAX_LEN) + 64u];
+    static char s_text[(2u * PATH_MAX_LEN) + 64u];
     VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
     mmgr_line_put(&line, "{\"folders\":[{\"path\":\"");
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         mmgr_line_ch(&line, 'f');
     }
     mmgr_line_put(&line, "\"},{\"path\":\"");
-    for (unsigned int at = 0u; at < (CLI_PATH_MAX_LEN - 8u); at += 1u)
+    for (unsigned int at = 0u; at < (PATH_MAX_LEN - 8u); at += 1u)
     {
         mmgr_line_ch(&line, 'g');
     }
     mmgr_line_put(&line, "\"}]}");
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
     cli_unity_file(s_tree, "long.code-workspace", s_text);
-    char workspace[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "long.code-workspace",
+    char workspace[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "long.code-workspace",
                .joined = workspace);
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 0u, .value_out = folder}));
     TEST_ASSERT_FALSE(window_workspace_folder(&(GuiWindowCtx){.name = workspace, .at = 1u, .value_out = folder}));
 }
@@ -1797,8 +1797,8 @@ void test_a_window_of_a_workspace_mounts_each_folder_after_the_first_and_a_refus
     window_workspace_mounted();
     TEST_ASSERT_EQUAL_STRING("", s_notice);
     cli_unity_file(s_tree, "w.code-workspace", "{\"folders\":[{\"path\":\"a\"},{\"path\":\"b\"},{\"path\":\"c\"}]}");
-    char workspace[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "w.code-workspace", .joined = workspace);
+    char workspace[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tree, .relative = "w.code-workspace", .joined = workspace);
     workspace_named(workspace);
     window_workspace_mounted();
     TEST_ASSERT_EQUAL_STRING("", s_notice);
@@ -1835,7 +1835,7 @@ void test_a_folder_opens_in_a_window_of_its_own_with_its_workspace(void)
     TEST_ASSERT_TRUE(holds(s_notice, "cannot start"));
     s_program_known = 0;
     TEST_ASSERT_FALSE(window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = NULL}));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window.no-executable"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window.no-executable"), s_notice);
 }
 
 // a far tree's window opened at `address`, NULL for no word: what the call returns
@@ -1854,7 +1854,7 @@ void test_a_far_tree_opens_in_a_window_of_its_own_and_an_address_that_is_not_far
     {
         s_notice[0] = '\0';
         TEST_ASSERT_FALSE(remote_opened(s_near[at]));
-        TEST_ASSERT_EQUAL_STRING(cli_message("remote.address-needed"), s_notice);
+        TEST_ASSERT_EQUAL_STRING(command_line_message("remote.address-needed"), s_notice);
     }
     s_spawns = 0;
     s_spawn_why = "cannot start";
@@ -1862,12 +1862,12 @@ void test_a_far_tree_opens_in_a_window_of_its_own_and_an_address_that_is_not_far
     TEST_ASSERT_TRUE(holds(s_notice, "cannot start"));
     s_program_known = 0;
     TEST_ASSERT_FALSE(remote_opened("me@host:/srv"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window.no-executable"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window.no-executable"), s_notice);
 }
 
 void test_a_folder_wanted_is_its_word_or_the_one_the_reader_picks(void)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     const char *const words[1] = {"/srv"};
     TEST_ASSERT_TRUE(window_folder_wanted(&(GuiWindowCtx){.words = words, .count = 1u, .value_out = folder}));
     TEST_ASSERT_EQUAL_STRING("/srv", folder);
@@ -1913,7 +1913,7 @@ void test_a_clone_runs_on_its_thread_and_its_end_opens_the_repository_in_a_windo
     TEST_ASSERT_TRUE(holds(s_notice, "repo"));
     // one clone at a time, until the step takes its end
     TEST_ASSERT_FALSE(cloned("https://host/other.git"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("git.clone-running"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("git.clone-running"), s_notice);
     s_calls[0] = '\0';
     ends_stepped();
     TEST_ASSERT_TRUE(holds(s_calls, " ORIOR_ROOT="));
@@ -1932,7 +1932,7 @@ void test_a_clone_that_fails_says_why_at_its_end_and_one_made_before_opens_at_on
     ends_stepped();
     TEST_ASSERT_TRUE(holds(s_notice, "no such repository"));
     // the folder holds a repository already: it opens with no clone
-    char git[CLI_PATH_MAX_LEN];
+    char git[PATH_MAX_LEN];
     cli_unity_folder("window_runs_tree/repo/.git", git);
     s_calls[0] = '\0';
     TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
@@ -1952,13 +1952,13 @@ void test_a_clone_with_no_folder_an_address_past_its_room_or_no_thread_says_so(v
     TEST_ASSERT_FALSE(cloned("https://host/repo.git"));
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
     s_folder_refused = 0;
-    static char s_url[CLI_PATH_MAX_LEN + 8u];
+    static char s_url[PATH_MAX_LEN + 8u];
     memor.set(&(MemoriaCfg){.dst = s_url, .val = 'u', .bytes = sizeof(s_url) - 1u});
     TEST_ASSERT_FALSE(cloned(s_url));
-    TEST_ASSERT_EQUAL_STRING(cli_message("git.url-too-long"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("git.url-too-long"), s_notice);
     s_threads_start = 0;
     TEST_ASSERT_FALSE(cloned("https://host/repo.git"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("git.clone-not-started"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("git.clone-not-started"), s_notice);
     // a folder whose .git passes a path's room clones all the same
     s_threads_start = 1;
     s_long_target = 1;
@@ -1969,7 +1969,7 @@ void test_a_clone_with_no_folder_an_address_past_its_room_or_no_thread_says_so(v
 // a picker opened for the File command `name`: what the call returns
 static int picked(const char *name)
 {
-    return window_pick_open(&(GuiWindowCtx){.window = &s_window, .name = name, .at = CLI_PICK_FOLDER});
+    return window_pick_open(&(GuiWindowCtx){.window = &s_window, .name = name, .at = PICK_FOLDER});
 }
 
 void test_a_picker_runs_on_its_thread_and_its_end_runs_its_command_on_the_path_chosen(void)
@@ -1977,7 +1977,7 @@ void test_a_picker_runs_on_its_thread_and_its_end_runs_its_command_on_the_path_c
     s_picked = "/chosen";
     TEST_ASSERT_TRUE(picked("open-folder"));
     TEST_ASSERT_FALSE(picked("open-folder"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.system-s-picker-open"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.system-s-picker-open"), s_notice);
     ends_stepped();
     TEST_ASSERT_EQUAL_STRING(" file-run-open-folder-/chosen", s_calls);
     TEST_ASSERT_TRUE(s_window.pending);
@@ -1991,12 +1991,12 @@ void test_a_picker_runs_on_its_thread_and_its_end_runs_its_command_on_the_path_c
 
 void test_a_picker_for_a_name_past_its_room_or_with_no_thread_does_not_open(void)
 {
-    static char s_name[CLI_NAME_MAX_LEN + 8u];
+    static char s_name[NAME_MAX_LEN + 8u];
     memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = sizeof(s_name) - 1u});
     TEST_ASSERT_FALSE(picked(s_name));
     s_threads_start = 0;
     TEST_ASSERT_FALSE(picked("open-folder"));
-    TEST_ASSERT_EQUAL_STRING(cli_message("dialog.picker-failed"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("dialog.picker-failed"), s_notice);
 }
 
 // ---- the trust and the rights ----
@@ -2010,22 +2010,22 @@ static int trust_asked(void)
 void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing(void)
 {
     TEST_ASSERT_TRUE(trust_asked());
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.trust-ask"), s_dialog_body);
-    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_MAIN, s_dialog_owner);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-ask"), s_dialog_body);
+    TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     TEST_ASSERT_TRUE(s_window.trust_asked);
     s_answered = 1;
     s_trusted = 1;
     TEST_ASSERT_TRUE(trust_asked());
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.trust-on"), s_dialog_body);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-on"), s_dialog_body);
     s_trusted = 0;
     s_window.preferences.displayed = 1;
     s_window.preferences.focused = 1;
     TEST_ASSERT_TRUE(trust_asked());
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.trust-off"), s_dialog_body);
-    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_PREFERENCES, s_dialog_owner);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-runs.trust-off"), s_dialog_body);
+    TEST_ASSERT_EQUAL_UINT(VIEW_PREFERENCES, s_dialog_owner);
     s_window.preferences.focused = 0;
     TEST_ASSERT_TRUE(trust_asked());
-    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_MAIN, s_dialog_owner);
+    TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     s_window.trust_asked = 0;
     s_dialog_opens = 0;
     TEST_ASSERT_FALSE(trust_asked());
@@ -2036,24 +2036,24 @@ void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_o
 static void trust_answered(int asked, unsigned int type, unsigned int button)
 {
     s_window.trust_asked = asked;
-    s_window.dialog_answer = (GuiDialogChange){type, button};
+    s_window.dialog_answer = (DialogChange){type, button};
     window_trust_answered(&(GuiWindowCtx){.window = &s_window});
 }
 
 void test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing(void)
 {
-    trust_answered(0, GUI_DIALOG_ANSWERED, 0u);
-    trust_answered(1, GUI_DIALOG_NOTHING, 0u);
-    trust_answered(1, GUI_DIALOG_CLOSED, 0u);
+    trust_answered(0, DIALOG_ANSWERED, 0u);
+    trust_answered(1, DIALOG_NOTHING, 0u);
+    trust_answered(1, DIALOG_CLOSED, 0u);
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     TEST_ASSERT_FALSE(s_window.trust_asked);
-    trust_answered(1, GUI_DIALOG_ANSWERED, 0u);
+    trust_answered(1, DIALOG_ANSWERED, 0u);
     TEST_ASSERT_EQUAL_STRING(" trusted", s_calls);
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.trusted"), s_notice);
-    trust_answered(1, GUI_DIALOG_ANSWERED, 1u);
-    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.not-trusted"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.trusted"), s_notice);
+    trust_answered(1, DIALOG_ANSWERED, 1u);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.not-trusted"), s_notice);
     s_answer_refused = 1;
-    trust_answered(1, GUI_DIALOG_ANSWERED, 0u);
+    trust_answered(1, DIALOG_ANSWERED, 0u);
     TEST_ASSERT_TRUE(holds(s_notice, "read-only store"));
 }
 
@@ -2083,19 +2083,19 @@ void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refus
     s_question_waits = 1;
     rights_asked();
     TEST_ASSERT_TRUE(s_window.rights_asked);
-    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_MAIN, s_dialog_owner);
+    TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     s_window.rights_asked = 0;
     s_window.preferences.displayed = 1;
     s_window.preferences.focused = 1;
     rights_asked();
     TEST_ASSERT_TRUE(s_window.rights_asked);
-    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_PREFERENCES, s_dialog_owner);
+    TEST_ASSERT_EQUAL_UINT(VIEW_PREFERENCES, s_dialog_owner);
     TEST_ASSERT_EQUAL_STRING("wants the network", s_dialog_body);
     // the dialog over the main window where Preferences do not have the keys
     s_window.rights_asked = 0;
     s_window.preferences.focused = 0;
     rights_asked();
-    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_MAIN, s_dialog_owner);
+    TEST_ASSERT_EQUAL_UINT(VIEW_MAIN, s_dialog_owner);
     s_window.rights_asked = 0;
     s_dialog_opens = 0;
     rights_asked();
@@ -2107,20 +2107,20 @@ void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refus
 static void rights_answered(int asked, unsigned int type, unsigned int button)
 {
     s_window.rights_asked = asked;
-    s_window.dialog_answer = (GuiDialogChange){type, button};
+    s_window.dialog_answer = (DialogChange){type, button};
     window_rights_answered(&(GuiWindowCtx){.window = &s_window});
 }
 
 void test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked(void)
 {
-    rights_answered(0, GUI_DIALOG_ANSWERED, 0u);
-    rights_answered(1, GUI_DIALOG_NOTHING, 0u);
+    rights_answered(0, DIALOG_ANSWERED, 0u);
+    rights_answered(1, DIALOG_NOTHING, 0u);
     TEST_ASSERT_EQUAL_UINT(99u, s_rights_answer);
-    rights_answered(1, GUI_DIALOG_ANSWERED, 0u);
+    rights_answered(1, DIALOG_ANSWERED, 0u);
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_ALLOWED, s_rights_answer);
-    rights_answered(1, GUI_DIALOG_ANSWERED, 1u);
+    rights_answered(1, DIALOG_ANSWERED, 1u);
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_REFUSED, s_rights_answer);
-    rights_answered(1, GUI_DIALOG_CLOSED, 0u);
+    rights_answered(1, DIALOG_CLOSED, 0u);
     TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_UNASKED, s_rights_answer);
 }
 
@@ -2138,7 +2138,7 @@ void test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all(void)
     TEST_ASSERT_FALSE(window_jobs_is(&(GuiWindowCtx){.name = "debug"}));
     s_select_finds = 0;
     TEST_ASSERT_FALSE(jobs_ran("output-select-all", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("runs.none-shown"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("runs.none-shown"), s_notice);
     s_select_finds = 1;
     TEST_ASSERT_TRUE(jobs_ran("output-select-all", NULL, 0u));
     s_rows = 2u;
@@ -2153,13 +2153,13 @@ void test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all(void)
     s_row_lineless = ~0u;
     s_rows = 0u;
     TEST_ASSERT_FALSE(jobs_ran("output-copy-all", NULL, 0u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("runs.nothing-to-copy"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("runs.nothing-to-copy"), s_notice);
 }
 
 void test_copy_all_with_no_cell_copies_nothing(void)
 {
     s_rows = 2u;
-    cli_unity_pool_filled(g_cli_view_owner);
+    cli_unity_pool_filled(g_view_owner);
     const int copied = jobs_ran("output-copy-all", NULL, 0u);
     cli_unity_pool_emptied();
     TEST_ASSERT_FALSE(copied);
@@ -2177,7 +2177,7 @@ void test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so(void)
     {
         s_notice[0] = '\0';
         TEST_ASSERT_FALSE(jobs_ran("output-copy", &s_rows_named[at], 1u));
-        TEST_ASSERT_EQUAL_STRING(cli_message("runs.not-output-line"), s_notice);
+        TEST_ASSERT_EQUAL_STRING(command_line_message("runs.not-output-line"), s_notice);
     }
     // no words: the window asks for them
     s_calls[0] = '\0';
@@ -2208,5 +2208,5 @@ void test_a_jobs_commands_copy_its_path_open_stop_and_start_it(void)
     TEST_ASSERT_TRUE(s_chosen_stays);
     s_job_chosen = 0;
     TEST_ASSERT_FALSE(jobs_ran("job-start", id, 1u));
-    TEST_ASSERT_EQUAL_STRING(cli_message("jobs.unknown-id"), s_notice);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("jobs.unknown-id"), s_notice);
 }

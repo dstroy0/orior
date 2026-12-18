@@ -9,13 +9,13 @@
 #ifndef CLI_SERVERS_SHEETS_H
 #define CLI_SERVERS_SHEETS_H
 #include "../../../../includes/reddo/reddo2d/sheet.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 // the files whose sheets the servers keep at once
 #define CLI_SHEETS 8u
 // the bytes of the text of a refusal at most: a path, a line, and a reason of the answers of reddo2d
-#define CLI_SHEETS_REFUSAL (CLI_PATH_MAX_LEN + 192u)
+#define CLI_SHEETS_REFUSAL (PATH_MAX_LEN + 192u)
 // the pixels of every frame of a bake at most, and the bytes of the text of a skeleton at most
 #define CLI_SHEETS_BUDGET (1ULL << 28u)
 #define CLI_SHEETS_TEXT (1ULL << 26u)

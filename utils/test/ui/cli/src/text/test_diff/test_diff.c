@@ -28,7 +28,7 @@ typedef struct
     unsigned short unit[DIFF_UNITS];
     unsigned long long start[DIFF_LINES];
     unsigned long long length[DIFF_LINES];
-    CliLines lines;
+    Lines lines;
 } DiffSide;
 
 static DiffSide s_then;
@@ -39,7 +39,7 @@ static DiffSide s_inner_then;
 
 static DiffSide s_inner_now;
 
-static CliEachHunkCfg s_hunk[DIFF_HUNKS];
+static EachHunkCfg s_hunk[DIFF_HUNKS];
 
 static unsigned int s_hunks;
 
@@ -63,13 +63,13 @@ void tearDown(void)
 // the side's lines positioned from `text`
 static void side_positioned(DiffSide *side, const char *text, unsigned long long size)
 {
-    side->lines = (CliLines){side->unit, DIFF_UNITS, 0ULL, side->start, side->length, DIFF_LINES, 0u, 0};
-    EMBED_CALL(cli_document_text_size.lines_get, CliDocumentTextSizeCfg, .text = text, .size = size,
+    side->lines = (Lines){side->unit, DIFF_UNITS, 0ULL, side->start, side->length, DIFF_LINES, 0u, 0};
+    EMBED_CALL(document_text_size.lines_get, DocumentTextSizeCfg, .text = text, .size = size,
                .lines_out = &side->lines);
 }
 
 // each change of an inner edit counted
-static void inner_hunk_each(const CliEachHunkCfg *args)
+static void inner_hunk_each(const EachHunkCfg *args)
 {
     (void)args;
     s_inner_hunks += 1u;
@@ -77,7 +77,7 @@ static void inner_hunk_each(const CliEachHunkCfg *args)
 
 // each change found, in order; and where an inner edit is asked for, a second edit run from inside the first's
 // callback, as a worker's edit runs beside the view thread's
-static void hunk_each(const CliEachHunkCfg *args)
+static void hunk_each(const EachHunkCfg *args)
 {
     if (s_hunks < DIFF_HUNKS)
     {
@@ -91,7 +91,7 @@ static void hunk_each(const CliEachHunkCfg *args)
         static const char s_inner_now_text[] = "alpha\nB\ngamma\nD\n";
         side_positioned(&s_inner_then, s_inner_then_text, sizeof(s_inner_then_text) - 1u);
         side_positioned(&s_inner_now, s_inner_now_text, sizeof(s_inner_now_text) - 1u);
-        (void)EMBED_CALL(cli_document_out_then.line_changes, CliDocumentOutThenCfg, .then = &s_inner_then.lines,
+        (void)EMBED_CALL(document_out_then.line_changes, DocumentOutThenCfg, .then = &s_inner_then.lines,
                          .now = &s_inner_now.lines, .each = inner_hunk_each);
     }
 }
@@ -102,7 +102,7 @@ static int changes(const char *then, unsigned long long then_size, const char *n
     side_positioned(&s_then, then, then_size);
     side_positioned(&s_now, now, now_size);
     s_hunks = 0u;
-    return EMBED_CALL(cli_document_out_then.line_changes, CliDocumentOutThenCfg, .then = &s_then.lines,
+    return EMBED_CALL(document_out_then.line_changes, DocumentOutThenCfg, .then = &s_then.lines,
                       .now = &s_now.lines, .each = hunk_each);
 }
 

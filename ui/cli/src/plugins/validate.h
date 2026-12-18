@@ -24,7 +24,7 @@
 // validate_run.c, validate_code.c, validate_messages.c, validate_axioms.c, validate_report.c)
 #ifndef VALIDATE_H
 #define VALIDATE_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliValidatePathCfg CliValidatePathCfg;
@@ -33,7 +33,7 @@ typedef struct CliValidateCfg CliValidateCfg;
 // the max checks one validation runs
 #define CLI_VALIDATE_CHECKS 16u
 
-// the id of the tool plugin that checks files of `language`, into `id`, sized for CLI_NAME_MAX_LEN: 1, or 0 where none
+// the id of the tool plugin that checks files of `language`, into `id`, sized for NAME_MAX_LEN: 1, or 0 where none
 // does. That is the first by id of those that come with orior and the reader's (validate_tool.c)
 int cli_validate_tool_for(const CliValidateCfg *args);
 

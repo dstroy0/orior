@@ -254,10 +254,10 @@ static long long stream_read(void *context, unsigned char *bytes, unsigned long 
 // The near end and the host stepped at `now_ms` until the near end took `count` bodies, five seconds at most
 static void host_stepped_until(unsigned int count)
 {
-    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
-    while ((s_near_taken.count < count) && (cli_clock_milliseconds() < until))
+    const unsigned long long until = clock_milliseconds() + 5000ULL;
+    while ((s_near_taken.count < count) && (clock_milliseconds() < until))
     {
-        const unsigned long long now_ms = cli_clock_milliseconds();
+        const unsigned long long now_ms = clock_milliseconds();
         (void)EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_near, .now_ms = now_ms);
         (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = now_ms, .wait_ms = 5ULL);
     }
@@ -269,7 +269,7 @@ static void host_joined(const char *path)
     TEST_ASSERT_TRUE(platform_local_joined(path, &s_host_stream));
     const CliRemoteTransport transport = {stream_write, stream_read, &s_host_stream};
     EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &s_near, .transport = &transport,
-               .now_ms = cli_clock_milliseconds());
+               .now_ms = clock_milliseconds());
 }
 
 // The tree that the far end of a case answers from. Then what a listing of the near tree passed on: how many children,
@@ -317,9 +317,9 @@ static void tree_child_seen(void *context, const char *name, const char *path, i
 // the file `relative` of `root` written with a line of text, its folders made first
 static void tree_file_written(const char *root, const char *relative)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = path);
-    char folder[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = relative, .joined = path);
+    char folder[PATH_MAX_LEN];
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = path, .cap = sizeof(folder)});
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = folder, .cap = sizeof(folder), .byte = '/'});
     TEST_ASSERT_NOT_NULL(slash);
@@ -451,12 +451,12 @@ void test_the_host_takes_each_connection_to_the_session_that_its_hello_names_and
 #if defined(_WIN32)
     TEST_IGNORE_MESSAGE("the host of the remote mode runs on Linux and macOS");
 #else
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("remote_host", root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "host.sock", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "host.sock", .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = &err_msg),
                              why);
     memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = sizeof(s_near_taken)});
@@ -471,14 +471,14 @@ void test_the_host_takes_each_connection_to_the_session_that_its_hello_names_and
     TEST_ASSERT_EQUAL_UINT(50u, s_near_taken.count);
     // the connection ends, as a far host's ssh ends with the near end's network, and the session waits whole
     platform_stream_closed(s_host_stream);
-    EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_near, .now_ms = cli_clock_milliseconds());
+    EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_near, .now_ms = clock_milliseconds());
     for (unsigned long long at = 50ULL; at < 100ULL; at += 1ULL)
     {
         TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, number_sized_sent(at, CLI_REMOTE_ECHO, 4096ULL));
     }
     for (unsigned int step = 0u; step < 20u; step += 1u)
     {
-        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = cli_clock_milliseconds(), .wait_ms = 5ULL);
+        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = clock_milliseconds(), .wait_ms = 5ULL);
     }
     host_joined(path);
     host_stepped_until(100u);
@@ -500,12 +500,12 @@ void test_a_connection_that_says_no_hello_leaves_the_next_free_place_to_a_second
 #if defined(_WIN32)
     TEST_IGNORE_MESSAGE("the host of the remote mode runs on Linux and macOS");
 #else
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("remote_host_silent", root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "host.sock", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "host.sock", .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_host_table.begun, CliRemoteCfg, .path = path, .err_msg = &err_msg),
                              why);
     // a connection that says nothing waits in the first place for its hello, for CLI_REMOTE_HELLO_MS
@@ -513,7 +513,7 @@ void test_a_connection_that_says_no_hello_leaves_the_next_free_place_to_a_second
     TEST_ASSERT_TRUE(platform_local_joined(path, &silent));
     for (unsigned int step = 0u; step < 20u; step += 1u)
     {
-        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = cli_clock_milliseconds(), .wait_ms = 5ULL);
+        (void)EMBED_CALL(cli_remote_host_table.step, CliRemoteCfg, .now_ms = clock_milliseconds(), .wait_ms = 5ULL);
     }
     // the near end comes second and takes the next free place, far inside the silent one's ten seconds
     memor.set(&(MemoriaCfg){.dst = &s_near_taken, .val = 0, .bytes = sizeof(s_near_taken)});
@@ -535,7 +535,7 @@ void test_a_connection_that_says_no_hello_leaves_the_next_free_place_to_a_second
 
 void test_the_far_tree_crosses_the_link_and_the_near_end_lists_each_folder_from_it(void)
 {
-    char root[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     cli_unity_folder("remote_tree", root);
     tree_file_written(root, "top.txt");
     tree_file_written(root, "inner/one.txt");

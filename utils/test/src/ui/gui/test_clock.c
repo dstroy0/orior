@@ -3,13 +3,13 @@
 // test_clock.c: the clock the window's modules read under the checks
 #include "test_clock.h"
 
-#undef cli_clock_milliseconds
-unsigned long long cli_clock_milliseconds(void);
+#undef clock_milliseconds
+unsigned long long clock_milliseconds(void);
 unsigned long long test_clock_milliseconds(void);
 
 unsigned long long g_test_clock_ms = GUI_TEST_CLOCK_MACHINE;
 
 unsigned long long test_clock_milliseconds(void)
 {
-    return (g_test_clock_ms != GUI_TEST_CLOCK_MACHINE) ? g_test_clock_ms : cli_clock_milliseconds();
+    return (g_test_clock_ms != GUI_TEST_CLOCK_MACHINE) ? g_test_clock_ms : clock_milliseconds();
 }

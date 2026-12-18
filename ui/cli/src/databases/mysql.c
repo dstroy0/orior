@@ -24,7 +24,7 @@ EMBED_INLINE int mysql_read(const MysqlCtx *args)
         if (args->mysql->start == args->mysql->end)
         {
             const long long got =
-                EMBED_CALL(cli_capacity_internal.socket_some, CliCapacityCtx, .sock = &args->mysql->socket,
+                EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &args->mysql->socket,
                            .bytes_out = args->mysql->in, .capacity = sizeof(args->mysql->in));
             if (got <= 0LL)
             {
@@ -57,7 +57,7 @@ int cli_mysql_packet(const CliMysqlFailureCtx *args)
         if (!EMBED_CALL(mysql_read, MysqlCtx, .mysql = args->mysql, .out = head, .size = sizeof(head)))
         {
             EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
-                       .message = cli_message("mysql.connection-broke-server-closed"));
+                       .message = command_line_message("mysql.connection-broke-server-closed"));
             return 0;
         }
         const unsigned long long length =
@@ -68,7 +68,7 @@ int cli_mysql_packet(const CliMysqlFailureCtx *args)
                         .out = fits ? args->mysql->packet + args->mysql->size : NULL, .size = length))
         {
             EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
-                       .message = cli_message("mysql.connection-broke-server-closed"));
+                       .message = command_line_message("mysql.connection-broke-server-closed"));
             return 0;
         }
         args->mysql->size += fits ? length : 0ULL;
@@ -80,7 +80,7 @@ int cli_mysql_packet(const CliMysqlFailureCtx *args)
     if (!fits)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = cli_message("mysql.packet-past-capacity-buffer"));
+                   .message = command_line_message("mysql.packet-past-capacity-buffer"));
     }
     return fits;
 }
@@ -93,7 +93,7 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
     if (args->size == 0ULL)
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
-        sent = EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->mysql->socket,
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = head, .size = sizeof(head));
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
@@ -102,9 +102,9 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
         last = ((args->size - at) < 0xffffffULL) ? (args->size - at) : 0xffffffULL;
         const unsigned char head[4] = {(unsigned char)(last & 0xffu), (unsigned char)((last >> 8u) & 0xffu),
                                        (unsigned char)((last >> 16u) & 0xffu), args->mysql->sequence};
-        sent = EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->mysql->socket,
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = head, .size = sizeof(head)) &&
-               EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->mysql->socket,
+               EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = args->payload + at, .size = last);
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
@@ -112,14 +112,14 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
     if (sent && (last == 0xffffffULL))
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
-        sent = EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->mysql->socket,
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = head, .size = sizeof(head));
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
     if (!sent)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
-                   .message = cli_message("mysql.connection-broke-server-closed-2"));
+                   .message = command_line_message("mysql.connection-broke-server-closed-2"));
     }
     return sent;
 }
@@ -132,7 +132,7 @@ void cli_mysql_failure_get(const CliMysqlFailureCtx *args)
     const int has_state = (args->size > 3u) && (args->payload[3] == '#');
     VerbaLinea message = {args->failure->message, sizeof(args->failure->message), 0ULL};
     const unsigned long long from = has_state ? 9ULL : 3ULL;
-    EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &message,
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &message,
                .text_bytes = args->payload + from, .length = (args->size > from) ? args->size - from : 0ULL);
     mmgr_line_finish(&message);
     VerbaLinea code_line = {args->failure->code, sizeof(args->failure->code), 0ULL};
@@ -141,7 +141,7 @@ void cli_mysql_failure_get(const CliMysqlFailureCtx *args)
     {
         mmgr_line_ch(&code_line, ' ');
         const unsigned long long after_code = (args->size > 4u) ? args->size - 4u : 0ULL;
-        EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &code_line,
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &code_line,
                    .text_bytes = args->payload + 4u, .length = (args->size >= 9u) ? 5ULL : after_code);
     }
     mmgr_line_finish(&code_line);
@@ -233,7 +233,7 @@ unsigned int cli_mysql_answer(const CliMysqlSizePasswordCtx *args)
     if (args->caching)
     {
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = args->password,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = CLI_POOL_BYTES}),
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}),
                    .digest = once);
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = once, .size = width,
                    .digest = twice);
@@ -245,7 +245,7 @@ unsigned int cli_mysql_answer(const CliMysqlSizePasswordCtx *args)
     else
     {
         EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = args->password,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = CLI_POOL_BYTES}),
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}),
                    .digest = once);
         EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = once, .size = width,
                    .digest = twice);

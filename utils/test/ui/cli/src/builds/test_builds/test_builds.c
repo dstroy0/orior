@@ -68,13 +68,13 @@ void test_an_update_of_the_snapshots_with_no_tree_open_is_refused(void)
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg, .root = NULL, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
-    TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("root.no-folder-open"), why);
 }
 
 void test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end(void)
 {
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("builds_update_snapshots", root);
@@ -82,8 +82,8 @@ void test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_fo
     // each wrapper writes its words into a file of the folder that it runs in
     cli_unity_file(root, "mvnw", "#!/bin/sh\necho \"$@\" > ran.txt\n");
     cli_unity_file(root, "mvnw.cmd", "@echo %* > ran.txt\r\n");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "mvnw", .joined = path);
-    if (g_cli_system_facts.program_end[0] == '\0')
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "mvnw", .joined = path);
+    if (g_system_facts.program_end[0] == '\0')
     {
         const char *const marked[4] = {"chmod", "+x", path, NULL};
         long long code = -1LL;
@@ -92,7 +92,7 @@ void test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_fo
     TEST_ASSERT_TRUE(EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg, .root = root,
                                 .err_msg = &err_msg));
     cli_build_snapshots_waited();
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "ran.txt", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "ran.txt", .joined = path);
     static char s_ran[256];
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_ran, sizeof(s_ran) - 1u);
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
@@ -102,9 +102,9 @@ void test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_fo
 
 void test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is(void)
 {
-    char root[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    char program[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char program[PATH_MAX_LEN];
     const char *flags[2] = {NULL, NULL};
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -153,13 +153,13 @@ static const char s_script[] =
     "    implementation(libs.versions.groovy.get())\n    integrationTestImplementation(\"x:y:1\")\n"
     "    constraints {\n        implementation(\"c:d:1\")\n    }\n}\n// } a brace in a comment\nval s = \"{\"\n";
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
-static char s_path[CLI_PATH_MAX_LEN];
+static char s_path[PATH_MAX_LEN];
 
 static char s_out[1u << 18u];
 
-static const CliJson *s_json;
+static const Json *s_json;
 
 // the findings of the script at `path` of the tree at `root`, `text` its text: the array's node in the shared tree
 static unsigned int findings_of(const char *root, const char *path, const char *text)
@@ -167,7 +167,7 @@ static unsigned int findings_of(const char *root, const char *path, const char *
     VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
     EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = root, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .out = &out);
-    unsigned int found = CLI_JSON_NONE;
+    unsigned int found = JSON_NONE;
     s_json = cli_unity_parsed(s_out, out.at, &found);
     return found;
 }
@@ -175,28 +175,28 @@ static unsigned int findings_of(const char *root, const char *path, const char *
 // the findings of the sample script in a tree with a catalog: the array's node
 static unsigned int script_findings(void)
 {
-    char gradle[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "gradle", .joined = gradle);
+    char gradle[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "gradle", .joined = gradle);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = gradle));
     cli_unity_file(s_root, "settings.gradle.kts", "rootProject.name = \"x\"\n");
     cli_unity_file(
         s_root, "gradle/libs.versions.toml",
         "[versions]\ngroovy = \"3\"\n[libraries]\ngroovy-core = { module = \"g:groovy\", version.ref = \"groovy\" }\n");
     cli_unity_file(s_root, "build.gradle.kts", s_script);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build.gradle.kts", .joined = s_path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build.gradle.kts", .joined = s_path);
     return findings_of(s_root, s_path, s_script);
 }
 
 // a tree with a catalog of aliases, versions and plugins, s_path its build script
 static void catalog_written(void)
 {
-    char gradle[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "gradle", .joined = gradle);
+    char gradle[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "gradle", .joined = gradle);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = gradle));
     cli_unity_file(s_root, "gradle/libs.versions.toml",
                    "[versions]\ngroovy = \"3\"\n[libraries]\ngroovy-core = \"g:groovy:3\"\ngroovy-json = \"g:json:3\"\n"
                    "[plugins]\nshadow = \"com.github.johnrengelman.shadow:8\"\n");
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build.gradle", .joined = s_path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "build.gradle", .joined = s_path);
 }
 
 static void gradle_set_up(void)
@@ -211,28 +211,28 @@ static void gradle_tear_down(void)
 
 void test_an_alias_the_catalog_does_not_define_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(script_findings(), "gradle-catalog", "libs.groovy.cor"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(script_findings(), "gradle-catalog", "libs.groovy.cor"));
 }
 
 void test_a_configuration_gradle_removed_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(script_findings(), "gradle-configuration", "`compile`"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(script_findings(), "gradle-configuration", "`compile`"));
 }
 
 void test_a_configuration_no_plugin_makes_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE,
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE,
                           cli_unity_finding(script_findings(), "gradle-configuration", "`implmentation`"));
 }
 
 void test_a_dependency_of_one_part_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(script_findings(), "gradle-notation", "onlyone"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(script_findings(), "gradle-notation", "onlyone"));
 }
 
 void test_a_snapshot_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(script_findings(), "snapshot", NULL));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(script_findings(), "snapshot", NULL));
 }
 
 void test_nothing_else_is_found(void)
@@ -245,9 +245,9 @@ void test_the_nearest_configuration_is_offered(void)
 {
     const unsigned int typo = cli_unity_finding(script_findings(), "gradle-configuration", "`implmentation`");
     const unsigned int fix =
-        EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json,
-                   .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
-                                       .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                   .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                       .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = s_json, .object = typo, .name = "data"),
                                        .name = "orior"),
                    .index = 0u);
@@ -258,17 +258,17 @@ void test_the_nearest_alias_replaces_the_wrong_one(void)
 {
     const unsigned int cor = cli_unity_finding(script_findings(), "gradle-catalog", "libs.groovy.cor");
     const unsigned int fix =
-        EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = s_json,
-                   .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
-                                       .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = s_json,
+                   .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = s_json,
+                                       .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                             .json_read = s_json, .object = cor, .name = "data"),
                                        .name = "orior"),
                    .index = 0u);
     TEST_ASSERT_EQUAL_STRING(
         "groovy.core",
-        cli_unity_member_text(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                          .json_read = s_json,
-                                         .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                         .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                              .json_read = s_json, .object = fix, .name = "edits"),
                                          .index = 0u),
                               "text"));
@@ -278,13 +278,13 @@ void test_a_block_left_open_is_the_only_finding(void)
 {
     const unsigned int found = findings_of("/none", "/none/build.gradle", "dependencies {\n  implementation 'a:b:1'\n");
     TEST_ASSERT_EQUAL_UINT(1u, s_json->node[found].count);
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(found, NULL, "`dependencies`"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(found, NULL, "`dependencies`"));
 }
 
 void test_a_catalogs_aliases_complete_after_a_dot(void)
 {
     catalog_written();
-    const CliCompletions *const items =
+    const Completions *const items =
         cli_unity_build_completed(s_root, s_path, "dependencies {\n    implementation libs.groovy.");
     TEST_ASSERT_EQUAL_UINT(2u, items->count);
     TEST_ASSERT_TRUE(cli_unity_completes(items, "core"));
@@ -334,21 +334,21 @@ void test_nothing_completes_in_a_string(void)
 void test_every_scripts_memory_is_released(void)
 {
     (void)script_findings();
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_gradle_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_gradle_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_gradle_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_gradle_owner));
 }
 
 void test_every_catalogs_memory_is_released(void)
 {
     (void)script_findings();
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_versions_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_versions_owner));
 }
 
 void test_the_findings_memory_is_released_once_written(void)
 {
     (void)script_findings();
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_build_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_build_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_build_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_build_owner));
 }
 
 // ---- the cases of the first suite test_maven ----
@@ -375,7 +375,7 @@ static const char s_pom[] =
 
 static char maven_s_out[1u << 18u];
 
-static const CliJson *maven_s_json;
+static const Json *maven_s_json;
 
 // the findings of `text`, the POM at `path` of the tree at `root`, read into the shared tree: the array's node
 static unsigned int maven_findings_of(const char *root, const char *path, const char *text)
@@ -383,7 +383,7 @@ static unsigned int maven_findings_of(const char *root, const char *path, const 
     VerbaLinea out = {maven_s_out, sizeof(maven_s_out), 0ULL};
     EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = root, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .out = &out);
-    unsigned int found = CLI_JSON_NONE;
+    unsigned int found = JSON_NONE;
     maven_s_json = cli_unity_parsed(maven_s_out, out.at, &found);
     return found;
 }
@@ -391,10 +391,10 @@ static unsigned int maven_findings_of(const char *root, const char *path, const 
 // the first fix of a finding
 static unsigned int first_fix(unsigned int finding)
 {
-    return EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = maven_s_json,
+    return EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = maven_s_json,
                       .array =
-                          EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = maven_s_json,
-                                     .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                          EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = maven_s_json,
+                                     .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                           .json_read = maven_s_json, .object = finding, .name = "data"),
                                      .name = "orior"),
                       .index = 0u);
@@ -418,7 +418,7 @@ void test_each_fault_of_the_pom_is_found(void)
     const unsigned int found = maven_findings_of("/tree", "/tree/pom.xml", s_pom);
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        TEST_ASSERT_NOT_EQUAL_MESSAGE(CLI_JSON_NONE, cli_unity_finding(found, s_faults[at][0], s_faults[at][1]),
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(JSON_NONE, cli_unity_finding(found, s_faults[at][0], s_faults[at][1]),
                                       s_faults[at][0]);
     }
 }
@@ -441,7 +441,7 @@ void test_a_dependency_listed_again_past_the_cells_first_size_is_found(void)
               "</dependencies>\n</project>\n");
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&pom));
     const unsigned int found = maven_findings_of("/tree", "/tree/pom.xml", s_long);
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(found, "pom-duplicate", "g:many0"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(found, "pom-duplicate", "g:many0"));
     TEST_ASSERT_EQUAL_UINT(1u, maven_s_json->node[found].count);
 }
 
@@ -456,7 +456,7 @@ void test_a_misnamed_elements_fix_renames_the_opening_and_closing_tag(void)
     const unsigned int found = maven_findings_of("/tree", "/tree/pom.xml", s_pom);
     const unsigned int fix = first_fix(cli_unity_finding(found, "pom-element", NULL));
     TEST_ASSERT_EQUAL_UINT(2u, maven_s_json
-                                   ->node[EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                   ->node[EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                      .json_read = maven_s_json, .object = fix, .name = "edits")]
                                    .count);
 }
@@ -467,9 +467,9 @@ void test_a_propertys_fix_offers_its_nearest_name(void)
     const unsigned int fix = first_fix(cli_unity_finding(found, "pom-property", NULL));
     TEST_ASSERT_EQUAL_STRING(
         "junit.version",
-        cli_unity_member_text(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                          .json_read = maven_s_json,
-                                         .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                         .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                              .json_read = maven_s_json, .object = fix, .name = "edits"),
                                          .index = 0u),
                               "text"));
@@ -480,7 +480,7 @@ void test_a_snapshot_offers_the_command_that_fetches_its_newest_build(void)
     const unsigned int found = maven_findings_of("/tree", "/tree/pom.xml", s_pom);
     const unsigned int fix = first_fix(cli_unity_finding(found, "snapshot", NULL));
     TEST_ASSERT_EQUAL_STRING("mvn -U dependency:get -Dartifact=s:snap:1.1-SNAPSHOT",
-                             cli_unity_member_text(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                             cli_unity_member_text(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                               .json_read = maven_s_json, .object = fix, .name = "run"),
                                                    "line"));
 }
@@ -488,21 +488,21 @@ void test_a_snapshot_offers_the_command_that_fetches_its_newest_build(void)
 void test_broken_xml_is_found(void)
 {
     const unsigned int broken = maven_findings_of("/t", POM_PATH, "<project>\n  <dependencies>\n  </project>\n");
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(broken, NULL, "`<dependencies>` is not closed"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(broken, NULL, "`<dependencies>` is not closed"));
 }
 
 void test_every_xml_files_memory_is_released(void)
 {
     (void)maven_findings_of("/tree", "/tree/pom.xml", s_pom);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_xml_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_xml_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_xml_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_xml_owner));
 }
 
 void test_every_models_memory_is_released(void)
 {
     (void)maven_findings_of("/tree", "/tree/pom.xml", s_pom);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_maven_model_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_maven_model_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_maven_model_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_maven_model_owner));
 }
 
 // ---- the cases of the first suite test_scons ----
@@ -513,21 +513,21 @@ static const char s_top[] = "env = Environment(CPPPATH=['include'])\nExport('env
 
 static const char s_sub[] = "Import('env libs tools')\nenv.Program('hello', ['hello.c'])\n";
 
-static char s_dir[CLI_PATH_MAX_LEN];
+static char s_dir[PATH_MAX_LEN];
 
 static char scons_s_out[1u << 18u];
 
-static const CliJson *scons_s_json;
+static const Json *scons_s_json;
 
 // the findings of the file `name` of the folder, `text` its text, read into the shared tree: its node
 static unsigned int scons_findings_of(const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = name, .joined = path);
     VerbaLinea out = {scons_s_out, sizeof(scons_s_out), 0ULL};
     EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = s_dir, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .out = &out);
-    unsigned int found = CLI_JSON_NONE;
+    unsigned int found = JSON_NONE;
     scons_s_json = cli_unity_parsed(scons_s_out, out.at, &found);
     return found;
 }
@@ -535,7 +535,7 @@ static unsigned int scons_findings_of(const char *name, const char *text)
 // the message of a finding
 static const char *message_of(unsigned int finding)
 {
-    return cli_unity_member_text(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+    return cli_unity_member_text(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                             .json_read = scons_s_json, .object = finding, .name = "message"),
                                  "value");
 }
@@ -544,14 +544,14 @@ static const char *message_of(unsigned int finding)
 static unsigned long long range_number(unsigned int finding, const char *end, const char *name)
 {
     const unsigned int number = EMBED_CALL(
-        cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = scons_s_json,
-        .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = scons_s_json,
-                             .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        json_tree_object.json_member, JsonTreeObjectCfg, .json_read = scons_s_json,
+        .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = scons_s_json,
+                             .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                   .json_read = scons_s_json, .object = finding, .name = "range"),
                              .name = end),
         .name = name);
     unsigned long long value = 0ULL;
-    for (unsigned long long at = 0ULL; EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+    for (unsigned long long at = 0ULL; EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                   .json_read = scons_s_json, .node = number, .type = CFG_JSON_NUMBER) &&
                                        (at < scons_s_json->node[number].length);
          at += 1ULL)
@@ -568,7 +568,7 @@ typedef struct
     int found;
 } SconsName;
 
-static void name_defined(const CliEachNameSizeCfg *args)
+static void name_defined(const EachNameSizeCfg *args)
 {
     SconsName *const defined = args->context;
     defined->found |=
@@ -578,10 +578,10 @@ static void name_defined(const CliEachNameSizeCfg *args)
 
 static void scons_set_up(void)
 {
-    char src[CLI_PATH_MAX_LEN];
+    char src[PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("scons", s_dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "src", .joined = src);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "src", .joined = src);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = src));
     cli_unity_file(s_dir, "SConstruct", s_top);
     cli_unity_file(s_dir, "src/SConscript", s_sub);
@@ -596,10 +596,10 @@ void test_each_named_script_that_is_missing_is_a_finding(void)
     const unsigned int found = scons_findings_of("SConstruct", s_top);
     TEST_ASSERT_EQUAL_UINT(2u, scons_s_json->node[found].count);
     CLI_TEST_ASSERT_CONTAINS("`lib/SConscript`",
-                             message_of(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                             message_of(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                    .json_read = scons_s_json, .array = found, .index = 0u)));
     CLI_TEST_ASSERT_CONTAINS("`gone/SConscript`",
-                             message_of(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                             message_of(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                    .json_read = scons_s_json, .array = found, .index = 1u)));
 }
 
@@ -608,14 +608,14 @@ void test_an_imported_name_nothing_exports_is_a_finding(void)
     const unsigned int found = scons_findings_of("src/SConscript", s_sub);
     TEST_ASSERT_EQUAL_UINT(1u, scons_s_json->node[found].count);
     TEST_ASSERT_EQUAL_STRING("`tools` is imported here, and no SConstruct or SConscript of the project exports it",
-                             message_of(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                             message_of(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                    .json_read = scons_s_json, .array = found, .index = 0u)));
 }
 
 void test_the_finding_is_positioned_on_the_name(void)
 {
     const unsigned int found = scons_findings_of("src/SConscript", s_sub);
-    const unsigned int finding = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+    const unsigned int finding = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = scons_s_json, .array = found, .index = 0u);
     TEST_ASSERT_EQUAL_UINT64(0ULL, range_number(finding, "start", "line"));
     TEST_ASSERT_EQUAL_UINT64(17ULL, range_number(finding, "start", "character"));
@@ -624,8 +624,8 @@ void test_the_finding_is_positioned_on_the_name(void)
 
 void test_an_imported_name_is_defined_for_the_script(void)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "src/SConscript", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "src/SConscript", .joined = path);
     SconsName name = {"libs", 0};
     EMBED_CALL(cli_builds_path_text.build_input_names, CliBuildsPathTextCfg, .path = path, .text = s_sub,
                .size = sizeof(s_sub) - 1u, .each = name_defined, .context = &name);
@@ -634,8 +634,8 @@ void test_an_imported_name_is_defined_for_the_script(void)
 
 void test_sconss_own_name_is_defined_for_the_script(void)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "src/SConscript", .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "src/SConscript", .joined = path);
     SconsName name = {"Program", 0};
     EMBED_CALL(cli_builds_path_text.build_input_names, CliBuildsPathTextCfg, .path = path, .text = s_sub,
                .size = sizeof(s_sub) - 1u, .each = name_defined, .context = &name);
@@ -657,7 +657,7 @@ static const char s_catalog[] =
 
 static char version_catalog_s_out[1u << 18u];
 
-static const CliJson *version_catalog_s_json;
+static const Json *version_catalog_s_json;
 
 // the findings of the catalog: the array's node in the shared tree
 static unsigned int catalog_findings(void)
@@ -665,7 +665,7 @@ static unsigned int catalog_findings(void)
     VerbaLinea out = {version_catalog_s_out, sizeof(version_catalog_s_out), 0ULL};
     EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = "/tree", .path = CATALOG_PATH, .text = s_catalog,
                .size = sizeof(s_catalog) - 1u, .out = &out);
-    unsigned int found = CLI_JSON_NONE;
+    unsigned int found = JSON_NONE;
     version_catalog_s_json = cli_unity_parsed(version_catalog_s_out, out.at, &found);
     return found;
 }
@@ -681,47 +681,47 @@ static void version_catalog_tear_down(void)
 
 void test_a_version_reference_no_version_names_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(catalog_findings(), "catalog-reference", "`grovy`"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(catalog_findings(), "catalog-reference", "`grovy`"));
 }
 
 void test_a_bundles_library_no_library_names_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(catalog_findings(), "catalog-reference", "`groovy-jsn`"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(catalog_findings(), "catalog-reference", "`groovy-jsn`"));
 }
 
 void test_a_library_of_two_parts_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(catalog_findings(), "catalog-library", "only:two"));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(catalog_findings(), "catalog-library", "only:two"));
 }
 
 void test_a_snapshot_is_a_note(void)
 {
     const unsigned int snapshot = cli_unity_finding(catalog_findings(), "snapshot", NULL);
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, snapshot);
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, snapshot);
     const unsigned int severity =
-        EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = version_catalog_s_json,
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = version_catalog_s_json,
                    .object = snapshot, .name = "severity");
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+    TEST_ASSERT_TRUE(EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                 .json_read = version_catalog_s_json, .node = severity, .type = CFG_JSON_NUMBER));
     TEST_ASSERT_EQUAL_CHAR('3', version_catalog_s_json->text[version_catalog_s_json->node[severity].text]);
 }
 
 void test_a_section_no_catalog_has_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(catalog_findings(), "catalog-section", NULL));
+    TEST_ASSERT_NOT_EQUAL(JSON_NONE, cli_unity_finding(catalog_findings(), "catalog-section", NULL));
 }
 
 void test_the_nearest_version_is_offered(void)
 {
     const unsigned int grovy = cli_unity_finding(catalog_findings(), "catalog-reference", "`grovy`");
     const unsigned int fixes =
-        EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = version_catalog_s_json,
-                   .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = version_catalog_s_json,
+                   .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                         .json_read = version_catalog_s_json, .object = grovy, .name = "data"),
                    .name = "orior");
     TEST_ASSERT_EQUAL_STRING(
         "Change to groovy",
-        cli_unity_member_text(EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        cli_unity_member_text(EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                          .json_read = version_catalog_s_json, .array = fixes, .index = 0u),
                               "title"));
 }
@@ -730,16 +730,16 @@ void test_a_snapshot_offers_the_command_that_refreshes_it(void)
 {
     const unsigned int snapshot = cli_unity_finding(catalog_findings(), "snapshot", NULL);
     const unsigned int refresh =
-        EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = version_catalog_s_json,
+        EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = version_catalog_s_json,
                    .array = EMBED_CALL(
-                       cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = version_catalog_s_json,
-                       .object = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                       json_tree_object.json_member, JsonTreeObjectCfg, .json_read = version_catalog_s_json,
+                       .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                             .json_read = version_catalog_s_json, .object = snapshot, .name = "data"),
                        .name = "orior"),
                    .index = 0u);
     TEST_ASSERT_EQUAL_STRING(
         "gradle --refresh-dependencies dependencies",
-        cli_unity_member_text(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        cli_unity_member_text(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                          .json_read = version_catalog_s_json, .object = refresh, .name = "run"),
                               "line"));
 }
@@ -753,8 +753,8 @@ void test_version_catalog_nothing_else_is_found(void)
 void test_version_catalog_every_catalogs_memory_is_released(void)
 {
     (void)catalog_findings();
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_versions_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_versions_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_versions_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_versions_owner));
 }
 
 // ---- each first suite's fixture, by the cases that came from it ----
@@ -819,7 +819,7 @@ static int fixture_holds(const char *const *cases)
 {
     for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = POOL_BYTES}))
         {
             return 1;
         }

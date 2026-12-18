@@ -4,7 +4,7 @@
 // barrier that stops the check, lifted a step, and the copy checked again, as far as each barrier's ceiling
 #include "../../../../includes/pool/pool.h"
 #include "validate_internal.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -12,14 +12,14 @@
 CliValidateWorkState *cli_validate_work_taken(void)
 {
     // the work lives within one validation: a cell of the temporary tier
-    CliValidateWorkState *const work = g_platform_guard->temporary_buf_alloc(sizeof(*work), g_cli_plugins_owner);
+    CliValidateWorkState *const work = g_platform_guard->temporary_buf_alloc(sizeof(*work), g_plugins_owner);
     if (work == NULL)
     {
         return NULL;
     }
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &work->json,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &work->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &work->manifest,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &work->manifest,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     work->output = NULL;
     work->output_size = 0ULL;
@@ -28,11 +28,11 @@ CliValidateWorkState *cli_validate_work_taken(void)
 
 unsigned int cli_validate_key_get(const CliValidateAtCtx *args)
 {
-    const GuiTool *const tool = &args->work->tool;
+    const Tool *const tool = &args->work->tool;
     unsigned int key = 0u;
     while ((key < args->at) &&
            (!cellul.eq(&(CatenaFinitaCfg){
-               .src = tool->barriers[key].name, .other = tool->barriers[args->at].name, .cap = CLI_POOL_BYTES})))
+               .src = tool->barriers[key].name, .other = tool->barriers[args->at].name, .cap = POOL_BYTES})))
     {
         key += 1u;
     }
@@ -41,7 +41,7 @@ unsigned int cli_validate_key_get(const CliValidateAtCtx *args)
 
 unsigned int cli_validate_grown_keys(const CliValidateCtx *args)
 {
-    const GuiTool *const tool = &args->work->tool;
+    const Tool *const tool = &args->work->tool;
     unsigned int count = 0u;
     for (unsigned int key = 0u; key < tool->barrier_count; key += 1u)
     {
@@ -50,7 +50,7 @@ unsigned int cli_validate_grown_keys(const CliValidateCtx *args)
             continue;
         }
         unsigned int place = count;
-        while ((place > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg,
+        while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
                                            .one = tool->barriers[args->keys[place - 1u]].name,
                                            .other_pointer = tool->barriers[key].name) > 0))
         {
@@ -67,13 +67,13 @@ typedef struct
 {
     const char *path;
     char *project;
-    const CliWords *words;
+    const Words *words;
     unsigned int from;
     unsigned int settings;
     double seconds;
     const int *hit;
     unsigned int hits;
-    char (*names)[CLI_NAME_MAX_LEN];
+    char (*names)[NAME_MAX_LEN];
     unsigned long long *values;
     const char *text;
     unsigned long long size;
@@ -85,37 +85,37 @@ typedef struct
     CliValidateWorkState *work;
 } ValidateCtx;
 // the folder above `path`, nearest first, that contains one of the files that the tool's run names as the mark of a
-// project. It goes into `project`, sized for CLI_PATH_MAX_LEN. 1, or 0 where none does
+// project. It goes into `project`, sized for PATH_MAX_LEN. 1, or 0 where none does
 EMBED_INLINE int validate_project_get(const ValidateCtx *args)
 {
     const char *path = args->path;
-    const CliJson *const json = &args->work->json;
+    const Json *const json = &args->work->json;
     const unsigned int marks = args->work->tool.project;
-    char here[CLI_PATH_MAX_LEN];
-    char above[CLI_PATH_MAX_LEN];
-    int has = EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = here);
+    char here[PATH_MAX_LEN];
+    char above[PATH_MAX_LEN];
+    int has = EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = here);
     while (has)
     {
-        for (unsigned int index = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                                 .json_read = json, .array = marks, .index = index) != CLI_JSON_NONE;
+        for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                 .json_read = json, .array = marks, .index = index) != JSON_NONE;
              index += 1u)
         {
-            char marked[CLI_PATH_MAX_LEN];
-            EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = here,
+            char marked[PATH_MAX_LEN];
+            EMBED_CALL(root_internal.full, JupyterRootCtx, .root = here,
                        .relative = EMBED_CALL(
-                           cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                           json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = json, .array = marks, .index = index),
                            .length_pointer = NULL),
                        .joined = marked);
             if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = marked))
             {
-                memor.cpy(&(MemoriaCfg){.dst = args->project, .src = here, .bytes = CLI_PATH_MAX_LEN});
+                memor.cpy(&(MemoriaCfg){.dst = args->project, .src = here, .bytes = PATH_MAX_LEN});
                 return 1;
             }
         }
-        has = EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = here, .out = above);
-        memor.cpy(&(MemoriaCfg){.dst = here, .src = above, .bytes = CLI_PATH_MAX_LEN});
+        has = EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = here, .out = above);
+        memor.cpy(&(MemoriaCfg){.dst = here, .src = above, .bytes = PATH_MAX_LEN});
     }
     return 0;
 }
@@ -130,10 +130,10 @@ EMBED_INLINE void validate_check_print(const ValidateCtx *args)
     for (unsigned int at = 0u; at < args->settings; at += 1u)
     {
         mmgr_line_put(&out, (at > 0u) ? "," : "");
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &out,
                    .text = args->words->word_text[args->from + at],
                    .length = cellul.len(
-                       &(CatenaFinitaCfg){.src = args->words->word_text[args->from + at], .cap = CLI_POOL_BYTES}));
+                       &(CatenaFinitaCfg){.src = args->words->word_text[args->from + at], .cap = POOL_BYTES}));
     }
     unsigned long long errors = 0ULL;
     for (unsigned int at = 0u; at < messages->count; at += 1u)
@@ -141,25 +141,25 @@ EMBED_INLINE void validate_check_print(const ValidateCtx *args)
         errors += (messages->message[at].severity == 1u) ? 1ULL : 0ULL;
     }
     mmgr_line_put(&out, "],\"seconds\":");
-    EMBED_CALL(cli_json_tree_out_value.json_double, CliJsonTreeOutValueCfg, .out = &out, .value_f64 = args->seconds);
+    EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = &out, .value_f64 = args->seconds);
     mmgr_line_put(&out, ",\"errors\":");
     mmgr_line_decimal(&out, errors, 1u);
     mmgr_line_put(&out, ",\"barriers\":[");
-    const GuiTool *const tool = &args->work->tool;
+    const Tool *const tool = &args->work->tool;
     for (unsigned int at = 0u; at < args->hits; at += 1u)
     {
         // the call writes once a name that the one before it wrote
         if ((at > 0u) && (cellul.eq(&(CatenaFinitaCfg){.src = tool->barriers[args->hit[at]].name,
                                                        .other = tool->barriers[args->hit[at - 1u]].name,
-                                                       .cap = CLI_POOL_BYTES})))
+                                                       .cap = POOL_BYTES})))
         {
             continue;
         }
         mmgr_line_put(&out, (at > 0u) ? "," : "");
         EMBED_CALL(
-            cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &out,
+            json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &out,
             .text = tool->barriers[args->hit[at]].name,
-            .length = cellul.len(&(CatenaFinitaCfg){.src = tool->barriers[args->hit[at]].name, .cap = CLI_POOL_BYTES}));
+            .length = cellul.len(&(CatenaFinitaCfg){.src = tool->barriers[args->hit[at]].name, .cap = POOL_BYTES}));
     }
     mmgr_line_put(&out, "]}");
     if (mmgr_line_ok(&out))
@@ -172,7 +172,7 @@ EMBED_INLINE void validate_check_print(const ValidateCtx *args)
 // any moved
 EMBED_INLINE int validate_grow(const ValidateCtx *args)
 {
-    const GuiTool *const tool = &args->work->tool;
+    const Tool *const tool = &args->work->tool;
     int moved = 0;
     for (unsigned int at = 0u; at < args->hits; at += 1u)
     {
@@ -204,7 +204,7 @@ EMBED_INLINE int validate_grow(const ValidateCtx *args)
 // a name takes the place of an earlier one. They go into `names` and `values`. Their count
 EMBED_INLINE unsigned int validate_options(const ValidateCtx *args)
 {
-    const GuiTool *const tool = &args->work->tool;
+    const Tool *const tool = &args->work->tool;
     unsigned int keys[CLI_VALIDATE_BARRIERS];
     const unsigned int grown =
         EMBED_CALL(cli_validate_internal.grown_keys, CliValidateCtx, .work = args->work, .keys = keys);
@@ -212,15 +212,15 @@ EMBED_INLINE unsigned int validate_options(const ValidateCtx *args)
     for (unsigned int key = 0u; key < grown; key += 1u)
     {
         const char *const lift = tool->barriers[keys[key]].lift;
-        if (!cellul.starts(&(CatenaFinitaCfg){.src = lift, .other = "-D", .cap = CLI_POOL_BYTES}))
+        if (!cellul.starts(&(CatenaFinitaCfg){.src = lift, .other = "-D", .cap = POOL_BYTES}))
         {
             continue;
         }
-        char name[CLI_NAME_MAX_LEN];
-        const char *const equal = cellul.chr(&(CatenaFinitaCfg){.src = lift + 2, .cap = CLI_POOL_BYTES, .byte = '='});
+        char name[NAME_MAX_LEN];
+        const char *const equal = cellul.chr(&(CatenaFinitaCfg){.src = lift + 2, .cap = POOL_BYTES, .byte = '='});
         const embed_word length = (equal != NULL)
                                       ? (embed_word)(equal - lift - 2)
-                                      : cellul.len(&(CatenaFinitaCfg){.src = lift + 2, .cap = CLI_POOL_BYTES});
+                                      : cellul.len(&(CatenaFinitaCfg){.src = lift + 2, .cap = POOL_BYTES});
         if (length >= sizeof(name))
         {
             continue;
@@ -228,13 +228,13 @@ EMBED_INLINE unsigned int validate_options(const ValidateCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = name, .src = lift + 2, .bytes = length});
         name[length] = '\0';
         unsigned int place = 0u;
-        while ((place < count) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->names[place],
+        while ((place < count) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = args->names[place],
                                               .other_pointer = name) < 0))
         {
             place += 1u;
         }
         if ((place == count) ||
-            (!cellul.eq(&(CatenaFinitaCfg){.src = args->names[place], .other = name, .cap = CLI_POOL_BYTES})))
+            (!cellul.eq(&(CatenaFinitaCfg){.src = args->names[place], .other = name, .cap = POOL_BYTES})))
         {
             memor.move_up(&(MemoriaCfg){.dst = args->names[place + 1u],
                                         .src = args->names[place],
@@ -279,7 +279,7 @@ EMBED_INLINE int validate_checks_run(const ValidateCtx *args)
             !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = args->copy,
                         .bytes = args->work->copy, .size = copied))
         {
-            cli_message_put(&(CliMessageCfg){.id = "validate.cannot-write",
+            command_line_message_put(&(MessageCfg){.id = "validate.cannot-write",
                                              .out = err_msg,
                                              .names = (const char *const[]){"copy"},
                                              .values = (const char *const[]){args->copy},
@@ -288,7 +288,7 @@ EMBED_INLINE int validate_checks_run(const ValidateCtx *args)
         }
         unsigned int from = 0u;
         unsigned int settings = 0u;
-        char dir[CLI_PATH_MAX_LEN];
+        char dir[PATH_MAX_LEN];
         double seconds = 0.0;
         if (!EMBED_CALL(cli_validate_program_internal.command_for, CliValidateProgramCtx, .work = args->work,
                         .program = program, .file = args->copy, .project = project, .words = &args->work->checks_words,
@@ -340,34 +340,34 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     VerbaLinea *report = args->report;
-    const GuiTool *const tool = &args->work->tool;
-    CliJson *const json = &args->work->manifest;
+    const Tool *const tool = &args->work->tool;
+    Json *const json = &args->work->manifest;
     g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
+    const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = json, .nodes_more = 0u, .text_more = 0ULL);
-    unsigned int chain = CLI_JSON_NONE;
-    for (unsigned int index = 0u; (chain == CLI_JSON_NONE) &&
-                                  (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = manifest, .index = index) != CLI_JSON_NONE);
+    unsigned int chain = JSON_NONE;
+    for (unsigned int index = 0u; (chain == JSON_NONE) &&
+                                  (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                              .json_read = json, .array = manifest, .index = index) != JSON_NONE);
          index += 1u)
     {
-        const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = json, .array = manifest, .index = index);
         const char *const id =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = one, .name = "id"),
                        .length_pointer = NULL);
         chain = ((id != NULL) &&
-                 (cellul.eq(&(CatenaFinitaCfg){.src = id, .other = tool->toolchain, .cap = CLI_POOL_BYTES})))
+                 (cellul.eq(&(CatenaFinitaCfg){.src = id, .other = tool->toolchain, .cap = POOL_BYTES})))
                     ? one
-                    : CLI_JSON_NONE;
+                    : JSON_NONE;
     }
-    if (chain == CLI_JSON_NONE)
+    if (chain == JSON_NONE)
     {
-        cli_message_put(&(CliMessageCfg){.id = "validate.toolchain-manifest-no",
+        command_line_message_put(&(MessageCfg){.id = "validate.toolchain-manifest-no",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"toolchain"},
                                          .values = (const char *const[]){tool->toolchain},
@@ -375,31 +375,31 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
         return 0;
     }
     unsigned int count = 0u;
-    char (*const folders)[CLI_PATH_MAX_LEN] = cli_toolchains_path_allocated(&count, g_cli_plugins_owner);
-    EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = json, .tool = chain,
-               .path_callback = (const char (*)[CLI_PATH_MAX_LEN])folders, .count = count, .found = &args->work->found);
-    g_platform_guard->buf_release(folders, g_cli_plugins_owner);
+    char (*const folders)[PATH_MAX_LEN] = toolchains_path_allocated(&count, g_plugins_owner);
+    EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = json, .tool = chain,
+               .path_callback = (const char (*)[PATH_MAX_LEN])folders, .count = count, .found = &args->work->found);
+    g_platform_guard->buf_release(folders, g_plugins_owner);
     if (!args->work->found.has_program)
     {
         const char *const name =
-            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = chain, .name = "name"),
                        .length_pointer = NULL);
-        cli_message_put(&(CliMessageCfg){.id = "validate.not-found-use-file",
+        command_line_message_put(&(MessageCfg){.id = "validate.not-found-use-file",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"toolchain"},
                                          .values = (const char *const[]){(name != NULL) ? name : tool->toolchain},
                                          .count = 1u});
         return 0;
     }
-    char project[CLI_PATH_MAX_LEN];
+    char project[PATH_MAX_LEN];
     const int has_project =
         EMBED_CALL(validate_project_get, ValidateCtx, .work = args->work, .path = path, .project = project);
     if (!EMBED_CALL(cli_validate_text_internal.code_get, CliValidateTextCtx, .work = args->work, .text = text,
                     .size = size))
     {
-        cli_message_put(&(CliMessageCfg){.id = "validate.larger-than-impero-supports",
+        command_line_message_put(&(MessageCfg){.id = "validate.larger-than-impero-supports",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){path},
@@ -413,31 +413,31 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
         cli_validate_theorems_in(args->work);
     }
     const unsigned long long lines =
-        EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg, .text = text, .size = size, .byte = '\n');
+        EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = text, .size = size, .byte = '\n');
     args->work->lines = lines + (((size > 0ULL) && (text[size - 1ULL] != '\n')) ? 1ULL : 0ULL);
-    char folder[CLI_PATH_MAX_LEN];
-    char copy_name[CLI_PATH_MAX_LEN];
-    char copy[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char copy_name[PATH_MAX_LEN];
+    char copy[PATH_MAX_LEN];
     // the file's name, past the last byte that the system reads between a path's parts
-    const char *const base = path + EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = path,
-                                               .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}),
-                                               .set = g_cli_system_facts.path_separators);
+    const char *const base = path + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
+                                               .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}),
+                                               .set = g_system_facts.path_separators);
     const char *const dot =
-        EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = base,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES}), .byte = '.');
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = base,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}), .byte = '.');
     const embed_word stem = ((dot != NULL) && (dot > base))
                                 ? (embed_word)(dot - base)
-                                : cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES});
+                                : cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES});
     VerbaLinea copy_line = {copy_name, sizeof(copy_name), 0ULL};
     mmgr_line_ch(&copy_line, '.');
     mmgr_line_put_n(&copy_line, base, stem);
     mmgr_line_put(&copy_line, ".validate.");
-    mmgr_line_decimal(&copy_line, cli_process_own(), 1u);
+    mmgr_line_decimal(&copy_line, process_own(), 1u);
     mmgr_line_put(&copy_line, ".lean");
     mmgr_line_finish(&copy_line);
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
     {
-        EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = copy_name, .joined = copy);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = folder, .relative = copy_name, .joined = copy);
     }
     else
     {
@@ -461,7 +461,7 @@ int cli_on_validate(const CliValidatePathCfg *args)
     CliValidateWorkState *const work = cli_validate_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("validate.not-enough-memory-validate"));
+        mmgr_line_put(args->err_msg, command_line_message("validate.not-enough-memory-validate"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = work->has_grown, .val = 0, .bytes = sizeof(work->has_grown)});
@@ -478,7 +478,7 @@ int cli_on_validate(const CliValidatePathCfg *args)
     int validated = 0;
     if (!EMBED_CALL(cli_validate_id_internal.tool_read, CliValidateIdCtx, .work = work, .id = args->id_read))
     {
-        cli_message_put(&(CliMessageCfg){.id = "validate.no-tool-plugin",
+        command_line_message_put(&(MessageCfg){.id = "validate.no-tool-plugin",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"id_read"},
                                          .values = (const char *const[]){args->id_read},
@@ -487,12 +487,12 @@ int cli_on_validate(const CliValidatePathCfg *args)
     else
     {
         unsigned long long size = 0ULL;
-        const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->path,
-                                                      .size_pointer = &size, .owner = g_cli_plugins_owner);
+        const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = args->path,
+                                                      .size_pointer = &size, .owner = g_plugins_owner);
         if ((bytes == NULL) ||
-            !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
+            !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
         {
-            cli_message_put(&(CliMessageCfg){.id = "pages.cannot-read",
+            command_line_message_put(&(MessageCfg){.id = "pages.cannot-read",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"path"},
                                              .values = (const char *const[]){args->path},
@@ -504,15 +504,15 @@ int cli_on_validate(const CliValidatePathCfg *args)
                 EMBED_CALL(validate_text, ValidateCtx, .work = work, .path = args->path, .text = (const char *)bytes,
                            .size = size, .report = args->report, .err_msg = args->err_msg);
         }
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_plugins_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_plugins_owner);
     }
     g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work->manifest.node, mmgr_owner_of_buf(platform_pool_series(), work->manifest.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->manifest),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work->manifest),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->buf_release(work->output, g_cli_plugins_owner);
-    g_platform_guard->buf_release(work, g_cli_plugins_owner);
+    g_platform_guard->buf_release(work->output, g_plugins_owner);
+    g_platform_guard->buf_release(work, g_plugins_owner);
     return validated;
 }

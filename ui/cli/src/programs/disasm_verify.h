@@ -14,10 +14,10 @@
 //
 // The output has one row for each function: the function, and how many instructions each reader gave. Then "same", or
 // where they first differ, with each reader's index, address and mnemonic there. Exit 0 where every function reads the
-// same, and 1 where one differs. Exit CLI_NO_CODE where a tool is not there or a step fails, which goes to the errors.
+// same, and 1 where one differs. Exit NO_CODE where a tool is not there or a step fails, which goes to the errors.
 #ifndef DISASM_VERIFY_H
 #define DISASM_VERIFY_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDisasmVerifyCountCfg CliDisasmVerifyCountCfg;
@@ -72,7 +72,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args);
 unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args);
 // the symbol of `name` in the program's symbols as llvm-nm lists them, `text` of `size` bytes. It is `name` itself
 // where the program defines it. Else it is `name` with the suffix that link-time optimization gives a promoted local,
-// as name.llvm.1234. It goes into `symbol`, sized for CLI_NAME_MAX_LEN. 1, or 0 where the program has no such symbol
+// as name.llvm.1234. It goes into `symbol`, sized for NAME_MAX_LEN. 1, or 0 where the program has no such symbol
 int cli_disasm_symbol_get(const CliDisasmVerifySizeTextCfg *args);
 // the instructions of the function `symbol`, read from llvm-objdump's output with each instruction's bytes shown,
 // `text` of `size` bytes. They go into `read_state`, whose cell has room for CLI_DISASM_INSTRUCTIONS. 1, or 0 where the
@@ -92,7 +92,7 @@ int cli_disasm_ghidra_read(const CliDisasmVerifySizeCfg *args);
 // gives its count
 int cli_disasm_same(const CliDisasmVerifyOneCfg *args);
 
-// a path made of `parts`, each put after the one before, into `path`, sized for CLI_PATH_MAX_LEN: 1, or 0 where it
+// a path made of `parts`, each put after the one before, into `path`, sized for PATH_MAX_LEN: 1, or 0 where it
 // does not fit (disasm_verify.c)
 int cli_disasm_path(const CliDisasmVerifyCfg *args);
 
@@ -117,7 +117,7 @@ unsigned int cli_disasm_functions(const CliDisasmVerifyIrCfg *args);
 unsigned int cli_disasm_symbols(const CliDisasmVerifyCountErrMsgListerCfg *args);
 // the symbols' instructions read from `program` by `disassembler`, in Intel's syntax with each instruction's bytes, as
 // the text that the readers take. They go to `into`. The call returns what the run gave, or NULL with why
-CliRunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args);
+RunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args);
 // Ghidra's analyzer run headless over `program`, loaded as `loader` says, and analyzed by the script alone, in a
 // project under `folder`. The plugin's script comes from the tree at `top`, and runs with the symbols' names. Its lines
 // go to `into`. The call returns the file's bytes, `size` of them, or NULL with why
@@ -131,7 +131,7 @@ struct CliDisasmVerifyCountCfg
     VerbaLinea *err_msg;
     const char *top;
     const char *program;
-    const char (*symbols)[CLI_NAME_MAX_LEN];
+    const char (*symbols)[NAME_MAX_LEN];
     const char *into;
     const char *analyzer;
     const char *const *loader;
@@ -145,14 +145,14 @@ struct CliDisasmVerifyCountErrMsgCfg
     VerbaLinea *err_msg;
     const char *program;
     const char *disassembler;
-    const char (*symbols)[CLI_NAME_MAX_LEN];
+    const char (*symbols)[NAME_MAX_LEN];
     const char *into;
 };
 
 struct CliDisasmVerifyIrCfg
 {
     const char *ir;
-    char (*names)[CLI_NAME_MAX_LEN];
+    char (*names)[NAME_MAX_LEN];
     unsigned int capacity;
     VerbaLinea *err_msg;
     int gnu;
@@ -166,8 +166,8 @@ struct CliDisasmVerifyCountErrMsgListerCfg
     VerbaLinea *err_msg;
     const char *lister;
     const char *program;
-    const char (*names_callback)[CLI_NAME_MAX_LEN];
-    char (*symbols_callback)[CLI_NAME_MAX_LEN];
+    const char (*names_callback)[NAME_MAX_LEN];
+    char (*symbols_callback)[NAME_MAX_LEN];
 };
 
 struct CliDisasmVerifyPathCfg
@@ -190,7 +190,7 @@ struct CliDisasmVerifyIrSizeCfg
 {
     const char *ir;
     unsigned long long size;
-    char (*names)[CLI_NAME_MAX_LEN];
+    char (*names)[NAME_MAX_LEN];
     unsigned int capacity;
 };
 
@@ -326,7 +326,7 @@ EMBED_TABLE_STORAGE CliDisasmVerifyCountErrMsgListerNs cli_disasm_verify_count_e
 
 typedef struct
 {
-    CliRunResult *(*disasm_disassemble)(const CliDisasmVerifyCountErrMsgCfg *args);
+    RunResult *(*disasm_disassemble)(const CliDisasmVerifyCountErrMsgCfg *args);
     int (*disasm_execute)(const CliDisasmVerifyCountErrMsgCfg *args);
 } CliDisasmVerifyCountErrMsgNs;
 EMBED_TABLE_LAYOUT(CliDisasmVerifyCountErrMsgNs, disasm_disassemble, disasm_execute);

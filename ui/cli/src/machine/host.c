@@ -21,7 +21,7 @@ static const char *const s_passed[4] = {"TERM", "COLORTERM", "LANG", "LC_ALL"};
 // whether impero runs inside a Flatpak's sandbox
 int cli_sandbox(void)
 {
-    return g_cli_system_facts.on_linux &&
+    return g_system_facts.on_linux &&
            EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = "/.flatpak-info");
 }
 
@@ -36,7 +36,7 @@ EMBED_INLINE void cli_shell_word(const HostCtx *args)
 {
     const char *text = args->text;
     mmgr_line_ch(args->line, '\'');
-    EMBED_CALL(cli_text_set_table.append_replace, CliTextSetCfg, .out = args->line, .text = text, .set = "'",
+    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = args->line, .text = text, .set = "'",
                .with = "'\\''");
     mmgr_line_ch(args->line, '\'');
 }
@@ -70,9 +70,9 @@ void cli_are_in(const CliHostCfg *args)
 // the folder the stand-ins are in, into `folder`
 EMBED_INLINE int cli_host_folder(const HostCtx *args)
 {
-    char base[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = base);
-    VerbaLinea line = {args->folder, CLI_PATH_MAX_LEN, 0ULL};
+    char base[PATH_MAX_LEN];
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = base);
+    VerbaLinea line = {args->folder, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, base);
     mmgr_line_put(&line, "/orior-host");
     return mmgr_line_finish(&line) != 0ULL;
@@ -84,7 +84,7 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
 {
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->into))
     {
-        cli_message_put(&(CliMessageCfg){.id = "host.cannot-make",
+        command_line_message_put(&(MessageCfg){.id = "host.cannot-make",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"into"},
                                          .values = (const char *const[]){args->into},
@@ -95,28 +95,28 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
     const char *line = args->names;
     while (*line != '\0')
     {
-        const embed_word length = EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = line, .set = "\r\n");
-        char name[CLI_NAME_MAX_LEN];
+        const embed_word length = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = line, .set = "\r\n");
+        char name[NAME_MAX_LEN];
         int valid_name = (length != 0u) && (length < sizeof(name));
         if (valid_name)
         {
             memor.cpy(&(MemoriaCfg){.dst = name, .src = line, .bytes = length});
             name[length] = '\0';
             valid_name =
-                (name[EMBED_CALL(cli_text_set_table.upto, CliTextSetCfg, .text = name, .set = "/\\")] == '\0') &&
-                (!cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "..", .cap = CLI_POOL_BYTES}));
+                (name[EMBED_CALL(text_set_table.upto, TextSetCfg, .text = name, .set = "/\\")] == '\0') &&
+                (!cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "..", .cap = POOL_BYTES}));
         }
         {
             unsigned int at = 0u;
             while (valid_name && (at < 3u))
             {
-                valid_name = !cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_inside[at], .cap = CLI_POOL_BYTES});
+                valid_name = !cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_inside[at], .cap = POOL_BYTES});
                 at += 1u;
             }
         }
         if (valid_name)
         {
-            char path[CLI_PATH_MAX_LEN];
+            char path[PATH_MAX_LEN];
             char text_text[4096];
             VerbaLinea path_line = {path, sizeof(path), 0ULL};
             mmgr_line_put(&path_line, args->into);
@@ -127,9 +127,9 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
             if ((mmgr_line_finish(&path_line) == 0ULL) || !mmgr_line_ok(&text) ||
                 !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                             .bytes = text_text, .size = text.at) ||
-                !EMBED_CALL(cli_path_file_internal.file_runnable, CliPathFileCtx, .path = path))
+                !EMBED_CALL(path_file_internal.file_runnable, PathFileCtx, .path = path))
             {
-                cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
                                                  .out = args->err_msg,
                                                  .names = (const char *const[]){"path"},
                                                  .values = (const char *const[]){path},
@@ -139,7 +139,7 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
             count += 1LL;
         }
         line += length;
-        line += EMBED_CALL(cli_text_set_table.over, CliTextSetCfg, .text = line, .set = "\r\n");
+        line += EMBED_CALL(text_set_table.over, TextSetCfg, .text = line, .set = "\r\n");
     }
     return count;
 }
@@ -165,7 +165,7 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &list_entries, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_PIPED))
     {
-        mmgr_line_put(args->err_msg, cli_message("host.flatpak-spawn-cannot-start"));
+        mmgr_line_put(args->err_msg, command_line_message("host.flatpak-spawn-cannot-start"));
         return -1LL;
     }
     unsigned long long length = 0ULL;
@@ -183,13 +183,13 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
     cell->names[length] = '\0';
     if (EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &list_entries) != 0LL)
     {
-        mmgr_line_put(args->err_msg, cli_message("host.flatpak-spawn-host-did"));
+        mmgr_line_put(args->err_msg, command_line_message("host.flatpak-spawn-host-did"));
         return -1LL;
     }
-    char into[CLI_PATH_MAX_LEN];
+    char into[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_host_folder, HostCtx, .folder = into))
     {
-        mmgr_line_put(args->err_msg, cli_message("host.stand-ins-no-folder"));
+        mmgr_line_put(args->err_msg, command_line_message("host.stand-ins-no-folder"));
         return -1LL;
     }
     const long long made = EMBED_CALL(cli_host_into.are_ins_write, CliHostIntoCfg, .into = into, .names = cell->names,
@@ -219,7 +219,7 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
 // starts, before it starts anything else
 long long cli_host_prepare(const CliHostIntoCfg *args)
 {
-    CliHostPrepareCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_machine_owner);
+    CliHostPrepareCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_machine_owner);
     if (cell == NULL)
     {
         return 0;
@@ -227,6 +227,6 @@ long long cli_host_prepare(const CliHostIntoCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const long long done = cli_host_prepare_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_machine_owner);
+    g_platform_guard->buf_release(cell, g_machine_owner);
     return done;
 }

@@ -10,8 +10,8 @@
 // itself, on a bounded job, as `imp sessions relay` answers one.
 //
 // A frame on either pipe is a 4-byte little-endian length and that many bytes. A request holds its id, menu, command
-// and words, and a 0 ends each, as the door's own do. An answer holds the id and a 0, then CLI_REACH_DONE or
-// CLI_REACH_REFUSED, then its text. A session has one request in flight at a time.
+// and words, and a 0 ends each, as the door's own do. An answer holds the id and a 0, then REACH_DONE or
+// REACH_REFUSED, then its text. A session has one request in flight at a time.
 //
 // With the git option a session carries the tree too. A file server here, git daemon on a port of the loopback, serves
 // this window's tree over git's own protocol. Over ssh, the link leads that port to the far host. The far end clones
@@ -21,7 +21,7 @@
 // Every host holds the named commit, nothing goes twice, and no diff comes into it (sessions.c)
 #ifndef SESSIONS_H
 #define SESSIONS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliSessionsCfg CliSessionsCfg;

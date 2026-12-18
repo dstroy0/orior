@@ -31,7 +31,7 @@ struct CliContainersVariableCtx
     const char *program;
     const char *const *request;
     unsigned int count;
-    CliRunResult *run_result;
+    RunResult *run_result;
     VerbaLinea *err_msg;
 };
 

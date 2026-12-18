@@ -53,7 +53,7 @@ void test_a_text_written_whole_is_added_after_the_texts_with_its_size(void)
     unsigned int at = 99u;
     unsigned long long size = 99ULL;
     (void)text_put("x");
-    platform_text_begun(&line, 32ULL, platform_place_g_cli_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&line, 32ULL, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     mmgr_line_put(&line.line, "hello");
     TEST_ASSERT_TRUE(EMBED_CALL(cli_review_line_internal.text_add, CliReviewLineCtx, .review = &s_review, .line = &line,
                                 .written = 1, .at = &at, .size = &size));
@@ -67,7 +67,7 @@ void test_a_text_that_was_not_written_adds_nothing_and_has_no_size(void)
     PlatformText line;
     unsigned int at = 99u;
     unsigned long long size = 99ULL;
-    platform_text_begun(&line, 32ULL, platform_place_g_cli_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&line, 32ULL, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     mmgr_line_put(&line.line, "hello");
     TEST_ASSERT_FALSE(EMBED_CALL(cli_review_line_internal.text_add, CliReviewLineCtx, .review = &s_review,
                                  .line = &line, .written = 0, .at = &at, .size = &size));
@@ -81,7 +81,7 @@ void test_a_text_that_filled_its_line_adds_nothing(void)
     PlatformText line;
     unsigned int at = 99u;
     unsigned long long size = 99ULL;
-    platform_text_begun(&line, 4ULL, platform_place_g_cli_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&line, 4ULL, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     mmgr_line_put(&line.line, "longer than four");
     TEST_ASSERT_FALSE(EMBED_CALL(cli_review_line_internal.text_add, CliReviewLineCtx, .review = &s_review,
                                  .line = &line, .written = 1, .at = &at, .size = &size));
@@ -94,7 +94,7 @@ void test_a_text_past_the_texts_capacity_adds_nothing(void)
     unsigned int at = 99u;
     unsigned long long size = 99ULL;
     s_review.text_capacity = 3ULL;
-    platform_text_begun(&line, 32ULL, platform_place_g_cli_code_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&line, 32ULL, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     mmgr_line_put(&line.line, "hello");
     TEST_ASSERT_FALSE(EMBED_CALL(cli_review_line_internal.text_add, CliReviewLineCtx, .review = &s_review,
                                  .line = &line, .written = 1, .at = &at, .size = &size));

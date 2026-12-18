@@ -29,7 +29,7 @@ static void called(const char *word)
 
 // the language of a path by the end of its name: C, Python, Rust or Go. The case also gives a language to three
 // odd names, and a path past these has none
-static int language_for_given(const CliPluginsLanguagesPathCfg *args)
+static int language_for_given(const PluginsLanguagesPathCfg *args)
 {
     static const char *const s_ends[8][2] = {{".c", "c"},   {".h", "c"}, {".py", "python"}, {".rs", "rust"},
                                              {".go", "go"}, {"/", "c"},  {"..", "c"},       {"Makefile", "c"}};
@@ -40,7 +40,7 @@ static int language_for_given(const CliPluginsLanguagesPathCfg *args)
         if ((length >= end) &&
             cellul.eq(&(CatenaFinitaCfg){.src = args->path + length - end, .other = s_ends[at][0], .cap = end + 1u}))
         {
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = s_ends[at][1], .cap = CLI_NAME_MAX_LEN});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->id_out, .src = s_ends[at][1], .cap = NAME_MAX_LEN});
             return 1;
         }
     }
@@ -48,7 +48,7 @@ static int language_for_given(const CliPluginsLanguagesPathCfg *args)
 }
 
 // the spec of a language's server: clangd for C and gopls for Go. Python's spec names no toolchain, and Rust has none
-static int spec_given(const CliServersLanguageCtx *args)
+static int spec_given(const ServersLanguageCtx *args)
 {
     const char *tool = cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "c", .cap = 8u})        ? "clangd"
                        : cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "go", .cap = 8u})     ? "gopls"
@@ -58,15 +58,15 @@ static int spec_given(const CliServersLanguageCtx *args)
     {
         return 0;
     }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->spec->tool, .src = tool, .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->spec->tool, .src = tool, .cap = NAME_MAX_LEN});
     return 1;
 }
 
 // whether the check takes the round, and the sink it gives
 static int s_change_taken;
-static CliServersSink s_sink;
+static ServersSink s_sink;
 
-static int change_given(const CliServersFilesCountCtx *args)
+static int change_given(const ServersFilesCountCtx *args)
 {
     called("change");
     *args->sink_out = s_sink;
@@ -84,19 +84,19 @@ static unsigned int s_refs;
 static unsigned int s_unrefs;
 static char s_notified[4096];
 
-static void ref_given(const CliLspContextCfg *args)
+static void ref_given(const LspContextCfg *args)
 {
     (void)args;
     s_refs += 1u;
 }
 
-static void unref_given(const CliLspContextCfg *args)
+static void unref_given(const LspContextCfg *args)
 {
     (void)args;
     s_unrefs += 1u;
 }
 
-static int notify_given(const CliLspErrMsgLengthCfg *args)
+static int notify_given(const LspErrMsgLengthCfg *args)
 {
     VerbaLinea line = {s_notified, sizeof(s_notified), CLI_UNITY_LENGTH(s_notified)};
     mmgr_line_put(&line, args->method);
@@ -107,7 +107,7 @@ static int notify_given(const CliLspErrMsgLengthCfg *args)
     return 1;
 }
 
-static void reread_given(const CliServersServerCommandCtx *args)
+static void reread_given(const ServersServerCommandCtx *args)
 {
     (void)args;
     called("reread");
@@ -116,12 +116,12 @@ static void reread_given(const CliServersServerCommandCtx *args)
 // The published diagnostics: each entry's cell holds its key, a 0, its URI and a 0. Then their count and the keys
 // that the round took out
 static const CarcerMovableEntry *s_entry_cell[4];
-static CliKeyedEntry s_entry[4];
+static KeyedEntry s_entry[4];
 static unsigned int s_entries;
-static CliKeyed s_test_published;
+static Keyed s_test_published;
 static char s_taken_out[1024];
 
-static unsigned long long listed_size_given(const CliKeyedCfg *args)
+static unsigned long long listed_size_given(const KeyedCfg *args)
 {
     (void)args;
     unsigned long long size = 0ULL;
@@ -132,15 +132,15 @@ static unsigned long long listed_size_given(const CliKeyedCfg *args)
     return size;
 }
 
-static void each_given(const CliKeyedEachCfg *args)
+static void each_given(const KeyedEachCfg *args)
 {
     for (unsigned int at = 0u; at < s_entries; at += 1u)
     {
-        EMBED_CALL(args->each, CliEachKeyedEntryCfg, .context = args->context, .entry = s_entry[at]);
+        EMBED_CALL(args->each, EachKeyedEntryCfg, .context = args->context, .entry = s_entry[at]);
     }
 }
 
-static void remove_given(const CliKeyedKeyAdjacentCfg *args)
+static void remove_given(const KeyedKeyAdjacentCfg *args)
 {
     VerbaLinea line = {s_taken_out, sizeof(s_taken_out), CLI_UNITY_LENGTH(s_taken_out)};
     mmgr_line_put(&line, args->key);
@@ -151,7 +151,7 @@ static void remove_given(const CliKeyedKeyAdjacentCfg *args)
 // the tree's path of a file: the path as it is, or nothing where the case asks for none
 static int s_tree_path_empty;
 
-static void tree_path_given(const CliServersPathErrMsgCtx *args)
+static void tree_path_given(const ServersPathErrMsgCtx *args)
 {
     if (!s_tree_path_empty)
     {
@@ -160,7 +160,7 @@ static void tree_path_given(const CliServersPathErrMsgCtx *args)
 }
 
 // a file's checkers run, each named by its path
-static void checkers_given(const CliServersPathSizeRootSinkCtx *args)
+static void checkers_given(const ServersPathSizeRootSinkCtx *args)
 {
     called("checkers");
     called(args->path + CLI_UNITY_LENGTH(s_sink.tree) + 1u);
@@ -171,13 +171,13 @@ static void checkers_given(const CliServersPathSizeRootSinkCtx *args)
 static const char *s_tree;
 static unsigned long long s_tree_size;
 
-static char *tree_files_given(const CliServersRootSizeCtx *args)
+static char *tree_files_given(const ServersRootSizeCtx *args)
 {
     if (s_tree == NULL)
     {
         return NULL;
     }
-    char *const cell = g_platform_guard->temporary_buf_alloc(s_tree_size, g_cli_servers_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(s_tree_size, g_servers_owner);
     memor.cpy(&(MemoriaCfg){.dst = cell, .src = s_tree, .bytes = s_tree_size});
     *args->size_pointer = s_tree_size;
     return cell;
@@ -186,7 +186,7 @@ static char *tree_files_given(const CliServersRootSizeCtx *args)
 // the files the check checks again, each followed by a `|`
 static char s_checked[2048];
 
-static unsigned int check_files_given(const CliServersFilesCtx *args)
+static unsigned int check_files_given(const ServersServersFilesCtx *args)
 {
     VerbaLinea line = {s_checked, sizeof(s_checked), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
@@ -201,7 +201,7 @@ static unsigned int check_files_given(const CliServersFilesCtx *args)
 // each file the diagnostics sink cleared, followed by a `|`
 static char s_cleared[1024];
 
-static void diagnostics_given(const CliServerDiagnosticsCfg *args)
+static void diagnostics_given(const ServerDiagnosticsCfg *args)
 {
     VerbaLinea line = {s_cleared, sizeof(s_cleared), CLI_UNITY_LENGTH(s_cleared)};
     mmgr_line_put(&line, args->path);
@@ -229,75 +229,75 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 }
 
 // the servers of the case, apart from the tree's own
-static CliServersState s_test_servers;
+static ServersState s_test_servers;
 
-static const CliPluginsLanguagesPathNs s_test_languages = {.language_for = language_for_given};
-static const CliServersLanguageNs s_test_spec = {.spec_for = spec_given};
-static const CliServersFilesCountNs s_test_change = {.check_files_change = change_given};
-static const CliLspContextNs s_test_lsp = {.ref = ref_given, .unref = unref_given};
-static const CliLspErrMsgLengthNs s_test_notify = {.notify = notify_given};
-static const CliServersServerCommandNs s_test_reread = {.reread_open = reread_given};
-static const CliKeyedNs s_test_listed = {.listed_size = listed_size_given};
-static const CliKeyedEachNs s_test_each = {.each = each_given};
-static const CliKeyedKeyAdjacentNs s_test_remove = {.remove = remove_given};
-static const CliServersPathErrMsgNs s_test_tree_path = {.tree_path = tree_path_given};
-static const CliServersPathSizeRootSinkNs s_test_checkers = {.run_checkers = checkers_given};
-static const CliServersRootSizeNs s_test_tree = {.check_tree_files = tree_files_given};
-static const CliServersFilesNs s_test_check = {.check_files = check_files_given};
+static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_for_given};
+static const ServersLanguageNs s_test_spec = {.spec_for = spec_given};
+static const ServersFilesCountNs s_test_change = {.check_files_change = change_given};
+static const LspContextNs s_test_lsp = {.ref = ref_given, .unref = unref_given};
+static const LspErrMsgLengthNs s_test_notify = {.notify = notify_given};
+static const ServersServerCommandNs s_test_reread = {.reread_open = reread_given};
+static const KeyedNs s_test_listed = {.listed_size = listed_size_given};
+static const KeyedEachNs s_test_each = {.each = each_given};
+static const KeyedKeyAdjacentNs s_test_remove = {.remove = remove_given};
+static const ServersPathErrMsgNs s_test_tree_path = {.tree_path = tree_path_given};
+static const ServersPathSizeRootSinkNs s_test_checkers = {.run_checkers = checkers_given};
+static const ServersRootSizeNs s_test_tree = {.check_tree_files = tree_files_given};
+static const ServersFilesNs s_test_check = {.check_files = check_files_given};
 
 // the source compiled here, with the test's parts of the check, servers, languages, store and guard
 #define g_platform_guard s_test_guard
-#define g_cli_servers s_test_servers
-#define g_cli_servers_published s_test_published
-#define cli_plugins_languages_path s_test_languages
-#define cli_servers_language_internal s_test_spec
-#define cli_servers_files_count_internal s_test_change
-#define cli_servers_table_run table_run_given
-#define cli_servers_stores_run table_run_given
-#define cli_lsp_context s_test_lsp
-#define cli_lsp_err_msg_length s_test_notify
-#define cli_servers_server_command_internal s_test_reread
-#define cli_keyed_table s_test_listed
-#define cli_keyed_each_table s_test_each
-#define cli_keyed_key_adjacent s_test_remove
-#define cli_servers_path_err_msg_internal s_test_tree_path
-#define cli_servers_path_size_root_sink_internal s_test_checkers
-#define cli_servers_root_size_internal s_test_tree
-#define cli_servers_files_internal s_test_check
+#define g_servers s_test_servers
+#define g_servers_published s_test_published
+#define plugins_languages_path s_test_languages
+#define servers_language_internal s_test_spec
+#define servers_files_count_internal s_test_change
+#define servers_table_run table_run_given
+#define servers_stores_run table_run_given
+#define lsp_context s_test_lsp
+#define lsp_err_msg_length s_test_notify
+#define servers_server_command_internal s_test_reread
+#define keyed_table s_test_listed
+#define keyed_each_table s_test_each
+#define keyed_key_adjacent s_test_remove
+#define servers_path_err_msg_internal s_test_tree_path
+#define servers_path_size_root_sink_internal s_test_checkers
+#define servers_root_size_internal s_test_tree
+#define servers_files_internal s_test_check
 #include "ui/cli/src/servers/servers_changed.c"
 #undef g_platform_guard
-#undef g_cli_servers
-#undef g_cli_servers_published
-#undef cli_plugins_languages_path
-#undef cli_servers_language_internal
-#undef cli_servers_files_count_internal
-#undef cli_servers_table_run
-#undef cli_servers_stores_run
-#undef cli_lsp_context
-#undef cli_lsp_err_msg_length
-#undef cli_servers_server_command_internal
-#undef cli_keyed_table
-#undef cli_keyed_each_table
-#undef cli_keyed_key_adjacent
-#undef cli_servers_path_err_msg_internal
-#undef cli_servers_path_size_root_sink_internal
-#undef cli_servers_root_size_internal
-#undef cli_servers_files_internal
+#undef g_servers
+#undef g_servers_published
+#undef plugins_languages_path
+#undef servers_language_internal
+#undef servers_files_count_internal
+#undef servers_table_run
+#undef servers_stores_run
+#undef lsp_context
+#undef lsp_err_msg_length
+#undef servers_server_command_internal
+#undef keyed_table
+#undef keyed_each_table
+#undef keyed_key_adjacent
+#undef servers_path_err_msg_internal
+#undef servers_path_size_root_sink_internal
+#undef servers_root_size_internal
+#undef servers_files_internal
 
 // ---- the fixture ----
 
 // the folder of the case, and the servers that stand for clangd and gopls
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 static char s_server_one;
 static char s_server_two;
 
 // a file of the case's folder written with `text`, its folders made
 static void file_written(const char *relative, const char *text, unsigned long long size)
 {
-    char path[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = relative, .joined = path);
-    if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder))
+    char path[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
+    if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
     {
         (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
     }
@@ -308,9 +308,9 @@ static void file_written(const char *relative, const char *text, unsigned long l
 // the URI of a file of the case's folder into `uri`
 static void uri_of(const char *relative, char *uri)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = relative, .joined = path);
-    EMBED_CALL(cli_servers_path_uri_internal.uri_get, CliServersPathUriCtx, .path = path, .uri_out = uri);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
+    EMBED_CALL(servers_path_uri_internal.uri_get, ServersPathUriCtx, .path = path, .uri_out = uri);
 }
 
 // a published entry of the key `key` and the URI `uri`, each `key_size` and `uri_size` bytes long as the store counts
@@ -318,13 +318,13 @@ static void entry_put(const char *key, unsigned int key_size, const char *uri, u
 {
     const unsigned int at = s_entries;
     const unsigned long long size = (unsigned long long)key_size + uri_size + 2ULL;
-    s_entry_cell[at] = pool_guard()->movable_buf_alloc(size, g_cli_servers_owner);
+    s_entry_cell[at] = pool_guard()->movable_buf_alloc(size, g_servers_owner);
     TEST_ASSERT_NOT_NULL(s_entry_cell[at]);
     (void)pool_guard()->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_entry_cell[at], .offset = 0u, .src = key, .bytes = key_size});
     (void)pool_guard()->movable_buf_write(&(CarcerMovableCfg){
         .cell = s_entry_cell[at], .offset = (embed_word)key_size + 1u, .src = uri, .bytes = uri_size});
-    s_entry[at] = (CliKeyedEntry){1, 0u, s_entry_cell[at], size, key_size, uri_size, 0ULL, 0ULL};
+    s_entry[at] = (KeyedEntry){1, 0u, s_entry_cell[at], size, key_size, uri_size, 0ULL, 0ULL};
     s_entries += 1u;
     s_test_published.entries = s_entries;
 }
@@ -332,17 +332,17 @@ static void entry_put(const char *key, unsigned int key_size, const char *uri, u
 // the round of the `count` files at `files` run under the case's folder
 static void round_run(const char *const *files, unsigned int count)
 {
-    cli_servers_on_change(
-        &(CliServersRootSinkCountCfg){.root = s_root, .sink = &s_sink, .count = count, .files = files});
+    servers_on_change(
+        &(ServersRootSinkCountCfg){.root = s_root, .sink = &s_sink, .count = count, .files = files});
 }
 
 // a running server, its spec checking a file at a time where `checks` names no check
 static void server_running(unsigned int at, char *lsp, const char *checks)
 {
     s_test_servers.running[at].used = 1;
-    s_test_servers.running[at].lsp = (CliLsp *)(void *)lsp;
+    s_test_servers.running[at].lsp = (Lsp *)(void *)lsp;
     (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_test_servers.running[at].spec.checks, .src = checks, .cap = CLI_NAME_MAX_LEN});
+        &(CatenaFinitaCfg){.dst = s_test_servers.running[at].spec.checks, .src = checks, .cap = NAME_MAX_LEN});
 }
 
 // the tree of the case: a header, the source that includes it, and Python. Then a note with no language, a source
@@ -375,8 +375,8 @@ void setUp(void)
     file_written("notes.txt", "shape\n", 6u);
     file_written("c/other.c", "\n#include \"shapes.h\"\n", 21u);
     file_written("c/bin.c", "#include \"shape.h\"\n\xff\n", 21u);
-    s_sink = (CliServersSink){.diagnostics = diagnostics_given};
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sink.tree, .src = s_root, .cap = CLI_PATH_MAX_LEN});
+    s_sink = (ServersSink){.diagnostics = diagnostics_given};
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_sink.tree, .src = s_root, .cap = PATH_MAX_LEN});
     s_tree = s_tree_files;
     s_tree_size = sizeof(s_tree_files) - 1u;
 }
@@ -385,7 +385,7 @@ void tearDown(void)
 {
     for (unsigned int at = 0u; at < s_entries; at += 1u)
     {
-        (void)pool_guard()->movable_buf_release(s_entry_cell[at], g_cli_servers_owner);
+        (void)pool_guard()->movable_buf_release(s_entry_cell[at], g_servers_owner);
     }
     s_entries = 0u;
     cli_unity_pool_emptied();
@@ -396,7 +396,7 @@ static int holds(const char *text, const char *part)
 {
     // find takes the needle's length from other_cap. With no other_cap, the needle is empty and matches at once
     return cellul.find(&(CatenaFinitaCfg){
-               .src = text, .cap = CLI_UNITY_LENGTH(text), .other = part, .other_cap = CLI_POOL_BYTES}) != NULL;
+               .src = text, .cap = CLI_UNITY_LENGTH(text), .other = part, .other_cap = POOL_BYTES}) != NULL;
 }
 
 // ---- a round ----
@@ -416,7 +416,7 @@ void test_a_changed_header_goes_to_each_server_and_its_includer_is_checked_again
 {
     server_running(0u, &s_server_one, "");
     server_running(2u, &s_server_two, "tree");
-    char uri[CLI_PATH_MAX_LEN];
+    char uri[PATH_MAX_LEN];
     uri_of("a/shape.h", uri);
     const char *const files[1] = {"a/shape.h"};
     round_run(files, 1u);
@@ -434,7 +434,7 @@ void test_a_changed_header_goes_to_each_server_and_its_includer_is_checked_again
 
 void test_two_changed_files_part_their_events_and_a_file_gone_is_no_file_to_check(void)
 {
-    char uri[CLI_PATH_MAX_LEN];
+    char uri[PATH_MAX_LEN];
     uri_of("c/gone.c", uri);
     const char *const files[2] = {"a/shape.h", "c/gone.c"};
     round_run(files, 2u);
@@ -456,9 +456,9 @@ void test_a_round_of_no_file_and_no_entry_writes_no_event(void)
 void test_an_entry_whose_file_is_gone_is_taken_out_reported_and_cleared(void)
 {
     server_running(0u, &s_server_one, "tree");
-    char gone[CLI_PATH_MAX_LEN];
-    char kept[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    char gone[PATH_MAX_LEN];
+    char kept[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     uri_of("c/gone.c", gone);
     uri_of("a/shape.c", kept);
     uri_of("a", folder);
@@ -476,7 +476,7 @@ void test_an_entry_whose_file_is_gone_is_taken_out_reported_and_cleared(void)
 void test_a_gone_entry_after_a_change_follows_it_and_clears_nothing_with_no_path_or_sink(void)
 {
     server_running(0u, &s_server_one, "tree");
-    char gone[CLI_PATH_MAX_LEN];
+    char gone[PATH_MAX_LEN];
     uri_of("c/gone.c", gone);
     entry_put("gone", 4u, gone, (unsigned int)CLI_UNITY_LENGTH(gone));
     s_tree_path_empty = 1;
@@ -493,7 +493,7 @@ void test_a_gone_entry_after_a_change_follows_it_and_clears_nothing_with_no_path
 
 void test_a_key_and_a_uri_past_a_paths_room_are_read_cut_at_it(void)
 {
-    static char s_long[CLI_PATH_MAX_LEN + 8u];
+    static char s_long[PATH_MAX_LEN + 8u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'k', .bytes = sizeof(s_long)});
     entry_put(s_long, (unsigned int)sizeof(s_long), s_long, (unsigned int)sizeof(s_long));
     round_run(NULL, 0u);
@@ -574,7 +574,7 @@ void test_each_cell_of_the_round_refused_ends_it_before_the_check(void)
 void test_a_refused_cell_of_the_gone_files_clears_none_and_one_of_the_events_sends_none(void)
 {
     server_running(0u, &s_server_one, "");
-    char gone[CLI_PATH_MAX_LEN];
+    char gone[PATH_MAX_LEN];
     uri_of("c/gone.c", gone);
     entry_put("gone", 4u, gone, (unsigned int)CLI_UNITY_LENGTH(gone));
     const char *const files[1] = {"a/shape.h"};
@@ -599,10 +599,10 @@ static int text_names(const char *text, const char *stem)
     const char *line = text;
     while (line[0] != '\0')
     {
-        const char *const newline = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = CLI_POOL_BYTES, .byte = '\n'});
+        const char *const newline = cellul.chr(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES, .byte = '\n'});
         const char *const end = (newline != NULL) ? newline : (line + CLI_UNITY_LENGTH(line));
         // a line's end is at or past its start
-        if (EMBED_CALL(cli_servers_size_length_internal.line_names, CliServersSizeLengthCtx, .line_text = line,
+        if (EMBED_CALL(servers_size_length_internal.line_names, ServersSizeLengthCtx, .line_text = line,
                        .length = (unsigned long long)(end - line), .stem = stem, .size = CLI_UNITY_LENGTH(stem)))
         {
             return 1;

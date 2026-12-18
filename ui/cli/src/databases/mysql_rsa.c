@@ -237,7 +237,7 @@ static int cli_big_pow_mod_with(const CliMysqlOutBigCtx *args, CliBigPowModCell 
 // `base` to the power `exponent` modulo `modulus` into `out`: 1, or 0 where a product does not fit the capacity
 int cli_big_pow_mod(const CliMysqlOutBigCtx *args)
 {
-    CliBigPowModCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    CliBigPowModCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_db_owner);
     if (cell == NULL)
     {
         return 0;
@@ -245,7 +245,7 @@ int cli_big_pow_mod(const CliMysqlOutBigCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_big_pow_mod_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_db_owner);
     return done;
 }
 
@@ -308,7 +308,7 @@ EMBED_INLINE int rsa_public_key_with(const MysqlRsaCtx *args, CliRsaPublicKeyCel
     for (unsigned long long at = 0ULL; at < size;)
     {
         const unsigned long long end =
-            EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = args->pem, .at = at, .size = size).stop;
+            EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = args->pem, .at = at, .size = size).stop;
         if ((end - at < 5u) || (memor.cmp(&(MemoriaCfg){.src = args->pem + at, .other = "-----", .bytes = 5u}) != 0))
         {
             mmgr_line_put_n(&body, args->pem + at, end - at);
@@ -389,7 +389,7 @@ EMBED_INLINE int rsa_public_key_with(const MysqlRsaCtx *args, CliRsaPublicKeyCel
 // the modulus's length in bytes into `length`. 1, or 0 where it contains none
 EMBED_INLINE int rsa_public_key(const MysqlRsaCtx *args)
 {
-    CliRsaPublicKeyCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    CliRsaPublicKeyCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_db_owner);
     if (cell == NULL)
     {
         return 0;
@@ -397,7 +397,7 @@ EMBED_INLINE int rsa_public_key(const MysqlRsaCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = rsa_public_key_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_db_owner);
     return done;
 }
 
@@ -466,13 +466,13 @@ static int cli_mysql_rsa_seal_with(const CliMysqlSizeCtx *args, CliMysqlRsaSealC
     if (!EMBED_CALL(rsa_public_key, MysqlRsaCtx, .pem = args->pem, .size = args->pem_size, .modulus = &cell->modulus,
                     .exponent = &cell->exponent, .length = &length))
     {
-        mmgr_line_put(args->err_msg, cli_message("mysql-rsa.cannot-read-rsa-key"));
+        mmgr_line_put(args->err_msg, command_line_message("mysql-rsa.cannot-read-rsa-key"));
         return 0;
     }
     if ((args->size + 42u > length) ||
-        !EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = seed, .size = sizeof(seed)))
+        !EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = seed, .size = sizeof(seed)))
     {
-        mmgr_line_put(args->err_msg, cli_message("mysql-rsa.password-too-long-server"));
+        mmgr_line_put(args->err_msg, command_line_message("mysql-rsa.password-too-long-server"));
         return 0;
     }
     EMBED_CALL(cli_mysql_size_length_internal.oaep, CliMysqlSizeLengthCtx, .message = args->message, .size = args->size,
@@ -490,14 +490,14 @@ static int cli_mysql_rsa_seal_with(const CliMysqlSizeCtx *args, CliMysqlRsaSealC
     }
     if (!sealed)
     {
-        mmgr_line_put(args->err_msg, cli_message("mysql-rsa.rsa-key-server-too"));
+        mmgr_line_put(args->err_msg, command_line_message("mysql-rsa.rsa-key-server-too"));
     }
     return sealed;
 }
 
 int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args)
 {
-    CliMysqlRsaSealCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    CliMysqlRsaSealCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_db_owner);
     if (cell == NULL)
     {
         return 0;
@@ -505,6 +505,6 @@ int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_mysql_rsa_seal_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_db_owner);
     return done;
 }

@@ -21,7 +21,7 @@ static const char s_meson_build[] = "project('me', 'c')\n# executable('commented
                                     "'main.c',\n  install : true)\nexecutable(name_var, 'y.c')\nshared_library('lib', "
                                     "'a.c')\n";
 
-static CliNames s_names;
+static Names s_names;
 
 // the names s_names contains, joined by `|`, each `name=value` where `values`, asserted against `required`
 static void assert_names(int values, const char *required)
@@ -53,30 +53,30 @@ void tearDown(void)
 
 void test_cmakes_project_is_read(void)
 {
-    char project[CLI_NAME_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_executables_text_out_internal.cmake_project, CliExecutablesTextOutCtx,
+    char project[NAME_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(executables_text_out_internal.cmake_project, ExecutablesTextOutCtx,
                                 .text = s_cmake_lists, .out = project));
     TEST_ASSERT_EQUAL_STRING("demo", project);
 }
 
 void test_cmakes_executables_skip_imports_aliases_and_comments(void)
 {
-    EMBED_CALL(cli_executables_names_text_internal.cmake_targets, CliExecutablesNamesTextCtx, .text = s_cmake_lists,
+    EMBED_CALL(executables_names_text_internal.cmake_targets, ExecutablesNamesTextCtx, .text = s_cmake_lists,
                .project = "demo", .names = &s_names);
     assert_names(0, "demo|tool");
 }
 
 void test_mesons_project_is_read(void)
 {
-    char project[CLI_NAME_MAX_LEN];
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_executables_text_out_internal.meson_project, CliExecutablesTextOutCtx,
+    char project[NAME_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(executables_text_out_internal.meson_project, ExecutablesTextOutCtx,
                                 .text = s_meson_build, .out = project));
     TEST_ASSERT_EQUAL_STRING("me", project);
 }
 
 void test_mesons_executables_are_those_written_out(void)
 {
-    EMBED_CALL(cli_executables_names_internal.meson_targets, CliExecutablesNamesCtx, .text = s_meson_build,
+    EMBED_CALL(executables_names_internal.meson_targets, ExecutablesNamesCtx, .text = s_meson_build,
                .names = &s_names);
     assert_names(0, "hello");
 }
@@ -84,18 +84,18 @@ void test_mesons_executables_are_those_written_out(void)
 // `name` with the value `value` put after the names in s_names
 static void appended(const char *name, const char *value)
 {
-    EMBED_CALL(cli_executables_name_names_internal.names_append, CliExecutablesNameNamesCtx, .names = &s_names,
+    EMBED_CALL(executables_name_names_internal.names_append, ExecutablesNameNamesCtx, .names = &s_names,
                .name = name, .length = CLI_UNITY_LENGTH(name), .value = value);
 }
 
 void test_a_name_whose_entry_passes_a_paths_room_goes_unlisted_and_one_that_fits_is_listed(void)
 {
-    static char s_entry[CLI_PATH_MAX_LEN + 1u];
+    static char s_entry[PATH_MAX_LEN + 1u];
     memor.set(&(MemoriaCfg){.dst = &s_names, .val = 0, .bytes = sizeof(s_names)});
-    memor.set(&(MemoriaCfg){.dst = s_entry, .val = 'e', .bytes = CLI_PATH_MAX_LEN});
+    memor.set(&(MemoriaCfg){.dst = s_entry, .val = 'e', .bytes = PATH_MAX_LEN});
     appended("long", s_entry);
     TEST_ASSERT_EQUAL_UINT(0u, s_names.count);
-    s_entry[CLI_PATH_MAX_LEN - 1u] = '\0';
+    s_entry[PATH_MAX_LEN - 1u] = '\0';
     appended("fits", s_entry);
     appended("bare", NULL);
     TEST_ASSERT_EQUAL_UINT(2u, s_names.count);

@@ -13,18 +13,18 @@
 typedef union {
     double value;
     embed_u64 bits;
-} CliArithBits;
+} ArithBits;
 
 embed_u64 arith_bits(double value)
 {
-    CliArithBits both;
+    ArithBits both;
     both.value = value;
     return both.bits;
 }
 
 double arith_value(embed_u64 bits)
 {
-    CliArithBits both;
+    ArithBits both;
     both.bits = bits;
     return both.value;
 }
@@ -231,10 +231,10 @@ typedef struct
 {
     double left;
     unsigned int quadrant;
-} CliArithQuadrant;
+} ArithQuadrant;
 
 // `angle` as its quadrant count and the rest
-EMBED_INLINE CliArithQuadrant arith_quadrant(double angle)
+EMBED_INLINE ArithQuadrant arith_quadrant(double angle)
 {
     const double quarters = arith_round(angle * ARITH_TWO_OVER_PI);
     const double left = (angle - (quarters * ARITH_HALF_PI_HIGH)) - (quarters * ARITH_HALF_PI_LOW);
@@ -242,7 +242,7 @@ EMBED_INLINE CliArithQuadrant arith_quadrant(double angle)
     // quadrant
     const long long count = (long long)quarters;
     // Explicit cast retains the two low bits of the count, the same for a negative count in two's complement
-    return (CliArithQuadrant){left, (unsigned int)((unsigned long long)count & 3ULL)};
+    return (ArithQuadrant){left, (unsigned int)((unsigned long long)count & 3ULL)};
 }
 
 double arith_sin(double angle)
@@ -251,7 +251,7 @@ double arith_sin(double angle)
     {
         return 0.0;
     }
-    const CliArithQuadrant quadrant = arith_quadrant(angle);
+    const ArithQuadrant quadrant = arith_quadrant(angle);
     const double sine = arith_sin_small(quadrant.left);
     const double cosine = arith_cos_small(quadrant.left);
     const double by_quadrant[4] = {sine, cosine, -sine, -cosine};
@@ -264,7 +264,7 @@ double arith_cos(double angle)
     {
         return 0.0;
     }
-    const CliArithQuadrant quadrant = arith_quadrant(angle);
+    const ArithQuadrant quadrant = arith_quadrant(angle);
     const double sine = arith_sin_small(quadrant.left);
     const double cosine = arith_cos_small(quadrant.left);
     const double by_quadrant[4] = {cosine, -sine, -cosine, sine};

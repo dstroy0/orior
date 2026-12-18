@@ -24,7 +24,7 @@
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static int s_tree_positioned;
 
@@ -33,9 +33,9 @@ static void lite_saved(const char *name, const char *file)
 {
     CliDbConnection connection;
     memor.set(&(MemoriaCfg){.dst = &connection, .val = 0, .bytes = sizeof(connection)});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.name, .src = name, .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.name, .src = name, .cap = NAME_MAX_LEN});
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.type, .src = "sqlite", .cap = 16ULL});
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.file, .src = file, .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.file, .src = file, .cap = PATH_MAX_LEN});
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_connection.save, CliDbConnectionCfg, .root = s_root, .connection = &connection,
@@ -45,7 +45,7 @@ static void lite_saved(const char *name, const char *file)
 // the tree positioned once for the process, the case ignored with no Python
 static void tree_ready(void)
 {
-    char python[CLI_PATH_MAX_LEN];
+    char python[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
         TEST_IGNORE_MESSAGE("no Python on this machine: SQLite is not opened");
@@ -65,7 +65,7 @@ static void tree_ready(void)
 static int run_ended(void)
 {
     EMBED_CALL(cli_db_pane.waited, CliDbPaneCfg, .root = s_root);
-    return EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .root = s_root, .now_ms = cli_clock_milliseconds());
+    return EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .root = s_root, .now_ms = clock_milliseconds());
 }
 
 // `statement` run on the chosen connection and its run waited for
@@ -190,12 +190,12 @@ void test_a_node_pressed_reads_its_level_once_and_a_second_press_closes_it(void)
     const unsigned int open_rows = EMBED_CALL(cli_db_pane.rows, CliDbPaneCfg, .at = 0u);
     // the store keeps the level. A second open reads it from the store and takes no cell. The bytes in use of the
     // owner go back to the count after the first open
-    const unsigned long long open_use = mmgr_owner_in_use(g_cli_db_pane_owner);
+    const unsigned long long open_use = mmgr_owner_in_use(g_db_pane_owner);
     (void)EMBED_CALL(cli_db_pane_tree.press, CliDbPaneTreeCfg, .at = table_row, .root = s_root);
     TEST_ASSERT_EQUAL_UINT(CLI_DB_PANE_NONE, row_of("name"));
     (void)EMBED_CALL(cli_db_pane_tree.press, CliDbPaneTreeCfg, .at = table_row, .root = s_root);
     TEST_ASSERT_EQUAL_UINT(open_rows, EMBED_CALL(cli_db_pane.rows, CliDbPaneCfg, .at = 0u));
-    TEST_ASSERT_EQUAL_UINT64(open_use, mmgr_owner_in_use(g_cli_db_pane_owner));
+    TEST_ASSERT_EQUAL_UINT64(open_use, mmgr_owner_in_use(g_db_pane_owner));
 }
 
 void test_commit_and_roll_back_act_only_while_a_transaction_is_open(void)
@@ -258,28 +258,28 @@ void test_a_nodes_menu_and_the_panes_own_are_the_catalogs_commands(void)
     const unsigned int table_row = row_of("t");
     TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, table_row);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane_tree.menu, CliDbPaneTreeCfg, .at = table_row));
-    CliItem row;
-    TEST_ASSERT_EQUAL_UINT(4u, cli_menus_own_count());
-    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 0u, .item = &row}));
+    CommandLineItem row;
+    TEST_ASSERT_EQUAL_UINT(4u, menus_own_count());
+    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = 0u, .item = &row}));
     TEST_ASSERT_EQUAL_STRING("db-copy-name", row.command);
     TEST_ASSERT_EQUAL_STRING("t", row.args);
-    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 1u, .item = &row}));
+    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = 1u, .item = &row}));
     TEST_ASSERT_EQUAL_STRING("db-first-rows", row.command);
-    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 2u, .item = &row}));
+    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = 2u, .item = &row}));
     TEST_ASSERT_TRUE(row.line);
-    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 3u, .item = &row}));
+    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = 3u, .item = &row}));
     TEST_ASSERT_EQUAL_STRING("db-read-again", row.command);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane_tree.menu, CliDbPaneTreeCfg, .at = CLI_DB_PANE_NONE));
-    TEST_ASSERT_EQUAL_UINT(2u, cli_menus_own_count());
-    TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 0u, .item = &row}));
+    TEST_ASSERT_EQUAL_UINT(2u, menus_own_count());
+    TEST_ASSERT_TRUE(menus_own_read(&(MenusCfg){.at = 0u, .item = &row}));
     TEST_ASSERT_EQUAL_STRING("db-choose", row.command);
     TEST_ASSERT_EQUAL_STRING("lite", row.args);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg);
-    CliItem item;
-    TEST_ASSERT_TRUE(cli_menus_named(&(CliMenusCfg){.name = "db-choose", .item = &item}));
-    TEST_ASSERT_TRUE(cli_menus_named(&(CliMenusCfg){.name = "db-first-rows", .item = &item}));
+    (void)EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg);
+    CommandLineItem item;
+    TEST_ASSERT_TRUE(menus_named(&(MenusCfg){.name = "db-choose", .item = &item}));
+    TEST_ASSERT_TRUE(menus_named(&(MenusCfg){.name = "db-first-rows", .item = &item}));
 }
 
 void test_show_its_first_rows_passes_the_tables_rows_to_the_grid(void)

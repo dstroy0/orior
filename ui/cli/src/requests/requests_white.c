@@ -30,7 +30,7 @@ EMBED_INLINE int white_is(const RequestsWhiteCtx *args)
 unsigned long long cli_requests_white_at(const CliRequestsTextAtCtx *args)
 {
     unsigned int character = 0u;
-    const unsigned long long reserved = EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+    const unsigned long long reserved = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                                                    .text_bytes = (const unsigned char *)args->text,
                                                    .length = args->end_value, .at = args->at, .character = &character);
     return EMBED_CALL(white_is, RequestsWhiteCtx, .character = character) ? reserved : 0ULL;
@@ -47,7 +47,7 @@ EMBED_INLINE unsigned long long white_before(const RequestsWhiteCtx *args)
     }
     unsigned int character = 0u;
     const unsigned long long reserved =
-        EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg,
+        EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
                    .text_bytes = (const unsigned char *)text, .length = args->end, .at = at, .character = &character);
     return ((at + reserved == args->end) && EMBED_CALL(white_is, RequestsWhiteCtx, .character = character)) ? reserved
                                                                                                             : 0ULL;

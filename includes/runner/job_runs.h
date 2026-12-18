@@ -13,61 +13,61 @@
 // The rows are in sections, each with its first row, and a binary search over those starts finds a row. The counts
 // change as the data changes. The file job_runs.c holds the store, the sink and the runs, job_runs_rows.c the sections
 // and the rows, and job_runs_form.c the filter and the form.
-#ifndef CLI_RUNS_JOB_RUNS_H
-#define CLI_RUNS_JOB_RUNS_H
+#ifndef RUNS_JOB_RUNS_H
+#define RUNS_JOB_RUNS_H
 #include "../command_line/catalog.h"
 #include "../pool/pool.h"
 #include "../terminal/xterm.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliJobRunsReportCfg CliJobRunsReportCfg;
-typedef struct CliJobRunsWokenCfg CliJobRunsWokenCfg;
-typedef struct CliJobRunsRootCfg CliJobRunsRootCfg;
-typedef struct CliJobRunsRowCfg CliJobRunsRowCfg;
-typedef struct CliJobRunsFieldCfg CliJobRunsFieldCfg;
-typedef struct CliJobRunsScrollCfg CliJobRunsScrollCfg;
-typedef struct CliJobRunsRunCfg CliJobRunsRunCfg;
+typedef struct JobRunsReportCfg JobRunsReportCfg;
+typedef struct JobRunsWokenCfg JobRunsWokenCfg;
+typedef struct JobRunsRootCfg JobRunsRootCfg;
+typedef struct JobRunsRowCfg JobRunsRowCfg;
+typedef struct JobRunsFieldCfg JobRunsFieldCfg;
+typedef struct JobRunsScrollCfg JobRunsScrollCfg;
+typedef struct JobRunsRunCfg JobRunsRunCfg;
 
 // the ended runs of a job that the pane keeps. The oldest goes with its lines past them. Also the max bytes that the
 // filter or a field takes with its end
-#define CLI_JOB_RUNS_RETAINED 10u
-#define CLI_JOB_RUNS_FIELD_MAX 4096u
+#define JOB_RUNS_RETAINED 10u
+#define JOB_RUNS_FIELD_MAX 4096u
 
 // the rows' types: a group, a job, the chosen job's file and about, a param's field, and a choice of the focused param.
 // Also a run of the chosen job, a line of the displayed run, and the end of the displayed run where it ended
-#define CLI_JOB_RUN_GROUP 0u
-#define CLI_JOB_RUN_JOB 1u
-#define CLI_JOB_RUN_ABOUT 2u
-#define CLI_JOB_RUN_PARAM 3u
-#define CLI_JOB_RUN_CHOICE 4u
-#define CLI_JOB_RUN_RUN 5u
-#define CLI_JOB_RUN_LINE 6u
-#define CLI_JOB_RUN_END 7u
+#define JOB_RUN_GROUP 0u
+#define JOB_RUN_JOB 1u
+#define JOB_RUN_ABOUT 2u
+#define JOB_RUN_PARAM 3u
+#define JOB_RUN_CHOICE 4u
+#define JOB_RUN_RUN 5u
+#define JOB_RUN_LINE 6u
+#define JOB_RUN_END 7u
 
 // a row's flags: a group open, and the chosen job or a taken choice. Also a run that goes on, or a job with one that
 // goes on. Then a required param, the field that takes the keys, and a param's default that shows for its empty value.
 // Last, a run that ended with 0, one that ended otherwise or got the stop, and the displayed run
-#define CLI_JOB_RUN_OPEN 0x001u
-#define CLI_JOB_RUN_CHOSEN 0x002u
-#define CLI_JOB_RUN_LIVE 0x004u
-#define CLI_JOB_RUN_REQUIRED 0x008u
-#define CLI_JOB_RUN_FOCUSED 0x010u
-#define CLI_JOB_RUN_DEFAULTED 0x020u
-#define CLI_JOB_RUN_OK 0x040u
-#define CLI_JOB_RUN_FAILED 0x080u
-#define CLI_JOB_RUN_DISPLAYED 0x100u
+#define JOB_RUN_OPEN 0x001u
+#define JOB_RUN_CHOSEN 0x002u
+#define JOB_RUN_LIVE 0x004u
+#define JOB_RUN_REQUIRED 0x008u
+#define JOB_RUN_FOCUSED 0x010u
+#define JOB_RUN_DEFAULTED 0x020u
+#define JOB_RUN_OK 0x040u
+#define JOB_RUN_FAILED 0x080u
+#define JOB_RUN_DISPLAYED 0x100u
 // a line of the displayed run while Select all holds every line of it
-#define CLI_JOB_RUN_SELECTED 0x200u
+#define JOB_RUN_SELECTED 0x200u
 
 // a line's stream: what a step wrote to its output, to its errors, and the command line a step runs
-#define CLI_JOB_RUN_STDOUT 0u
-#define CLI_JOB_RUN_STDERR 1u
-#define CLI_JOB_RUN_COMMAND 2u
+#define JOB_RUN_STDOUT 0u
+#define JOB_RUN_STDERR 1u
+#define JOB_RUN_COMMAND 2u
 
 // what a run reports, in its order: its start, each line, and its end
-#define CLI_JOB_RUNS_STARTED 0u
-#define CLI_JOB_RUNS_LINE 1u
-#define CLI_JOB_RUNS_ENDED 2u
+#define JOB_RUNS_STARTED 0u
+#define JOB_RUNS_LINE 1u
+#define JOB_RUNS_ENDED 2u
 
 // A row: its type, and its text and its bytes. That text is the group's name, the job's title, the file, or the param's
 // key. Or it is the choice, the run's number and state, the line's plain text, or the end's word. Also a second text
@@ -84,78 +84,78 @@ typedef struct
     unsigned int flags;
     unsigned int stream;
     unsigned long long number;
-} CliJobRunRow;
+} JobRunRow;
 
 // A line of the run displayed: its plain text and its bytes, its color spans and how many, and its stream
 typedef struct
 {
     const char *text;
     unsigned long long length;
-    const CliTerminalXtermSpan *span;
+    const TerminalXtermSpan *span;
     unsigned int spans;
     unsigned int stream;
-} CliJobRunLine;
+} JobRunLine;
 
 // the store begun. `woken` wakes the view's thread as a run's thread stores what it reports
-void cli_job_runs_begin(const CliJobRunsWokenCfg *args);
+void job_runs_begin(const JobRunsWokenCfg *args);
 // what the runs' threads stored, taken into the runs and the rows on the view's thread. 1 where the rows changed
-int cli_job_runs_step(const CliJobRunsWokenCfg *args);
+int job_runs_step(const JobRunsWokenCfg *args);
 // every cell that the store takes released, with the store empty
-void cli_job_runs_end(const CliJobRunsWokenCfg *args);
+void job_runs_end(const JobRunsWokenCfg *args);
 // what a run reports, pushed from its thread on the ticket ring, with the view's thread woken. The sink of a run that
 // the pane starts stores it this way. It holds its type and its run's number. For its start, its job's id. For a line,
 // its stream and its text. For its end, its exit code where it has one, and whether it got the stop
-void cli_job_runs_reported(const CliJobRunsReportCfg *args);
+void job_runs_reported(const JobRunsReportCfg *args);
 // the jobs listed anew from `catalog` where the caller passes it, which then outlives the store's use of it. Else they
 // come from the catalog read of the tree at `root`, in the store's own cell. The groups' open flags follow their names.
 // The chosen job follows its id, and drops where the catalog no longer lists it
-void cli_job_runs_read(const CliJobRunsRootCfg *args);
+void job_runs_read(const JobRunsRootCfg *args);
 // how many rows the pane has
-unsigned int cli_job_runs_row_count(const CliJobRunsRowCfg *args);
+unsigned int job_runs_row_count(const JobRunsRowCfg *args);
 // the row `row_at` into `row_out`. 1, or 0 past the last
-int cli_job_runs_row_read(const CliJobRunsRowCfg *args);
+int job_runs_row_read(const JobRunsRowCfg *args);
 // the line of the LINE row `row_at` into `line_out`. 1, or 0 where the row is no line
-int cli_job_runs_line_read(const CliJobRunsRowCfg *args);
+int job_runs_line_read(const JobRunsRowCfg *args);
 // the row `row_at` pressed: a group opened or closed, a job chosen or let go, or a param focused. Also a choice taken,
 // a choice of many turned, or a run displayed. 1 where the row takes the keys
-int cli_job_runs_row_press(const CliJobRunsRowCfg *args);
+int job_runs_row_press(const JobRunsRowCfg *args);
 // Every line of the displayed run selected. Then whether they are. A press on a row, or another run displayed, lets
 // them go
-void cli_job_runs_select_all(void);
-int cli_job_runs_selected(void);
+void job_runs_select_all(void);
+int job_runs_selected(void);
 // The row `row_at`'s own menu. A job's row has Start, Stop where a run of it goes, Edit and Copy path, each with the
 // job's id. A line's row has Copy with the row's number, and Copy all. The rows have the catalog's labels. 1 where the
 // row has a menu
-int cli_job_runs_menu(const CliJobRunsRowCfg *args);
+int job_runs_menu(const JobRunsRowCfg *args);
 // The job with the id `id` chosen, and its newest run displayed. Its file's path relative to the tree goes into
-// `path_out`, sized for CLI_PATH_MAX_LEN, where the caller passes one. Where `chosen_stays` is 1, the chosen job stays
+// `path_out`, sized for PATH_MAX_LEN, where the caller passes one. Where `chosen_stays` is 1, the chosen job stays
 // as it is. 1, or 0 where the listed catalog has no such job
-int cli_job_runs_choose(const CliJobRunsRowCfg *args);
+int job_runs_choose(const JobRunsRowCfg *args);
 // `length` bytes of `bytes` typed into the field that has the keys: the filter, or the focused param
-void cli_job_runs_type(const CliJobRunsFieldCfg *args);
+void job_runs_type(const JobRunsFieldCfg *args);
 // the key `key_name` pressed there. Backspace erases its last character. 1 where the field took it
-int cli_job_runs_key(const CliJobRunsFieldCfg *args);
+int job_runs_key(const JobRunsFieldCfg *args);
 // the filter, with its bytes into `length_out`
-unsigned long long cli_job_runs_filter(const CliJobRunsFieldCfg *args);
+unsigned long long job_runs_filter(const JobRunsFieldCfg *args);
 // whether the filter is the field that takes the keys
-int cli_job_runs_filter_focused(const CliJobRunsFieldCfg *args);
+int job_runs_filter_focused(const JobRunsFieldCfg *args);
 // the keys moved to the filter
-void cli_job_runs_filter_focus(const CliJobRunsFieldCfg *args);
+void job_runs_filter_focus(const JobRunsFieldCfg *args);
 // the scroll top that brings the last row into view, for a pane `capacity` rows tall scrolled to `scroll_top`. It is
 // that only where the pane was at the last row before the rows last grew. Else it is `scroll_top`
-unsigned int cli_job_runs_follow(const CliJobRunsScrollCfg *args);
+unsigned int job_runs_follow(const JobRunsScrollCfg *args);
 // the chosen job started in the tree at `root` with the form's values. 1, or 0 with the refusal in place
-int cli_job_runs_start(const CliJobRunsRunCfg *args);
+int job_runs_start(const JobRunsRunCfg *args);
 // the displayed run stopped where it goes on. 1, or 0 where none goes on
-int cli_job_runs_stop(const CliJobRunsRunCfg *args);
+int job_runs_stop(const JobRunsRunCfg *args);
 // the refusal of the last start, with its bytes into `length_out`, empty where it started
-const char *cli_job_runs_refusal(const CliJobRunsRunCfg *args);
+const char *job_runs_refusal(const JobRunsRunCfg *args);
 // whether the displayed run goes on
-int cli_job_runs_live(const CliJobRunsRunCfg *args);
+int job_runs_live(const JobRunsRunCfg *args);
 // the id of the chosen job, empty where the user chose none
-const char *cli_job_runs_chosen(const CliJobRunsRunCfg *args);
+const char *job_runs_chosen(const JobRunsRunCfg *args);
 
-struct CliJobRunsReportCfg
+struct JobRunsReportCfg
 {
     unsigned int type;
     unsigned long long run;
@@ -167,28 +167,28 @@ struct CliJobRunsReportCfg
     int stopped;
 };
 
-struct CliJobRunsWokenCfg
+struct JobRunsWokenCfg
 {
     void (*woken)(void);
 };
 
-struct CliJobRunsRootCfg
+struct JobRunsRootCfg
 {
     const char *root;
-    const CliCatalog *catalog;
+    const Catalog *catalog;
 };
 
-struct CliJobRunsRowCfg
+struct JobRunsRowCfg
 {
     unsigned int row_at;
-    CliJobRunRow *row_out;
-    CliJobRunLine *line_out;
+    JobRunRow *row_out;
+    JobRunLine *line_out;
     const char *id;
     char *path_out;
     int chosen_stays;
 };
 
-struct CliJobRunsFieldCfg
+struct JobRunsFieldCfg
 {
     const char *bytes;
     unsigned long long length;
@@ -197,13 +197,13 @@ struct CliJobRunsFieldCfg
     char *text_out;
 };
 
-struct CliJobRunsScrollCfg
+struct JobRunsScrollCfg
 {
     unsigned int scroll_top;
     unsigned int capacity;
 };
 
-struct CliJobRunsRunCfg
+struct JobRunsRunCfg
 {
     const char *root;
     unsigned long long *length_out;
@@ -211,95 +211,95 @@ struct CliJobRunsRunCfg
 
 typedef struct
 {
-    void (*begin)(const CliJobRunsWokenCfg *args);
-    int (*step)(const CliJobRunsWokenCfg *args);
-    void (*end)(const CliJobRunsWokenCfg *args);
-} CliJobRunsWokenNs;
-EMBED_TABLE_LAYOUT(CliJobRunsWokenNs, begin, step, end);
-EMBED_TABLE_STORAGE CliJobRunsWokenNs cli_job_runs_woken EMBED_UNUSED = {
-    .begin = cli_job_runs_begin,
-    .step = cli_job_runs_step,
-    .end = cli_job_runs_end,
+    void (*begin)(const JobRunsWokenCfg *args);
+    int (*step)(const JobRunsWokenCfg *args);
+    void (*end)(const JobRunsWokenCfg *args);
+} JobRunsWokenNs;
+EMBED_TABLE_LAYOUT(JobRunsWokenNs, begin, step, end);
+EMBED_TABLE_STORAGE JobRunsWokenNs job_runs_woken EMBED_UNUSED = {
+    .begin = job_runs_begin,
+    .step = job_runs_step,
+    .end = job_runs_end,
 };
 
 typedef struct
 {
-    void (*store)(const CliJobRunsReportCfg *args);
-} CliJobRunsReportNs;
-EMBED_TABLE_LAYOUT(CliJobRunsReportNs, store);
-EMBED_TABLE_STORAGE CliJobRunsReportNs cli_job_runs_report EMBED_UNUSED = {
-    .store = cli_job_runs_reported,
+    void (*store)(const JobRunsReportCfg *args);
+} JobRunsReportNs;
+EMBED_TABLE_LAYOUT(JobRunsReportNs, store);
+EMBED_TABLE_STORAGE JobRunsReportNs job_runs_report EMBED_UNUSED = {
+    .store = job_runs_reported,
 };
 
 typedef struct
 {
-    void (*read)(const CliJobRunsRootCfg *args);
-} CliJobRunsRootNs;
-EMBED_TABLE_LAYOUT(CliJobRunsRootNs, read);
-EMBED_TABLE_STORAGE CliJobRunsRootNs cli_job_runs_root EMBED_UNUSED = {
-    .read = cli_job_runs_read,
+    void (*read)(const JobRunsRootCfg *args);
+} JobRunsRootNs;
+EMBED_TABLE_LAYOUT(JobRunsRootNs, read);
+EMBED_TABLE_STORAGE JobRunsRootNs job_runs_root EMBED_UNUSED = {
+    .read = job_runs_read,
 };
 
 typedef struct
 {
-    unsigned int (*rows)(const CliJobRunsRowCfg *args);
-    int (*row)(const CliJobRunsRowCfg *args);
-    int (*line)(const CliJobRunsRowCfg *args);
-    int (*press)(const CliJobRunsRowCfg *args);
-    int (*menu)(const CliJobRunsRowCfg *args);
-    int (*choose)(const CliJobRunsRowCfg *args);
-} CliJobRunsRowNs;
-EMBED_TABLE_LAYOUT(CliJobRunsRowNs, rows, row, line, press, menu, choose);
-EMBED_TABLE_STORAGE CliJobRunsRowNs cli_job_runs_row EMBED_UNUSED = {
-    .rows = cli_job_runs_row_count,
-    .row = cli_job_runs_row_read,
-    .line = cli_job_runs_line_read,
-    .press = cli_job_runs_row_press,
-    .menu = cli_job_runs_menu,
-    .choose = cli_job_runs_choose,
+    unsigned int (*rows)(const JobRunsRowCfg *args);
+    int (*row)(const JobRunsRowCfg *args);
+    int (*line)(const JobRunsRowCfg *args);
+    int (*press)(const JobRunsRowCfg *args);
+    int (*menu)(const JobRunsRowCfg *args);
+    int (*choose)(const JobRunsRowCfg *args);
+} JobRunsRowNs;
+EMBED_TABLE_LAYOUT(JobRunsRowNs, rows, row, line, press, menu, choose);
+EMBED_TABLE_STORAGE JobRunsRowNs job_runs_row EMBED_UNUSED = {
+    .rows = job_runs_row_count,
+    .row = job_runs_row_read,
+    .line = job_runs_line_read,
+    .press = job_runs_row_press,
+    .menu = job_runs_menu,
+    .choose = job_runs_choose,
 };
 
 typedef struct
 {
-    void (*type)(const CliJobRunsFieldCfg *args);
-    int (*key)(const CliJobRunsFieldCfg *args);
-    unsigned long long (*filter)(const CliJobRunsFieldCfg *args);
-    int (*focused)(const CliJobRunsFieldCfg *args);
-    void (*filter_focus)(const CliJobRunsFieldCfg *args);
-} CliJobRunsFieldNs;
-EMBED_TABLE_LAYOUT(CliJobRunsFieldNs, type, key, filter, focused, filter_focus);
-EMBED_TABLE_STORAGE CliJobRunsFieldNs cli_job_runs_field EMBED_UNUSED = {
-    .type = cli_job_runs_type,
-    .key = cli_job_runs_key,
-    .filter = cli_job_runs_filter,
-    .focused = cli_job_runs_filter_focused,
-    .filter_focus = cli_job_runs_filter_focus,
+    void (*type)(const JobRunsFieldCfg *args);
+    int (*key)(const JobRunsFieldCfg *args);
+    unsigned long long (*filter)(const JobRunsFieldCfg *args);
+    int (*focused)(const JobRunsFieldCfg *args);
+    void (*filter_focus)(const JobRunsFieldCfg *args);
+} JobRunsFieldNs;
+EMBED_TABLE_LAYOUT(JobRunsFieldNs, type, key, filter, focused, filter_focus);
+EMBED_TABLE_STORAGE JobRunsFieldNs job_runs_field EMBED_UNUSED = {
+    .type = job_runs_type,
+    .key = job_runs_key,
+    .filter = job_runs_filter,
+    .focused = job_runs_filter_focused,
+    .filter_focus = job_runs_filter_focus,
 };
 
 typedef struct
 {
-    unsigned int (*follow)(const CliJobRunsScrollCfg *args);
-} CliJobRunsScrollNs;
-EMBED_TABLE_LAYOUT(CliJobRunsScrollNs, follow);
-EMBED_TABLE_STORAGE CliJobRunsScrollNs cli_job_runs_scroll EMBED_UNUSED = {
-    .follow = cli_job_runs_follow,
+    unsigned int (*follow)(const JobRunsScrollCfg *args);
+} JobRunsScrollNs;
+EMBED_TABLE_LAYOUT(JobRunsScrollNs, follow);
+EMBED_TABLE_STORAGE JobRunsScrollNs job_runs_scroll EMBED_UNUSED = {
+    .follow = job_runs_follow,
 };
 
 typedef struct
 {
-    int (*start)(const CliJobRunsRunCfg *args);
-    int (*stop)(const CliJobRunsRunCfg *args);
-    const char *(*refusal)(const CliJobRunsRunCfg *args);
-    int (*live)(const CliJobRunsRunCfg *args);
-    const char *(*chosen)(const CliJobRunsRunCfg *args);
-} CliJobRunsRunNs;
-EMBED_TABLE_LAYOUT(CliJobRunsRunNs, start, stop, refusal, live, chosen);
-EMBED_TABLE_STORAGE CliJobRunsRunNs cli_job_runs_run EMBED_UNUSED = {
-    .start = cli_job_runs_start,
-    .stop = cli_job_runs_stop,
-    .refusal = cli_job_runs_refusal,
-    .live = cli_job_runs_live,
-    .chosen = cli_job_runs_chosen,
+    int (*start)(const JobRunsRunCfg *args);
+    int (*stop)(const JobRunsRunCfg *args);
+    const char *(*refusal)(const JobRunsRunCfg *args);
+    int (*live)(const JobRunsRunCfg *args);
+    const char *(*chosen)(const JobRunsRunCfg *args);
+} JobRunsRunNs;
+EMBED_TABLE_LAYOUT(JobRunsRunNs, start, stop, refusal, live, chosen);
+EMBED_TABLE_STORAGE JobRunsRunNs job_runs_run EMBED_UNUSED = {
+    .start = job_runs_start,
+    .stop = job_runs_stop,
+    .refusal = job_runs_refusal,
+    .live = job_runs_live,
+    .chosen = job_runs_chosen,
 };
 
 #endif

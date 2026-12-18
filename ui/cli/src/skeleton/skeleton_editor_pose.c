@@ -13,7 +13,7 @@
 // change of a drag as the drag makes it. Each key goes into the body of the active animation (skeleton_editor_keys.c)
 #include "skeleton_editor_internal.h"
 
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/editor/document.h"
 #include "../../../../includes/editor/view.h"
 #include "memoria_operor/memoria_operor.h"
@@ -56,7 +56,7 @@ unsigned int skeleton_editor_tools(unsigned int changed)
 static void pose_sheet_ended(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &editor->pose_sheet, .owner = g_cli_skeleton_owner);
+    EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &editor->pose_sheet, .owner = g_skeleton_owner);
     editor->posed = 0;
 }
 
@@ -87,18 +87,18 @@ static void pose_bones_kept(const Reddo2dSkeleton *skeleton, const Reddo2dPose *
 static void pose_bones_put(const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_cli_skeleton_owner);
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
     if (pose == NULL)
     {
         return;
     }
     skeleton_editor_posed(skeleton, pose);
     pose_bones_kept(skeleton, pose);
-    g_platform_guard->buf_release(pose, g_cli_skeleton_owner);
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
 // the skeleton of the text of the view read, and the bones on show posed from it
-static void pose_text_read(const CliEachTextLengthCfg *args)
+static void pose_text_read(const EachTextLengthCfg *args)
 {
     (void)skeleton_editor_read(
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = pose_bones_put, .context = NULL});
@@ -106,11 +106,11 @@ static void pose_text_read(const CliEachTextLengthCfg *args)
 
 // The pose bake of the text of the view begun, at the whole scale 1 of the bake of the servers. The art reads from the
 // folder of the file. A text past the bound of the servers begins nothing, and a refusal leaves the pose bake closed
-static void pose_sheet_begun(const CliEachTextLengthCfg *args)
+static void pose_sheet_begun(const EachTextLengthCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    char folder[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = editor->path, .out = folder))
+    char folder[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = editor->path, .out = folder))
     {
         folder[0] = '.';
         folder[1] = '\0';
@@ -122,7 +122,7 @@ static void pose_sheet_begun(const CliEachTextLengthCfg *args)
         // the length is under CLI_SHEETS_TEXT, as checked, and fits an unsigned int
         (void)EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = args->text,
                          .length = (unsigned int)args->length, .folder = folder, .sheet = &editor->pose_sheet,
-                         .owner = g_cli_skeleton_owner, .line_out = &line, .step_out = &step);
+                         .owner = g_skeleton_owner, .line_out = &line, .step_out = &step);
     }
 }
 
@@ -133,7 +133,7 @@ static int pose_sheet_drawn(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     const Reddo2dSkeleton *const skeleton = &editor->pose_sheet.skeleton;
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_cli_skeleton_owner);
+    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
     if (pose == NULL)
     {
         return 0;
@@ -143,7 +143,7 @@ static int pose_sheet_drawn(void)
     unsigned int line = 0u;
     const unsigned int answer = EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &editor->pose_sheet,
                                            .pose_read = pose, .line_out = &line);
-    g_platform_guard->buf_release(pose, g_cli_skeleton_owner);
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
     const Reddo2dPoseBake *const pose_bake = &editor->pose_sheet.pose_bake;
     // a frame is inside a page, and each of its sides is far inside an int
     editor->posed_frame =
@@ -164,13 +164,13 @@ static void pose_bones_posed(void)
     SkeletonEditor *const editor = &g_skeleton_editor;
     if ((editor->change_count != 0u) && (editor->pose_sheet.pose_bake.cell == NULL))
     {
-        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = editor->key, .each = pose_sheet_begun,
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = pose_sheet_begun,
                          .context = NULL);
     }
     editor->posed = (editor->change_count != 0u) && (editor->pose_sheet.pose_bake.cell != NULL) && pose_sheet_drawn();
     if (!editor->posed)
     {
-        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = editor->key, .each = pose_text_read,
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = pose_text_read,
                          .context = NULL);
     }
 }
@@ -196,10 +196,10 @@ void skeleton_editor_changes_followed(void)
 static unsigned int pose_lit_bone(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    CliPosition cursor = {0ULL, 0ULL};
+    Position cursor = {0ULL, 0ULL};
     const int placed =
         (editor->mode == CLI_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u) &&
-        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = editor->key, .cursor = &cursor);
+        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = editor->key, .cursor = &cursor);
     unsigned int found = REDDO2D_NONE;
     const unsigned int bones = placed ? editor->head.bones : 0u;
     for (unsigned int at = 0u; at < bones; at += 1u)
@@ -303,7 +303,7 @@ int cli_skeleton_key_set(const CliSkeletonEditorCfg *args)
     }
     unsigned int tools[REDDO2D_BONES] = {0u};
     tools[bone] = 1u << args->tool;
-    return pose_keyed(tools, CLI_VIEW_DRAG_NONE);
+    return pose_keyed(tools, VIEW_DRAG_NONE);
 }
 
 int cli_skeleton_key_changes(const CliSkeletonEditorCfg *args)
@@ -319,5 +319,5 @@ int cli_skeleton_key_changes(const CliSkeletonEditorCfg *args)
     {
         tools[bone] = skeleton_editor_tools(editor->changed[bone]);
     }
-    return pose_keyed(tools, CLI_VIEW_DRAG_NONE);
+    return pose_keyed(tools, VIEW_DRAG_NONE);
 }

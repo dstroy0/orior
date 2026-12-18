@@ -57,7 +57,7 @@ EMBED_INLINE int query_learn_clock(const LearnStepsCtx *args)
         EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                    .under = "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/install_bar0.ps1",
                    .path_out = script);
-        cli_message_put(&(CliMessageCfg){.id = "learn-steps.bar0-driver-s-service",
+        command_line_message_put(&(MessageCfg){.id = "learn-steps.bar0-driver-s-service",
                                          .out = err_msg,
                                          .names = (const char *const[]){"listener", "script"},
                                          .values = (const char *const[]){QUERY_LISTENER, script},
@@ -126,10 +126,10 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
     // part's ruleset
     static char s_schema[QUERY_PATH_MAX_LEN];
     if ((args->step->type == QUERY_LEARN_PASS) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "stale", .cap = CLI_POOL_BYTES}) ||
-         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "late", .cap = CLI_POOL_BYTES}) ||
-         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "branch", .cap = CLI_POOL_BYTES}) ||
-         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "reach", .cap = CLI_POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "stale", .cap = POOL_BYTES}) ||
+         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "late", .cap = POOL_BYTES}) ||
+         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "branch", .cap = POOL_BYTES}) ||
+         cellul.eq(&(CatenaFinitaCfg){.src = args->step->word_text, .other = "reach", .cap = POOL_BYTES})))
     {
         EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                    .under = QUERY_TABLE "/sass.krs", .path_out = s_schema);
@@ -171,7 +171,7 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
                        .err_msg = err_msg);
         if (!listed || (whole && (seeded != 0LL)))
         {
-            mmgr_line_put(err_msg, cli_message("learn-steps.seeds-not-passed"));
+            mmgr_line_put(err_msg, command_line_message("learn-steps.seeds-not-passed"));
             whole = 0;
         }
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
@@ -219,13 +219,13 @@ EMBED_INLINE int query_offline_files(const LearnStepsCtx *args)
     memor.cpy(
         &(MemoriaCfg){.dst = args->machine,
                       .src = files->machine,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = files->machine, .cap = CLI_POOL_BYTES}) + 1u});
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = files->machine, .cap = POOL_BYTES}) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = args->costs,
                             .src = files->costs,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = files->costs, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = files->costs, .cap = POOL_BYTES}) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = args->record,
                             .src = files->record,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = files->record, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = files->record, .cap = POOL_BYTES}) + 1u});
     if (args->step->type != QUERY_LEARN_ROUNDS)
     {
         EMBED_CALL(query_work_by_name, LearnStepsCtx, .context_read = args->context, .name = "sm_86.khw",
@@ -247,7 +247,7 @@ EMBED_INLINE int query_offline_files(const LearnStepsCtx *args)
     {
         if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from[at], .to = to[at]))
         {
-            cli_message_put(&(CliMessageCfg){.id = "learn-steps.could-not-copied-under",
+            command_line_message_put(&(MessageCfg){.id = "learn-steps.could-not-copied-under",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"from"},
                                              .values = (const char *const[]){from[at]},
@@ -343,7 +343,7 @@ EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
     }
     if (written_code != 0LL)
     {
-        mmgr_line_put(args->err_msg, cli_message("learn-steps.gate-not-written"));
+        mmgr_line_put(args->err_msg, command_line_message("learn-steps.gate-not-written"));
         return 0;
     }
     char line[QUERY_PATH_MAX_LEN + 128u];
@@ -364,7 +364,7 @@ EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
                            .code = &transferred_code, .err_msg = args->err_msg);
     if (whole && (transferred_code != 0LL))
     {
-        mmgr_line_put(args->err_msg, cli_message("cross.carrier-did-not-read"));
+        mmgr_line_put(args->err_msg, command_line_message("cross.carrier-did-not-read"));
         whole = 0;
     }
     if (whole)
@@ -382,16 +382,16 @@ EMBED_INLINE int query_offline_checked(const LearnStepsCtx *args)
     const int dry = args->step->type == QUERY_LEARN_DRY;
     if (args->code != 0LL)
     {
-        mmgr_line_put(args->err_msg, dry ? cli_message("learn-steps.protocol-did-not-run")
-                                         : cli_message("learn-steps.enumerate-did-not-run"));
+        mmgr_line_put(args->err_msg, dry ? command_line_message("learn-steps.protocol-did-not-run")
+                                         : command_line_message("learn-steps.enumerate-did-not-run"));
         return 0;
     }
     const unsigned int questions =
         EMBED_CALL(query_learn_internal.lines, QueryLearnCtx, .run = args->run, .name = "questions.txt");
     if (questions == 0u)
     {
-        mmgr_line_put(args->err_msg, dry ? cli_message("learn-steps.protocol-put-no-question")
-                                         : cli_message("learn-steps.enumerate-put-no-question"));
+        mmgr_line_put(args->err_msg, dry ? command_line_message("learn-steps.protocol-put-no-question")
+                                         : command_line_message("learn-steps.enumerate-put-no-question"));
         return 0;
     }
     if (dry)
@@ -526,7 +526,7 @@ int query_learn_run(const QueryLoopCfg *args)
     }
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = work))
     {
-        cli_message_put(&(CliMessageCfg){.id = "learn-steps.could-not-made",
+        command_line_message_put(&(MessageCfg){.id = "learn-steps.could-not-made",
                                          .out = err_msg,
                                          .names = (const char *const[]){"work"},
                                          .values = (const char *const[]){work},

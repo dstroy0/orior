@@ -67,7 +67,7 @@ static char s_runs[1u << 16u];
 // colored
 static int (*s_aside_work)(void);
 
-static CliWake s_aside_wake = CLI_WAKE_INIT;
+static Wake s_aside_wake = WAKE_INIT;
 
 static int s_aside_ended;
 
@@ -79,12 +79,12 @@ static int s_test_grammar_stored;
 // store refuses it
 static int grammar_stored(const char *key, const char *text, unsigned long long size, const char *member)
 {
-    unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(text, size, &root);
+    unsigned int root = JSON_NONE;
+    const Json *const json = cli_unity_parsed(text, size, &root);
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key, .json = json,
-                      .def = (member != NULL) ? EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                      .def = (member != NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                            .json_read = json, .object = root, .name = member)
                                               : root,
                       .err_msg = &err_msg);
@@ -103,24 +103,24 @@ static const char *line_colored(const char *key, const char *line, const char *s
     if (EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg, .key = key, .state = state,
                    .lines = lines, .count = 1u, .out = &colored, .err_msg = &err_msg))
     {
-        unsigned int found = CLI_JSON_NONE;
-        const CliJson *const json = cli_unity_parsed(s_out, colored.at, &found);
-        const unsigned int names = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+        unsigned int found = JSON_NONE;
+        const Json *const json = cli_unity_parsed(s_out, colored.at, &found);
+        const unsigned int names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = found, .name = "names");
         const unsigned int runs =
-            EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
-                       .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+            EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                       .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                            .object = found, .name = "runs"),
                        .index = 0u);
-        for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = runs, .index = at) != CLI_JSON_NONE;
+        for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                              .json_read = json, .array = runs, .index = at) != JSON_NONE;
              at += 1u)
         {
-            const unsigned int run = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int run = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                 .json_read = json, .array = runs, .index = at);
-            const unsigned int column = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int column = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                    .json_read = json, .array = run, .index = 0u);
-            const unsigned int name = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int name = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                  .json_read = json, .array = run, .index = 1u);
             unsigned int index = 0u;
             for (unsigned long long digit = 0ULL; digit < json->node[name].length; digit += 1ULL)
@@ -129,8 +129,8 @@ static const char *line_colored(const char *key, const char *line, const char *s
                 index = index * 10u + (unsigned int)(json->text[json->node[name].text + digit] - '0');
             }
             const char *const named =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = json, .array = names, .index = index),
                            .length_pointer = NULL);
             mmgr_line_put(&runs_line, (at > 0u) ? "|" : "");
@@ -139,9 +139,9 @@ static const char *line_colored(const char *key, const char *line, const char *s
             mmgr_line_put(&runs_line, (named != NULL) ? named : "?");
         }
         const char *const ended = EMBED_CALL(
-            cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
-            .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
-                               .array = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                               .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                    .json_read = json, .object = found, .name = "states"),
                                .index = 0u),
             .length_pointer = NULL);
@@ -189,7 +189,7 @@ static int aside_stored(void)
 }
 
 // the ring of the jobs that read and write the end of the aside's work
-static CliJobRing s_aside_jobs = CLI_JOB_RING_INIT(s_aside_jobs);
+static JobRing s_aside_jobs = JOB_RING_INIT(s_aside_jobs);
 
 // One job on the end of the aside's work: the end to set, or the end as the job ends
 typedef struct
@@ -226,14 +226,14 @@ static void aside_given_up_job(void *context)
 static void aside_ended_set(int ended)
 {
     AsideJobEnd call = {ended};
-    cli_job_ring_run(&s_aside_jobs, aside_ended_set_job, &call);
+    job_ring_run(&s_aside_jobs, aside_ended_set_job, &call);
 }
 
 // the end of the aside's work
 static int aside_ended_read(void)
 {
     AsideJobEnd call = {0};
-    cli_job_ring_run(&s_aside_jobs, aside_ended_read_job, &call);
+    job_ring_run(&s_aside_jobs, aside_ended_read_job, &call);
     return call.ended;
 }
 
@@ -241,7 +241,7 @@ static int aside_ended_read(void)
 static void aside_given_up(void)
 {
     AsideJobEnd call = {0};
-    cli_job_ring_run(&s_aside_jobs, aside_given_up_job, &call);
+    job_ring_run(&s_aside_jobs, aside_given_up_job, &call);
 }
 
 // the aside's work done and its end reported
@@ -250,23 +250,23 @@ static void aside_run(void *context)
     (void)context;
     const int done = s_aside_work();
     aside_ended_set(done ? 1 : -1);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_aside_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_aside_wake);
 }
 
 // the first line of a coloring recorded, then the aside's work started on a thread of its own. The coloring waits for
 // that work, five seconds at max, before it goes on. It records each line after that alone
 static void leaves_waiting(const CliLeavesEachCfg *args)
 {
-    static CliThread s_thread = {aside_run, NULL, PLATFORM_PRIORITY_WORK};
+    static Thread s_thread = {aside_run, NULL, PLATFORM_PRIORITY_WORK};
     leaves_recorded(args);
     const int first = aside_ended_read() == 0;
-    const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
-    if (first && EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread))
+    const unsigned long long until = clock_milliseconds() + 5000ULL;
+    if (first && EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_thread))
     {
-        for (unsigned long long now = cli_clock_milliseconds(); (aside_ended_read() == 0) && (now < until);
-             now = cli_clock_milliseconds())
+        for (unsigned long long now = clock_milliseconds(); (aside_ended_read() == 0) && (now < until);
+             now = clock_milliseconds())
         {
-            (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_aside_wake,
+            (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &s_aside_wake,
                              .milliseconds_u64 = until - now);
         }
     }
@@ -323,7 +323,7 @@ void tearDown(void)
 // each name passed written after those before as `place name`, `|` between them
 static char s_names[1024];
 
-static void name_recorded(const CliNameEachCfg *args)
+static void name_recorded(const NameEachCfg *args)
 {
     VerbaLinea *const out = args->context;
     mmgr_line_put(out, (args->place != 0u) ? "|" : "");
@@ -340,14 +340,14 @@ static void runs_written(const CliLeavesEachCfg *args)
 
 void test_a_string_of_thousands_of_characters_runs_to_its_closing_quote(void)
 {
-    char root[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     char required[32];
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = root))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = root))
     {
         TEST_IGNORE_MESSAGE("no tree is found: JSON's grammar is not read");
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = "ui/plugins/json/plugin.json",
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "ui/plugins/json/plugin.json",
                .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_plugin, sizeof(s_plugin));
     TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
@@ -364,7 +364,7 @@ void test_a_string_of_thousands_of_characters_runs_to_its_closing_quote(void)
     (void)mmgr_line_finish(&line);
     (void)line_colored("json", s_line, "root");
     const char *const string = cellul.find(
-        &(CatenaFinitaCfg){.src = s_runs, .cap = CLI_POOL_BYTES, .other = "|9 ", .other_cap = CLI_POOL_BYTES});
+        &(CatenaFinitaCfg){.src = s_runs, .cap = POOL_BYTES, .other = "|9 ", .other_cap = POOL_BYTES});
     TEST_ASSERT_NOT_NULL(string);
     CLI_TEST_ASSERT_CONTAINS("string", string);
     VerbaLinea next = {required, sizeof(required), 0ULL};
@@ -372,9 +372,9 @@ void test_a_string_of_thousands_of_characters_runs_to_its_closing_quote(void)
     mmgr_line_decimal(&next, 9u + length + 2u, 1u);
     mmgr_line_ch(&next, ' ');
     (void)mmgr_line_finish(&next);
-    const char *const bar = cellul.chr(&(CatenaFinitaCfg){.src = string + 1, .cap = CLI_POOL_BYTES, .byte = '|'});
+    const char *const bar = cellul.chr(&(CatenaFinitaCfg){.src = string + 1, .cap = POOL_BYTES, .byte = '|'});
     TEST_ASSERT_NOT_NULL(bar);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = bar, .other_pointer = required,
+    TEST_ASSERT_TRUE(EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = bar, .other_pointer = required,
                                 .size = CLI_UNITY_LENGTH(required)));
 }
 
@@ -537,16 +537,16 @@ void test_a_grammars_leaves_are_returned_a_line_at_a_time(void)
 
 void test_a_plugins_grammar_is_stored_under_its_key_and_colors(void)
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "c", .key = key, .err_msg = &err_msg));
+        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "c", .key = key, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_STRING("plugin:c", key);
     TEST_ASSERT_EQUAL_STRING("0 type.number|3 |4 identifier.declaration.variable|5 delimiter.statement",
                              line_colored(key, "int x;", "root"));
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "c", .key = key, .err_msg = &err_msg));
+        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "c", .key = key, .err_msg = &err_msg));
 }
 
 void test_a_line_is_colored_while_a_coloring_under_way_waits_on_it(void)
@@ -615,11 +615,11 @@ void test_a_grammars_indent_runs_its_block_each_close_a_mark(void)
 
 void test_the_c_grammar_names_a_local_at_its_declaration_and_an_identifier_at_its_use(void)
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "c", .key = key, .err_msg = &err_msg));
+        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "c", .key = key, .err_msg = &err_msg));
     // the lines of a function body colored in turn, each from the state the one before it ends in
     static const char *const s_body[] = {
         "EMBED_INLINE void window_pane_read_event(const GuiWindowCtx *args)",
@@ -651,11 +651,11 @@ void test_the_c_grammar_names_a_local_at_its_declaration_and_an_identifier_at_it
 
 void test_the_tex_grammar_names_each_command_by_its_spec_list_and_each_mode_by_its_state(void)
 {
-    char key[CLI_NAME_MAX_LEN];
+    char key[NAME_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     TEST_ASSERT_TRUE_MESSAGE(
-        EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "tex", .key = key, .err_msg = &err_msg),
+        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "tex", .key = key, .err_msg = &err_msg),
         why);
     // the lines of a document colored in turn, each from the state the one before it ends in
     static const char *const s_document[] = {
@@ -735,7 +735,7 @@ void test_the_grammars_report_the_max_they_and_their_capacities_used_of_the_seri
     VerbaLinea report_line = {report, sizeof(report), 0ULL};
     EMBED_CALL(cli_highlight.cells_usage_write, CliHighlightCfg, .out = &report_line);
     (void)mmgr_line_finish(&report_line);
-    const char *const mark = cellul.chr(&(CatenaFinitaCfg){.src = report, .cap = CLI_POOL_BYTES, .byte = ' '});
+    const char *const mark = cellul.chr(&(CatenaFinitaCfg){.src = report, .cap = POOL_BYTES, .byte = ' '});
     TEST_ASSERT_NOT_NULL_MESSAGE(mark, report);
     TEST_ASSERT_NOT_EQUAL_MESSAGE('0', mark[1], report);
 }

@@ -65,14 +65,14 @@ extern CliCargoScan g_cli_cargo_scan;
 typedef struct
 {
     unsigned int type;
-    char name[CLI_NAME_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    char name[NAME_MAX_LEN];
+    char path[PATH_MAX_LEN];
 } CliCargoFirst;
 
 // the next line of `size` bytes from `at`, trimmed, as its start and length. 1, or 0 where none remains
 // (cargo_targets.c)
 int cli_cargo_line(const CliCargoTestsTextCtx *args);
-// the name of the package that a Cargo.toml describes, into `name`, sized for CLI_NAME_MAX_LEN. 1, or 0 where it
+// the name of the package that a Cargo.toml describes, into `name`, sized for NAME_MAX_LEN. 1, or 0 where it
 // describes none
 int cli_cargo_package_name(const CliCargoTestsCtx *args);
 // `a` and `b` joined by `between`, into `out`, sized for `capacity`, with either left out where it is empty

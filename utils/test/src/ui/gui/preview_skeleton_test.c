@@ -22,7 +22,7 @@
 #include "../../../../../ui/gui/src/preview.h"
 #include "../cli/cli_check.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // the square of the bake check, with a second animation. The head of `stay` is the line 19, from 1
 static const char s_square[] = "skeleton dot\n"
@@ -58,8 +58,8 @@ static const char s_bad[] = "skeleton bad\n"
 // the file `relative` of the tree written with `text`
 static void file_written(const char *relative, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = relative, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
     cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                          .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1ULL << 20u})),
               relative);
@@ -75,19 +75,19 @@ static void baked(const char *relative, const char *text, unsigned long long run
     cli_check(mmgr_line_finish(&out) != 0ULL, "the bake writes its diagnostics");
 }
 
-// the key of the view of the file `relative`, opened, into `key`, CLI_NAME_MAX_LEN bytes
+// the key of the view of the file `relative`, opened, into `key`, NAME_MAX_LEN bytes
 static const char *view_opened(const char *relative, char *key)
 {
-    char why_text[CLI_ERR_MSG_MAX_LEN];
+    char why_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
-    const int place = cli_view_file_open(s_root, relative, 40u, 120u, NULL, &why);
+    const int place = view_file_open(s_root, relative, 40u, 120u, NULL, &why);
     cli_check(place >= 0, relative);
     // the place of the view is not negative, as checked
-    return ((place >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)place, .key_out = key})) ? key : NULL;
+    return ((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key})) ? key : NULL;
 }
 
 // the preview stepped for the view `key` in `frame` at `now_ms`
-static int stepped(const char *key, const GuiFrame *frame, unsigned long long now_ms)
+static int stepped(const char *key, const WindowFrame *frame, unsigned long long now_ms)
 {
     return EMBED_CALL(cli_preview.step, CliPreviewCfg, .key = key, .now_ms = now_ms, .width_px = frame->preview.width,
                       .height_px = frame->preview.height, .scale = frame->scale);
@@ -118,23 +118,23 @@ static CliPreviewItem item_found(unsigned int type, unsigned int skip, char *tex
 // whether the terminated `text` is `other`
 static int text_is(const char *text, const char *other)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = text, .other = other, .cap = CLI_PATH_MAX_LEN + 256u});
+    return cellul.eq(&(CatenaFinitaCfg){.src = text, .other = other, .cap = PATH_MAX_LEN + 256u});
 }
 
 // the view `key`'s input `input` taken
-static void view_input(const char *key, const CliViewInput *input)
+static void view_input(const char *key, const ViewInput *input)
 {
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    cli_check(EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = input, .err_msg = &err_msg),
+    cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg),
               "the view takes the input");
 }
 
-static void drawn(GuiRaster *raster, GuiGlyphs *glyphs, const GuiPalette *palette, const GuiFrame *frame)
+static void drawn(Raster *raster, Glyphs *glyphs, const Palette *palette, const WindowFrame *frame)
 {
     memor.set(&(MemoriaCfg){.dst = raster->pixels,
                             .val = 0,
-                            .bytes = (unsigned long long)raster->width * raster->height * sizeof(GuiColor)});
+                            .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
     EMBED_CALL(gui_preview.draw, GuiPreviewCfg, .raster = raster, .glyphs = glyphs, .palette = palette, .frame = frame);
 }
 
@@ -142,36 +142,36 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
-    cli_check(EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    GuiGlyphs glyphs;
-    if (!EMBED_CALL(gui_glyphs.init, GuiGlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
         return cli_on_check();
     }
-    const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
-    GuiFrame frame = {0};
-    EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    GuiRaster raster;
-    cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
               "the raster is taken");
     cli_check_folder("preview_skeleton_tree", s_root);
-    char skel[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "skel", .joined = skel);
+    char skel[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel", .joined = skel);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = skel);
     file_written("skel/dot.skeleton", s_square);
     file_written("skel/bad.skeleton", s_bad);
-    char key_text[CLI_NAME_MAX_LEN];
+    char key_text[NAME_MAX_LEN];
     const char *const key = view_opened("skel/dot.skeleton", key_text);
     unsigned long long now_ms = 1000ULL;
     EMBED_CALL(cli_preview.mode_set, CliPreviewCfg, .mode_word = "beside");
-    EMBED_CALL(gui_frame_displayed.preview, GuiFrameDisplayedCfg, .frame = &frame,
+    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame,
                .displayed = (int)EMBED_CALL(cli_preview.mode_get, CliPreviewCfg, .now_ms = now_ms));
     cli_check(EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = "skel/dot.skeleton") == CLI_PREVIEW_SKELETON,
               "a .skeleton has the preview of a skeleton");
@@ -187,14 +187,14 @@ int program_main(int word_count, char **words)
     now_ms += 1ULL;
     cli_check(stepped(key, &frame, now_ms), "the step after the bake sets the skeleton out");
 
-    char text[CLI_PATH_MAX_LEN + 256u];
+    char text[PATH_MAX_LEN + 256u];
     const CliPreviewItem title = item_found(CLI_PREVIEW_ITEM_TEXT, 0u, text, sizeof(text));
     cli_check(text_is(text, "dot") && (title.y >= 0), "with the cursor in no animation the setup pose stands");
     const CliPreviewItem first = item_found(CLI_PREVIEW_ITEM_IMAGE, 0u, text, sizeof(text));
     cli_check((first.type == CLI_PREVIEW_ITEM_IMAGE) && (first.width > 0) && (first.height > 0),
               "the frame is an image item");
     const CliPreviewItem page = item_found(CLI_PREVIEW_ITEM_IMAGE, 1u, text, sizeof(text));
-    char page_name[CLI_PATH_MAX_LEN + 256u];
+    char page_name[PATH_MAX_LEN + 256u];
     (void)item_found(CLI_PREVIEW_ITEM_TEXT, 1u, page_name, sizeof(page_name));
     cli_check(text_is(page_name, "dot.png") && (page.type == CLI_PREVIEW_ITEM_IMAGE), "the page stands under its name");
     cli_check(item_found(CLI_PREVIEW_ITEM_SEGMENT, 0u, text, sizeof(text)).type == CLI_PREVIEW_ITEM_BLOCK,
@@ -212,7 +212,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(cli_preview_skeleton.deadline_ms, CliPreviewSkeletonCfg, .now_ms = now_ms) == 0ULL,
               "no frame of the setup pose is due");
 
-    const CliViewInput in_move = {.type = CLI_VIEW_POSITION, .row = 13ULL, .column = 0ULL};
+    const ViewInput in_move = {.type = VIEW_POSITION, .row = 13ULL, .column = 0ULL};
     view_input(key, &in_move);
     cli_check(stepped(key, &frame, now_ms), "a cursor moved into an animation draws anew");
     (void)item_found(CLI_PREVIEW_ITEM_TEXT, 0u, text, sizeof(text));
@@ -227,14 +227,14 @@ int program_main(int word_count, char **words)
     const CliPreviewItem second = item_found(CLI_PREVIEW_ITEM_IMAGE, 0u, text, sizeof(text));
     cli_check(second.x > first.x, "the next frame moves the image across");
 
-    const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = 19ULL, .column = 0ULL};
+    const ViewInput placed = {.type = VIEW_POSITION, .row = 19ULL, .column = 0ULL};
     view_input(key, &placed);
     now_ms = due + 1ULL;
     cli_check(stepped(key, &frame, now_ms), "a cursor moved into another animation draws anew");
     (void)item_found(CLI_PREVIEW_ITEM_TEXT, 0u, text, sizeof(text));
     cli_check(text_is(text, "stay"), "the animation that holds the cursor plays");
 
-    char bad_text[CLI_NAME_MAX_LEN];
+    char bad_text[NAME_MAX_LEN];
     const char *const bad = view_opened("skel/bad.skeleton", bad_text);
     baked("skel/bad.skeleton", s_bad, 1ULL, found, sizeof(found));
     cli_check(EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = found, .cap = sizeof(found),
@@ -243,7 +243,7 @@ int program_main(int word_count, char **words)
     now_ms += CLI_PREVIEW_LOOK_MS;
     (void)stepped(bad, &frame, now_ms);
     (void)item_found(CLI_PREVIEW_ITEM_TEXT, 0u, text, sizeof(text));
-    char refusal[CLI_PATH_MAX_LEN + 256u];
+    char refusal[PATH_MAX_LEN + 256u];
     VerbaLinea line = {refusal, sizeof(refusal), 0ULL};
     mmgr_line_put(&line, "skel/bad.skeleton:5: ");
     mmgr_line_put(&line, EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = REDDO2D_UNKNOWN));
@@ -252,7 +252,7 @@ int program_main(int word_count, char **words)
               "a refusal is one run of the path, the line and the reason");
 
     raster.pixels = NULL;
-    EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &glyphs);
-    EMBED_CALL(gui_block_size.free, GuiBlockSizeCfg);
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();
 }

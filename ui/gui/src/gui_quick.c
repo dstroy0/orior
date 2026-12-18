@@ -6,37 +6,37 @@
 
 #include "../../../includes/raster/raster.h"
 #include "../../../includes/window/panel.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 
 // The box's parts in the frame: the box, the field in its head, and the rows under it. Then a row's height, and how
 // many rows the box shows from the first row in sight
 typedef struct
 {
-    GuiRect box;
-    GuiRect field;
-    GuiRect rows;
+    Rect box;
+    Rect field;
+    Rect rows;
     int row_height;
     unsigned int shown;
 } QuickLayout;
 
 typedef struct
 {
-    const GuiFrame *frame;
+    const WindowFrame *frame;
     const CliQuickView *view;
     const QuickLayout *layout;
     const CliQuickRow *row;
-    GuiRaster *raster;
-    GuiGlyphs *glyphs;
-    const GuiPalette *palette;
-    GuiRect rect;
-    GuiRect clip;
+    Raster *raster;
+    Glyphs *glyphs;
+    const Palette *palette;
+    Rect rect;
+    Rect clip;
     const char *text;
     unsigned long long length;
     const unsigned int *marks;
     unsigned int mark_count;
     unsigned int face;
     unsigned int size;
-    GuiColor color;
+    Color color;
     float x_f32;
     int baseline;
     int pixels;
@@ -45,14 +45,14 @@ typedef struct
 // `pixels` of the page at the frame's scale
 EMBED_INLINE int quick_scaled(const QuickCtx *args)
 {
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels, .scale = args->frame->scale);
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels, .scale = args->frame->scale);
 }
 
 // How many rows the box shows at max in `frame`. That is as many as fit under the field above the work's foot. It is
 // GUI_QUICK_ROWS at max and 1 at the least
 EMBED_INLINE unsigned int quick_room(const QuickCtx *args)
 {
-    const GuiFrame *const frame = args->frame;
+    const WindowFrame *const frame = args->frame;
     const int top = EMBED_CALL(quick_scaled, QuickCtx, .frame = frame, .pixels = GUI_QUICK_TOP);
     const int field = EMBED_CALL(quick_scaled, QuickCtx, .frame = frame, .pixels = GUI_QUICK_FIELD);
     const int pad = EMBED_CALL(quick_scaled, QuickCtx, .frame = frame, .pixels = GUI_QUICK_PAD);
@@ -68,7 +68,7 @@ EMBED_INLINE unsigned int quick_room(const QuickCtx *args)
 // GUI_QUICK_WIDTH and inside the margins. Its rows are those from the first in sight, as many as fit
 EMBED_INLINE QuickLayout quick_layout(const QuickCtx *args)
 {
-    const GuiFrame *const frame = args->frame;
+    const WindowFrame *const frame = args->frame;
     const CliQuickView *const view = args->view;
     const int margin = EMBED_CALL(quick_scaled, QuickCtx, .frame = frame, .pixels = GUI_QUICK_MARGIN);
     const int top = EMBED_CALL(quick_scaled, QuickCtx, .frame = frame, .pixels = GUI_QUICK_TOP);
@@ -86,9 +86,9 @@ EMBED_INLINE QuickLayout quick_layout(const QuickCtx *args)
     // the rows shown are at most GUI_QUICK_ROWS, which an int counts
     const int rows_height = (int)shown * row;
     const int height = pad + field + ((shown != 0u) ? pad + rows_height : 0) + pad;
-    return (QuickLayout){.box = (GuiRect){x, y, width, height},
-                         .field = (GuiRect){x + pad, y + pad, width - (2 * pad), field},
-                         .rows = (GuiRect){x + pad, y + pad + field + pad, width - (2 * pad), rows_height},
+    return (QuickLayout){.box = (Rect){x, y, width, height},
+                         .field = (Rect){x + pad, y + pad, width - (2 * pad), field},
+                         .rows = (Rect){x + pad, y + pad + field + pad, width - (2 * pad), rows_height},
                          .row_height = row,
                          .shown = shown};
 }
@@ -97,7 +97,7 @@ EMBED_INLINE QuickLayout quick_layout(const QuickCtx *args)
 // each a byte offset and bytes, go in the bold of the face in the signal's color. The x past the text
 EMBED_INLINE float quick_marked_draw(const QuickCtx *args)
 {
-    const unsigned int bold = (args->face == GUI_FACE_CODE) ? GUI_FACE_CODE_BOLD : args->face;
+    const unsigned int bold = (args->face == FACE_CODE) ? FACE_CODE_BOLD : args->face;
     float x = args->x_f32;
     unsigned long long at = 0ULL;
     for (unsigned int mark = 0u; mark < args->mark_count; mark += 1u)
@@ -109,16 +109,16 @@ EMBED_INLINE float quick_marked_draw(const QuickCtx *args)
         {
             continue;
         }
-        x = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
+        x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
                        .glyphs = args->glyphs, .face = args->face, .size = args->size, .x_f32 = x, .y = args->baseline,
                        .text = args->text + at, .length = from - at, .color = args->color, .clip = args->clip);
-        x = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
+        x = EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
                        .glyphs = args->glyphs, .face = bold, .size = args->size, .x_f32 = x, .y = args->baseline,
                        .text = args->text + from, .length = to - from, .color = args->palette->signal,
                        .clip = args->clip);
         at = to;
     }
-    return EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
                       .glyphs = args->glyphs, .face = args->face, .size = args->size, .x_f32 = x, .y = args->baseline,
                       .text = args->text + at, .length = args->length - at, .color = args->color, .clip = args->clip);
 }
@@ -128,8 +128,8 @@ EMBED_INLINE float quick_marked_draw(const QuickCtx *args)
 EMBED_INLINE void quick_field_draw(const QuickCtx *args)
 {
     const CliQuickView *const view = args->view;
-    const GuiRect field = args->layout->field;
-    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = args->raster, .rect = field,
+    const Rect field = args->layout->field;
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = args->raster, .rect = field,
                .radius =
                    (unsigned int)EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = GUI_QUICK_RADIUS),
                .color = args->palette->well);
@@ -137,31 +137,31 @@ EMBED_INLINE void quick_field_draw(const QuickCtx *args)
     const int caret = EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = GUI_QUICK_CARET);
     const unsigned int size =
         (unsigned int)EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = (int)GUI_QUICK_FIELD_SIZE);
-    const int baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                    .face = GUI_FACE_CODE, .size = size, .top = field.y, .pixel_height = field.height);
-    const GuiRect clip = {field.x + pad, field.y, field.width - (2 * pad), field.height};
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs,
+                                    .face = FACE_CODE, .size = size, .top = field.y, .pixel_height = field.height);
+    const Rect clip = {field.x + pad, field.y, field.width - (2 * pad), field.height};
     const float text_x = (float)(field.x + pad);
     if (view->length == 0ULL)
     {
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = size, .x_f32 = text_x, .y = baseline,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = FACE_CODE, .size = size, .x_f32 = text_x, .y = baseline,
                          .text = view->placeholder, .length = view->placeholder_length, .color = args->palette->text_3,
                          .clip = clip);
     }
     else
     {
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = size, .x_f32 = text_x, .y = baseline,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = FACE_CODE, .size = size, .x_f32 = text_x, .y = baseline,
                          .text = view->text, .length = view->length, .color = args->palette->editor_text, .clip = clip);
     }
     const unsigned long long before = (view->caret < view->length) ? view->caret : view->length;
     const float caret_x =
-        text_x + EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                            .face = GUI_FACE_CODE, .size = size, .text = view->text, .length = before);
+        text_x + EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                            .face = FACE_CODE, .size = size, .text = view->text, .length = before);
     const int text_height = field.height - (2 * pad);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = (GuiRect){(int)(caret_x + 0.5f), field.y + pad, caret, text_height},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){(int)(caret_x + 0.5f), field.y + pad, caret, text_height},
                                   .other = clip),
                .color = args->palette->caret);
 }
@@ -171,7 +171,7 @@ EMBED_INLINE void quick_field_draw(const QuickCtx *args)
 EMBED_INLINE void quick_row_draw(const QuickCtx *args)
 {
     const CliQuickRow *const row = args->row;
-    const GuiRect rect = args->rect;
+    const Rect rect = args->rect;
     const int pad = EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = GUI_QUICK_PAD);
     const int gap = EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = GUI_QUICK_GAP);
     const unsigned int label_size =
@@ -180,33 +180,33 @@ EMBED_INLINE void quick_row_draw(const QuickCtx *args)
         (unsigned int)EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = (int)GUI_QUICK_DETAIL_SIZE);
     const unsigned int keys_size =
         (unsigned int)EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = (int)GUI_QUICK_KEYS_SIZE);
-    const GuiRect clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                   .one = (GuiRect){rect.x + pad, rect.y, rect.width - (2 * pad), rect.height}, .other = args->clip);
+    const Rect clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                   .one = (Rect){rect.x + pad, rect.y, rect.width - (2 * pad), rect.height}, .other = args->clip);
     const int heading = row->type == CLI_QUICK_ROW_HEADING;
     const int sentence = (row->type == CLI_QUICK_ROW_TEXT) || (row->type == CLI_QUICK_ROW_READING);
-    const unsigned int label_face = heading ? GUI_FACE_HEAD_BOLD : GUI_FACE_CODE;
+    const unsigned int label_face = heading ? FACE_HEAD_BOLD : FACE_CODE;
     const int label_baseline =
-        EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = label_face,
+        EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = label_face,
                    .size = label_size, .top = rect.y, .pixel_height = rect.height);
     // the keys go first at the right end, and the label and the detail stop short of them
     float keys_width = 0.0f;
     if (row->keys_length != 0ULL)
     {
         keys_width =
-            EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                       .face = GUI_FACE_CODE, .size = keys_size, .text = row->keys, .length = row->keys_length);
+            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                       .face = FACE_CODE, .size = keys_size, .text = row->keys, .length = row->keys_length);
         const int keys_baseline =
-            EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = GUI_FACE_CODE,
+            EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_CODE,
                        .size = keys_size, .top = rect.y, .pixel_height = rect.height);
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = keys_size,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = FACE_CODE, .size = keys_size,
                          .x_f32 = (float)(clip.x + clip.width) - keys_width, .y = keys_baseline, .text = row->keys,
                          .length = row->keys_length, .color = args->palette->text_3, .clip = clip);
     }
     const int keys_room = (keys_width > 0.0f) ? (int)(keys_width + 0.5f) + gap : 0;
-    const GuiRect text_clip = {clip.x, clip.y, (clip.width > keys_room) ? clip.width - keys_room : 0, clip.height};
-    const GuiColor label_color = (heading || sentence) ? args->palette->text_3 : args->palette->text;
+    const Rect text_clip = {clip.x, clip.y, (clip.width > keys_room) ? clip.width - keys_room : 0, clip.height};
+    const Color label_color = (heading || sentence) ? args->palette->text_3 : args->palette->text;
     const float after = EMBED_CALL(quick_marked_draw, QuickCtx, .raster = args->raster, .glyphs = args->glyphs,
                                    .palette = args->palette, .face = label_face, .size = label_size,
                                    .x_f32 = (float)clip.x, .baseline = label_baseline, .text = row->label,
@@ -215,23 +215,23 @@ EMBED_INLINE void quick_row_draw(const QuickCtx *args)
     if (row->detail_length != 0ULL)
     {
         const int detail_baseline =
-            EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = GUI_FACE_CODE,
+            EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_CODE,
                        .size = detail_size, .top = rect.y, .pixel_height = rect.height);
         (void)EMBED_CALL(quick_marked_draw, QuickCtx, .raster = args->raster, .glyphs = args->glyphs,
-                         .palette = args->palette, .face = GUI_FACE_CODE, .size = detail_size,
+                         .palette = args->palette, .face = FACE_CODE, .size = detail_size,
                          .x_f32 = after + (float)gap, .baseline = detail_baseline, .text = row->detail,
                          .length = row->detail_length, .marks = row->detail_marks, .mark_count = row->detail_mark_count,
                          .color = args->palette->text_3, .clip = text_clip);
     }
 }
 
-GuiRect gui_quick_box(const GuiQuickCfg *args)
+Rect gui_quick_box(const GuiQuickCfg *args)
 {
     CliQuickView view;
     EMBED_CALL(cli_quick.view, CliQuickCfg, .view_out = &view);
     if (!view.open)
     {
-        return (GuiRect){0, 0, 0, 0};
+        return (Rect){0, 0, 0, 0};
     }
     return EMBED_CALL(quick_layout, QuickCtx, .frame = args->frame, .view = &view).box;
 }
@@ -250,12 +250,12 @@ void gui_quick_draw(const GuiQuickCfg *args)
         return;
     }
     const QuickLayout layout = EMBED_CALL(quick_layout, QuickCtx, .frame = args->frame, .view = &view);
-    EMBED_CALL(gui_panel.box_draw, GuiPanelCfg, .raster = args->raster, .palette = args->palette, .rect = layout.box,
+    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = args->raster, .palette = args->palette, .rect = layout.box,
                .scale = args->frame->scale);
     EMBED_CALL(quick_field_draw, QuickCtx, .frame = args->frame, .view = &view, .layout = &layout,
                .raster = args->raster, .glyphs = args->glyphs, .palette = args->palette);
-    const GuiRect clip =
-        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = layout.rows, .other = args->frame->inside);
+    const Rect clip =
+        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = layout.rows, .other = args->frame->inside);
     for (unsigned int shown = 0u; shown < layout.shown; shown += 1u)
     {
         const unsigned int at = view.scroll + shown;
@@ -265,7 +265,7 @@ void gui_quick_draw(const GuiQuickCfg *args)
             break;
         }
         // the rows shown are at most GUI_QUICK_ROWS, which an int counts
-        const GuiRect rect = {layout.rows.x, layout.rows.y + ((int)shown * layout.row_height), layout.rows.width,
+        const Rect rect = {layout.rows.x, layout.rows.y + ((int)shown * layout.row_height), layout.rows.width,
                               layout.row_height};
         // The pointed row is among the rows shown where it is not negative. A heading and a sentence open nothing, and
         // they go on no ground
@@ -274,8 +274,8 @@ void gui_quick_draw(const GuiQuickCfg *args)
                           (row.type != CLI_QUICK_ROW_READING);
         if (opens && ((at == view.chosen) || pointed))
         {
-            EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = args->raster,
-                       .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = rect, .other = clip),
+            EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = args->raster,
+                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect, .other = clip),
                        .radius = (unsigned int)EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame,
                                                           .pixels = GUI_QUICK_RADIUS),
                        .color = (at == view.chosen) ? args->palette->selection_idle : args->palette->current);
@@ -295,13 +295,13 @@ unsigned int gui_quick_hit(const GuiQuickCfg *args)
     }
     const QuickLayout layout = EMBED_CALL(quick_layout, QuickCtx, .frame = args->frame, .view = &view);
     if ((layout.row_height > 0) &&
-        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = layout.rows, .x = args->x, .y = args->y))
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = layout.rows, .x = args->x, .y = args->y))
     {
         // a pixel inside the rows is on a row that is not negative
         *args->index_out = view.scroll + (unsigned int)((args->y - layout.rows.y) / layout.row_height);
         return CLI_HIT_QUICK_ROW;
     }
-    return EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = layout.box, .x = args->x, .y = args->y)
+    return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = layout.box, .x = args->x, .y = args->y)
                ? CLI_HIT_QUICK_BOX
                : CLI_HIT_QUICK_OUTSIDE;
 }
@@ -327,18 +327,18 @@ int gui_quick_key(const GuiQuickCfg *args)
     } s_steps[] = {{"Up", -1}, {"Down", 1}, {"PageUp", -GUI_QUICK_PAGE}, {"PageDown", GUI_QUICK_PAGE}};
     for (unsigned int at = 0u; at < sizeof(s_steps) / sizeof(s_steps[0]); at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_steps[at].name, .cap = CLI_NAME_MAX_LEN}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_steps[at].name, .cap = NAME_MAX_LEN}))
         {
             EMBED_CALL(cli_quick.step, CliQuickCfg, .by = s_steps[at].by, .displayed = displayed);
             return 1;
         }
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Enter", .cap = CLI_NAME_MAX_LEN}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Enter", .cap = NAME_MAX_LEN}))
     {
         (void)EMBED_CALL(cli_quick.choose, CliQuickCfg, .at = CLI_QUICK_CHOSEN, .choice_out = args->choice_out);
         return 1;
     }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Escape", .cap = CLI_NAME_MAX_LEN}))
+    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Escape", .cap = NAME_MAX_LEN}))
     {
         EMBED_CALL(cli_quick.close, CliQuickCfg, .at = 0u);
         return 1;

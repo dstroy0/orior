@@ -22,10 +22,10 @@ static void owners_written(void)
     static char s_owners[256ULL * 1024ULL];
     VerbaLinea owners = {s_owners, sizeof(s_owners), 0ULL};
     mmgr_line_put(&owners, "cells pool ");
-    cli_pool_usage_write(&owners);
+    pool_usage_write(&owners);
     mmgr_line_ch(&owners, '\n');
     mmgr_line_put(&owners, "cells owners ");
-    cli_pool_owners_write(&owners);
+    pool_owners_write(&owners);
     mmgr_line_ch(&owners, '\n');
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = owners.out,
                .length = mmgr_line_ok(&owners) ? owners.at : 0ULL);
@@ -36,7 +36,7 @@ void cli_unity_begun(void)
     static int s_begun;
     if (!s_begun)
     {
-        (void)cli_pool_made(CLI_POOL_BYTES);
+        (void)pool_made(POOL_BYTES);
         (void)platform_at_close(owners_written);
         s_begun = 1;
     }
@@ -45,7 +45,7 @@ void cli_unity_begun(void)
 void cli_unity_folder(const char *name, char *full)
 {
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = name, .full = full,
-                    .capacity = CLI_PATH_MAX_LEN))
+                    .capacity = PATH_MAX_LEN))
     {
         memor.cpy(&(MemoriaCfg){.dst = full, .src = name, .bytes = CLI_UNITY_LENGTH(name) + 1ULL});
     }
@@ -55,8 +55,8 @@ void cli_unity_folder(const char *name, char *full)
 
 void cli_unity_file(const char *root, const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                         .bytes = text, .size = CLI_UNITY_LENGTH(text)),
                              name);
@@ -70,28 +70,28 @@ void cli_unity_git(const char *root, const char *const *words, unsigned int coun
         line[at + 1u] = words[at];
     }
     line[count + 1u] = NULL;
-    CliRunResult *const run_result = cli_run_result_alloc();
+    RunResult *const run_result = run_result_alloc();
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int run_result_well =
-        EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = line, .folder = root, .settings = NULL, .count = 0u,
+        EMBED_CALL(words_internal.run, WordsCtx, .words = line, .folder = root, .settings = NULL, .count = 0u,
                    .run_result = run_result, .err_msg = &err_msg) &&
         (run_result->code == 0);
-    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     TEST_ASSERT_TRUE_MESSAGE(run_result_well, words[0]);
 }
 
 // the tree a parse writes a test's JSON into, anew at each parse
-static CliJson s_json;
+static Json s_json;
 
-const CliJson *cli_unity_parsed(const char *text, unsigned long long size, unsigned int *root)
+const Json *cli_unity_parsed(const char *text, unsigned long long size, unsigned int *root)
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    *root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &s_json,
+    *root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &s_json,
                        .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg,
                        .owner = g_checks_owner);
     return &s_json;
@@ -100,15 +100,15 @@ const CliJson *cli_unity_parsed(const char *text, unsigned long long size, unsig
 void cli_unity_parsed_released(void)
 {
     g_platform_guard->buf_release(s_json.node, mmgr_owner_of_buf(platform_pool_series(), s_json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
 const char *cli_unity_member_text(unsigned int node, const char *name)
 {
     const char *const text =
-        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &s_json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                       .object = node, .name = name),
                    .length_pointer = NULL);
     return (text != NULL) ? text : "";
@@ -116,36 +116,36 @@ const char *cli_unity_member_text(unsigned int node, const char *name)
 
 unsigned int cli_unity_finding(unsigned int found, const char *code, const char *part)
 {
-    for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = found, .index = at) != CLI_JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                          .json_read = &s_json, .array = found, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = &s_json, .array = found, .index = at);
         const char *const message =
-            cli_unity_member_text(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+            cli_unity_member_text(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                              .json_read = &s_json, .object = one, .name = "message"),
                                   "value");
         const int code_matches =
             (code == NULL) || cellul.eq(&(CatenaFinitaCfg){
-                                  .src = cli_unity_member_text(one, "code"), .other = code, .cap = CLI_POOL_BYTES});
+                                  .src = cli_unity_member_text(one, "code"), .other = code, .cap = POOL_BYTES});
         const int part_matches =
             (part == NULL) ||
             (cellul.find(&(CatenaFinitaCfg){
-                 .src = message, .cap = CLI_POOL_BYTES, .other = part, .other_cap = CLI_POOL_BYTES}) != NULL);
+                 .src = message, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES}) != NULL);
         if (code_matches && part_matches)
         {
             return one;
         }
     }
-    return CLI_JSON_NONE;
+    return JSON_NONE;
 }
 
-int cli_unity_completes(const CliCompletions *items, const char *label)
+int cli_unity_completes(const Completions *items, const char *label)
 {
     for (unsigned int at = 0u; at < items->count; at += 1u)
     {
-        const CliCompletion *const item = &items->item[at];
+        const Completion *const item = &items->item[at];
         if ((item->label_size == CLI_UNITY_LENGTH(label)) &&
             (memor.cmp(&(MemoriaCfg){.src = items->text + item->label_at, .other = label, .bytes = item->label_size}) ==
              0))
@@ -156,9 +156,9 @@ int cli_unity_completes(const CliCompletions *items, const char *label)
     return 0;
 }
 
-const CliCompletions *cli_unity_build_completed(const char *root, const char *path, const char *text)
+const Completions *cli_unity_build_completed(const char *root, const char *path, const char *text)
 {
-    static CliCompletions s_items;
+    static Completions s_items;
     unsigned int line = 0u;
     unsigned int col = 0u;
     for (const char *at = text; at[0] != '\0'; at += 1)
@@ -166,7 +166,7 @@ const CliCompletions *cli_unity_build_completed(const char *root, const char *pa
         line += (at[0] == '\n') ? 1u : 0u;
         col = (at[0] == '\n') ? 0u : col + 1u;
     }
-    EMBED_CALL(cli_edits_items.completions_begin, CliEditsItemsCfg, .items = &s_items);
+    EMBED_CALL(edits_items.completions_begin, EditsItemsCfg, .items = &s_items);
     EMBED_CALL(cli_builds_path.build_complete, CliBuildsPathCfg, .root = root, .path = path, .text = text,
                .size = CLI_UNITY_LENGTH(text), .line = line, .col = col, .items = &s_items);
     return &s_items;
@@ -180,7 +180,7 @@ void cli_unity_server(const char *name, unsigned int port, char *host, unsigned 
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, "_ADDRESS");
     (void)mmgr_line_finish(&line);
-    char named[CLI_NAME_MAX_LEN];
+    char named[NAME_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = host, .src = "127.0.0.1", .bytes = 10u});
     *at = port;
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = variable, .value_out = named,
@@ -188,7 +188,7 @@ void cli_unity_server(const char *name, unsigned int port, char *host, unsigned 
     {
         return;
     }
-    const char *const colon = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = named,
+    const char *const colon = EMBED_CALL(text_byte.last, TextByteCfg, .text = named,
                                          .length_value = CLI_UNITY_LENGTH(named), .byte = ':');
     unsigned long long number = 0ULL;
     int digits = (colon != NULL) && (colon[1] != '\0');
@@ -244,11 +244,11 @@ void cli_unity_pool_emptied(void)
 // the buffer a suite reads a view's frame into, larger than any frame a suite builds
 static _Alignas(16) unsigned char s_unity_frame[1u << 22u];
 
-const CliViewFrame *cli_unity_frame(const char *key)
+const ViewFrame *cli_unity_frame(const char *key)
 {
-    const unsigned long long bytes = cli_view_frame_build(&(CliViewAtCfg){.key = key});
+    const unsigned long long bytes = view_frame_build(&(ViewAtCfg){.key = key});
     TEST_ASSERT_TRUE(bytes <= sizeof(s_unity_frame));
-    return (bytes != 0ULL) ? cli_view_frame_read(&(CliViewAtCfg){
+    return (bytes != 0ULL) ? view_frame_read(&(ViewAtCfg){
                                  .key = key, .frame_out = s_unity_frame, .capacity = sizeof(s_unity_frame)})
                            : NULL;
 }

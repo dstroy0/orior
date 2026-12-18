@@ -5,7 +5,7 @@
 
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/panel.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/editor/view.h"
 
 typedef struct
@@ -19,7 +19,7 @@ typedef struct
 // `pixels` of the page at the box's scale
 EMBED_INLINE int rename_scaled(const RenameCtx *args)
 {
-    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels, .scale = args->scale);
+    return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels, .scale = args->scale);
 }
 
 void gui_rename_init(const GuiRenameCfg *args)
@@ -30,11 +30,11 @@ void gui_rename_init(const GuiRenameCfg *args)
 int gui_rename_open(const GuiRenameCfg *args)
 {
     GuiRename *const rename = args->rename;
-    CliPosition cursor = {0ULL, 0ULL};
+    Position cursor = {0ULL, 0ULL};
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    if (!cli_view_cursor(&(CliViewCursorCfg){.key = args->key, .cursor = &cursor, .anchor = NULL}) ||
-        !EMBED_CALL(cli_view_line.word_at, CliViewLineCfg, .key = args->key, .line_value = cursor.line,
+    if (!view_cursor(&(ViewCursorCfg){.key = args->key, .cursor = &cursor, .anchor = NULL}) ||
+        !EMBED_CALL(editor_view_line.word_at, ViewLineCfg, .key = args->key, .line_value = cursor.line,
                     .col_value = cursor.col, .from = &from, .to = &to, .word_text = rename->text,
                     .capacity = sizeof(rename->text)))
     {
@@ -42,10 +42,10 @@ int gui_rename_open(const GuiRenameCfg *args)
     }
     rename->open = 1;
     rename->selected = 1;
-    rename->from = (CliPosition){cursor.line, from};
-    rename->to = (CliPosition){cursor.line, to};
+    rename->from = (Position){cursor.line, from};
+    rename->to = (Position){cursor.line, to};
     rename->length = cellul.len(&(CatenaFinitaCfg){.src = rename->text, .cap = sizeof(rename->text)});
-    rename->rect = (GuiRect){0, 0, 0, 0};
+    rename->rect = (Rect){0, 0, 0, 0};
     return 1;
 }
 
@@ -112,10 +112,10 @@ unsigned int gui_rename_key(const GuiRenameCfg *args)
     {
         return GUI_RENAME_PASSED;
     }
-    const int escape = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = CLI_NAME_MAX_LEN});
-    const int enter = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Enter", .cap = CLI_NAME_MAX_LEN});
+    const int escape = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = NAME_MAX_LEN});
+    const int enter = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Enter", .cap = NAME_MAX_LEN});
     const int backspace =
-        cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = CLI_NAME_MAX_LEN});
+        cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = NAME_MAX_LEN});
     if (escape)
     {
         return GUI_RENAME_CLOSES;
@@ -174,7 +174,7 @@ void gui_rename_draw(const GuiRenameCfg *args)
     const unsigned int size =
         (unsigned int)EMBED_CALL(rename_scaled, RenameCtx, .pixels = (int)GUI_RENAME_SIZE, .scale = args->scale);
     const float text_width =
-        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = GUI_FACE_CODE,
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_CODE,
                    .size = size, .text = rename->text, .length = rename->length);
     const int least = EMBED_CALL(rename_scaled, RenameCtx, .pixels = GUI_RENAME_MIN_WIDTH, .scale = args->scale);
     // A label takes a row of the anchor's height over the text, in the menus' face. The box is as wide as the wider of
@@ -184,8 +184,8 @@ void gui_rename_draw(const GuiRenameCfg *args)
     const int label_row = (label_length != 0ULL) ? args->anchor.height : 0;
     const float label_width =
         (label_length != 0ULL)
-            ? EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                         .face = GUI_FACE_HEAD, .size = size, .text = rename->label, .length = label_length)
+            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                         .face = FACE_HEAD, .size = size, .text = rename->label, .length = label_length)
             : 0.0f;
     // the example shows in the field while it is empty, and the box is as wide as the example too
     const unsigned long long hint_length =
@@ -193,8 +193,8 @@ void gui_rename_draw(const GuiRenameCfg *args)
                                  : 0ULL;
     const float hint_width =
         (hint_length != 0ULL)
-            ? EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                         .face = GUI_FACE_CODE, .size = size, .text = rename->hint, .length = hint_length)
+            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                         .face = FACE_CODE, .size = size, .text = rename->hint, .length = hint_length)
             : 0.0f;
     const float field_width = (hint_width > text_width) ? hint_width : text_width;
     const int text_inside = (int)(field_width + 0.5f) + caret;
@@ -211,44 +211,44 @@ void gui_rename_draw(const GuiRenameCfg *args)
     x = (x < args->bounds.x) ? args->bounds.x : x;
     y = (y + height > foot) ? foot - height : y;
     y = (y < args->bounds.y) ? args->bounds.y : y;
-    rename->rect = (GuiRect){x, y, width, height};
-    EMBED_CALL(gui_panel.box_draw, GuiPanelCfg, .raster = args->raster, .palette = args->palette, .rect = rename->rect,
+    rename->rect = (Rect){x, y, width, height};
+    EMBED_CALL(window_panel.box_draw, PanelCfg, .raster = args->raster, .palette = args->palette, .rect = rename->rect,
                .scale = args->scale);
     const int text_x = x + pad_x;
     // the label in the quieter text color on its row, and the text on the row under it
     if (label_row != 0)
     {
         const int label_baseline =
-            EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = GUI_FACE_HEAD,
+            EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_HEAD,
                        .size = size, .top = y + pad_y, .pixel_height = label_row);
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_HEAD, .size = size, .x_f32 = (float)text_x,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = FACE_HEAD, .size = size, .x_f32 = (float)text_x,
                          .y = label_baseline, .text = rename->label, .length = label_length,
                          .color = args->palette->text_2, .clip = rename->rect);
     }
     const int field_y = y + label_row;
     const int baseline =
-        EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = GUI_FACE_CODE,
+        EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs, .face = FACE_CODE,
                    .size = size, .top = field_y, .pixel_height = height - label_row);
     if (rename->selected && (rename->length != 0ULL))
     {
-        EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-                   .rect = (GuiRect){text_x, field_y + pad_y, (int)(text_width + 0.5f), args->anchor.height},
+        EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                   .rect = (Rect){text_x, field_y + pad_y, (int)(text_width + 0.5f), args->anchor.height},
                    .color = args->palette->selection);
     }
     if (hint_length != 0ULL)
     {
-        (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                         .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = size, .x_f32 = (float)text_x,
+        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster,
+                         .glyphs = args->glyphs, .face = FACE_CODE, .size = size, .x_f32 = (float)text_x,
                          .y = baseline, .text = rename->hint, .length = hint_length, .color = args->palette->text_3,
                          .clip = rename->rect);
     }
     const float after =
-        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                   .face = GUI_FACE_CODE, .size = size, .x_f32 = (float)text_x, .y = baseline, .text = rename->text,
+        EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
+                   .face = FACE_CODE, .size = size, .x_f32 = (float)text_x, .y = baseline, .text = rename->text,
                    .length = rename->length, .color = args->palette->editor_text, .clip = rename->rect);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
-               .rect = (GuiRect){(int)(after + 0.5f), field_y + pad_y, caret, args->anchor.height},
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = (Rect){(int)(after + 0.5f), field_y + pad_y, caret, args->anchor.height},
                .color = args->palette->caret);
 }
 
@@ -256,5 +256,5 @@ int gui_rename_hit(const GuiRenameCfg *args)
 {
     const GuiRename *const rename = args->rename_read;
     return rename->open &&
-           EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = rename->rect, .x = args->x, .y = args->y);
+           EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = rename->rect, .x = args->x, .y = args->y);
 }

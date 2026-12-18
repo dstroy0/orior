@@ -53,9 +53,9 @@ typedef struct GuiTerminalCfg GuiTerminalCfg;
 // Last, whether each pane's view keeps a frame to read
 typedef struct
 {
-    CliTerminalPanel panel;
-    CliTerminalView view[2];
-    const CliViewFrame *frame[2];
+    TerminalPanel panel;
+    TerminalView view[2];
+    const ViewFrame *frame[2];
     int framed[2];
 } GuiTerminal;
 
@@ -75,10 +75,10 @@ void gui_terminal_draw(const GuiTerminalCfg *args);
 struct GuiTerminalCfg
 {
     const GuiTerminal *terminal_read;
-    const GuiFrame *frame;
-    GuiGlyphs *glyphs;
-    GuiRaster *raster;
-    const GuiPalette *palette;
+    const WindowFrame *frame;
+    Glyphs *glyphs;
+    Raster *raster;
+    const Palette *palette;
     unsigned int view;
     unsigned int *columns;
     unsigned int *rows;

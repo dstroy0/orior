@@ -15,12 +15,12 @@
 
 typedef struct
 {
-    const GuiScrollbar *bar_read;
-    GuiScrollbar *bar;
+    const Scrollbar *bar_read;
+    Scrollbar *bar;
     int pixels;
     int scale;
     unsigned int shape;
-    GuiMask *mask;
+    RasterMask *mask;
     unsigned char *cover;
     int length;
     int thickness;
@@ -32,8 +32,8 @@ typedef struct
 EMBED_INLINE int scrollbar_px(const ScrollbarCtx *args)
 {
     const int pixels =
-        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels, .scale = args->scale);
-    return (pixels > (int)GUI_SCROLLBAR_SIDE_MAX) ? (int)GUI_SCROLLBAR_SIDE_MAX : pixels;
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = args->pixels, .scale = args->scale);
+    return (pixels > (int)SCROLLBAR_SIDE_MAX) ? (int)SCROLLBAR_SIDE_MAX : pixels;
 }
 
 // whether a point `along` and `cross` lies inside the shape, in pixels on the own axes of the shape. An arrow is a
@@ -64,8 +64,8 @@ EMBED_INLINE int scrollbar_inside(const ScrollbarCtx *args)
 EMBED_INLINE void scrollbar_shape_make(const ScrollbarCtx *args)
 {
     const int across = args->bar_read->across;
-    GuiMask *const mask = args->mask;
-    // a mask's sides are not negative, and at most GUI_SCROLLBAR_SIDE_MAX
+    RasterMask *const mask = args->mask;
+    // a mask's sides are not negative, and at most SCROLLBAR_SIDE_MAX
     mask->width = (unsigned int)(across ? args->length : args->thickness);
     mask->height = (unsigned int)(across ? args->thickness : args->length);
     mask->left = 0;
@@ -94,21 +94,21 @@ EMBED_INLINE void scrollbar_shape_make(const ScrollbarCtx *args)
     }
 }
 
-void gui_scrollbar_layout(const GuiScrollbarCfg *args)
+void scrollbar_layout(const ScrollbarCfg *args)
 {
-    GuiScrollbar *const bar = args->bar;
-    const int thickness = EMBED_CALL(scrollbar_px, ScrollbarCtx, .pixels = GUI_SCROLLBAR_WIDTH, .scale = args->scale);
-    const int arrow = EMBED_CALL(scrollbar_px, ScrollbarCtx, .pixels = GUI_SCROLLBAR_ARROW, .scale = args->scale);
+    Scrollbar *const bar = args->bar;
+    const int thickness = EMBED_CALL(scrollbar_px, ScrollbarCtx, .pixels = SCROLLBAR_WIDTH, .scale = args->scale);
+    const int arrow = EMBED_CALL(scrollbar_px, ScrollbarCtx, .pixels = SCROLLBAR_ARROW, .scale = args->scale);
     const int made = (bar->arrow_before.cover != NULL) && (bar->across == args->across) && (bar->scale == args->scale);
     bar->across = args->across;
     bar->scale = args->scale;
     bar->rect = args->rect;
     bar->track = args->across
-                     ? (GuiRect){args->rect.x + arrow, args->rect.y, args->rect.width - (2 * arrow), args->rect.height}
-                     : (GuiRect){args->rect.x, args->rect.y + arrow, args->rect.width, args->rect.height - (2 * arrow)};
+                     ? (Rect){args->rect.x + arrow, args->rect.y, args->rect.width - (2 * arrow), args->rect.height}
+                     : (Rect){args->rect.x, args->rect.y + arrow, args->rect.width, args->rect.height - (2 * arrow)};
     bar->inset = EMBED_CALL(scrollbar_px, ScrollbarCtx, .pixels = 2, .scale = args->scale);
     bar->thickness = thickness - (2 * bar->inset);
-    bar->least = EMBED_CALL(scrollbar_px, ScrollbarCtx, .pixels = GUI_SCROLLBAR_THUMB_MIN, .scale = args->scale);
+    bar->least = EMBED_CALL(scrollbar_px, ScrollbarCtx, .pixels = SCROLLBAR_THUMB_MIN, .scale = args->scale);
     if (made)
     {
         return;
@@ -127,17 +127,17 @@ void gui_scrollbar_layout(const GuiScrollbarCfg *args)
                .thickness = bar->thickness);
 }
 
-int gui_scrollbar_needed(const GuiScrollbarCfg *args)
+int scrollbar_needed(const ScrollbarCfg *args)
 {
     return args->total > args->displayed;
 }
 
-GuiRect gui_scrollbar_thumb(const GuiScrollbarCfg *args)
+Rect scrollbar_thumb(const ScrollbarCfg *args)
 {
-    const GuiScrollbar *const bar = args->bar_read;
-    if (!gui_scrollbar_needed(args))
+    const Scrollbar *const bar = args->bar_read;
+    if (!scrollbar_needed(args))
     {
-        return (GuiRect){0, 0, 0, 0};
+        return (Rect){0, 0, 0, 0};
     }
     const int track = bar->across ? bar->track.width : bar->track.height;
     // a track's length is far inside what an int represents, and the shares below never pass it
@@ -146,50 +146,50 @@ GuiRect gui_scrollbar_thumb(const GuiScrollbarCfg *args)
     const unsigned long long max = args->total - args->displayed;
     const unsigned long long first = (args->first < max) ? args->first : max;
     const int start = (int)(((unsigned long long)(track - length) * first) / max);
-    return bar->across ? (GuiRect){bar->track.x + start, bar->track.y + bar->inset, length, bar->thickness}
-                       : (GuiRect){bar->track.x + bar->inset, bar->track.y + start, bar->thickness, length};
+    return bar->across ? (Rect){bar->track.x + start, bar->track.y + bar->inset, length, bar->thickness}
+                       : (Rect){bar->track.x + bar->inset, bar->track.y + start, bar->thickness, length};
 }
 
-void gui_scrollbar_draw(const GuiScrollbarCfg *args)
+void scrollbar_draw(const ScrollbarCfg *args)
 {
-    const GuiScrollbar *const bar = args->bar_read;
-    if (!gui_scrollbar_needed(args))
+    const Scrollbar *const bar = args->bar_read;
+    if (!scrollbar_needed(args))
     {
         return;
     }
-    const GuiRect rect = bar->rect;
-    const GuiColor quiet = args->palette->text_3;
+    const Rect rect = bar->rect;
+    const Color quiet = args->palette->text_3;
     const int after_x = bar->across ? (rect.x + rect.width - (int)bar->arrow_after.width) : rect.x;
     const int after_y = bar->across ? rect.y : (rect.y + rect.height - (int)bar->arrow_after.height);
-    EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = args->raster, .x = rect.x, .y = rect.y,
+    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .x = rect.x, .y = rect.y,
                .mask_bits = &bar->arrow_before, .color = quiet, .clip = rect);
-    EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = args->raster, .x = after_x, .y = after_y,
+    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .x = after_x, .y = after_y,
                .mask_bits = &bar->arrow_after, .color = quiet, .clip = rect);
     // the thumb: its end before, its straight middle, and its end after
-    const GuiRect thumb = gui_scrollbar_thumb(args);
-    const GuiColor color = args->pointed ? args->palette->text_2 : quiet;
+    const Rect thumb = scrollbar_thumb(args);
+    const Color color = args->pointed ? args->palette->text_2 : quiet;
     const int end = bar->thickness / 2;
-    const GuiRect middle = bar->across ? (GuiRect){thumb.x + end, thumb.y, thumb.width - (2 * end), thumb.height}
-                                       : (GuiRect){thumb.x, thumb.y + end, thumb.width, thumb.height - (2 * end)};
-    EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = args->raster, .x = thumb.x, .y = thumb.y,
+    const Rect middle = bar->across ? (Rect){thumb.x + end, thumb.y, thumb.width - (2 * end), thumb.height}
+                                       : (Rect){thumb.x, thumb.y + end, thumb.width, thumb.height - (2 * end)};
+    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster, .x = thumb.x, .y = thumb.y,
                .mask_bits = &bar->end_before, .color = color, .clip = rect);
-    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster, .rect = middle,
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = middle,
                .color = color);
-    EMBED_CALL(gui_raster_xy_color.mask_bits, GuiRasterXYColorCfg, .raster = args->raster,
+    EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = args->raster,
                .x = bar->across ? (thumb.x + thumb.width - end) : thumb.x,
                .y = bar->across ? thumb.y : (thumb.y + thumb.height - end), .mask_bits = &bar->end_after,
                .color = color, .clip = rect);
 }
 
-unsigned int gui_scrollbar_hit(const GuiScrollbarCfg *args)
+unsigned int scrollbar_hit(const ScrollbarCfg *args)
 {
-    const GuiScrollbar *const bar = args->bar_read;
-    if (!gui_scrollbar_needed(args) ||
-        !EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = bar->rect, .x = args->x, .y = args->y))
+    const Scrollbar *const bar = args->bar_read;
+    if (!scrollbar_needed(args) ||
+        !EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = bar->rect, .x = args->x, .y = args->y))
     {
-        return GUI_SCROLLBAR_NONE;
+        return SCROLLBAR_NONE;
     }
-    const GuiRect thumb = gui_scrollbar_thumb(args);
+    const Rect thumb = scrollbar_thumb(args);
     const int at = bar->across ? args->x : args->y;
     const int track_start = bar->across ? bar->track.x : bar->track.y;
     const int track_end = track_start + (bar->across ? bar->track.width : bar->track.height);
@@ -197,28 +197,28 @@ unsigned int gui_scrollbar_hit(const GuiScrollbarCfg *args)
     const int thumb_end = thumb_start + (bar->across ? thumb.width : thumb.height);
     if (at < track_start)
     {
-        return GUI_SCROLLBAR_UP;
+        return SCROLLBAR_UP;
     }
     if (at >= track_end)
     {
-        return GUI_SCROLLBAR_DOWN;
+        return SCROLLBAR_DOWN;
     }
     if (at < thumb_start)
     {
-        return GUI_SCROLLBAR_ABOVE;
+        return SCROLLBAR_ABOVE;
     }
-    return (at < thumb_end) ? GUI_SCROLLBAR_THUMB : GUI_SCROLLBAR_BELOW;
+    return (at < thumb_end) ? SCROLLBAR_THUMB : SCROLLBAR_BELOW;
 }
 
-void gui_scrollbar_first_at(const GuiScrollbarCfg *args)
+void scrollbar_first_at(const ScrollbarCfg *args)
 {
-    const GuiScrollbar *const bar = args->bar_read;
-    if (!gui_scrollbar_needed(args))
+    const Scrollbar *const bar = args->bar_read;
+    if (!scrollbar_needed(args))
     {
         *args->first_out = 0ULL;
         return;
     }
-    const GuiRect thumb = gui_scrollbar_thumb(args);
+    const Rect thumb = scrollbar_thumb(args);
     const int room = bar->across ? (bar->track.width - thumb.width) : (bar->track.height - thumb.height);
     const int wanted = bar->across ? (args->x - bar->track.x) : (args->y - bar->track.y);
     const int start = (wanted < 0) ? 0 : ((wanted > room) ? room : wanted);

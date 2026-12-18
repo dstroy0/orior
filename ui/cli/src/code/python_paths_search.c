@@ -14,12 +14,12 @@
 // bytes a list's cell starts at
 #define CLI_PY_LARGEST (1ULL << 20u)
 #define CLI_PY_FRESH_FOR 30000ULL
-#define CLI_PY_CELL_FIRST (8ULL * CLI_PATH_MAX_LEN)
+#define CLI_PY_CELL_FIRST (8ULL * PATH_MAX_LEN)
 
 // A folder the scripts name, and how many of them name it: one record of the counted cell
 typedef struct
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     unsigned int count;
 } CliPyCount;
 
@@ -44,7 +44,7 @@ typedef struct
 // The records follow the head in the cell, the most used first
 typedef struct
 {
-    char root[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     unsigned long long at;
     unsigned int counts;
 } CliPySearchHead;
@@ -85,18 +85,18 @@ EMBED_INLINE int cli_py_cell_grown(const PythonPathsSearchCtx *args)
     // hold the need
     const unsigned long long bytes =
         (doubled < args->needed) ? args->needed : doubled; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_python_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_python_owner);
     if (cell == NULL)
     {
         return 0;
     }
-    for (unsigned long long at = 0ULL; at < store->bytes; at += CLI_PATH_MAX_LEN)
+    for (unsigned long long at = 0ULL; at < store->bytes; at += PATH_MAX_LEN)
     {
-        char page[CLI_PATH_MAX_LEN];
+        char page[PATH_MAX_LEN];
         // a cell's bytes are the first cell's 8 paths doubled, a whole count of pages, and so each piece is a page
-        const unsigned long long piece = ((store->bytes - at) < CLI_PATH_MAX_LEN) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+        const unsigned long long piece = ((store->bytes - at) < PATH_MAX_LEN) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
                                              ? (store->bytes - at)                // GCOVR_EXCL_LINE
-                                             : (unsigned long long)CLI_PATH_MAX_LEN;
+                                             : (unsigned long long)PATH_MAX_LEN;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = store->cell, .offset = (embed_word)at, .dst = page, .bytes = (embed_word)piece});
         (void)g_platform_guard->movable_buf_write(
@@ -104,7 +104,7 @@ EMBED_INLINE int cli_py_cell_grown(const PythonPathsSearchCtx *args)
     }
     if (store->cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(store->cell, g_cli_python_owner);
+        (void)g_platform_guard->movable_buf_release(store->cell, g_python_owner);
     }
     store->cell = cell;
     store->bytes = bytes;
@@ -116,9 +116,9 @@ EMBED_INLINE int cli_py_seen_is(const PythonPathsSearchCtx *args)
 {
     return g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
                .cell = args->search->seen.cell,
-               .offset = (embed_word)args->index * CLI_PATH_MAX_LEN,
+               .offset = (embed_word)args->index * PATH_MAX_LEN,
                .src = args->folder,
-               .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = CLI_PATH_MAX_LEN}) + 1ULL}) == 0;
+               .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = PATH_MAX_LEN}) + 1ULL}) == 0;
 }
 
 // Whether a file of the tree is a script the search reads. It ends in .py and lies in no folder of an environment,
@@ -127,9 +127,9 @@ EMBED_INLINE int cli_search(const PythonPathsSearchCtx *args)
 {
     static const char *const s_not[8] = {"venv",          ".venv",       "env",  "node_modules",
                                          "site-packages", "__pycache__", ".tox", ".nox"};
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES});
     if ((length < 3ULL) ||
-        (!cellul.eq(&(CatenaFinitaCfg){.src = args->file + length - 3ULL, .other = ".py", .cap = CLI_POOL_BYTES})))
+        (!cellul.eq(&(CatenaFinitaCfg){.src = args->file + length - 3ULL, .other = ".py", .cap = POOL_BYTES})))
     {
         return 0;
     }
@@ -144,7 +144,7 @@ EMBED_INLINE int cli_search(const PythonPathsSearchCtx *args)
         const unsigned long long size = (unsigned long long)(at - part);
         for (unsigned int one = 0u; one < 8u; one += 1u)
         {
-            if ((cellul.len(&(CatenaFinitaCfg){.src = s_not[one], .cap = CLI_POOL_BYTES}) == size) &&
+            if ((cellul.len(&(CatenaFinitaCfg){.src = s_not[one], .cap = POOL_BYTES}) == size) &&
                 (memor.cmp(&(MemoriaCfg){.src = part, .other = s_not[one], .bytes = size}) == 0))
             {
                 return 0;
@@ -167,7 +167,7 @@ EMBED_INLINE int cli_touches_path(const PythonPathsSearchCtx *args)
     {
         unsigned int character = 0u;
         const unsigned long long step =
-            EMBED_CALL(cli_json_tree_length.lossy_character, CliJsonTreeLengthCfg, .text_bytes = bytes,
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = bytes,
                        .length = args->size, .at = at, .character = &character);
         if ((step == 1ULL) && (bytes[at] >= 0x80u))
         {
@@ -198,13 +198,13 @@ EMBED_INLINE void cli_on_count(const PythonPathsSearchCtx *args)
     }
     // the folder put after the paths seen, the cell grown where it is full
     if (EMBED_CALL(cli_py_cell_grown, PythonPathsSearchCtx, .search = args->search, .store = &args->search->seen,
-                   .needed = ((unsigned long long)args->search->seens + 1ULL) * CLI_PATH_MAX_LEN))
+                   .needed = ((unsigned long long)args->search->seens + 1ULL) * PATH_MAX_LEN))
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = args->search->seen.cell,
-            .offset = (embed_word)args->search->seens * CLI_PATH_MAX_LEN,
+            .offset = (embed_word)args->search->seens * PATH_MAX_LEN,
             .src = args->folder,
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = CLI_PATH_MAX_LEN}) + 1ULL});
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = PATH_MAX_LEN}) + 1ULL});
         args->search->seens += 1u;
     }
 }
@@ -217,10 +217,10 @@ static void cli_seen_count(CliPySearch *search)
         // the path seen read out of its cell, then found among the records by a compare in theirs
         CliPyCount record = {.path = {0}, .count = 0u};
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = search->seen.cell,
-                                                                     .offset = (embed_word)one * CLI_PATH_MAX_LEN,
+                                                                     .offset = (embed_word)one * PATH_MAX_LEN,
                                                                      .dst = record.path,
-                                                                     .bytes = CLI_PATH_MAX_LEN});
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = record.path, .cap = CLI_PATH_MAX_LEN});
+                                                                     .bytes = PATH_MAX_LEN});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = record.path, .cap = PATH_MAX_LEN});
         unsigned int at = 0u;
         while ((at < search->counts) &&
                (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = search->counted.cell,
@@ -257,23 +257,23 @@ static void cli_seen_count(CliPySearch *search)
 }
 
 // the script at `file` of the tree read, and the folders in the tree other than `top` it names counted
-EMBED_INLINE void cli_script_read(const PythonPathsSearchCtx *args)
+EMBED_INLINE void executables_script_read(const PythonPathsSearchCtx *args)
 {
     const char *file = args->file;
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, args->root);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, file);
     unsigned long long size = 0ULL;
     if ((mmgr_line_finish(&line) == 0ULL) ||
-        !EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &size) ||
+        !EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size) ||
         (size > CLI_PY_LARGEST))
     {
         return;
     }
-    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                  .size_pointer = &size, .owner = g_cli_python_owner);
+    const unsigned char *const bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                  .size_pointer = &size, .owner = g_python_owner);
     if (bytes == NULL)
     {
         return;
@@ -281,10 +281,10 @@ EMBED_INLINE void cli_script_read(const PythonPathsSearchCtx *args)
     if (EMBED_CALL(cli_touches_path, PythonPathsSearchCtx, .search = args->search, .bytes = bytes, .size = size))
     {
         // the reading of this one script, a cell of this call
-        CliPy *const py = g_platform_guard->temporary_buf_alloc(sizeof(*py), g_cli_python_owner);
+        CliPy *const py = g_platform_guard->temporary_buf_alloc(sizeof(*py), g_python_owner);
         if (py == NULL)
         {
-            g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_python_owner);
+            g_platform_guard->buf_release((void *)(embed_word)bytes, g_python_owner);
             return;
         }
         memor.set(&(MemoriaCfg){.dst = py, .val = 0, .bytes = sizeof(*py)});
@@ -293,7 +293,7 @@ EMBED_INLINE void cli_script_read(const PythonPathsSearchCtx *args)
         args->search->seens = 0u;
         for (unsigned int at = 0u; at < py->founds; at += 1u)
         {
-            char folder[CLI_PATH_MAX_LEN];
+            char folder[PATH_MAX_LEN];
             const int full = EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
                                         .path = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx,
                                                            .at = py->found[at], .py = py),
@@ -301,32 +301,32 @@ EMBED_INLINE void cli_script_read(const PythonPathsSearchCtx *args)
             if (full && EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = folder) &&
                 EMBED_CALL(cli_files_path_folder_internal.paste_under, CliFilesPathFolderCtx, .folder = args->top,
                            .path = folder) &&
-                (!cellul.eq(&(CatenaFinitaCfg){.src = folder, .other = args->top, .cap = CLI_POOL_BYTES})))
+                (!cellul.eq(&(CatenaFinitaCfg){.src = folder, .other = args->top, .cap = POOL_BYTES})))
             {
                 EMBED_CALL(cli_on_count, PythonPathsSearchCtx, .search = args->search, .folder = folder);
             }
         }
         cli_py_read_state_free(py);
-        g_platform_guard->buf_release(py, g_cli_python_owner);
+        g_platform_guard->buf_release(py, g_python_owner);
         cli_seen_count(args->search);
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_python_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_python_owner);
 }
 
 // each of the tree's files the search reads, its scripts read, with the root and the top the context holds
-static void python_files_searched(const CliFilesEachCfg *view)
+static void python_files_searched(const FilesEachCfg *view)
 {
     const PythonPathsSearchCtx *const args = view->context;
-    const CliPicked *const files = view->files;
+    const Picked *const files = view->files;
     for (unsigned int index = 0u; index < files->count; index += 1u)
     {
-        char file_read[CLI_PATH_MAX_LEN];
+        char file_read[PATH_MAX_LEN];
         const char *const file =
-            EMBED_CALL(cli_files_view_read.at, CliFilesViewCfg, .view = files, .index = index, .path_out = file_read);
+            EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = files, .index = index, .path_out = file_read);
         if (EMBED_CALL(cli_search, PythonPathsSearchCtx, .file = file))
         {
-            EMBED_CALL(cli_script_read, PythonPathsSearchCtx, .root = args->root, .top = args->top, .file = file,
-                       .search = args->search);
+            EMBED_CALL(executables_script_read, PythonPathsSearchCtx, .root = args->root, .top = args->top,
+                       .file = file, .search = args->search);
         }
     }
 }
@@ -341,7 +341,7 @@ static int cli_py_count_order(const void *one, const void *other)
     {
         return (first->count > second->count) ? -1 : 1;
     }
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = first->path, .other_pointer = second->path);
+    return EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = first->path, .other_pointer = second->path);
 }
 
 // the cell of the published counts as the word holds it now, NULL where there is none. The caller is in a pass
@@ -357,21 +357,21 @@ static const CarcerMovableEntry *cli_py_counted_cell(void)
 // for the caller to give back, with their count in `counts_out`. NULL where there are none
 static CliPyCount *cli_py_searched(const char *root, unsigned int *counts_out)
 {
-    char top[CLI_PATH_MAX_LEN];
+    char top[PATH_MAX_LEN];
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = root, .full = top,
                     .capacity = sizeof(top)))
     {
         memor.cpy(&(MemoriaCfg){
-            .dst = top, .src = root, .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_POOL_BYTES}) + 1u});
+            .dst = top, .src = root, .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
     }
     CliPySearch search = {.counted = {NULL, 0ULL}, .counts = 0u, .seen = {NULL, 0ULL}, .seens = 0u};
     PythonPathsSearchCtx searched = {.root = root, .top = top, .search = &search};
-    (void)EMBED_CALL(cli_files_root_paths.each, CliFilesRootPathsCfg, .root = root, .each = python_files_searched,
+    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = root, .each = python_files_searched,
                      .context = &searched);
     // the counts read out of their cell into one of this call, and sorted once
     CliPyCount *const records = (search.counts != 0u)
                                     ? g_platform_guard->temporary_buf_alloc(
-                                          (unsigned long long)search.counts * sizeof(CliPyCount), g_cli_python_owner)
+                                          (unsigned long long)search.counts * sizeof(CliPyCount), g_python_owner)
                                     : NULL;
     const unsigned int counts = (records != NULL) ? search.counts : 0u;
     if (records != NULL)
@@ -383,15 +383,15 @@ static CliPyCount *cli_py_searched(const char *root, unsigned int *counts_out)
         EMBED_CALL(cli_sort, CliSortCfg, .base = records, .count = counts, .size = sizeof(records[0]),
                    .order = cli_py_count_order);
     }
-    (void)g_platform_guard->movable_buf_release(search.counted.cell, g_cli_python_owner);
-    (void)g_platform_guard->movable_buf_release(search.seen.cell, g_cli_python_owner);
-    CliPySearchHead head = {.at = cli_clock_milliseconds(), .counts = counts};
+    (void)g_platform_guard->movable_buf_release(search.counted.cell, g_python_owner);
+    (void)g_platform_guard->movable_buf_release(search.seen.cell, g_python_owner);
+    CliPySearchHead head = {.at = clock_milliseconds(), .counts = counts};
     memor.cpy(&(MemoriaCfg){.dst = head.root,
                             .src = root,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
     const unsigned long long record_bytes = (unsigned long long)counts * sizeof(CliPyCount);
     const CarcerMovableEntry *const cell =
-        g_platform_guard->movable_buf_alloc(sizeof(head) + record_bytes, g_cli_python_owner);
+        g_platform_guard->movable_buf_alloc(sizeof(head) + record_bytes, g_python_owner);
     // the cell taken holds the head and the records whole, and so each write into it goes
     const int made =
         (cell != NULL) &&
@@ -406,11 +406,11 @@ static CliPyCount *cli_py_searched(const char *root, unsigned int *counts_out)
             embed_atomic_word_exchange, EmbedAtomicWordExchangeCfg, .word = &s_counted,
             .value = (embed_atomic_word_value)(embed_word)cell);
         EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_counted_turnstiles);
-        (void)g_platform_guard->movable_buf_release(before, g_cli_python_owner);
+        (void)g_platform_guard->movable_buf_release(before, g_python_owner);
     }
     else
     {
-        (void)g_platform_guard->movable_buf_release(cell, g_cli_python_owner);
+        (void)g_platform_guard->movable_buf_release(cell, g_python_owner);
     }
     *counts_out = counts;
     return records;
@@ -433,13 +433,13 @@ unsigned int cli_python_paths(const CliPythonPathsCfg *args)
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
     }
     const int fresh = (cell != NULL) &&
-                      cellul.eq(&(CatenaFinitaCfg){.src = head.root, .other = root, .cap = CLI_POOL_BYTES}) &&
-                      ((cli_clock_milliseconds() - head.at) < CLI_PY_FRESH_FOR);
+                      cellul.eq(&(CatenaFinitaCfg){.src = head.root, .other = root, .cap = POOL_BYTES}) &&
+                      ((clock_milliseconds() - head.at) < CLI_PY_FRESH_FOR);
     if (fresh)
     {
         count = (head.counts < args->max) ? head.counts : args->max;
         records = (count != 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CliPyCount),
-                                                                        g_cli_python_owner)
+                                                                        g_python_owner)
                                 : NULL;
         count = (records != NULL) ? count : 0u;
         if (records != NULL)
@@ -458,8 +458,8 @@ unsigned int cli_python_paths(const CliPythonPathsCfg *args)
     // each path goes to `each` after the pass, so that `each` may call the search again
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        EMBED_CALL(args->each, CliEachPathCfg, .context = args->context, .path = records[at].path);
+        EMBED_CALL(args->each, EachPathCfg, .context = args->context, .path = records[at].path);
     }
-    g_platform_guard->buf_release(records, g_cli_python_owner);
+    g_platform_guard->buf_release(records, g_python_owner);
     return count;
 }

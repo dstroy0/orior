@@ -10,15 +10,15 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <Security/SecureTransport.h>
 
-struct CliTls
+struct Tls
 {
     unsigned int place;
-    CliSocket *socket;
+    Socket *socket;
     SSLContextRef context;
 };
 
 // the sessions, one for each place of tls.c
-static CliTls s_sessions[CLI_TLS_MAX];
+static Tls s_sessions[TLS_MAX];
 
 typedef struct
 {
@@ -26,13 +26,13 @@ typedef struct
     OSStatus status;
 } TlsMacosCtx;
 // a status of Secure Transport written as its number into `err_msg`
-EMBED_INLINE void cli_status_err_write(const TlsMacosCtx *args)
+EMBED_INLINE void status_err_write(const TlsMacosCtx *args)
 {
     char shown[24];
     VerbaLinea shown_line = {shown, sizeof(shown), 0ULL};
     mmgr_line_decimal_signed(&shown_line, args->status);
     const char *const value = (mmgr_line_finish(&shown_line) != 0ULL) ? shown : "";
-    cli_message_put(&(CliMessageCfg){.id = "tls.secure-transport-code",
+    command_line_message_put(&(MessageCfg){.id = "tls.secure-transport-code",
                                      .out = args->err_msg,
                                      .names = (const char *const[]){"code"},
                                      .values = &value,
@@ -41,15 +41,15 @@ EMBED_INLINE void cli_status_err_write(const TlsMacosCtx *args)
 
 // what came, read for Secure Transport, all that it asked for where it came. Closed where the peer closed, and
 // would-block where the wait ran out
-static OSStatus cli_read_from(SSLConnectionRef connection, void *data, size_t *length)
+static OSStatus platform_read_from(SSLConnectionRef connection, void *data, size_t *length)
 {
-    const CliTls *const tls = (const CliTls *)connection;
+    const Tls *const tls = (const Tls *)connection;
     const size_t wanted = *length;
     size_t got = 0u;
     OSStatus status = noErr;
     while (got < wanted)
     {
-        const long long read = EMBED_CALL(cli_capacity_internal.socket_some, CliCapacityCtx, .sock = tls->socket,
+        const long long read = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = tls->socket,
                                           .bytes_out = (unsigned char *)data + got, .capacity = wanted - got);
         if (read > 0LL)
         {
@@ -57,8 +57,8 @@ static OSStatus cli_read_from(SSLConnectionRef connection, void *data, size_t *l
             got += (size_t)read;
             continue;
         }
-        status = (read == CLI_SOCKET_CLOSED)   ? errSSLClosedGraceful
-                 : (read == CLI_SOCKET_WAITED) ? errSSLWouldBlock
+        status = (read == SOCKET_CLOSED)   ? errSSLClosedGraceful
+                 : (read == SOCKET_WAITED) ? errSSLWouldBlock
                                                : errSSLClosedAbort;
         break;
     }
@@ -66,10 +66,10 @@ static OSStatus cli_read_from(SSLConnectionRef connection, void *data, size_t *l
     return status;
 }
 
-static OSStatus cli_write_to(SSLConnectionRef connection, const void *data, size_t *length)
+static OSStatus write_to(SSLConnectionRef connection, const void *data, size_t *length)
 {
-    const CliTls *const tls = (const CliTls *)connection;
-    if (EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = tls->socket, .bytes = data,
+    const Tls *const tls = (const Tls *)connection;
+    if (EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = tls->socket, .bytes = data,
                    .size = *length))
     {
         return noErr;
@@ -78,29 +78,29 @@ static OSStatus cli_write_to(SSLConnectionRef connection, const void *data, size
     return errSSLClosedAbort;
 }
 
-CliTls *cli_tls_connect(const CliTlsCfg *args)
+Tls *tls_connect(const TlsCfg *args)
 {
-    const unsigned int place = EMBED_CALL(cli_tls_place.taken, CliTlsPlaceCfg, .records = (unsigned char *)s_sessions,
+    const unsigned int place = EMBED_CALL(tls_place.taken, TlsPlaceCfg, .records = (unsigned char *)s_sessions,
                                           .record_bytes = sizeof(s_sessions[0]));
-    if (place >= CLI_TLS_MAX)
+    if (place >= TLS_MAX)
     {
-        mmgr_line_put(args->err_msg, cli_message("tls.too-many-sessions"));
+        mmgr_line_put(args->err_msg, command_line_message("tls.too-many-sessions"));
         return NULL;
     }
-    CliTls *const tls = &s_sessions[place];
+    Tls *const tls = &s_sessions[place];
     tls->place = place;
     tls->socket = args->socket;
     tls->context = SSLCreateContext(NULL, kSSLClientSide, kSSLStreamType);
     if (tls->context == NULL)
     {
-        EMBED_CALL(cli_tls_place.given, CliTlsPlaceCfg, .place = place);
-        mmgr_line_put(args->err_msg, cli_message("tls.secure-transport-no-session"));
+        EMBED_CALL(tls_place.given, TlsPlaceCfg, .place = place);
+        mmgr_line_put(args->err_msg, command_line_message("tls.secure-transport-no-session"));
         return NULL;
     }
-    SSLSetIOFuncs(tls->context, cli_read_from, cli_write_to);
+    SSLSetIOFuncs(tls->context, platform_read_from, write_to);
     SSLSetConnection(tls->context, tls);
     SSLSetPeerDomainName(tls->context, args->host,
-                         cellul.len(&(CatenaFinitaCfg){.src = args->host, .cap = CLI_PATH_MAX_LEN}));
+                         cellul.len(&(CatenaFinitaCfg){.src = args->host, .cap = PATH_MAX_LEN}));
     if (!args->verify)
     {
         SSLSetSessionOption(tls->context, kSSLSessionOptionBreakOnServerAuth, true);
@@ -118,18 +118,18 @@ CliTls *cli_tls_connect(const CliTlsCfg *args)
         }
         if (status == errSSLWouldBlock)
         {
-            mmgr_line_put(args->err_msg, cli_message("tls.handshake-too-long"));
+            mmgr_line_put(args->err_msg, command_line_message("tls.handshake-too-long"));
         }
         else
         {
-            EMBED_CALL(cli_status_err_write, TlsMacosCtx, .err_msg = args->err_msg, .status = status);
+            EMBED_CALL(status_err_write, TlsMacosCtx, .err_msg = args->err_msg, .status = status);
         }
-        EMBED_CALL(cli_tls_out.close, CliTlsOutCfg, .tls = tls);
+        EMBED_CALL(tls_out.close, TlsOutCfg, .tls = tls);
         return NULL;
     }
 }
 
-long long cli_tls_read(const CliTlsOutCfg *args)
+long long tls_read(const TlsOutCfg *args)
 {
     size_t processed = 0u;
     const OSStatus status = SSLRead(args->tls->context, args->out, (size_t)args->capacity, &processed);
@@ -141,13 +141,13 @@ long long cli_tls_read(const CliTlsOutCfg *args)
     }
     if (status == errSSLWouldBlock)
     {
-        return CLI_SOCKET_WAITED;
+        return SOCKET_WAITED;
     }
-    EMBED_CALL(cli_status_err_write, TlsMacosCtx, .err_msg = args->err_msg, .status = status);
-    return CLI_SOCKET_FAILED;
+    EMBED_CALL(status_err_write, TlsMacosCtx, .err_msg = args->err_msg, .status = status);
+    return SOCKET_FAILED;
 }
 
-long long cli_tls_write(const CliTlsDataCfg *args)
+long long tls_write(const TlsDataCfg *args)
 {
     size_t processed = 0u;
     const OSStatus status = SSLWrite(args->tls->context, args->data, (size_t)args->size, &processed);
@@ -155,14 +155,14 @@ long long cli_tls_write(const CliTlsDataCfg *args)
     {
         return (long long)processed;
     }
-    EMBED_CALL(cli_status_err_write, TlsMacosCtx, .err_msg = args->err_msg, .status = status);
-    return CLI_SOCKET_FAILED;
+    EMBED_CALL(status_err_write, TlsMacosCtx, .err_msg = args->err_msg, .status = status);
+    return SOCKET_FAILED;
 }
 
-void cli_tls_close(const CliTlsOutCfg *args)
+void tls_close(const TlsOutCfg *args)
 {
     SSLClose(args->tls->context);
     CFRelease(args->tls->context);
-    EMBED_CALL(cli_tls_place.given, CliTlsPlaceCfg, .place = args->tls->place);
+    EMBED_CALL(tls_place.given, TlsPlaceCfg, .place = args->tls->place);
 }
 #endif

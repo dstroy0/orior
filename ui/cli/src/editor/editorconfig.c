@@ -48,16 +48,16 @@ EMBED_INLINE void cli_trim(const EditorconfigCtx *args)
 {
     const char **from = args->from_pointer;
     const char **to = args->to_pointer;
-    *from += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = *from, .at = 0ULL,
-                        .size = (unsigned long long)(*to - *from), .set = CLI_TEXT_WHITE);
-    *to = *from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = *from,
-                             .at = (unsigned long long)(*to - *from), .set = CLI_TEXT_WHITE);
+    *from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = *from, .at = 0ULL,
+                        .size = (unsigned long long)(*to - *from), .set = TEXT_WHITE);
+    *to = *from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = *from,
+                             .at = (unsigned long long)(*to - *from), .set = TEXT_WHITE);
 }
 
 // whether the bytes from `from` up to `to` are `word`, the ASCII characters of either case the same
 EMBED_INLINE int cli_folded_is(const EditorconfigCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = POOL_BYTES});
     if ((unsigned long long)(args->to - args->from) != length)
     {
         return 0;
@@ -84,7 +84,7 @@ EMBED_INLINE int cli_is_root(const EditorconfigCtx *args)
     while (line < end)
     {
         const char *stop = line;
-        stop += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = stop, .at = 0ULL,
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = stop, .at = 0ULL,
                            .size = (unsigned long long)(end - stop), .set = "\n");
         const char *from = line;
         const char *to = stop;
@@ -94,7 +94,7 @@ EMBED_INLINE int cli_is_root(const EditorconfigCtx *args)
             return 0;
         }
         const char *equals = line;
-        equals += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = equals, .at = 0ULL,
+        equals += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = equals, .at = 0ULL,
                              .size = (unsigned long long)(stop - equals), .set = "=");
         const char *key = line;
         const char *key_end = equals;
@@ -139,7 +139,7 @@ EMBED_INLINE void cli_sections_read(const EditorconfigCtx *args)
     while (line < end)
     {
         const char *stop = line;
-        stop += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = stop, .at = 0ULL,
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = stop, .at = 0ULL,
                            .size = (unsigned long long)(end - stop), .set = "\n");
         const char *from = line;
         const char *to = stop;
@@ -156,7 +156,7 @@ EMBED_INLINE void cli_sections_read(const EditorconfigCtx *args)
             continue;
         }
         const char *equals = from;
-        equals += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = equals, .at = 0ULL,
+        equals += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = equals, .at = 0ULL,
                              .size = (unsigned long long)(to - equals), .set = "=");
         if ((equals == to) || !inside)
         {
@@ -207,13 +207,13 @@ EMBED_INLINE int cli_value_number(const EditorconfigCtx *args)
         return 0;
     }
     unsigned long long size = 0ULL;
-    const unsigned long long digits = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES});
-    if (EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = at, .at = 0ULL, .size = digits,
-                   .classes = CLI_TEXT_DIGITS, .set = "") != digits)
+    const unsigned long long digits = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES});
+    if (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = at, .at = 0ULL, .size = digits,
+                   .classes = TEXT_DIGITS, .set = "") != digits)
     {
         return 0;
     }
-    size = EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = at, .at = 0ULL, .size = digits, .end = NULL);
+    size = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at, .at = 0ULL, .size = digits, .end = NULL);
     if (size > 0xffffffffULL)
     {
         return 0;
@@ -233,14 +233,13 @@ EMBED_INLINE int cli_is_separator(const EditorconfigCtx *args)
 // back, or NULL where the call did not read it
 EMBED_INLINE const unsigned char *cli_editorconfig_read(const EditorconfigCtx *args)
 {
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     VerbaLinea line = {file, sizeof(file), 0ULL};
     mmgr_line_put_n(&line, args->path, args->folder);
     mmgr_line_put(&line, args->leaf);
-    return (mmgr_line_finish(&line) != 0ULL)
-               ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = file, .size_pointer = args->size_pointer,
-                            .owner = g_cli_editor_owner)
-               : NULL;
+    return (mmgr_line_finish(&line) != 0ULL) ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = file,
+                                                          .size_pointer = args->size_pointer, .owner = g_editor_owner)
+                                             : NULL;
 }
 
 // each folder from the file's up with an `.editorconfig` read, the length of `path` that it is, into `ends`. That goes
@@ -248,18 +247,18 @@ EMBED_INLINE const unsigned char *cli_editorconfig_read(const EditorconfigCtx *a
 EMBED_INLINE unsigned int cli_folders_found(const EditorconfigCtx *args)
 {
     unsigned int folders = 0u;
-    unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES});
+    unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
     int going = 1;
     while (going && (folders < CLI_EDITORCONFIG_FOLDERS))
     {
-        const unsigned long long cut = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+        const unsigned long long cut = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                   .text = args->path, .at = end, .set = "/\\");
         if (cut == 0ULL)
         {
             going = 0;
             continue;
         }
-        const int top = (cut == EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = args->path));
+        const int top = (cut == EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = args->path));
         const unsigned long long folder = top ? cut : (cut - 1ULL);
         if (folder == end)
         {
@@ -276,7 +275,7 @@ EMBED_INLINE unsigned int cli_folders_found(const EditorconfigCtx *args)
             folders += 1u;
             // the file's bytes read as text: a char and an unsigned char share their width
             going = !EMBED_CALL(cli_is_root, EditorconfigCtx, .text = (const char *)bytes, .size = size);
-            g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
+            g_platform_guard->buf_release((void *)(embed_word)bytes, g_editor_owner);
         }
         going = going && !top;
         end = cut - 1ULL;
@@ -294,12 +293,12 @@ EMBED_INLINE void cli_folders_read(const EditorconfigCtx *args)
         const char *const inside =
             args->path + folder +
             (EMBED_CALL(cli_is_separator, EditorconfigCtx, .character = args->path[folder]) ? 1u : 0u);
-        char relative[CLI_PATH_MAX_LEN];
+        char relative[PATH_MAX_LEN];
         memor.cpy(&(MemoriaCfg){.dst = relative,
                                 .src = inside,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = inside, .cap = CLI_POOL_BYTES}) + 1u});
-        EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = relative,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = relative, .cap = CLI_POOL_BYTES}), .from = '\\',
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = inside, .cap = POOL_BYTES}) + 1u});
+        EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = relative,
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = relative, .cap = POOL_BYTES}), .from = '\\',
                    .to = '/');
         const int separated =
             (folder != 0ULL) && EMBED_CALL(cli_is_separator, EditorconfigCtx, .character = args->path[folder - 1u]);
@@ -312,7 +311,7 @@ EMBED_INLINE void cli_folders_read(const EditorconfigCtx *args)
             EMBED_CALL(cli_sections_read, EditorconfigCtx, .text = (const char *)bytes, .size = size,
                        .relative = relative, .name = args->name, .style = args->style, .size_value = args->size_value,
                        .width = args->width);
-            g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
+            g_platform_guard->buf_release((void *)(embed_word)bytes, g_editor_owner);
         }
     }
 }
@@ -325,11 +324,11 @@ EMBED_INLINE void cli_indent_set(const EditorconfigCtx *args)
     {
         args->indent->tabs = -1;
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->style->text, .other = "tab", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->style->text, .other = "tab", .cap = POOL_BYTES}))
     {
         args->indent->tabs = 1;
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->style->text, .other = "space", .cap = CLI_POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->style->text, .other = "space", .cap = POOL_BYTES}))
     {
         args->indent->tabs = 0;
     }
@@ -347,7 +346,7 @@ EMBED_INLINE void cli_indent_set(const EditorconfigCtx *args)
         args->indent->size = tab_width;
     }
     else if (((args->size_value->set != 1) ||
-              !cellul.eq(&(CatenaFinitaCfg){.src = args->size_value->text, .other = "tab", .cap = CLI_POOL_BYTES})) &&
+              !cellul.eq(&(CatenaFinitaCfg){.src = args->size_value->text, .other = "tab", .cap = POOL_BYTES})) &&
              EMBED_CALL(cli_value_number, EditorconfigCtx, .value_read = args->size_value, .number = &number))
     {
         args->indent->sized = 1;
@@ -369,8 +368,8 @@ EMBED_INLINE void cli_indent_resolve(const EditorconfigCtx *args)
     CliValue width = {{0}, 0};
     // the file's name: what follows the path's last separator
     const char *const name =
-        args->path + EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
-                                .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}),
+        args->path + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                                .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}),
                                 .set = "/\\");
     EMBED_CALL(cli_folders_read, EditorconfigCtx, .path = args->path, .ends = ends, .folders = folders, .name = name,
                .style = &style, .size_value = &size_value, .width = &width);

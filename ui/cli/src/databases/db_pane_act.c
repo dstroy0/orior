@@ -9,7 +9,7 @@
 
 // the sentence the ask for a password is under, and the label of Connect, its button. Then the label of Connect while
 // the connection is open
-#define ACT_PASSWORD cli_message("db-pane-act.password-refused")
+#define ACT_PASSWORD command_line_message("db-pane-act.password-refused")
 #define ACT_CONNECT "db-pane-act.tool-connect"
 #define ACT_DISCONNECT "db-pane-act.tool-disconnect"
 
@@ -125,7 +125,7 @@ static const char *cli_db_pane_head_tool_run(const CliDbPaneHeadCfg *args)
         *args->length_out = 0ULL;
         return "";
     }
-    const char *const label = cli_message(((args->which == CLI_DB_PANE_CONNECT) && open)
+    const char *const label = command_line_message(((args->which == CLI_DB_PANE_CONNECT) && open)
                                               ? ACT_DISCONNECT
                                               : s_tool_label[args->which - CLI_DB_PANE_FIRST_TOOL]);
     switch (args->which)
@@ -207,7 +207,7 @@ static void password_answered(const CliPromptCfg *args)
         return;
     }
     // the password typed, with its end, in a cell of this answer alone, wiped before the call gives it back
-    char *const password = g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_cli_db_pane_owner);
+    char *const password = g_platform_guard->temporary_buf_alloc(args->size + 1ULL, g_db_pane_owner);
     if (password == NULL)
     {
         return;
@@ -219,7 +219,7 @@ static void password_answered(const CliPromptCfg *args)
     password[args->size] = '\0';
     (void)EMBED_CALL(cli_db_pane_internal.connected, CliDbPaneCtx, .text = password, .root = pane->root);
     memor.set(&(MemoriaCfg){.dst = password, .val = 0, .bytes = args->size + 1ULL});
-    g_platform_guard->buf_release(password, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(password, g_db_pane_owner);
 }
 
 static int cli_db_pane_connected_run(const CliDbPaneCtx *args)
@@ -243,7 +243,7 @@ static int cli_db_pane_connected_run(const CliDbPaneCtx *args)
     {
         if (EMBED_CALL(refused_password, DbPaneActCtx, .failure = &failure))
         {
-            const char *const connect[1] = {cli_message(ACT_CONNECT)};
+            const char *const connect[1] = {command_line_message(ACT_CONNECT)};
             pane->asking =
                 EMBED_CALL(cli_prompt.open, CliPromptCfg, .mode = CLI_PROMPT_PASSWORD, .sentence = ACT_PASSWORD,
                            .choices = connect, .count = 1u, .then = password_answered, .context = pane);
@@ -343,7 +343,7 @@ static void cli_db_pane_action_run(const CliDbPaneHeadCfg *args)
         (void)EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg, .name = "db-read-again", .root = args->root);
         return;
     case CLI_DB_PANE_STOP: {
-        char why[CLI_ERR_MSG_MAX_LEN];
+        char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .open = pane->run.open, .err_msg = &err_msg);
         return;

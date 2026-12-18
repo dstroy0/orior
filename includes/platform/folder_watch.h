@@ -12,9 +12,9 @@
 
 // how long the changes rest before the call, and how often a system without a change notice reads the folder. The max
 // depth of the folders under a folder that the watch goes into
-#define CLI_FOLDER_WATCH_QUIET_MS 150u
-#define CLI_FOLDER_WATCH_READ_MS 2000u
-#define CLI_FOLDER_WATCH_DEPTH 8u
+#define FOLDER_WATCH_QUIET_MS 150u
+#define FOLDER_WATCH_READ_MS 2000u
+#define FOLDER_WATCH_DEPTH 8u
 
 // One folder kept open: its path, the call on a change, the thread, and whether it runs. Then whether it must stop,
 // whether its thread ended, and the wake that the stop and the end go through. Only a job of the ring of the watches
@@ -23,35 +23,35 @@
 // the fold of the files of a system that reads the folder
 typedef struct
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     void (*changed)(void);
-    CliThread thread;
+    Thread thread;
     int running;
     int stop;
     int ended;
-    CliWake wake;
+    Wake wake;
     unsigned long long notified;
     unsigned long long stopped;
     unsigned long long stamp;
-} CliFolderWatch;
+} FolderWatch;
 
 // the folder of `watch` and all under it walked: each folder put under the watch, and the stamp of its files
-unsigned long long folder_watch_walked(CliFolderWatch *watch);
+unsigned long long folder_watch_walked(FolderWatch *watch);
 
 // the thread of `watch` ended, and its stopper woken
-void folder_watch_ended(CliFolderWatch *watch);
+void folder_watch_ended(FolderWatch *watch);
 
 // 1 where the stop of `watch` came, else 0
-int folder_watch_stopping(CliFolderWatch *watch);
+int folder_watch_stopping(FolderWatch *watch);
 
 // The calls of each system. The folder at `path` put under the watch of `watch`, where the system watches each
 // folder apart. The thread of `watch`, which calls `changed` once the changes rest and ends at the stop. The system's
 // parts of `watch` made: 1, or 0 where the system refuses. The stop given to the thread. The system's parts let go
 // after the thread ends
-void folder_watch_folder_put(CliFolderWatch *watch, const char *path);
+void folder_watch_folder_put(FolderWatch *watch, const char *path);
 void folder_watch_run(void *context);
-int folder_watch_opened(CliFolderWatch *watch);
-void folder_watch_stop_sent(CliFolderWatch *watch);
-void folder_watch_closed(CliFolderWatch *watch);
+int folder_watch_opened(FolderWatch *watch);
+void folder_watch_stop_sent(FolderWatch *watch);
+void folder_watch_closed(FolderWatch *watch);
 
 #endif

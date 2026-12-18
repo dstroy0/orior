@@ -94,7 +94,7 @@ void test_a_live_transport_has_no_dry_flags(void)
 {
     transport_words(0);
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = words_joined(0u, s_out, sizeof(s_out)),
+        EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = words_joined(0u, s_out, sizeof(s_out)),
                    .other_pointer = "C --faulted F --gated gated.txt --lessons overseer.txt M L ", .size = 58u));
 }
 
@@ -188,7 +188,7 @@ void test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_t
                                          .context = NULL, .err_msg = &err_msg, .part = "sm_86", .to = "sass", .dry = 1,
                                          .seed = NULL, .trace = s_trace));
     (void)mmgr_line_finish(&err_msg);
-    TEST_ASSERT_EQUAL_STRING(cli_message("pairs.trace-too-long"), why);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("pairs.trace-too-long"), why);
 }
 
 void test_words_past_a_modes_room_are_dropped(void)
@@ -389,7 +389,7 @@ static const QueryPairsContextErrMsgNs s_test_modes = {
 // the tree of the case, its context, and why a call failed
 static char s_root[QUERY_PATH_MAX_LEN];
 static QueryContext s_context;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 
 static const char *why_read(void)
@@ -436,7 +436,7 @@ static void tree_file(const char *relative)
     char folder[QUERY_PATH_MAX_LEN];
     (void)in_tree(relative, path);
     TEST_ASSERT_TRUE(
-        EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder));
+        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = "x", .size = 1ULL));

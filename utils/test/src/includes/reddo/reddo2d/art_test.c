@@ -13,12 +13,12 @@
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // the path `relative` of the folder of the check into `path`
 static void path_of(const char *relative, char *path)
 {
-    VerbaLinea line = {path, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {path, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/");
     mmgr_line_put(&line, relative);
@@ -28,21 +28,21 @@ static void path_of(const char *relative, char *path)
 // the file `relative` written with `count` bytes of `bytes`
 static void file_written(const char *relative, const void *bytes, unsigned long long count)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of(relative, path);
     cli_check(platform_file_written(path, bytes, count), relative);
 }
 
 // the file `relative` written as a PNG of one row of `width` pixels, each `color`
-static void png_written(const char *relative, unsigned int width, GuiColor color)
+static void png_written(const char *relative, unsigned int width, Color color)
 {
-    GuiColor pixels[4] = {color, color, color, color};
-    const GuiRaster raster = {.width = width, .height = 1u, .pixels = pixels};
+    Color pixels[4] = {color, color, color, color};
+    const Raster raster = {.width = width, .height = 1u, .pixels = pixels};
     unsigned char file[1024];
     unsigned long long size = 0ULL;
     cli_check(EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = width, .height = 1u, .raster = &raster,
                          .out = file, .room = sizeof(file), .size_out = &size,
-                         .owner = g_cli_view_owner) == REDDO2D_READ,
+                         .owner = g_view_owner) == REDDO2D_READ,
               "the writer gives a PNG of the check");
     file_written(relative, file, size);
 }
@@ -51,7 +51,7 @@ static void png_written(const char *relative, unsigned int width, GuiColor color
 static unsigned int art_read(const char *images, Reddo2dArt *art, unsigned int *line)
 {
     return EMBED_CALL(reddo2d_art.read, Reddo2dArtCfg, .folder = s_root, .images = images, .art = art,
-                      .owner = g_cli_view_owner, .line_out = line);
+                      .owner = g_view_owner, .line_out = line);
 }
 
 // the stamp of the art that `images` names into `stamp`
@@ -83,7 +83,7 @@ static void svg_checked(void)
     cli_check((art_read("hero.svg", &art, &line) == REDDO2D_READ) && (art.kind == REDDO2D_ART_SVG) &&
                   (art.svg.document.groups_count == 2u),
               "an SVG file reads into its groups");
-    EMBED_CALL(reddo2d_art.ended, Reddo2dArtCfg, .art = &art, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_art.ended, Reddo2dArtCfg, .art = &art, .owner = g_view_owner);
     cli_check((art_read("broken.svg", &art, &line) == REDDO2D_MARKUP) && (line != 0u),
               "an SVG that does not close is a refusal at its line");
     cli_check(art_read("gone.svg", &art, &line) == REDDO2D_NAME_UNKNOWN, "an SVG that is not there is a refusal");
@@ -97,7 +97,7 @@ static void svg_checked(void)
 
 static void png_checked(void)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     path_of("parts", path);
     cli_check(platform_folder_made(path), "the folder of the parts is made");
     path_of("parts/hero", path);
@@ -117,7 +117,7 @@ static void png_checked(void)
               "each part reads to the pixels of its file");
     if (answer == REDDO2D_READ)
     {
-        EMBED_CALL(reddo2d_art.ended, Reddo2dArtCfg, .art = &art, .owner = g_cli_view_owner);
+        EMBED_CALL(reddo2d_art.ended, Reddo2dArtCfg, .art = &art, .owner = g_view_owner);
     }
     cli_check(art_read("missing", &art, &line) == REDDO2D_NAME_UNKNOWN, "a folder that is not there is a refusal");
     Reddo2dArtStamp before = {0};
@@ -153,7 +153,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     cli_check_folder("art_tree", s_root);
     svg_checked();
     png_checked();

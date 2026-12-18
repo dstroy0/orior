@@ -22,7 +22,7 @@ static CliRequestsParsed s_parsed;
 
 static CliRequestsSent s_sent;
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_error[1024];
 
@@ -33,11 +33,11 @@ static int s_parsed_live;
 // the folder `name` of the run's, its api/v1 made, in s_root
 static void root_created(const char *name)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     cli_unity_folder(name, s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "api", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "api", .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "api/v1", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "api/v1", .joined = folder);
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
 }
 
@@ -53,7 +53,7 @@ static void environments_written(void)
 
 void setUp(void)
 {
-    char home[CLI_PATH_MAX_LEN];
+    char home[PATH_MAX_LEN];
     cli_unity_begun();
     if (!s_home_set)
     {
@@ -68,8 +68,8 @@ void tearDown(void)
     if (s_parsed_live)
     {
         s_parsed_live = 0;
-        g_platform_guard->buf_release(s_parsed.requests, g_cli_requests_owner);
-        g_platform_guard->buf_release(s_parsed.text, g_cli_requests_owner);
+        g_platform_guard->buf_release(s_parsed.requests, g_requests_owner);
+        g_platform_guard->buf_release(s_parsed.text, g_requests_owner);
         s_parsed.requests = NULL;
         s_parsed.requests_capacity = 0u;
         s_parsed.text = NULL;

@@ -7,7 +7,7 @@
 #include "../../../../includes/text/text.h"
 #include "archive_internal.h"
 #include "code_page.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the capacities of the levels, in one list
 #define CLI_ARCHIVE_BUFFERS ((3u * CLI_ARCHIVE_DEPTH) - 1u + 1u)
@@ -47,10 +47,10 @@ EMBED_INLINE CliByteBuffer *cli_archive_buffers(const ArchivePathCtx *args)
 CliLevels *cli_archive_levels_taken(VerbaLinea *err_msg)
 {
     // the levels live within one call: a cell of the temporary tier
-    CliLevels *const levels = g_platform_guard->temporary_buf_alloc(sizeof(*levels), g_cli_editor_owner);
+    CliLevels *const levels = g_platform_guard->temporary_buf_alloc(sizeof(*levels), g_editor_owner);
     if (levels == NULL)
     {
-        mmgr_line_put(err_msg, cli_message("archive-path.not-enough-memory-archives"));
+        mmgr_line_put(err_msg, command_line_message("archive-path.not-enough-memory-archives"));
         return NULL;
     }
     for (unsigned int at = 0u; at < CLI_ARCHIVE_BUFFERS; at += 1u)
@@ -66,9 +66,9 @@ void cli_archive_release(CliLevels *levels)
     for (unsigned int at = 0u; at < CLI_ARCHIVE_BUFFERS; at += 1u)
     {
         g_platform_guard->buf_release(
-            EMBED_CALL(cli_archive_buffers, ArchivePathCtx, .at = at, .levels = levels)->bytes, g_cli_editor_owner);
+            EMBED_CALL(cli_archive_buffers, ArchivePathCtx, .at = at, .levels = levels)->bytes, g_editor_owner);
     }
-    g_platform_guard->buf_release(levels, g_cli_editor_owner);
+    g_platform_guard->buf_release(levels, g_editor_owner);
 }
 
 int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args)
@@ -80,24 +80,24 @@ int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args)
     }
     if (args->need > CLI_ARCHIVE_MAX)
     {
-        cli_message_put(&(CliMessageCfg){.id = "archive-path.larger-than-impero-supports",
+        command_line_message_put(&(MessageCfg){.id = "archive-path.larger-than-impero-supports",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"what"},
                                          .values = (const char *const[]){args->what},
                                          .count = 1u});
         return 0;
     }
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(args->need, g_cli_editor_owner);
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(args->need, g_editor_owner);
     if (cell == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "archive-path.not-enough-memory",
+        command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"what"},
                                          .values = (const char *const[]){args->what},
                                          .count = 1u});
         return 0;
     }
-    g_platform_guard->buf_release(buffer->bytes, g_cli_editor_owner);
+    g_platform_guard->buf_release(buffer->bytes, g_editor_owner);
     buffer->bytes = cell;
     buffer->capacity = args->need;
     return 1;
@@ -114,11 +114,11 @@ void cli_archive_parts_get(const CliArchiveErrMsgCtx *args)
     for (const char *at = args->path; at[0] != '\0';)
     {
         const char *stop = at;
-        stop += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = stop, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = CLI_POOL_BYTES}), .set = "/\\");
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = stop, .at = 0ULL,
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = POOL_BYTES}), .set = "/\\");
         if ((stop > at) && (args->parts->count < CLI_ARCHIVE_PARTS))
         {
-            VerbaLinea line = {args->parts->part[args->parts->count], CLI_NAME_MAX_LEN, 0ULL};
+            VerbaLinea line = {args->parts->part[args->parts->count], NAME_MAX_LEN, 0ULL};
             mmgr_line_put_n(&line, at, (unsigned long long)(stop - at));
             mmgr_line_finish(&line);
             args->parts->count += 1u;
@@ -129,7 +129,7 @@ void cli_archive_parts_get(const CliArchiveErrMsgCtx *args)
 
 void cli_archive_join(const CliArchiveOutCtx *args)
 {
-    VerbaLinea line = {args->out_capacity, CLI_PATH_MAX_LEN, 0ULL};
+    VerbaLinea line = {args->out_capacity, PATH_MAX_LEN, 0ULL};
     for (unsigned int at = args->from; at < args->to; at += 1u)
     {
         mmgr_line_put(&line, (at != args->from) ? "/" : "");
@@ -145,7 +145,7 @@ const CliMember *cli_archive_file_by_name(const CliArchiveCtx *args)
         if (!args->members_read->item[at].dir &&
             (cellul.eq(&(CatenaFinitaCfg){.src = args->members_read->text + args->members_read->item[at].name,
                                           .other = args->name,
-                                          .cap = CLI_POOL_BYTES})))
+                                          .cap = POOL_BYTES})))
         {
             return &args->members_read->item[at];
         }
@@ -155,10 +155,10 @@ const CliMember *cli_archive_file_by_name(const CliArchiveCtx *args)
 
 int cli_archive_split(const CliArchiveRootCfg *args)
 {
-    char full[CLI_PATH_MAX_LEN];
-    char why[CLI_NAME_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    char why[NAME_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = args->root, .relative = args->path, .joined = full,
+    if (!EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->root, .relative = args->path, .joined = full,
                     .err_msg = &err_msg))
     {
         return 0;
@@ -166,35 +166,35 @@ int cli_archive_split(const CliArchiveRootCfg *args)
     // the nearest folder up the path that is there
     memor.cpy(&(MemoriaCfg){.dst = args->file,
                             .src = full,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES}) + 1u});
     while (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->file) &&
            !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->file))
     {
-        char above[CLI_PATH_MAX_LEN];
-        if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->file, .out = above))
+        char above[PATH_MAX_LEN];
+        if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->file, .out = above))
         {
             return 0;
         }
         memor.cpy(&(MemoriaCfg){.dst = args->file,
                                 .src = above,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = above, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = above, .cap = POOL_BYTES}) + 1u});
     }
     const char *base;
-    if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+    if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                    .byte = '/') != NULL)
     {
-        base = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+        base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                           .byte = '/') +
                1;
     }
-    else if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+    else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                         .byte = '\\') != NULL)
     {
-        base = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->file,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}),
+        base = EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}),
                           .byte = '\\') +
                1;
     }
@@ -207,13 +207,13 @@ int cli_archive_split(const CliArchiveRootCfg *args)
     {
         return 0;
     }
-    const char *rest = full + cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES});
+    const char *rest = full + cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES});
     rest += ((rest[0] == '/') || (rest[0] == '\\')) ? 1 : 0;
     memor.cpy(&(MemoriaCfg){.dst = args->inner,
                             .src = rest,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES}) + 1u});
-    EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = args->inner,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->inner, .cap = CLI_POOL_BYTES}), .from = '\\',
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}) + 1u});
+    EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = args->inner,
+               .size = cellul.len(&(CatenaFinitaCfg){.src = args->inner, .cap = POOL_BYTES}), .from = '\\',
                .to = '/');
     return 1;
 }
@@ -223,7 +223,7 @@ int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args)
     unsigned int buffer = 0u;
     for (;;)
     {
-        char inner[CLI_NAME_MAX_LEN];
+        char inner[NAME_MAX_LEN];
         unsigned long long unpacked = 0ULL;
         EMBED_CALL(cli_archive_name_out_internal.gz_inner, CliArchiveNameOutCtx, .name = args->descent->name,
                    .out_capacity = inner);
@@ -237,7 +237,7 @@ int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args)
         int deeper = 0;
         for (unsigned int cut = args->parts_read->count; !deeper && (cut > args->descent->left); cut -= 1u)
         {
-            char path[CLI_PATH_MAX_LEN];
+            char path[PATH_MAX_LEN];
             EMBED_CALL(cli_archive_out_internal.join, CliArchiveOutCtx, .parts_read = args->parts_read,
                        .from = args->descent->left, .to = cut, .out_capacity = path);
             const CliMember *const member = EMBED_CALL(cli_archive_internal.file_by_name, CliArchiveCtx,
@@ -262,7 +262,7 @@ int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args)
             args->descent->type = nested;
             memor.cpy(&(MemoriaCfg){.dst = args->descent->name,
                                     .src = path,
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
             args->descent->left = cut;
             buffer = 1u - buffer;
             deeper = 1;
@@ -295,9 +295,9 @@ EMBED_INLINE unsigned int cli_hex_store(const ArchivePathCtx *args)
 }
 
 // a text put in the children's texts: its place
-EMBED_INLINE unsigned int cli_text_store(const ArchivePathCtx *args)
+EMBED_INLINE unsigned int json_tree_text_store(const ArchivePathCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
     if ((args->found->used + length + 1ULL) > CLI_ARCHIVE_NAMES)
     {
         return 0u;
@@ -331,7 +331,7 @@ EMBED_INLINE void cli_children(const ArchivePathCtx *args)
             while (under && (at < depth))
             {
                 under = cellul.eq(&(CatenaFinitaCfg){
-                    .src = own.part[at], .other = parts->part[args->descent->left + at], .cap = CLI_POOL_BYTES});
+                    .src = own.part[at], .other = parts->part[args->descent->left + at], .cap = POOL_BYTES});
                 at += 1u;
             }
         }
@@ -345,7 +345,7 @@ EMBED_INLINE void cli_children(const ArchivePathCtx *args)
         for (unsigned int at = 0u; (seen == args->found->count) && (at < args->found->count); at += 1u)
         {
             seen = (cellul.eq(&(CatenaFinitaCfg){
-                       .src = args->found->text + args->found->item[at].name, .other = child, .cap = CLI_POOL_BYTES}))
+                       .src = args->found->text + args->found->item[at].name, .other = child, .cap = POOL_BYTES}))
                        ? at
                        : seen;
         }
@@ -362,14 +362,14 @@ EMBED_INLINE void cli_children(const ArchivePathCtx *args)
                             (EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = child) != CLI_ARCHIVE_NONE);
         CliChild *const one = &args->found->item[args->found->count];
         args->found->count += 1u;
-        one->name = EMBED_CALL(cli_text_store, ArchivePathCtx, .found = args->found, .text = child);
-        char path[CLI_PATH_MAX_LEN];
+        one->name = EMBED_CALL(json_tree_text_store, ArchivePathCtx, .found = args->found, .text = child);
+        char path[PATH_MAX_LEN];
         VerbaLinea line = {path, sizeof(path), 0ULL};
         mmgr_line_put(&line, args->prefix);
         mmgr_line_ch(&line, '/');
         mmgr_line_put(&line, child);
         mmgr_line_finish(&line);
-        one->path = EMBED_CALL(cli_text_store, ArchivePathCtx, .found = args->found, .text = path);
+        one->path = EMBED_CALL(json_tree_text_store, ArchivePathCtx, .found = args->found, .text = path);
         one->dir = deeper || member->dir || archive;
         one->archive = archive;
         one->has_raw = member->has_raw && !deeper;
@@ -378,12 +378,12 @@ EMBED_INLINE void cli_children(const ArchivePathCtx *args)
         {
             // the name's own bytes past its last slash, or all of them where it ends with one
             const char *const raw = members->text + member->raw;
-            const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = raw, .cap = CLI_POOL_BYTES});
+            const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = raw, .cap = POOL_BYTES});
             unsigned long long end = length;
-            end = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = raw, .at = end,
+            end = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = raw, .at = end,
                              .set = "/");
             unsigned long long start = end;
-            start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = raw, .at = start,
+            start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = raw, .at = start,
                                .set = "/");
             one->raw = (end > start) ? EMBED_CALL(cli_hex_store, ArchivePathCtx, .found = args->found,
                                                   .bytes = raw + start, .length = end - start)
@@ -402,7 +402,7 @@ EMBED_INLINE void cli_children(const ArchivePathCtx *args)
             const int first =
                 (swap.dir && !before->dir) ||
                 ((swap.dir == before->dir) &&
-                 EMBED_CALL(cli_text_size_one.before_folded, CliTextSizeOneCfg, .one = args->found->text + swap.name,
+                 EMBED_CALL(text_size_one.before_folded, TextSizeOneCfg, .one = args->found->text + swap.name,
                             .other_pointer = args->found->text + before->name));
             if (!first)
             {
@@ -420,11 +420,11 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
     const char *root = args->root;
     const char *path = args->path;
     char *file = args->file;
-    char inner[CLI_PATH_MAX_LEN];
+    char inner[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = root, .path = path, .file = file,
                     .inner = inner))
     {
-        cli_message_put(&(CliMessageCfg){.id = args->missing,
+        command_line_message_put(&(MessageCfg){.id = args->missing,
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
                                          .values = (const char *const[]){path},
@@ -432,21 +432,21 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
         return 0;
     }
     const char *base;
-    if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = file,
-                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES}),
+    if (EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}),
                    .byte = '/') != NULL)
     {
-        base = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = file,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES}),
+        base = EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}),
                           .byte = '/') +
                1;
     }
-    else if (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = file,
-                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES}),
+    else if (EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
+                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}),
                         .byte = '\\') != NULL)
     {
-        base = EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = file,
-                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES}),
+        base = EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
+                          .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}),
                           .byte = '\\') +
                1;
     }
@@ -455,11 +455,11 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
         base = file;
     }
     args->descent->type = EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = base);
-    args->descent->bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = file,
-                                      .size_pointer = &args->descent->size, .owner = g_cli_editor_owner);
+    args->descent->bytes = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = file,
+                                      .size_pointer = &args->descent->size, .owner = g_editor_owner);
     if (args->descent->bytes == NULL)
     {
-        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+        command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
                                          .values = (const char *const[]){file},
@@ -468,7 +468,7 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = args->descent->name,
                             .src = base,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES}) + 1u});
     args->descent->left = 0u;
     args->descent->page = (args->descent->type == CLI_ARCHIVE_ZIP)
                               ? cli_archive_names_page(&(CliArchiveNamesCfg){.file = file})
@@ -480,7 +480,7 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
 int cli_archive_list(const CliArchiveErrMsgRootCfg *args)
 {
     CliDescent descent;
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     CliLevels *const levels = cli_archive_levels_taken(args->err_msg);
     if (levels == NULL)
     {
@@ -499,19 +499,19 @@ int cli_archive_list(const CliArchiveErrMsgRootCfg *args)
                                 .descent = &descent, .parts_read = parts, .err_msg = args->err_msg, .levels = levels);
     if (done)
     {
-        char prefix[CLI_PATH_MAX_LEN];
+        char prefix[PATH_MAX_LEN];
         memor.cpy(
             &(MemoriaCfg){.dst = prefix,
                           .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
-        unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = prefix, .cap = CLI_POOL_BYTES});
-        length = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = prefix, .at = length,
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
+        unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = prefix, .cap = POOL_BYTES});
+        length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = prefix, .at = length,
                             .set = "/");
         prefix[length] = '\0';
         EMBED_CALL(cli_children, ArchivePathCtx, .descent = &descent, .parts = parts, .prefix = prefix,
                    .found = args->found, .levels = levels);
     }
-    g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
+    g_platform_guard->buf_release((void *)(embed_word)mapped, g_editor_owner);
     cli_archive_release(levels);
     return done;
 }
@@ -519,7 +519,7 @@ int cli_archive_list(const CliArchiveErrMsgRootCfg *args)
 int cli_archive_each(const CliArchiveErrMsgCfg *args)
 {
     CliDescent descent;
-    char file[CLI_PATH_MAX_LEN];
+    char file[PATH_MAX_LEN];
     CliLevels *const levels = cli_archive_levels_taken(args->err_msg);
     if (levels == NULL)
     {
@@ -536,10 +536,10 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
     const unsigned char *const mapped = descent.bytes;
     int done = EMBED_CALL(cli_archive_err_msg_parts_internal.descend, CliArchiveErrMsgPartsCtx, .descent = &descent,
                           .parts_read = parts, .err_msg = args->err_msg, .levels = levels);
-    char required[CLI_PATH_MAX_LEN];
+    char required[PATH_MAX_LEN];
     EMBED_CALL(cli_archive_out_internal.join, CliArchiveOutCtx, .parts_read = parts, .from = descent.left,
                .to = parts->count, .out_capacity = required);
-    char inner[CLI_NAME_MAX_LEN];
+    char inner[NAME_MAX_LEN];
     EMBED_CALL(cli_archive_name_out_internal.gz_inner, CliArchiveNameOutCtx, .name = descent.name,
                .out_capacity = inner);
     unsigned long long unpacked = 0ULL;
@@ -552,7 +552,7 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
                                          : NULL;
     if (done && (member == NULL))
     {
-        cli_message_put(&(CliMessageCfg){.id = "archive-path.contains-no",
+        command_line_message_put(&(MessageCfg){.id = "archive-path.contains-no",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name", "required"},
                                          .values = (const char *const[]){descent.name, required},
@@ -568,7 +568,7 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
     // The member's bytes and a 0 go into a movable cell of this module. The copy lets the call give its levels back
     // before the cell goes to `each`
     const CarcerMovableEntry *const cell =
-        done ? g_platform_guard->movable_buf_alloc(data_size + 1ULL, g_cli_editor_owner) : NULL;
+        done ? g_platform_guard->movable_buf_alloc(data_size + 1ULL, g_editor_owner) : NULL;
     static const char s_end = '\0';
     const int written =
         (cell != NULL) &&
@@ -578,14 +578,14 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
             &(CarcerMovableCfg){.cell = cell, .offset = data_size, .src = &s_end, .bytes = sizeof(s_end)});
     if (done && !written)
     {
-        mmgr_line_put(args->err_msg, cli_message("archive-path.cannot-store-file-archive"));
+        mmgr_line_put(args->err_msg, command_line_message("archive-path.cannot-store-file-archive"));
     }
-    g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
+    g_platform_guard->buf_release((void *)(embed_word)mapped, g_editor_owner);
     cli_archive_release(levels);
     if (written)
     {
         args->each(&(CliArchiveEachCfg){.context = args->context, .cell = cell, .size = data_size});
     }
-    (void)g_platform_guard->movable_buf_release(cell, g_cli_editor_owner);
+    (void)g_platform_guard->movable_buf_release(cell, g_editor_owner);
     return written;
 }

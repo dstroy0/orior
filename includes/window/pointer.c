@@ -39,7 +39,7 @@
 
 // the sprite of each shape, in the order of the numbers of the shapes. It holds its size and hot point, and the eighths
 // of a turn that its figures turn by. It holds the place in the figures that its center shows, and its figures
-static const GuiPointerSprite s_sprites[GUI_POINTER_SHAPES] = {
+static const PointerSprite s_sprites[POINTER_SHAPES] = {
     {20.0, 22.0, 1.5, 1.5, 0u, 10.0, 11.0, 1u, {POINTER_ARROW_FIGURE}},
     {9.0,
      20.0,
@@ -109,14 +109,14 @@ static const double s_turns[8][2] = {
 
 typedef struct
 {
-    const GuiPointer *pointer_read;
-    GuiPointer *pointer;
-    const GuiPointerSprite *sprite;
-    const GuiPointerFigure *figure;
-    GuiRaster *raster;
-    const GuiPalette *palette;
-    GuiColor *picture;
-    GuiRect rect;
+    const Pointer *pointer_read;
+    Pointer *pointer;
+    const PointerSprite *sprite;
+    const PointerFigure *figure;
+    Raster *raster;
+    const Palette *palette;
+    Color *picture;
+    Rect rect;
     unsigned int *nearest;
     int scale;
     double x;
@@ -135,20 +135,20 @@ typedef struct
     double alpha;
 } PointerShares;
 
-void gui_pointer_init(const GuiPointerCfg *args)
+void pointer_init(const PointerCfg *args)
 {
     args->pointer->x = 0;
     args->pointer->y = 0;
-    args->pointer->shape = GUI_POINTER_ARROW;
+    args->pointer->shape = POINTER_ARROW;
     args->pointer->shown = 0;
     args->pointer->sheet.made = 0;
     args->pointer->sheet.bakes = 0u;
 }
 
-int gui_pointer_place(const GuiPointerPlaceCfg *args)
+int pointer_place(const PointerPlaceCfg *args)
 {
-    GuiPointer *const pointer = args->pointer;
-    const unsigned int shape = (args->shape < GUI_POINTER_SHAPES) ? args->shape : GUI_POINTER_ARROW;
+    Pointer *const pointer = args->pointer;
+    const unsigned int shape = (args->shape < POINTER_SHAPES) ? args->shape : POINTER_ARROW;
     const int shown = args->shown != 0;
     const int changed =
         (pointer->x != args->x) || (pointer->y != args->y) || (pointer->shape != shape) || (pointer->shown != shown);
@@ -159,56 +159,56 @@ int gui_pointer_place(const GuiPointerPlaceCfg *args)
     return changed;
 }
 
-const GuiPointerSprite *gui_pointer_sprite(const GuiPointerShapeCfg *args)
+const PointerSprite *pointer_sprite(const PointerShapeCfg *args)
 {
-    return &s_sprites[(args->shape < GUI_POINTER_SHAPES) ? args->shape : GUI_POINTER_ARROW];
+    return &s_sprites[(args->shape < POINTER_SHAPES) ? args->shape : POINTER_ARROW];
 }
 
-int gui_pointer_scale(const GuiPointerReadCfg *args)
+int pointer_scale(const PointerReadCfg *args)
 {
-    if (args->scale < GUI_POINTER_SCALE_LEAST)
+    if (args->scale < POINTER_SCALE_LEAST)
     {
-        return GUI_POINTER_SCALE_LEAST;
+        return POINTER_SCALE_LEAST;
     }
-    return (args->scale > GUI_POINTER_SCALE_MOST) ? GUI_POINTER_SCALE_MOST : args->scale;
+    return (args->scale > POINTER_SCALE_MOST) ? POINTER_SCALE_MOST : args->scale;
 }
 
 // a side of a sprite in design units in the pixels of the baked picture at `scale`, its margin on both sides with it
 EMBED_INLINE int pointer_pixels(const PointerCtx *args)
 {
     // a sprite's side at the most scale is a few dozen pixels, far inside an int
-    return (int)arith_ceil((args->value * (double)args->scale) / (double)GUI_SCALE_ONE) + (2 * (int)GUI_POINTER_MARGIN);
+    return (int)arith_ceil((args->value * (double)args->scale) / (double)SCALE_ONE) + (2 * (int)POINTER_MARGIN);
 }
 
 // a place of a sprite's hot point in design units in the pixels of the baked picture at `scale`, its margin with it
 EMBED_INLINE int pointer_hot_pixel(const PointerCtx *args)
 {
     // a hot point at the most scale is a few dozen pixels, far inside an int
-    return (int)arith_floor(((args->value * (double)args->scale) / (double)GUI_SCALE_ONE) + 0.5) +
-           (int)GUI_POINTER_MARGIN;
+    return (int)arith_floor(((args->value * (double)args->scale) / (double)SCALE_ONE) + 0.5) +
+           (int)POINTER_MARGIN;
 }
 
-GuiRect gui_pointer_rect(const GuiPointerReadCfg *args)
+Rect pointer_rect(const PointerReadCfg *args)
 {
-    const GuiPointer *const pointer = args->pointer_read;
+    const Pointer *const pointer = args->pointer_read;
     if (!pointer->shown)
     {
-        return (GuiRect){0, 0, 0, 0};
+        return (Rect){0, 0, 0, 0};
     }
-    const GuiPointerSprite *const sprite = &s_sprites[pointer->shape];
-    const int scale = gui_pointer_scale(args);
-    return (GuiRect){pointer->x - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_x, .scale = scale),
+    const PointerSprite *const sprite = &s_sprites[pointer->shape];
+    const int scale = pointer_scale(args);
+    return (Rect){pointer->x - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_x, .scale = scale),
                      pointer->y - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_y, .scale = scale),
                      EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->width, .scale = scale),
                      EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->height, .scale = scale)};
 }
 
 // `rect` cut to the raster's pixels
-EMBED_INLINE GuiRect pointer_on_raster(const PointerCtx *args)
+EMBED_INLINE Rect pointer_on_raster(const PointerCtx *args)
 {
     // a raster's sides are far inside what an int represents
-    return EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->rect,
-                      .other = (GuiRect){0, 0, (int)args->raster->width, (int)args->raster->height});
+    return EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect,
+                      .other = (Rect){0, 0, (int)args->raster->width, (int)args->raster->height});
 }
 
 // the byte at `shift` of the word `word`
@@ -221,7 +221,7 @@ EMBED_INLINE GuiRect pointer_on_raster(const PointerCtx *args)
 // side. A ray to the right that crosses the sides an odd number of times puts the place inside
 EMBED_INLINE double pointer_figure_distance(const PointerCtx *args)
 {
-    const GuiPointerFigure *const figure = args->figure;
+    const PointerFigure *const figure = args->figure;
     if (figure->points == 1u)
     {
         const double across = args->x - figure->point[0][0];
@@ -261,7 +261,7 @@ EMBED_INLINE double pointer_figure_distance(const PointerCtx *args)
 // back by the turn of the sprite round its center, into the units of the figures
 EMBED_INLINE double pointer_sprite_distance(const PointerCtx *args)
 {
-    const GuiPointerSprite *const sprite = args->sprite;
+    const PointerSprite *const sprite = args->sprite;
     const double cosine = s_turns[sprite->eighths & 7u][0];
     const double sine = s_turns[sprite->eighths & 7u][1];
     const double across = args->x - (sprite->width * 0.5);
@@ -298,7 +298,7 @@ EMBED_INLINE double pointer_step(const PointerCtx *args)
 }
 
 // the color `color` as four shares of one
-static PointerShares pointer_shares(GuiColor color)
+static PointerShares pointer_shares(Color color)
 {
     return (PointerShares){(double)POINTER_BYTE(color, 16u) / 255.0, (double)POINTER_BYTE(color, 8u) / 255.0,
                            (double)POINTER_BYTE(color, 0u) / 255.0, (double)POINTER_BYTE(color, 24u) / 255.0};
@@ -314,11 +314,11 @@ static PointerShares pointer_over(PointerShares under, PointerShares layer, doub
 }
 
 // a share of one as a byte, rounded and clamped to 0 to 255
-static GuiColor pointer_byte(double share)
+static Color pointer_byte(double share)
 {
     const double clamped = (share < 0.0) ? 0.0 : ((share > 1.0) ? 1.0 : share);
     // a share clamped to 0 to 1 is a byte once scaled
-    return (GuiColor)((clamped * 255.0) + 0.5);
+    return (Color)((clamped * 255.0) + 0.5);
 }
 
 // The sprite baked into `picture` at `scale` in the palette's pointer colors. The code samples each pixel at its
@@ -328,9 +328,9 @@ static GuiColor pointer_byte(double share)
 // washes over it, most at the top left
 EMBED_INLINE void pointer_sprite_bake(const PointerCtx *args)
 {
-    const GuiPointerSprite *const sprite = args->sprite;
-    const GuiPalette *const palette = args->palette;
-    const double scale = (double)args->scale / (double)GUI_SCALE_ONE;
+    const PointerSprite *const sprite = args->sprite;
+    const Palette *const palette = args->palette;
+    const double scale = (double)args->scale / (double)SCALE_ONE;
     const int width = EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->width, .scale = args->scale);
     const int height = EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->height, .scale = args->scale);
     const PointerShares fill = pointer_shares(palette->pointer_fill);
@@ -344,8 +344,8 @@ EMBED_INLINE void pointer_sprite_bake(const PointerCtx *args)
     {
         for (int column = 0; column < width; column += 1)
         {
-            const double x = (((double)column + 0.5) - (double)GUI_POINTER_MARGIN) / scale;
-            const double y = (((double)row + 0.5) - (double)GUI_POINTER_MARGIN) / scale;
+            const double x = (((double)column + 0.5) - (double)POINTER_MARGIN) / scale;
+            const double y = (((double)row + 0.5) - (double)POINTER_MARGIN) / scale;
             unsigned int nearest = 0u;
             const double edge =
                 EMBED_CALL(pointer_sprite_distance, PointerCtx, .sprite = sprite, .x = x, .y = y, .nearest = &nearest) *
@@ -403,15 +403,15 @@ EMBED_INLINE void pointer_sprite_bake(const PointerCtx *args)
 // where the scale or a color is not that of the sheet. Else it does nothing
 EMBED_INLINE void pointer_sheet_bake(const PointerCtx *args)
 {
-    GuiPointerSheet *const sheet = &args->pointer->sheet;
-    const GuiPalette *const palette = args->palette;
+    PointerSheet *const sheet = &args->pointer->sheet;
+    const Palette *const palette = args->palette;
     if (sheet->made && (sheet->scale == args->scale) && (sheet->shadow == palette->pointer_shadow) &&
         (sheet->line == palette->pointer_line) && (sheet->line_end == palette->pointer_line_end) &&
         (sheet->glint == palette->pointer_glint) && (sheet->fill == palette->pointer_fill))
     {
         return;
     }
-    for (unsigned int shape = 0u; shape < GUI_POINTER_SHAPES; shape += 1u)
+    for (unsigned int shape = 0u; shape < POINTER_SHAPES; shape += 1u)
     {
         EMBED_CALL(pointer_sprite_bake, PointerCtx, .sprite = &s_sprites[shape], .palette = palette,
                    .picture = sheet->pixels[shape], .scale = args->scale);
@@ -431,22 +431,22 @@ EMBED_INLINE void pointer_sheet_bake(const PointerCtx *args)
 // stays as it is. Any other pixel keeps the share of the ground that the picture leaves, plus the color of the picture
 EMBED_INLINE void pointer_sheet_blit(const PointerCtx *args)
 {
-    GuiRaster *const raster = args->raster;
-    const GuiRect rect = args->rect;
-    GuiRect cut = EMBED_CALL(pointer_on_raster, PointerCtx, .raster = raster, .rect = rect);
+    Raster *const raster = args->raster;
+    const Rect rect = args->rect;
+    Rect cut = EMBED_CALL(pointer_on_raster, PointerCtx, .raster = raster, .rect = rect);
     if ((raster->clip.width > 0) && (raster->clip.height > 0))
     {
-        cut = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = cut, .other = raster->clip);
+        cut = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = cut, .other = raster->clip);
     }
-    const GuiColor *const picture = args->pointer_read->sheet.pixels[args->pointer_read->shape];
+    const Color *const picture = args->pointer_read->sheet.pixels[args->pointer_read->shape];
     for (int row = cut.y; row < cut.y + cut.height; row += 1)
     {
         // a rect cut to the raster lies on its pixels and inside the sprite's rectangle: no place here is negative
-        GuiColor *const pixel = raster->pixels + ((unsigned long long)row * raster->width);
-        const GuiColor *const baked = picture + ((unsigned long long)(row - rect.y) * (unsigned long long)rect.width);
+        Color *const pixel = raster->pixels + ((unsigned long long)row * raster->width);
+        const Color *const baked = picture + ((unsigned long long)(row - rect.y) * (unsigned long long)rect.width);
         for (int column = cut.x; column < cut.x + cut.width; column += 1)
         {
-            const GuiColor source = baked[column - rect.x];
+            const Color source = baked[column - rect.x];
             const unsigned int alpha = POINTER_BYTE(source, 24u);
             if (alpha == 255u)
             {
@@ -454,8 +454,8 @@ EMBED_INLINE void pointer_sheet_blit(const PointerCtx *args)
             }
             else if (alpha != 0u)
             {
-                const GuiColor ground = pixel[column];
-                GuiColor made = 0xff000000u;
+                const Color ground = pixel[column];
+                Color made = 0xff000000u;
                 for (unsigned int shift = 0u; shift < 24u; shift += 8u)
                 {
                     const unsigned int channel =
@@ -468,45 +468,45 @@ EMBED_INLINE void pointer_sheet_blit(const PointerCtx *args)
     }
 }
 
-const GuiColor *gui_pointer_picture(const GuiPointerRasterCfg *args)
+const Color *pointer_picture(const PointerRasterCfg *args)
 {
-    GuiPointer *const pointer = args->pointer;
+    Pointer *const pointer = args->pointer;
     EMBED_CALL(pointer_sheet_bake, PointerCtx, .pointer = pointer, .palette = args->palette,
-               .scale = gui_pointer_scale(&(GuiPointerReadCfg){.pointer_read = pointer, .scale = args->scale}));
+               .scale = pointer_scale(&(PointerReadCfg){.pointer_read = pointer, .scale = args->scale}));
     return pointer->sheet.pixels[pointer->shape];
 }
 
-void gui_pointer_hand_bake(const GuiPointerHandCfg *args)
+void pointer_hand_bake(const PointerHandCfg *args)
 {
     // the palette as given, the fill the hand's mark
-    GuiPalette marked = *args->palette;
+    Palette marked = *args->palette;
     marked.pointer_fill = args->fill;
-    const unsigned int shape = (args->shape < GUI_POINTER_SHAPES) ? args->shape : GUI_POINTER_ARROW;
+    const unsigned int shape = (args->shape < POINTER_SHAPES) ? args->shape : POINTER_ARROW;
     EMBED_CALL(pointer_sprite_bake, PointerCtx, .sprite = &s_sprites[shape], .palette = &marked,
                .picture = args->picture,
-               .scale = gui_pointer_scale(&(GuiPointerReadCfg){.pointer_read = NULL, .scale = args->scale}));
+               .scale = pointer_scale(&(PointerReadCfg){.pointer_read = NULL, .scale = args->scale}));
 }
 
-GuiRect gui_pointer_hand_rect(const GuiPointerHandCfg *args)
+Rect pointer_hand_rect(const PointerHandCfg *args)
 {
-    const unsigned int shape = (args->shape < GUI_POINTER_SHAPES) ? args->shape : GUI_POINTER_ARROW;
-    const GuiPointerSprite *const sprite = &s_sprites[shape];
-    const int scale = gui_pointer_scale(&(GuiPointerReadCfg){.pointer_read = NULL, .scale = args->scale});
-    return (GuiRect){args->x - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_x, .scale = scale),
+    const unsigned int shape = (args->shape < POINTER_SHAPES) ? args->shape : POINTER_ARROW;
+    const PointerSprite *const sprite = &s_sprites[shape];
+    const int scale = pointer_scale(&(PointerReadCfg){.pointer_read = NULL, .scale = args->scale});
+    return (Rect){args->x - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_x, .scale = scale),
                      args->y - EMBED_CALL(pointer_hot_pixel, PointerCtx, .value = sprite->hot_y, .scale = scale),
                      EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->width, .scale = scale),
                      EMBED_CALL(pointer_pixels, PointerCtx, .value = sprite->height, .scale = scale)};
 }
 
-GuiRect gui_pointer_draw(const GuiPointerRasterCfg *args)
+Rect pointer_draw(const PointerRasterCfg *args)
 {
-    const GuiPointer *const pointer = args->pointer;
+    const Pointer *const pointer = args->pointer;
     if ((args->raster->pixels == NULL) || !pointer->shown)
     {
-        return (GuiRect){0, 0, 0, 0};
+        return (Rect){0, 0, 0, 0};
     }
-    const GuiRect rect = gui_pointer_rect(&(GuiPointerReadCfg){.pointer_read = pointer, .scale = args->scale});
-    (void)gui_pointer_picture(args);
+    const Rect rect = pointer_rect(&(PointerReadCfg){.pointer_read = pointer, .scale = args->scale});
+    (void)pointer_picture(args);
     EMBED_CALL(pointer_sheet_blit, PointerCtx, .pointer_read = pointer, .raster = args->raster, .rect = rect);
     return EMBED_CALL(pointer_on_raster, PointerCtx, .raster = args->raster, .rect = rect);
 }

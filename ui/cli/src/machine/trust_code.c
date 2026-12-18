@@ -9,7 +9,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "trust_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the configurations Prettier and ESLint run as code
 static const char *const s_prettier[6] = {".prettierrc.js",     ".prettierrc.cjs",     ".prettierrc.mjs",
@@ -29,7 +29,7 @@ static const char *const s_eslint[5] = {".eslintrc.js", ".eslintrc.cjs", "eslint
 // bytes and how many paths
 typedef struct
 {
-    char tree[CLI_PATH_MAX_LEN];
+    char tree[PATH_MAX_LEN];
     unsigned long long when;
     const CarcerMovableEntry *paths;
     unsigned long long size;
@@ -59,7 +59,7 @@ typedef struct
 // the cached paths of `one` let go
 static void trust_found_let(const TrustCodeCtx *args)
 {
-    (void)g_platform_guard->movable_buf_release(args->one->paths, g_cli_trust_owner);
+    (void)g_platform_guard->movable_buf_release(args->one->paths, g_trust_owner);
     args->one->paths = NULL;
     args->one->size = 0ULL;
     args->one->count = 0u;
@@ -88,7 +88,7 @@ EMBED_INLINE int cli_code_copy(const TrustCodeCtx *args)
     {
         return 1;
     }
-    code->paths = g_platform_guard->temporary_buf_alloc(size, g_cli_trust_owner);
+    code->paths = g_platform_guard->temporary_buf_alloc(size, g_trust_owner);
     if (code->paths == NULL)
     {
         return 0;
@@ -102,7 +102,7 @@ EMBED_INLINE int cli_code_copy(const TrustCodeCtx *args)
 // whether `length` bytes at `text` are `word` without regard to ASCII case
 EMBED_INLINE int cli_same_word(const TrustCodeCtx *args)
 {
-    if (args->length != cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = CLI_POOL_BYTES}))
+    if (args->length != cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = POOL_BYTES}))
     {
         return 0;
     }
@@ -125,10 +125,10 @@ EMBED_INLINE void cli_trim(const TrustCodeCtx *args)
 {
     const char **from = args->from;
     const char **to = args->to;
-    *from += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = *from, .at = 0ULL,
-                        .size = (unsigned long long)(*to - *from), .set = CLI_TEXT_WHITE);
-    *to = *from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = *from,
-                             .at = (unsigned long long)(*to - *from), .set = CLI_TEXT_WHITE);
+    *from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = *from, .at = 0ULL,
+                        .size = (unsigned long long)(*to - *from), .set = TEXT_WHITE);
+    *to = *from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = *from,
+                             .at = (unsigned long long)(*to - *from), .set = TEXT_WHITE);
 }
 
 int cli_trust_names_a_hook(const CliTrustCfg *args)
@@ -139,8 +139,8 @@ int cli_trust_names_a_hook(const CliTrustCfg *args)
     while (line[0] != '\0')
     {
         const char *end = line;
-        end += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = end, .at = 0ULL,
-                          .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = CLI_POOL_BYTES}), .set = "\n");
+        end += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = end, .at = 0ULL,
+                          .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}), .set = "\n");
         const char *const next = (end[0] != '\0') ? (end + 1) : end;
         const char *from = line;
         const char *to = end;
@@ -148,9 +148,9 @@ int cli_trust_names_a_hook(const CliTrustCfg *args)
         line = next;
         if ((from < to) && (from[0] == '['))
         {
-            from += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = from, .at = 0ULL,
+            from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
                                .size = (unsigned long long)(to - from), .set = "[");
-            to = from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = from,
+            to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
                                    .at = (unsigned long long)(to - from), .set = "]");
             EMBED_CALL(cli_trim, TrustCodeCtx, .from = &from, .to = &to);
             in_core = EMBED_CALL(cli_same_word, TrustCodeCtx, .text = from, .length = (unsigned long long)(to - from),
@@ -158,7 +158,7 @@ int cli_trust_names_a_hook(const CliTrustCfg *args)
             continue;
         }
         const char *equals = from;
-        equals += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = equals, .at = 0ULL,
+        equals += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = equals, .at = 0ULL,
                              .size = (unsigned long long)(to - equals), .set = "=");
         if (!in_core || (equals == to))
         {
@@ -170,10 +170,10 @@ int cli_trust_names_a_hook(const CliTrustCfg *args)
         const char *value_from = equals + 1;
         const char *value_to = to;
         EMBED_CALL(cli_trim, TrustCodeCtx, .from = &value_from, .to = &value_to);
-        value_from += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = value_from,
+        value_from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = value_from,
                                  .at = 0ULL, .size = (unsigned long long)(value_to - value_from), .set = "\"");
         value_to =
-            value_from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = value_from,
+            value_from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = value_from,
                                     .at = (unsigned long long)(value_to - value_from), .set = "\"");
         if (!EMBED_CALL(cli_same_word, TrustCodeCtx, .text = name_from,
                         .length = (unsigned long long)(name_to - name_from), .word_text = "fsmonitor"))
@@ -203,23 +203,23 @@ int cli_trust_names_a_hook(const CliTrustCfg *args)
 // it
 EMBED_INLINE char *cli_read_in(const TrustCodeCtx *args)
 {
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = (mmgr_line_finish(&line) != 0ULL)
-                                           ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                        .size_pointer = &size, .owner = g_cli_trust_owner)
+                                           ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                                        .size_pointer = &size, .owner = g_trust_owner)
                                            : NULL;
-    char *const text = (bytes != NULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_trust_owner) : NULL;
+    char *const text = (bytes != NULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_trust_owner) : NULL;
     if (text != NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = text, .src = bytes, .bytes = (embed_word)size});
         text[size] = '\0';
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_trust_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_trust_owner);
     return text;
 }
 
@@ -235,13 +235,13 @@ EMBED_INLINE int cli_proc_macro(const TrustCodeCtx *args)
         unsigned int count = 0u;
         int longer = 0;
         const unsigned long long stop =
-            EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = at, .at = 0ULL,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = CLI_POOL_BYTES}), .set = "\n");
-        for (unsigned long long piece = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg,
+            EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = at, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .set = "\n");
+        for (unsigned long long piece = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                    .text = at, .at = 0ULL, .size = stop, .set = " ");
              piece < stop;)
         {
-            const unsigned long long end = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+            const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                       .text = at, .at = piece, .size = stop, .set = " ");
             const unsigned long long fits = sizeof(name_buf) - 1u - count;
             const unsigned long long take = ((end - piece) < fits) ? (end - piece) : fits;
@@ -249,7 +249,7 @@ EMBED_INLINE int cli_proc_macro(const TrustCodeCtx *args)
             // no more than fit in the name's capacity, which an unsigned int stores
             count += (unsigned int)take;
             longer = longer || (take < (end - piece));
-            piece = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = at, .at = end,
+            piece = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at, .at = end,
                                .size = stop, .set = " ");
         }
         at += stop;
@@ -259,7 +259,7 @@ EMBED_INLINE int cli_proc_macro(const TrustCodeCtx *args)
         }
         name_buf[count] = '\0';
         if (!longer &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = name_buf, .other = "proc-macro=true", .cap = CLI_POOL_BYTES})))
+            (cellul.eq(&(CatenaFinitaCfg){.src = name_buf, .other = "proc-macro=true", .cap = POOL_BYTES})))
         {
             return 1;
         }
@@ -273,7 +273,7 @@ EMBED_INLINE int cli_by_name(const TrustCodeCtx *args)
 {
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->names[at], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->names[at], .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -290,34 +290,34 @@ typedef struct
 } TrustLooked;
 
 // each file of the tree that runs code as an open or a build reads it, put on the context's line of paths and counted
-static void trust_files_looked(const CliFilesEachCfg *view)
+static void trust_files_looked(const FilesEachCfg *view)
 {
     TrustLooked *const looked = view->context;
-    const CliPicked *const files = view->files;
+    const Picked *const files = view->files;
     for (unsigned int index = 0u; index < files->count; index += 1u)
     {
-        char file_read[CLI_PATH_MAX_LEN];
+        char file_read[PATH_MAX_LEN];
         const char *const file =
-            EMBED_CALL(cli_files_view_read.at, CliFilesViewCfg, .view = files, .index = index, .path_out = file_read);
+            EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = files, .index = index, .path_out = file_read);
         const char *const slash =
-            EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = file,
-                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES}), .byte = '/');
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = file,
+                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}), .byte = '/');
         const char *const name = (slash != NULL) ? (slash + 1) : file;
         int is_code = 0;
-        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "build.rs", .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "build.rs", .cap = POOL_BYTES}))
         {
-            char adjacent[CLI_PATH_MAX_LEN];
+            char adjacent[PATH_MAX_LEN];
             VerbaLinea line = {adjacent, sizeof(adjacent), 0ULL};
             mmgr_line_put_n(&line, file, (unsigned long long)(name - file));
             mmgr_line_put(&line, "Cargo.toml");
             is_code = (mmgr_line_finish(&line) != 0ULL) &&
-                      EMBED_CALL(cli_files_view_read.contains, CliFilesViewCfg, .view = files, .path = adjacent);
+                      EMBED_CALL(cli_files_view_read.contains, FilesViewCfg, .view = files, .path = adjacent);
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Cargo.toml", .cap = CLI_POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Cargo.toml", .cap = POOL_BYTES}))
         {
             char *const text = EMBED_CALL(cli_read_in, TrustCodeCtx, .folder = looked->tree, .name = file);
             is_code = (text != NULL) && EMBED_CALL(cli_proc_macro, TrustCodeCtx, .text = text);
-            g_platform_guard->buf_release(text, g_cli_trust_owner);
+            g_platform_guard->buf_release(text, g_trust_owner);
         }
         else
         {
@@ -327,7 +327,7 @@ static void trust_files_looked(const CliFilesEachCfg *view)
         if (is_code)
         {
             mmgr_line_put_n(&looked->paths->line, file,
-                            cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES}) + 1u);
+                            cellul.len(&(CatenaFinitaCfg){.src = file, .cap = POOL_BYTES}) + 1u);
             looked->found += 1u;
         }
     }
@@ -336,9 +336,9 @@ static void trust_files_looked(const CliFilesEachCfg *view)
 int cli_trust_looked_for(const CliTrustTreeCodeCfg *args)
 {
     PlatformText paths;
-    platform_text_begun(&paths, CLI_TRUST_PATHS_CAPACITY, platform_place_g_cli_trust_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&paths, CLI_TRUST_PATHS_CAPACITY, platform_place_g_trust_owner, PLATFORM_TIER_TEMPORARY);
     TrustLooked looked = {args->tree, &paths, 0u};
-    (void)EMBED_CALL(cli_files_root_paths.each, CliFilesRootPathsCfg, .root = args->tree, .each = trust_files_looked,
+    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->tree, .each = trust_files_looked,
                      .context = &looked);
     unsigned int found = looked.found;
     char *const config = EMBED_CALL(cli_read_in, TrustCodeCtx, .folder = args->tree, .name = ".git/config");
@@ -347,7 +347,7 @@ int cli_trust_looked_for(const CliTrustTreeCodeCfg *args)
         mmgr_line_put_n(&paths.line, ".git/config", sizeof(".git/config"));
         found += 1u;
     }
-    g_platform_guard->buf_release(config, g_cli_trust_owner);
+    g_platform_guard->buf_release(config, g_trust_owner);
     const int done =
         mmgr_line_ok(&paths.line) && EMBED_CALL(cli_code_copy, TrustCodeCtx, .paths = paths.cell,
                                                 .size = platform_text_size(&paths), .count = found, .code = args->code);
@@ -358,11 +358,11 @@ int cli_trust_looked_for(const CliTrustTreeCodeCfg *args)
 int cli_trust_own_code(const CliTrustTreeCodeCfg *args)
 {
     CliTrustCode *code = args->code;
-    const unsigned long long now = cli_clock_milliseconds();
+    const unsigned long long now = clock_milliseconds();
     for (unsigned int at = 0u; at < CLI_TRUST_TREES; at += 1u)
     {
         const CliTrustFound *const one = &s_found[at];
-        if (one->has && (cellul.eq(&(CatenaFinitaCfg){.src = one->tree, .other = args->tree, .cap = CLI_POOL_BYTES})) &&
+        if (one->has && (cellul.eq(&(CatenaFinitaCfg){.src = one->tree, .other = args->tree, .cap = POOL_BYTES})) &&
             ((now - one->when) < CLI_TRUST_FOUND_FOR))
         {
             // the cached paths read off their movable cell into a cell of the caller's call
@@ -371,7 +371,7 @@ int cli_trust_own_code(const CliTrustTreeCodeCfg *args)
             {
                 return 1;
             }
-            code->paths = g_platform_guard->temporary_buf_alloc(one->size, g_cli_trust_owner);
+            code->paths = g_platform_guard->temporary_buf_alloc(one->size, g_trust_owner);
             if (code->paths == NULL)
             {
                 return 0;
@@ -398,7 +398,7 @@ int cli_trust_own_code(const CliTrustTreeCodeCfg *args)
         {
             place =
                 (s_found[at].has &&
-                 (cellul.eq(&(CatenaFinitaCfg){.src = s_found[at].tree, .other = args->tree, .cap = CLI_POOL_BYTES})))
+                 (cellul.eq(&(CatenaFinitaCfg){.src = s_found[at].tree, .other = args->tree, .cap = POOL_BYTES})))
                     ? at
                     : place;
             at += 1u;
@@ -423,13 +423,13 @@ int cli_trust_own_code(const CliTrustTreeCodeCfg *args)
     CliTrustFound *const one = &s_found[place];
     memor.cpy(&(MemoriaCfg){.dst = one->tree,
                             .src = args->tree,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = CLI_POOL_BYTES}) + 1u});
-    one->when = cli_clock_milliseconds();
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = POOL_BYTES}) + 1u});
+    one->when = clock_milliseconds();
     one->has = 1;
     EMBED_CALL(trust_found_let, TrustCodeCtx, .one = one);
     // the paths go in the cache's movable cell of their bytes; the next ask looks again through a tree the cells cannot
     // keep
-    one->paths = (looked.count != 0u) ? g_platform_guard->movable_buf_alloc(looked.size, g_cli_trust_owner) : NULL;
+    one->paths = (looked.count != 0u) ? g_platform_guard->movable_buf_alloc(looked.size, g_trust_owner) : NULL;
     one->has = (one->paths != NULL) || (looked.count == 0u);
     if (one->paths != NULL)
     {
@@ -455,7 +455,7 @@ int cli_trust_block(const CliTrustTreeWordsCfg *args)
     const int blocked =
         !EMBED_CALL(cli_trust_tree_code.own_code, CliTrustTreeCodeCfg, .tree = args->tree, .code = &code) ||
         (code.count != 0u);
-    g_platform_guard->buf_release(code.paths, g_cli_trust_owner);
+    g_platform_guard->buf_release(code.paths, g_trust_owner);
     code = (CliTrustCode){NULL, 0ULL, 0u};
     return blocked;
 }
@@ -471,29 +471,29 @@ int cli_trust_prettier_block(const CliTrustTreeWordsCfg *args)
     const char *path = code.paths;
     for (unsigned int at = 0u; !blocked && (at < code.count); at += 1u)
     {
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
         const char *const slash =
-            EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path, .length_value = length, .byte = '/');
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = path, .length_value = length, .byte = '/');
         blocked = EMBED_CALL(cli_by_name, TrustCodeCtx, .name = (slash != NULL) ? (slash + 1) : path,
                              .names = s_prettier, .count = 6u);
         path += length + 1u;
     }
-    g_platform_guard->buf_release(code.paths, g_cli_trust_owner);
+    g_platform_guard->buf_release(code.paths, g_trust_owner);
     code = (CliTrustCode){NULL, 0ULL, 0u};
     return blocked;
 }
 
 unsigned int cli_trust_git_words(const CliTrustTreeWordsCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = folder,
                             .src = args->tree,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = POOL_BYTES}) + 1u});
     int hook = 0;
     int going = 1;
     while (going)
     {
-        char git[CLI_PATH_MAX_LEN];
+        char git[PATH_MAX_LEN];
         VerbaLinea line = {git, sizeof(git), 0ULL};
         mmgr_line_put(&line, folder);
         mmgr_line_put(&line, "/.git");
@@ -503,19 +503,19 @@ unsigned int cli_trust_git_words(const CliTrustTreeWordsCfg *args)
         {
             char *const config = EMBED_CALL(cli_read_in, TrustCodeCtx, .folder = folder, .name = ".git/config");
             hook = (config != NULL) && EMBED_CALL(cli_trust_table.names_a_hook, CliTrustCfg, .config = config);
-            g_platform_guard->buf_release(config, g_cli_trust_owner);
+            g_platform_guard->buf_release(config, g_trust_owner);
             going = 0;
             continue;
         }
-        char above[CLI_PATH_MAX_LEN];
-        if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = folder, .out = above))
+        char above[PATH_MAX_LEN];
+        if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = folder, .out = above))
         {
             going = 0;
             continue;
         }
         memor.cpy(&(MemoriaCfg){.dst = folder,
                                 .src = above,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = above, .cap = CLI_POOL_BYTES}) + 1u});
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = above, .cap = POOL_BYTES}) + 1u});
     }
     int trusted = 0;
     if (!hook ||

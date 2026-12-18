@@ -6,7 +6,7 @@
 
 typedef struct
 {
-    CliWake *wake;
+    Wake *wake;
     embed_atomic_word_value seen;
     unsigned long long milliseconds;
 } ThreadsSleepCtx;
@@ -21,7 +21,7 @@ static int wake_sleep(const ThreadsSleepCtx *args)
                                          : EMBED_WAIT_INFINITE);
 }
 
-int cli_wake_wait_for(const CliWakeCtx *args)
+int system_calls_wake_wait_for(const WakeCtx *args)
 {
     return EMBED_CALL(
         wake_sleep, ThreadsSleepCtx, .wake = args->wake,
@@ -29,19 +29,19 @@ int cli_wake_wait_for(const CliWakeCtx *args)
         .milliseconds = args->milliseconds_u64);
 }
 
-int cli_wake_wait_seen_for(const CliWakeCtx *args)
+int system_calls_wake_wait_seen_for(const WakeCtx *args)
 {
     return EMBED_CALL(wake_sleep, ThreadsSleepCtx, .wake = args->wake, .seen = args->seen,
                       .milliseconds = args->milliseconds_u64);
 }
 
-unsigned int cli_wake_read(const CliWakeCtx *args)
+unsigned int system_calls_wake_read(const WakeCtx *args)
 {
     return (unsigned int)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
                                     .word = &args->wake->generation);
 }
 
-void cli_wake_wait_seen(const CliWakeCtx *args)
+void system_calls_wake_wait_seen(const WakeCtx *args)
 {
     // The word's wait compares the word with seen before it sleeps. Thus a wake that lands first ends it at once. The
     // sleep ends only when the word moves, and thus no timer checks it again.
@@ -52,7 +52,7 @@ void cli_wake_wait_seen(const CliWakeCtx *args)
     }
 }
 
-void cli_wake_all(const CliWakeCtx *args)
+void system_calls_wake_all(const WakeCtx *args)
 {
     (void)EMBED_CALL(embed_atomic_word_table.fetch_add, EmbedAtomicWordFetchAddCfg, .word = &args->wake->generation,
                      .value = 1u);

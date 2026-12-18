@@ -11,7 +11,7 @@
 // system, are this file's own
 #if defined(__linux__)
 #include "../../../callback_cfg/callback_cfg.h"
-#include "../../../gui_thread/gui_thread_calls.h"
+#include "../../../window_thread/window_thread_calls.h"
 #include "../../../messages/messages.h"
 #include "../../../window/system.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -23,7 +23,7 @@
 #include "linux_pad.h"
 #include "x11_wire.h"
 
-struct GuiSystem
+struct System
 {
     int taken;
     X11Wire *display;
@@ -31,7 +31,7 @@ struct GuiSystem
     // the context of graphics that every image of the window goes through, made once with the window. A context for
     // each image would use one id of the server's range a frame. Without XC-MISC, the ids of the range run out
     X11Id gc;
-    const GuiSystemEvents *events;
+    const SystemEvents *events;
     void *context;
     // Two pixmaps of the server behind the window, at the raster's sides and the window's depth. The frame holds the
     // raster as the view drew it, and the back holds the frame with the border on it. Each change goes into the back,
@@ -43,7 +43,7 @@ struct GuiSystem
     unsigned int frame_width;
     unsigned int frame_height;
     // the color of the border on the back, 0 where the back has none
-    GuiColor border_drawn;
+    Color border_drawn;
     // The window's depth: 32 on the screen's visual of 32 bits where a compositing manager runs, else the root's. A
     // compositor shows the window's pixels outside SHAPE's outline, as XWayland does. On a window of 32 bits those
     // pixels have alpha 0, and SHAPE's outline only stops the input there. The colormap of that visual, and the
@@ -63,8 +63,8 @@ struct GuiSystem
     X11Id state_maximized_vertical;
     X11Id settings_owner;
     X11Id settings;
-    GuiSystem *owner;
-    GuiSystem *owned;
+    System *owner;
+    System *owned;
     // where the top left of the client is on the root, for the surfaces of the pointers. The window reads it from the
     // server when the server maps or moves the window. It keeps it from the root and client places of each pointer
     // event, with no request to the server
@@ -96,18 +96,18 @@ struct GuiSystem
     unsigned int corner_radius;
     unsigned int shaped_width;
     unsigned int shaped_height;
-    GuiColor border_active;
-    GuiColor border_inactive;
+    Color border_active;
+    Color border_inactive;
 };
 // The rows that one notch of the wheel scrolls. Then the Motif hints' flag that makes their decorations word count.
 // Then the decorations word that asks for all of them (MwmUtil.h of Motif). Last, the move and resize directions
 // of the window manager, as the specification numbers them, and its request to move
-#define GUI_WHEEL_ROWS 3
-#define GUI_MOTIF_HINTS_DECORATIONS 2u
-#define GUI_MOTIF_DECOR_ALL 1u
-#define GUI_MOVERESIZE_MOVE 8
+#define WHEEL_ROWS 3
+#define MOTIF_HINTS_DECORATIONS 2u
+#define MOTIF_DECOR_ALL 1u
+#define MOVERESIZE_MOVE 8
 // the milliseconds of one refresh of the screen, taken as 60 a second: the core protocol carries no rate
-#define GUI_FRAME_MS 17u
+#define FRAME_MS 17u
 // the windows that are at once: the main one, Preferences' and the dialog's
 #define SYSTEM_WINDOWS 3u
 // the buttons of the core protocol, and the state of an iconified window in ICCCM 4.1.4. Also the flag of
@@ -164,17 +164,17 @@ struct GuiSystem
 #define SYSTEM_XK_ALT_R 0xffeau
 #define SYSTEM_XK_DELETE 0xffffu
 
-static GuiSystem s_systems[SYSTEM_WINDOWS];
+static System s_systems[SYSTEM_WINDOWS];
 // the icon property's words: each icon's width and height and then its pixels
-static embed_u32 s_icon_words[4u + (GUI_ICON_SMALL * GUI_ICON_SMALL) + (GUI_ICON_LARGE * GUI_ICON_LARGE)];
+static embed_u32 s_icon_words[4u + (THREAD_ICON_SMALL * THREAD_ICON_SMALL) + (ICON_LARGE * ICON_LARGE)];
 // the settings of the desktop as the last read gave them
 static unsigned char s_settings[SYSTEM_SETTINGS_BYTES];
 
 typedef struct
 {
     X11Wire *display;
-    GuiSystem *system;
-    const GuiSystem *system_read;
+    System *system;
+    const System *system_read;
     unsigned int width;
     unsigned int height;
     unsigned int from;
@@ -192,13 +192,13 @@ typedef struct
     VerbaLinea *line;
     int repeat;
     const X11Event *event;
-    const CliWindowPosition *place;
+    const WindowPosition *place;
     const char *title;
     embed_u32 *data;
-    const GuiRaster *raster;
+    const Raster *raster;
 } SystemX11Ctx;
 // the first record no window is on, cleared and taken: NULL where every one is
-static GuiSystem *system_record_take(void)
+static System *system_record_take(void)
 {
     for (unsigned int at = 0u; at < SYSTEM_WINDOWS; at += 1u)
     {
@@ -288,7 +288,7 @@ EMBED_INLINE unsigned int system_radius_get(const SystemX11Ctx *args)
 // each copy off the corners. A compositor would then show the pixels that the corners had before the outline
 EMBED_INLINE void system_outline_set(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     const unsigned int radius = EMBED_CALL(system_radius_get, SystemX11Ctx, .system_read = system);
     if ((system->shape_opcode == 0u) || ((radius == system->corner_radius) && (system->width == system->shaped_width) &&
                                          (system->height == system->shaped_height)))
@@ -339,8 +339,8 @@ EMBED_INLINE void system_outline_set(const SystemX11Ctx *args)
 // part off the back
 EMBED_INLINE void system_border_draw(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
-    const GuiColor color = system->focused ? system->border_active : system->border_inactive;
+    System *const system = args->system;
+    const Color color = system->focused ? system->border_active : system->border_inactive;
     if ((system->frame_width == 0u) || (color == 0u) || system->maximized || system->decorated ||
         (system->width < 2u) || (system->height < 2u))
     {
@@ -388,7 +388,7 @@ EMBED_INLINE void system_border_draw(const SystemX11Ctx *args)
 // clears the columns before its inset at the two sides. The corners lie on the window's sides, as the outline's do
 EMBED_INLINE void system_corners_cleared(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     const unsigned int radius = EMBED_CALL(system_radius_get, SystemX11Ctx, .system_read = system);
     if ((system->depth != 32u) || (system->frame_width == 0u) || (radius == 0u))
     {
@@ -438,7 +438,7 @@ EMBED_INLINE void system_area_copy(const SystemX11Ctx *args)
 // them, and the next raster brings the border
 EMBED_INLINE void system_sized(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     if ((args->width == system->width) && (args->height == system->height))
     {
         return;
@@ -446,16 +446,16 @@ EMBED_INLINE void system_sized(const SystemX11Ctx *args)
     system->width = args->width;
     system->height = args->height;
     EMBED_CALL(system_outline_set, SystemX11Ctx, .system = system);
-    EMBED_CALL(system->events->sized, GuiEachWidthHeightScaleCfg, .context = system->context, .width = system->width,
+    EMBED_CALL(system->events->sized, EachWidthHeightScaleCfg, .context = system->context, .width = system->width,
                .height = system->height,
                .scale = EMBED_CALL(system_scale_get, SystemX11Ctx, .display = system->display),
-               .frame_ms = GUI_FRAME_MS);
+               .frame_ms = FRAME_MS);
 }
 
 // The whole back copied to the window in one request, and sent. The call sends nothing before the first present
 EMBED_INLINE void system_back_shown(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     if (system->frame_width == 0u)
     {
         return;
@@ -469,7 +469,7 @@ EMBED_INLINE void system_back_shown(const SystemX11Ctx *args)
 // its pixmap, and the same id then names the new pixmap. The pixels of a new pixmap have no defined value
 EMBED_INLINE void system_frame_sized(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     if (system->frame_width != 0u)
     {
         x11_free_pixmap(system->display, system->frame);
@@ -488,8 +488,8 @@ EMBED_INLINE void system_frame_sized(const SystemX11Ctx *args)
 // because the new pixmaps hold no defined pixels. A border of a new color goes to the window with the whole back
 EMBED_INLINE void system_append(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
-    const GuiRaster *const raster = args->raster;
+    System *const system = args->system;
+    const Raster *const raster = args->raster;
     if ((raster->pixels == NULL) || (raster->width == 0u) || (raster->height == 0u))
     {
         return;
@@ -537,7 +537,7 @@ EMBED_INLINE void system_append(const SystemX11Ctx *args)
     }
     EMBED_CALL(system_area_copy, SystemX11Ctx, .system = system, .src = system->frame, .dst = system->back,
                .from = from, .rows = down, .left = left, .columns = across);
-    const GuiColor border_before = system->border_drawn;
+    const Color border_before = system->border_drawn;
     EMBED_CALL(system_border_draw, SystemX11Ctx, .system = system);
     EMBED_CALL(system_corners_cleared, SystemX11Ctx, .system = system);
     if (sized || (border_before != system->border_drawn))
@@ -553,8 +553,8 @@ EMBED_INLINE void system_append(const SystemX11Ctx *args)
 // The border drawn on the back again in the color for the window's focus, and the back shown where the color changed
 EMBED_INLINE void system_border_shown(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
-    const GuiColor border_before = system->border_drawn;
+    System *const system = args->system;
+    const Color border_before = system->border_drawn;
     EMBED_CALL(system_border_draw, SystemX11Ctx, .system = system);
     if (border_before != system->border_drawn)
     {
@@ -567,7 +567,7 @@ EMBED_INLINE void system_border_shown(const SystemX11Ctx *args)
 // copy takes the border and the cleared corners off, and they go on again where the window has them
 EMBED_INLINE void system_edges_set(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     EMBED_CALL(system_outline_set, SystemX11Ctx, .system = system);
     if ((args->state != 0u) && (system->frame_width != 0u))
     {
@@ -585,7 +585,7 @@ EMBED_INLINE void system_edges_set(const SystemX11Ctx *args)
 // the window's state of maximized read again from the window manager, and its edges set to it
 EMBED_INLINE void system_edge_read(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     const int maximized = EMBED_CALL(system_maximized_read, SystemX11Ctx, .system_read = system);
     const int changed = maximized != system->maximized;
     system->maximized = maximized;
@@ -598,7 +598,7 @@ EMBED_INLINE void system_hints_written(const SystemX11Ctx *args)
 {
     X11Wire *const display = args->system->display;
     const X11Id motif_hints = x11_intern_atom(display, "_MOTIF_WM_HINTS", 0);
-    const embed_u32 hints[5] = {GUI_MOTIF_HINTS_DECORATIONS, 0u, args->system->decorated ? GUI_MOTIF_DECOR_ALL : 0u, 0u,
+    const embed_u32 hints[5] = {MOTIF_HINTS_DECORATIONS, 0u, args->system->decorated ? MOTIF_DECOR_ALL : 0u, 0u,
                                 0u};
     x11_change_property(display, args->system->window, motif_hints, motif_hints, 32u, hints, 5u);
 }
@@ -620,9 +620,9 @@ EMBED_INLINE void system_moveresize(const SystemX11Ctx *args)
 // the modifier keys down in an event's state, as system.h names them
 EMBED_INLINE unsigned int system_mods(const SystemX11Ctx *args)
 {
-    return ((args->state & X11_SHIFT_MASK) ? GUI_MOD_SHIFT : 0u) |
-           ((args->state & X11_CONTROL_MASK) ? GUI_MOD_CONTROL : 0u) |
-           ((args->state & X11_MOD1_MASK) ? GUI_MOD_ALT : 0u);
+    return ((args->state & X11_SHIFT_MASK) ? MOD_SHIFT : 0u) |
+           ((args->state & X11_CONTROL_MASK) ? MOD_CONTROL : 0u) |
+           ((args->state & X11_MOD1_MASK) ? MOD_ALT : 0u);
 }
 
 // The name of the keysym `key` as the editor of the page names a key, put on `line`. The answer is 1, or 0 for a key
@@ -709,10 +709,10 @@ EMBED_INLINE void system_key_moved(const SystemX11Ctx *args)
     }
     const unsigned int mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = args->event->state);
     // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
-    const GuiInput *const input = (args->event->code == X11_KEY_PRESS)
-                                      ? GUI_KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat)
-                                      : GUI_KEY_RELEASED_INPUT(own, mods);
-    EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context, .input = input);
+    const Input *const input = (args->event->code == X11_KEY_PRESS)
+                                      ? KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat)
+                                      : KEY_RELEASED_INPUT(own, mods);
+    EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context, .input = input);
 }
 
 // A key press given to the window, first by its bare name. A key that has a name in the editor of the page then goes
@@ -742,16 +742,16 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
     {
         char whole[48];
         VerbaLinea line = {whole, sizeof(whole), 0ULL};
-        mmgr_line_put(&line, (mods & GUI_MOD_CONTROL) ? "Mod+" : "");
-        mmgr_line_put(&line, (mods & GUI_MOD_ALT) ? "Alt+" : "");
-        mmgr_line_put(&line, (mods & GUI_MOD_SHIFT) ? "Shift+" : "");
+        mmgr_line_put(&line, (mods & MOD_CONTROL) ? "Mod+" : "");
+        mmgr_line_put(&line, (mods & MOD_ALT) ? "Alt+" : "");
+        mmgr_line_put(&line, (mods & MOD_SHIFT) ? "Shift+" : "");
         mmgr_line_put(&line, own);
         (void)mmgr_line_finish(&line);
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
                    // a repeat is 0 or 1
-                   .input = &(GuiInput){.type = GUI_INPUT_KEY, .name = whole, .repeat = (unsigned int)repeated});
+                   .input = &(Input){.type = INPUT_KEY, .name = whole, .repeat = (unsigned int)repeated});
     }
-    if ((wrote > 0u) && !(mods & GUI_MOD_CONTROL) && ((unsigned char)text[0] >= 0x20u) &&
+    if ((wrote > 0u) && !(mods & MOD_CONTROL) && ((unsigned char)text[0] >= 0x20u) &&
         ((unsigned char)text[0] != 0x7fu))
     {
         // the text as Latin-1, each byte a character, written as UTF-8
@@ -759,11 +759,11 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
         VerbaLinea line = {utf8, sizeof(utf8), 0ULL};
         for (unsigned int at = 0u; at < wrote; at += 1u)
         {
-            EMBED_CALL(cli_line_character_internal.utf8_append, CliLineLetterCtx, .line = &line,
+            EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
                        .character = (unsigned char)text[at]);
         }
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = GUI_TEXT_INPUT(utf8, line.at));
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = TEXT_INPUT(utf8, line.at));
     }
 }
 
@@ -782,19 +782,19 @@ EMBED_INLINE void system_key_release(const SystemX11Ctx *args)
     args->system->key_released_time = args->event->time;
     if (tapped)
     {
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = GUI_KEY_INPUT("Shift"));
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = KEY_INPUT("Shift"));
     }
 }
 
 // the move or resize direction a hit is for, or -1 for none
 EMBED_INLINE int system_direction(const SystemX11Ctx *args)
 {
-    static const int s_directions[13] = {-1, GUI_MOVERESIZE_MOVE, 7, 3, 1, 5, 0, 2, 6, 4, -1, -1, -1};
+    static const int s_directions[13] = {-1, MOVERESIZE_MOVE, 7, 3, 1, 5, 0, 2, 6, 4, -1, -1, -1};
     return (args->hit < 13u) ? s_directions[args->hit] : -1;
 }
 
-int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
+int system_motion_reduce(const SystemPositionCfg *args)
 {
     if (args->system_read->settings_owner == X11_NONE)
     {
@@ -806,12 +806,12 @@ int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
                                            args->system_read->settings, X11_NONE, &property);
     int enabled = 1;
     const int read = requested && (property.format == 8u) && (property.after == 0ULL) &&
-                     EMBED_CALL(gui_xsettings.animations, GuiXsettingsCfg, .data = s_settings, .size = property.bytes,
+                     EMBED_CALL(xsettings.animations, XsettingsCfg, .data = s_settings, .size = property.bytes,
                                 .enabled = &enabled);
     return read && !enabled;
 }
 
-int gui_system_scheme_light(const GuiSystemPositionCfg *args)
+int system_scheme_light(const SystemPositionCfg *args)
 {
     if (args->system_read->settings_owner == X11_NONE)
     {
@@ -824,7 +824,7 @@ int gui_system_scheme_light(const GuiSystemPositionCfg *args)
                                            args->system_read->settings, X11_NONE, &property);
     int dark = 1;
     const int read = requested && (property.format == 8u) && (property.after == 0ULL) &&
-                     EMBED_CALL(gui_xsettings.theme_dark, GuiXsettingsCfg, .data = s_settings, .size = property.bytes,
+                     EMBED_CALL(xsettings.theme_dark, XsettingsCfg, .data = s_settings, .size = property.bytes,
                                 .enabled = &dark);
     return read && !dark;
 }
@@ -875,8 +875,8 @@ EMBED_INLINE void system_raw_read(const SystemX11Ctx *args)
     // a report's counts are a few hundred at most, far inside an int
     if ((moved[0] != 0.0) || (moved[1] != 0.0))
     {
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_RELATIVE, .x = (int)moved[0], .y = (int)moved[1]});
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = &(Input){.type = INPUT_RELATIVE, .x = (int)moved[0], .y = (int)moved[1]});
     }
 }
 
@@ -890,8 +890,8 @@ EMBED_INLINE void system_button_press(const SystemX11Ctx *args)
     {
         const int direction =
             EMBED_CALL(system_direction, SystemX11Ctx,
-                       .hit = EMBED_CALL(args->system->events->hit, GuiEachInputCfg, .context = args->system->context,
-                                         .input = GUI_MOVED_INPUT(event->x, event->y)));
+                       .hit = EMBED_CALL(args->system->events->hit, EachInputCfg, .context = args->system->context,
+                                         .input = MOVED_INPUT(event->x, event->y)));
         if (direction >= 0)
         {
             EMBED_CALL(system_moveresize, SystemX11Ctx, .system = args->system, .root_x = event->root_x,
@@ -899,40 +899,40 @@ EMBED_INLINE void system_button_press(const SystemX11Ctx *args)
         }
         else
         {
-            EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                       .input = GUI_DOWN_INPUT(event->x, event->y, mods));
+            EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                       .input = DOWN_INPUT(event->x, event->y, mods));
         }
     }
     else if (event->detail == SYSTEM_BUTTON_2)
     {
         EMBED_CALL(
-            args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-            .input = &(GuiInput){
-                .type = GUI_INPUT_DOWN, .x = event->x, .y = event->y, .button = GUI_BUTTON_MIDDLE, .mods = mods});
+            args->system->events->input, EachInputCfg, .context = args->system->context,
+            .input = &(Input){
+                .type = INPUT_DOWN, .x = event->x, .y = event->y, .button = BUTTON_MIDDLE, .mods = mods});
     }
     else if (event->detail == SYSTEM_BUTTON_3)
     {
         // the press of the right button, and a browser on X11 opens a menu when the user presses it
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = &(GuiInput){
-                       .type = GUI_INPUT_DOWN, .x = event->x, .y = event->y, .button = GUI_BUTTON_RIGHT, .mods = mods});
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = &(GuiInput){
-                       .type = GUI_INPUT_MENU, .x = event->x, .y = event->y, .button = GUI_BUTTON_RIGHT, .mods = mods});
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = &(Input){
+                       .type = INPUT_DOWN, .x = event->x, .y = event->y, .button = BUTTON_RIGHT, .mods = mods});
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = &(Input){
+                       .type = INPUT_MENU, .x = event->x, .y = event->y, .button = BUTTON_RIGHT, .mods = mods});
     }
     else if ((event->detail == SYSTEM_BUTTON_4) || (event->detail == SYSTEM_BUTTON_5))
     {
         // a press of a wheel button is one whole notch, down on button 5
         const int sign = (event->detail == SYSTEM_BUTTON_5) ? 1 : -1;
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = GUI_WHEEL_INPUT(event->x, event->y, sign * GUI_WHEEL_ROWS, sign * GUI_WHEEL_UNITS, 0));
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = WHEEL_INPUT(event->x, event->y, sign * WHEEL_ROWS, sign * WHEEL_UNITS, 0));
     }
     else if ((event->detail == 6u) || (event->detail == 7u))
     {
         // buttons 6 and 7 are the sideways wheel, one whole notch, to the right on 7
         const int sign = (event->detail == 7u) ? 1 : -1;
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = GUI_WHEEL_INPUT(event->x, event->y, 0, 0, sign * GUI_WHEEL_UNITS));
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = WHEEL_INPUT(event->x, event->y, 0, 0, sign * WHEEL_UNITS));
     }
 }
 
@@ -954,8 +954,8 @@ EMBED_INLINE void system_motion(const SystemX11Ctx *args)
         }
         return;
     }
-    EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-               .input = &(GuiInput){.type = GUI_INPUT_MOVED,
+    EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+               .input = &(Input){.type = INPUT_MOVED,
                                     .x = event->x,
                                     .y = event->y,
                                     .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
@@ -1017,7 +1017,7 @@ static void system_event(const SystemX11Ctx *args)
             }
         }
         EMBED_CALL(system_edge_read, SystemX11Ctx, .system = args->system);
-        EMBED_CALL(args->system->events->displayed, GuiEachDisplayedCfg, .context = args->system->context,
+        EMBED_CALL(args->system->events->displayed, CallbackCfgEachDisplayedCfg, .context = args->system->context,
                    .displayed = 1);
         break;
     case X11_PROPERTY_NOTIFY:
@@ -1028,7 +1028,7 @@ static void system_event(const SystemX11Ctx *args)
         }
         break;
     case X11_UNMAP_NOTIFY:
-        EMBED_CALL(args->system->events->displayed, GuiEachDisplayedCfg, .context = args->system->context,
+        EMBED_CALL(args->system->events->displayed, CallbackCfgEachDisplayedCfg, .context = args->system->context,
                    .displayed = 0);
         break;
     case X11_MOTION_NOTIFY:
@@ -1038,8 +1038,8 @@ static void system_event(const SystemX11Ctx *args)
         // a grab's crossing is no leave: the pointer has not gone
         if (event->mode == X11_NOTIFY_NORMAL)
         {
-            EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                       .input = GUI_LEFT_INPUT());
+            EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                       .input = LEFT_INPUT());
         }
         break;
     case X11_KEY_PRESS:
@@ -1055,15 +1055,15 @@ static void system_event(const SystemX11Ctx *args)
         // the border takes the color of a window without the focus
         EMBED_CALL(system_border_shown, SystemX11Ctx, .system = args->system);
         (void)x11_wire_flush(args->system->display);
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_BLUR});
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = &(Input){.type = INPUT_BLUR});
         break;
     case X11_FOCUS_IN:
         args->system->focused = 1;
         EMBED_CALL(system_border_shown, SystemX11Ctx, .system = args->system);
         (void)x11_wire_flush(args->system->display);
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                   .input = &(GuiInput){.type = GUI_INPUT_FOCUS});
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                   .input = &(Input){.type = INPUT_FOCUS});
         break;
     case X11_BUTTON_PRESS:
         // a press of a button or a turn of the wheel with the shift key down is no tap of the shift key
@@ -1075,12 +1075,12 @@ static void system_event(const SystemX11Ctx *args)
         if ((event->detail == SYSTEM_BUTTON_1) || (event->detail == SYSTEM_BUTTON_2) ||
             (event->detail == SYSTEM_BUTTON_3))
         {
-            const unsigned int other = (event->detail == SYSTEM_BUTTON_3) ? GUI_BUTTON_RIGHT : GUI_BUTTON_LEFT;
-            EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                       .input = &(GuiInput){.type = GUI_INPUT_UP,
+            const unsigned int other = (event->detail == SYSTEM_BUTTON_3) ? BUTTON_RIGHT : BUTTON_LEFT;
+            EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
+                       .input = &(Input){.type = INPUT_UP,
                                             .x = event->x,
                                             .y = event->y,
-                                            .button = (event->detail == SYSTEM_BUTTON_2) ? GUI_BUTTON_MIDDLE : other,
+                                            .button = (event->detail == SYSTEM_BUTTON_2) ? BUTTON_MIDDLE : other,
                                             .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
         }
         break;
@@ -1095,7 +1095,7 @@ static void system_event(const SystemX11Ctx *args)
     }
 }
 
-void gui_system_display_max(const GuiSystemWidthCfg *args)
+void system_display_max(const SystemWidthCfg *args)
 {
     *args->width = 0u;
     *args->height = 0u;
@@ -1109,7 +1109,7 @@ void gui_system_display_max(const GuiSystemWidthCfg *args)
     x11_wire_close(display);
 }
 
-// The monitors of the screen into `monitors`, as many as GUI_MONITORS, the primary first: their count. RandR's list
+// The monitors of the screen into `monitors`, as many as MONITORS, the primary first: their count. RandR's list
 // gives them where the server has RandR 1.5. Else the whole screen is a single monitor
 static unsigned int system_monitors_read(X11Wire *display, X11Rectangle *monitors)
 {
@@ -1118,7 +1118,7 @@ static unsigned int system_monitors_read(X11Wire *display, X11Rectangle *monitor
     unsigned int first_error = 0u;
     const X11Screen *const screen = x11_wire_screen(display);
     const unsigned int count = x11_query_extension(display, "RANDR", &opcode, &first_event, &first_error)
-                                   ? x11_randr_monitors(display, opcode, screen->root, monitors, GUI_MONITORS)
+                                   ? x11_randr_monitors(display, opcode, screen->root, monitors, MONITORS)
                                    : 0u;
     if (count > 0u)
     {
@@ -1128,7 +1128,7 @@ static unsigned int system_monitors_read(X11Wire *display, X11Rectangle *monitor
     return 1u;
 }
 
-unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
+unsigned int platform_system_areas(const SystemAreasCfg *args)
 {
     if (args->max == 0u)
     {
@@ -1139,13 +1139,13 @@ unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
     {
         return 0u;
     }
-    X11Rectangle monitors[GUI_MONITORS];
+    X11Rectangle monitors[MONITORS];
     const unsigned int listed = system_monitors_read(display, monitors);
     x11_wire_close(display);
     const unsigned int count = (listed < args->max) ? listed : args->max;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        args->areas[at] = (CliWindowArea){monitors[at].x, monitors[at].y, monitors[at].width, monitors[at].height};
+        args->areas[at] = (WindowArea){monitors[at].x, monitors[at].y, monitors[at].width, monitors[at].height};
     }
     return count;
 }
@@ -1155,9 +1155,9 @@ unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
 // window manager maximizes it again on the next monitor
 static void system_display_next(const SystemX11Ctx *args)
 {
-    GuiSystem *const system = args->system;
+    System *const system = args->system;
     X11Wire *const display = system->display;
-    X11Rectangle monitors[GUI_MONITORS];
+    X11Rectangle monitors[MONITORS];
     const unsigned int count = system_monitors_read(display, monitors);
     unsigned int width = 0u;
     unsigned int height = 0u;
@@ -1298,8 +1298,8 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
     embed_u32 size_hints[SYSTEM_SIZE_HINTS_WORDS];
     memor.set(&(MemoriaCfg){.dst = size_hints, .val = 0, .bytes = sizeof(size_hints)});
     size_hints[0] = SYSTEM_HINT_MIN_SIZE;
-    size_hints[5] = CLI_POSITION_MIN_WIDTH;
-    size_hints[6] = CLI_POSITION_MIN_HEIGHT;
+    size_hints[5] = POSITION_MIN_WIDTH;
+    size_hints[6] = POSITION_MIN_HEIGHT;
     x11_change_property(display, args->system->window, X11_ATOM_WM_NORMAL_HINTS, X11_ATOM_WM_SIZE_HINTS, 32u,
                         size_hints, SYSTEM_SIZE_HINTS_WORDS);
     // The window draws its own pointer over all of its pixels. The cursor on it has no pixels, from a clear one-pixel
@@ -1319,12 +1319,12 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
     x11_free_pixmap(display, clear);
 }
 
-GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
+System *system_open(const SystemPositionTitleCfg *args)
 {
-    GuiSystem *const system = system_record_take();
+    System *const system = system_record_take();
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
+        mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
         return NULL;
     }
     system->events = args->events;
@@ -1333,14 +1333,14 @@ GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
     if (system->display == NULL)
     {
         system->taken = 0;
-        mmgr_line_put(args->err_msg, cli_message("window.no-display"));
+        mmgr_line_put(args->err_msg, command_line_message("window.no-display"));
         return NULL;
     }
     if (kernel_pipe2(system->wake_pipe, KERNEL_O_CLOEXEC) != 0)
     {
         x11_wire_close(system->display);
         system->taken = 0;
-        mmgr_line_put(args->err_msg, cli_message("window.wake-pipe-failed"));
+        mmgr_line_put(args->err_msg, command_line_message("window.wake-pipe-failed"));
         return NULL;
     }
     EMBED_CALL(system_window_init, SystemX11Ctx, .system = system, .place = args->place, .title = args->title);
@@ -1348,19 +1348,19 @@ GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
     x11_map_window(system->display, system->window);
     if (args->place->maximized)
     {
-        EMBED_CALL(gui_system_table.act, GuiSystemCfg, .system = system, .act = GUI_ACT_MAXIMIZE);
+        EMBED_CALL(system_table.act, SystemCfg, .system = system, .act = ACT_MAXIMIZE);
     }
     (void)x11_wire_flush(system->display);
     return system;
 }
 
-GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
+System *system_owner_open(const SystemPositionTitleCfg *args)
 {
-    GuiSystem *const owner = args->owner;
-    GuiSystem *const system = system_record_take();
+    System *const owner = args->owner;
+    System *const system = system_record_take();
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
+        mmgr_line_put(args->err_msg, command_line_message("window.all-open"));
         return NULL;
     }
     system->events = args->events;
@@ -1417,7 +1417,7 @@ static void system_events_taken(const SystemX11Ctx *args)
     }
 }
 
-void gui_system_run(const GuiSystemCfg *args)
+void system_run(const SystemCfg *args)
 {
     // the connection to the server, the pipe that wakes the thread, then the descriptors of the pads
     KernelWait waited[2u + LINUX_PADS_WAITS];
@@ -1448,24 +1448,24 @@ void gui_system_run(const GuiSystemCfg *args)
     }
 }
 
-void gui_system_pumped(const GuiSystemCfg *args)
+void system_pumped(const SystemCfg *args)
 {
     EMBED_CALL(system_events_taken, SystemX11Ctx, .system = args->system);
 }
 
-void *gui_system_native(const GuiSystemPositionCfg *args)
+void *system_native(const SystemPositionCfg *args)
 {
     return (void *)(unsigned long)args->system_read->window;
 }
 
 // an input of a pad given to the window `context` as its other inputs go
-static void system_pad_input(void *context, const GuiInput *input)
+static void system_pad_input(void *context, const Input *input)
 {
-    const GuiSystem *const system = (const GuiSystem *)context;
-    EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = input);
+    const System *const system = (const System *)context;
+    EMBED_CALL(system->events->input, EachInputCfg, .context = system->context, .input = input);
 }
 
-int gui_system_pads(const GuiSystemPadsCfg *args)
+int system_pads(const SystemPadsCfg *args)
 {
     if (!args->on)
     {
@@ -1475,7 +1475,7 @@ int gui_system_pads(const GuiSystemPadsCfg *args)
     return EMBED_CALL(linux_pads_on, LinuxPadsCfg, .each = system_pad_input, .context = args->system, .pads = args);
 }
 
-void gui_system_close(const GuiSystemCfg *args)
+void system_close(const SystemCfg *args)
 {
     args->system->closed = 1;
     EMBED_CALL(linux_pads_off, LinuxPadsCfg, .context = args->system);
@@ -1508,7 +1508,7 @@ void gui_system_close(const GuiSystemCfg *args)
     args->system->display = NULL;
 }
 
-void gui_system_free(const GuiSystemCfg *args)
+void system_free(const SystemCfg *args)
 {
     if (args->system->owner == NULL)
     {
@@ -1518,7 +1518,7 @@ void gui_system_free(const GuiSystemCfg *args)
     args->system->taken = 0;
 }
 
-void gui_system_present(const GuiSystemRasterCfg *args)
+void system_present(const SystemRasterCfg *args)
 {
     args->system->border_active = args->border_active;
     args->system->border_inactive = args->border_inactive;
@@ -1526,11 +1526,11 @@ void gui_system_present(const GuiSystemRasterCfg *args)
                .rows = args->raster->height);
 }
 
-void gui_system_present_part(const GuiSystemRasterCfg *args)
+void system_present_part(const SystemRasterCfg *args)
 {
     args->system->border_active = args->border_active;
     args->system->border_inactive = args->border_inactive;
-    if (!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = args->part) && (args->part.y >= 0) &&
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->part) && (args->part.y >= 0) &&
         (args->part.y < (int)args->raster->height))
     {
         // The damage puts alone: its rows, and in them its columns. Its rows are inside the raster, and far inside what
@@ -1546,13 +1546,13 @@ void gui_system_present_part(const GuiSystemRasterCfg *args)
     }
 }
 
-void gui_system_wake(const GuiSystemCfg *args)
+void system_wake(const SystemCfg *args)
 {
     const char one = 1;
     (void)kernel_write(args->system->wake_pipe[1], &one, 1u);
 }
 
-int gui_system_refresh_wait(void)
+int system_refresh_wait(void)
 {
     // X11 gives no wait for the display's refresh to a window that draws through its own calls
     return 0;
@@ -1572,7 +1572,7 @@ EMBED_INLINE unsigned long system_icon_append(const SystemX11Ctx *args)
     return 2UL + pixels;
 }
 
-void gui_system_icon(const GuiSystemTitleIconCfg *args)
+void system_icon(const SystemTitleIconCfg *args)
 {
     const unsigned long words = 4UL + ((unsigned long)args->title_icon->width * args->title_icon->height) +
                                 ((unsigned long)args->taskbar_icon->width * args->taskbar_icon->height);
@@ -1588,18 +1588,18 @@ void gui_system_icon(const GuiSystemTitleIconCfg *args)
     (void)x11_wire_flush(args->system->display);
 }
 
-void gui_system_act(const GuiSystemCfg *args)
+void system_act(const SystemCfg *args)
 {
     X11Wire *const display = args->system->display;
     const X11Id root = x11_wire_screen(display)->root;
-    if (args->act == GUI_ACT_MINIMIZE)
+    if (args->act == ACT_MINIMIZE)
     {
         // WM_CHANGE_STATE of IconicState to the root, as XIconifyWindow sends it
         const embed_u32 iconic[5] = {SYSTEM_ICONIC_STATE, 0u, 0u, 0u, 0u};
         x11_client_message(display, root, X11_SUBSTRUCTURE_REDIRECT_MASK | X11_SUBSTRUCTURE_NOTIFY_MASK,
                            args->system->window, x11_intern_atom(display, "WM_CHANGE_STATE", 0), iconic);
     }
-    else if (args->act == GUI_ACT_MAXIMIZE)
+    else if (args->act == ACT_MAXIMIZE)
     {
         // the maximized state toggled, the two atoms the window manager reads as both
         const embed_u32 toggled[5] = {2u, args->system->state_maximized_horizontal,
@@ -1607,11 +1607,11 @@ void gui_system_act(const GuiSystemCfg *args)
         x11_client_message(display, root, X11_SUBSTRUCTURE_REDIRECT_MASK | X11_SUBSTRUCTURE_NOTIFY_MASK,
                            args->system->window, args->system->state, toggled);
     }
-    else if ((args->act == GUI_ACT_RAW_ON) || (args->act == GUI_ACT_RAW_OFF))
+    else if ((args->act == ACT_RAW_ON) || (args->act == ACT_RAW_OFF))
     {
         // The X input extension's raw motion selected on the root, or the selection taken off. A server with no
         // extension of version 2 leaves the window with no raw input
-        const int on = args->act == GUI_ACT_RAW_ON;
+        const int on = args->act == ACT_RAW_ON;
         unsigned int event_base = 0u;
         unsigned int error_base = 0u;
         unsigned int major = 0u;
@@ -1626,7 +1626,7 @@ void gui_system_act(const GuiSystemCfg *args)
         }
         args->system->raw = on && ready;
     }
-    else if (args->act == GUI_ACT_LOCK_ON)
+    else if (args->act == ACT_LOCK_ON)
     {
         // the pointer grabbed to the window and put in its middle; the window's own cursor of no pixels stays on it
         args->system->locked =
@@ -1640,18 +1640,18 @@ void gui_system_act(const GuiSystemCfg *args)
                              (int)(args->system->height / 2u));
         }
     }
-    else if (args->act == GUI_ACT_LOCK_OFF)
+    else if (args->act == ACT_LOCK_OFF)
     {
         args->system->locked = 0;
         x11_ungrab_pointer(display);
     }
-    else if (args->act == GUI_ACT_DISPLAY_NEXT)
+    else if (args->act == ACT_DISPLAY_NEXT)
     {
         EMBED_CALL(system_display_next, SystemX11Ctx, .system = args->system);
     }
-    else if ((args->act == GUI_ACT_DECORATED) || (args->act == GUI_ACT_UNDECORATED))
+    else if ((args->act == ACT_DECORATED) || (args->act == ACT_UNDECORATED))
     {
-        const int decorated = args->act == GUI_ACT_DECORATED;
+        const int decorated = args->act == ACT_DECORATED;
         const int changed = decorated != args->system->decorated;
         args->system->decorated = decorated;
         EMBED_CALL(system_hints_written, SystemX11Ctx, .system = args->system);
@@ -1667,7 +1667,7 @@ void gui_system_act(const GuiSystemCfg *args)
     }
 }
 
-void gui_system_on_position(const GuiSystemPositionCfg *args)
+void system_on_position(const SystemPositionCfg *args)
 {
     X11Wire *const display = args->system_read->display;
     unsigned int width = 0u;
@@ -1683,7 +1683,7 @@ void gui_system_on_position(const GuiSystemPositionCfg *args)
     args->position_out->maximized = EMBED_CALL(system_maximized_read, SystemX11Ctx, .system_read = args->system_read);
 }
 
-int gui_system_scale(const GuiSystemPositionCfg *args)
+int platform_system_scale(const SystemPositionCfg *args)
 {
     return EMBED_CALL(system_scale_get, SystemX11Ctx, .display = args->system_read->display);
 }
@@ -1704,7 +1704,7 @@ typedef struct
     int shown;
     int refused;
 } SystemPointer;
-static SystemPointer s_pointers[GUI_SYSTEM_POINTERS];
+static SystemPointer s_pointers[SYSTEM_POINTERS];
 // the connection of the surfaces, and the opcode of SHAPE on it. Also whether the server refused the connection, the
 // extension or a visual of 32 bits
 static X11Wire *s_pointer_display;
@@ -1778,8 +1778,8 @@ static void system_pointer_open(SystemPointer *pointer)
                         .parent = screen->root,
                         .x = 0,
                         .y = 0,
-                        .width = GUI_POINTER_PIXELS_MAX,
-                        .height = GUI_POINTER_PIXELS_MAX,
+                        .width = POINTER_PIXELS_MAX,
+                        .height = POINTER_PIXELS_MAX,
                         .border = 0u,
                         .depth = 32u,
                         .window_class = X11_INPUT_OUTPUT,
@@ -1788,16 +1788,16 @@ static void system_pointer_open(SystemPointer *pointer)
     cfg.attributes.override_redirect = 1u;
     cfg.attributes.colormap = pointer->colormap;
     x11_create_window(s_pointer_display, &cfg);
-    x11_create_pixmap(s_pointer_display, pointer->picture, pointer->window, 32u, GUI_POINTER_PIXELS_MAX,
-                      GUI_POINTER_PIXELS_MAX);
+    x11_create_pixmap(s_pointer_display, pointer->picture, pointer->window, 32u, POINTER_PIXELS_MAX,
+                      POINTER_PIXELS_MAX);
     x11_create_gc(s_pointer_display, pointer->context, pointer->picture);
     // no rectangle of input: every press and move goes through to the window under the surface
     x11_shape_cleared(s_pointer_display, s_pointer_shape, pointer->window, X11_SHAPE_INPUT);
 }
 
-void gui_system_pointer_put(const GuiSystemPointerCfg *args)
+void system_pointer_put(const SystemPointerCfg *args)
 {
-    if (args->at >= GUI_SYSTEM_POINTERS)
+    if (args->at >= SYSTEM_POINTERS)
     {
         return;
     }
@@ -1821,7 +1821,7 @@ void gui_system_pointer_put(const GuiSystemPointerCfg *args)
         return;
     }
     const int pictured = (args->picture != NULL) && (args->width > 0u) && (args->height > 0u) &&
-                         (args->width <= GUI_POINTER_PIXELS_MAX) && (args->height <= GUI_POINTER_PIXELS_MAX);
+                         (args->width <= POINTER_PIXELS_MAX) && (args->height <= POINTER_PIXELS_MAX);
     // the client's top left on the root is the window's own record, kept with no request to the server
     const int x = args->x + ((args->system_read != NULL) ? args->system_read->root_x : 0);
     const int y = args->y + ((args->system_read != NULL) ? args->system_read->root_y : 0);
@@ -1864,10 +1864,10 @@ void gui_system_pointer_put(const GuiSystemPointerCfg *args)
     (void)x11_wire_flush(s_pointer_display);
 }
 
-void gui_system_pointer_close(const GuiSystemPointerCfg *args)
+void system_pointer_close(const SystemPointerCfg *args)
 {
     (void)args;
-    for (unsigned int at = 0u; at < GUI_SYSTEM_POINTERS; at += 1u)
+    for (unsigned int at = 0u; at < SYSTEM_POINTERS; at += 1u)
     {
         system_pointer_release(&s_pointers[at]);
     }

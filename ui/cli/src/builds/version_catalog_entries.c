@@ -10,7 +10,7 @@
 #include "builds_internal.h"
 #include "embed_types.h"
 #include "version_catalog_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the sections that a catalog contains, and the keys of a library's and a plugin's tables. Also the first words of a
 // library's alias that name the catalog's other sections
@@ -52,7 +52,7 @@ EMBED_INLINE int entries_parts(const VersionCatalogEntriesCtx *args)
         }
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(cli_text_size_from_u_64s.trim, CliTextSizeFromU64sCfg, .text = text + start, .size = at - start,
+        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + start, .size = at - start,
                    .from_u64s = &from, .to_u64s = &to);
         if (to == from)
         {
@@ -69,7 +69,7 @@ EMBED_INLINE void entries_text_error(const VersionCatalogEntriesCtx *args)
 {
     const char *code = args->code;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    cli_message_put(&(CliMessageCfg){
+    command_line_message_put(&(MessageCfg){
         .id = args->message,
         .out = &msg,
         .names = (const char *const[]){"name"},
@@ -104,7 +104,7 @@ EMBED_INLINE void entries_library(const VersionCatalogEntriesCtx *args)
         const char *const text = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                             .versions = args->versions, .at = args->entry->text_at);
         unsigned long long last = args->entry->text_size;
-        last = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = text, .at = last,
+        last = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = last,
                           .set = ":");
         if (!EMBED_CALL(entries_parts, VersionCatalogEntriesCtx, .versions = args->versions, .text = text,
                         .size = args->entry->text_size, .count = 3u))
@@ -131,7 +131,7 @@ EMBED_INLINE void entries_library(const VersionCatalogEntriesCtx *args)
     }
     EMBED_CALL(cli_version_catalog_check_internal.versions_keys, CliVersionCatalogCheckCtx, .versions = args->versions,
                .check = check, .table = args->entry, .known = s_library_keys, .count = 5u,
-               .of = cli_message("version-catalog-entries.library-table"));
+               .of = command_line_message("version-catalog-entries.library-table"));
     int module_present = 0;
     int group_present = 0;
     int name_present = 0;
@@ -209,7 +209,7 @@ EMBED_INLINE void entries_plugin(const VersionCatalogEntriesCtx *args)
     }
     EMBED_CALL(cli_version_catalog_check_internal.versions_keys, CliVersionCatalogCheckCtx, .versions = args->versions,
                .check = check, .table = args->entry, .known = s_plugin_keys, .count = 3u,
-               .of = cli_message("version-catalog-entries.plugin-table"));
+               .of = command_line_message("version-catalog-entries.plugin-table"));
     int present = 0;
     const CliVersionsField *const id =
         EMBED_CALL(entries_text_get, VersionCatalogEntriesCtx, .versions = args->versions, .table = args->entry,
@@ -253,7 +253,7 @@ EMBED_INLINE void entries_bundle(const VersionCatalogEntriesCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, cli_message("version-catalog-entries.catalog-s-libraries-no"));
+        mmgr_line_put(&msg, command_line_message("version-catalog-entries.catalog-s-libraries-no"));
         mmgr_line_put_n(&msg, text, member->text_size);
         mmgr_line_ch(&msg, '`');
         const unsigned int finding =
@@ -298,8 +298,8 @@ EMBED_INLINE void entries_alias(const VersionCatalogEntriesCtx *args)
             (memor.cmp(&(MemoriaCfg){.src = other_named, .other = named, .bytes = line.at}) == 0))
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            cli_message_put(
-                &(CliMessageCfg){.id = "version-catalog-entries.accessor-alias-above",
+            command_line_message_put(
+                &(MessageCfg){.id = "version-catalog-entries.accessor-alias-above",
                                  .out = &msg,
                                  .names = (const char *const[]){"alias", "named"},
                                  .values = (const char *const[]){alias, named},
@@ -334,17 +334,17 @@ EMBED_INLINE void entries_alias(const VersionCatalogEntriesCtx *args)
     const char *const dot = memor.chr(&(MemoriaCfg){.src = named, .val = '.', .bytes = line.at});
     const unsigned long long head = (dot != NULL) ? (unsigned long long)(dot - named) : line.at;
     for (unsigned int at = 0u;
-         (cellul.eq(&(CatenaFinitaCfg){.src = args->section, .other = "libraries", .cap = CLI_POOL_BYTES})) &&
+         (cellul.eq(&(CatenaFinitaCfg){.src = args->section, .other = "libraries", .cap = POOL_BYTES})) &&
          (at < 6u);
          at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = s_reserved[at], .cap = CLI_POOL_BYTES}) == head) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = s_reserved[at], .cap = POOL_BYTES}) == head) &&
             (memor.cmp(&(MemoriaCfg){.src = s_reserved[at], .other = named, .bytes = (embed_word)head}) == 0))
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            mmgr_line_put(&msg, cli_message("version-catalog-entries.library-s-alias-cannot"));
+            mmgr_line_put(&msg, command_line_message("version-catalog-entries.library-s-alias-cannot"));
             mmgr_line_put_n(&msg, named, head);
-            mmgr_line_put(&msg, cli_message("version-catalog-entries.name-section-catalog-s"));
+            mmgr_line_put(&msg, command_line_message("version-catalog-entries.name-section-catalog-s"));
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                              .lines = check->lines, .from = args->entry->from, .to = args->entry->to,
                              .severity = CLI_BUILD_ERROR, .code = "catalog-alias");
@@ -360,7 +360,7 @@ EMBED_INLINE void entries_unknown_section(const VersionCatalogEntriesCtx *args)
         EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx, .versions = args->versions,
                    .at = args->section_versions_section_pointer->name_at);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    cli_message_put(&(CliMessageCfg){
+    command_line_message_put(&(MessageCfg){
         .id = "version-catalog-entries.catalog-no-section-sections",
         .out = &msg,
         .names = (const char *const[]){"name"},
@@ -397,10 +397,10 @@ static void cli_versions_check_with(const CliVersionCatalogTextCtx *args, CliVer
     }
     cell->check.lines = lines;
     cell->check.found = found;
-    char folder[CLI_PATH_MAX_LEN];
-    char above[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->path, .out = above) ||
-        !EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = above, .out = folder))
+    char folder[PATH_MAX_LEN];
+    char above[PATH_MAX_LEN];
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = above) ||
+        !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = above, .out = folder))
     {
         VerbaLinea copy = {folder, sizeof(folder), 0ULL};
         mmgr_line_put(&copy, root);
@@ -408,8 +408,8 @@ static void cli_versions_check_with(const CliVersionCatalogTextCtx *args, CliVer
     }
     EMBED_CALL(cli_builds_root.build_inside, CliBuildsRootCfg, .root = root, .folder = folder,
                .out_capacity = cell->check.folder);
-    char build[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = cell->check.folder, .joined = build);
+    char build[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = cell->check.folder, .joined = build);
     EMBED_CALL(cli_builds_internal.gradle_program, CliBuildsCtx, .folder = build, .out = cell->check.program);
     for (unsigned int at = 0u; at < args->versions->parsed.errors; at += 1u)
     {
@@ -424,7 +424,7 @@ static void cli_versions_check_with(const CliVersionCatalogTextCtx *args, CliVer
     // a dependency's coordinates are a module, or a group and a name, of the catalog's texts. With its version, they
     // are twice that. The call checks the entries only where it gets these cells and the accessors
     cell->check.capacity = args->versions->parsed.used + 2ULL;
-    cell->check.coordinates = g_platform_guard->temporary_buf_alloc(3ULL * cell->check.capacity, g_cli_versions_owner);
+    cell->check.coordinates = g_platform_guard->temporary_buf_alloc(3ULL * cell->check.capacity, g_versions_owner);
     cell->check.full = (cell->check.coordinates != NULL) ? cell->check.coordinates + cell->check.capacity : NULL;
     const int met =
         (cell->check.coordinates != NULL) &&
@@ -440,7 +440,7 @@ static void cli_versions_check_with(const CliVersionCatalogTextCtx *args, CliVer
         unsigned int type = 5u;
         for (unsigned int one = 0u; one < 5u; one += 1u)
         {
-            type = (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_sections[one], .cap = CLI_POOL_BYTES})) ? one
+            type = (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_sections[one], .cap = POOL_BYTES})) ? one
                                                                                                                  : type;
         }
         if (type == 5u)
@@ -478,7 +478,7 @@ static void cli_versions_check_with(const CliVersionCatalogTextCtx *args, CliVer
             }
         }
     }
-    g_platform_guard->buf_release(cell->check.coordinates, g_cli_versions_owner);
+    g_platform_guard->buf_release(cell->check.coordinates, g_versions_owner);
     cell->check.coordinates = NULL;
     cell->check.full = NULL;
     cli_versions_free(args->versions);
@@ -487,7 +487,7 @@ static void cli_versions_check_with(const CliVersionCatalogTextCtx *args, CliVer
 // cli_versions_check, its context names the call's catalog
 static void cli_versions_check_read(const CliVersionCatalogTextCtx *args)
 {
-    CliVersionsCheckCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_versions_owner);
+    CliVersionsCheckCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_versions_owner);
     if (cell == NULL)
     {
         return;
@@ -495,12 +495,12 @@ static void cli_versions_check_read(const CliVersionCatalogTextCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_versions_check_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_versions_owner);
+    g_platform_guard->buf_release(cell, g_versions_owner);
 }
 
 void cli_versions_check(const CliVersionCatalogTextCtx *args)
 {
-    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(sizeof(*versions), g_cli_versions_owner);
+    CliVersionsRead *const versions = g_platform_guard->temporary_buf_alloc(sizeof(*versions), g_versions_owner);
     if (versions == NULL)
     {
         return;
@@ -510,5 +510,5 @@ void cli_versions_check(const CliVersionCatalogTextCtx *args)
     CliVersionCatalogTextCtx named = *args;
     named.versions = versions;
     cli_versions_check_read(&named);
-    g_platform_guard->buf_release(versions, g_cli_versions_owner);
+    g_platform_guard->buf_release(versions, g_versions_owner);
 }

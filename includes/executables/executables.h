@@ -17,71 +17,71 @@
 
 typedef struct
 {
-    int (*read)(const CliExecutablesVersionCfg *args);
-} CliExecutablesVersionNs;
-EMBED_TABLE_LAYOUT(CliExecutablesVersionNs, read);
-EMBED_TABLE_STORAGE CliExecutablesVersionNs cli_executables_version EMBED_UNUSED = {
-    .read = cli_executables_version_read,
+    int (*read)(const ExecutablesVersionCfg *args);
+} ExecutablesVersionNs;
+EMBED_TABLE_LAYOUT(ExecutablesVersionNs, read);
+EMBED_TABLE_STORAGE ExecutablesVersionNs executables_version EMBED_UNUSED = {
+    .read = executables_version_read,
 };
 
 typedef struct
 {
-    void (*cross_env)(const CliExecutablesTypeCfg *args);
-} CliExecutablesTypeNs;
-EMBED_TABLE_LAYOUT(CliExecutablesTypeNs, cross_env);
-EMBED_TABLE_STORAGE CliExecutablesTypeNs cli_executables_type EMBED_UNUSED = {
-    .cross_env = cli_executables_cross_env,
+    void (*cross_env)(const ExecutablesTypeCfg *args);
+} ExecutablesTypeNs;
+EMBED_TABLE_LAYOUT(ExecutablesTypeNs, cross_env);
+EMBED_TABLE_STORAGE ExecutablesTypeNs executables_type EMBED_UNUSED = {
+    .cross_env = executables_cross_env,
 };
 
 typedef struct
 {
-    int (*init)(const CliExecutablesPathCfg *args);
-} CliExecutablesPathNs;
-EMBED_TABLE_LAYOUT(CliExecutablesPathNs, init);
-EMBED_TABLE_STORAGE CliExecutablesPathNs cli_executables_path EMBED_UNUSED = {
-    .init = cli_executables_init,
+    int (*init)(const ExecutablesPathCfg *args);
+} ExecutablesPathNs;
+EMBED_TABLE_LAYOUT(ExecutablesPathNs, init);
+EMBED_TABLE_STORAGE ExecutablesPathNs executables_path EMBED_UNUSED = {
+    .init = executables_init,
 };
 
 typedef struct
 {
-    void (*built_advice)(const CliExecutablesRootCfg *args);
-    void (*run_result_advice)(const CliExecutablesRootCfg *args);
-    void (*advice)(const CliExecutablesRootCfg *args);
-} CliExecutablesRootNs;
-EMBED_TABLE_LAYOUT(CliExecutablesRootNs, built_advice, run_result_advice, advice);
-EMBED_TABLE_STORAGE CliExecutablesRootNs cli_executables_root EMBED_UNUSED = {
-    .built_advice = cli_executables_built_advice,
-    .run_result_advice = cli_executables_run_result_advice,
-    .advice = cli_executables_advice,
+    void (*built_advice)(const ExecutablesRootCfg *args);
+    void (*run_result_advice)(const ExecutablesRootCfg *args);
+    void (*advice)(const ExecutablesRootCfg *args);
+} ExecutablesRootNs;
+EMBED_TABLE_LAYOUT(ExecutablesRootNs, built_advice, run_result_advice, advice);
+EMBED_TABLE_STORAGE ExecutablesRootNs executables_root EMBED_UNUSED = {
+    .built_advice = executables_built_advice,
+    .run_result_advice = executables_run_result_advice,
+    .advice = executables_advice,
 };
 
 typedef struct
 {
-    void (*compare_build)(const CliExecutablesCfg *args);
-    void (*signature_print)(const CliExecutablesCfg *args);
-} CliExecutablesNs;
-EMBED_TABLE_LAYOUT(CliExecutablesNs, compare_build, signature_print);
-EMBED_TABLE_STORAGE CliExecutablesNs cli_executables_table EMBED_UNUSED = {
-    .compare_build = cli_executables_compare_build,
-    .signature_print = cli_executables_signature_print,
+    void (*compare_build)(const ExecutablesCfg *args);
+    void (*signature_print)(const ExecutablesCfg *args);
+} ExecutablesNs;
+EMBED_TABLE_LAYOUT(ExecutablesNs, compare_build, signature_print);
+EMBED_TABLE_STORAGE ExecutablesNs executables_table EMBED_UNUSED = {
+    .compare_build = executables_compare_build,
+    .signature_print = executables_signature_print,
 };
 
 typedef struct
 {
-    int (*sign_steps)(const CliExecutablesErrMsgCfg *args);
-} CliExecutablesErrMsgNs;
-EMBED_TABLE_LAYOUT(CliExecutablesErrMsgNs, sign_steps);
-EMBED_TABLE_STORAGE CliExecutablesErrMsgNs cli_executables_err_msg EMBED_UNUSED = {
-    .sign_steps = cli_executables_sign_steps,
+    int (*sign_steps)(const ExecutablesErrMsgCfg *args);
+} ExecutablesErrMsgNs;
+EMBED_TABLE_LAYOUT(ExecutablesErrMsgNs, sign_steps);
+EMBED_TABLE_STORAGE ExecutablesErrMsgNs executables_err_msg EMBED_UNUSED = {
+    .sign_steps = executables_sign_steps,
 };
 
 typedef struct
 {
-    void (*run_command)(const CliExecutablesValuesCfg *args);
-} CliExecutablesValuesNs;
-EMBED_TABLE_LAYOUT(CliExecutablesValuesNs, run_command);
-EMBED_TABLE_STORAGE CliExecutablesValuesNs cli_executables_values EMBED_UNUSED = {
-    .run_command = cli_executables_run_command,
+    void (*run_command)(const ExecutablesValuesCfg *args);
+} ExecutablesValuesNs;
+EMBED_TABLE_LAYOUT(ExecutablesValuesNs, run_command);
+EMBED_TABLE_STORAGE ExecutablesValuesNs executables_values EMBED_UNUSED = {
+    .run_command = executables_run_command,
 };
 
 #endif

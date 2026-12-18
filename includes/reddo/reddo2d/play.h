@@ -38,16 +38,16 @@ typedef struct
     Reddo2dAtlas atlases[REDDO2D_MAPS];
     void *regions_cells[REDDO2D_MAPS];
     unsigned int baked[REDDO2D_MAPS];
-    GuiRaster pages[REDDO2D_MAPS][REDDO2D_PAGES];
+    Raster pages[REDDO2D_MAPS][REDDO2D_PAGES];
     Reddo2dLive lives[REDDO2D_MAPS];
     void *live_cells[REDDO2D_MAPS];
     Reddo2dMap maps[REDDO2D_MAPS];
     const Reddo2dAtlas *atlas_list[REDDO2D_MAPS];
     const Reddo2dMap *map_list[REDDO2D_MAPS];
     Reddo2dScene scene;
-    GuiRaster images[REDDO2D_SCENE_IMAGES];
+    Raster images[REDDO2D_SCENE_IMAGES];
     unsigned int taken[REDDO2D_SCENE_IMAGES];
-    GuiRaster drawn[REDDO2D_SCENE_IMAGES];
+    Raster drawn[REDDO2D_SCENE_IMAGES];
     unsigned int drawn_taken[REDDO2D_SCENE_IMAGES];
     unsigned int drawn_count;
     Reddo2dSheet sheet;
@@ -94,7 +94,7 @@ struct Reddo2dPlayCfg
     const char *text;
     unsigned int length;
     const CellOwner *owner;
-    GuiCompositor *compositor;
+    Compositor *compositor;
     unsigned int scale;
 };
 

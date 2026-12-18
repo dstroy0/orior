@@ -25,10 +25,10 @@ static char s_long_name[256];
 // the tar stream of a short and a long name read into s_stream: its size, at least two kibibytes
 static unsigned long long tar_written(void)
 {
-    char dir[CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
-    char tar[CLI_PATH_MAX_LEN];
-    char folder[CLI_PATH_MAX_LEN];
+    char dir[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    char tar[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     VerbaLinea name = {s_long_name, sizeof(s_long_name), 0ULL};
     for (unsigned int at = 0u; at < 20u; at += 1u)
     {
@@ -36,15 +36,15 @@ static unsigned long long tar_written(void)
     }
     (void)mmgr_line_finish(&name);
     cli_unity_folder("deploy_tar", dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = s_long_name, .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = s_long_name, .joined = folder);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     mmgr_line_put(&name, "/x.txt");
     (void)mmgr_line_finish(&name);
     cli_unity_file(dir, "run.sh", s_script);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = s_long_name, .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = s_long_name, .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = s_script, .size = sizeof(s_script) - 1u));
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "stream.tar", .joined = tar);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = dir, .relative = "stream.tar", .joined = tar);
     char why[512];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_run.root = dir;

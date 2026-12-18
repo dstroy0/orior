@@ -65,7 +65,7 @@ typedef struct
     unsigned int lines;
     int failed;
     char *head_text;
-    char title_text[CLI_NAME_MAX_LEN];
+    char title_text[NAME_MAX_LEN];
     unsigned long long title;
     unsigned long long title_length;
     unsigned long long tag;
@@ -82,7 +82,7 @@ typedef struct
     unsigned long long stored;
     unsigned long long read;
     int done;
-    char sentence[CLI_ERR_MSG_MAX_LEN];
+    char sentence[ERR_MSG_MAX_LEN];
     unsigned long long sentence_length;
     unsigned int offset;
     unsigned long long view_first;
@@ -97,7 +97,7 @@ typedef struct
 static Grid s_grid;
 
 // The jobs of the grid, on a claim and job ring of their own. Only a job reads and writes them
-static CliJobRing s_grid_jobs = CLI_JOB_RING_INIT(s_grid_jobs);
+static JobRing s_grid_jobs = JOB_RING_INIT(s_grid_jobs);
 
 // the place of the column `at_`'s numbers in the head cell, and of the line `at_`'s place in it
 #define GRID_COLUMN_AT(at_) ((unsigned long long)(at_) * sizeof(GridColumn))
@@ -105,7 +105,7 @@ static CliJobRing s_grid_jobs = CLI_JOB_RING_INIT(s_grid_jobs);
 
 typedef struct
 {
-    const CliJson *json;
+    const Json *json;
     unsigned int node;
     unsigned int rows;
     unsigned long long from;
@@ -124,7 +124,7 @@ typedef struct
 EMBED_INLINE unsigned long long string_length(const GridCtx *args)
 {
     unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = args->json, .node = args->node, .length_pointer = &length);
     return (text != NULL) ? length : 0ULL;
 }
@@ -193,7 +193,7 @@ EMBED_INLINE void stretch_released(const GridCtx *args)
     (void)args;
     if (s_grid.stretch_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_grid.stretch_cell, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(s_grid.stretch_cell, g_db_pane_owner);
     }
     s_grid.stretch_cell = NULL;
     s_grid.stored = 0ULL;
@@ -212,12 +212,12 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
     unsigned long long text_bytes = 0ULL;
     for (unsigned int row = 0u; row < args->rows; row += 1u)
     {
-        const unsigned int values = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int values = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                .json_read = args->json, .array = args->node, .index = row);
         for (unsigned int column = 0u; column < s_grid.columns; column += 1u)
         {
             text_bytes += EMBED_CALL(string_length, GridCtx, .json = args->json,
-                                     .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                     .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                         .json_read = args->json, .array = values, .index = column)) +
                           1ULL;
         }
@@ -225,7 +225,7 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
     const unsigned long long numbers = cells * 2ULL * sizeof(unsigned long long);
     const unsigned long long flags = (cells + 7ULL) & ~7ULL;
     const unsigned long long bytes = numbers + flags + text_bytes + 1ULL;
-    unsigned char *const stretch = g_platform_guard->temporary_buf_alloc(bytes, g_cli_db_pane_owner);
+    unsigned char *const stretch = g_platform_guard->temporary_buf_alloc(bytes, g_db_pane_owner);
     if (stretch == NULL)
     {
         return 0;
@@ -237,14 +237,14 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
     unsigned long long used = 0ULL;
     for (unsigned int row = 0u; row < args->rows; row += 1u)
     {
-        const unsigned int values = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int values = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                .json_read = args->json, .array = args->node, .index = row);
         for (unsigned int column = 0u; column < s_grid.columns; column += 1u)
         {
-            const unsigned int value = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int value = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                   .json_read = args->json, .array = values, .index = column);
             unsigned long long length = 0ULL;
-            const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+            const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                 .json_read = args->json, .node = value, .length_pointer = &length);
             const unsigned long long at = ((unsigned long long)row * s_grid.columns) + column;
             cell_at[at] = used;
@@ -258,7 +258,7 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
             used += cell_length[at] + 1ULL;
         }
     }
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_db_pane_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_db_pane_owner);
     if (cell != NULL)
     {
         (void)g_platform_guard->movable_buf_write(
@@ -271,7 +271,7 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
         s_grid.first = args->from;
         s_grid.stored = args->rows;
     }
-    g_platform_guard->buf_release(stretch, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(stretch, g_db_pane_owner);
     return cell != NULL;
 }
 
@@ -293,13 +293,13 @@ EMBED_INLINE void sentence_positioned(const GridCtx *args)
         (void)mmgr_line_put(&line, s_grid.done ? " rows \xC2\xB7 " : "+ rows \xC2\xB7 ");
         mmgr_line_decimal(&line, s_grid.ms, 1u);
         (void)mmgr_line_put(&line, " ms");
-        char text[CLI_ERR_MSG_MAX_LEN];
+        char text[ERR_MSG_MAX_LEN];
         if (s_grid.zone_length != 0ULL)
         {
             const unsigned long long zone =
                 EMBED_CALL(head_text_read, GridCtx, .from = s_grid.zone, .size = s_grid.zone_length, .dst = text,
                            .capacity = sizeof(text));
-            cli_message_put(&(CliMessageCfg){.id = "db-grid.time-zone",
+            command_line_message_put(&(MessageCfg){.id = "db-grid.time-zone",
                                              .out = &line,
                                              .names = (const char *const[]){"zone"},
                                              .values = (const char *const[]){text},
@@ -335,7 +335,7 @@ EMBED_INLINE int head_taken(const GridCtx *args)
     const unsigned long long columns = (args->count * sizeof(GridColumn) + 7ULL) & ~7ULL;
     const unsigned long long lines = (unsigned long long)args->rows * sizeof(GridLine);
     const unsigned long long bytes = columns + lines + args->size + 1ULL;
-    unsigned char *const head = g_platform_guard->temporary_buf_alloc(bytes, g_cli_db_pane_owner);
+    unsigned char *const head = g_platform_guard->temporary_buf_alloc(bytes, g_db_pane_owner);
     if (head == NULL)
     {
         return 0;
@@ -358,7 +358,7 @@ EMBED_INLINE int head_taken(const GridCtx *args)
 EMBED_INLINE int head_stored(const GridCtx *args)
 {
     (void)args;
-    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(s_grid.head_bytes, g_cli_db_pane_owner);
+    const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(s_grid.head_bytes, g_db_pane_owner);
     if (cell != NULL)
     {
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -366,10 +366,10 @@ EMBED_INLINE int head_stored(const GridCtx *args)
     }
     if (s_grid.head_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_grid.head_cell, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(s_grid.head_cell, g_db_pane_owner);
     }
     s_grid.head_cell = cell;
-    g_platform_guard->buf_release(s_grid.head_positioned, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(s_grid.head_positioned, g_db_pane_owner);
     s_grid.head_positioned = NULL;
     s_grid.head_bytes = 0ULL;
     s_grid.column = NULL;
@@ -398,16 +398,16 @@ static void cli_db_grid_clear_run(const CliDbGridCfg *args)
     EMBED_CALL(stretch_released, GridCtx, .rows = 0u);
     if (s_grid.head_cell != NULL)
     {
-        (void)g_platform_guard->movable_buf_release(s_grid.head_cell, g_cli_db_pane_owner);
+        (void)g_platform_guard->movable_buf_release(s_grid.head_cell, g_db_pane_owner);
     }
-    g_platform_guard->buf_release(s_grid.head_positioned, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(s_grid.head_positioned, g_db_pane_owner);
     memor.set(&(MemoriaCfg){.dst = &s_grid, .val = 0, .bytes = sizeof(s_grid)});
     if (args->title == NULL)
     {
         return;
     }
     // a run that has not answered yet: its title, and the sentence of its running
-    const unsigned long long title_length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long title_length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = NAME_MAX_LEN});
     if (!EMBED_CALL(head_taken, GridCtx, .count = 0ULL, .rows = 0u, .size = title_length))
     {
         return;
@@ -416,7 +416,7 @@ static void cli_db_grid_clear_run(const CliDbGridCfg *args)
     EMBED_CALL(title_retained, GridCtx, .text = args->title, .size = title_length);
     (void)EMBED_CALL(head_stored, GridCtx, .rows = 0u);
     VerbaLinea line = {s_grid.sentence, sizeof(s_grid.sentence), 0ULL};
-    cli_message_put(&(CliMessageCfg){.id = "db-grid.running-on",
+    command_line_message_put(&(MessageCfg){.id = "db-grid.running-on",
                                      .out = &line,
                                      .names = (const char *const[]){"title"},
                                      .values = (const char *const[]){args->title},
@@ -439,7 +439,7 @@ static void cli_db_grid_clear_job(void *context)
 void cli_db_grid_clear(const CliDbGridCfg *args)
 {
     CliDbGridClearJob job = {args};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_clear_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_clear_job, &job);
 }
 
 // the failure `failure` adopted for the connection `title`: its lines, the message with its code, the detail and the
@@ -451,9 +451,9 @@ EMBED_INLINE int failure_adopted(const CliDbGridCfg *args)
     EMBED_CALL(cli_db_wire_out.db_failure_write, CliDbWireOutCfg, .failure_read = args->failure, .out = &out);
     const unsigned long long length = mmgr_line_finish(&out);
     // Explicit cast narrows the newline count to the rows' width, which a grid's text stays below
-    const unsigned int lines = 1u + (unsigned int)EMBED_CALL(cli_text_size_byte.count, CliTextSizeByteCfg,
+    const unsigned int lines = 1u + (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg,
                                                              .text = written, .size = length, .byte = '\n');
-    const unsigned long long title_length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long title_length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = NAME_MAX_LEN});
     if (!EMBED_CALL(head_taken, GridCtx, .count = 0ULL, .rows = lines, .size = title_length + 1ULL + length))
     {
         return 0;
@@ -530,34 +530,34 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
         return (args->failure != NULL) && EMBED_CALL(failure_adopted, CliDbGridCfg, .failure = args->failure,
                                                      .title = (args->title != NULL) ? args->title : "");
     }
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+    const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = args->answer, .size = args->size, .nodes_more = 0u,
-                                         .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_db_pane_owner);
-    if (root == CLI_JSON_NONE)
+                                         .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner);
+    if (root == JSON_NONE)
     {
         return 0;
     }
-    const unsigned int columns = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+    const unsigned int columns = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = root, .name = "columns");
-    const unsigned int rows = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+    const unsigned int rows = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                          .object = root, .name = "rows");
-    const unsigned int done = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+    const unsigned int done = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                          .object = root, .name = "done");
-    const unsigned int notices = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+    const unsigned int notices = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = root, .name = "notices");
-    const unsigned int zone = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+    const unsigned int zone = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                          .object = root, .name = "zone");
-    const unsigned int ms = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+    const unsigned int ms = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                        .object = root, .name = "ms");
-    const int has_columns = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json,
+    const int has_columns = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                        .node = columns, .type = CFG_JSON_ARRAY);
     const unsigned int column_count = has_columns ? json.node[columns].count : 0u;
-    const unsigned int notice_count = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+    const unsigned int notice_count = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                  .json_read = &json, .node = notices, .type = CFG_JSON_ARRAY)
                                           ? json.node[notices].count
                                           : 0u;
@@ -565,24 +565,24 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
     const unsigned long long zone_length = EMBED_CALL(string_length, GridCtx, .json = &json, .node = zone);
     // with no columns the rows are the notices, or what the statement did where it gave none
     const unsigned int lines = has_columns ? 0u : ((notice_count != 0u) ? notice_count : 1u);
-    const unsigned long long title_length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = CLI_NAME_MAX_LEN});
+    const unsigned long long title_length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = NAME_MAX_LEN});
     unsigned long long texts = title_length + 1ULL + tag_length + 1ULL + zone_length + 1ULL;
     for (unsigned int at = 0u; at < column_count; at += 1u)
     {
-        const unsigned int column = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+        const unsigned int column = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                .json_read = &json, .array = columns, .index = at);
         texts += EMBED_CALL(string_length, GridCtx, .json = &json,
-                            .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                .json_read = &json, .object = column, .name = "name")) +
                  EMBED_CALL(string_length, GridCtx, .json = &json,
-                            .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                .json_read = &json, .object = column, .name = "type")) +
                  2ULL;
     }
     for (unsigned int at = 0u; at < notice_count; at += 1u)
     {
         texts += EMBED_CALL(string_length, GridCtx, .json = &json,
-                            .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                .json_read = &json, .array = notices, .index = at)) +
                  1ULL;
     }
@@ -594,25 +594,25 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
         EMBED_CALL(title_retained, GridCtx, .text = args->title, .size = title_length);
         used += title_length + 1ULL;
         unsigned long long length = 0ULL;
-        const char *const tag = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const tag = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                            .json_read = &json, .node = done, .length_pointer = &length);
         s_grid.tag = EMBED_CALL(head_put, GridCtx, .text = tag, .size = tag_length, .count = used);
         s_grid.tag_length = tag_length;
         used += tag_length + 1ULL;
-        const char *const zone_text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const zone_text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                  .json_read = &json, .node = zone, .length_pointer = &length);
         s_grid.zone = EMBED_CALL(head_put, GridCtx, .text = zone_text, .size = zone_length, .count = used);
         s_grid.zone_length = zone_length;
         used += zone_length + 1ULL;
         for (unsigned int at = 0u; at < column_count; at += 1u)
         {
-            const unsigned int column = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+            const unsigned int column = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                    .json_read = &json, .array = columns, .index = at);
             GridColumn *const positioned = &s_grid.column[at];
             *positioned = (GridColumn){0};
             const char *const label =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = &json, .object = column, .name = "name"),
                            .length_pointer = &length);
             positioned->label_length = (label != NULL) ? length : 0ULL;
@@ -620,8 +620,8 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
                 EMBED_CALL(head_put, GridCtx, .text = label, .size = positioned->label_length, .count = used);
             used += positioned->label_length + 1ULL;
             const char *const type =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = &json, .object = column, .name = "type"),
                            .length_pointer = &length);
             positioned->type_length = (type != NULL) ? length : 0ULL;
@@ -629,16 +629,16 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
                 EMBED_CALL(head_put, GridCtx, .text = type, .size = positioned->type_length, .count = used);
             used += positioned->type_length + 1ULL;
             positioned->numeric =
-                EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json,
-                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                               .json_read = &json, .object = column, .name = "numeric"),
                            .type = CFG_JSON_TRUE);
         }
         for (unsigned int at = 0u; at < notice_count; at += 1u)
         {
             const char *const notice =
-                EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-                           .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = &json, .array = notices, .index = at),
                            .length_pointer = &length);
             const unsigned long long notice_length = (notice != NULL) ? length : 0ULL;
@@ -651,7 +651,7 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
             s_grid.line[0] = (GridLine){s_grid.tag, s_grid.tag_length};
         }
         // the first page of rows, as many as the answer carries
-        const unsigned int page = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+        const unsigned int page = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                              .json_read = &json, .node = rows, .type = CFG_JSON_ARRAY)
                                       ? json.node[rows].count
                                       : 0u;
@@ -660,16 +660,16 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
         s_grid.read = has_columns ? page : 0ULL;
         s_grid.done = (tag_length != 0ULL) || !has_columns;
         unsigned long long ms_length = 0ULL;
-        const char *const ms_text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+        const char *const ms_text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                                .json_read = &json, .node = ms, .length_pointer = &ms_length);
-        for (unsigned long long at = 0ULL; (ms_text == NULL) && (ms != CLI_JSON_NONE) && (at < json.node[ms].length);
+        for (unsigned long long at = 0ULL; (ms_text == NULL) && (ms != JSON_NONE) && (at < json.node[ms].length);
              at += 1ULL)
         {
             // a digit's value, 0 to 9
             s_grid.ms = (s_grid.ms * 10ULL) + (unsigned long long)(json.text[json.node[ms].text + at] - '0');
         }
     }
-    g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(json.node, g_db_pane_owner);
     if (adopted)
     {
         EMBED_CALL(widths_positioned, GridCtx, .rows = 0u);
@@ -704,7 +704,7 @@ static void cli_db_grid_adopt_job(void *context)
 int cli_db_grid_adopt(const CliDbGridCfg *args)
 {
     CliDbGridAdoptJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_adopt_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_adopt_job, &job);
     return job.out;
 }
 
@@ -730,7 +730,7 @@ static void cli_db_grid_title_job(void *context)
 const char *cli_db_grid_title(const CliDbGridCfg *args)
 {
     CliDbGridTitleJob job = {args, NULL};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_title_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_title_job, &job);
     return job.out;
 }
 
@@ -756,7 +756,7 @@ static void cli_db_grid_head_text_job(void *context)
 const char *cli_db_grid_head_text(const CliDbGridCfg *args)
 {
     CliDbGridHeadTextJob job = {args, NULL};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_head_text_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_head_text_job, &job);
     return job.out;
 }
 
@@ -782,7 +782,7 @@ static void cli_db_grid_columns_job(void *context)
 unsigned int cli_db_grid_columns(const CliDbGridCfg *args)
 {
     CliDbGridColumnsJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_columns_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_columns_job, &job);
     return job.out;
 }
 
@@ -834,7 +834,7 @@ static void cli_db_grid_column_job(void *context)
 int cli_db_grid_column(const CliDbGridCfg *args)
 {
     CliDbGridColumnJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_column_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_column_job, &job);
     return job.out;
 }
 
@@ -864,7 +864,7 @@ static void cli_db_grid_rows_job(void *context)
 unsigned long long cli_db_grid_rows(const CliDbGridCfg *args)
 {
     CliDbGridRowsJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_rows_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_rows_job, &job);
     return job.out;
 }
 
@@ -903,10 +903,10 @@ static int cli_db_grid_row_run(const CliDbGridCfg *args)
     }
     if (args->at >= s_grid.read)
     {
-        EMBED_CALL(
-            row_worded, GridCtx, .dst = (char *)(void *)row, .count = CLI_DB_GRID_ROW_MORE,
-            .text = cli_message("db-grid.loading-more"),
-            .size = cellul.len(&(CatenaFinitaCfg){.src = cli_message("db-grid.loading-more"), .cap = CLI_POOL_BYTES}));
+        EMBED_CALL(row_worded, GridCtx, .dst = (char *)(void *)row, .count = CLI_DB_GRID_ROW_MORE,
+                   .text = command_line_message("db-grid.loading-more"),
+                   .size = cellul.len(
+                       &(CatenaFinitaCfg){.src = command_line_message("db-grid.loading-more"), .cap = POOL_BYTES}));
         return 1;
     }
     const int stored = (args->at >= s_grid.first) && (args->at < s_grid.first + s_grid.stored);
@@ -939,7 +939,7 @@ static void cli_db_grid_row_job(void *context)
 int cli_db_grid_row(const CliDbGridCfg *args)
 {
     CliDbGridRowJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_row_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_row_job, &job);
     return job.out;
 }
 
@@ -993,7 +993,7 @@ static void cli_db_grid_cell_job(void *context)
 int cli_db_grid_cell(const CliDbGridCfg *args)
 {
     CliDbGridCellJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_cell_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_cell_job, &job);
     return job.out;
 }
 
@@ -1020,7 +1020,7 @@ static void cli_db_grid_reach_job(void *context)
 void cli_db_grid_reach(const CliDbGridCfg *args)
 {
     CliDbGridReachJob job = {args};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_reach_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_reach_job, &job);
 }
 
 // whether the stretch stored covers the rows in view the run has or can give
@@ -1056,7 +1056,7 @@ static void cli_db_grid_deadline_ms_job(void *context)
 unsigned long long cli_db_grid_deadline_ms(const CliDbGridStepCfg *args)
 {
     CliDbGridDeadlineMsJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_deadline_ms_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_deadline_ms_job, &job);
     return job.out;
 }
 
@@ -1082,7 +1082,7 @@ static void cli_db_grid_stored_job(void *context)
 unsigned long long cli_db_grid_stored(const CliDbGridCfg *args)
 {
     CliDbGridStoredJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_stored_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_stored_job, &job);
     return job.out;
 }
 
@@ -1108,7 +1108,7 @@ static void cli_db_grid_open_job(void *context)
 CliDbOpen *cli_db_grid_open(const CliDbGridCfg *args)
 {
     CliDbGridOpenJob job = {args, NULL};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_open_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_open_job, &job);
     return job.out;
 }
 
@@ -1160,47 +1160,47 @@ static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridRe
     {
         return 0;
     }
-    char *const answer = g_platform_guard->temporary_buf_alloc(GRID_ANSWER, g_cli_db_pane_owner);
+    char *const answer = g_platform_guard->temporary_buf_alloc(GRID_ANSWER, g_db_pane_owner);
     if (answer == NULL)
     {
         return 0;
     }
     VerbaLinea out = {answer, GRID_ANSWER, 0ULL};
-    const unsigned long long started = cli_clock_milliseconds();
+    const unsigned long long started = clock_milliseconds();
     const int read = EMBED_CALL(cli_db_out_failure_open.rows, CliDbOutFailureOpenCfg, .open = s_grid.open, .from = from,
                                 .count_u64 = to - from, .out = &out, .failure = &cell->failure);
-    const unsigned long long took = cli_clock_milliseconds() - started;
+    const unsigned long long took = clock_milliseconds() - started;
     s_grid.read_ms = ((s_grid.read_ms * (100ULL - CLI_DB_GRID_SHARE)) + (took * CLI_DB_GRID_SHARE)) / 100ULL;
     int changed = 0;
-    CliJson json;
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+    Json json;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = (read && mmgr_line_ok(&out))
-                                  ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                                  ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                .json = &json, .text = answer, .size = out.at, .nodes_more = 0u,
-                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_db_pane_owner)
-                                  : CLI_JSON_NONE;
-    if (root != CLI_JSON_NONE)
+                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
+                                  : JSON_NONE;
+    if (root != JSON_NONE)
     {
-        const unsigned int rows = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+        const unsigned int rows = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                              .object = root, .name = "rows");
-        const unsigned int count = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+        const unsigned int count = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                               .json_read = &json, .node = rows, .type = CFG_JSON_ARRAY)
                                        ? json.node[rows].count
                                        : 0u;
         changed = EMBED_CALL(stretch_positioned, GridCtx, .json = &json, .node = rows, .rows = count, .from = from);
-        const unsigned int read_node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+        const unsigned int read_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                   .json_read = &json, .object = root, .name = "read");
         unsigned long long read_rows = 0ULL;
-        for (unsigned long long at = 0ULL; (read_node != CLI_JSON_NONE) && (at < json.node[read_node].length);
+        for (unsigned long long at = 0ULL; (read_node != JSON_NONE) && (at < json.node[read_node].length);
              at += 1ULL)
         {
             // a digit's value, 0 to 9
             read_rows = (read_rows * 10ULL) + (unsigned long long)(json.text[json.node[read_node].text + at] - '0');
         }
-        const unsigned int done = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
+        const unsigned int done = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                              .object = root, .name = "done");
         const unsigned long long tag_length = EMBED_CALL(string_length, GridCtx, .json = &json, .node = done);
         const int ended = tag_length != 0ULL;
@@ -1211,9 +1211,9 @@ static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridRe
             EMBED_CALL(sentence_positioned, GridCtx, .rows = 0u);
             changed = 1;
         }
-        g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
+        g_platform_guard->buf_release(json.node, g_db_pane_owner);
     }
-    g_platform_guard->buf_release(answer, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(answer, g_db_pane_owner);
     // A read can leave part of the view without rows, or the pool can refuse it. The code does not try that read again
     // until the view moves
     s_grid.refused = !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
@@ -1222,7 +1222,7 @@ static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridRe
 
 static int cli_db_grid_read_ahead_run(const CliDbGridStepCfg *args)
 {
-    CliDbGridReadAheadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_db_owner);
+    CliDbGridReadAheadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_db_owner);
     if (cell == NULL)
     {
         return 0;
@@ -1230,7 +1230,7 @@ static int cli_db_grid_read_ahead_run(const CliDbGridStepCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_db_grid_read_ahead_with(args, cell);
-    g_platform_guard->buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_db_owner);
     return done;
 }
 
@@ -1250,7 +1250,7 @@ static void cli_db_grid_read_ahead_job(void *context)
 int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
 {
     CliDbGridReadAheadJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_read_ahead_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_read_ahead_job, &job);
     return job.out;
 }
 
@@ -1287,7 +1287,7 @@ static void cli_db_grid_pan_job(void *context)
 int cli_db_grid_pan(const CliDbGridStepCfg *args)
 {
     CliDbGridPanJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_pan_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_pan_job, &job);
     return job.out;
 }
 
@@ -1334,6 +1334,6 @@ static void cli_db_grid_key_job(void *context)
 int cli_db_grid_key(const CliDbGridStepCfg *args)
 {
     CliDbGridKeyJob job = {args, 0};
-    cli_job_ring_run(&s_grid_jobs, cli_db_grid_key_job, &job);
+    job_ring_run(&s_grid_jobs, cli_db_grid_key_job, &job);
     return job.out;
 }

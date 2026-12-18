@@ -68,18 +68,18 @@ static void windows_program_written(const char *const *names, unsigned int count
 static char s_lines[1u << 14u];
 static VerbaLinea s_report_lines = {s_lines, sizeof(s_lines), 0ULL};
 static char s_copied[256];
-static char s_program[CLI_PATH_MAX_LEN];
-static char s_app[CLI_PATH_MAX_LEN];
+static char s_program[PATH_MAX_LEN];
+static char s_app[PATH_MAX_LEN];
 
 // a line of the report appended
-static void report_line_recorded(const CliEachLineSizeCfg *args)
+static void report_line_recorded(const EachLineSizeCfg *args)
 {
     mmgr_line_put_n(&s_report_lines, args->line, args->size);
     mmgr_line_ch(&s_report_lines, '\n');
 }
 
 // a copied name appended
-static void name_copied(const CliEachNameCfg *args)
+static void name_copied(const EachNameCfg *args)
 {
     VerbaLinea *const copied = args->context;
     mmgr_line_put(copied, args->name);
@@ -92,7 +92,7 @@ static void assert_found(const char *name, unsigned int found, const char *by)
     const CliLibrary *library = NULL;
     for (unsigned int at = 0u; (library == NULL) && (at < s_report.libraries); at += 1u)
     {
-        library = cellul.eq(&(CatenaFinitaCfg){.src = s_report.library[at].name, .other = name, .cap = CLI_POOL_BYTES})
+        library = cellul.eq(&(CatenaFinitaCfg){.src = s_report.library[at].name, .other = name, .cap = POOL_BYTES})
                       ? &s_report.library[at]
                       : NULL;
     }
@@ -110,31 +110,31 @@ static void program_read(void)
 {
     static const char *const s_main[3] = {"kernel32.dll", "helper.dll", "nowhere.dll"};
     static const char *const s_helper[2] = {"kernel32.dll", "deeper.dll"};
-    static char s_dir[CLI_PATH_MAX_LEN];
-    static char s_tools[1][CLI_PATH_MAX_LEN];
-    char path[CLI_PATH_MAX_LEN];
+    static char s_dir[PATH_MAX_LEN];
+    static char s_tools[1][PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     cli_unity_folder("binary", s_dir);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "app", .joined = s_app);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "tools", .joined = s_tools[0]);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "app", .joined = s_app);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_dir, .relative = "tools", .joined = s_tools[0]);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_app));
     TEST_ASSERT_TRUE(
         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_tools[0]));
     windows_program_written(s_helper, 2u);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tools[0], .relative = "helper.dll", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_tools[0], .relative = "helper.dll", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = s_bytes, .size = sizeof(s_bytes)));
     windows_program_written(s_main, 3u);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_app, .relative = "main.exe", .joined = s_program);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_app, .relative = "main.exe", .joined = s_program);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_program,
                                 .bytes = s_bytes, .size = sizeof(s_bytes)));
     // the tools folder handed as orior's PATH in a movable cell, as the process hands its folders
-    const CarcerMovableEntry *const folders = g_platform_guard->movable_buf_alloc(CLI_PATH_MAX_LEN, g_cli_text_owner);
+    const CarcerMovableEntry *const folders = g_platform_guard->movable_buf_alloc(PATH_MAX_LEN, g_text_owner);
     TEST_ASSERT_NOT_NULL(folders);
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = folders, .offset = 0u, .src = s_tools[0], .bytes = CLI_PATH_MAX_LEN});
+        &(CarcerMovableCfg){.cell = folders, .offset = 0u, .src = s_tools[0], .bytes = PATH_MAX_LEN});
     const int read = EMBED_CALL(cli_binary_path_orior_path.read, CliBinaryPathOriorPathCfg, .path = s_program,
                                 .orior_path = folders, .count = 1u, .report = &s_report, .err_msg = &s_err_msg);
-    (void)g_platform_guard->movable_buf_release(folders, g_cli_text_owner);
+    (void)g_platform_guard->movable_buf_release(folders, g_text_owner);
     TEST_ASSERT_TRUE(read);
 }
 #endif
@@ -168,21 +168,21 @@ void test_windows_the_library_only_impero_finds_is_reported(void)
 }
 
 // a library's name passed on as copied, counted
-static void copied_counted(const CliEachNameCfg *args)
+static void copied_counted(const EachNameCfg *args)
 {
     *(unsigned int *)args->context += 1u;
 }
 
 void test_a_program_whose_path_passes_the_room_of_a_path_copies_nothing(void)
 {
-    static char s_long[CLI_PATH_MAX_LEN + 1u];
+    static char s_long[PATH_MAX_LEN + 1u];
     static CliBinaryReport s_none;
-    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    for (unsigned int at = 0u; at < PATH_MAX_LEN; at += 1u)
     {
         s_long[at] = 'p';
     }
-    s_long[CLI_PATH_MAX_LEN] = '\0';
-    char why[2u * CLI_PATH_MAX_LEN];
+    s_long[PATH_MAX_LEN] = '\0';
+    char why[2u * PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned int copied = 0u;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_binary_path.copy_adjacent, CliBinaryPathCfg, .path = s_long, .report_read = &s_none,
@@ -195,14 +195,14 @@ void test_a_program_whose_path_passes_the_room_of_a_path_copies_nothing(void)
 void test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program(void)
 {
 #if defined(_WIN32)
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     program_read();
     VerbaLinea copied = {s_copied, sizeof(s_copied), 0ULL};
     TEST_ASSERT_TRUE(EMBED_CALL(cli_binary_path.copy_adjacent, CliBinaryPathCfg, .path = s_program,
                                 .report_read = &s_report, .copied = name_copied, .context = &copied,
                                 .err_msg = &s_err_msg));
     CLI_TEST_ASSERT_TEXT("helper.dll\n", s_copied, copied.at);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_app, .relative = "helper.dll", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_app, .relative = "helper.dll", .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path));
 #else
     TEST_IGNORE_MESSAGE("the Windows loader's search");

@@ -44,8 +44,8 @@ EMBED_INLINE unsigned long long references_word(const GradleReferencesCtx *args)
     while (end < args->script->size)
     {
         unsigned long long length = 0ULL;
-        if (!EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg,
-                        .character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->script->text,
+        if (!EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg,
+                        .character = EMBED_CALL(platform_text_at.character, TextAtCfg, .text = args->script->text,
                                                 .size = args->script->size, .at = end, .length = &length)))
         {
             break;
@@ -85,7 +85,7 @@ EMBED_INLINE unsigned int references_chain(const GradleReferencesCtx *args)
     if (count > 0u)
     {
         const unsigned long long end = args->to[count - 1u];
-        const unsigned long long lead = end + EMBED_CALL(cli_text_size_from_u_64s.lead, CliTextSizeFromU64sCfg,
+        const unsigned long long lead = end + EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg,
                                                          .text = text + end, .size = args->script->size - end);
         count -= ((lead < args->script->size) && (text[lead] == '(')) ? 1u : 0u;
     }
@@ -94,7 +94,7 @@ EMBED_INLINE unsigned int references_chain(const GradleReferencesCtx *args)
         popped = 0;
         for (unsigned int at = 0u; at < 9u; at += 1u)
         {
-            if ((cellul.len(&(CatenaFinitaCfg){.src = s_getters[at], .cap = CLI_POOL_BYTES}) ==
+            if ((cellul.len(&(CatenaFinitaCfg){.src = s_getters[at], .cap = POOL_BYTES}) ==
                  args->to[count - 1u] - args->from[count - 1u]) &&
                 (memor.cmp(&(MemoriaCfg){.src = s_getters[at],
                                          .other = text + args->from[count - 1u],
@@ -122,7 +122,7 @@ EMBED_INLINE void references_section_get(const GradleReferencesCtx *args)
     *path_from = 0u;
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = s_names[at], .cap = CLI_POOL_BYTES}) == args->size) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = s_names[at], .cap = POOL_BYTES}) == args->size) &&
             (memor.cmp(&(MemoriaCfg){.src = s_names[at], .other = args->word_text, .bytes = (embed_word)args->size}) ==
              0))
         {
@@ -175,13 +175,13 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
         }
     }
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
-    cli_message_put(&(CliMessageCfg){
+    command_line_message_put(&(MessageCfg){
         .id = "gradle-references.names-no",
         .out = &msg,
         .names = (const char *const[]){"name", "from", "type", "displayed"},
         .values = (const char *const[]){name, text + from[0], type, args->displayed},
-        .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, (unsigned long long)(to[args->count - 1u] - from[0]),
-                                              CLI_MESSAGE_WHOLE, CLI_MESSAGE_WHOLE},
+        .sizes = (const unsigned long long[]){MESSAGE_WHOLE, (unsigned long long)(to[args->count - 1u] - from[0]),
+                                              MESSAGE_WHOLE, MESSAGE_WHOLE},
         .count = 4u});
     const unsigned int finding = EMBED_CALL(
         cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = found, .message = &msg, .lines = lines,
@@ -189,7 +189,7 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
     // each accessor is as long as its alias. Thus a cell of the aliases' texts contains those that the call takes the
     // nearest from
     const unsigned long long capacity = args->aliases->used + 1ULL;
-    char *const accessors = g_platform_guard->temporary_buf_alloc(capacity, g_cli_gradle_owner);
+    char *const accessors = g_platform_guard->temporary_buf_alloc(capacity, g_gradle_owner);
     unsigned long long used = 0ULL;
     for (unsigned int at = 0u; (accessors != NULL) && (at < args->aliases->count); at += 1u)
     {
@@ -211,7 +211,7 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
-        cli_message_put(&(CliMessageCfg){.id = "gradle-references.change",
+        command_line_message_put(&(MessageCfg){.id = "gradle-references.change",
                                          .out = &title,
                                          .names = (const char *const[]){"name"},
                                          .values = (const char *const[]){name},
@@ -226,14 +226,14 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
                    .title = &title, .lines = lines, .from = from[path_from], .to = to[args->count - 1u],
                    .text = adjacent.adjacent[at], .size = adjacent.adjacent_size[at]);
     }
-    g_platform_guard->buf_release(accessors, g_cli_gradle_owner);
+    g_platform_guard->buf_release(accessors, g_gradle_owner);
 }
 
 void cli_gradle_references(const CliVersionCatalogLinesCtx *args)
 {
     const char *const text = args->script->text;
     const unsigned long long size = args->script->size;
-    const unsigned long long name_size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long name_size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     unsigned long long at = 0ULL;
     while (at + name_size + 1u <= size)
     {
@@ -244,10 +244,10 @@ void cli_gradle_references(const CliVersionCatalogLinesCtx *args)
             continue;
         }
         unsigned long long length = 0ULL;
-        const unsigned int before = (at > 0u) ? EMBED_CALL(cli_text_length.character_before, CliTextLengthCfg,
+        const unsigned int before = (at > 0u) ? EMBED_CALL(text_text_length.character_before, TextLengthCfg,
                                                            .text = text, .end_value = at, .length = &length)
                                               : ' ';
-        if (EMBED_CALL(cli_each_character.build_word_character, CliEachLetterCfg, .character = before) ||
+        if (EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg, .character = before) ||
             (before == '.'))
         {
             at += 1u;

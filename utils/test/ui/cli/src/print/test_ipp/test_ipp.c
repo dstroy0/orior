@@ -83,9 +83,9 @@ void tearDown(void)
 {
     if (s_message_allocated)
     {
-        g_platform_guard->buf_release(s_message.group, g_cli_ipp_owner);
+        g_platform_guard->buf_release(s_message.group, g_ipp_owner);
         *(&s_message) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
-        g_platform_guard->buf_release(s_back.group, g_cli_ipp_owner);
+        g_platform_guard->buf_release(s_back.group, g_ipp_owner);
         *(&s_back) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
     }
 }
@@ -159,14 +159,14 @@ void test_a_messages_document_follows_it(void)
 void test_a_messages_memory_is_released_once_it_is_done(void)
 {
     message_decoded();
-    const unsigned long long in_use = mmgr_owner_in_use(g_cli_ipp_owner);
-    g_platform_guard->buf_release(s_message.group, g_cli_ipp_owner);
+    const unsigned long long in_use = mmgr_owner_in_use(g_ipp_owner);
+    g_platform_guard->buf_release(s_message.group, g_ipp_owner);
     *(&s_message) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
-    g_platform_guard->buf_release(s_back.group, g_cli_ipp_owner);
+    g_platform_guard->buf_release(s_back.group, g_ipp_owner);
     *(&s_back) = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
     s_message_allocated = 0;
     TEST_ASSERT_NOT_EQUAL(0ULL, in_use);
-    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_ipp_owner));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_ipp_owner));
 }
 
 void test_a_group_is_found_by_its_tag_a_number_is_read_first_and_a_truth_is_put(void)

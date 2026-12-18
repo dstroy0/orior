@@ -9,7 +9,7 @@
 #include "../../system_calls/query_calls.h"
 
 #if !defined(_WIN32)
-int cli_process_running(const CliPidCtx *args)
+int command_line_process_running(const PidCtx *args)
 {
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = "/proc"))
     {

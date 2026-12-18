@@ -15,7 +15,7 @@ typedef struct
     const char *out;
     unsigned long long size;
     CliCommits *found;
-    void (*each)(const CliIdWhenCreatedCfg *args);
+    void (*each)(const IdWhenCreatedCfg *args);
     void *context;
     const char *folder;
     const char *what;
@@ -31,7 +31,7 @@ EMBED_INLINE void cli_commits_get(const GitListsCtx *args)
     while ((line < end) && (args->found->count < CLI_GIT_COMMITS))
     {
         const char *stop = line;
-        stop += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = stop, .at = 0ULL,
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = stop, .at = 0ULL,
                            .size = (unsigned long long)(end - stop), .set = "\n");
         const char *const next = stop + 1;
         stop -= ((stop > line) && (stop[-1] == '\r')) ? 1 : 0;
@@ -89,7 +89,7 @@ EMBED_INLINE void cli_records(const GitListsCtx *args)
             (const char *)memor.chr(&(MemoriaCfg){.src = record, .bytes = (size_t)(end - record), .val = 0x1eu});
         const char *const stop = (separator != NULL) ? separator : end;
         const char *const next = stop + 1;
-        record += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = record, .at = 0ULL,
+        record += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = record, .at = 0ULL,
                              .size = (unsigned long long)(stop - record), .set = "\n");
         const char *at = record;
         unsigned long long lengths[4] = {0ULL, 0ULL, 0ULL, 0ULL};
@@ -107,9 +107,9 @@ EMBED_INLINE void cli_records(const GitListsCtx *args)
         {
             const char *message_end = stop;
             message_end =
-                message + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = message,
-                                     .at = (unsigned long long)(message_end - message), .set = CLI_TEXT_WHITE);
-            EMBED_CALL(args->each, CliIdWhenCreatedCfg, .context = args->context, .id = fields[0],
+                message + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = message,
+                                     .at = (unsigned long long)(message_end - message), .set = TEXT_WHITE);
+            EMBED_CALL(args->each, IdWhenCreatedCfg, .context = args->context, .id = fields[0],
                        .id_length = lengths[0], .when = when, .made = fields[2],
                        .created_length = (unsigned long long)(message_end - fields[2]));
         }
@@ -118,7 +118,7 @@ EMBED_INLINE void cli_records(const GitListsCtx *args)
 }
 
 // a commit found elsewhere stored, its subject the first line of its message
-static void cli_elsewhere_each(const CliIdWhenCreatedCfg *args)
+static void cli_elsewhere_each(const IdWhenCreatedCfg *args)
 {
     const char *id = args->id;
     long long when = args->when;
@@ -139,7 +139,7 @@ static void cli_elsewhere_each(const CliIdWhenCreatedCfg *args)
         message += (message < (args->made + args->created_length)) ? 1 : 0;
     }
     const char *line_end = message;
-    line_end += EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = line_end, .at = 0ULL,
+    line_end += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = line_end, .at = 0ULL,
                            .size = (unsigned long long)((args->made + args->created_length) - line_end), .set = "\n");
     line_end -= ((line_end > message) && (line_end[-1] == '\r')) ? 1 : 0;
     CliCommit *const one = &found->item[found->count];
@@ -156,7 +156,7 @@ static void cli_elsewhere_each(const CliIdWhenCreatedCfg *args)
 }
 
 // a commit of the branch's own marks each found elsewhere that is the same
-static void cli_ours_each(const CliIdWhenCreatedCfg *args)
+static void cli_ours_each(const IdWhenCreatedCfg *args)
 {
     // Explicit cast reads the context as the record of the call
     CliElsewhere *const elsewhere = (CliElsewhere *)args->context;
@@ -232,11 +232,11 @@ void cli_git_elsewhere(const CliGitRootFileErrMsgCfg *args)
         CliCommit *const commit = &args->found->item[args->found->count];
         args->found->count += 1u;
         commit->id = EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text, .from = id,
-                                .length = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_POOL_BYTES}));
+                                .length = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}));
         commit->when = one->when;
         commit->subject =
             EMBED_CALL(cli_git_text.text_append, CliGitTextCfg, .text = &args->found->text, .from = subject,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = subject, .cap = CLI_POOL_BYTES}));
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = subject, .cap = POOL_BYTES}));
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &elsewhere->found.text);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &elsewhere->made);
@@ -246,8 +246,8 @@ int cli_git_commits(const CliGitRootFileErrMsgCfg *args)
 {
     args->found->count = 0u;
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &args->found->text);
-    char folder[CLI_PATH_MAX_LEN];
-    char displayed[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char displayed[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_git_root_err_msg_internal.adjacent, CliGitRootErrMsgCtx, .root = args->root, .file = args->file,
                     .folder = folder, .displayed = displayed, .err_msg = args->err_msg))
     {
@@ -266,9 +266,9 @@ int cli_git_commits(const CliGitRootFileErrMsgCfg *args)
 
 // git run to show `what` of the file at `displayed` from `folder`, `what` before the colon: what it wrote into `out`,
 // 1, or 0 where it could not
-EMBED_INLINE int cli_show(const GitListsCtx *args)
+EMBED_INLINE int machine_show(const GitListsCtx *args)
 {
-    char named[CLI_PATH_MAX_LEN + CLI_NAME_MAX_LEN];
+    char named[PATH_MAX_LEN + NAME_MAX_LEN];
     VerbaLinea line = {named, sizeof(named), 0ULL};
     mmgr_line_put(&line, args->what);
     mmgr_line_ch(&line, ':');
@@ -291,8 +291,8 @@ EMBED_INLINE int cli_show(const GitListsCtx *args)
 
 int cli_git_text_at(const CliGitRootFileCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char displayed[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char displayed[PATH_MAX_LEN];
     if (!EMBED_CALL(cli_git_root_err_msg_internal.adjacent, CliGitRootErrMsgCtx, .root = args->root, .file = args->file,
                     .folder = folder, .displayed = displayed, .err_msg = args->err_msg))
     {
@@ -300,17 +300,17 @@ int cli_git_text_at(const CliGitRootFileCfg *args)
     }
     if (!EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id))
     {
-        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-commit",
+        command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->id},
                                          .count = 1u});
         return 0;
     }
-    if (!EMBED_CALL(cli_show, GitListsCtx, .folder = folder, .what = args->id, .displayed = displayed,
+    if (!EMBED_CALL(machine_show, GitListsCtx, .folder = folder, .what = args->id, .displayed = displayed,
                     .out_verba_linea_pointer = args->out))
     {
-        cli_message_put(&(CliMessageCfg){.id = "git-lists.not",
+        command_line_message_put(&(MessageCfg){.id = "git-lists.not",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file", "id"},
                                          .values = (const char *const[]){args->file, args->id},
@@ -322,30 +322,30 @@ int cli_git_text_at(const CliGitRootFileCfg *args)
 
 int cli_git_text_before(const CliGitRootFileCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char displayed[CLI_PATH_MAX_LEN];
-    char why[CLI_NAME_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char displayed[PATH_MAX_LEN];
+    char why[NAME_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    char parent[CLI_NAME_MAX_LEN];
+    char parent[NAME_MAX_LEN];
     VerbaLinea line = {parent, sizeof(parent), 0ULL};
     mmgr_line_put(&line, args->id);
     mmgr_line_put(&line, "^1");
     return EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id) && (mmgr_line_finish(&line) != 0ULL) &&
            EMBED_CALL(cli_git_root_err_msg_internal.adjacent, CliGitRootErrMsgCtx, .root = args->root,
                       .file = args->file, .folder = folder, .displayed = displayed, .err_msg = &err_msg) &&
-           EMBED_CALL(cli_show, GitListsCtx, .folder = folder, .what = parent, .displayed = displayed,
+           EMBED_CALL(machine_show, GitListsCtx, .folder = folder, .what = parent, .displayed = displayed,
                       .out_verba_linea_pointer = args->out);
 }
 
 int cli_git_head_text(const CliGitRootFileStageCfg *args)
 {
-    char folder[CLI_PATH_MAX_LEN];
-    char displayed[CLI_PATH_MAX_LEN];
-    char why[CLI_NAME_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    char displayed[PATH_MAX_LEN];
+    char why[NAME_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_git_root_err_msg_internal.adjacent, CliGitRootErrMsgCtx, .root = args->root,
                       .file = args->file, .folder = folder, .displayed = displayed, .err_msg = &err_msg) &&
-           EMBED_CALL(cli_show, GitListsCtx, .folder = folder, .what = "HEAD", .displayed = displayed,
+           EMBED_CALL(machine_show, GitListsCtx, .folder = folder, .what = "HEAD", .displayed = displayed,
                       .out_verba_linea_pointer = args->out);
 }
 
@@ -361,8 +361,8 @@ int cli_git_new_by(const CliGitRootIdCfg *args)
                            .count = 4u, .result = result);
     const char *from = result->out;
     const char *to = result->out + result->out_size;
-    to = from + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = from,
-                           .at = (unsigned long long)(to - from), .set = CLI_TEXT_WHITE);
+    to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = from,
+                           .at = (unsigned long long)(to - from), .set = TEXT_WHITE);
     const char *const nul = memor.chr(&(MemoriaCfg){.src = from, .val = 0, .bytes = (unsigned long long)(to - from)});
     const char *const zero = (nul != NULL) ? nul : to;
     found = found && (zero < to);
@@ -381,14 +381,14 @@ int cli_git_touch(const CliGitRootErrMsgCfg *args)
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &args->found_touched_list_pointer->text);
     if (!EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id))
     {
-        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-commit",
+        command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->id},
                                          .count = 1u});
         return 0;
     }
-    char parent[CLI_NAME_MAX_LEN];
+    char parent[NAME_MAX_LEN];
     VerbaLinea line = {parent, sizeof(parent), 0ULL};
     mmgr_line_put(&line, args->id);
     mmgr_line_put(&line, "^1");
@@ -404,7 +404,7 @@ int cli_git_touch(const CliGitRootErrMsgCfg *args)
                     .count = 9u, .result = result))
     {
         EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
-        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-commit",
+        command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->id},

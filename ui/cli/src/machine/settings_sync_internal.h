@@ -28,7 +28,7 @@ typedef struct CliSettingsSyncCtx CliSettingsSyncCtx;
 // as the work that reads them begins, and goes back as that work ends
 typedef struct
 {
-    CliJson json;
+    Json json;
 } CliSettingsSyncWorkState;
 
 // a work state begun empty, and its tree given back (settings_sync.c)
@@ -52,9 +52,9 @@ const char *cli_transferred_value(const CliSettingsSyncTransferredAtCtx *args);
 int cli_settings_sync_machine(const CliSettingsSyncCtx *args);
 // `size` bytes of settings text read into the work state's tree as an object, an empty one where it is no object. The
 // tree begins afresh in a cell sized to it. It has work state over for `adjacent` bytes of settings that the call reads
-// beside it and copies into it. The object, CLI_JSON_NONE where the pool refuses the tree's cell
+// beside it and copies into it. The object, JSON_NONE where the pool refuses the tree's cell
 unsigned int cli_settings_sync_settings_get(const CliSettingsSyncWorkStateCtx *args);
-// settings text read beside what the work state's tree contains, as an object. The object, CLI_JSON_NONE where the pool
+// settings text read beside what the work state's tree contains, as an object. The object, JSON_NONE where the pool
 // refuses the tree's cell
 unsigned int cli_settings_sync_settings_adjacent(const CliSettingsSyncWorkStateCtx *args);
 // the object written with its keys in order, as settings.json has them, into `out`
@@ -69,16 +69,16 @@ void cli_settings_sync_files(const CliSettingsSyncFolderCtx *args);
 #define CLI_ALLOCATING_FILES 4096u
 
 // the bytes of an import's files and whether each was there before, a cell of whoever reads or writes it
-#define CLI_ALLOCATING_BYTES ((unsigned long long)CLI_ALLOCATING_FILES * (CLI_NAME_MAX_LEN + 1ULL))
+#define CLI_ALLOCATING_BYTES ((unsigned long long)CLI_ALLOCATING_FILES * (NAME_MAX_LEN + 1ULL))
 
 // An import as saved: its id, when, from where, and each file it wrote with whether one was there before
 typedef struct
 {
     char id[32];
     unsigned long long at;
-    char from[CLI_PATH_MAX_LEN];
+    char from[PATH_MAX_LEN];
     unsigned int files;
-    char (*place)[CLI_NAME_MAX_LEN];
+    char (*place)[NAME_MAX_LEN];
     unsigned char *existed;
 } CliAllocating;
 

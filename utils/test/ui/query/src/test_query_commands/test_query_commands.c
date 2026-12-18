@@ -262,7 +262,7 @@ static int s_ready;
 static char s_error[1024];
 
 // a line printed, recorded
-static void line_recorded(const CliEachLineSizeCfg *args)
+static void line_recorded(const EachLineSizeCfg *args)
 {
     VerbaLinea line = {s_printed, sizeof(s_printed), 0ULL};
     mmgr_line_put_n(&line, args->line, args->size);
@@ -271,14 +271,14 @@ static void line_recorded(const CliEachLineSizeCfg *args)
 
 void setUp(void)
 {
-    char found[CLI_PATH_MAX_LEN];
+    char found[PATH_MAX_LEN];
     cli_unity_begun();
     commands_set_up();
     if (s_ready)
     {
         return;
     }
-    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    if (!EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found))
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
@@ -364,7 +364,7 @@ void test_no_command_is_refused_with_the_list(void)
 // the case's context and run, and why a call failed
 static QueryContext s_context;
 static QueryRun s_run;
-static char s_why[CLI_ERR_MSG_MAX_LEN];
+static char s_why[ERR_MSG_MAX_LEN];
 static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
 static const unsigned char s_blob[2] = {'a', 'b'};
 

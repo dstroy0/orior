@@ -78,7 +78,7 @@ typedef struct
 // whether `size` bytes of `text` are `word`
 EMBED_INLINE int curl_is(const RequestsCurlCtx *args)
 {
-    return (cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = CLI_POOL_BYTES}) == args->size) &&
+    return (cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = POOL_BYTES}) == args->size) &&
            (memor.cmp(&(MemoriaCfg){.src = args->text, .other = args->word_text, .bytes = (embed_word)args->size}) ==
             0);
 }
@@ -88,7 +88,7 @@ EMBED_INLINE int curl_has(const RequestsCurlCtx *args)
 {
     for (unsigned int at = 0u; at < args->read->headers; at += 1u)
     {
-        if ((args->read->name[at].size == cellul.len(&(CatenaFinitaCfg){.src = args->lower, .cap = CLI_POOL_BYTES})) &&
+        if ((args->read->name[at].size == cellul.len(&(CatenaFinitaCfg){.src = args->lower, .cap = POOL_BYTES})) &&
             EMBED_CALL(cli_requests_text_size_needle_internal.contains, CliRequestsTextSizeNeedleCtx,
                        .text = args->read->name[at].at, .size = args->read->name[at].size, .needle = args->lower))
         {
@@ -208,7 +208,7 @@ EMBED_INLINE int curl_data_put(const RequestsCurlCtx *args)
                           .lower = json_lower[index]) ||
                EMBED_CALL(curl_header, RequestsCurlCtx, .curl = args->curl, .read_out = args->read_out,
                           .name = json[index],
-                          .name_size = cellul.len(&(CatenaFinitaCfg){.src = json[index], .cap = CLI_POOL_BYTES}),
+                          .name_size = cellul.len(&(CatenaFinitaCfg){.src = json[index], .cap = POOL_BYTES}),
                           .value = "application/json", .value_size = 16u);
         index += 1u;
     }
@@ -404,11 +404,11 @@ EMBED_INLINE int curl_flag(const RequestsCurlCtx *args)
         *at += 1u;
         if (*at >= args->curl->words.count)
         {
-            char flag[CLI_NAME_MAX_LEN];
+            char flag[NAME_MAX_LEN];
             VerbaLinea flag_line = {flag, sizeof(flag), 0ULL};
             (void)mmgr_line_put_n(&flag_line, args->flag.at, args->flag.size);
             (void)mmgr_line_finish(&flag_line);
-            cli_message_put(&(CliMessageCfg){.id = "requests-curl.option-needs-value",
+            command_line_message_put(&(MessageCfg){.id = "requests-curl.option-needs-value",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"option"},
                                              .values = (const char *const[]){flag},
@@ -422,7 +422,7 @@ EMBED_INLINE int curl_flag(const RequestsCurlCtx *args)
                                 .flag = args->flag, .value = value.at, .value_size = value.size, .valued = takes_value);
     if (!fits)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-curl.curl-command-larger-than"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-curl.curl-command-larger-than"));
     }
     return fits;
 }
@@ -433,19 +433,19 @@ EMBED_INLINE void curl_file_name(const RequestsCurlCtx *args)
 {
     unsigned long long *start = args->start;
     unsigned long long *length = args->length;
-    const char *const separators = g_cli_system_facts.path_separators;
+    const char *const separators = g_system_facts.path_separators;
     unsigned long long end = args->size;
     for (;;)
     {
         while ((end > 0u) && (cellul.chr(&(CatenaFinitaCfg){
-                                  .src = separators, .cap = CLI_POOL_BYTES, .byte = args->path[end - 1u]}) != NULL))
+                                  .src = separators, .cap = POOL_BYTES, .byte = args->path[end - 1u]}) != NULL))
         {
             end -= 1u;
         }
         const int dot =
             (end > 0u) && (args->path[end - 1u] == '.') &&
             ((end == 1u) || (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = separators, .cap = CLI_POOL_BYTES, .byte = args->path[end - 2u]}) != NULL));
+                                 .src = separators, .cap = POOL_BYTES, .byte = args->path[end - 2u]}) != NULL));
         if (!dot || (end == 1u))
         {
             break;
@@ -454,7 +454,7 @@ EMBED_INLINE void curl_file_name(const RequestsCurlCtx *args)
     }
     unsigned long long begin = end;
     while ((begin > 0u) && (cellul.chr(&(CatenaFinitaCfg){
-                                .src = separators, .cap = CLI_POOL_BYTES, .byte = args->path[begin - 1u]}) == NULL))
+                                .src = separators, .cap = POOL_BYTES, .byte = args->path[begin - 1u]}) == NULL))
     {
         begin -= 1u;
     }
@@ -584,12 +584,12 @@ EMBED_INLINE int curl_read(const RequestsCurlCtx *args)
     }
     if (!mmgr_line_ok(&args->curl->created_line) || !mmgr_line_ok(&args->curl->body_line))
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-curl.curl-command-larger-than"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-curl.curl-command-larger-than"));
         return 0;
     }
     if (args->curl->read.url.at == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-curl.curl-command-no-url"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-curl.curl-command-no-url"));
         return 0;
     }
     return 1;
@@ -603,10 +603,10 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
                .end = &end);
     const char *text = args->line_text + start;
     unsigned long long length = end - start;
-    CliCurlWorkState *const curl = g_platform_guard->temporary_buf_alloc(sizeof(*curl), g_cli_requests_owner);
+    CliCurlWorkState *const curl = g_platform_guard->temporary_buf_alloc(sizeof(*curl), g_requests_owner);
     if (curl == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-curl.not-enough-memory-read"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-curl.not-enough-memory-read"));
         return 0;
     }
     const int cmd = EMBED_CALL(cli_requests_text_size_needle_internal.contains, CliRequestsTextSizeNeedleCtx,
@@ -628,13 +628,13 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
                           .words = &curl->words, .err_msg = args->err_msg);
     if (cmd && !mmgr_line_ok(&uncareted))
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-curl.curl-command-larger-than"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-curl.curl-command-larger-than"));
     }
     if (read && ((curl->words.count == 0u) || !EMBED_CALL(curl_is, RequestsCurlCtx, .curl = curl,
                                                           .text = curl->words.text + curl->words.word_text[0].at,
                                                           .size = curl->words.word_text[0].size, .word_text = "curl")))
     {
-        mmgr_line_put(args->err_msg, cli_message("requests-curl.text-not-curl-command"));
+        mmgr_line_put(args->err_msg, command_line_message("requests-curl.text-not-curl-command"));
         read = 0;
     }
     read = read && EMBED_CALL(curl_read, RequestsCurlCtx, .curl = curl, .err_msg = args->err_msg);
@@ -645,16 +645,16 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
         read = mmgr_line_ok(&written);
         if (!read)
         {
-            mmgr_line_put(args->err_msg, cli_message("requests-curl.curl-command-larger-than"));
+            mmgr_line_put(args->err_msg, command_line_message("requests-curl.curl-command-larger-than"));
         }
     }
     if (read)
     {
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = args->out,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                    .text = curl->written, .length = written.at);
     }
     // a request's headers may carry a secret, and the pool leaves a cell as it is
     mmgr_buf_zero(curl, sizeof(*curl));
-    g_platform_guard->buf_release(curl, g_cli_requests_owner);
+    g_platform_guard->buf_release(curl, g_requests_owner);
     return read;
 }

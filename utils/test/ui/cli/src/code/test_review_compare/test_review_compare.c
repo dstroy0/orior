@@ -34,29 +34,29 @@ typedef struct
 static const TestDeclared *s_declared;
 static unsigned int s_declareds;
 
-static void declared_given(const CliSymbolsPathTextSizeCfg *args)
+static void declared_given(const SymbolsPathTextSizeCfg *args)
 {
     if (s_declared == NULL)
     {
-        cli_symbols_declare(args);
+        symbols_declare(args);
         return;
     }
     for (unsigned int at = 0u; (args->size > 0ULL) && (at < s_declareds); at += 1u)
     {
-        EMBED_CALL(args->each_declared, CliDeclaredCfg, .context = args->context, .name = s_declared[at].name,
+        EMBED_CALL(args->each_declared, DeclaredCfg, .context = args->context, .name = s_declared[at].name,
                    .length = CLI_UNITY_LENGTH(s_declared[at].name), .type = s_declared[at].type,
                    .line = s_declared[at].line);
     }
 }
 
-static const CliSymbolsPathTextSizeNs s_test_symbols = {.declare = declared_given, .complete = cli_symbols_complete};
+static const SymbolsPathTextSizeNs s_test_symbols = {.declare = declared_given, .complete = symbols_complete};
 
 // the source compiled here, its share and its reader the test's
 #define cli_review_one_internal s_test_review_one
-#define cli_symbols_path_text_size s_test_symbols
+#define symbols_path_text_size s_test_symbols
 #include "ui/cli/src/code/review_compare.c"
 #undef cli_review_one_internal
-#undef cli_symbols_path_text_size
+#undef symbols_path_text_size
 
 // the review, its texts and calls, and the comparison's capacity, all of the suite's own
 static CliReview s_review;

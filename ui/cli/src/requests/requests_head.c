@@ -6,7 +6,7 @@
 #include "../editor/archive.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 
 int cli_requests_head_store(const CliRequestsTextSizeAnswerCtx *args)
 {
@@ -73,10 +73,10 @@ typedef struct
 // whether the request has a header named `name`, ASCII case aside
 EMBED_INLINE int head_has(const RequestsHeadCtx *args)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
     for (unsigned int at = 0u; at < args->hop->headers; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = args->hop->header_name[at], .cap = CLI_POOL_BYTES}) == length) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = args->hop->header_name[at], .cap = POOL_BYTES}) == length) &&
             EMBED_CALL(cli_requests_text_size_needle_internal.contains, CliRequestsTextSizeNeedleCtx,
                        .text = args->hop->header_name[at], .size = length, .needle = args->name))
         {
@@ -107,7 +107,7 @@ void cli_requests_head_write(const CliRequestsOutHopCtx *args)
     char host[CLI_REQUESTS_ADDRESS + 16u];
     VerbaLinea host_line = {host, sizeof(host), 0ULL};
     const int bracketed =
-        (cellul.chr(&(CatenaFinitaCfg){.src = args->address_read->host, .cap = CLI_POOL_BYTES, .byte = ':'}) != NULL);
+        (cellul.chr(&(CatenaFinitaCfg){.src = args->address_read->host, .cap = POOL_BYTES, .byte = ':'}) != NULL);
     mmgr_line_put(&host_line, bracketed ? "[" : "");
     mmgr_line_put(&host_line, args->address_read->host);
     mmgr_line_put(&host_line, bracketed ? "]" : "");
@@ -127,15 +127,15 @@ void cli_requests_head_write(const CliRequestsOutHopCtx *args)
         mmgr_line_put(args->out, "\r\n");
     }
     EMBED_CALL(head_free, RequestsHeadCtx, .hop = args->hop, .name = "User-Agent", .lower = "user-agent",
-               .value = "orior/" CLI_VERSION, .out = args->out);
+               .value = "orior/" VERSION, .out = args->out);
     EMBED_CALL(head_free, RequestsHeadCtx, .hop = args->hop, .name = "Accept", .lower = "accept", .value = "*/*",
                .out = args->out);
     EMBED_CALL(head_free, RequestsHeadCtx, .hop = args->hop, .name = "Accept-Encoding", .lower = "accept-encoding",
                .value = "gzip, deflate", .out = args->out);
     const int sends =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "POST", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "PUT", .cap = CLI_POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "PATCH", .cap = CLI_POOL_BYTES}));
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "POST", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "PUT", .cap = POOL_BYTES})) ||
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "PATCH", .cap = POOL_BYTES}));
     if (((args->hop->body_size > 0u) || sends) &&
         !EMBED_CALL(head_has, RequestsHeadCtx, .hop = args->hop, .name = "transfer-encoding"))
     {
@@ -156,7 +156,7 @@ EMBED_INLINE int head_is(const RequestsHeadCtx *args)
 {
     return (args->value_requests_text_pointer != NULL) &&
            (args->value_requests_text_pointer->size ==
-            cellul.len(&(CatenaFinitaCfg){.src = args->lower, .cap = CLI_POOL_BYTES})) &&
+            cellul.len(&(CatenaFinitaCfg){.src = args->lower, .cap = POOL_BYTES})) &&
            EMBED_CALL(cli_requests_text_size_needle_internal.contains, CliRequestsTextSizeNeedleCtx,
                       .text = args->answer->head + args->value_requests_text_pointer->at,
                       .size = args->value_requests_text_pointer->size, .needle = args->lower);
@@ -256,7 +256,7 @@ int cli_requests_is_text(const CliRequestsNameAnswerCtx *args)
     {
         return 0;
     }
-    return EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)args->answer->body,
+    return EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)args->answer->body,
                       .size = args->answer->size) &&
            (memor.chr(&(MemoriaCfg){.src = args->answer->body, .val = 0, .bytes = (embed_word)args->answer->size}) ==
             NULL);

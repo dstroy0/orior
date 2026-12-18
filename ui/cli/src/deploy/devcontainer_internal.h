@@ -58,7 +58,7 @@ unsigned int cli_plan_strings(const CliDevcontainerValueCtx *args);
 unsigned int cli_plan_append(const CliDevcontainerPlanTextCtx *args);
 void cli_plan_list(const CliDevcontainerPlanTextCtx *args);
 // `text` with the description's variables read into `out`, sized for CLI_STRING_MAX_LEN; `path` joined onto `base`
-// into `out`, sized for CLI_PATH_MAX_LEN
+// into `out`, sized for PATH_MAX_LEN
 void cli_plan_expand(const CliDevcontainerOutCtx *args);
 void cli_plan_join(const CliDevcontainerOutBaseCtx *args);
 // each member of the object at token `object` whose value is a string, put at the end of `list`. The call reads its key
@@ -71,9 +71,9 @@ void cli_plan_commands(const CliDevcontainerPlanCtx *args);
 
 struct CliDevcontainerPlanCtx
 {
-    CliPlan *plan;
+    Plan *plan;
     const char *key;
-    CliPlanCommand *commands;
+    PlanCommand *commands;
     unsigned int *count;
     CliDevcontainerDescription *description;
 };
@@ -81,8 +81,8 @@ struct CliDevcontainerPlanCtx
 struct CliDevcontainerObjectCtx
 {
     unsigned int object;
-    CliPlan *plan;
-    CliPlanList *list;
+    Plan *plan;
+    PlanList *list;
     const CliPlanPositions *positions;
     CliDevcontainerDescription *description;
 };
@@ -105,9 +105,9 @@ struct CliDevcontainerOutBaseCtx
 
 struct CliDevcontainerPlanTextCtx
 {
-    CliPlan *plan;
+    Plan *plan;
     const char *text;
-    CliPlanList *list;
+    PlanList *list;
     CliDevcontainerDescription *description;
 };
 

@@ -33,7 +33,7 @@ typedef struct
 // that text the rows use. The code takes the outline's one cell as it reads the first outline
 typedef struct
 {
-    OutlineRow row[CLI_OUTLINE_ROWS];
+    OutlineRow row[OUTLINE_ROWS];
     unsigned int count;
     unsigned int used;
     char text[OUTLINE_TEXT_BYTES];
@@ -48,16 +48,16 @@ static unsigned long long s_outline_text_at;
 
 // The text that the kept outline is of: its key and its serial. A read of the same key at the same serial keeps the
 // outline. An outline of no text has no key.
-static char s_outline_key[CLI_NAME_MAX_LEN];
+static char s_outline_key[NAME_MAX_LEN];
 static unsigned long long s_outline_serial;
 
 // The jobs of the outline, on a claim and job ring of their own. Only a job reads and writes them
-static CliJobRing s_outline_jobs = CLI_JOB_RING_INIT(s_outline_jobs);
+static JobRing s_outline_jobs = JOB_RING_INIT(s_outline_jobs);
 
 // the kept outline let go, none kept
 static void outline_released(void)
 {
-    (void)g_platform_guard->movable_buf_release(s_outline_cell, g_cli_code_owner);
+    (void)g_platform_guard->movable_buf_release(s_outline_cell, g_code_owner);
     s_outline_cell = NULL;
     s_outline_count = 0u;
     s_outline_text_at = 0ULL;
@@ -74,7 +74,7 @@ static void outline_published(void)
     {
         return;
     }
-    s_outline_cell = g_platform_guard->movable_buf_alloc(rows_bytes + s_outline->used, g_cli_code_owner);
+    s_outline_cell = g_platform_guard->movable_buf_alloc(rows_bytes + s_outline->used, g_code_owner);
     if (s_outline_cell == NULL)
     {
         return;
@@ -111,17 +111,17 @@ EMBED_INLINE unsigned int outline_text_append(const OutlineCtx *args)
 }
 
 // a declaration read: a row of it, its name and type copied, where the rows and the text fit it
-static void outline_declared(const CliDeclaredCfg *args)
+static void outline_declared(const DeclaredCfg *args)
 {
     Outline *const outline = s_outline;
-    if (outline->count >= CLI_OUTLINE_ROWS)
+    if (outline->count >= OUTLINE_ROWS)
     {
         return;
     }
     const unsigned int name = EMBED_CALL(outline_text_append, OutlineCtx, .text = args->name, .length = args->length);
     const unsigned int type =
         EMBED_CALL(outline_text_append, OutlineCtx, .text = args->type,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = CLI_NAME_MAX_LEN}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = NAME_MAX_LEN}));
     if ((name == OUTLINE_TEXT_BYTES) || (type == OUTLINE_TEXT_BYTES))
     {
         return;
@@ -132,7 +132,7 @@ static void outline_declared(const CliDeclaredCfg *args)
 
 // each row's indent read off its line in one walk of `length` bytes of `text`, with the rows kept in the order of their
 // lines. Then each row's depth, its indent in steps of the smallest indent of any row. The depth goes no deeper than
-// CLI_OUTLINE_DEEPEST, and it is 0 where no row has an indent
+// OUTLINE_DEEPEST, and it is 0 where no row has an indent
 EMBED_INLINE void outline_depths_read(const OutlineCtx *args)
 {
     Outline *const outline = s_outline;
@@ -151,7 +151,7 @@ EMBED_INLINE void outline_depths_read(const OutlineCtx *args)
             row += 1u;
         }
         // the line's newline found a word at a time, the next line past it
-        at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text, .at = at,
+        at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = at,
                         .size = args->length, .set = "\n") +
              1ULL;
         line += 1ULL;
@@ -165,7 +165,7 @@ EMBED_INLINE void outline_depths_read(const OutlineCtx *args)
     for (unsigned int each = 0u; each < outline->count; each += 1u)
     {
         const unsigned int deep = (step != 0u) ? (outline->row[each].indent + (step / 2u)) / step : 0u;
-        outline->row[each].depth = (deep < CLI_OUTLINE_DEEPEST) ? deep : CLI_OUTLINE_DEEPEST;
+        outline->row[each].depth = (deep < OUTLINE_DEEPEST) ? deep : OUTLINE_DEEPEST;
     }
 }
 
@@ -173,7 +173,7 @@ EMBED_INLINE void outline_depths_read(const OutlineCtx *args)
 static int outline_skeleton(const char *path)
 {
     static const char s_end[] = ".skeleton";
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
     return (length > (sizeof(s_end) - 1u)) &&
            cellul.eq(
                &(CatenaFinitaCfg){.src = path + length - (sizeof(s_end) - 1u), .other = s_end, .cap = sizeof(s_end)});
@@ -196,7 +196,7 @@ EMBED_INLINE unsigned int outline_tree_read(const OutlineCtx *args)
         (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) : 0ULL;
     // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
     void *const cell =
-        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)bytes, g_cli_code_owner) : NULL;
+        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)bytes, g_code_owner) : NULL;
     answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
     Reddo2dSkeleton skeleton;
     unsigned int line = 0u;
@@ -204,20 +204,20 @@ EMBED_INLINE unsigned int outline_tree_read(const OutlineCtx *args)
     {
         EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);
         answer = EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = args->text, .length = length,
-                            .skeleton = &skeleton, .owner = g_cli_code_owner, .line_out = &line);
+                            .skeleton = &skeleton, .owner = g_code_owner, .line_out = &line);
     }
     const unsigned int room =
         (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &skeleton) : 0u;
     Reddo2dTreeRow *const rows =
         (answer == REDDO2D_READ)
-            ? g_platform_guard->temporary_buf_alloc((size_t)room * sizeof(Reddo2dTreeRow), g_cli_code_owner)
+            ? g_platform_guard->temporary_buf_alloc((size_t)room * sizeof(Reddo2dTreeRow), g_code_owner)
             : NULL;
     answer = ((answer == REDDO2D_READ) && (rows == NULL)) ? REDDO2D_NO_CELL : answer;
     const unsigned int count = (answer == REDDO2D_READ)
                                    ? EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &skeleton,
-                                                .rows_out = rows, .room = room, .deepest = CLI_OUTLINE_DEEPEST)
+                                                .rows_out = rows, .room = room, .deepest = OUTLINE_DEEPEST)
                                    : 0u;
-    for (unsigned int at = 0u; (at < count) && (outline->count < CLI_OUTLINE_ROWS); at += 1u)
+    for (unsigned int at = 0u; (at < count) && (outline->count < OUTLINE_ROWS); at += 1u)
     {
         const char *const name =
             EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = &skeleton, .row = &rows[at]);
@@ -238,11 +238,11 @@ EMBED_INLINE unsigned int outline_tree_read(const OutlineCtx *args)
     }
     if (rows != NULL)
     {
-        g_platform_guard->buf_release(rows, g_cli_code_owner);
+        g_platform_guard->buf_release(rows, g_code_owner);
     }
     if (cell != NULL)
     {
-        g_platform_guard->buf_release(cell, g_cli_code_owner);
+        g_platform_guard->buf_release(cell, g_code_owner);
     }
     return answer;
 }
@@ -252,7 +252,7 @@ static int s_outline_refused;
 
 // The declarations and their depths read off the text the document gives, of the path the context holds. A skeleton
 // of reddo2d gives the rows of its tree in their place
-static void outline_text_read(const CliEachTextLengthCfg *args)
+static void outline_text_read(const EachTextLengthCfg *args)
 {
     const char *const path = (const char *)args->context;
     if (outline_skeleton(path))
@@ -261,15 +261,15 @@ static void outline_text_read(const CliEachTextLengthCfg *args)
             EMBED_CALL(outline_tree_read, OutlineCtx, .text = args->text, .length = args->length) != REDDO2D_READ;
         return;
     }
-    EMBED_CALL(cli_symbols_path_text_size.declare, CliSymbolsPathTextSizeCfg, .path = path, .text = args->text,
+    EMBED_CALL(symbols_path_text_size.declare, SymbolsPathTextSizeCfg, .path = path, .text = args->text,
                .size = args->length, .each_declared = outline_declared);
     EMBED_CALL(outline_depths_read, OutlineCtx, .text = args->text, .length = args->length);
 }
 
-static int cli_outline_read_run(const CliOutlineCfg *args)
+static int cli_outline_read_run(const OutlineCfg *args)
 {
-    CliDocumentMarks marks;
-    const int stored = (args->key != NULL) && cli_document_marks(args->key, &marks);
+    DocumentMarks marks;
+    const int stored = (args->key != NULL) && document_marks(args->key, &marks);
     if (!stored || (args->path == NULL))
     {
         outline_released();
@@ -284,15 +284,15 @@ static int cli_outline_read_run(const CliOutlineCfg *args)
     {
         return 0;
     }
-    CliShape shape = {0ULL, 0ULL};
-    if (!EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = args->key, .shape = &shape) ||
-        (shape.lines > CLI_OUTLINE_LINES_MAX))
+    EditorShape shape = {0ULL, 0ULL};
+    if (!EMBED_CALL(document_text.shape, DocumentTextCfg, .key = args->key, .shape = &shape) ||
+        (shape.lines > OUTLINE_LINES_MAX))
     {
         outline_released();
         return 0;
     }
     // the outline built in a cell of this read, then published sized to its rows
-    s_outline = g_platform_guard->temporary_buf_alloc(sizeof(Outline), g_cli_code_owner);
+    s_outline = g_platform_guard->temporary_buf_alloc(sizeof(Outline), g_code_owner);
     if (s_outline == NULL)
     {
         outline_released();
@@ -301,12 +301,12 @@ static int cli_outline_read_run(const CliOutlineCfg *args)
     s_outline->count = 0u;
     s_outline->used = 0u;
     s_outline_refused = 0;
-    const int read = EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key,
+    const int read = EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
                                 .each = outline_text_read, .context = (void *)args->path);
     if (read && s_outline_refused && same_text)
     {
         // the serial stays, and the next read reads the text again
-        g_platform_guard->buf_release(s_outline, g_cli_code_owner);
+        g_platform_guard->buf_release(s_outline, g_code_owner);
         s_outline = NULL;
         return 1;
     }
@@ -322,15 +322,15 @@ static int cli_outline_read_run(const CliOutlineCfg *args)
         (void)mmgr_line_finish(&key);
         s_outline_serial = marks.serial;
     }
-    g_platform_guard->buf_release(s_outline, g_cli_code_owner);
+    g_platform_guard->buf_release(s_outline, g_code_owner);
     s_outline = NULL;
     return 1;
 }
 
-// One cli_outline_read as a job: what the caller asks, and what the job gives back
+// One code_outline_read as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliOutlineCfg *args;
+    const OutlineCfg *args;
     int out;
 } CliOutlineReadJob;
 
@@ -340,23 +340,23 @@ static void cli_outline_read_job(void *context)
     job->out = cli_outline_read_run(job->args);
 }
 
-int cli_outline_read(const CliOutlineCfg *args)
+int code_outline_read(const OutlineCfg *args)
 {
     CliOutlineReadJob job = {args, 0};
-    cli_job_ring_run(&s_outline_jobs, cli_outline_read_job, &job);
+    job_ring_run(&s_outline_jobs, cli_outline_read_job, &job);
     return job.out;
 }
 
-static unsigned int cli_outline_rows_run(const CliOutlineCfg *args)
+static unsigned int cli_outline_rows_run(const OutlineCfg *args)
 {
     (void)args;
     return s_outline_count;
 }
 
-// One cli_outline_rows as a job: what the caller asks, and what the job gives back
+// One outline_rows as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliOutlineCfg *args;
+    const OutlineCfg *args;
     unsigned int out;
 } CliOutlineRowsJob;
 
@@ -366,14 +366,14 @@ static void cli_outline_rows_job(void *context)
     job->out = cli_outline_rows_run(job->args);
 }
 
-unsigned int cli_outline_rows(const CliOutlineCfg *args)
+unsigned int outline_rows(const OutlineCfg *args)
 {
     CliOutlineRowsJob job = {args, 0};
-    cli_job_ring_run(&s_outline_jobs, cli_outline_rows_job, &job);
+    job_ring_run(&s_outline_jobs, cli_outline_rows_job, &job);
     return job.out;
 }
 
-static int cli_outline_row_run(const CliOutlineCfg *args)
+static int cli_outline_row_run(const OutlineCfg *args)
 {
     if (args->at >= s_outline_count)
     {
@@ -411,10 +411,10 @@ static int cli_outline_row_run(const CliOutlineCfg *args)
     return 1;
 }
 
-// One cli_outline_row as a job: what the caller asks, and what the job gives back
+// One outline_row as a job: what the caller asks, and what the job gives back
 typedef struct
 {
-    const CliOutlineCfg *args;
+    const OutlineCfg *args;
     int out;
 } CliOutlineRowJob;
 
@@ -424,9 +424,9 @@ static void cli_outline_row_job(void *context)
     job->out = cli_outline_row_run(job->args);
 }
 
-int cli_outline_row(const CliOutlineCfg *args)
+int outline_row(const OutlineCfg *args)
 {
     CliOutlineRowJob job = {args, 0};
-    cli_job_ring_run(&s_outline_jobs, cli_outline_row_job, &job);
+    job_ring_run(&s_outline_jobs, cli_outline_row_job, &job);
     return job.out;
 }

@@ -41,94 +41,94 @@
 //     glint is white at 70%, and its shadow black at 35%.
 //   - `--lattice-1` to `--lattice-3`.
 //   - `--t1` to `--t8`, and `--t0` to `--t15`.
-static const GuiPalette s_dark = {
-    GUI_RGB(0x13u, 0x13u, 0x31u),
-    GUI_RGB(0x1cu, 0x19u, 0x40u),
-    GUI_RGB(0x1bu, 0x1bu, 0x3du),
-    GUI_RGB(0x0fu, 0x0du, 0x2eu),
-    GUI_RGB(0xdfu, 0xdfu, 0xf0u),
-    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0xb3u),
-    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x66u),
-    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x1au),
-    GUI_RGB(0x6fu, 0xdcu, 0xb4u),
-    GUI_RGB(0x8au, 0xb8u, 0xffu),
-    GUI_RGB(0xb4u, 0x9cu, 0xffu),
-    GUI_RGB(0xffu, 0xa3u, 0xbdu),
-    GUI_RGB(0x1du, 0x18u, 0x50u),
-    GUI_RGBA(0x1du, 0x18u, 0x50u, 0x4du),
-    GUI_RGB(0xd7u, 0xd6u, 0xdfu),
-    GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0xc7u),
-    GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0x1au),
-    GUI_RGB(0xe0u, 0xdfu, 0xe8u),
-    GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0x99u),
-    GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0xd1u),
-    GUI_RGBA(0x13u, 0x13u, 0x31u, 0xccu),
-    GUI_RGB(0xdfu, 0xdfu, 0xf0u),
-    GUI_RGB(0x5eu, 0x5bu, 0x8au),
-    GUI_RGB(0x1cu, 0x19u, 0x40u),
-    GUI_RGB(0x3au, 0x33u, 0x80u),
-    GUI_RGB(0x2au, 0x25u, 0x60u),
-    GUI_RGB(0x6fu, 0xdcu, 0xb4u),
-    GUI_RGB(0x24u, 0x21u, 0x4fu),
-    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x2eu),
-    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x14u),
-    GUI_RGBA(0xa4u, 0x8cu, 0xffu, 0x33u),
-    GUI_RGB(0x2fu, 0x2au, 0x66u),
-    GUI_RGBA(0x6fu, 0xdcu, 0xb4u, 0x38u),
-    GUI_RGBA(0x6fu, 0xdcu, 0xb4u, 0x73u),
-    GUI_RGBA(0x5au, 0x50u, 0xbeu, 0x8cu),
-    GUI_RGBA(0x6fu, 0xdcu, 0xb4u, 0xb3u),
-    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x14u),
-    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x29u),
-    GUI_RGBA(0x99u, 0x66u, 0xccu, 0x33u),
-    GUI_RGBA(0x99u, 0x66u, 0xccu, 0x00u),
-    GUI_RGB(0x94u, 0x5eu, 0xe8u),
-    GUI_RGBA(0x6fu, 0xdcu, 0xb4u, 0x2eu),
-    GUI_RGBA(0x1du, 0x18u, 0x50u, 0x80u),
-    GUI_RGB(0xffu, 0x6bu, 0x81u),
-    GUI_RGB(0xe8u, 0xc4u, 0x6au),
-    GUI_RGB(0x7au, 0xa2u, 0xf7u),
-    GUI_RGB(0xd7u, 0xd6u, 0xdfu),
-    GUI_RGB(0xdcu, 0xddu, 0xecu),
-    GUI_RGBA(0x08u, 0x06u, 0x1eu, 0x73u),
-    GUI_RGB(0x11u, 0x10u, 0x2bu),
-    GUI_RGB(50u, 18u, 98u),
-    GUI_RGB(94u, 40u, 166u),
-    GUI_RGB(148u, 94u, 232u),
-    GUI_RGB(199u, 163u, 255u),
-    GUI_RGB(0x5au, 0x78u, 0xa6u),
-    GUI_RGBA(0x6fu, 0xdcu, 0xb4u, 0x59u),
-    GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0x7du),
-    GUI_RGB(0xffu, 0xffu, 0xffu),
-    GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0x1au),
-    GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0x4du),
-    GUI_RGBA(0xffu, 0xffu, 0xffu, 0xe6u),
-    GUI_RGBA(0xffu, 0xecu, 0xc8u, 0xb3u),
-    GUI_RGBA(0x00u, 0x00u, 0x00u, 0xd9u),
-    GUI_RGBA(0x00u, 0x00u, 0x00u, 0x73u),
-    GUI_RGBA(0xa4u, 0x8cu, 0xffu, 0x59u),
-    GUI_RGBA(0x8au, 0xb8u, 0xffu, 0xf2u),
-    GUI_RGBA(0x94u, 0x5eu, 0xe8u, 0xf2u),
-    GUI_RGBA(0xffu, 0xffu, 0xffu, 0xb3u),
-    GUI_RGBA(0x00u, 0x00u, 0x00u, 0x59u),
-    GUI_RGB(0x6fu, 0xdcu, 0xb4u),
-    GUI_RGB(0xe8u, 0xc4u, 0x6au),
-    GUI_RGB(0xffu, 0x6bu, 0x81u),
-    {GUI_RGB(0x6fu, 0xdcu, 0xb4u), GUI_RGB(0x8au, 0xb8u, 0xffu), GUI_RGB(0xb4u, 0x9cu, 0xffu)},
-    {GUI_RGB(0xffu, 0x8fu, 0xa3u), GUI_RGB(0x6fu, 0xdcu, 0xb4u), GUI_RGB(0xf2u, 0xd4u, 0x8au),
-     GUI_RGB(0x8au, 0xb8u, 0xffu), GUI_RGB(0xb4u, 0x9cu, 0xffu), GUI_RGB(0x7fu, 0xd8u, 0xe8u),
-     GUI_RGB(0xd6u, 0xd4u, 0xeeu), GUI_RGB(0x5eu, 0x5bu, 0x8au)},
-    {GUI_RGB(0x2au, 0x27u, 0x58u), GUI_RGB(0xffu, 0x8fu, 0xa3u), GUI_RGB(0x6fu, 0xdcu, 0xb4u),
-     GUI_RGB(0xf2u, 0xd4u, 0x8au), GUI_RGB(0x8au, 0xb8u, 0xffu), GUI_RGB(0xb4u, 0x9cu, 0xffu),
-     GUI_RGB(0x7fu, 0xd8u, 0xe8u), GUI_RGB(0xd6u, 0xd4u, 0xeeu), GUI_RGB(0x5eu, 0x5bu, 0x8au),
-     GUI_RGB(0xffu, 0xb3u, 0xc1u), GUI_RGB(0x9fu, 0xe3u, 0xc8u), GUI_RGB(0xffu, 0xe3u, 0xa8u),
-     GUI_RGB(0xb5u, 0xd1u, 0xffu), GUI_RGB(0xd2u, 0xc4u, 0xffu), GUI_RGB(0xa8u, 0xecu, 0xf5u),
-     GUI_RGB(0xffu, 0xffu, 0xffu)},
+static const Palette s_dark = {
+    FORMATS_RGB(0x13u, 0x13u, 0x31u),
+    FORMATS_RGB(0x1cu, 0x19u, 0x40u),
+    FORMATS_RGB(0x1bu, 0x1bu, 0x3du),
+    FORMATS_RGB(0x0fu, 0x0du, 0x2eu),
+    FORMATS_RGB(0xdfu, 0xdfu, 0xf0u),
+    RGBA(0xdfu, 0xdfu, 0xf0u, 0xb3u),
+    RGBA(0xdfu, 0xdfu, 0xf0u, 0x66u),
+    RGBA(0xdfu, 0xdfu, 0xf0u, 0x1au),
+    FORMATS_RGB(0x6fu, 0xdcu, 0xb4u),
+    FORMATS_RGB(0x8au, 0xb8u, 0xffu),
+    FORMATS_RGB(0xb4u, 0x9cu, 0xffu),
+    FORMATS_RGB(0xffu, 0xa3u, 0xbdu),
+    FORMATS_RGB(0x1du, 0x18u, 0x50u),
+    RGBA(0x1du, 0x18u, 0x50u, 0x4du),
+    FORMATS_RGB(0xd7u, 0xd6u, 0xdfu),
+    RGBA(0xf3u, 0xf2u, 0xfbu, 0xc7u),
+    RGBA(0xf3u, 0xf2u, 0xfbu, 0x1au),
+    FORMATS_RGB(0xe0u, 0xdfu, 0xe8u),
+    RGBA(0xf3u, 0xf2u, 0xfbu, 0x99u),
+    RGBA(0xf3u, 0xf2u, 0xfbu, 0xd1u),
+    RGBA(0x13u, 0x13u, 0x31u, 0xccu),
+    FORMATS_RGB(0xdfu, 0xdfu, 0xf0u),
+    FORMATS_RGB(0x5eu, 0x5bu, 0x8au),
+    FORMATS_RGB(0x1cu, 0x19u, 0x40u),
+    FORMATS_RGB(0x3au, 0x33u, 0x80u),
+    FORMATS_RGB(0x2au, 0x25u, 0x60u),
+    FORMATS_RGB(0x6fu, 0xdcu, 0xb4u),
+    FORMATS_RGB(0x24u, 0x21u, 0x4fu),
+    RGBA(0xdfu, 0xdfu, 0xf0u, 0x2eu),
+    RGBA(0xdfu, 0xdfu, 0xf0u, 0x14u),
+    RGBA(0xa4u, 0x8cu, 0xffu, 0x33u),
+    FORMATS_RGB(0x2fu, 0x2au, 0x66u),
+    RGBA(0x6fu, 0xdcu, 0xb4u, 0x38u),
+    RGBA(0x6fu, 0xdcu, 0xb4u, 0x73u),
+    RGBA(0x5au, 0x50u, 0xbeu, 0x8cu),
+    RGBA(0x6fu, 0xdcu, 0xb4u, 0xb3u),
+    RGBA(0xdfu, 0xdfu, 0xf0u, 0x14u),
+    RGBA(0xdfu, 0xdfu, 0xf0u, 0x29u),
+    RGBA(0x99u, 0x66u, 0xccu, 0x33u),
+    RGBA(0x99u, 0x66u, 0xccu, 0x00u),
+    FORMATS_RGB(0x94u, 0x5eu, 0xe8u),
+    RGBA(0x6fu, 0xdcu, 0xb4u, 0x2eu),
+    RGBA(0x1du, 0x18u, 0x50u, 0x80u),
+    FORMATS_RGB(0xffu, 0x6bu, 0x81u),
+    FORMATS_RGB(0xe8u, 0xc4u, 0x6au),
+    FORMATS_RGB(0x7au, 0xa2u, 0xf7u),
+    FORMATS_RGB(0xd7u, 0xd6u, 0xdfu),
+    FORMATS_RGB(0xdcu, 0xddu, 0xecu),
+    RGBA(0x08u, 0x06u, 0x1eu, 0x73u),
+    FORMATS_RGB(0x11u, 0x10u, 0x2bu),
+    FORMATS_RGB(50u, 18u, 98u),
+    FORMATS_RGB(94u, 40u, 166u),
+    FORMATS_RGB(148u, 94u, 232u),
+    FORMATS_RGB(199u, 163u, 255u),
+    FORMATS_RGB(0x5au, 0x78u, 0xa6u),
+    RGBA(0x6fu, 0xdcu, 0xb4u, 0x59u),
+    RGBA(0xf3u, 0xf2u, 0xfbu, 0x7du),
+    FORMATS_RGB(0xffu, 0xffu, 0xffu),
+    RGBA(0xf3u, 0xf2u, 0xfbu, 0x1au),
+    RGBA(0xf3u, 0xf2u, 0xfbu, 0x4du),
+    RGBA(0xffu, 0xffu, 0xffu, 0xe6u),
+    RGBA(0xffu, 0xecu, 0xc8u, 0xb3u),
+    RGBA(0x00u, 0x00u, 0x00u, 0xd9u),
+    RGBA(0x00u, 0x00u, 0x00u, 0x73u),
+    RGBA(0xa4u, 0x8cu, 0xffu, 0x59u),
+    RGBA(0x8au, 0xb8u, 0xffu, 0xf2u),
+    RGBA(0x94u, 0x5eu, 0xe8u, 0xf2u),
+    RGBA(0xffu, 0xffu, 0xffu, 0xb3u),
+    RGBA(0x00u, 0x00u, 0x00u, 0x59u),
+    FORMATS_RGB(0x6fu, 0xdcu, 0xb4u),
+    FORMATS_RGB(0xe8u, 0xc4u, 0x6au),
+    FORMATS_RGB(0xffu, 0x6bu, 0x81u),
+    {FORMATS_RGB(0x6fu, 0xdcu, 0xb4u), FORMATS_RGB(0x8au, 0xb8u, 0xffu), FORMATS_RGB(0xb4u, 0x9cu, 0xffu)},
+    {FORMATS_RGB(0xffu, 0x8fu, 0xa3u), FORMATS_RGB(0x6fu, 0xdcu, 0xb4u), FORMATS_RGB(0xf2u, 0xd4u, 0x8au),
+     FORMATS_RGB(0x8au, 0xb8u, 0xffu), FORMATS_RGB(0xb4u, 0x9cu, 0xffu), FORMATS_RGB(0x7fu, 0xd8u, 0xe8u),
+     FORMATS_RGB(0xd6u, 0xd4u, 0xeeu), FORMATS_RGB(0x5eu, 0x5bu, 0x8au)},
+    {FORMATS_RGB(0x2au, 0x27u, 0x58u), FORMATS_RGB(0xffu, 0x8fu, 0xa3u), FORMATS_RGB(0x6fu, 0xdcu, 0xb4u),
+     FORMATS_RGB(0xf2u, 0xd4u, 0x8au), FORMATS_RGB(0x8au, 0xb8u, 0xffu), FORMATS_RGB(0xb4u, 0x9cu, 0xffu),
+     FORMATS_RGB(0x7fu, 0xd8u, 0xe8u), FORMATS_RGB(0xd6u, 0xd4u, 0xeeu), FORMATS_RGB(0x5eu, 0x5bu, 0x8au),
+     FORMATS_RGB(0xffu, 0xb3u, 0xc1u), FORMATS_RGB(0x9fu, 0xe3u, 0xc8u), FORMATS_RGB(0xffu, 0xe3u, 0xa8u),
+     FORMATS_RGB(0xb5u, 0xd1u, 0xffu), FORMATS_RGB(0xd2u, 0xc4u, 0xffu), FORMATS_RGB(0xa8u, 0xecu, 0xf5u),
+     FORMATS_RGB(0xffu, 0xffu, 0xffu)},
     NULL,
     0u,
 };
 
-const GuiPalette *gui_palette(const GuiPaletteCfg *args)
+const Palette *window_palette(const PaletteCfg *args)
 {
     (void)args;
     return &s_dark;
@@ -137,11 +137,11 @@ const GuiPalette *gui_palette(const GuiPaletteCfg *args)
 // The colors of light and shade, which each scheme has as the dark one has them. A shade stays dark and a glint stays
 // light on any ground. The fuse gives off light
 static const unsigned long long s_palette_kept[] = {
-    offsetof(GuiPalette, lifted),         offsetof(GuiPalette, fuse_ash),    offsetof(GuiPalette, fuse_burn),
-    offsetof(GuiPalette, fuse_fire),      offsetof(GuiPalette, fuse_core),   offsetof(GuiPalette, tab_line),
-    offsetof(GuiPalette, grain),          offsetof(GuiPalette, bead_glint),  offsetof(GuiPalette, bead_caustic),
-    offsetof(GuiPalette, bead_rim),       offsetof(GuiPalette, bead_shadow), offsetof(GuiPalette, pointer_glint),
-    offsetof(GuiPalette, pointer_shadow),
+    offsetof(Palette, lifted),         offsetof(Palette, fuse_ash),    offsetof(Palette, fuse_burn),
+    offsetof(Palette, fuse_fire),      offsetof(Palette, fuse_core),   offsetof(Palette, tab_line),
+    offsetof(Palette, grain),          offsetof(Palette, bead_glint),  offsetof(Palette, bead_caustic),
+    offsetof(Palette, bead_rim),       offsetof(Palette, bead_shadow), offsetof(Palette, pointer_glint),
+    offsetof(Palette, pointer_shadow),
 };
 #define PALETTE_KEPT (sizeof(s_palette_kept) / sizeof(s_palette_kept[0]))
 
@@ -159,47 +159,47 @@ static int palette_kept(unsigned long long offset)
 }
 
 // the colors of a palette, which lie one after another before its tokens
-#define PALETTE_COLORS (offsetof(GuiPalette, token) / sizeof(GuiColor))
-_Static_assert((offsetof(GuiPalette, token) % sizeof(GuiColor)) == 0u, "GuiPalette: the colors fill whole words");
+#define PALETTE_COLORS (offsetof(Palette, token) / sizeof(Color))
+_Static_assert((offsetof(Palette, token) % sizeof(Color)) == 0u, "Palette: the colors fill whole words");
 
-void gui_palette_own_init(const GuiPaletteCfg *args)
+void palette_own_init(const PaletteCfg *args)
 {
-    const GuiPalette *const from = gui_palette_scheme.palette(args);
-    GuiPaletteOwn *const own = args->own;
+    const Palette *const from = palette_scheme.palette(args);
+    PaletteOwn *const own = args->own;
     own->colors = *from;
     own->colors.token = own->token;
     own->colors.token_count = 0u;
-    own->scheme = (args->scheme == GUI_SCHEME_LIGHT) ? GUI_SCHEME_LIGHT : GUI_SCHEME_DARK;
+    own->scheme = (args->scheme == SCHEME_LIGHT) ? SCHEME_LIGHT : SCHEME_DARK;
     // Explicit cast reads the colors of the palette, which come before its tokens, as words
-    GuiColor *const colors = (GuiColor *)(void *)&own->colors;
-    for (unsigned int at = 0u; (own->scheme == GUI_SCHEME_LIGHT) && (at < PALETTE_COLORS); at += 1u)
+    Color *const colors = (Color *)(void *)&own->colors;
+    for (unsigned int at = 0u; (own->scheme == SCHEME_LIGHT) && (at < PALETTE_COLORS); at += 1u)
     {
-        const unsigned long long offset = (unsigned long long)at * sizeof(GuiColor);
-        colors[at] = palette_kept(offset) ? colors[at] : gui_palette_light(colors[at]);
+        const unsigned long long offset = (unsigned long long)at * sizeof(Color);
+        colors[at] = palette_kept(offset) ? colors[at] : window_palette_light(colors[at]);
     }
 }
 
-void gui_palette_tokens_clear(const GuiPaletteOwnCfg *args)
+void palette_tokens_clear(const PaletteOwnCfg *args)
 {
     args->own->colors.token_count = 0u;
 }
 
-void gui_palette_token_add(const GuiPaletteOwnNameCfg *args)
+void palette_token_add(const PaletteOwnNameCfg *args)
 {
-    GuiPaletteOwn *const own = args->own;
+    PaletteOwn *const own = args->own;
     const unsigned int at = own->colors.token_count;
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = GUI_LABEL_MAX});
-    if ((at >= GUI_PALETTE_TOKENS) || (length == 0ULL) || (length >= GUI_PALETTE_TOKEN_NAME))
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = LABEL_MAX});
+    if ((at >= PALETTE_TOKENS) || (length == 0ULL) || (length >= PALETTE_TOKEN_NAME))
     {
         return;
     }
     memor.cpy(&(MemoriaCfg){.dst = own->token_text[at], .src = args->name, .bytes = length + 1ULL});
-    own->token[at] = (GuiTokenColor){own->token_text[at], args->color};
+    own->token[at] = (TokenColor){own->token_text[at], args->color};
     own->token_dark[at] = args->color;
     own->colors.token_count = at + 1u;
 }
 
-void gui_palette_opacity_layout(const GuiPaletteOwnBarPercentCfg *args)
+void palette_opacity_layout(const PaletteOwnBarPercentCfg *args)
 {
     // a percent of 255, rounded, is a byte
     args->own->colors.glass =
@@ -219,8 +219,8 @@ typedef struct
 
 // each color named for what it colors, in the form that the theme of an editor names a color. The fire of the fuse also
 // lines the displayed tab. The color of a file icon goes by its hue, as the color of a terminal does
-#define PALETTE_NAMED(name_, field_) {name_, offsetof(GuiPalette, field_), 0ULL}
-#define PALETTE_NAMED_AT(name_, field_, at_) {name_, offsetof(GuiPalette, field_) + ((at_) * sizeof(GuiColor)), 0ULL}
+#define PALETTE_NAMED(name_, field_) {name_, offsetof(Palette, field_), 0ULL}
+#define PALETTE_NAMED_AT(name_, field_, at_) {name_, offsetof(Palette, field_) + ((at_) * sizeof(Color)), 0ULL}
 static const PaletteNamed s_named[] = {
     PALETTE_NAMED("window.background", background_fill),
     PALETTE_NAMED("widget.background", surface),
@@ -268,7 +268,7 @@ static const PaletteNamed s_named[] = {
     PALETTE_NAMED("diagnostic.information", note),
     PALETTE_NAMED("fuse.ash", fuse_ash),
     PALETTE_NAMED("fuse.burn", fuse_burn),
-    {"fuse.fire", offsetof(GuiPalette, fuse_fire), offsetof(GuiPalette, tab_line)},
+    {"fuse.fire", offsetof(Palette, fuse_fire), offsetof(Palette, tab_line)},
     PALETTE_NAMED("lattice.background", deep),
     PALETTE_NAMED_AT("lattice.inPlace", lattice, 0ULL),
     PALETTE_NAMED_AT("lattice.moving", lattice, 1ULL),
@@ -322,12 +322,12 @@ static const PaletteNamed s_named[] = {
 };
 #define PALETTE_NAMED_COUNT ((unsigned int)(sizeof(s_named) / sizeof(s_named[0])))
 
-unsigned int gui_palette_color_count(const GuiPaletteLengthCfg *args)
+unsigned int palette_color_count(const PaletteLengthCfg *args)
 {
     return PALETTE_NAMED_COUNT + args->palette->token_count;
 }
 
-void gui_palette_color_name(const GuiPaletteAtCfg *args)
+void palette_color_name(const PaletteAtCfg *args)
 {
     VerbaLinea line = {args->name, args->size, 0ULL};
     if (args->at < PALETTE_NAMED_COUNT)
@@ -344,23 +344,23 @@ void gui_palette_color_name(const GuiPaletteAtCfg *args)
 
 typedef struct
 {
-    const GuiPalette *palette;
+    const Palette *palette;
     unsigned long long offset;
     unsigned int value;
-    GuiColor color;
-    GuiColor foreground_color;
+    Color color;
+    Color foreground_color;
     unsigned long long back;
     unsigned int *tenths;
     char *under;
     unsigned long long size;
 } PaletteCtx;
 // the color at `offset` of the palette
-EMBED_INLINE GuiColor palette_at(const PaletteCtx *args)
+EMBED_INLINE Color palette_at(const PaletteCtx *args)
 {
-    return *(const GuiColor *)(const void *)((const unsigned char *)args->palette + args->offset);
+    return *(const Color *)(const void *)((const unsigned char *)args->palette + args->offset);
 }
 
-GuiColor gui_palette_color_get(const GuiPaletteAtCfg *args)
+Color palette_color_get(const PaletteAtCfg *args)
 {
     if (args->at < PALETTE_NAMED_COUNT)
     {
@@ -369,21 +369,21 @@ GuiColor gui_palette_color_get(const GuiPaletteAtCfg *args)
     return args->palette->token[args->at - PALETTE_NAMED_COUNT].color;
 }
 
-void gui_palette_color_set(const GuiPaletteOwnCfg *args)
+void palette_color_set(const PaletteOwnCfg *args)
 {
-    GuiColor color = args->color;
+    Color color = args->color;
     if (args->at >= PALETTE_NAMED_COUNT)
     {
         args->own->token[args->at - PALETTE_NAMED_COUNT].color = color;
         return;
     }
-    *(GuiColor *)(void *)((unsigned char *)&args->own->colors + s_named[args->at].offset) = color;
+    *(Color *)(void *)((unsigned char *)&args->own->colors + s_named[args->at].offset) = color;
     if (s_named[args->at].also != 0ULL)
     {
-        *(GuiColor *)(void *)((unsigned char *)&args->own->colors + s_named[args->at].also) = color;
+        *(Color *)(void *)((unsigned char *)&args->own->colors + s_named[args->at].also) = color;
     }
     // the ink's tint is the ink at the bar's opacity
-    if (s_named[args->at].offset == offsetof(GuiPalette, text_color))
+    if (s_named[args->at].offset == offsetof(Palette, text_color))
     {
         args->own->colors.glass = (color & 0x00ffffffu) | (args->own->colors.glass & 0xff000000u);
     }
@@ -395,11 +395,11 @@ EMBED_INLINE char palette_digit(const PaletteCtx *args)
     return "0123456789abcdef"[args->value & 0xfu];
 }
 
-void gui_palette_value_text(const GuiPaletteSizeColorCfg *args)
+void palette_value_text(const PaletteSizeColorCfg *args)
 {
     VerbaLinea line = {args->text, args->size, 0ULL};
     mmgr_line_ch(&line, '#');
-    const unsigned int opaque = (GUI_ALPHA_OF(args->color) == 0xffu) && !args->alpha_always;
+    const unsigned int opaque = (ALPHA_OF(args->color) == 0xffu) && !args->alpha_always;
     // red, green and blue, and the alpha where it is not opaque or where the caller always asks for it. The high digit
     // of each comes first
     const unsigned int shifts[4] = {16u, 8u, 0u, 24u};
@@ -412,9 +412,9 @@ void gui_palette_value_text(const GuiPaletteSizeColorCfg *args)
     (void)mmgr_line_finish(&line);
 }
 
-int gui_palette_value_read(const GuiPaletteTextCfg *args)
+int palette_value_read(const PaletteTextCfg *args)
 {
-    GuiColor *color = args->color_pointer;
+    Color *color = args->color_pointer;
     const unsigned long long skip = ((args->length != 0ULL) && (args->text_read[0] == '#')) ? 1ULL : 0ULL;
     const unsigned long long digits = args->length - skip;
     if ((digits != 6ULL) && (digits != 8ULL))
@@ -692,7 +692,7 @@ static unsigned int palette_encoded(const OriorExactInteger *channel, const Orio
 }
 
 // the color of the channels `channel` of full light `top`, with the alpha of `alpha_of`
-static GuiColor palette_encoded_color(const OriorExactInteger *channel, const OriorExactInteger *top, GuiColor alpha_of)
+static Color palette_encoded_color(const OriorExactInteger *channel, const OriorExactInteger *top, Color alpha_of)
 {
     return (alpha_of & 0xff000000u) | (palette_encoded(&channel[0], top) << 16u) |
            (palette_encoded(&channel[1], top) << 8u) | palette_encoded(&channel[2], top);
@@ -820,8 +820,8 @@ static unsigned int palette_shell_radius(const PaletteShell *shell, unsigned int
 // share_top / share_bottom of the reach there, and `room` at the most. A binary search of the OKLab lightness finds
 // the luminance that the depth names, depth^3. Where sRGB does not hold the color there, a binary search of the steps
 // finds the most chroma that it holds
-static GuiColor palette_shell(unsigned int depth, unsigned int hue, embed_u64 share_top, embed_u64 share_bottom,
-                              unsigned int room, GuiColor alpha_of)
+static Color palette_shell(unsigned int depth, unsigned int hue, embed_u64 share_top, embed_u64 share_bottom,
+                              unsigned int room, Color alpha_of)
 {
     static const OriorExactInteger light_whole = PALETTE_EXACT(10000ULL, 1);
     PaletteShell shell;
@@ -920,11 +920,11 @@ static embed_u64 palette_spread(embed_u64 one_low, embed_u64 one_high, embed_u64
 // The XYZ of the color comes from the sRGB matrix to four decimals, and each white is the sum of a row. The theorem
 // check_sound proves that a color that passes has an effective luminance at the ceiling or under it. That holds for
 // each hue factor of 1 or less, and the theorem unit_bounds gives that bound for CIECAM97C
-static int palette_lift_checked(GuiColor color, unsigned int ceiling)
+static int palette_lift_checked(Color color, unsigned int ceiling)
 {
-    const embed_u64 red = s_linear[GUI_RED_OF(color)];
-    const embed_u64 green = s_linear[GUI_GREEN_OF(color)];
-    const embed_u64 blue = s_linear[GUI_BLUE_OF(color)];
+    const embed_u64 red = s_linear[RED_OF(color)];
+    const embed_u64 green = s_linear[GREEN_OF(color)];
+    const embed_u64 blue = s_linear[BLUE_OF(color)];
     embed_u64 x_low;
     embed_u64 x_high;
     embed_u64 y_low;
@@ -955,16 +955,16 @@ static int palette_lift_checked(GuiColor color, unsigned int ceiling)
 // palette_shell is the answer where it passes. Else a binary search of the room finds the most room that passes, from
 // the gray at room 0. Where the gray fails too, a binary search of the depth finds the most depth whose gray passes,
 // from black at depth 0. Black passes each ceiling. Thus the answer always passes the check
-static GuiColor palette_shell_checked(unsigned int depth, unsigned int hue, embed_u64 share_top, embed_u64 share_bottom,
-                                      unsigned int ceiling, GuiColor alpha_of)
+static Color palette_shell_checked(unsigned int depth, unsigned int hue, embed_u64 share_top, embed_u64 share_bottom,
+                                      unsigned int ceiling, Color alpha_of)
 {
     const unsigned int room = ceiling - depth;
-    GuiColor placed = palette_shell(depth, hue, share_top, share_bottom, room, alpha_of);
+    Color placed = palette_shell(depth, hue, share_top, share_bottom, room, alpha_of);
     if (palette_lift_checked(placed, ceiling))
     {
         return placed;
     }
-    GuiColor passed = palette_shell(depth, hue, share_top, share_bottom, 0u, alpha_of);
+    Color passed = palette_shell(depth, hue, share_top, share_bottom, 0u, alpha_of);
     if (palette_lift_checked(passed, ceiling))
     {
         unsigned int least = 0u;
@@ -995,7 +995,7 @@ static GuiColor palette_shell_checked(unsigned int depth, unsigned int hue, embe
     return passed;
 }
 
-float gui_palette_reach(float lightness, float hue)
+float window_palette_reach(float lightness, float hue)
 {
     const double turns = (double)hue / 6.283185307179586;
     const double whole = turns - (double)(embed_i64)turns + ((turns < 0.0) ? 1.0 : 0.0);
@@ -1055,10 +1055,10 @@ static embed_i64 palette_cone_root(embed_i64 cone)
 
 // The OKLab of `color` as a byte lab. Each cone is under 65535 10^10, each root at most 2^20, and each coefficient
 // under 2^35. Thus each sum fits in 64 bits
-static PaletteByteLab palette_byte_lab(GuiColor color)
+static PaletteByteLab palette_byte_lab(Color color)
 {
-    const embed_i64 linear[3] = {(embed_i64)s_linear[GUI_RED_OF(color)], (embed_i64)s_linear[GUI_GREEN_OF(color)],
-                                 (embed_i64)s_linear[GUI_BLUE_OF(color)]};
+    const embed_i64 linear[3] = {(embed_i64)s_linear[RED_OF(color)], (embed_i64)s_linear[GREEN_OF(color)],
+                                 (embed_i64)s_linear[BLUE_OF(color)]};
     embed_i64 root[3];
     for (unsigned int row = 0u; row < 3u; row += 1u)
     {
@@ -1131,10 +1131,10 @@ static embed_u64 palette_chroma(const PaletteByteLab *lab)
 
 // The weighed light of a byte color: its luminance as WCAG 2 weighs it, times PALETTE_LIGHT_WHOLE. The weights are in
 // ten-thousandths, and the sum is under 2^30
-static embed_u64 palette_weighed(GuiColor color)
+static embed_u64 palette_weighed(Color color)
 {
-    return (2126ULL * s_linear[GUI_RED_OF(color)]) + (7152ULL * s_linear[GUI_GREEN_OF(color)]) +
-           (722ULL * s_linear[GUI_BLUE_OF(color)]);
+    return (2126ULL * s_linear[RED_OF(color)]) + (7152ULL * s_linear[GREEN_OF(color)]) +
+           (722ULL * s_linear[BLUE_OF(color)]);
 }
 
 // A ratio of two exact integers, its denominator above 0
@@ -1273,7 +1273,7 @@ static void palette_luminance_flared(embed_u64 flared, PaletteRatio *luminance)
     orior_exact_from_i64((embed_i64)(20ULL * PALETTE_LIGHT_WHOLE), &luminance->denominator);
 }
 
-GuiColor gui_palette_light(GuiColor color)
+Color window_palette_light(Color color)
 {
     // The color keeps its hue and chroma where sRGB holds them, and its contrast with the ground. A binary search of
     // the lightness finds the luminance that keeps that contrast. The lightness has the unit 2^-25, and the search
@@ -1438,15 +1438,15 @@ static PaletteHelixEnds palette_helix_dark(embed_u64 strongest, embed_u64 dimmes
 // A rung's radius is a share of the reach at its depth and hue. The part of the color is its own chroma over the most
 // chroma of the concern. The part is PALETTE_FLOOR_HUNDREDTHS hundredths at the least. The share is
 // PALETTE_SHARE_TENTHS tenths of the part: 9 (35 most + 65 chroma) / (1000 most)
-static void palette_helix_place(const GuiColor *dark, GuiColor *placed_color, unsigned int count, unsigned int scheme)
+static void palette_helix_place(const Color *dark, Color *placed_color, unsigned int count, unsigned int scheme)
 {
-    embed_u64 weighed[GUI_PALETTE_TOKENS];
-    embed_u64 chroma[GUI_PALETTE_TOKENS];
-    unsigned int own_hue[GUI_PALETTE_TOKENS];
-    unsigned int rank[GUI_PALETTE_TOKENS];
-    unsigned int rung[GUI_PALETTE_TOKENS];
-    int first[GUI_PALETTE_TOKENS];
-    const unsigned int placed = (count < GUI_PALETTE_TOKENS) ? count : GUI_PALETTE_TOKENS;
+    embed_u64 weighed[PALETTE_TOKENS];
+    embed_u64 chroma[PALETTE_TOKENS];
+    unsigned int own_hue[PALETTE_TOKENS];
+    unsigned int rank[PALETTE_TOKENS];
+    unsigned int rung[PALETTE_TOKENS];
+    int first[PALETTE_TOKENS];
+    const unsigned int placed = (count < PALETTE_TOKENS) ? count : PALETTE_TOKENS;
     if (placed == 0u)
     {
         // no tokens: no helix ends to read, and nothing to place
@@ -1487,7 +1487,7 @@ static void palette_helix_place(const GuiColor *dark, GuiColor *placed_color, un
     const embed_u64 strongest = weighed[top] + PALETTE_FLARE;
     const embed_u64 dimmest = weighed[bottom] + PALETTE_FLARE;
     const PaletteHelixEnds ends =
-        (scheme == GUI_SCHEME_LIGHT) ? palette_helix_light(strongest, dimmest) : palette_helix_dark(strongest, dimmest);
+        (scheme == SCHEME_LIGHT) ? palette_helix_light(strongest, dimmest) : palette_helix_dark(strongest, dimmest);
     for (unsigned int at = 0u; at < placed; at += 1u)
     {
         rung[at] = ends.turned ? (rungs - 1u - rank[at]) : rank[at];
@@ -1518,10 +1518,10 @@ static void palette_helix_place(const GuiColor *dark, GuiColor *placed_color, un
     }
 }
 
-void gui_palette_tokens_place(const GuiPaletteOwnCfg *args)
+void palette_tokens_place(const PaletteOwnCfg *args)
 {
-    GuiPaletteOwn *const own = args->own;
-    GuiColor placed_color[GUI_PALETTE_TOKENS];
+    PaletteOwn *const own = args->own;
+    Color placed_color[PALETTE_TOKENS];
     palette_helix_place(own->token_dark, placed_color, own->colors.token_count, own->scheme);
     for (unsigned int at = 0u; at < own->colors.token_count; at += 1u)
     {
@@ -1529,12 +1529,12 @@ void gui_palette_tokens_place(const GuiPaletteOwnCfg *args)
     }
 }
 
-GuiColor gui_palette_scheme_color(const GuiPaletteCfg *args)
+Color palette_scheme_color(const PaletteCfg *args)
 {
     const unsigned long long offset =
-        (args->at < PALETTE_NAMED_COUNT) ? s_named[args->at].offset : offsetof(GuiPalette, editor_text);
-    const GuiColor dark = EMBED_CALL(palette_at, PaletteCtx, .palette = &s_dark, .offset = offset);
-    return ((args->scheme == GUI_SCHEME_LIGHT) && !palette_kept(offset)) ? gui_palette_light(dark) : dark;
+        (args->at < PALETTE_NAMED_COUNT) ? s_named[args->at].offset : offsetof(Palette, editor_text);
+    const Color dark = EMBED_CALL(palette_at, PaletteCtx, .palette = &s_dark, .offset = offset);
+    return ((args->scheme == SCHEME_LIGHT) && !palette_kept(offset)) ? window_palette_light(dark) : dark;
 }
 
 // the light of a color as WCAG 2 weighs it, plus its flare of a twentieth. The scale is twenty times that of the linear
@@ -1542,19 +1542,19 @@ GuiColor gui_palette_scheme_color(const GuiPaletteCfg *args)
 // does not count
 EMBED_INLINE unsigned int palette_light(const PaletteCtx *args)
 {
-    const unsigned int weighed = (2126u * s_linear[GUI_RED_OF(args->color)]) +
-                                 (7152u * s_linear[GUI_GREEN_OF(args->color)]) +
-                                 (722u * s_linear[GUI_BLUE_OF(args->color)]);
+    const unsigned int weighed = (2126u * s_linear[RED_OF(args->color)]) +
+                                 (7152u * s_linear[GREEN_OF(args->color)]) +
+                                 (722u * s_linear[BLUE_OF(args->color)]);
     return ((weighed / 10000u) * 20u) + 65535u;
 }
 
-unsigned int gui_palette_contrast(const GuiPaletteForegroundCfg *args)
+unsigned int palette_contrast(const PaletteForegroundCfg *args)
 {
-    const GuiColor under =
-        EMBED_CALL(gui_color.over, GuiRasterCfg, .background_color = args->background_fill, .color = args->back);
+    const Color under =
+        EMBED_CALL(raster_color.over, RasterCfg, .background_color = args->background_fill, .color = args->back);
     const unsigned int foreground_light = EMBED_CALL(
         palette_light, PaletteCtx,
-        .color = EMBED_CALL(gui_color.over, GuiRasterCfg, .background_color = under, .color = args->foreground_color));
+        .color = EMBED_CALL(raster_color.over, RasterCfg, .background_color = under, .color = args->foreground_color));
     const unsigned int under_light = EMBED_CALL(palette_light, PaletteCtx, .color = under);
     return (foreground_light > under_light) ? ((foreground_light * 10u) / under_light)
                                             : ((under_light * 10u) / foreground_light);
@@ -1569,26 +1569,26 @@ typedef struct
 } PaletteContrast;
 
 static const PaletteContrast s_contrasts[] = {
-    {offsetof(GuiPalette, editor_text), offsetof(GuiPalette, editor_background)},
-    {offsetof(GuiPalette, number), offsetof(GuiPalette, editor_background)},
-    {offsetof(GuiPalette, text), offsetof(GuiPalette, background_fill)},
-    {offsetof(GuiPalette, text_2), offsetof(GuiPalette, background_fill)},
-    {offsetof(GuiPalette, text), offsetof(GuiPalette, surface)},
-    {offsetof(GuiPalette, link), offsetof(GuiPalette, background_fill)},
+    {offsetof(Palette, editor_text), offsetof(Palette, editor_background)},
+    {offsetof(Palette, number), offsetof(Palette, editor_background)},
+    {offsetof(Palette, text), offsetof(Palette, background_fill)},
+    {offsetof(Palette, text_2), offsetof(Palette, background_fill)},
+    {offsetof(Palette, text), offsetof(Palette, surface)},
+    {offsetof(Palette, link), offsetof(Palette, background_fill)},
 };
 
 // whether `foreground_color` is under the least contrast over the color at `back`. The result is 1, with its contrast
 // and the name of that color
 EMBED_INLINE int palette_low(const PaletteCtx *args)
 {
-    GuiColor foreground_color = args->foreground_color;
+    Color foreground_color = args->foreground_color;
     unsigned long long back = args->back;
     unsigned int *tenths = args->tenths;
     const unsigned int contrast =
-        EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = foreground_color,
+        EMBED_CALL(palette_foreground.contrast, PaletteForegroundCfg, .foreground_color = foreground_color,
                    .back = EMBED_CALL(palette_at, PaletteCtx, .palette = args->palette, .offset = back),
                    .background_fill = args->palette->background_fill);
-    if (contrast >= GUI_PALETTE_CONTRAST_MIN)
+    if (contrast >= PALETTE_CONTRAST_MIN)
     {
         return 0;
     }
@@ -1605,13 +1605,13 @@ EMBED_INLINE int palette_low(const PaletteCtx *args)
     return 1;
 }
 
-int gui_palette_color_low(const GuiPaletteAtSizeCfg *args)
+int palette_color_low(const PaletteAtSizeCfg *args)
 {
     if (args->at >= PALETTE_NAMED_COUNT)
     {
         return EMBED_CALL(palette_low, PaletteCtx, .palette = args->palette,
                           .foreground_color = args->palette->token[args->at - PALETTE_NAMED_COUNT].color,
-                          .back = offsetof(GuiPalette, editor_background), .tenths = args->tenths, .under = args->under,
+                          .back = offsetof(Palette, editor_background), .tenths = args->tenths, .under = args->under,
                           .size = args->size);
     }
     for (unsigned int pair = 0u; pair < (unsigned int)(sizeof(s_contrasts) / sizeof(s_contrasts[0])); pair += 1u)
@@ -1629,7 +1629,7 @@ int gui_palette_color_low(const GuiPaletteAtSizeCfg *args)
     return 0;
 }
 
-void gui_palette_contrast_text(const GuiPaletteSizeCfg *args)
+void palette_contrast_text(const PaletteSizeCfg *args)
 {
     VerbaLinea line = {args->text, args->size, 0ULL};
     mmgr_line_decimal(&line, args->tenths_value / 10u, 1u);
@@ -1639,7 +1639,7 @@ void gui_palette_contrast_text(const GuiPaletteSizeCfg *args)
     (void)mmgr_line_finish(&line);
 }
 
-GuiColor gui_palette_token(const GuiPaletteLengthCfg *args)
+Color palette_token(const PaletteLengthCfg *args)
 {
     // the whole name first, then each head of it cut at its last dot
     unsigned long long length = args->length;
@@ -1648,7 +1648,7 @@ GuiColor gui_palette_token(const GuiPaletteLengthCfg *args)
         for (unsigned int at = 0u; at < args->palette->token_count; at += 1u)
         {
             const char *const known = args->palette->token[at].name;
-            if ((cellul.len(&(CatenaFinitaCfg){.src = known, .cap = GUI_LABEL_MAX}) == length) &&
+            if ((cellul.len(&(CatenaFinitaCfg){.src = known, .cap = LABEL_MAX}) == length) &&
                 (memor.cmp(&(MemoriaCfg){.src = known, .other = args->name_read, .bytes = length}) == 0))
             {
                 return args->palette->token[at].color;

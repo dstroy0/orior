@@ -5,12 +5,12 @@
 #include "git.h"
 
 #include "../../cli/src/code/git.h"
-#include "../../../includes/command_line/cli_internal.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "changes.h"
 #include "explorer.h"
 
 // what the field reads while the query is empty
-#define GIT_PLACEHOLDER cli_message("git-pane.search-commits")
+#define GIT_PLACEHOLDER command_line_message("git-pane.search-commits")
 
 // the palette's mark a line of the graph takes, by the line's number: the page's tones t4, t2, t5, t3, t6 and t1 in
 // turn
@@ -21,7 +21,7 @@ typedef struct
     const GuiPaneCfg *pane;
     int x;
     const unsigned int *stroke;
-    GuiColor color;
+    Color color;
     float x0_f32;
     float y0_f32;
     float x1_f32;
@@ -56,34 +56,34 @@ static int git_head(const GuiPaneCfg *args)
 }
 
 // the choice's row at the head's top, empty where the tree has one repository; and the field's rectangle under it
-EMBED_INLINE GuiRect git_choice_rect(const GitCtx *args)
+EMBED_INLINE Rect git_choice_rect(const GitCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    return (GuiRect){pane->rect.x, pane->rect.y, pane->rect.width,
+    return (Rect){pane->rect.x, pane->rect.y, pane->rect.width,
                      EMBED_CALL(git_repos_listed, GitCtx, .pane = pane)
                          ? EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)
                          : 0};
 }
 
-EMBED_INLINE GuiRect git_field_rect(const GitCtx *args)
+EMBED_INLINE Rect git_field_rect(const GitCtx *args)
 {
-    const GuiRect choice = EMBED_CALL(git_choice_rect, GitCtx, .pane = args->pane);
+    const Rect choice = EMBED_CALL(git_choice_rect, GitCtx, .pane = args->pane);
     return EMBED_CALL(gui_pane_field.field_rect, GuiPaneFieldCfg, .pane = args->pane, .y = choice.y + choice.height);
 }
 
 // the head drawn: the repository chosen in its box where the tree has more than one, and the field with the query
 static void git_head_draw(const GuiPaneCfg *args)
 {
-    const GuiRect choice = EMBED_CALL(git_choice_rect, GitCtx, .pane = args);
+    const Rect choice = EMBED_CALL(git_choice_rect, GitCtx, .pane = args);
     if (choice.height != 0)
     {
         unsigned int count = 0u;
         const char *const label = EMBED_CALL(cli_git_log.repo, CliGitLogCfg, .count_out = &count);
         EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args, .rect = choice, .text = label,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = CLI_NAME_MAX_LEN * 2ULL}),
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = NAME_MAX_LEN * 2ULL}),
                    .pointed = args->pane_read->action == CLI_GIT_LOG_REPO);
     }
-    const GuiRect field = EMBED_CALL(git_field_rect, GitCtx, .pane = args);
+    const Rect field = EMBED_CALL(git_field_rect, GitCtx, .pane = args);
     char query[CLI_GIT_LOG_QUERY_MAX];
     const unsigned long long query_length = EMBED_CALL(cli_git_log.query, CliGitLogCfg, .text_out = query);
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = field.x + field.width,
@@ -93,14 +93,14 @@ static void git_head_draw(const GuiPaneCfg *args)
 // the action at x, y: the field where the pixel is in it, else the choice
 static unsigned int git_head_hit(const GuiPaneCfg *args)
 {
-    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
                    .rect = EMBED_CALL(git_field_rect, GitCtx, .pane = args), .x = args->x, .y = args->y))
     {
         return CLI_GIT_LOG_FIELD;
     }
-    const GuiRect choice = EMBED_CALL(git_choice_rect, GitCtx, .pane = args);
+    const Rect choice = EMBED_CALL(git_choice_rect, GitCtx, .pane = args);
     if ((choice.height != 0) &&
-        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = choice, .x = args->x, .y = args->y))
+        EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = choice, .x = args->x, .y = args->y))
     {
         return CLI_GIT_LOG_REPO;
     }
@@ -112,12 +112,12 @@ static unsigned int git_head_hit(const GuiPaneCfg *args)
 
 int gui_git_command_run(const GuiPaneCfg *args)
 {
-    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = GIT_REPOSITORY_COMMAND, .cap = CLI_NAME_MAX_LEN}))
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = GIT_REPOSITORY_COMMAND, .cap = NAME_MAX_LEN}))
     {
         return 0;
     }
     EMBED_CALL(cli_git_log.option, CliGitLogCfg, .which = CLI_GIT_LOG_REPO, .root = args->root,
-               .now_ms = cli_clock_milliseconds());
+               .now_ms = clock_milliseconds());
     return 1;
 }
 
@@ -142,7 +142,7 @@ static void git_action(const GuiPaneCfg *args)
 static int git_text(const GuiPaneCfg *args)
 {
     EMBED_CALL(cli_git_log.type, CliGitLogCfg, .text = args->text, .size = args->length,
-               .now_ms = cli_clock_milliseconds());
+               .now_ms = clock_milliseconds());
     return 1;
 }
 
@@ -154,7 +154,7 @@ static int git_key(const GuiPaneCfg *args)
         args->pane->keys = 0;
         return 1;
     }
-    return EMBED_CALL(cli_git_log.key, CliGitLogCfg, .name = args->name, .now_ms = cli_clock_milliseconds());
+    return EMBED_CALL(cli_git_log.key, CliGitLogCfg, .name = args->name, .now_ms = clock_milliseconds());
 }
 
 // the branch's row is taller than the others
@@ -177,16 +177,16 @@ EMBED_INLINE void git_segment_draw(const GitCtx *args)
     const int y0 = (int)(args->y0_f32 + 0.5f);
     const int x1 = (int)(args->x1_f32 + 0.5f);
     const int y1 = (int)(args->y1_f32 + 0.5f);
-    EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = pane->raster, .color = args->color, .x0 = x0,
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = pane->raster, .color = args->color, .x0 = x0,
                .y0 = y0, .x1 = x1, .y1 = y1, .clip = pane->clip);
     // the call draws the width past the first pixel one pixel over, at its share
     const int whole = (int)width;
     const float rest = width - (float)whole;
-    const GuiColor beside =
-        (rest > 0.0f) ? GUI_FRAME_FADED(args->color, (unsigned int)(rest * (float)GUI_FIXED_ONE)) : args->color;
+    const Color beside =
+        (rest > 0.0f) ? FRAME_FADED(args->color, (unsigned int)(rest * (float)FIXED_ONE)) : args->color;
     for (int over = 1; (over < whole) || ((over == whole) && (rest > 0.0f)); over += 1)
     {
-        EMBED_CALL(gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = pane->raster,
+        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = pane->raster,
                    .color = (over == whole) ? beside : args->color, .x0 = x0 + over, .y0 = y0, .x1 = x1 + over,
                    .y1 = y1, .clip = pane->clip);
     }
@@ -198,7 +198,7 @@ EMBED_INLINE void git_segment_draw(const GitCtx *args)
 EMBED_INLINE void git_stroke_draw(const GitCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const GuiRect rect = pane->rect;
+    const Rect rect = pane->rect;
     const float lane_width = (float)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_GIT_LANE);
     const float middle = (float)rect.height / 2.0f;
     const float top = (args->stroke[2] != 0u) ? middle : 0.0f;
@@ -239,9 +239,9 @@ EMBED_INLINE void git_stroke_draw(const GitCtx *args)
 // file's guide, mark, name, folder and state character. Or the notice
 static void git_row_draw(const GuiPaneCfg *args)
 {
-    const GuiPalette *const palette = args->palette;
-    const GuiFrame *const frame = args->frame;
-    const GuiRect rect = args->rect;
+    const Palette *const palette = args->palette;
+    const WindowFrame *const frame = args->frame;
+    const Rect rect = args->rect;
     CliGitLogRow row;
     if (!EMBED_CALL(cli_git_log.row, CliGitLogCfg, .at = args->row, .row = &row))
     {
@@ -249,16 +249,16 @@ static void git_row_draw(const GuiPaneCfg *args)
     }
     // the rows are fewer than an int counts
     const int pointed = args->pane_read->pointed == (int)args->row;
-    const GuiColor text_color = pointed ? palette->text : palette->text_2;
+    const Color text_color = pointed ? palette->text : palette->text_2;
     if (row.type == CLI_GIT_LOG_ROW_BRANCH)
     {
         const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_BRANCH_PAD);
         const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_BRANCH_GAP);
         const float after =
-            EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD_BOLD,
+            EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD_BOLD,
                        .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad), .text = row.text,
                        .length = row.text_length, .color = palette->text);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_GIT_SMALL_SIZE, .x_f32 = after + (float)gap, .text = row.second,
                          .length = row.second_length, .color = palette->text_3);
         return;
@@ -266,7 +266,7 @@ static void git_row_draw(const GuiPaneCfg *args)
     if (row.type == CLI_GIT_LOG_ROW_NONE)
     {
         (void)EMBED_CALL(
-            gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD, .size = GUI_GIT_NONE_SIZE,
+            gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_GIT_NONE_SIZE,
             .x_f32 =
                 (float)(rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_NONE_PAD)),
             .text = row.text, .length = row.text_length, .color = palette->text_3);
@@ -288,19 +288,19 @@ static void git_row_draw(const GuiPaneCfg *args)
     for (unsigned int at = 0u; at < row.strokes; at += 1u)
     {
         EMBED_CALL(git_stroke_draw, GitCtx, .pane = args, .x = x, .stroke = row.stroke[at],
-                   .color = GUI_FRAME_FADED(palette->mark[s_tones[row.stroke[at][3] % 6u]], frame->side_share));
+                   .color = FRAME_FADED(palette->mark[s_tones[row.stroke[at][3] % 6u]], frame->side_share));
     }
     const float scale = (float)frame->scale / 100.0f;
     const float dot_x = (float)x + ((float)lane_width / 2.0f) + ((float)row.lane_at * (float)lane_width);
     const float dot_y = (float)rect.y + ((float)rect.height / 2.0f);
-    const GuiColor tone = GUI_FRAME_FADED(palette->mark[s_tones[row.color % 6u]], frame->side_share);
-    EMBED_CALL(gui_raster_color.dot, GuiRasterColorCfg, .raster = args->raster, .color = tone, .x_f32 = dot_x,
+    const Color tone = FRAME_FADED(palette->mark[s_tones[row.color % 6u]], frame->side_share);
+    EMBED_CALL(raster_raster_color.dot, RasterColorCfg, .raster = args->raster, .color = tone, .x_f32 = dot_x,
                .y_f32 = dot_y, .radius_f32 = (row.merge ? GUI_GIT_MERGE_DOT_F32 : GUI_GIT_DOT_F32) * scale,
                .clip = args->clip);
     if (row.merge)
     {
-        EMBED_CALL(gui_raster_color.dot, GuiRasterColorCfg, .raster = args->raster,
-                   .color = GUI_FRAME_FADED(palette->surface, frame->side_share), .x_f32 = dot_x, .y_f32 = dot_y,
+        EMBED_CALL(raster_raster_color.dot, RasterColorCfg, .raster = args->raster,
+                   .color = FRAME_FADED(palette->surface, frame->side_share), .x_f32 = dot_x, .y_f32 = dot_y,
                    .radius_f32 = (GUI_GIT_MERGE_DOT_F32 - GUI_GIT_STROKE_F32) * scale, .clip = args->clip);
     }
     // the row's parts are far fewer pixels than an int counts
@@ -308,24 +308,24 @@ static void git_row_draw(const GuiPaneCfg *args)
     // the day at the right, the author before it where authors show, and what is before them cut before the author
     int limit =
         rect.x + rect.width - EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_RIGHT_PAD);
-    const float day_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+    const float day_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                                        .size = GUI_GIT_SMALL_SIZE, .text = row.day, .length = CLI_GIT_LOG_DAY - 1ULL);
     limit -= (int)(day_width + 0.5f);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                      .size = GUI_GIT_SMALL_SIZE, .x_f32 = (float)limit, .text = row.day,
                      .length = CLI_GIT_LOG_DAY - 1ULL, .color = palette->text_3);
     limit -= gap;
     if (row.second_length != 0ULL)
     {
-        const float measured = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
+        const float measured = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                                           .size = GUI_GIT_SMALL_SIZE, .text = row.second, .length = row.second_length);
         const int max = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_AUTHOR_MAX);
         const int author_width = (measured < (float)max) ? (int)(measured + 0.5f) : max;
         limit -= author_width;
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                          .size = GUI_GIT_SMALL_SIZE, .x_f32 = (float)limit, .text = row.second,
                          .length = row.second_length, .color = palette->text_2,
-                         .clip = (GuiRect){limit, rect.y, author_width, rect.height});
+                         .clip = (Rect){limit, rect.y, author_width, rect.height});
         limit -= gap;
     }
     // the branches and tags at the commit, each in a pill between its least and max widths. HEAD's goes in signal, and
@@ -339,26 +339,26 @@ static void git_row_draw(const GuiPaneCfg *args)
          (x < limit) && EMBED_CALL(cli_git_log.ref, CliGitLogCfg, .at = args->row, .which = which, .ref = &ref);
          which += 1u)
     {
-        const float measured = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = GUI_FACE_CODE,
+        const float measured = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = FACE_CODE,
                                           .size = GUI_GIT_REF_SIZE, .text = ref.name, .length = ref.length);
         int width = (int)(measured + 0.5f) + (2 * ref_pad);
         width = (width < ref_min) ? ref_min : ((width > ref_max) ? ref_max : width);
-        const GuiRect pill = {x, rect.y + ((rect.height - ref_height) / 2), width, ref_height};
+        const Rect pill = {x, rect.y + ((rect.height - ref_height) / 2), width, ref_height};
         EMBED_CALL(gui_pane_field.box_draw, GuiPaneFieldCfg, .pane = args, .rect = pill, .radius = GUI_GIT_REF_RADIUS,
                    .color = ref.head ? palette->signal : palette->line,
                    .inside = pointed ? palette->line : palette->editor_background);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_CODE,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_CODE,
                          .size = GUI_GIT_REF_SIZE, .x_f32 = (float)(pill.x + ref_pad), .text = ref.name,
                          .length = ref.length,
                          .color = ref.head ? palette->signal : (ref.tag ? palette->mark[2] : palette->text_2),
-                         .clip = (GuiRect){pill.x + ref_pad, pill.y, pill.width - (2 * ref_pad), pill.height});
+                         .clip = (Rect){pill.x + ref_pad, pill.y, pill.width - (2 * ref_pad), pill.height});
         x += width + gap;
     }
     if (x < limit)
     {
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_HEAD,
                          .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)x, .text = row.text, .length = row.text_length,
-                         .color = text_color, .clip = (GuiRect){x, rect.y, limit - x, rect.height});
+                         .color = text_color, .clip = (Rect){x, rect.y, limit - x, rect.height});
     }
 }
 
@@ -388,7 +388,7 @@ static void git_read(const GuiPaneCfg *args)
 {
     if (args->event == GUI_PANE_DISPLAYED)
     {
-        EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = args->root, .now_ms = cli_clock_milliseconds());
+        EMBED_CALL(cli_git_log.relist, CliGitLogCfg, .root = args->root, .now_ms = clock_milliseconds());
     }
 }
 

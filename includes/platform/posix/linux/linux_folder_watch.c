@@ -15,7 +15,7 @@ static int folder_watch_descriptor(unsigned long long retained)
 }
 
 // one signature serves the implementation of each platform, and so this one keeps the type the others take
-void folder_watch_folder_put(CliFolderWatch *watch, const char *path) // NOSONAR
+void folder_watch_folder_put(FolderWatch *watch, const char *path) // NOSONAR
 {
     (void)kernel_inotify_add_watch(folder_watch_descriptor(watch->notified), path,
                                    KERNEL_IN_CREATE | KERNEL_IN_DELETE | KERNEL_IN_MOVED_FROM | KERNEL_IN_MOVED_TO |
@@ -24,7 +24,7 @@ void folder_watch_folder_put(CliFolderWatch *watch, const char *path) // NOSONAR
 
 // a wait of `timeout_ms` on the inotify of `watch` and on its stop, -1 for no end. 1 where changes came, each read
 // off the inotify. 0 where the time ran out. -1 where the stop came or the wait failed
-static int folder_watch_waited(const CliFolderWatch *watch, int timeout_ms)
+static int folder_watch_waited(const FolderWatch *watch, int timeout_ms)
 {
     const int inotify = folder_watch_descriptor(watch->notified);
     KernelWait waits[2] = {{inotify, KERNEL_POLLIN, 0}, {folder_watch_descriptor(watch->stopped), KERNEL_POLLIN, 0}};
@@ -45,17 +45,17 @@ static int folder_watch_waited(const CliFolderWatch *watch, int timeout_ms)
     return 1;
 }
 
-// Each change waited for, then each change after it until CLI_FOLDER_WATCH_QUIET_MS pass with none. A folder made
+// Each change waited for, then each change after it until FOLDER_WATCH_QUIET_MS pass with none. A folder made
 // since the last walk goes under the watch, and then the call. The stop ends the thread
 void folder_watch_run(void *context)
 {
-    CliFolderWatch *const watch = (CliFolderWatch *)context;
+    FolderWatch *const watch = (FolderWatch *)context;
     while (folder_watch_waited(watch, -1) == 1)
     {
         int waited = 1;
         while (waited == 1)
         {
-            waited = folder_watch_waited(watch, (int)CLI_FOLDER_WATCH_QUIET_MS);
+            waited = folder_watch_waited(watch, (int)FOLDER_WATCH_QUIET_MS);
         }
         if (waited != 0)
         {
@@ -70,7 +70,7 @@ void folder_watch_run(void *context)
 
 // the inotify on the folder of `watch` and each folder under it, and the stop's event, made: 1, or 0 where the system
 // refuses
-int folder_watch_opened(CliFolderWatch *watch)
+int folder_watch_opened(FolderWatch *watch)
 {
     const int inotify = kernel_inotify_init1(KERNEL_IN_CLOEXEC | KERNEL_IN_NONBLOCK);
     if (inotify < 0)
@@ -91,14 +91,14 @@ int folder_watch_opened(CliFolderWatch *watch)
 }
 
 // one signature serves the implementation of each platform, and so this one keeps the type the others take
-void folder_watch_stop_sent(CliFolderWatch *watch) // NOSONAR
+void folder_watch_stop_sent(FolderWatch *watch) // NOSONAR
 {
     const unsigned long long one = 1ULL;
     (void)kernel_write(folder_watch_descriptor(watch->stopped), &one, sizeof(one));
 }
 
 // one signature serves the implementation of each platform, and so this one keeps the type the others take
-void folder_watch_closed(CliFolderWatch *watch) // NOSONAR
+void folder_watch_closed(FolderWatch *watch) // NOSONAR
 {
     kernel_close(folder_watch_descriptor(watch->stopped));
 }

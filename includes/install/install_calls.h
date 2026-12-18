@@ -7,15 +7,15 @@
 #include "../system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliInstallCfg CliInstallCfg;
+typedef struct InstallCfg InstallCfg;
 
 // the programs that an install places, in the order of the options' switches, and the record that the install leaves in
 // its folder. Also the folder of the shims on Windows and of the links elsewhere. Last, the setting that the install
 // writes a default for
-#define CLI_INSTALL_PROGRAMS 2u
-#define CLI_INSTALL_RECORD "install.tsv"
-#define CLI_INSTALL_SHIMS "bin"
-#define CLI_INSTALL_LINKS ".local/bin"
+#define INSTALL_PROGRAMS 2u
+#define INSTALL_RECORD "install.tsv"
+#define INSTALL_SHIMS "bin"
+#define INSTALL_LINKS ".local/bin"
 
 // what the install's or the uninstall's words asked for: the install folder, "" for the default, and the license
 // accepted on the command line. Also every question answered yes, shell aliases in place of links, and each program
@@ -23,37 +23,37 @@ typedef struct CliInstallCfg CliInstallCfg;
 // uninstall
 typedef struct
 {
-    char folder[CLI_PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
     int accepted;
     int yes;
     int aliases;
-    int skipped[CLI_INSTALL_PROGRAMS];
-    char checks_host[CLI_PATH_MAX_LEN];
+    int skipped[INSTALL_PROGRAMS];
+    char checks_host[PATH_MAX_LEN];
     int files;
-} CliInstallOptions;
+} InstallOptions;
 
 // the words after `install` or `uninstall` read into `options`: 1, or 0 with why written to `err_msg`
-int cli_install_options(const CliInstallCfg *args);
+int install_options(const InstallCfg *args);
 // the default install folder into `folder_out`: Programs/orior under `local_app_data` on Windows, .local/orior under
 // `home` elsewhere; 1, or 0 where the base is empty
-int cli_install_default_folder(const CliInstallCfg *args);
+int install_default_folder(const InstallCfg *args);
 // whether `name` already names a program in one of the `folder_count` PATH folders at `folders`, other than `own` and
 // `into`. That folder's index plus one, or 0 where no folder answers to the name
-unsigned int cli_install_collision(const CliInstallCfg *args);
+unsigned int install_collision(const InstallCfg *args);
 // the install run with `options`, each line of its account passed to `say` and each question to `asked`: 1 where it
 // ended whole, or 0 with why written to `err_msg`
-int cli_install_run(const CliInstallCfg *args);
+int install_install_run(const InstallCfg *args);
 // the uninstall run with `options`, read from the record beside the program or in the default folder: 1, or 0 with why
-int cli_uninstall_run(const CliInstallCfg *args);
+int uninstall_run(const InstallCfg *args);
 
-struct CliInstallCfg
+struct InstallCfg
 {
     const char *const *words;
     unsigned int count;
-    CliInstallOptions *options;
+    InstallOptions *options;
     VerbaLinea *err_msg;
     const char *name;
-    const char (*folders)[CLI_PATH_MAX_LEN];
+    const char (*folders)[PATH_MAX_LEN];
     unsigned int folder_count;
     const char *own;
     const char *into;
@@ -73,7 +73,7 @@ typedef struct InstallCtx InstallCtx;
 // whether a name reached the PATH
 struct InstallCtx
 {
-    const CliInstallCfg *cfg;
+    const InstallCfg *cfg;
     const char *message;
     const char *const *names;
     const char *const *values;
@@ -87,35 +87,35 @@ struct InstallCtx
     VerbaLinea *line;
     VerbaLinea *record;
     unsigned int at;
-    int present[CLI_INSTALL_PROGRAMS];
+    int present[INSTALL_PROGRAMS];
     int placed;
 };
 
 // A line of the account passed to the caller, the message `message` with its values in their places. Then
 // `folder`/`name` written into `line`, with its length. Then a line of the record, its type `text`, a tab and its value
 // `other`. Then whether `folder` and `other` name one folder, each compared by its key (install.c)
-void cli_install_said(const InstallCtx *args);
-unsigned long long cli_install_joined(const InstallCtx *args);
-void cli_install_recorded(const InstallCtx *args);
-int cli_install_same_folder(const InstallCtx *args);
+void install_install_said(const InstallCtx *args);
+unsigned long long install_install_joined(const InstallCtx *args);
+void install_install_recorded(const InstallCtx *args);
+int install_install_same_folder(const InstallCtx *args);
 
 // The default install folder into `folder_out` of `cfg`, its base read from the system's environment: 1, or 0 where
 // the base is empty. Then the program at `path` made runnable by its owner alone after its copy: 1, or 0 where the
 // system refused (windows_install.c, posix_install.c)
-int cli_install_default_found(const CliInstallCfg *args);
-int cli_install_runnable(const InstallCtx *args);
+int install_default_found(const InstallCfg *args);
+int install_runnable(const InstallCtx *args);
 
 // The name `name` put on the PATH for the program in `into`, the place recorded and said: 1, or 0 with why. Then the
 // folder that the names answer from, written into `line`. Then the reader's home folder written into `line`, empty
 // where the system puts no link under it (windows_install.c, posix_install.c)
-int cli_install_place(InstallCtx *args);
-void cli_install_answers(const InstallCtx *args);
-void cli_install_home(const InstallCtx *args);
+int install_place(InstallCtx *args);
+void install_answers(const InstallCtx *args);
+void install_home(const InstallCtx *args);
 
 // The install folder `into` removed after this program ends, where the program runs from it as `folder` names it.
 // The result is 1 where the system removes it later, and 0 where the caller removes it now. It is -1, with why, where
 // the later removal could not begin (windows_install.c, posix_install.c)
-int cli_install_removed_later(const InstallCtx *args);
+int install_removed_later(const InstallCtx *args);
 
 typedef struct
 {
@@ -123,13 +123,13 @@ typedef struct
     unsigned long long (*joined)(const InstallCtx *args);
     void (*recorded)(const InstallCtx *args);
     int (*same_folder)(const InstallCtx *args);
-} CliInstallSharedNs;
-EMBED_TABLE_LAYOUT(CliInstallSharedNs, said, joined, recorded, same_folder);
-EMBED_TABLE_STORAGE CliInstallSharedNs cli_install_shared EMBED_UNUSED = {
-    .said = cli_install_said,
-    .joined = cli_install_joined,
-    .recorded = cli_install_recorded,
-    .same_folder = cli_install_same_folder,
+} InstallSharedNs;
+EMBED_TABLE_LAYOUT(InstallSharedNs, said, joined, recorded, same_folder);
+EMBED_TABLE_STORAGE InstallSharedNs install_shared EMBED_UNUSED = {
+    .said = install_install_said,
+    .joined = install_install_joined,
+    .recorded = install_install_recorded,
+    .same_folder = install_install_same_folder,
 };
 
 #endif

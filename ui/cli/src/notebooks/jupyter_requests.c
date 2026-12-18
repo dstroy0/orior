@@ -5,55 +5,55 @@
 // where it does not stop
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/jupyter/jupyter_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
-void cli_kernel_end(const CliJupyterAtCtx *args)
+void jupyter_kernel_end(const JupyterAtCtx *args)
 {
     if (!args->kernel->ended && (args->kernel->spawned.process != 0ULL))
     {
-        EMBED_CALL(cli_jupyter_system.children_end, CliJupyterSystemCtx, .kernel = args->kernel);
-        EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &args->kernel->spawned);
+        EMBED_CALL(jupyter_system.children_end, JupyterSystemCtx, .kernel = args->kernel);
+        EMBED_CALL(cols_internal.spawn_kill, ColsCtx, .spawned_read = &args->kernel->spawned);
         args->kernel->code =
-            EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &args->kernel->spawned);
+            EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &args->kernel->spawned);
         args->kernel->ended = 1;
     }
 }
 
-void cli_kernel_forgotten(const CliJupyterAtCtx *args)
+void jupyter_kernel_forgotten(const JupyterAtCtx *args)
 {
     if (args->kernel->connection[0] != '\0')
     {
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = args->kernel->connection);
         args->kernel->connection[0] = '\0';
     }
-    EMBED_CALL(cli_event_internal.event_close, CliEventCtx, .event = args->kernel->interrupt_event);
+    EMBED_CALL(event_internal.event_close, EventCtx, .event = args->kernel->interrupt_event);
     args->kernel->interrupt_event = 0ULL;
 }
 
 typedef struct
 {
-    CliKernel *kernel;
+    JupyterKernel *kernel;
     const char *channel;
 } JupyterRequestsCtx;
 // the socket of the named channel: the control socket for "control", and the shell socket for any other
-EMBED_INLINE const CliSocket *jupyter_socket_get(const JupyterRequestsCtx *args)
+EMBED_INLINE const Socket *jupyter_socket_get(const JupyterRequestsCtx *args)
 {
     const int control =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->channel, .other = "control", .cap = CLI_POOL_BYTES}));
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->channel, .other = "control", .cap = POOL_BYTES}));
     return control ? &args->kernel->control : &args->kernel->shell;
 }
 
-int cli_jupyter_send(const CliJupyterErrMsgKernelCfg *args)
+int jupyter_send(const JupyterErrMsgKernelCfg *args)
 {
-    EMBED_CALL(cli_jupyter_session_internal.kernel_id_init, CliJupyterSessionCtx, .session = args->kernel->session,
+    EMBED_CALL(jupyter_session_internal.kernel_id_init, JupyterSessionCtx, .session = args->kernel->session,
                .id = args->id);
-    const CliSocket *const socket =
+    const Socket *const socket =
         EMBED_CALL(jupyter_socket_get, JupyterRequestsCtx, .kernel = args->kernel, .channel = args->channel);
-    if (!EMBED_CALL(cli_jupyter_kernel_internal.kernel_frames_send, CliJupyterKernelCtx, .kernel = args->kernel,
+    if (!EMBED_CALL(jupyter_kernel_internal.kernel_frames_send, JupyterKernelCtx, .kernel = args->kernel,
                     .socket = socket, .id_read = args->id, .msg_type = args->msg_type, .content = args->content,
                     .length = args->length))
     {
-        mmgr_line_put(args->err_msg, cli_message("jupyter-requests.cannot-write-socket-kernel"));
+        mmgr_line_put(args->err_msg, command_line_message("jupyter-requests.cannot-write-socket-kernel"));
         return 0;
     }
     return 1;
@@ -62,10 +62,10 @@ int cli_jupyter_send(const CliJupyterErrMsgKernelCfg *args)
 // A request's wait for its reply: the kernel, the request's id, where its reply goes, and the waiter it takes
 typedef struct
 {
-    CliKernel *kernel;
+    JupyterKernel *kernel;
     const char *id;
     VerbaLinea *reply;
-    CliKernelWaiter *waiter;
+    KernelWaiter *waiter;
 } CliKernelWaiting;
 
 // a free waiter of the kernel taken for the request, as a job of the kernels: none where every one waits
@@ -73,15 +73,15 @@ static void jupyter_waiter_job(void *context)
 {
     // Explicit cast reads the context as the request's wait
     CliKernelWaiting *const waiting = (CliKernelWaiting *)context;
-    for (unsigned int at = 0u; (waiting->waiter == NULL) && (at < CLI_KERNEL_WAITERS); at += 1u)
+    for (unsigned int at = 0u; (waiting->waiter == NULL) && (at < KERNEL_WAITERS); at += 1u)
     {
-        CliKernelWaiter *const waiter = &waiting->kernel->waiters[at];
+        KernelWaiter *const waiter = &waiting->kernel->waiters[at];
         if (!waiter->waiting)
         {
             waiter->waiting = 1;
             EMBED_ATOMIC_STORE(&waiter->answered, 0u);
             waiter->reply = waiting->reply;
-            memor.cpy(&(MemoriaCfg){.dst = waiter->id, .src = waiting->id, .bytes = CLI_KERNEL_ID});
+            memor.cpy(&(MemoriaCfg){.dst = waiter->id, .src = waiting->id, .bytes = KERNEL_ID});
             waiting->waiter = waiter;
         }
     }
@@ -91,53 +91,53 @@ static void jupyter_waiter_job(void *context)
 static void jupyter_waited_job(void *context)
 {
     // Explicit cast reads the context as the waiter that the request gives back
-    CliKernelWaiter *const waiter = (CliKernelWaiter *)context;
+    KernelWaiter *const waiter = (KernelWaiter *)context;
     waiter->waiting = 0;
 }
 
-int cli_jupyter_request(const CliJupyterErrMsgCfg *args)
+int jupyter_request(const JupyterErrMsgCfg *args)
 {
     VerbaLinea *reply = args->reply;
-    char id[CLI_KERNEL_ID];
-    EMBED_CALL(cli_jupyter_session_internal.kernel_id_init, CliJupyterSessionCtx, .session = args->kernel->session,
+    char id[KERNEL_ID];
+    EMBED_CALL(jupyter_session_internal.kernel_id_init, JupyterSessionCtx, .session = args->kernel->session,
                .id = id);
     CliKernelWaiting waiting = {args->kernel, id, reply, NULL};
-    cli_kernel_run(jupyter_waiter_job, &waiting);
-    CliKernelWaiter *const waiter = waiting.waiter;
+    kernel_run(jupyter_waiter_job, &waiting);
+    KernelWaiter *const waiter = waiting.waiter;
     if (waiter == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("jupyter-requests.no-more-requests-wait"));
+        mmgr_line_put(args->err_msg, command_line_message("jupyter-requests.no-more-requests-wait"));
         return 0;
     }
-    const CliSocket *const socket =
+    const Socket *const socket =
         EMBED_CALL(jupyter_socket_get, JupyterRequestsCtx, .kernel = args->kernel, .channel = args->channel);
-    const int sent = EMBED_CALL(cli_jupyter_kernel_internal.kernel_frames_send, CliJupyterKernelCtx,
+    const int sent = EMBED_CALL(jupyter_kernel_internal.kernel_frames_send, JupyterKernelCtx,
                                 .kernel = args->kernel, .socket = socket, .id_read = id, .msg_type = args->msg_type,
                                 .content = args->content, .length = args->length);
-    const unsigned long long until = cli_clock_milliseconds() + args->wait;
+    const unsigned long long until = clock_milliseconds() + args->wait;
     // the call reads the wake before the test. Thus an answer that comes between the two ends the wait at once
     for (;;)
     {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &args->kernel->wake);
-        const unsigned long long now = cli_clock_milliseconds();
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &args->kernel->wake);
+        const unsigned long long now = clock_milliseconds();
         if (!sent || EMBED_ATOMIC_LOAD(&waiter->answered) || (now >= until))
         {
             break;
         }
-        (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &args->kernel->wake, .seen = seen,
+        (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &args->kernel->wake, .seen = seen,
                          .milliseconds_u64 = until - now);
     }
     // the waiter given back in a job, after which no reply writes into it
-    cli_kernel_run(jupyter_waited_job, waiter);
+    kernel_run(jupyter_waited_job, waiter);
     const int answered = (int)EMBED_ATOMIC_LOAD(&waiter->answered);
     if (!sent)
     {
-        mmgr_line_put(args->err_msg, cli_message("jupyter-requests.cannot-write-socket-kernel"));
+        mmgr_line_put(args->err_msg, command_line_message("jupyter-requests.cannot-write-socket-kernel"));
         return 0;
     }
     if (!answered)
     {
-        cli_message_put(&(CliMessageCfg){.id = "jupyter-requests.kernel-did-not-answer",
+        command_line_message_put(&(MessageCfg){.id = "jupyter-requests.kernel-did-not-answer",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"msg_type"},
                                          .values = (const char *const[]){args->msg_type},
@@ -147,51 +147,51 @@ int cli_jupyter_request(const CliJupyterErrMsgCfg *args)
     return 1;
 }
 
-int cli_jupyter_execute(const CliJupyterErrMsgKernelLengthCfg *args)
+int jupyter_execute(const JupyterErrMsgKernelLengthCfg *args)
 {
-    VerbaLinea content = {args->kernel->content, CLI_KERNEL_CONTENT, 0ULL};
+    VerbaLinea content = {args->kernel->content, KERNEL_CONTENT, 0ULL};
     mmgr_line_put(&content, "{\"code\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &content, .text = args->code,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &content, .text = args->code,
                .length = args->length);
     mmgr_line_put(&content, ",\"silent\":false,\"store_history\":true,\"user_expressions\":{},\"allow_stdin\":false,"
                             "\"stop_on_error\":true}");
     int sent = 0;
     if (!mmgr_line_ok(&content))
     {
-        mmgr_line_put(args->err_msg, cli_message("jupyter-requests.code-larger-than-impero"));
+        mmgr_line_put(args->err_msg, command_line_message("jupyter-requests.code-larger-than-impero"));
     }
     else
     {
-        sent = EMBED_CALL(cli_jupyter_err_msg_kernel.send, CliJupyterErrMsgKernelCfg, .kernel = args->kernel,
+        sent = EMBED_CALL(jupyter_err_msg_kernel.send, JupyterErrMsgKernelCfg, .kernel = args->kernel,
                           .channel = "shell", .msg_type = "execute_request", .content = content.out,
                           .length = content.at, .id = args->id, .err_msg = args->err_msg);
     }
     return sent;
 }
 
-int cli_jupyter_interrupt(const CliJupyterErrMsgKernelFileCfg *args)
+int jupyter_interrupt(const JupyterErrMsgKernelFileCfg *args)
 {
     if (cellul.eq(
-            &(CatenaFinitaCfg){.src = EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx,
+            &(CatenaFinitaCfg){.src = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx,
                                                  .spec = &args->kernel->spec, .at = args->kernel->spec.interrupt_mode),
                                .other = "message",
-                               .cap = CLI_POOL_BYTES}))
+                               .cap = POOL_BYTES}))
     {
         char answer[65536];
         VerbaLinea reply = {answer, sizeof(answer), 0ULL};
-        return EMBED_CALL(cli_jupyter_err_msg.request, CliJupyterErrMsgCfg, .kernel = args->kernel,
+        return EMBED_CALL(jupyter_err_msg.request, JupyterErrMsgCfg, .kernel = args->kernel,
                           .channel = "control", .msg_type = "interrupt_request", .content = "{}", .length = 2ULL,
                           .wait = 5000ULL, .reply = &reply, .err_msg = args->err_msg);
     }
-    return EMBED_CALL(cli_jupyter_system.interrupt, CliJupyterSystemCtx, .kernel = args->kernel,
+    return EMBED_CALL(jupyter_system.interrupt, JupyterSystemCtx, .kernel = args->kernel,
                       .err_msg = args->err_msg);
 }
 
-int cli_jupyter_alive(const CliJupyterErrMsgCfg *args)
+int jupyter_alive(const JupyterErrMsgCfg *args)
 {
     long long code = 0LL;
     if (!args->kernel->ended &&
-        EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx, .spawned = &args->kernel->spawned, .code = &code))
+        EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &args->kernel->spawned, .code = &code))
     {
         args->kernel->ended = 1;
         args->kernel->code = code;
@@ -200,23 +200,23 @@ int cli_jupyter_alive(const CliJupyterErrMsgCfg *args)
     return alive;
 }
 
-int cli_jupyter_stop(const CliJupyterErrMsgCfg *args)
+int jupyter_stop(const JupyterErrMsgCfg *args)
 {
-    char id[CLI_KERNEL_ID];
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char id[KERNEL_ID];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea unsent = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_jupyter_err_msg_kernel.send, CliJupyterErrMsgKernelCfg, .kernel = args->kernel,
+    (void)EMBED_CALL(jupyter_err_msg_kernel.send, JupyterErrMsgKernelCfg, .kernel = args->kernel,
                      .channel = "control", .msg_type = "shutdown_request", .content = "{\"restart\":false}",
                      .length = 17ULL, .id = id, .err_msg = &unsent);
     // the system's wait on the kernel ends at its end or after the wait. The look after it reads the kernel's code
     const int ended =
         args->kernel->ended || platform_program_ended_within(&args->kernel->spawned, args->wait * 1000ULL);
-    if (ended && !cli_jupyter_err_msg.alive(args))
+    if (ended && !jupyter_err_msg.alive(args))
     {
-        EMBED_CALL(cli_jupyter_at_internal.kernel_forgotten, CliJupyterAtCtx, .kernel = args->kernel);
+        EMBED_CALL(jupyter_at_internal.kernel_forgotten, JupyterAtCtx, .kernel = args->kernel);
         return 0;
     }
-    EMBED_CALL(cli_jupyter_at_internal.kernel_end, CliJupyterAtCtx, .kernel = args->kernel);
-    EMBED_CALL(cli_jupyter_at_internal.kernel_forgotten, CliJupyterAtCtx, .kernel = args->kernel);
+    EMBED_CALL(jupyter_at_internal.kernel_end, JupyterAtCtx, .kernel = args->kernel);
+    EMBED_CALL(jupyter_at_internal.kernel_forgotten, JupyterAtCtx, .kernel = args->kernel);
     return 1;
 }

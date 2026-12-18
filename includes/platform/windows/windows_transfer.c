@@ -15,7 +15,7 @@ typedef struct
 #if (defined(_WIN32))
     VerbaLinea *err_msg;
     const char *what;
-    CliRegion *region;
+    Region *region;
     HANDLE section;
     unsigned long long length;
 #endif
@@ -25,20 +25,20 @@ typedef struct
 EMBED_INLINE void transfer_fail(const WindowsTransferCtx *args)
 {
     const unsigned long long error = GetLastError();
-    cli_message_put(&(CliMessageCfg){.id = args->what,
+    command_line_message_put(&(MessageCfg){.id = args->what,
                                      .out = args->err_msg,
                                      .number_names = (const char *const[]){"code"},
                                      .numbers = &error,
                                      .number_count = 1u});
 }
 
-int cli_region_with(const CliTransferRegionBytesCfg *args)
+int platform_region_with(const TransferRegionBytesCfg *args)
 {
     const void *bytes = args->bytes;
     memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
-    if (args->size > CLI_TRANSFER_MAX)
+    if (args->size > TRANSFER_MAX)
     {
-        cli_message_put(&(CliMessageCfg){.id = "transfer.region-too-large",
+        command_line_message_put(&(MessageCfg){.id = "transfer.region-too-large",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"bytes"},
                                          .numbers = &args->size,
@@ -71,7 +71,7 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
     return 1;
 }
 
-int cli_region_free(const CliTransferCfg *args)
+int region_free(const TransferCfg *args)
 {
     unsigned long long *theirs = args->theirs;
     VerbaLinea *err_msg = args->err_msg;
@@ -79,7 +79,7 @@ int cli_region_free(const CliTransferCfg *args)
     if (target == NULL)
     {
         const unsigned long long numbers[2] = {args->process, GetLastError()};
-        cli_message_put(&(CliMessageCfg){.id = "transfer.process-not-opened",
+        command_line_message_put(&(MessageCfg){.id = "transfer.process-not-opened",
                                          .out = err_msg,
                                          .number_names = (const char *const[]){"process", "code"},
                                          .numbers = numbers,
@@ -94,7 +94,7 @@ int cli_region_free(const CliTransferCfg *args)
     if (!supplied)
     {
         const unsigned long long numbers[2] = {args->process, error};
-        cli_message_put(&(CliMessageCfg){.id = "transfer.region-not-given",
+        command_line_message_put(&(MessageCfg){.id = "transfer.region-not-given",
                                          .out = err_msg,
                                          .number_names = (const char *const[]){"process", "code"},
                                          .numbers = numbers,
@@ -112,10 +112,10 @@ EMBED_INLINE int transfer_map(const WindowsTransferCtx *args)
     HANDLE section = args->section;
     unsigned long long length = args->length;
     memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
-    if (length > CLI_TRANSFER_MAX)
+    if (length > TRANSFER_MAX)
     {
         CloseHandle(section);
-        cli_message_put(&(CliMessageCfg){.id = "transfer.region-too-large",
+        command_line_message_put(&(MessageCfg){.id = "transfer.region-too-large",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"bytes"},
                                          .numbers = &length,
@@ -130,7 +130,7 @@ EMBED_INLINE int transfer_map(const WindowsTransferCtx *args)
         const DWORD error = GetLastError();
         CloseHandle(section);
         const unsigned long long numbers[2] = {length, error};
-        cli_message_put(&(CliMessageCfg){.id = "transfer.region-not-viewed",
+        command_line_message_put(&(MessageCfg){.id = "transfer.region-not-viewed",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"bytes", "code"},
                                          .numbers = numbers,
@@ -144,9 +144,9 @@ EMBED_INLINE int transfer_map(const WindowsTransferCtx *args)
     return 1;
 }
 
-int cli_region_alloc(const CliTransferRegionCfg *args)
+int region_alloc(const TransferRegionCfg *args)
 {
-    CliRegion *region = args->region;
+    Region *region = args->region;
     unsigned long long length = args->length;
     VerbaLinea *err_msg = args->err_msg;
     memor.set(&(MemoriaCfg){.dst = region, .val = 0, .bytes = sizeof(*region)});
@@ -154,7 +154,7 @@ int cli_region_alloc(const CliTransferRegionCfg *args)
     if (source == NULL)
     {
         const unsigned long long numbers[2] = {args->process, GetLastError()};
-        cli_message_put(&(CliMessageCfg){.id = "transfer.process-not-opened",
+        command_line_message_put(&(MessageCfg){.id = "transfer.process-not-opened",
                                          .out = err_msg,
                                          .number_names = (const char *const[]){"process", "code"},
                                          .numbers = numbers,
@@ -169,7 +169,7 @@ int cli_region_alloc(const CliTransferRegionCfg *args)
     if (!reserved)
     {
         const unsigned long long numbers[2] = {args->process, error};
-        cli_message_put(&(CliMessageCfg){.id = "transfer.region-not-taken",
+        command_line_message_put(&(MessageCfg){.id = "transfer.region-not-taken",
                                          .out = err_msg,
                                          .number_names = (const char *const[]){"process", "code"},
                                          .numbers = numbers,
@@ -180,13 +180,13 @@ int cli_region_alloc(const CliTransferRegionCfg *args)
                       .err_msg = err_msg);
 }
 
-int cli_region_receive(const CliTransferRegionCfg *args)
+int platform_region_receive(const TransferRegionCfg *args)
 {
     return EMBED_CALL(transfer_map, WindowsTransferCtx, .region = args->region,
                       .section = (HANDLE)(embed_word)args->handle, .length = args->length, .err_msg = args->err_msg);
 }
 
-void cli_region_close(const CliTransferRegionBytesCfg *args)
+void platform_region_close(const TransferRegionBytesCfg *args)
 {
     if (args->region->mapped)
     {

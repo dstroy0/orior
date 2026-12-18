@@ -28,7 +28,7 @@
 // requests_history.c, requests_words.c, requests_curl.c, requests_curl_line.c, requests_pane.c)
 #ifndef REQUESTS_H
 #define REQUESTS_H
-#include "../../../../includes/command_line/cli_internal.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliRequestsTextCfg CliRequestsTextCfg;

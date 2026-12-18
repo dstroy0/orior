@@ -39,10 +39,10 @@ extern const GuiPaneTable gui_problems_table;
 void gui_problems_underlined(const GuiProblemsPathRasterCfg *args);
 struct GuiProblemsPathRasterCfg
 {
-    GuiRaster *raster;
-    const GuiPalette *palette;
+    Raster *raster;
+    const Palette *palette;
     const GuiEditor *editor;
-    GuiRect place;
+    Rect place;
     float cell;
     int scale;
 };

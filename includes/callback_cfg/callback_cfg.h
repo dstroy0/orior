@@ -20,7 +20,7 @@ typedef struct
 typedef struct
 {
     unsigned int at;
-} CliAtCfg;
+} AtCfg;
 
 typedef struct
 {
@@ -29,7 +29,7 @@ typedef struct
     const char *arguments;
     VerbaLinea *out;
     VerbaLinea *err_msg;
-} CliCallCfg;
+} CallCfg;
 
 typedef struct
 {
@@ -38,7 +38,7 @@ typedef struct
     const char *from;
     const char *body;
     unsigned long long size;
-} CliCommsRecvCfg;
+} CommsRecvCfg;
 
 typedef struct
 {
@@ -46,7 +46,7 @@ typedef struct
     unsigned long long one_length;
     const char *other;
     unsigned long long other_length;
-} CliCompareCfg;
+} CompareCfg;
 
 typedef struct
 {
@@ -55,14 +55,14 @@ typedef struct
     const char *event;
     const char *body;
     unsigned long long size;
-} CliDebugEventCfg;
+} DebugEventCfg;
 
 typedef struct
 {
     const void *context;
     const char *path;
     VerbaLinea *out;
-} CliDebugPathWrittenCfg;
+} DebugPathWrittenCfg;
 
 typedef struct
 {
@@ -71,27 +71,27 @@ typedef struct
     unsigned long long length;
     const char *type;
     unsigned int line;
-} CliDeclaredCfg;
+} DeclaredCfg;
 
 typedef struct
 {
     void *context;
     unsigned long long at;
-} CliEachAtCfg;
+} EachAtCfg;
 
 typedef struct
 {
     void *context;
     const char *batch;
     unsigned long long size;
-} CliEachBatchSizeCfg;
+} EachBatchSizeCfg;
 
 typedef struct
 {
     void *context;
     const char *bytes;
     unsigned long long size;
-} CliEachBytesSizeCfg;
+} EachBytesSizeCfg;
 
 typedef struct
 {
@@ -99,14 +99,14 @@ typedef struct
     const char *event;
     const char *json;
     unsigned long long size;
-} CliEachEventJsonSizeCfg;
+} EachEventJsonSizeCfg;
 
 typedef struct
 {
     void *context;
     const char *folder;
     unsigned int depth;
-} CliEachFolderDepthCfg;
+} EachFolderDepthCfg;
 
 typedef struct
 {
@@ -114,66 +114,66 @@ typedef struct
     const char *from;
     const char *dash;
     const char *to;
-} CliEachFromDashToCfg;
+} EachFromDashToCfg;
 
 typedef struct
 {
     void *context;
     const char *group;
-} CliEachGroupCfg;
+} EachGroupCfg;
 
 typedef struct
 {
     void *context;
     const char *id;
     const char *folder;
-} CliEachIdFolderCfg;
+} EachIdFolderCfg;
 
 typedef struct
 {
     void *context;
     const char *item;
     unsigned long long size;
-} CliEachItemSizeCfg;
+} EachItemSizeCfg;
 
 typedef struct
 {
     void *context;
     const char *json;
     unsigned long long size;
-} CliEachJsonSizeCfg;
+} EachJsonSizeCfg;
 
 typedef struct
 {
     const void *context;
     const char *type;
-} CliEachTypeCfg;
+} EachTypeCfg;
 
 typedef struct
 {
     unsigned int character;
-} CliEachLetterCfg;
+} EachLetterCfg;
 
 typedef struct
 {
     void *context;
     const char *line;
     int ended;
-} CliEachLineEndedCfg;
+} EachLineEndedCfg;
 
 typedef struct
 {
     void *context;
     char *line;
     unsigned long long capacity;
-} CliEachLineCapacityCfg;
+} EachLineCapacityCfg;
 
 typedef struct
 {
     void *context;
     const char *line;
     unsigned long long size;
-} CliEachLineSizeCfg;
+} EachLineSizeCfg;
 
 typedef struct
 {
@@ -182,20 +182,20 @@ typedef struct
     unsigned long long module_length;
     const char *importers;
     unsigned long long importers_length;
-} CliEachModuleImportersCfg;
+} EachModuleImportersCfg;
 
 typedef struct
 {
     void *context;
     const char *name;
-} CliEachNameCfg;
+} EachNameCfg;
 
 typedef struct
 {
     void *context;
     const char *name;
     int is_folder;
-} CliEachNameIsFolderCfg;
+} EachNameIsFolderCfg;
 
 typedef struct
 {
@@ -203,7 +203,7 @@ typedef struct
     const char *name;
     unsigned long long length;
     VerbaLinea *out;
-} CliEachNameLengthOutCfg;
+} EachNameLengthOutCfg;
 
 typedef struct
 {
@@ -214,47 +214,47 @@ typedef struct
     unsigned long long message_size;
     const char *path;
     long long line;
-} CliEachNameMessagePathLineCfg;
+} EachNameMessagePathLineCfg;
 
 typedef struct
 {
     void *context;
     const char *name;
     unsigned long long size;
-} CliEachNameSizeCfg;
+} EachNameSizeCfg;
 
 typedef struct
 {
     void *context;
     const char *name;
     const char *value;
-} CliEachNameValueCfg;
+} EachNameValueCfg;
 
 typedef struct
 {
     void *context;
     const char *notice;
-} CliEachNoticeCfg;
+} EachNoticeCfg;
 
 typedef struct
 {
     void *context;
     const char *path;
-} CliEachPathCfg;
+} EachPathCfg;
 
 typedef struct
 {
     void *context;
     const char *path;
     unsigned int type;
-} CliEachPathTypeCfg;
+} EachPathTypeCfg;
 
 typedef struct
 {
     void *context;
     const char *path;
     unsigned long long length;
-} CliEachPathLengthCfg;
+} EachPathLengthCfg;
 
 typedef struct
 {
@@ -262,14 +262,14 @@ typedef struct
     const char *path;
     const char *text;
     unsigned long long length;
-} CliEachPathTextLengthCfg;
+} EachPathTextLengthCfg;
 
 typedef struct
 {
     void *context;
     const char *text;
     unsigned long long length;
-} CliEachTextLengthCfg;
+} EachTextLengthCfg;
 
 typedef struct
 {
@@ -277,25 +277,25 @@ typedef struct
     unsigned int pid;
     const char *name;
     const char *command;
-} CliEachPidNameCommandCfg;
+} EachPidNameCommandCfg;
 
 typedef struct
 {
     unsigned int place;
-} CliEachPositionCfg;
+} EachPositionCfg;
 
 typedef struct
 {
     void *context;
     const char *const *rows;
     unsigned int count;
-} CliEachRowsCountCfg;
+} EachRowsCountCfg;
 
 typedef struct
 {
     void *context;
     const char *displayed;
-} CliEachDisplayedCfg;
+} EachDisplayedCfg;
 
 typedef struct
 {
@@ -303,26 +303,26 @@ typedef struct
     unsigned int step;
     unsigned int line;
     const char *value;
-} CliEachStepLineValueCfg;
+} EachStepLineValueCfg;
 
 typedef struct
 {
     void *context;
     unsigned int target;
-} CliEachTargetCfg;
+} EachTargetCfg;
 
 typedef struct
 {
     void *context;
     const char *word_text;
     unsigned long long size;
-} CliEachWordSizeCfg;
+} EachWordSizeCfg;
 
 typedef struct
 {
     void *context;
     unsigned long long written;
-} CliEachWrittenCfg;
+} EachWrittenCfg;
 
 typedef struct
 {
@@ -330,7 +330,7 @@ typedef struct
     unsigned long long first;
     unsigned long long last;
     int displayed;
-} CliFoldEachCfg;
+} FoldEachCfg;
 
 typedef struct
 {
@@ -338,7 +338,7 @@ typedef struct
     unsigned long long line;
     unsigned long long from;
     unsigned long long to;
-} CliFound3Cfg;
+} Found3Cfg;
 
 typedef struct
 {
@@ -347,7 +347,7 @@ typedef struct
     unsigned long long word_size;
     unsigned long long rest;
     unsigned long long remainder_end;
-} CliGradleStatementCfg;
+} GradleStatementCfg;
 
 // One hint: its line and its column in UTF-16 units, and its text of `length` bytes. Then its type: 1 a type, 2 a
 // parameter's name, and 0 any other. Last, whether a space comes before it and after it
@@ -361,7 +361,7 @@ typedef struct
     unsigned int type;
     int before;
     int after;
-} CliHintedCfg;
+} HintedCfg;
 
 typedef struct
 {
@@ -370,7 +370,7 @@ typedef struct
     unsigned long long col;
     const unsigned char *text;
     unsigned long long size;
-} CliHitAppendCfg;
+} HitAppendCfg;
 
 typedef struct
 {
@@ -380,27 +380,27 @@ typedef struct
     const char *made;
     unsigned long long created_length;
     void *context;
-} CliIdWhenCreatedCfg;
+} IdWhenCreatedCfg;
 
 typedef struct
 {
     const void *items;
     unsigned int at;
-} CliItemsAtCfg;
+} ItemsAtCfg;
 
 typedef struct
 {
     void *context;
     const char *message;
     unsigned long long size;
-} CliKernelRecvCfg;
+} KernelRecvCfg;
 
 typedef struct
 {
     void *context;
     const char *state;
     const char *detail;
-} CliLinkStatedCfg;
+} LinkStatedCfg;
 
 typedef struct
 {
@@ -409,26 +409,26 @@ typedef struct
     const char *params;
     unsigned long long size;
     VerbaLinea *answer;
-} CliLspRecvCfg;
+} LspRecvCfg;
 
 typedef struct
 {
     void *context;
     unsigned int place;
     const char *name;
-} CliNameEachCfg;
+} NameEachCfg;
 
 typedef struct
 {
     const char *name;
-} CliNameCfg;
+} NameCfg;
 
 typedef struct
 {
     void *context;
     const char *path;
     unsigned long long *size;
-} CliOpenTextCfg;
+} OpenTextCfg;
 
 typedef struct
 {
@@ -437,7 +437,7 @@ typedef struct
     const char *target;
     int folder;
     VerbaLinea *err_msg;
-} CliPasteEachCfg;
+} PasteEachCfg;
 
 typedef struct
 {
@@ -445,7 +445,7 @@ typedef struct
     const char *path;
     unsigned long long done;
     unsigned long long size;
-} CliProgressCfg;
+} ProgressCfg;
 
 typedef struct
 {
@@ -454,28 +454,28 @@ typedef struct
     unsigned long long size;
     unsigned long long from;
     unsigned long long to;
-} CliSconsScriptCfg;
+} SconsScriptCfg;
 
 typedef struct
 {
     void *context;
     unsigned long long from;
     unsigned long long to;
-    const struct CliSconsFile *file;
-} CliSconsSpanCfg;
+    const struct SconsFile *file;
+} SconsSpanCfg;
 
 typedef struct
 {
     const void *job;
     unsigned long long size;
-} CliServersJobCfg;
+} ServersJobCfg;
 
 typedef struct
 {
     void *sink;
     const void *bytes;
     unsigned long long size;
-} CliSinkBytesSizeCfg;
+} SinkBytesSizeCfg;
 
 typedef struct
 {
@@ -484,7 +484,7 @@ typedef struct
     unsigned int line;
     const char *text;
     unsigned long long length;
-} CliSliceLineCfg;
+} SliceLineCfg;
 
 typedef struct
 {
@@ -493,14 +493,14 @@ typedef struct
     unsigned int last;
     const unsigned int *opener;
     unsigned int openers;
-} CliSliceWindowCfg;
+} SliceWindowCfg;
 
 typedef struct
 {
     void *source;
     char *piece;
     unsigned long long capacity;
-} CliSourcePieceCapacityCfg;
+} SourcePieceCapacityCfg;
 
 typedef struct
 {
@@ -511,13 +511,13 @@ typedef struct
     unsigned int to;
     const char *text;
     unsigned long long length;
-} CliUsageCfg;
+} UsageCfg;
 
 typedef struct
 {
     void *context;
     int displayed;
-} GuiEachDisplayedCfg;
+} CallbackCfgEachDisplayedCfg;
 
 typedef struct
 {
@@ -528,7 +528,7 @@ typedef struct
     unsigned int frame_ms;
     // 1 while the system's drag of the window's edge goes on, and 0 where the size is the last of its resize
     int sizing;
-} GuiEachWidthHeightScaleCfg;
+} EachWidthHeightScaleCfg;
 
 typedef struct
 {
@@ -538,7 +538,7 @@ typedef struct
     int ok;
     const char *text;
     unsigned long long size;
-} GuiInterfaceEachCfg;
+} InterfaceEachCfg;
 
 typedef struct
 {

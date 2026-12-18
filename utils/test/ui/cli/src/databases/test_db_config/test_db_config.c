@@ -20,7 +20,7 @@ static char s_out[1u << 20u];
 
 static CliDbConnection s_prod;
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 static char s_names[256];
 
@@ -48,18 +48,18 @@ static const char *names_listing(void)
     VerbaLinea list_entries = {s_out, sizeof(s_out), 0ULL};
     (void)EMBED_CALL(cli_db_out_root.list, CliDbOutRootCfg, .root = s_root, .opens = NULL, .count = 0u,
                      .out = &list_entries, .err_msg = &err_msg);
-    unsigned int list = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(s_out, list_entries.at, &list);
+    unsigned int list = JSON_NONE;
+    const Json *const json = cli_unity_parsed(s_out, list_entries.at, &list);
     VerbaLinea line = {s_names, sizeof(s_names), 0ULL};
-    for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = list, .index = at) != CLI_JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                          .json_read = json, .array = list, .index = at) != JSON_NONE;
          at += 1u)
     {
         mmgr_line_put(&line, (at > 0u) ? "|" : "");
         mmgr_line_put(&line,
                       cli_unity_member_text(
-                          EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                                     .object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                          EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                     .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                           .json_read = json, .array = list, .index = at),
                                      .name = "connection"),
                           "name"));
@@ -130,9 +130,9 @@ void test_a_connection_renamed_stays_in_its_position(void)
 void test_no_password_is_stored_in_the_file(void)
 {
     char text[4096];
-    char path[CLI_PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
     connections_stored();
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "databases.json", .joined = path);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "databases.json", .joined = path);
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, sizeof(text) - 1u);
     text[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
     CLI_TEST_ASSERT_NOT_CONTAINS("password", text);
@@ -160,8 +160,8 @@ void test_a_connections_account_names_its_server_and_its_tunnel(void)
 static int connection_read(const char *text, CliDbConnection *connection)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
-    unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &root);
+    unsigned int root = JSON_NONE;
+    const Json *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &root);
     const int got = EMBED_CALL(cli_db_connection_err_msg.connection_get, CliDbConnectionErrMsgCfg,
                                .connection_out = connection, .err_msg = &err_msg, .json = json, .node = root);
     (void)mmgr_line_finish(&err_msg);
@@ -177,7 +177,7 @@ void test_a_connection_setting_past_its_room_is_refused_by_its_name_and_one_that
     TEST_ASSERT_EQUAL_STRING("postgres-postgr", s_read.type);
     // a setting of the wrong type still says so
     TEST_ASSERT_FALSE(connection_read("{\"name\":\"x\",\"type\":\"postgres\",\"host\":7}", &s_read));
-    TEST_ASSERT_EQUAL_STRING(cli_message("db-config.connection-setting-wrong-type"), s_error);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("db-config.connection-setting-wrong-type"), s_error);
     TEST_ASSERT_FALSE(
         connection_read("{\"name\":\"x\",\"type\":\"postgres\",\"guard\":\"read-only-but-longer\"}", &s_read));
     TEST_ASSERT_EQUAL_STRING("a connection's guard is longer than impero holds", s_error);

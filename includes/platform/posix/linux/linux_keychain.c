@@ -9,12 +9,12 @@
 
 #if defined(__linux__)
 
-const char g_cli_keychain_program[] = "keychain.program-linux";
+const char g_keychain_program[] = "keychain.program-linux";
 
-int cli_keychain_store_started(const char *named, const CliErrMsgServiceCtx *args, CliRunResult *run_result,
+int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result,
                                VerbaLinea *err_buf)
 {
-    char label[CLI_PATH_MAX_LEN];
+    char label[PATH_MAX_LEN];
     VerbaLinea label_line = {label, sizeof(label), 0ULL};
     mmgr_line_put(&label_line, named);
     mmgr_line_ch(&label_line, ' ');
@@ -22,13 +22,13 @@ int cli_keychain_store_started(const char *named, const CliErrMsgServiceCtx *arg
     mmgr_line_finish(&label_line);
     const char *const words[9] = {"secret-tool", "store",   "--label",     label, "service",
                                   named,         "account", args->account, NULL};
-    return EMBED_CALL(cli_words_internal.run_result_feed, CliWordsCtx, .words = words, .folder = NULL, .settings = NULL,
+    return EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
                       .count = 0u, .input = args->secret,
-                      .length = cellul.len(&(CatenaFinitaCfg){.src = args->secret, .cap = CLI_POOL_BYTES}),
+                      .length = cellul.len(&(CatenaFinitaCfg){.src = args->secret, .cap = POOL_BYTES}),
                       .run_result = run_result, .err_msg = err_buf);
 }
 
-void cli_keychain_lookup_words(const char **words, const char *named, const char *account)
+void keychain_lookup_words(const char **words, const char *named, const char *account)
 {
     const char *const lookup[7] = {"secret-tool", "lookup", "service", named, "account", account, NULL};
     for (unsigned int at = 0u; at < 7u; at += 1u)
@@ -37,7 +37,7 @@ void cli_keychain_lookup_words(const char **words, const char *named, const char
     }
 }
 
-void cli_keychain_clear_words(const char **words, const char *named, const char *account)
+void keychain_clear_words(const char **words, const char *named, const char *account)
 {
     const char *const clear[7] = {"secret-tool", "clear", "service", named, "account", account, NULL};
     for (unsigned int at = 0u; at < 7u; at += 1u)

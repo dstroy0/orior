@@ -28,7 +28,7 @@ typedef struct
     int sent;
 } PgStopper;
 
-static char s_host[CLI_NAME_MAX_LEN];
+static char s_host[NAME_MAX_LEN];
 
 static unsigned int s_port;
 
@@ -156,8 +156,8 @@ void test_a_time_with_a_zone_has_its_offset(void)
 {
     query_started();
     page_read();
-    const int plus = cellul.chr(&(CatenaFinitaCfg){.src = s_value[0][3], .cap = CLI_POOL_BYTES, .byte = '+'}) != NULL;
-    const int minus = cellul.chr(&(CatenaFinitaCfg){.src = s_value[0][3], .cap = CLI_POOL_BYTES, .byte = '-'}) != NULL;
+    const int plus = cellul.chr(&(CatenaFinitaCfg){.src = s_value[0][3], .cap = POOL_BYTES, .byte = '+'}) != NULL;
+    const int minus = cellul.chr(&(CatenaFinitaCfg){.src = s_value[0][3], .cap = POOL_BYTES, .byte = '-'}) != NULL;
     TEST_ASSERT_TRUE(plus || minus);
 }
 
@@ -199,20 +199,20 @@ void test_a_closed_transaction_is_reported(void)
 
 void test_a_cancel_stops_a_statement_and_the_connection_answers_after_it(void)
 {
-    static CliThread s_thread = {cancel_sent, &s_cancel_thread};
+    static Thread s_thread = {cancel_sent, &s_cancel_thread};
     server_required();
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_pg_cancel.canceller, CliPgCancelCfg, .pg_read = s_pg, .cancel = &s_cancel_thread.cancel));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread));
+    TEST_ASSERT_TRUE(EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_thread));
     (void)EMBED_CALL(cli_pg_failure_sql.start, CliPgFailureSqlCfg, .pg = s_pg, .sql = "select pg_sleep(30)",
                      .size = 19ULL, .failure = &s_failure);
     const int rows = EMBED_CALL(cli_pg_cancel.head, CliPgCancelCfg, .pg_read = s_pg)->rows;
     const int stopped =
         rows && !EMBED_CALL(cli_pg_failure.rows, CliPgFailureCfg, .pg = s_pg, .count = 10ULL, .each_row = row_recorded,
                             .context = NULL, .done = &s_done, .tag = s_tag, .failure = &s_failure);
-    const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
     int sent = 0;
-    while ((sent == 0) && (cli_clock_milliseconds() < until))
+    while ((sent == 0) && (clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
         sent = s_cancel_thread.sent;

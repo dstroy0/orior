@@ -7,7 +7,7 @@
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "includes/platform/platform.h"
-#include "includes/command_line/cli_internal.h"
+#include "includes/command_line/command_line_base.h"
 #include "includes/messages/messages.h"
 #include "includes/plugins/plugins.h"
 #include "ui/cli/src/remote/remote_internal.h"

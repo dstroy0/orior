@@ -13,7 +13,7 @@ int cli_deploy_act_get(const CliDeployCfg *args)
     static const char *const acts[3] = {"preview", "send", "roll back"};
     for (int act = 0; act < 3; act += 1)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = args->word_text, .other = acts[act], .cap = CLI_POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->word_text, .other = acts[act], .cap = POOL_BYTES}))
         {
             return act;
         }
@@ -23,7 +23,7 @@ int cli_deploy_act_get(const CliDeployCfg *args)
 
 typedef struct
 {
-    CliCatalog *catalog;
+    Catalog *catalog;
     const char *key;
     const char *first;
     const char *second;
@@ -34,27 +34,27 @@ typedef struct
 // a choice param put on the last job, its first choice its default
 EMBED_INLINE void jobs_choice(const DeployJobsCtx *args)
 {
-    CliCatalog *catalog = args->catalog;
+    Catalog *catalog = args->catalog;
     const char *key = args->key;
-    EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = catalog, .key = key, .type = "choice",
+    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = key, .type = "choice",
                .required = 1);
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = catalog, .choice = args->first);
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = catalog, .choice = args->second);
+    EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog, .choice = args->first);
+    EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog, .choice = args->second);
     if (args->third != NULL)
     {
-        EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = catalog, .choice = args->third);
+        EMBED_CALL(catalog_choice_table.choice, CatalogChoiceCfg, .catalog = catalog, .choice = args->third);
     }
 }
 
-void cli_deploy_jobs(const CliCatalogRootCfg *args)
+void command_line_deploy_jobs(const CatalogRootCfg *args)
 {
     const char *root = args->root;
     unsigned int count = 0u;
-    char why[CLI_ERR_MSG_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
     VerbaLinea none = {why, sizeof(why), 0ULL};
     const CliDeployment *deployments = NULL;
     // the tree that the call reads deploy.json into, apart from a run's, a cell of this call
-    CliDeployTree *const tree = g_platform_guard->temporary_buf_alloc(sizeof(*tree), g_cli_deploy_owner);
+    CliDeployTree *const tree = g_platform_guard->temporary_buf_alloc(sizeof(*tree), g_deploy_owner);
     if (tree == NULL)
     {
         return;
@@ -70,12 +70,12 @@ void cli_deploy_jobs(const CliCatalogRootCfg *args)
     for (unsigned int index = 0u; index < count; index += 1u)
     {
         const CliDeployment *const deployment = &deployments[index];
-        char id_read[CLI_PATH_MAX_LEN];
+        char id_read[PATH_MAX_LEN];
         VerbaLinea id = {id_read, sizeof(id_read), 0ULL};
         // the description: the folder it sends from and each place, and the words around them. The places, joined by
         // commas, take the second half of the same cell
-        const unsigned long long capacity = 2ULL * ((unsigned long long)deployment->tos + 2ULL) * CLI_PATH_MAX_LEN;
-        char *const about_text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_deploy_owner);
+        const unsigned long long capacity = 2ULL * ((unsigned long long)deployment->tos + 2ULL) * PATH_MAX_LEN;
+        char *const about_text = g_platform_guard->temporary_buf_alloc(capacity, g_deploy_owner);
         if (about_text == NULL)
         {
             continue;
@@ -91,17 +91,17 @@ void cli_deploy_jobs(const CliCatalogRootCfg *args)
         }
         (void)mmgr_line_finish(&places);
         VerbaLinea about = mmgr_line_over(about_text, half);
-        cli_message_put(&(CliMessageCfg){.id = "deploy-jobs.about",
+        command_line_message_put(&(MessageCfg){.id = "deploy-jobs.about",
                                          .out = &about,
                                          .names = (const char *const[]){"from", "places"},
                                          .values = (const char *const[]){deployment->from, places.out},
                                          .count = 2u});
         const int list_entries =
             (mmgr_line_finish(&id) != 0ULL) && mmgr_line_ok(&about) &&
-            (EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = args->catalog, .id = id_read,
+            (EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = args->catalog, .id = id_read,
                         .group = "deploy", .title = deployment->name, .file = "deploy.json", .about = about_text,
-                        .opens = "") != CLI_CATALOG_NONE);
-        g_platform_guard->buf_release(about_text, g_cli_deploy_owner);
+                        .opens = "") != CATALOG_NONE);
+        g_platform_guard->buf_release(about_text, g_deploy_owner);
         if (!list_entries)
         {
             continue;
@@ -112,21 +112,21 @@ void cli_deploy_jobs(const CliCatalogRootCfg *args)
                    .second = "replace them", .third = NULL);
         EMBED_CALL(jobs_choice, DeployJobsCtx, .catalog = args->catalog, .key = "gone there", .first = "retain them",
                    .second = "delete them", .third = NULL);
-        EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = args->catalog,
-                   .program = CLI_PROGRAM_ORIOR, .text = NULL, .tool_program = NULL, .system = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = args->catalog, .type_u32 = CLI_ARG_LIT,
+        EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = args->catalog,
+                   .program = PROGRAM_ORIOR, .text = NULL, .tool_program = NULL, .system = 0);
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_LIT,
                    .a = "deploy", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = args->catalog, .type_u32 = CLI_ARG_LIT,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_LIT,
                    .a = deployment->name, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = args->catalog, .type_u32 = CLI_ARG_VALUE,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_VALUE,
                    .a = "do", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = args->catalog, .type_u32 = CLI_ARG_VALUE,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_VALUE,
                    .a = "changed there", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-        EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = args->catalog, .type_u32 = CLI_ARG_VALUE,
+        EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_VALUE,
                    .a = "gone there", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     }
     g_platform_guard->buf_release(tree->json.node, mmgr_owner_of_buf(platform_pool_series(), tree->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&tree->json),
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&tree->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->buf_release(tree, g_cli_deploy_owner);
+    g_platform_guard->buf_release(tree, g_deploy_owner);
 }

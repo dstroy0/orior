@@ -47,7 +47,7 @@ static int posed(void)
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     if (EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_arm, .length = length_of(s_arm),
-                   .skeleton = &s_skeleton, .owner = g_cli_view_owner, .line_out = &line) != REDDO2D_READ)
+                   .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) != REDDO2D_READ)
     {
         return 0;
     }
@@ -176,7 +176,7 @@ int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    (void)cli_pool_made(CLI_POOL_BYTES);
+    (void)pool_made(POOL_BYTES);
     cli_check(posed(), "the bones of the check read");
     rotate_checked();
     translate_checked();

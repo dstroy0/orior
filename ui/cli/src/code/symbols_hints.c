@@ -40,7 +40,7 @@ typedef struct
     unsigned int leaf;
     unsigned int open;
     const CliSymbolHead *head;
-    CliHinted each;
+    Hinted each;
     void *context;
     HintsName *names;
     unsigned int count;
@@ -58,10 +58,10 @@ typedef struct
 EMBED_INLINE unsigned int hints_col(const SymbolsHintsCtx *args)
 {
     unsigned long long start = args->read->leaf[args->leaf].from;
-    start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->read->text,
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->read->text,
                        .at = start, .set = "\n");
     // a line's units are below 2^32
-    return (unsigned int)EMBED_CALL(cli_text_size_byte.units, CliTextSizeByteCfg, .text = args->read->text + start,
+    return (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = args->read->text + start,
                                     .size = args->read->leaf[args->leaf].from - start);
 }
 
@@ -83,7 +83,7 @@ EMBED_INLINE void hints_arguments(const SymbolsHintsCtx *args)
 {
     const CliLeafRead *read = args->read;
     const unsigned long long label_size =
-        cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = CLI_POOL_BYTES});
+        cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = POOL_BYTES});
     unsigned int depth = 0u;
     unsigned int argument = 0u;
     unsigned int first = EMBED_CALL(hints_next, SymbolsHintsCtx, .read = read, .leaf = args->open + 1u);
@@ -106,10 +106,10 @@ EMBED_INLINE void hints_arguments(const SymbolsHintsCtx *args)
             continue;
         }
         const unsigned long long name_from =
-            EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = args->head->label, .size = label_size,
+            EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label, .size = label_size,
                        .col = args->head->named[argument][0]);
         const unsigned long long name_to =
-            EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = args->head->label, .size = label_size,
+            EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label, .size = label_size,
                        .col = args->head->named[argument][1]);
         const unsigned int last = EMBED_CALL(hints_next, SymbolsHintsCtx, .read = read, .leaf = first + 1u);
         unsigned long long length = 0ULL;
@@ -118,11 +118,11 @@ EMBED_INLINE void hints_arguments(const SymbolsHintsCtx *args)
                                                   .read_read = read, .leaf = first, .length_pointer = &length)
                                      : "";
         const int alone = (last >= leaf) && (length == (name_to - name_from)) &&
-                          EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = text,
+                          EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text,
                                      .other_pointer = args->head->label + name_from, .size = length);
         if ((argument < args->head->params) && (first < leaf) && (name_to > name_from) && !alone)
         {
-            EMBED_CALL(args->each, CliHintedCfg, .context = args->context, .line = read->leaf[first].line,
+            EMBED_CALL(args->each, HintedCfg, .context = args->context, .line = read->leaf[first].line,
                        .col = EMBED_CALL(hints_col, SymbolsHintsCtx, .read = read, .leaf = first),
                        .name = args->head->label + name_from, .length = name_to - name_from);
         }
@@ -192,8 +192,8 @@ EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
     {
         CliTreeBranch branch;
         EMBED_CALL(cli_symbols_tree_at.branch_read, CliSymbolsTreeAtCfg, .file = file, .branch_out = &branch);
-        char path[CLI_PATH_MAX_LEN];
-        char id[CLI_NAME_MAX_LEN];
+        char path[PATH_MAX_LEN];
+        char id[NAME_MAX_LEN];
         if (!branch.used || (branch.count == 0u))
         {
             continue;
@@ -216,9 +216,9 @@ EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
         }
         EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = &branch,
                    .path_out = path);
-        if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+        if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
                         .id_out = id) ||
-            !cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->language, .cap = CLI_POOL_BYTES}))
+            !cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->language, .cap = POOL_BYTES}))
         {
             continue;
         }
@@ -236,17 +236,17 @@ EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
             }
         }
     }
-    g_platform_guard->buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_code_owner);
 }
 
 // the name of the parameter at `param` of `head`, and its bytes in `length_out`
 EMBED_INLINE const char *hints_parameter_name(const SymbolsHintsCtx *args)
 {
     const unsigned long long label_size =
-        cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = CLI_POOL_BYTES});
-    const unsigned long long from = EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = args->head->label,
+        cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = POOL_BYTES});
+    const unsigned long long from = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label,
                                                .size = label_size, .col = args->head->named[args->param][0]);
-    const unsigned long long to = EMBED_CALL(cli_edits_line.text_byte_get, CliEditsLineCfg, .line = args->head->label,
+    const unsigned long long to = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label,
                                              .size = label_size, .col = args->head->named[args->param][1]);
     *args->length_out = (to > from) ? (to - from) : 0ULL;
     return args->head->label + from;
@@ -267,7 +267,7 @@ EMBED_INLINE int hints_heads_agree(const SymbolsHintsCtx *args)
                                            .length_out = &one_length);
         const char *const other = EMBED_CALL(hints_parameter_name, SymbolsHintsCtx, .head = args->heads, .param = param,
                                              .length_out = &other_length);
-        if ((one_length != other_length) || !EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = one,
+        if ((one_length != other_length) || !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = one,
                                                         .other_pointer = other, .size = one_length))
         {
             return 0;
@@ -307,7 +307,7 @@ EMBED_INLINE void hints_heads(const SymbolsHintsCtx *args)
     }
 }
 
-static int cli_symbols_hints_run(const CliSymbolsPathTextSizeContextCfg *args)
+static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
 {
     CliLeafRead read;
     if (!EMBED_CALL(cli_symbols_path_internal.leaves_save, CliSymbolsPathCtx, .path = args->path, .state = "root",
@@ -325,7 +325,7 @@ static int cli_symbols_hints_run(const CliSymbolsPathTextSizeContextCfg *args)
                      : 0u;
     }
     HintsName *const names =
-        (calls != 0u) ? g_platform_guard->temporary_buf_alloc(calls * sizeof(HintsName), g_cli_code_owner) : NULL;
+        (calls != 0u) ? g_platform_guard->temporary_buf_alloc(calls * sizeof(HintsName), g_code_owner) : NULL;
     unsigned int count = 0u;
     for (unsigned int leaf = 0u; (names != NULL) && (leaf < read.count) && (read.leaf[leaf].line <= args->to);
          leaf += 1u)
@@ -354,13 +354,13 @@ static int cli_symbols_hints_run(const CliSymbolsPathTextSizeContextCfg *args)
     // the heads, one for each name and one more that the code reads each other declaration into
     CliSymbolHead *const heads =
         (distinct != 0u)
-            ? g_platform_guard->temporary_buf_alloc((distinct + 1u) * sizeof(CliSymbolHead), g_cli_code_owner)
+            ? g_platform_guard->temporary_buf_alloc((distinct + 1u) * sizeof(CliSymbolHead), g_code_owner)
             : NULL;
-    char root[CLI_PATH_MAX_LEN];
+    char root[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = root, .src = g_cli_tree_root, .bytes = sizeof(root)});
-    char language[CLI_NAME_MAX_LEN];
+    char language[NAME_MAX_LEN];
     language[0] = '\0';
-    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = args->path,
+    (void)EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = args->path,
                      .id_out = language);
     if (heads != NULL)
     {
@@ -386,20 +386,20 @@ static int cli_symbols_hints_run(const CliSymbolsPathTextSizeContextCfg *args)
                        .each = args->each_hinted, .context = args->context);
         }
     }
-    g_platform_guard->buf_release(heads, g_cli_code_owner);
-    g_platform_guard->buf_release(names, g_cli_code_owner);
-    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(heads, g_code_owner);
+    g_platform_guard->buf_release(names, g_code_owner);
+    g_platform_guard->buf_release(read.leaf, g_leaves_owner);
     return 1;
 }
 
-// One call of cli_symbols_hints as a job of the tree: its arguments, and its result as the job ends
+// One call of symbols_hints as a job of the tree: its arguments, and its result as the job ends
 typedef struct
 {
-    const CliSymbolsPathTextSizeContextCfg *args;
+    const SymbolsPathTextSizeContextCfg *args;
     int result;
 } CliTreeJobSymbolsHints;
 
-// the job of cli_symbols_hints, run by the thread that holds the claim of the tree
+// the job of symbols_hints, run by the thread that holds the claim of the tree
 static void cli_symbols_hints_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
@@ -407,7 +407,7 @@ static void cli_symbols_hints_job(void *context)
     call->result = cli_symbols_hints_run(call->args);
 }
 
-int cli_symbols_hints(const CliSymbolsPathTextSizeContextCfg *args)
+int symbols_hints(const SymbolsPathTextSizeContextCfg *args)
 {
     CliTreeJobSymbolsHints call = {args, 0};
     cli_tree_run(cli_symbols_hints_job, &call);

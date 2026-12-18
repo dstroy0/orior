@@ -6,17 +6,17 @@
 #include "embed_dispatch_layout.h"
 #include "report.h"
 
-typedef struct CliReportCtx CliReportCtx;
+typedef struct MachineReportCtx MachineReportCtx;
 
 // a report's category as the template's dropdown names it, "unknown" for any other
-const char *cli_report_category_get(const CliReportCtx *args);
+const char *report_category_get(const MachineReportCtx *args);
 // the issue's body, as the template's form arranges the text in it, with its fingerprint `print` last, into `out`
 // (report_page.c)
-void cli_report_body(const CliReportCtx *args);
+void report_body(const MachineReportCtx *args);
 
-struct CliReportCtx
+struct MachineReportCtx
 {
-    const CliReport *report;
+    const Report *report;
     const char *root;
     const char *print;
     VerbaLinea *out;
@@ -24,13 +24,13 @@ struct CliReportCtx
 
 typedef struct
 {
-    const char *(*category_get)(const CliReportCtx *args);
-    void (*body)(const CliReportCtx *args);
-} CliReportNs;
-EMBED_TABLE_LAYOUT(CliReportNs, category_get, body);
-EMBED_TABLE_STORAGE CliReportNs cli_report_internal EMBED_UNUSED = {
-    .category_get = cli_report_category_get,
-    .body = cli_report_body,
+    const char *(*category_get)(const MachineReportCtx *args);
+    void (*body)(const MachineReportCtx *args);
+} ReportNs;
+EMBED_TABLE_LAYOUT(ReportNs, category_get, body);
+EMBED_TABLE_STORAGE ReportNs report_internal EMBED_UNUSED = {
+    .category_get = report_category_get,
+    .body = report_body,
 };
 
 #endif

@@ -9,7 +9,7 @@
 #include "../machine/cores.h"
 #include "../../../../includes/executables/executables.h"
 #include "test_runs_internal.h"
-#include "../../../../includes/command_line/cli_internal_calls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -17,19 +17,19 @@
 embed_atomic_u32 g_cli_test_stopped;
 
 static CliTestRun *s_runs[CLI_TEST_RUNS];
-static CliWake s_runs_wake = CLI_WAKE_INIT;
+static Wake s_runs_wake = WAKE_INIT;
 static CliTestRun *s_going;
 static unsigned long long s_last;
 static embed_atomic_u64 s_scratch;
 
 // The jobs that read and write the places of the runs, the run that goes, the last number and each run's reports.
 // They run one at a time, on a claim and job ring of their own
-static CliJobRing s_tests_jobs = CLI_JOB_RING_INIT(s_tests_jobs);
+static JobRing s_tests_jobs = JOB_RING_INIT(s_tests_jobs);
 
 // `run` with `context` run as one job of the tests ring
 static void tests_run(void (*run)(void *context), void *context)
 {
-    cli_job_ring_run(&s_tests_jobs, run, context);
+    job_ring_run(&s_tests_jobs, run, context);
 }
 
 int cli_test_stop(void)
@@ -77,12 +77,12 @@ const char *cli_test_append(const CliTestRunsRunTextCtx *args)
 static void cli_test_outcome_count_run(const CliTestRunsRunLengthCtx *args)
 {
     args->run->passed +=
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->outcome, .other = "passed", .cap = CLI_POOL_BYTES})) ? 1ULL : 0ULL;
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->outcome, .other = "passed", .cap = POOL_BYTES})) ? 1ULL : 0ULL;
     args->run->failed +=
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->outcome, .other = "failed", .cap = CLI_POOL_BYTES})) ? 1ULL : 0ULL;
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->outcome, .other = "failed", .cap = POOL_BYTES})) ? 1ULL : 0ULL;
     args->run->skipped +=
-        ((!cellul.eq(&(CatenaFinitaCfg){.src = args->outcome, .other = "passed", .cap = CLI_POOL_BYTES})) &&
-         (!cellul.eq(&(CatenaFinitaCfg){.src = args->outcome, .other = "failed", .cap = CLI_POOL_BYTES})))
+        ((!cellul.eq(&(CatenaFinitaCfg){.src = args->outcome, .other = "passed", .cap = POOL_BYTES})) &&
+         (!cellul.eq(&(CatenaFinitaCfg){.src = args->outcome, .other = "failed", .cap = POOL_BYTES})))
             ? 1ULL
             : 0ULL;
 }
@@ -167,7 +167,7 @@ EMBED_INLINE unsigned int test_seen_position(const TestRunsCtx *args)
         // a name stored is its process's number, the name, and a 0, from one past its place in the texts
         if ((name_at == 0ULL) ||
             (((unsigned char)args->run->seen_text[name_at - 1ULL] == args->worker) &&
-             EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->run->seen_text + name_at,
+             EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->run->seen_text + name_at,
                         .other_pointer = args->name, .size = args->length) &&
              (args->run->seen_text[name_at + args->length] == '\0')))
         {
@@ -263,14 +263,14 @@ void cli_test_result_emit(const CliTestRunsOutcomeCtx *args)
     mmgr_line_put(&out, "{\"type\":\"result\",\"run\":");
     mmgr_line_decimal(&out, args->worker->run->number, 1u);
     mmgr_line_put(&out, ",\"outcome\":{\"id\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)args->id,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES}));
     mmgr_line_put(&out, ",\"outcome\":");
-    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &out, .text = args->outcome,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->outcome, .cap = CLI_POOL_BYTES}));
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &out, .text = args->outcome,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->outcome, .cap = POOL_BYTES}));
     mmgr_line_put(&out, ",\"message\":");
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)args->message, .length = args->message_size);
     mmgr_line_put(&out, ",\"file\":");
     if (args->file == NULL)
@@ -279,9 +279,9 @@ void cli_test_result_emit(const CliTestRunsOutcomeCtx *args)
     }
     else
     {
-        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
                    .text_bytes = (const unsigned char *)args->file,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}));
     }
     mmgr_line_put(&out, ",\"line\":");
     if (args->line_i64 < 0LL)
@@ -293,11 +293,11 @@ void cli_test_result_emit(const CliTestRunsOutcomeCtx *args)
         mmgr_line_decimal(&out, (unsigned long long)args->line_i64, 1u);
     }
     mmgr_line_put(&out, ",\"seconds\":");
-    EMBED_CALL(cli_json_tree_out_value.json_double, CliJsonTreeOutValueCfg, .out = &out, .value_f64 = args->seconds);
+    EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = &out, .value_f64 = args->seconds);
     mmgr_line_put(&out, "}}");
     if (mmgr_line_ok(&out))
     {
-        EMBED_CALL(args->worker->run->sink.emit, CliEachJsonSizeCfg, .context = args->worker->run->sink.context,
+        EMBED_CALL(args->worker->run->sink.emit, EachJsonSizeCfg, .context = args->worker->run->sink.context,
                    .json = out.out, .size = out.at);
     }
 }
@@ -327,8 +327,8 @@ static void test_end(void *context)
     // tickets
     for (unsigned int at = 0u; at < run->worker_count; at += 1u)
     {
-        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &run->workers[at].thread);
-        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &run->workers[at].error_thread);
+        EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &run->workers[at].thread);
+        EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &run->workers[at].error_thread);
     }
     // No caller waits for the terminator, and its report works in cells, and so the report takes a pass of the pool.
     // Where the pool closed, the process ends, and the run reports nothing
@@ -343,8 +343,8 @@ static void test_end(void *context)
         CliTestWorker *const worker = &run->workers[at];
         if (worker->spawned.process != 0ULL)
         {
-            (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &worker->spawned);
-            EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &worker->spawned);
+            (void)EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &worker->spawned);
+            EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &worker->spawned);
         }
     }
     const int stopped = (EMBED_ATOMIC_LOAD(&g_cli_test_stopped) != 0u);
@@ -360,22 +360,22 @@ static void test_end(void *context)
     mmgr_line_put(&out, ",\"skipped\":");
     mmgr_line_decimal(&out, run->skipped, 1u);
     mmgr_line_put(&out, ",\"seconds\":");
-    EMBED_CALL(cli_json_tree_out_value.json_double, CliJsonTreeOutValueCfg, .out = &out,
-               .value_f64 = (double)(cli_clock_milliseconds() - run->started) / 1000.0);
+    EMBED_CALL(json_tree_out_value.json_double, JsonTreeOutValueCfg, .out = &out,
+               .value_f64 = (double)(clock_milliseconds() - run->started) / 1000.0);
     mmgr_line_put(&out, ",\"message\":");
-    const char *const message = stopped ? cli_message("test-runs.stopped") : run->message;
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
+    const char *const message = stopped ? command_line_message("test-runs.stopped") : run->message;
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)message,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = message, .cap = CLI_POOL_BYTES}));
+               .length = cellul.len(&(CatenaFinitaCfg){.src = message, .cap = POOL_BYTES}));
     mmgr_line_ch(&out, '}');
-    EMBED_CALL(run->sink.emit, CliEachJsonSizeCfg, .context = run->sink.context, .json = out.out, .size = out.at);
+    EMBED_CALL(run->sink.emit, EachJsonSizeCfg, .context = run->sink.context, .json = out.out, .size = out.at);
     if (run->scratch[0] != '\0')
     {
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = run->scratch);
     }
     tests_run(test_placed_free_job, run);
     platform_pool_pass_left(&pass);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_runs_wake);
+    EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_runs_wake);
 }
 
 // the run that goes taken and made none, as a job of the tests ring
@@ -397,7 +397,7 @@ void cli_test_runs_stop(void)
     {
         if (run->workers[at].spawned.process != 0ULL)
         {
-            EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &run->workers[at].spawned);
+            EMBED_CALL(cols_internal.spawn_kill, ColsCtx, .spawned_read = &run->workers[at].spawned);
         }
     }
 }
@@ -441,11 +441,11 @@ static CliTestRun *test_run_alloc(void)
     unsigned int at = CLI_TEST_RUNS;
     while (at == CLI_TEST_RUNS)
     {
-        const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_runs_wake);
+        const unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_runs_wake);
         tests_run(test_placed_job, &at);
         if (at == CLI_TEST_RUNS)
         {
-            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_runs_wake, .seen = wake_seen);
+            EMBED_CALL(wake_internal.wake_wait_seen, WakeCtx, .wake = &s_runs_wake, .seen = wake_seen);
         }
     }
     run = &s_places[at];
@@ -476,11 +476,11 @@ EMBED_INLINE int test_check(const TestRunsCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     if (args->cover && (args->rust_count > 0u))
     {
-        mmgr_line_put(err_msg, cli_message("test-runs.coverage-recorded-python-s"));
+        mmgr_line_put(err_msg, command_line_message("test-runs.coverage-recorded-python-s"));
         return 0;
     }
-    char cargo[CLI_PATH_MAX_LEN];
-    if ((args->rust_count > 0u) && !EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "rust",
+    char cargo[PATH_MAX_LEN];
+    if ((args->rust_count > 0u) && !EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "rust",
                                                .name = "cargo", .path = cargo, .err_msg = err_msg))
     {
         return 0;
@@ -488,14 +488,14 @@ EMBED_INLINE int test_check(const TestRunsCtx *args)
     python[0] = '\0';
     if ((args->python_count > 0u) && !EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
-        mmgr_line_put(err_msg, cli_message("test-runs.no-python-found-run"));
+        mmgr_line_put(err_msg, command_line_message("test-runs.no-python-found-run"));
         return 0;
     }
     *pytest = (python[0] != '\0') && EMBED_CALL(cli_test_runs_python_internal.test_has_pytest, CliTestRunsPythonCtx,
                                                 .python = python, .root = root);
     if (args->cover && !*pytest)
     {
-        mmgr_line_put(err_msg, cli_message("test-runs.coverage-recorded-run-pytest"));
+        mmgr_line_put(err_msg, command_line_message("test-runs.coverage-recorded-run-pytest"));
         return 0;
     }
     return 1;
@@ -513,13 +513,13 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     // the run records each path relative to the tree, and a window with no tree passes none
     if (root == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("root.no-folder-open"));
+        mmgr_line_put(args->err_msg, command_line_message("root.no-folder-open"));
         return 0;
     }
     cli_test_runs_stop();
     if (count == 0u)
     {
-        mmgr_line_put(args->err_msg, cli_message("test-runs.no-test-given-run"));
+        mmgr_line_put(args->err_msg, command_line_message("test-runs.no-test-given-run"));
         return 0;
     }
     unsigned int rust_count = 0u;
@@ -539,7 +539,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
             python_count += 1u;
         }
     }
-    char python[CLI_PATH_MAX_LEN];
+    char python[PATH_MAX_LEN];
     int pytest = 0;
     if (!EMBED_CALL(test_check, TestRunsCtx, .root = root, .python_count = python_count, .rust_count = rust_count,
                     .cover = args->cover, .python = python, .pytest = &pytest, .err_msg = args->err_msg))
@@ -549,18 +549,18 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     CliTestRun *const run = test_run_alloc();
     if (run == NULL)
     {
-        mmgr_line_put(args->err_msg, cli_message("test-runs.not-enough-memory-run"));
+        mmgr_line_put(args->err_msg, command_line_message("test-runs.not-enough-memory-run"));
         return 0;
     }
     run->sink = sink;
     memor.cpy(&(MemoriaCfg){.dst = run->root,
                             .src = root,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_POOL_BYTES}) + 1u});
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
     for (unsigned int at = 0u; at < python_count; at += 1u)
     {
         run->supplied[at] = EMBED_CALL(
             cli_test_runs_run_text_internal.test_append, CliTestRunsRunTextCtx, .run = run, .text = s_python[at],
-            .length = cellul.len(&(CatenaFinitaCfg){.src = s_python[at], .cap = CLI_POOL_BYTES}));
+            .length = cellul.len(&(CatenaFinitaCfg){.src = s_python[at], .cap = POOL_BYTES}));
     }
     if (python_count > 0u)
     {
@@ -581,11 +581,11 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     mmgr_line_put(&out, ",\"workers\":");
     mmgr_line_decimal(&out, run->shares + cargo_runs, 1u);
     // the runners: the Python one, cargo test, or the two joined by the catalog
-    char runner[CLI_ERR_MSG_MAX_LEN];
+    char runner[ERR_MSG_MAX_LEN];
     VerbaLinea runner_line = {runner, sizeof(runner), 0ULL};
     if ((run->shares > 0u) && (cargo_runs > 0u))
     {
-        cli_message_put(&(CliMessageCfg){.id = "test-runs.two-runners",
+        command_line_message_put(&(MessageCfg){.id = "test-runs.two-runners",
                                          .out = &runner_line,
                                          .names = (const char *const[]){"first", "second"},
                                          .values = (const char *const[]){python_runner, "cargo test"},
@@ -597,25 +597,25 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     }
     mmgr_line_put(&out, ",\"runner\":");
     // Explicit cast reads the text as its bytes, the same width and sign as the quote reads
-    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)runner, .length = mmgr_line_finish(&runner_line));
     mmgr_line_ch(&out, '}');
-    EMBED_CALL(sink.emit, CliEachJsonSizeCfg, .context = sink.context, .json = out.out, .size = out.at);
-    char temporary[CLI_PATH_MAX_LEN];
+    EMBED_CALL(sink.emit, EachJsonSizeCfg, .context = sink.context, .json = out.out, .size = out.at);
+    char temporary[PATH_MAX_LEN];
     char name[96];
     VerbaLinea name_line = {name, sizeof(name), 0ULL};
     mmgr_line_put(&name_line, "orior-tests-");
-    mmgr_line_decimal(&name_line, cli_process_own(), 1u);
+    mmgr_line_decimal(&name_line, process_own(), 1u);
     mmgr_line_ch(&name_line, '-');
     mmgr_line_decimal(&name_line, EMBED_ATOMIC_ADD_64(&s_scratch, 1ULL), 1u);
     mmgr_line_finish(&name_line);
-    EMBED_CALL(cli_folder_internal.temp_folder, CliFolderCtx, .folder_out = temporary);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = temporary, .relative = name, .joined = run->scratch);
-    run->started = cli_clock_milliseconds();
+    EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = temporary);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = temporary, .relative = name, .joined = run->scratch);
+    run->started = clock_milliseconds();
     int going = EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = run->scratch);
     if (!going)
     {
-        cli_message_put(&(CliMessageCfg){.id = "test-runs.cannot-make",
+        command_line_message_put(&(MessageCfg){.id = "test-runs.cannot-make",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"scratch"},
                                          .values = (const char *const[]){run->scratch},
@@ -633,8 +633,8 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     {
         cli_test_runs_stop();
     }
-    run->terminator = (CliThread){test_end, run};
-    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &run->terminator))
+    run->terminator = (Thread){test_end, run};
+    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &run->terminator))
     {
         test_end(run);
     }

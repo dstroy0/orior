@@ -10,13 +10,13 @@
 #include "ui/cli/src/editor/editorconfig.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static char s_root[CLI_PATH_MAX_LEN];
+static char s_root[PATH_MAX_LEN];
 
 // `text` written to the file `name` under the root
 static void written(const char *name, const char *text)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                 .bytes = text, .size = CLI_UNITY_LENGTH(text)));
 }
@@ -24,8 +24,8 @@ static void written(const char *name, const char *text)
 // the indentation of the file `name` under the root is `tabs`, -1 for unset, and `size`, 0 for unset
 static void assert_indent(const char *name, int tabs, unsigned int size)
 {
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = name, .joined = path);
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
     CliIndent indent;
     EMBED_CALL(cli_editorconfig.indent, CliEditorconfigCfg, .path = path, .indent = &indent);
     TEST_ASSERT_EQUAL_INT_MESSAGE(tabs, indent.tabs, name);
@@ -39,9 +39,9 @@ static void assert_indent(const char *name, int tabs, unsigned int size)
 void setUp(void)
 {
     cli_unity_begun();
-    char deep[CLI_PATH_MAX_LEN];
+    char deep[PATH_MAX_LEN];
     cli_unity_folder("editorconfig", s_root);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "src/deep", .joined = deep);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "src/deep", .joined = deep);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = deep));
     written(".editorconfig", "root = true\n\n[*]\nindent_style = space\nindent_size = 4\n\n[*.{go,mk}]\n"
                              "indent_style = tab\ntab_width = 8\n\n[Makefile]\nindent_style = tab\n\n"
