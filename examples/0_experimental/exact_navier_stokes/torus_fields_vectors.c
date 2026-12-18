@@ -369,6 +369,7 @@ void leray(const TorusVector *vector, TorusVector *result)
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         scalar_begin(&result->axis[axis]);
+        scalar_reserve(&result->axis[axis], list.count);
     }
     for (size_t at = 0u; at < list.count; at += 1u)
     {
@@ -431,6 +432,7 @@ void pressure_of(const TorusVector *nonlinear, TorusScalar *result)
     PiPoly inverse_pi;
     poly_term(&inverse_pi, -1, 0, 1);
     scalar_begin(result);
+    scalar_reserve(result, list.count);
     for (size_t at = 0u; at < list.count; at += 1u)
     {
         const embed_i32 *const mode = list.modes[at];
@@ -478,6 +480,7 @@ void biot_savart(const TorusVector *vorticity, TorusVector *result)
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
     {
         scalar_begin(&result->axis[axis]);
+        scalar_reserve(&result->axis[axis], list.count);
     }
     // Component c of k x w is k_first w_second - k_second w_first, with (c, first, second) a cyclic order.
     static const unsigned first_of[TORUS_AXES] = {1u, 2u, 0u};
@@ -769,6 +772,7 @@ static void mode_pair(const embed_i32 mode[TORUS_AXES], embed_i64 plus_real, emb
         mirror[axis] = -mode[axis];
     }
     scalar_begin(scalar);
+    scalar_reserve(scalar, 2u);
     PiPoly plus;
     PiPoly minus;
     poly_term(&plus, 0, plus_real, plus_imag);

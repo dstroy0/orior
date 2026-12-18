@@ -269,7 +269,8 @@ static void big_print(const OriorExactInteger *value, PlatformFile *out)
 /* ---------------------------------------------------------------- polynomials */
 
 /**
- * @brief Makes room for at least a count of terms.
+ * @brief Makes room for a count of terms, counted before the terms fill. Each caller reserves the bound of its terms
+ *        before its first push, and so the room grows at most once.
  *
  * @param[in,out] poly  The polynomial [BORROWS].
  * @param[in]     count The count.
@@ -280,12 +281,11 @@ static void poly_reserve(PiPoly *poly, size_t count)
     {
         return;
     }
-    const size_t grown = (count > (poly->capacity * 2u)) ? count : (poly->capacity * 2u);
     // The terms last in the polynomial until poly_free. No call below the caller holds that life: the persistent tier
     poly->terms = (PiTerm *)ring_memory(platform_cell_grown(poly->terms, poly->capacity * sizeof(PiTerm),
-                                                            grown * sizeof(PiTerm), platform_place_g_program_owner,
+                                                            count * sizeof(PiTerm), platform_place_g_program_owner,
                                                             PLATFORM_TIER_PERSISTENT));
-    poly->capacity = grown;
+    poly->capacity = count;
 }
 
 /**
@@ -334,6 +334,7 @@ void poly_term(PiPoly *poly, embed_i32 power, embed_i64 real, embed_i64 imaginar
     OriorExactInteger imaginary_value;
     big_set(&real_value, real);
     big_set(&imaginary_value, imaginary);
+    poly_reserve(poly, 1u);
     poly_push(poly, power, &real_value, &imaginary_value);
 }
 
@@ -430,6 +431,7 @@ void poly_mul(const PiPoly *left, const PiPoly *right, PiPoly *product)
             big_add(&imaginary[at], &first, &imaginary[at]);
         }
     }
+    poly_reserve(product, span);
     for (size_t at = 0u; at < span; at += 1u)
     {
         // The offset is below the span, which fits int32_t, because the powers do.
@@ -518,6 +520,7 @@ static void poly_real(const PiPoly *poly, PiPoly *result)
     poly_empty(result);
     OriorExactInteger zero;
     orior_exact_zero(&zero);
+    poly_reserve(result, poly->count);
     for (size_t at = 0u; at < poly->count; at += 1u)
     {
         poly_push(result, poly->terms[at].power, &poly->terms[at].real, &zero);
@@ -795,7 +798,8 @@ embed_i64 norm_of(const embed_i32 mode[TORUS_AXES])
 /* ---------------------------------------------------------------- scalar fields */
 
 /**
- * @brief Makes room for at least a count of modes.
+ * @brief Makes room for a count of modes, counted before the modes fill. Each caller reserves the bound of its modes
+ *        before its first push, and so the room grows at most once.
  *
  * @param[in,out] scalar The field [BORROWS].
  * @param[in]     count  The count.
@@ -806,13 +810,12 @@ void scalar_reserve(TorusScalar *scalar, size_t count)
     {
         return;
     }
-    const size_t grown = (count > (scalar->capacity * 2u)) ? count : (scalar->capacity * 2u);
     // The entries last in the scalar until scalar_free. No call below the caller holds that life: the persistent tier
     scalar->entries =
         (ModeEntry *)ring_memory(platform_cell_grown(scalar->entries, scalar->capacity * sizeof(ModeEntry),
-                                                     grown * sizeof(ModeEntry), platform_place_g_program_owner,
+                                                     count * sizeof(ModeEntry), platform_place_g_program_owner,
                                                      PLATFORM_TIER_PERSISTENT));
-    scalar->capacity = grown;
+    scalar->capacity = count;
 }
 
 /**
@@ -1128,6 +1131,7 @@ void scalar_mul(const TorusScalar *left, const TorusScalar *right, TorusScalar *
         }
     }
     scalar_begin(product);
+    scalar_reserve(product, made);
     size_t at = 0u;
     while (at < made)
     {
@@ -1203,6 +1207,7 @@ void scalar_filter(const TorusScalar *scalar,
                    embed_i64 shell, const embed_i32 *other, TorusScalar *result)
 {
     scalar_begin(result);
+    scalar_reserve(result, scalar->count);
     for (size_t at = 0u; at < scalar->count; at += 1u)
     {
         if (retain(scalar->entries[at].mode, shell, other))
