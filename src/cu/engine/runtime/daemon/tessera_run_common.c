@@ -5,6 +5,7 @@
 #include "embed_types.h"
 #include "tessera_run_internal.h"
 
+#include "../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../includes/error_frame/error_note.h"
 #include "../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
