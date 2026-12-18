@@ -421,7 +421,8 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
     // The steps start on the sector at or before `from`, and each step reads a whole count of sectors into the pages
     const unsigned long long last = from + count;
     const unsigned long long start = from & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
-    const unsigned long long span = ((last - start) + PLATFORM_UNCACHED_ALIGN - 1ULL) & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
+    const unsigned long long span =
+        ((last - start) + PLATFORM_UNCACHED_ALIGN - 1ULL) & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
     const unsigned long long block =
         (span < PLATFORM_UNCACHED_BLOCK) ? ((span != 0ULL) ? span : PLATFORM_UNCACHED_ALIGN) : PLATFORM_UNCACHED_BLOCK;
     // Explicit cast reads the pages and the destination as their bytes
@@ -619,10 +620,14 @@ int platform_file_appended(const char *path, const void *data, unsigned long lon
 
 unsigned long long platform_stream_opened(const char *path, int type)
 {
-    // the flags of fopen for r, w and a, and the mode fopen gives a file it makes, which the umask then narrows
-    const int flags = (type == 0) ? KERNEL_O_RDONLY
-                                  : ((type == 1) ? (KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC)
-                                                 : (KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_APPEND));
+    // the flags of fopen for r, w and a, each with a + for update. Then the mode that fopen gives a file it makes,
+    // which the umask narrows
+    const int update = type >= PLATFORM_STREAM_UPDATE;
+    const int plain = update ? (type - PLATFORM_STREAM_UPDATE) : type;
+    const int access = update ? KERNEL_O_RDWR : ((plain == 0) ? KERNEL_O_RDONLY : KERNEL_O_WRONLY);
+    const int flags = (plain == 0) ? access
+                                   : ((plain == 1) ? (access | KERNEL_O_CREAT | KERNEL_O_TRUNC)
+                                                   : (access | KERNEL_O_CREAT | KERNEL_O_APPEND));
     const int file = kernel_open(path, flags, 0666);
     // Explicit cast carries the descriptor one up as the handle. A descriptor of 0 is a handle of 1
     return (file < 0) ? 0ULL : (unsigned long long)file + 1ULL;

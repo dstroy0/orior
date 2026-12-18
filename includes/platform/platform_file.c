@@ -37,8 +37,15 @@ static int platform_file_passed(void *context, const char *bytes, size_t size)
     return went;
 }
 
+// the line of a file written, over its buffer
+static VerbaLinea platform_file_written_line(PlatformFile *file)
+{
+    return (VerbaLinea){file->buffer, sizeof(file->buffer), 0u, platform_file_passed, file, 0u};
+}
+
 // A file on `handle` in a cell of the pool, of `type` as platform_stream_opened takes it, its bytes as they are where
-// `binary` is 1. The answer is NULL where the pool cannot meet the cell, and the handle stays open then
+// `binary` is 1. A file for update opens as a file written, except for an r, which opens as a file read. The answer
+// is NULL where the pool cannot meet the cell, and the handle stays open then
 static PlatformFile *platform_file_over(unsigned long long handle, int type, int binary)
 {
     // A file stays open across its holder's calls until platform_file_close, as a log does for a whole run. The file
@@ -50,7 +57,8 @@ static PlatformFile *platform_file_over(unsigned long long handle, int type, int
         return NULL;
     }
     file->handle = handle;
-    file->writing = (type != 0) ? 1 : 0;
+    file->update = (type >= PLATFORM_STREAM_UPDATE) ? 1 : 0;
+    file->writing = ((type != 0) && (type != PLATFORM_STREAM_UPDATE)) ? 1 : 0;
     file->text = ((binary == 0) && (PLATFORM_FILE_TEXT_ENDS != 0)) ? 1 : 0;
     file->failed = 0;
     file->ended = 0;
@@ -59,22 +67,73 @@ static PlatformFile *platform_file_over(unsigned long long handle, int type, int
     file->through = NULL;
     // A file read holds a line of one byte, with room for the terminator alone. A write to it fills the line, and
     // platform_file_failed then answers 1, as ferror does after a write to a file that the C library reads
-    file->line = (file->writing != 0)
-                     ? (VerbaLinea){file->buffer, sizeof(file->buffer), 0u, platform_file_passed, file, 0u}
-                     : mmgr_line_over(file->refused, sizeof(file->refused));
+    file->line = (file->writing != 0) ? platform_file_written_line(file)
+                                      : mmgr_line_over(file->refused, sizeof(file->refused));
     return file;
+}
+
+// A file for update turned to a file written. The bytes of its buffer that the program has not taken go back to the
+// system's place. The line then writes over the buffer
+static void platform_file_turned_to_write(PlatformFile *file)
+{
+    if ((file->update == 0) || (file->writing != 0))
+    {
+        return;
+    }
+    // Explicit cast takes a count of at max the buffer's bytes
+    const long long unread = (long long)(file->held - file->taken);
+    if ((unread != 0LL) && (platform_stream_placed(file->handle, -unread, 1) < 0))
+    {
+        file->failed = 1;
+    }
+    file->held = 0u;
+    file->taken = 0u;
+    file->ended = 0;
+    file->writing = 1;
+    file->line = platform_file_written_line(file);
+}
+
+// A file for update turned to a file read: the line passes its bytes to the system, and the buffer then holds reads
+static void platform_file_turned_to_read(PlatformFile *file)
+{
+    if ((file->update == 0) || (file->writing == 0))
+    {
+        return;
+    }
+    if ((file->line.at != 0u) && !mmgr_line_flush(&file->line))
+    {
+        file->failed = 1;
+    }
+    file->writing = 0;
+    file->held = 0u;
+    file->taken = 0u;
+    file->line = mmgr_line_over(file->refused, sizeof(file->refused));
 }
 
 PlatformFile *platform_file_open(const char *path, const char *mode)
 {
     const int type = (mode[0] == 'r') ? 0 : ((mode[0] == 'w') ? 1 : ((mode[0] == 'a') ? 2 : -1));
-    const int binary = (mode[0] != '\0') && (mode[1] == 'b');
-    const int whole = (mode[0] != '\0') && ((binary != 0) ? (mode[2] == '\0') : (mode[1] == '\0'));
-    if ((type < 0) || !whole)
+    // a + and a b follow the letter in either order, each at most once, and the mode ends after them
+    int update = 0;
+    int binary = 0;
+    size_t at = (type >= 0) ? 1u : 0u;
+    while ((type >= 0) && (at < 3u) && ((mode[at] == '+') || (mode[at] == 'b')))
+    {
+        const int plus = mode[at] == '+';
+        if ((plus && (update != 0)) || (!plus && (binary != 0)))
+        {
+            return NULL;
+        }
+        update = plus ? 1 : update;
+        binary = plus ? binary : 1;
+        at += 1u;
+    }
+    if ((type < 0) || (mode[at] != '\0'))
     {
         return NULL;
     }
-    const unsigned long long handle = platform_stream_opened(path, type);
+    const int opened = (update != 0) ? (type + PLATFORM_STREAM_UPDATE) : type;
+    const unsigned long long handle = platform_stream_opened(path, opened);
     if (handle == 0ULL)
     {
         return NULL;
@@ -85,7 +144,7 @@ PlatformFile *platform_file_open(const char *path, const char *mode)
         (void)platform_stream_shut(handle);
         return NULL;
     }
-    PlatformFile *const file = platform_file_over(handle, type, binary);
+    PlatformFile *const file = platform_file_over(handle, opened, binary);
     if (file == NULL)
     {
         (void)platform_stream_shut(handle);
@@ -150,6 +209,8 @@ int platform_file_close(PlatformFile *file)
 
 VerbaLinea *platform_file_line(PlatformFile *file)
 {
+    // each write goes through the line, and a file for update turns to a file written here
+    platform_file_turned_to_write(file);
     return (file->through != NULL) ? file->through : &file->line;
 }
 
@@ -185,6 +246,8 @@ int platform_file_char_put(int character, PlatformFile *file)
 // the buffer of a file read holds a byte that the program has not taken: 1, or 0 at the end of the file
 static int platform_file_refilled(PlatformFile *file)
 {
+    // each read comes through here, and a file for update turns to a file read here
+    platform_file_turned_to_read(file);
     if (file->taken < file->held)
     {
         return 1;
@@ -226,8 +289,9 @@ int platform_file_char_get(PlatformFile *file)
 
 unsigned long long platform_file_mark(PlatformFile *file)
 {
-    // Explicit casts widen the two counts of the line to the width of the mark
-    const VerbaLinea *const line = platform_file_line(file);
+    // Explicit casts widen the two counts of the line to the width of the mark. The mark reads the line and writes
+    // nothing. A file for update thus keeps its turn
+    const VerbaLinea *const line = (file->through != NULL) ? file->through : &file->line;
     return (unsigned long long)line->flushed + (unsigned long long)line->at;
 }
 

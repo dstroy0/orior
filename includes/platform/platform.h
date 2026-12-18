@@ -408,13 +408,15 @@ int platform_file_placed(const char *beside, const char *placed);
 
 // A file open as a stream. A file written holds a line of MMgr over its buffer, and the line passes the buffer to the
 // system as it fills. A file read holds the bytes it read last in the same buffer. A text file has a mode with no b.
-// On Windows it writes a line's end as two bytes and reads the two back as one, as the C library does there
+// On Windows it writes a line's end as two bytes and reads the two back as one, as the C library does there. A file
+// open for update both reads and writes: a write turns it to a file written, and a read to a file read
 typedef struct
 {
     VerbaLinea line;           // The line of a file written.
     unsigned long long handle; // The file of the system.
     int writing;               // One for a file written, and 0 for a file read.
     int text;                  // One for a text file on Windows.
+    int update;                // One for a file open for update, with a + in its mode.
 
     int failed;          // One once a write or a read of the system failed.
     int ended;           // One once a read met the end of the file.
@@ -425,9 +427,11 @@ typedef struct
     char buffer[PLATFORM_FILE_BUFFER_BYTES];
 } PlatformFile;
 
-// The file at `path` open in `mode`. An r reads it, a w writes it made new, and an a writes after its end. A b after
-// any of them reads or writes its bytes as they are. The answer is the file, a cell of the pool. It is NULL where the
-// mode is none of these or the system refused
+// The file at `path` open in `mode`. An r reads it, a w writes it made new, and an a writes after its end. A + after
+// any of them opens the file for update, which reads it and writes it too, as fopen does. A b after any of them reads
+// or writes its bytes as they are, before or after the +. The answer is the file, a cell of the pool, or NULL where the
+// mode is none of these or the system refused. The caller seeks between a write and a read of a file for update, in
+// either order, as the C library requires
 PlatformFile *platform_file_open(const char *path, const char *mode);
 
 // The input stream of the process open as a file read. Its bytes come as they are where `binary` is 1, and as text as

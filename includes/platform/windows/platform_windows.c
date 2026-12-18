@@ -487,7 +487,8 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
     // The steps start on the sector at or before `from`, and each step reads a whole count of sectors into the pages
     const unsigned long long last = from + count;
     const unsigned long long start = from & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
-    const unsigned long long span = ((last - start) + PLATFORM_UNCACHED_ALIGN - 1ULL) & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
+    const unsigned long long span =
+        ((last - start) + PLATFORM_UNCACHED_ALIGN - 1ULL) & ~(PLATFORM_UNCACHED_ALIGN - 1ULL);
     const unsigned long long block =
         (span < PLATFORM_UNCACHED_BLOCK) ? ((span != 0ULL) ? span : PLATFORM_UNCACHED_ALIGN) : PLATFORM_UNCACHED_BLOCK;
     // Explicit cast reads the pages and the destination as their bytes
@@ -513,7 +514,8 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
         if (read_state && (end > first))
         {
             // Explicit cast narrows the piece, PLATFORM_UNCACHED_BLOCK at max, to the size of a copy
-            memor.cpy(&(MemoriaCfg){.dst = into + (first - from), .src = pages + (first - at), .bytes = (size_t)(end - first)});
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = into + (first - from), .src = pages + (first - at),
+                       .bytes = (size_t)(end - first));
             *got += end - first;
         }
     }
@@ -704,8 +706,12 @@ int platform_file_appended(const char *path, const void *data, unsigned long lon
 
 unsigned long long platform_stream_opened(const char *path, int type)
 {
-    const DWORD access = (type == 0) ? GENERIC_READ : ((type == 1) ? GENERIC_WRITE : FILE_APPEND_DATA);
-    const DWORD disposition = (type == 0) ? OPEN_EXISTING : ((type == 1) ? CREATE_ALWAYS : OPEN_ALWAYS);
+    // a type for update opens as its plain type, and the handle reads the file as well
+    const int update = type >= PLATFORM_STREAM_UPDATE;
+    const int plain = update ? (type - PLATFORM_STREAM_UPDATE) : type;
+    const DWORD written = (plain == 0) ? 0u : ((plain == 1) ? GENERIC_WRITE : FILE_APPEND_DATA);
+    const DWORD access = ((plain == 0) || update) ? (GENERIC_READ | written) : written;
+    const DWORD disposition = (plain == 0) ? OPEN_EXISTING : ((plain == 1) ? CREATE_ALWAYS : OPEN_ALWAYS);
     // The file shares reads and writes with the other handles of it, as fopen shares them. A read then opens a file
     // that another handle holds open to write. A handle that shares no write keeps the refusal it asks for
     wchar_t wide[PLATFORM_WIDE_PATH];

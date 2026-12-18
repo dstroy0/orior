@@ -73,7 +73,10 @@ void platform_thread_place_released(void);
 
 // A file of the system, on the handle that platform_file.c holds. A type of 0 reads the file. A type of 1 writes a
 // file made new in place of any file there. A type of 2 writes after the end of the file, which the call makes where
-// none is there. The answer is the handle, and 0 where the system refused
+// none is there. PLATFORM_STREAM_UPDATE added to a type opens the file the same way, and the handle reads it and
+// writes it too. The answer is the handle, and 0 where the system refused
+#define PLATFORM_STREAM_UPDATE 3
+
 unsigned long long platform_stream_opened(const char *path, int type);
 
 // the input stream of the process, on the handle that platform_file.c holds, and 0 where the process has none
