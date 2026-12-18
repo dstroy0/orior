@@ -1,0 +1,292 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// play_test.c: the check of the play of a game from its files. The check writes a game, an atlas with its PNG page, a
+// skeleton, and a map in a folder. It also writes a tileset of its own file with its PNG. The play reads each file,
+// bakes the skeleton, and reads each image once with its colors multiplied by their alpha. Then the compositor takes
+// each image, and the drawn set comes again at the scale 2 and at the scale 1.
+//
+// A tileset with an SVG image paints it once at each scale. Last, a file that is not there and a line that does not
+// read each stop the play at the path and the line. A sound reads from its WAV file, and a sound that does not read
+// stops the play at its path
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/reddo/reddo2d/play.h"
+#include "../../../../../../includes/reddo/reddo2d/png_write.h"
+#include "../../../ui/cli/cli_check.h"
+
+// the colors of the pages of the check: red at half its alpha, and gray
+#define CHECK_RED_HALF 0x80ff0000u
+#define CHECK_GRAY 0xff808080u
+
+static char s_root[CLI_PATH_MAX_LEN];
+static Reddo2dPlay s_play;
+static GuiCompositor s_compositor;
+static unsigned char s_block[1u << 20u];
+static GuiColor s_pixels[64];
+static unsigned char s_png[4096];
+
+static const char s_game[] = "game play\n"
+                             "view 32 24\n"
+                             "atlas a a.atlas\n"
+                             "atlas dot dot.skeleton\n"
+                             "map one maps/one.tmx\n"
+                             "object hero sprite_index a.hero\n"
+                             "object ball sprite_index dot.dot.move\n";
+
+static const char s_atlas[] = "a.png\nsize: 8, 4\nhero\n  bounds: 0, 0, 4, 4\n";
+
+static const char s_skeleton[] = "skeleton dot\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root\n"
+                                 "slot root.body attachment square\n"
+                                 "skin default\n"
+                                 "attachment root.body.square region\n"
+                                 "rect -4 -4 8 8 color ff0000ff\n"
+                                 "end\n"
+                                 "end\n"
+                                 "animation move\n"
+                                 "time 0\n"
+                                 "root.translate(px 0 0)\n"
+                                 "time 1\n"
+                                 "root.translate(px 4 0)\n"
+                                 "end\n";
+
+static const char s_map[] =
+    "<map orientation=\"orthogonal\" width=\"2\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n"
+    " <tileset firstgid=\"1\" source=\"../tiles.tsx\"/>\n"
+    " <layer name=\"ground\" width=\"2\" height=\"1\"><data encoding=\"csv\">1,1</data></layer>\n"
+    "</map>\n";
+
+static const char s_tileset[] = "<tileset name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\" columns=\"1\">\n"
+                                " <image source=\"tiles.png\" width=\"8\" height=\"8\"/>\n"
+                                "</tileset>\n";
+
+// the length of a terminated text of the check
+static unsigned int length_of(const char *text)
+{
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 4096u);
+}
+
+// the path `relative` of the folder of the check into `path`
+static void path_of(const char *relative, char *path)
+{
+    VerbaLinea line = mmgr_line_over(path, CLI_PATH_MAX_LEN);
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "/");
+    mmgr_line_put(&line, relative);
+    (void)mmgr_line_finish(&line);
+}
+
+// the text `text` written to the file `relative` of the folder of the check
+static void text_written(const char *relative, const char *text)
+{
+    char path[CLI_PATH_MAX_LEN];
+    path_of(relative, path);
+    (void)platform_file_written(path, text, length_of(text));
+}
+
+// a PNG of `width` by `height` in `color` written to the file `relative` of the folder of the check
+static void png_written(const char *relative, unsigned int width, unsigned int height, GuiColor color)
+{
+    for (unsigned int at = 0u; at < width * height; at += 1u)
+    {
+        s_pixels[at] = color;
+    }
+    const GuiRaster raster = {width, height, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    unsigned long long size = 0ULL;
+    (void)EMBED_CALL(reddo2d_png_written, Reddo2dPngCfg, .width = width, .height = height, .raster = &raster,
+                     .out = s_png, .room = sizeof(s_png), .size_out = &size, .owner = g_cli_view_owner);
+    char path[CLI_PATH_MAX_LEN];
+    path_of(relative, path);
+    (void)platform_file_written(path, s_png, size);
+}
+
+// the play of the game of the check made: the answer
+static unsigned int play_of(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    path_of("game.game", path);
+    return EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = &s_play, .path = path, .owner = g_cli_view_owner,
+                      .scale = 1u);
+}
+
+// The drawn set of the play made at the scale 2, then at the scale 1 again. The PNG of a tileset takes each pixel as a
+// square of side 2. A frame of an atlas doubles, and a frame of the skeleton bakes again at twice its size
+static void scaled_checked(unsigned int tiles)
+{
+    const unsigned int last = s_play.scene.frames_count - 1u;
+    const Reddo2dSceneFrame *const read = &s_play.scene.frames[0];
+    const Reddo2dSceneFrame *const baked = &s_play.scene.frames[last];
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 2u, .owner = g_cli_view_owner);
+    const Reddo2dSceneFrame *const drawn = &s_play.scene.drawn_frames[last];
+    cli_check((answer == REDDO2D_READ) && (s_play.scene.drawn_scale == 2u) && (s_play.drawn[tiles].width == 16u) &&
+                  (s_play.drawn[tiles].pixels[(15u * 16u) + 15u] == CHECK_GRAY),
+              "at the scale 2 the PNG of a tileset takes each pixel as a square of side 2");
+    cli_check((s_play.scene.drawn_frames[0].width == (2u * read->width)) &&
+                  (s_play.scene.drawn_frames[0].left == (2 * read->left)),
+              "at the scale 2 a frame of an atlas doubles");
+    cli_check((drawn->width + 1u >= 2u * baked->width) && (drawn->width <= (2u * baked->width) + 1u) &&
+                  (s_play.drawn[drawn->image].pixels != s_play.images[baked->image].pixels),
+              "at the scale 2 the skeleton bakes again at twice its size, onto a page of its own");
+    const unsigned int again =
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 1u, .owner = g_cli_view_owner);
+    cli_check((again == REDDO2D_READ) && (s_play.scene.drawn_scale == 1u) &&
+                  (s_play.drawn[tiles].pixels == s_play.images[tiles].pixels) &&
+                  (s_play.scene.drawn_frames[last].width == baked->width),
+              "at the scale 1 again the drawn set is the set that the play read");
+}
+
+// whether the path of the refusal of the play ends in `end`
+static int refused_at(const char *end)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_play.path, .cap = REDDO2D_MAP_PATH_BYTES);
+    const size_t end_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = 64u);
+    return (length >= end_length) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_play.path + length - end_length,
+                                                 .other = end, .bytes = end_length) == 0);
+}
+
+// the image of the scene whose path ends in `end`, REDDO2D_NONE where none
+static unsigned int image_of(const char *end)
+{
+    const size_t end_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = end, .cap = 64u);
+    for (unsigned int image = 0u; image < s_play.scene.images_count; image += 1u)
+    {
+        const char *const path = s_play.scene.images[image].path;
+        const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
+        if ((length >= end_length) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = path + length - end_length,
+                                                  .other = end, .bytes = end_length) == 0))
+        {
+            return image;
+        }
+    }
+    return REDDO2D_NONE;
+}
+
+static void made_checked(void)
+{
+    cli_check_folder("play_tree", s_root);
+    char maps[CLI_PATH_MAX_LEN];
+    path_of("maps", maps);
+    (void)platform_folder_made(maps);
+    text_written("game.game", s_game);
+    text_written("a.atlas", s_atlas);
+    text_written("dot.skeleton", s_skeleton);
+    text_written("maps/one.tmx", s_map);
+    text_written("tiles.tsx", s_tileset);
+    png_written("a.png", 8u, 4u, CHECK_RED_HALF);
+    png_written("tiles.png", 8u, 8u, CHECK_GRAY);
+    cli_check(play_of() == REDDO2D_READ, "the play reads its game, its atlases, its skeleton and its map");
+    cli_check((s_play.scene.sprites_count == 2u) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_play.scene.sprites[1].name, .other = "dot.dot.move",
+                              .bytes = 13u) == 0),
+              "the bake of the skeleton gives its sprite, the atlas then the skeleton and its animation");
+    const unsigned int page = image_of("a.png");
+    const unsigned int tiles = image_of("tiles.png");
+    cli_check((page != REDDO2D_NONE) && (s_play.images[page].pixels[0] == 0x80800000u),
+              "a page whose colors do not hold their alpha takes the multiply by it");
+    cli_check((tiles != REDDO2D_NONE) && (s_play.images[tiles].width == 8u) &&
+                  (s_play.images[tiles].pixels[0] == CHECK_GRAY),
+              "the image of a tileset of its own file reads from beside that file");
+    cli_check((s_play.scene.images_count == 3u) && (s_play.baked[1] == 1u),
+              "the page of the bake is an image of the scene, with no file");
+    const GuiCompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
+    (void)EMBED_CALL(gui_compositor.init, GuiCompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+                     .block = s_block, .bytes = sizeof(s_block));
+    const unsigned int shown = EMBED_CALL(reddo2d_play.shown, Reddo2dPlayCfg, .play = &s_play,
+                                          .compositor = &s_compositor, .owner = g_cli_view_owner);
+    cli_check((shown == REDDO2D_READ) && (s_compositor.image[tiles].width == 8u) &&
+                  (s_compositor.image[tiles].pixels == s_play.images[tiles].pixels),
+              "the compositor takes each image at its handle");
+    scaled_checked(tiles);
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);
+}
+
+// A tileset whose image is an SVG file paints the file once at its own size, with its colors multiplied by their
+// alpha. An SVG with no size stops the play at its path
+static void painted_checked(void)
+{
+    text_written("game.game", s_game);
+    text_written("a.atlas", s_atlas);
+    text_written("tiles.tsx", "<tileset name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\" columns=\"1\">\n"
+                              " <image source=\"tiles.svg\" width=\"8\" height=\"8\"/>\n"
+                              "</tileset>\n");
+    text_written("tiles.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\">\n"
+                              " <rect x=\"0\" y=\"0\" width=\"4\" height=\"8\" fill=\"#808080\"/>\n"
+                              "</svg>\n");
+    const unsigned int answer = play_of();
+    const unsigned int tiles = image_of("tiles.svg");
+    cli_check((answer == REDDO2D_READ) && (tiles != REDDO2D_NONE) && (s_play.drawn[tiles].width == 8u) &&
+                  (s_play.drawn[tiles].height == 8u) && (s_play.drawn[tiles].pixels[0] == CHECK_GRAY) &&
+                  (s_play.drawn[tiles].pixels[7] == 0u),
+              "the SVG image of a tileset paints once at its own size, clear where it draws nothing");
+    const unsigned int scaled =
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 3u, .owner = g_cli_view_owner);
+    cli_check((scaled == REDDO2D_READ) && (s_play.drawn[tiles].width == 24u) &&
+                  (s_play.drawn[tiles].pixels[11u] == CHECK_GRAY) && (s_play.drawn[tiles].pixels[12u] == 0u),
+              "at the scale 3 the SVG paints again at three times its size");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);
+    text_written("tiles.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"8\"/>\n");
+    cli_check((play_of() == REDDO2D_RANGE) && refused_at("tiles.svg"), "an SVG image with no size stops the play");
+}
+
+static void refusals_checked(void)
+{
+    text_written("game.game", "game play\nview 32 24\natlas a gone.atlas\n");
+    cli_check((play_of() == REDDO2D_UNREAD) && refused_at("gone.atlas") && (s_play.line == 0u),
+              "an atlas that is not there stops the play at its path");
+    text_written("game.game", "game play\nview 32 24\natlas a a.atlas\n");
+    text_written("a.atlas", "a.png\nsize: 8, 4\nhero\n  bounds: 0, 0\n");
+    cli_check((play_of() == REDDO2D_WORD_COUNT) && refused_at("a.atlas") && (s_play.line == 4u),
+              "a line of an atlas that does not read stops the play at its path and its line");
+    text_written("a.atlas", "gone.png\nsize: 8, 4\nhero\n  bounds: 0, 0, 4, 4\n");
+    cli_check((play_of() == REDDO2D_UNREAD) && refused_at("gone.png"),
+              "a page that is not there stops the play at its path");
+    text_written("game.game", "game play\nview 32 24\nobject hero\nobject hero\n");
+    cli_check((play_of() == REDDO2D_TWICE) && refused_at("game.game") && (s_play.line == 4u),
+              "a line of the game that does not read stops the play at its line");
+}
+
+// A WAV file of PCM in 16 bits, one channel at 48000 frames a second, with the samples 100, -100 and 7
+static const unsigned char s_wave[] = {'R', 'I', 'F', 'F',  42u, 0u,   0u, 0u,   'W',  'A', 'V', 'E',  'f',
+                                       'm', 't', ' ', 16u,  0u,  0u,   0u, 1u,   0u,   1u,  0u,  0x80, 0xbb,
+                                       0u,  0u,  0u,  0x77, 1u,  0u,   2u, 0u,   16u,  0u,  'd', 'a',  't',
+                                       'a', 6u,  0u,  0u,   0u,  100u, 0u, 0x9c, 0xff, 7u,  0u};
+
+// Each sound of the game reads from its WAV file into frames of two channels at 48000 a second. A file that is not a
+// WAV file, and a file that is not there, each stop the play at its path
+static void sounds_checked(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    path_of("hit.wav", path);
+    (void)platform_file_written(path, s_wave, sizeof(s_wave));
+    text_written("game.game", "game play\nview 32 24\nsound hit hit.wav\n");
+    const unsigned int answer = play_of();
+    const embed_i16 *const frames = s_play.sounds[0].frames;
+    cli_check((answer == REDDO2D_READ) && (s_play.sounds_read == 1u) && (s_play.sounds[0].count == 3u) &&
+                  (frames[0] == 100) && (frames[1] == 100) && (frames[2] == -100) && (frames[5] == 7),
+              "a sound reads into frames of two channels, its one channel in both");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_cli_view_owner);
+    cli_check((s_play.sounds_read == 0u) && (s_play.sound_cells[0] == NULL),
+              "the end of the play gives back each sound");
+    text_written("hit.wav", "not a sound\n");
+    cli_check((play_of() == REDDO2D_SOUND_FORMAT) && refused_at("hit.wav"),
+              "a sound that is not a WAV file stops the play at its path");
+    text_written("game.game", "game play\nview 32 24\nsound hit gone.wav\n");
+    cli_check((play_of() == REDDO2D_UNREAD) && refused_at("gone.wav"),
+              "a sound that is not there stops the play at its path");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)cli_pool_made(CLI_POOL_BYTES);
+    made_checked();
+    painted_checked();
+    refusals_checked();
+    sounds_checked();
+    return cli_on_check();
+}

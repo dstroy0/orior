@@ -13,7 +13,7 @@
 #include "sim_camera.h"
 
 #include "../../../../../../includes/codecs/kcr/compression.h"
-#include "../../../../../../includes/noise_detector/noise_detector.h"
+#include "../../../../../../includes/instrument/noise_detector/noise_detector.h"
 #include "../../../../../cu/engine/analysis/tower/tower.h"
 
 #define ROOT_KEY 0x524F4F544E4FULL

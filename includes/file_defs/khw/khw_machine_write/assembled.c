@@ -8,8 +8,8 @@
 #include "khw_machine_write_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../transpiler_sass_assemble/transpiler_sass_assemble_calls.h"
-#include "../../../transpiler_sass_machine/transpiler_sass_machine_calls.h"
+#include "../../../transpiler/transpiler_sass_assemble/transpiler_sass_assemble_calls.h"
+#include "../../../transpiler/transpiler_sass_machine/transpiler_sass_machine_calls.h"
 
 // what goes back to the run: the number of the call, the count of texts, and the count and code of each text. Then
 // one text with its end. The call sizes each once

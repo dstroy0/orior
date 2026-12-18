@@ -3,7 +3,7 @@
 // gamepad.c: the mappings of pads and the fold of a raw state to the standard pad (gamepad.h). A line of a mapping
 // goes field by field, each found by a jump to its comma. The names of the fields are a table in the order of their
 // bytes, which a binary search finds. The mappings sort once through the sort of the decoder. Its scratch is a cell
-// of the temporary tier, as for the regions of an atlas (atlas.c in includes/reddo2d)
+// of the temporary tier, as for the regions of an atlas (atlas.c in includes/reddo/reddo2d)
 #include "gamepad.h"
 #include "../platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"

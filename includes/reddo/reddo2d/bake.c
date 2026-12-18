@@ -1,0 +1,379 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// bake.c: the entry of the bake. One measure gives the frames and the bytes before any cell. Then one cell of the
+// temporary tier holds the state of the bake and its work. The read of a skeleton lays its tables in a cell in this
+// way (skeleton.c). The pixels of the trimmed frames grow on a text of the movable tier, as the rows of a file of krep
+// grow (rows.c).
+//
+// A pose bake measures one frame. Its cell and the cells of its art take the persistent tier, as they outlast the call.
+// Each pose then draws into the frame of the cell, with no trim and no pack
+#include "../../arith/arith.h"
+#include "../../platform/platform_pool.h"
+#include "bake_internal.h"
+#include "memoria_operor/memoria_operor.h"
+
+// the bytes of `count` records of `size` bytes, aligned to 8
+static unsigned long long bake_part_bytes(unsigned long long count, unsigned long long size)
+{
+    return ((count * size) + 7ULL) & ~7ULL;
+}
+
+unsigned int bake_scale(const Reddo2dBakeCfg *args)
+{
+    return (args->scale == 0u) ? 1u : args->scale;
+}
+
+// the width or the height of a frame: the size of the skeleton times the scale, rounded up
+static unsigned int bake_frame_side(double size, unsigned int scale)
+{
+    // a size that passes the check of the bake is inside a page
+    return (unsigned int)arith_ceil_f32((float)(size * (double)scale));
+}
+
+// the frames of the animation `at`: one for each step of the fps through its duration, and one at least
+static unsigned int bake_animation_frames(const Reddo2dSkeleton *skeleton, unsigned int at)
+{
+    const float steps = arith_ceil_f32((float)(skeleton->animations[at].duration * skeleton->fps));
+    // the frames of an animation are far fewer than an unsigned int counts
+    return (steps < 1.0f) ? 1u : (unsigned int)steps;
+}
+
+// the points of the largest clip of the skeleton, with one more to close it
+static unsigned int bake_clip_points(const Reddo2dSkeleton *skeleton)
+{
+    unsigned int points = 0u;
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
+        const unsigned int count = (attachment->type == REDDO2D_ATTACHMENT_CLIPPING) ? (attachment->numbers / 2u) : 0u;
+        points = (count > points) ? count : points;
+    }
+    return points + 1u;
+}
+
+unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if (args->pose_bake != NULL)
+    {
+        return 1u;
+    }
+    unsigned int frames = (args->setup != 0u) ? 1u : 0u;
+    for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
+    {
+        frames += bake_animation_frames(skeleton, at);
+    }
+    return frames;
+}
+
+// The measure of the bake of `args`, taken once: the size of a frame, the frames, and the bytes of each cell
+static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    measure->side = (args->page_side == 0u) ? REDDO2D_BAKE_SIDE : args->page_side;
+    measure->width = bake_frame_side(skeleton->width, bake_scale(args));
+    measure->height = bake_frame_side(skeleton->height, bake_scale(args));
+    measure->frames = reddo2d_bake_frames(args);
+    measure->points = bake_clip_points(skeleton);
+    measure->vertices = bake_mesh_vertices(skeleton, &measure->triangles);
+    const unsigned long long pixels = (unsigned long long)measure->width * measure->height;
+    unsigned long long *const parts = measure->parts;
+    parts[0] = bake_part_bytes(1ULL, sizeof(Bake));
+    parts[1] = bake_part_bytes(pixels, sizeof(GuiColor));
+    parts[2] = parts[1];
+    parts[3] = bake_part_bytes(pixels, sizeof(float));
+    parts[4] = bake_part_bytes(measure->points, sizeof(VectorPoint));
+    parts[5] = bake_part_bytes(measure->points, sizeof(VectorCrossing));
+    parts[6] = parts[5];
+    parts[7] = bake_part_bytes(measure->width, 1ULL);
+    parts[8] = bake_part_bytes(skeleton->count.attachments, sizeof(BakeRegion));
+    parts[9] = bake_part_bytes(measure->frames, sizeof(BakeFrame));
+    parts[10] = bake_part_bytes(2ULL * measure->vertices, sizeof(float));
+    parts[11] = bake_part_bytes(measure->triangles, sizeof(embed_u32));
+    measure->cell = 0ULL;
+    for (unsigned int at = 0u; at < BAKE_PARTS; at += 1u)
+    {
+        measure->cell += parts[at];
+    }
+    measure->text = bake_art_bytes(skeleton);
+    const unsigned long long side = measure->side;
+    measure->whole = measure->cell + measure->text + ((unsigned long long)measure->frames * pixels * sizeof(GuiColor));
+    measure->whole += (2ULL * bake_part_bytes(measure->frames, sizeof(BakeOrder))) +
+                      (3ULL * GUI_SKYLINE_SLOTS(side) * sizeof(embed_u16) * REDDO2D_PAGES);
+    measure->whole += side * side * sizeof(GuiColor);
+    if (args->art_read != NULL)
+    {
+        measure->whole += ((unsigned long long)arith_ceil_f32(args->art_read->width) *
+                           (unsigned long long)arith_ceil_f32(args->art_read->height) * sizeof(GuiColor)) +
+                          bake_part_bytes(args->art_read->groups_count, BAKE_GROUP_INTS * sizeof(unsigned int));
+    }
+    measure->whole += bake_mesh_image_bytes(args);
+}
+
+unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args)
+{
+    BakeMeasure measure;
+    bake_measured(args, &measure);
+    return measure.whole;
+}
+
+// Whether the frames of the skeleton at `scale` fit a page of `side`: a size above 0, and a page at most 65535 on a
+// side
+static int bake_sized(const Reddo2dSkeleton *skeleton, unsigned int side, unsigned int scale)
+{
+    const double width = skeleton->width * (double)scale;
+    const double height = skeleton->height * (double)scale;
+    const int wide = (width > 0.0) && ((width + REDDO2D_BAKE_PADDING) <= (double)side);
+    const int tall = (height > 0.0) && ((height + REDDO2D_BAKE_PADDING) <= (double)side);
+    return wide && tall && (skeleton->fps > 0.0) && (side <= 65535u);
+}
+
+// The bake laid out in the cell at `cell` by the measure `measure`. The frame, the layer and the cover start clear,
+// and the regions start with no kind
+static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, unsigned char *cell)
+{
+    unsigned char *parts[BAKE_PARTS];
+    unsigned char *place = cell;
+    for (unsigned int at = 0u; at < BAKE_PARTS; at += 1u)
+    {
+        parts[at] = place;
+        place += measure->parts[at];
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u,
+               .bytes = (size_t)(measure->parts[0] + measure->parts[1] + measure->parts[2] + measure->parts[3]));
+    Bake *const bake = (Bake *)(void *)parts[0];
+    bake->args = args;
+    bake->measure = measure;
+    bake->skeleton = args->skeleton_read;
+    bake->width = measure->width;
+    bake->height = measure->height;
+    // a whole scale is small, and a float holds it whole
+    bake->scale = (float)bake_scale(args);
+    bake->frame = (GuiRaster){.width = bake->width, .height = bake->height, .pixels = (GuiColor *)(void *)parts[1]};
+    bake->layer = (GuiRaster){.width = bake->width, .height = bake->height, .pixels = (GuiColor *)(void *)parts[2]};
+    bake->cover = (float *)(void *)parts[3];
+    bake->clip.points = (VectorPoint *)(void *)parts[4];
+    bake->clip.points_room = measure->points;
+    bake->clip.crossings = (VectorCrossing *)(void *)parts[5];
+    bake->clip.scratch = (VectorCrossing *)(void *)parts[6];
+    bake->clip.counts = parts[7];
+    bake->regions = (BakeRegion *)(void *)parts[8];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->regions, .val = 0u, .bytes = (size_t)measure->parts[8]);
+    bake->frames = (BakeFrame *)(void *)parts[9];
+    bake->positions = (float *)(void *)parts[10];
+    bake->triangles = (embed_u32 *)(void *)parts[11];
+    return bake;
+}
+
+// How far across the planted foot of the frame `from` moves to the frame `to`. A foot on the ground goes back as the
+// body goes forward. Thus the planted foot is the point attachment that goes furthest back across, to the left. `to`
+// finds each point by its slot. The answer is 0 where `to` holds no point of `from`
+static float bake_planted_moved(const BakeFrame *from, const BakeFrame *to)
+{
+    float moved = 0.0f;
+    unsigned int found = 0u;
+    for (unsigned int at = 0u; at < from->points; at += 1u)
+    {
+        for (unsigned int other = 0u; other < to->points; other += 1u)
+        {
+            const float across = to->point_x[other] - from->point_x[at];
+            const int same = to->point_slot[other] == from->point_slot[at];
+            moved = (same && ((found == 0u) || (across < moved))) ? across : moved;
+            found |= same ? 1u : 0u;
+        }
+    }
+    return moved;
+}
+
+// The root of each of the `count` frames from `first`, the frames of one animation. The root of a frame goes back by
+// the move of its planted foot to the next frame, as the foot stays on the ground. The last frame goes on to the first.
+// An animation with no point attachment has no root
+static void bake_roots_made(Bake *bake, unsigned int first, unsigned int count)
+{
+    BakeFrame *const frames = &bake->frames[first];
+    unsigned int points = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        points |= frames[at].points;
+    }
+    float root = 0.0f;
+    for (unsigned int at = 0u; (points != 0u) && (at < count); at += 1u)
+    {
+        const unsigned int next = ((at + 1u) == count) ? 0u : (at + 1u);
+        frames[at].has_root = 1u;
+        frames[at].root[0] = root;
+        root -= bake_planted_moved(&frames[at], &frames[next]);
+        frames[at].root[1] = root;
+    }
+}
+
+// The frame of the setup pose where the caller asks for it. Then the frames of each animation drawn in turn, one step
+// of the fps apart, from the start of the animation. The physics comes to rest at the start, and a loop goes from the
+// end back to 0. The answer is REDDO2D_READ, or the refusal of a frame
+static unsigned int bake_animations_drawn(Bake *bake)
+{
+    const Reddo2dSkeleton *const skeleton = bake->skeleton;
+    unsigned int answer = (bake->args->setup != 0u) ? bake_frame_drawn(bake, REDDO2D_NONE, 0u, 0.0) : REDDO2D_READ;
+    for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < skeleton->count.animations);
+         animation += 1u)
+    {
+        const unsigned int frames = bake_animation_frames(skeleton, animation);
+        EMBED_CALL(reddo2d_track.begun, Reddo2dPoseCfg, .skeleton_read = skeleton, .track = &bake->track,
+                   .animation = animation, .loop = 1u, .physics = &bake->physics);
+        const unsigned int first = bake->frames_count;
+        for (unsigned int index = 0u; (answer == REDDO2D_READ) && (index < frames); index += 1u)
+        {
+            answer = bake_frame_drawn(bake, animation, index, (double)index / skeleton->fps);
+        }
+        if (answer == REDDO2D_READ)
+        {
+            bake_roots_made(bake, first, frames);
+        }
+    }
+    return answer;
+}
+
+unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    *args->refused_out = 0u;
+    BakeMeasure measure;
+    bake_measured(args, &measure);
+    if (!bake_sized(skeleton, measure.side, bake_scale(args)))
+    {
+        return REDDO2D_RANGE;
+    }
+    if (measure.frames > args->atlas->regions_room)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    if ((args->budget != 0ULL) && (measure.whole > args->budget))
+    {
+        return REDDO2D_BUDGET;
+    }
+    const Reddo2dLive *const live = args->live;
+    if ((live != NULL) && ((live->frames != measure.frames) || (live->slots != skeleton->count.slots)))
+    {
+        return REDDO2D_RANGE;
+    }
+    unsigned char *const cell = bake_cell_taken(args, (size_t)measure.cell);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    Bake *const bake = bake_laid(args, &measure, cell);
+    // the place of the box of a skeleton is far inside the range of a float
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &bake->setup, .skin = args->skin,
+               .x = (float)-skeleton->x, .y = (float)-skeleton->y);
+    const unsigned long long pixels =
+        (unsigned long long)measure.frames * bake->width * bake->height * sizeof(GuiColor);
+    // the place of an owner in the table of owners is far inside an unsigned int
+    platform_text_begun(&bake->pixels, (pixels == 0ULL) ? 1ULL : pixels, (unsigned int)args->owner->place,
+                        PLATFORM_TIER_MOVABLE);
+    // the images of the meshes take half of their measure, and their one copy takes the other half
+    const unsigned long long images = bake_mesh_image_bytes(args) / 2ULL;
+    platform_text_begun(&bake->mesh_text, (images == 0ULL) ? 1ULL : images, (unsigned int)args->owner->place,
+                        PLATFORM_TIER_MOVABLE);
+    unsigned int answer = bake_kinds_found(bake);
+    answer = (answer == REDDO2D_READ) ? bake_mesh_kinds_found(bake) : answer;
+    answer = (answer == REDDO2D_READ) ? bake_art_made(bake) : answer;
+    answer = (answer == REDDO2D_READ) ? bake_meshes_made(bake) : answer;
+    if ((answer == REDDO2D_READ) && (live != NULL))
+    {
+        bake_live_made(bake);
+    }
+    answer = (answer == REDDO2D_READ) ? bake_animations_drawn(bake) : answer;
+    answer = (answer == REDDO2D_READ) ? bake_packed(bake) : answer;
+    bake_meshes_ended(bake);
+    bake_art_ended(bake);
+    platform_text_ended(&bake->pixels);
+    g_platform_guard->buf_release(cell, args->owner);
+    return answer;
+}
+
+void *bake_cell_taken(const Reddo2dBakeCfg *args, size_t bytes)
+{
+    return (args->pose_bake != NULL) ? g_platform_guard->persistent_buf_alloc(bytes, args->owner)
+                                     : g_platform_guard->temporary_buf_alloc(bytes, args->owner);
+}
+
+void reddo2d_bake_pose_ended(const Reddo2dBakeCfg *args)
+{
+    Reddo2dPoseBake *const pose_bake = args->pose_bake;
+    if (pose_bake->cell == NULL)
+    {
+        return;
+    }
+    Bake *const bake = (Bake *)pose_bake->cell;
+    bake_meshes_ended(bake);
+    bake_art_ended(bake);
+    g_platform_guard->buf_release(pose_bake->cell, args->owner);
+    *pose_bake = (Reddo2dPoseBake){0};
+}
+
+unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    Reddo2dPoseBake *const pose_bake = args->pose_bake;
+    *args->refused_out = 0u;
+    *pose_bake = (Reddo2dPoseBake){0};
+    BakeMeasure measure;
+    bake_measured(args, &measure);
+    if (!bake_sized(skeleton, measure.side, bake_scale(args)))
+    {
+        return REDDO2D_RANGE;
+    }
+    unsigned char *const cell = bake_cell_taken(args, (size_t)measure.cell);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    Bake *const bake = bake_laid(args, &measure, cell);
+    bake->held_args = *args;
+    bake->held_args.refused_out = &bake->refused;
+    bake->held_args.atlas = NULL;
+    bake->held_args.live = NULL;
+    bake->held_args.bones_out = NULL;
+    bake->held_args.pose_read = NULL;
+    bake->held_measure = measure;
+    bake->args = &bake->held_args;
+    bake->measure = &bake->held_measure;
+    pose_bake->cell = cell;
+    // the place of the box of a skeleton is far inside the range of a float
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &bake->setup, .skin = args->skin,
+               .x = (float)-skeleton->x, .y = (float)-skeleton->y);
+    // the images of the meshes take half of their measure, and their one copy takes the other half
+    const unsigned long long images = bake_mesh_image_bytes(args) / 2ULL;
+    platform_text_begun(&bake->mesh_text, (images == 0ULL) ? 1ULL : images, (unsigned int)args->owner->place,
+                        PLATFORM_TIER_MOVABLE);
+    unsigned int answer = bake_kinds_found(bake);
+    answer = (answer == REDDO2D_READ) ? bake_mesh_kinds_found(bake) : answer;
+    answer = (answer == REDDO2D_READ) ? bake_art_made(bake) : answer;
+    answer = (answer == REDDO2D_READ) ? bake_meshes_made(bake) : answer;
+    // the meshes hold one copy of their images, and the text of the images goes now
+    platform_text_ended(&bake->mesh_text);
+    pose_bake->frame = bake->frame;
+    *args->refused_out = bake->refused;
+    if (answer != REDDO2D_READ)
+    {
+        reddo2d_bake_pose_ended(args);
+    }
+    return answer;
+}
+
+unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args)
+{
+    Reddo2dPoseBake *const pose_bake = args->pose_bake;
+    *args->refused_out = 0u;
+    if (pose_bake->cell == NULL)
+    {
+        return REDDO2D_RANGE;
+    }
+    Bake *const bake = (Bake *)pose_bake->cell;
+    bake_cleared(&bake->frame, pose_bake->box);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = args->pose_read, .bytes = sizeof(Reddo2dPose));
+    bake->refused = 0u;
+    const unsigned int answer = bake_frame_posed(bake, pose_bake->box);
+    *args->refused_out = bake->refused;
+    return answer;
+}

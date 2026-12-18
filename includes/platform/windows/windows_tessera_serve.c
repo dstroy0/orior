@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_tessera_serve.c: the system's side of the tessera daemon on Windows. The daemon's named pipe, its instances
-// and their security, the reads and the writes of each peer, the user of a peer's token, and the service manager
-#include "../../engine_tessera_serve/engine_tessera_serve_calls.h"
+// windows_tessera_serve.c: the system's side of the tessera daemon on Windows. It holds the daemon's named pipe, its
+// instances and their security, and the reads and the writes of each peer. It also holds the user of a peer's token
+// and the service manager
+#include "../../engine/engine_tessera_serve/engine_tessera_serve_calls.h"
 #include "../platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -46,7 +47,8 @@ static unsigned long long tessera_serve_word(HANDLE handle)
     return (unsigned long long)(uintptr_t)handle;
 }
 
-// a pipe instance at the daemon's endpoint, the first where `first` is 1. INVALID_HANDLE_VALUE where none was made
+// a pipe instance at the daemon's endpoint, the first where `first` is 1. INVALID_HANDLE_VALUE where the system made
+// none
 static HANDLE tessera_serve_instance(const TesseraServe *serve, int first)
 {
     SECURITY_ATTRIBUTES security = {sizeof(SECURITY_ATTRIBUTES), serve->security, FALSE};
@@ -85,7 +87,7 @@ TesseraAccept tessera_serve_accepted(TesseraServe *serve, TesseraPeerLink *link,
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = link, .bytes = sizeof(*link), .val = 0);
     *pid = 0ULL;
-    // the instance that the last peer took is made again before the wait
+    // the call makes again the instance that the last peer took, before the wait
     if (tessera_serve_handle(serve->listening) == INVALID_HANDLE_VALUE)
     {
         const HANDLE made = tessera_serve_instance(serve, 0);
@@ -279,8 +281,8 @@ void tessera_peer_closed(const TesseraPeerLink *link)
     CloseHandle(tessera_serve_handle(link->wake_read));
 }
 
-// Where the daemon runs as a service: its handle with the service manager, its status, the words that the service
-// runs it with, and its run and its stop. The handle is NULL where the daemon runs by hand
+// Where the daemon runs as a service: its handle with the service manager, its status and the words that the service
+// runs it with. Its run and its stop follow. The handle is NULL where the daemon runs by hand
 static SERVICE_STATUS_HANDLE s_serve_service;
 static SERVICE_STATUS s_serve_status;
 static int s_serve_count;

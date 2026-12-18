@@ -11,7 +11,7 @@ the part, and never writes it.
 
 ## Pieces
 
-- `includes/transpiler_mmio/transpiler_mmio_calls.h`: the device name, the control codes, and the shape of a read and
+- `includes/transpiler/transpiler_mmio/transpiler_mmio_calls.h`: the device name, the control codes, and the shape of a read and
   of the mapped extent, shared by the driver and the reader.
 - `bar0_driver.c`: a software kernel driver. It reads the physical base and size of the aperture from its own service
   key (`Bar0Base`, `Bar0Size` under Parameters), and maps them read-only. It answers two controls: the extent that it

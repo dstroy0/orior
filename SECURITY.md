@@ -17,7 +17,7 @@
 
 ## The kernel
 
-`includes/orior/orior_core.c` holds four search arms and a dispatcher.
+`includes/instrument/orior/orior_core.c` holds four search arms and a dispatcher.
 
 **Every arm is sound and none is defensive.** A subset of a pattern's points is a necessary condition. No arm can lose a true occurrence. That is a proof, and nothing in the code tests for it.
 

@@ -49,7 +49,7 @@ train a model.
 - **Search**: the [sift](docs/sift.md), the [permutation test](docs/method.md), and shift agreement.
 - **Compression.** The engine removes noise of known types that it can reproduce exactly, such as pink,
   Poisson, photon and Johnson–Nyquist noise. The catalog of noise categories in
-  [`includes/noise_catalog/`](includes/noise_catalog) holds 38 of them, and a Lean project checks it.
+  [`includes/instrument/noise_catalog/`](includes/instrument/noise_catalog) holds 38 of them, and a Lean project checks it.
   **Arto** ([`ui/arto/`](ui/arto)) compresses a file or a store into its crystal, on the host or on the
   GPU, inside the memory that `-M` gives it. On Linux, `arto -F` mounts crystals as a folder, read
   only, through FUSE. See [arto](docs/arto.md) and [Compression](theory/workbooks/compression).

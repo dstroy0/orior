@@ -11,12 +11,12 @@
 // The call records the names that a build tool gives a file as it checks its text. Thus the reading passes over its
 // server's reports of them as undefined. The call makes each job in a cell of its size, and passes it over whole. The
 // job writes what it finds through pieces into a cell of the size that it writes to.
-#include "../../../../includes/reddo2d/answer.h"
-#include "../../../../includes/reddo2d/game.h"
-#include "../builds/builds.h"
-#include "../code/schema.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
+#include "../../../../includes/reddo/reddo2d/answer.h"
+#include "../../../../includes/reddo/reddo2d/game.h"
+#include "../builds/builds.h"
+#include "../code/schema.h"
 #include "servers_internal.h"
 #include "sheets.h"
 

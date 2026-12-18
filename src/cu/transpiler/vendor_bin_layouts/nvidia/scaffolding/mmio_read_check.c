@@ -15,10 +15,10 @@
 #if defined(_WIN32)
 #include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/transpiler/transpiler_mmio/transpiler_mmio_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../../../../includes/transpiler_mmio/transpiler_mmio_calls.h"
 
 // the register at offset 0 of BAR0: the part's chip name, read to prove the aperture is live
 #define MMIO_CHECK_BOOT_0 0x0u

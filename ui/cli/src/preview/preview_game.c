@@ -8,8 +8,8 @@
 // whole scale. A step that moves the game marks the items as changed, and the window then draws the rectangle again
 #include "preview_game.h"
 
-#include "../../../../includes/reddo2d/answer.h"
-#include "../../../../includes/reddo2d/runner.h"
+#include "../../../../includes/reddo/reddo2d/answer.h"
+#include "../../../../includes/reddo/reddo2d/runner.h"
 #include "../command_line/cli_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

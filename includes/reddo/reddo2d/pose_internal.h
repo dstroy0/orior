@@ -1,0 +1,77 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// pose_internal.h: what the sources of the pose share. That is the matrix of one bone from its applied values, as
+// Bone.updateWorldTransform of the runtimes of Spine gives it. Then it is the applied values of one bone from its
+// matrix, as Bone.updateAppliedTransform gives them, and the apply of one constraint. The sources of the pose and its
+// tools alone include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c, pose_physics.c, pose_track.c,
+// edit.c)
+#ifndef REDDO2D_POSE_INTERNAL_H
+#define REDDO2D_POSE_INTERNAL_H
+#include "../../arith/arith.h"
+#include "pose.h"
+
+// the radians of one degree, and the degrees of one radian
+#define POSE_RADIANS ((float)(ARITH_PI / 180.0))
+#define POSE_DEGREES ((float)(180.0 / ARITH_PI))
+
+// the cosine and the sine of a turn in degrees
+EMBED_INLINE float pose_cos(float degrees)
+{
+    return arith_cos_f32(degrees * POSE_RADIANS);
+}
+
+EMBED_INLINE float pose_sin(float degrees)
+{
+    return arith_sin_f32(degrees * POSE_RADIANS);
+}
+
+// a matrix of the world and its place: the four numbers a, b, c and d, then x and y
+typedef struct
+{
+    float a;
+    float b;
+    float c;
+    float d;
+    float x;
+    float y;
+} PoseMatrix;
+
+// The matrix of the parent of the bone `bone`. A root takes a matrix of no turn and no scale at the place of the pose.
+// The skeleton of Spine gives its root bone the same matrix
+EMBED_INLINE PoseMatrix pose_parent(const Reddo2dPose *pose, unsigned int bone)
+{
+    const unsigned int parent_at = pose->skeleton->bones[bone].parent;
+    if (parent_at == REDDO2D_NONE)
+    {
+        return (PoseMatrix){.a = 1.0f, .d = 1.0f, .x = pose->x, .y = pose->y};
+    }
+    const Reddo2dPoseBone *const parent = &pose->bones[parent_at];
+    return (PoseMatrix){
+        .a = parent->a, .b = parent->b, .c = parent->c, .d = parent->d, .x = parent->world_x, .y = parent->world_y};
+}
+
+// The attachment of the `slot` `slot` named `name` in the skin of the pose, then in the skin `default`. The answer is
+// its place in the table of the skeleton, REDDO2D_NONE where neither skin has it or the name is empty
+unsigned int pose_attachment_found(const Reddo2dPose *pose, unsigned int slot, const char *name);
+// the matrix of the bone `bone` of the pose and its place, from its applied values and its parent
+void pose_bone_world(Reddo2dPose *pose, unsigned int bone);
+// the applied values of the bone `bone` of the pose, from its matrix and its parent
+void pose_bone_applied(Reddo2dPose *pose, unsigned int bone);
+// The values of a bone with the matrix `bone` under the matrix `parent` into `value`, as Bone.updateAppliedTransform
+// gives them. A root takes its parent as a place alone. The inherit and the turn of `value` choose how the bone reads
+// its parent
+void pose_values_found(PoseMatrix parent, PoseMatrix bone, int root, Reddo2dPoseValues *value);
+// The constraint `constraint` of the skeleton of the pose applied. Each bone that it moves takes a 1 in `moved`, which
+// holds one byte for each bone
+void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
+// The path constraint `constraint` of the skeleton of the pose applied, where its target `slot` shows a path. Each bone
+// that it moves takes a 1 in `moved` (pose_path.c)
+void pose_path_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
+// The physics constraint `constraint` of the skeleton of the pose applied, by the physics and the mode of the pose. Its
+// bone takes a 1 in `moved` (pose_physics.c)
+void pose_physics_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
+// The state `state` of a physics constraint brought to rest at the time `time`, as PhysicsConstraint.reset of Spine
+// gives it. The next update takes the place of the bone as its rest
+void pose_physics_reset(Reddo2dPhysicsConstraint *state, double time);
+
+#endif

@@ -6,7 +6,7 @@
 
 #include "tessera_text.h"
 
-#include "../engine_tessera_link/engine_tessera_link_calls.h"
+#include "../engine/engine_tessera_link/engine_tessera_link_calls.h"
 #include "../platform/platform.h"
 #include "embed_turnstile.h"
 

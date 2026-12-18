@@ -5,8 +5,8 @@
 #include "vendor_writer_run.h"
 #include "../platform/platform.h"
 
-#include "../transpiler_interface/transpiler_interface_calls.h"
 #include "../error_frame/error_frame.h"
+#include "../transpiler/transpiler_interface/transpiler_interface_calls.h"
 #include "qry/writer/qry_member.h"
 
 int vendor_writer_run(const char *const *command, const char *machine_name, const char *program, const char *mode)

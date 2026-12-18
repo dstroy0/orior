@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_tessera_link.c: the link of a tessera client to the system's daemon on Windows, the daemon's named pipe. The
 // client grants the daemon's service the rights on its process that the daemon needs, and checks the owner of the pipe
-#include "../../engine_tessera_link/engine_tessera_link_calls.h"
+#include "../../engine/engine_tessera_link/engine_tessera_link_calls.h"
 #include "../platform.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -141,7 +141,7 @@ int tessera_link_written(unsigned long long link, const unsigned char *bytes, un
     {
         DWORD moved = 0u;
         ok = WriteFile(tessera_link_handle(link), bytes + sent, size - sent, &moved, NULL) && (moved != 0u);
-        // a count of bytes moved is positive and at max what is left
+        // a count of bytes moved is positive and at max the bytes that remain
         sent += ok ? (unsigned int)moved : 0u;
     }
     return ok;
@@ -157,7 +157,7 @@ int tessera_link_read(unsigned long long link, unsigned char *bytes, unsigned in
         {
             return 0;
         }
-        // a count of bytes moved is positive and at max what is left
+        // a count of bytes moved is positive and at max the bytes that remain
         got += (unsigned int)moved;
     }
     return 1;

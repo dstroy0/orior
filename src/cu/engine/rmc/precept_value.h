@@ -15,7 +15,7 @@
 // operand of a form is a truth table of eight bits, sweep its 256 values. Keep the one that answers as the tree does.
 // That finds the word of the target for that tree, with nobody who names the value.
 
-#include "../../../../includes/engine_precept_value/engine_precept_value_calls.h"
+#include "../../../../includes/engine/engine_precept_value/engine_precept_value_calls.h"
 #include "precepts.h"
 
 #endif

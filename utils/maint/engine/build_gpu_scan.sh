@@ -53,13 +53,13 @@ HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor)
 # The .cu reaches the tables of MMgr in each pass of nvcc. The line, the cellblock and the device hooks compile as
 # CUDA (exact_types_device_platform_link), and nvcc links the bench with its device link. The exact integers and
 # the C of the scan and of the arms compile as C11, each one time for its words
-EXACT_TYPES_EXTRA=(-I "$ROOT/includes/orior" -DORIOR_STEER_HAVE_CUDA=1)
+EXACT_TYPES_EXTRA=(-I "$ROOT/includes/instrument/orior" -DORIOR_STEER_HAVE_CUDA=1)
 exact_types_device_platform_link || exit 1
-exact_types_compile "${EXACT_TYPES_INTEGERS[@]}" "$ROOT/includes/orior/scan.c" \
-    "$ROOT/includes/orior"/orior_{core,steer,field,steer_plan,steer_count}.c \
+exact_types_compile "${EXACT_TYPES_INTEGERS[@]}" "$ROOT/includes/instrument/orior/scan.c" \
+    "$ROOT/includes/instrument/orior"/orior_{core,steer,field,steer_plan,steer_count}.c \
     "$ROOT/includes/exact_types/integers/arm.c" "$ROOT/utils/bench/bench_steer_arms.c" || exit 1
-EXACT_TYPES_PROGRAM_FLAGS=(-I "$ROOT/includes/orior" "${EXACT_TYPES_FLAGS[@]}" -DORIOR_STEER_HAVE_CUDA=1)
-exact_types_split_link "$OUT/bench_steer_gpu.exe" "$ROOT/includes/orior/orior_scan.cu" "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}" 2>&1 | grep -viE "^\s*$|Copyright|Microsoft \(R\)|scan_cuda\.cu$|scan\.c$|orior\.c$|exact_integer\.c$|arm\.c$|bench_steer_arms\.c$" | head -30
+EXACT_TYPES_PROGRAM_FLAGS=(-I "$ROOT/includes/instrument/orior" "${EXACT_TYPES_FLAGS[@]}" -DORIOR_STEER_HAVE_CUDA=1)
+exact_types_split_link "$OUT/bench_steer_gpu.exe" "$ROOT/includes/instrument/orior/orior_scan.cu" "${EXACT_TYPES_OBJECTS[@]}" "${PLATFORM_LINK[@]}" 2>&1 | grep -viE "^\s*$|Copyright|Microsoft \(R\)|scan_cuda\.cu$|scan\.c$|orior\.c$|exact_integer\.c$|arm\.c$|bench_steer_arms\.c$" | head -30
 NVCC_STATUS=${PIPESTATUS[0]}
 
 # Both conditions, as each one alone passes a build that failed. A status of zero with no file is

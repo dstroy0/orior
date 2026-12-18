@@ -7,7 +7,7 @@
 #include "../../../../../../includes/platform/platform_device.h"
 #include "sim_camera.h"
 
-#include "../../../../../../includes/noise_detector/noise_detector.h"
+#include "../../../../../../includes/instrument/noise_detector/noise_detector.h"
 
 #define FLOOR_KEY 0x464C4F4F52ULL
 

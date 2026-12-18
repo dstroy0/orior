@@ -5,8 +5,8 @@
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
+#include "../../../includes/instrument/orior/orior.h"
 #include "../../../includes/platform/platform.h"
-#include "../../../includes/orior/orior.h"
 
 typedef struct
 {

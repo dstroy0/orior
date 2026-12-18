@@ -7,18 +7,18 @@
 //
 // The word `sea` builds a script into Node's single executable. The word `bake` writes the sheet of a skeleton of
 // reddo2d, or of each skeleton that a game of reddo2d names
-#include "../../../../includes/reddo2d/answer.h"
-#include "../../../../includes/reddo2d/game.h"
-#include "../../../../includes/reddo2d/sheet.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/reddo/reddo2d/answer.h"
+#include "../../../../includes/reddo/reddo2d/game.h"
+#include "../../../../includes/reddo/reddo2d/sheet.h"
+#include "../../../../includes/sea/sea.h"
+#include "../../../../includes/tessera_service/tessera_service.h"
 #include "../deploy/deploy.h"
 #include "../machine/raised.h"
-#include "../../../../includes/tessera_service/tessera_service.h"
-#include "../../../../includes/messages/messages.h"
 #include "../programs/binary.h"
 #include "../programs/executables.h"
-#include "../../../../includes/sea/sea.h"
 #include "../toolchains/toolchains.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "catalog_internal.h"
 #include "command_line_internal.h"
 

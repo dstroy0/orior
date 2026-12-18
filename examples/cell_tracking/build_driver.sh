@@ -64,8 +64,8 @@ echo "  exact integer: $((EXACT_LIMBS * 32)) bits, $EXACT_DIGITS digits, for a q
 FUNCTIONALS=(cell_tracking/src/run_cfg ../includes/formats/cfg_json cell_tracking/src/run_log
              ../includes/formats/stack ../includes/file_defs/krep
              ../includes/codecs/kcr cu/engine/analysis/tower
-             ../includes/entropy_history
-             ../includes/noise_detector cu/engine/runtime/schedule
+             ../includes/instrument/entropy_history
+             ../includes/instrument/noise_detector cu/engine/runtime/schedule
              cu/engine/analysis/keymath
              cu/engine/analysis/key_schedule cu/engine/analysis/cycle
              cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
@@ -117,7 +117,7 @@ done
 PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../includes/formats/cfg_json \
                 cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
-                ../includes/noise_detector ../includes/codecs/tower \
+                ../includes/instrument/noise_detector ../includes/codecs/tower \
                 ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double \
                 "${INGEST[@]}"; do
@@ -125,7 +125,7 @@ for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement 
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
-PORTABLE_SOURCES+=("$ENGINE/../../../includes/entropy_history/entropy_history.c")
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/instrument/entropy_history/entropy_history.c")
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/file_defs/qry/writer"/*.c "$ENGINE/../../../includes/file_defs/ksg/ksg_seal.c" "$ENGINE/../../../includes/file_defs/ksg/ksg_writing.c"
     "${PLATFORM_QRY_RUN[@]}" "$ENGINE/../../../includes/file_defs/qry/qry_read.c")
 case "$(uname -s)" in

@@ -11,7 +11,7 @@
 #include "../../../../../includes/codecs/tower/tower_lifting.h"
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../includes/formats/dicom/dicom.h"
-#include "../../../../../includes/noise_detector/noise_detector_static.h"
+#include "../../../../../includes/instrument/noise_detector/noise_detector_static.h"
 #include "../../../../../includes/platform/platform.h"
 #include "exact_counts.h"
 

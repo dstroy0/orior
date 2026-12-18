@@ -42,7 +42,7 @@ On Linux, `arto -F <folder> <in.kcr>...` serves the sources of the crystals as a
 
 ## The noise catalog
 
-The catalog of noise categories, the set N\*, holds 38 categories. Each one gives the law of a draw, its support, its memory, the sums that read it, its strip and the shape of its term. A term is a page, a depth along one axis, a list of points or a value for each frame. Of the 38, 16 have no term, and their draws are the floor. The Lean project in [`theory/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/theory/noise_catalog) states the catalog, and the C table in [`includes/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/includes/noise_catalog) follows it row for row.
+The catalog of noise categories, the set N\*, holds 38 categories. Each one gives the law of a draw, its support, its memory, the sums that read it, its strip and the shape of its term. A term is a page, a depth along one axis, a list of points or a value for each frame. Of the 38, 16 have no term, and their draws are the floor. The Lean project in [`theory/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/theory/noise_catalog) states the catalog, and the C table in [`includes/instrument/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/includes/instrument/noise_catalog) follows it row for row.
 
 `arto -N` offers the terms to a source one at a time:
 

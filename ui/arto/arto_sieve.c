@@ -13,7 +13,7 @@
 // the lane (Strip.lean), and the compare checks it on the set itself
 #include "arto_sieve.h"
 #include "../../includes/entry/entry_crystal.h"
-#include "../../includes/noise_catalog/noise_catalog.h"
+#include "../../includes/instrument/noise_catalog/noise_catalog.h"
 #include "../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 

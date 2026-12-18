@@ -7,7 +7,7 @@
 // The keys go to the editor until a press on the preview gives the focus to the game. Then the game takes each key, and
 // a move of the pointer still goes to the editor. A press outside the preview takes the focus back. A text that the
 // read refuses shows one run: the path, the line and the reason
-#include "../../../../../includes/reddo2d/answer.h"
+#include "../../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/editor/view.h"
 #include "../../../../../ui/cli/src/preview/preview_game.h"

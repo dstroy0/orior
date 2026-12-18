@@ -1,0 +1,358 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// game.h: a game of reddo2d as its read gives it (game_format.md). A game holds its head, its atlases and its maps,
+// its objects and their variables, the instances of its start, and its events as rules. Each record has a fixed
+// size, with its names inline. The read counts the lines first, and the caller takes one cell for the tables at that
+// count. Then the read fills the tables, sorts the names once, and sorts the rules once by their event (game.c)
+#ifndef REDDO2D_GAME_H
+#define REDDO2D_GAME_H
+#include "../../platform/platform_pool.h"
+#include "chain.h"
+#include "embed_dispatch_layout.h"
+#include "reddo2d.h"
+
+typedef struct Reddo2dGameCfg Reddo2dGameCfg;
+
+// The variables of an object with those of its parents, the conditions of a rule, and the bytes of a path
+#define REDDO2D_VARIABLES 8u
+#define REDDO2D_CONDITIONS 4u
+#define REDDO2D_PATH_BYTES 256u
+
+// The kinds of a name of a game: an object, an atlas, a map, `self` or `other`, and a sound. The place of a name
+// holds its kind in the top 8 bits and its index below them
+#define REDDO2D_GAME_OBJECT 1u
+#define REDDO2D_GAME_ATLAS 2u
+#define REDDO2D_GAME_MAP 3u
+#define REDDO2D_GAME_TARGET 4u
+#define REDDO2D_GAME_SOUND 5u
+#define REDDO2D_GAME_PLACE(kind_, index_) (((kind_) << 24u) | (index_))
+#define REDDO2D_GAME_KIND(place_) ((place_) >> 24u)
+#define REDDO2D_GAME_INDEX(place_) ((place_) & 0xffffffu)
+
+// The values of an object, each in 16.16. A truth is 0 or REDDO2D_FIXED(1)
+#define REDDO2D_OBJECT_DEPTH 0u
+#define REDDO2D_OBJECT_VISIBLE 1u
+#define REDDO2D_OBJECT_SOLID 2u
+#define REDDO2D_OBJECT_IMAGE_SPEED 3u
+#define REDDO2D_OBJECT_IMAGE_XSCALE 4u
+#define REDDO2D_OBJECT_IMAGE_YSCALE 5u
+#define REDDO2D_OBJECT_IMAGE_ALPHA 6u
+#define REDDO2D_OBJECT_HSPEED 7u
+#define REDDO2D_OBJECT_VSPEED 8u
+#define REDDO2D_OBJECT_GRAVITY 9u
+#define REDDO2D_OBJECT_GRAVITY_DIRECTION 10u
+#define REDDO2D_OBJECT_FRICTION 11u
+// the width of the box that pushes other instances away, centered on the place of the instance, 0 for none
+#define REDDO2D_OBJECT_PUSHBOX 12u
+// a truth: the root motion of the frames of the sprite moves the instance across, as it moves in Spine
+#define REDDO2D_OBJECT_ROOT_MOTION 13u
+// A truth: the live limbs of the sprite are an active ragdoll. Then come the strength of its springs and the damping of
+// its speed, each a share of 1 in each step. The physics constraint of Spine has these names. Last comes the share of
+// the strength that each joint keeps from the joint above it
+#define REDDO2D_OBJECT_RAGDOLL 14u
+#define REDDO2D_OBJECT_STRENGTH 15u
+#define REDDO2D_OBJECT_DAMPING 16u
+#define REDDO2D_OBJECT_FALLOFF 17u
+// the mass of each square pixel of the body, as the density of a fixture of GameMaker gives it. A ragdoll takes the
+// mass of each bone from it by the length of the bone
+#define REDDO2D_OBJECT_DENSITY 18u
+// the most density of an object, which keeps the mass of a bone of 1024 pixels inside 16.16
+#define REDDO2D_DENSITY_MOST 16
+// the tint of the sprite: the bits 0x00rrggbb of a color, outside the 16.16 of the other values. It is the last value
+#define REDDO2D_OBJECT_IMAGE_BLEND 19u
+#define REDDO2D_OBJECT_VALUES 20u
+
+// The variables that the world keeps, then the count of the instances of an object. The alarms go from
+// REDDO2D_VARIABLE_ALARM, and the variables of an object from REDDO2D_VARIABLE_OWN, each by its place
+#define REDDO2D_VARIABLE_X 0u
+#define REDDO2D_VARIABLE_Y 1u
+#define REDDO2D_VARIABLE_HSPEED 2u
+#define REDDO2D_VARIABLE_VSPEED 3u
+#define REDDO2D_VARIABLE_SPEED 4u
+#define REDDO2D_VARIABLE_DIRECTION 5u
+#define REDDO2D_VARIABLE_GRAVITY 6u
+#define REDDO2D_VARIABLE_GRAVITY_DIRECTION 7u
+#define REDDO2D_VARIABLE_FRICTION 8u
+#define REDDO2D_VARIABLE_IMAGE_INDEX 9u
+#define REDDO2D_VARIABLE_IMAGE_SPEED 10u
+#define REDDO2D_VARIABLE_IMAGE_XSCALE 11u
+#define REDDO2D_VARIABLE_IMAGE_YSCALE 12u
+#define REDDO2D_VARIABLE_IMAGE_ALPHA 13u
+#define REDDO2D_VARIABLE_DEPTH 14u
+#define REDDO2D_VARIABLE_VISIBLE 15u
+#define REDDO2D_VARIABLE_SPRITE_INDEX 16u
+#define REDDO2D_VARIABLE_MASK_INDEX 17u
+#define REDDO2D_VARIABLE_NUMBER 18u
+#define REDDO2D_VARIABLE_STRENGTH 19u
+#define REDDO2D_VARIABLE_DAMPING 20u
+// the mass of the body, which a write does not change, then its angle in degrees and its spin in degrees for each step
+#define REDDO2D_VARIABLE_PHY_MASS 21u
+#define REDDO2D_VARIABLE_PHY_ROTATION 22u
+#define REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY 23u
+#define REDDO2D_VARIABLE_ALARM 24u
+#define REDDO2D_VARIABLE_OWN 32u
+#define REDDO2D_ALARMS 8u
+
+// The events of a rule, in the order that the world runs them in a step
+#define REDDO2D_EVENT_CREATE 0u
+#define REDDO2D_EVENT_DESTROY 1u
+#define REDDO2D_EVENT_STEP 2u
+#define REDDO2D_EVENT_ALARM 3u
+#define REDDO2D_EVENT_COLLISION 4u
+#define REDDO2D_EVENT_KEY 5u
+#define REDDO2D_EVENT_PAD 6u
+#define REDDO2D_EVENT_ANIMATION_END 7u
+#define REDDO2D_EVENT_OUTSIDE_ROOM 8u
+#define REDDO2D_EVENT_OUTSIDE_VIEW 9u
+// an instance over a tile of the room whose flag the rule names, in the step after the collisions
+#define REDDO2D_EVENT_TILE 10u
+// the draw over the game in each frame, which reads the world and changes nothing in it
+#define REDDO2D_EVENT_DRAW_GUI 11u
+
+// The state of a key or a button that an event of `key` or `pad` takes
+#define REDDO2D_PRESSED 0u
+#define REDDO2D_RELEASED 1u
+#define REDDO2D_DOWN 2u
+
+// The verbs of an action or a condition
+#define REDDO2D_VERB_SET 0u
+#define REDDO2D_VERB_ADD 1u
+#define REDDO2D_VERB_BELOW 2u
+#define REDDO2D_VERB_ABOVE 3u
+#define REDDO2D_VERB_EQUAL 4u
+#define REDDO2D_VERB_DESTROY 5u
+#define REDDO2D_VERB_INSTANCE_CREATE 6u
+#define REDDO2D_VERB_VIEW_FOLLOW 7u
+#define REDDO2D_VERB_VIEW_SET 8u
+#define REDDO2D_VERB_ROOM_GOTO 9u
+#define REDDO2D_VERB_GAME_END 10u
+#define REDDO2D_VERB_LAYER_SET 11u
+#define REDDO2D_VERB_LAYER_ADD 12u
+#define REDDO2D_VERB_DRAW_TEXT 13u
+#define REDDO2D_VERB_DRAW_HEALTHBAR 14u
+// the verb that multiplies a variable by its value, which moves an instance as `set` and `add` do
+#define REDDO2D_VERB_MULTIPLY 15u
+// The verb that adds a speed across and down to each point of the ragdoll of `self`, as GameMaker applies an impulse.
+// The speed across turns to the side that `other` faces in a collision, else to the side that `self` faces
+#define REDDO2D_VERB_PHYSICS_APPLY_IMPULSE 16u
+// The verb that puts the target bone of an `ik` of the sprite of `self` at a place of the room for one step. GameMaker
+// sets the state of a bone in the same way. A relative place goes from the place of `self`, across to the side it faces
+#define REDDO2D_VERB_SKELETON_BONE_STATE_SET 17u
+// the verb that plays a sound of the game once, as GameMaker plays one
+#define REDDO2D_VERB_AUDIO_PLAY_SOUND 18u
+
+// whether the verb `verb` is an action of the game, which names no instance
+#define REDDO2D_VERB_OF_GAME(verb_) (((verb_) >= REDDO2D_VERB_INSTANCE_CREATE) && ((verb_) != REDDO2D_VERB_MULTIPLY))
+
+// Where the value of an action or a condition comes from. It is a number of its line, or a variable of `self` or of
+// `other`. It is also a variable of the first instance of an object, in the order of the rows of the world
+#define REDDO2D_SOURCE_NUMBER 0u
+#define REDDO2D_SOURCE_SELF 1u
+#define REDDO2D_SOURCE_OTHER 2u
+#define REDDO2D_SOURCE_OBJECT 3u
+
+// Where an instance that an action makes comes. It comes at a place of the room, or at a place from `self`. It can also
+// come at the end of the limb of an `ik` of `self` that its target bone names. In a collision, it can come at the
+// middle of the overlap of the masks of `self` and `other`
+#define REDDO2D_PLACE_ROOM 0u
+#define REDDO2D_PLACE_RELATIVE 1u
+#define REDDO2D_PLACE_BONE 2u
+#define REDDO2D_PLACE_CONTACT 3u
+
+// Who an action moves: the instance of the event, the other instance of a collision, each instance of an object, or
+// no instance
+#define REDDO2D_TARGET_SELF 0u
+#define REDDO2D_TARGET_OTHER 1u
+#define REDDO2D_TARGET_OBJECT 2u
+#define REDDO2D_TARGET_GAME 3u
+
+// An object: its chain, its sprite and its mask, empty where none, and the place of its parent, REDDO2D_NONE where
+// none. Then its values, each its own or its parent's, and a bit for each value that its own line gives. Then the
+// places of its variables in the table of variables, those of its parents first. Last, its line
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    char sprite[REDDO2D_CHAIN_BYTES];
+    char mask[REDDO2D_CHAIN_BYTES]; // NOSONAR
+    unsigned int parent;
+    embed_i32 value[REDDO2D_OBJECT_VALUES];
+    unsigned int given;
+    unsigned int variables;
+    unsigned int variable[REDDO2D_VARIABLES];
+    unsigned int line;
+} Reddo2dObject;
+
+// A variable of an object: the place of its object, its name, and its value in 16.16. Then its line, and the place
+// of its line in the text
+typedef struct
+{
+    unsigned int object;
+    char name[REDDO2D_CHAIN_BYTES];
+    embed_i32 value;
+    unsigned int line;
+    unsigned int at;
+} Reddo2dVariable;
+
+// An instance at the start of the game: the place of its object, and its place in 16.16. Then its line, and the
+// place of its line in the text
+typedef struct
+{
+    unsigned int object;
+    embed_i32 x;
+    embed_i32 y;
+    unsigned int line;
+    unsigned int at;
+} Reddo2dPlacement;
+
+// An atlas, a map or a sound: its name, its path from the folder of the game, and its line
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    char path[REDDO2D_PATH_BYTES];
+    unsigned int line;
+} Reddo2dGameFile;
+
+// An action or a condition: who it moves and the object of REDDO2D_TARGET_OBJECT, its verb, and its variable. Then its
+// values in 16.16, the unit of its values, and the name that it takes, a sprite. For an action of the game, `object`
+// is the object or the map that it names. An action of a layer takes the name of the layer, and hspeed or vspeed.
+//
+// The first value can come from a variable. Then `source` says whose variable it is, with the object of
+// REDDO2D_SOURCE_OBJECT and the code of the variable. The second value of an impulse can also come from a variable,
+// and `second_source`, `second_object` and `second_variable` say which. `place` says where a new instance comes. A
+// place at a bone takes the bone as its name.
+//
+// A text takes the word that it draws as its name, and REDDO2D_NONE as its variable. A text of a variable takes its
+// name, and its source gives the variable. Its values are its place in the view, in whole pixels. A health bar takes
+// its amount as its first value or from its source. Its corners in the view are `box`, in whole pixels
+typedef struct
+{
+    unsigned int target;
+    unsigned int object;
+    unsigned int verb;
+    unsigned int variable;
+    embed_i32 value[2];
+    unsigned int unit;
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int source;
+    unsigned int source_object;
+    unsigned int source_variable;
+    unsigned int second_source;
+    unsigned int second_object;
+    unsigned int second_variable;
+    unsigned int place;
+    embed_i32 box[4];
+} Reddo2dAction;
+
+// A rule: one line of an event. It holds the event and its object, REDDO2D_NONE for an event of the game. Then come
+// the other object of a collision, and the alarm or the button. Then the state of a key or a button, and the name of a
+// key or of the flag of a tile. The pad of an event of a pad comes next, REDDO2D_NONE for any pad.
+//
+// Then comes the object of a line of an event of the game, whose instances run it, REDDO2D_NONE where none. Last are
+// its conditions, its action, its line, and the place of its line in the text
+typedef struct
+{
+    unsigned int event;
+    unsigned int object;
+    unsigned int other;
+    unsigned int detail;
+    unsigned int state;
+    char key[REDDO2D_CHAIN_BYTES];
+    unsigned int pad;
+    unsigned int subject;
+    unsigned int conditions;
+    Reddo2dAction condition[REDDO2D_CONDITIONS];
+    Reddo2dAction action;
+    unsigned int line;
+    unsigned int at;
+} Reddo2dRule;
+
+// The counts of the tables of a game
+typedef struct
+{
+    unsigned int objects;
+    unsigned int variables;
+    unsigned int placements;
+    unsigned int atlases;
+    unsigned int maps;
+    unsigned int sounds;
+    unsigned int rules;
+    unsigned int names;
+} Reddo2dGameCounts;
+
+// A game as the read gives it: its name and its head, then its tables, each with its count, at the room of `room`.
+// The head holds the path of the font of its texts, empty where none, with its size in pixels and its line.
+//
+// The names are in the order of their bytes. The rules go by their event, their object, their other object, their
+// detail, their state and their key. Inside that, they keep the order of the file
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int view_width;
+    unsigned int view_height;
+    unsigned int speed;
+    char font[REDDO2D_PATH_BYTES];
+    unsigned int font_size;
+    unsigned int font_line;
+    Reddo2dGameCounts room;
+    Reddo2dGameCounts count;
+    Reddo2dObject *objects;
+    Reddo2dVariable *variables;
+    Reddo2dPlacement *placements;
+    Reddo2dGameFile *atlases;
+    Reddo2dGameFile *maps;
+    Reddo2dGameFile *sounds;
+    Reddo2dRule *rules;
+    Reddo2dNameKey *names;
+} Reddo2dGame;
+
+// The room of each table of the `length` bytes at `text` into `counts_out`. The answer is REDDO2D_READ,
+// REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE for a text past its bound
+unsigned int reddo2d_game_counted(const Reddo2dGameCfg *args);
+// The bytes of a cell that holds each table of `counts`, each at the alignment of a double
+unsigned long long reddo2d_game_bytes(const Reddo2dGameCfg *args);
+// The tables of `game` laid in the cell at `cell` of the bytes of `counts`, each at the room of `counts`
+void reddo2d_game_laid(const Reddo2dGameCfg *args);
+// The `length` bytes at `text` read into `game`, whose tables are laid. The sorts take their cells from `owner`. The
+// answer is REDDO2D_READ, or a refusal of game_format.md with its line in `line_out`. A refusal leaves each count 0
+unsigned int reddo2d_game_read(const Reddo2dGameCfg *args);
+// The `length` bytes at `text` read whole as reddo2d_game_read reads them, into tables in a temporary cell from `owner`
+// that the call gives back before it returns. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell,
+// or a refusal of game_format.md with its line in `line_out`, 0 where it names no line
+unsigned int reddo2d_game_checked(const Reddo2dGameCfg *args);
+// The place of the thing that `name` names in `game_read`, REDDO2D_NONE where none
+unsigned int reddo2d_game_found(const Reddo2dGameCfg *args);
+
+struct Reddo2dGameCfg
+{
+    const char *text;
+    unsigned int length;
+    Reddo2dGameCounts *counts_out;
+    const Reddo2dGameCounts *counts;
+    void *cell;
+    Reddo2dGame *game;
+    const Reddo2dGame *game_read;
+    const CellOwner *owner;
+    unsigned int *line_out;
+    const char *name;
+};
+
+typedef struct
+{
+    unsigned int (*counted)(const Reddo2dGameCfg *args);
+    unsigned long long (*bytes)(const Reddo2dGameCfg *args);
+    void (*laid)(const Reddo2dGameCfg *args);
+    unsigned int (*read)(const Reddo2dGameCfg *args);
+    unsigned int (*found)(const Reddo2dGameCfg *args);
+    unsigned int (*checked)(const Reddo2dGameCfg *args);
+} Reddo2dGameNs;
+EMBED_TABLE_LAYOUT(Reddo2dGameNs, counted, bytes, laid, read, found, checked);
+EMBED_TABLE_STORAGE Reddo2dGameNs reddo2d_game EMBED_UNUSED = {
+    .counted = reddo2d_game_counted,
+    .bytes = reddo2d_game_bytes,
+    .laid = reddo2d_game_laid,
+    .read = reddo2d_game_read,
+    .found = reddo2d_game_found,
+    .checked = reddo2d_game_checked,
+};
+
+#endif

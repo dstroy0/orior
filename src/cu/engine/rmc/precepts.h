@@ -4,7 +4,7 @@
 #ifndef PRECEPTS_H
 #define PRECEPTS_H
 
-#include "../../../../includes/engine_precepts/engine_precepts_calls.h"
+#include "../../../../includes/engine/engine_precepts/engine_precepts_calls.h"
 
 // One precept written as a tree over the others: what a target that does not have it gets instead. These rewrites are
 // the difference between a web and a list. Every gate reaches every other gate. A part that answers yes to NAND alone

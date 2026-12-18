@@ -20,4 +20,4 @@ tables_read	orior_tables_read	program	src/cu/transpiler/lstar/protocol	<programs
 kdecode	orior_kdecode	program	src/cu/transpiler/lstar/protocol/kdecode	<programs>/orior_kdecode	the record decoded
 measuring_stick_read	orior_measuring_stick_read	program	src/cu/transpiler/lstar/protocol	<programs>/orior_measuring_stick_read	the measuring stick read
 measuring_stick_engine	orior_measuring_stick_engine	program	src/cu/transpiler/lstar/protocol	<programs>/orior_measuring_stick_engine	the measuring stick's engine
-game_compositor	reddo2d	program	includes/reddo2d/game_compositor	build/cli/<target>/reddo2d	the game compositor, which runs a .game in a window of its own
+game_compositor	reddo2d	program	includes/reddo/reddo2d/game_compositor	build/cli/<target>/reddo2d	the game compositor, which runs a .game in a window of its own

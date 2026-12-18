@@ -3,7 +3,7 @@
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/codecs/kcr/compression.h"
 #include "../../../../src/cu/engine/analysis/cycle/cycle.h"
-#include "../../../../includes/noise_detector/noise_detector.h"
+#include "../../../../includes/instrument/noise_detector/noise_detector.h"
 #include "../../../../src/cu/engine/analysis/residual_survey/residual_survey.h"
 #include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "../../../../src/cu/engine/analysis/tower/tower.h"

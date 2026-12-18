@@ -3,7 +3,7 @@
 // windows_mmio_read.c: the userspace reader of the GPU's BAR0 register aperture through the kernel driver
 // (transpiler_mmio_calls.h). It opens the driver's device read-only, queries the extent it mapped, and reads 32-bit
 // registers from it by IOCTL. No call writes the part: the driver answers reads alone.
-#include "../../transpiler_mmio/transpiler_mmio_calls.h"
+#include "../../transpiler/transpiler_mmio/transpiler_mmio_calls.h"
 
 #if (defined(_WIN32))
 #define NOMINMAX

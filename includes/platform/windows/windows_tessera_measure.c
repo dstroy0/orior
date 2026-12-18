@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_tessera_measure.c: the calls of tessera's measure on Windows. A process watched through a handle of it, and
 // the device memory of each process from the performance counters of GPU process memory
-#include "../../engine_tessera_measure/engine_tessera_measure_calls.h"
+#include "../../engine/engine_tessera_measure/engine_tessera_measure_calls.h"
 #include "../platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
@@ -95,7 +95,7 @@ void tessera_counters_close(TesseraCounters *counters)
     platform_cell_released(counters, platform_place_g_program_owner);
 }
 
-// The number after `label` in the name of a counter's instance, in decimal or after 0x in hex, into `value`: 1, or 0
+// The number after `label` in the name of a counter's instance, in decimal or after 0x in hex, into `value`. 1, or 0
 // where the name holds no such label or no digit after it
 static int tessera_instance_field(const char *name, const char *label, unsigned long long *value)
 {

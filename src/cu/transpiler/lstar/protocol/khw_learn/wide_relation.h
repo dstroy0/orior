@@ -5,8 +5,8 @@
 #ifndef WIDE_RELATION_H
 #define WIDE_RELATION_H
 
-#include "../../../../../../includes/transpiler_wide_relation/transpiler_wide_relation_calls.h"
 #include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
+#include "../../../../../../includes/transpiler/transpiler_wide_relation/transpiler_wide_relation_calls.h"
 
 #ifdef __cplusplus
 extern "C"

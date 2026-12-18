@@ -26,8 +26,8 @@
  *          run may crash and not print a row, and a crash here is the finding.
  */
 
+#include "../../../../../../includes/instrument/orior/orior.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/orior/orior.h"
 #include "embed_types.h"
 
 /* Long enough that an anchor spread is meaningful and short enough to stay a unit test. */

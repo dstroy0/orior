@@ -1,0 +1,313 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// map_test.c: the check of the read of a map of Tiled. A TMX map reads with its tilesets, its layers, its groups and
+// its objects, and its tileset of a TSX file reads after it. The finish gives the flags their bits, each place the
+// bits of its tiles, and the grid of solid tiles. The same map in TMJ, with a tileset of a TSJ file, gives the same
+// tables. The data of a layer reads the same in base64 with no compression, zlib, gzip and zstd. Last, each refusal
+// comes with its line
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/reddo/reddo2d/map.h"
+#include "../../../ui/cli/cli_check.h"
+
+static Reddo2dMap s_map;
+static Reddo2dMap s_twin;
+
+// the gids of the front layer, the second of the map
+static const embed_u32 s_front[12] = {0u, 0u, 3u | REDDO2D_MAP_FLIP_ACROSS, 0u, 5u, 0u, 0u, 0u, 0u, 0u, 0u, 4u};
+
+static const char s_tmx[] =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<map version=\"1.10\" orientation=\"orthogonal\" renderorder=\"right-down\" width=\"4\" height=\"3\" "
+    "tilewidth=\"16\" tileheight=\"16\" infinite=\"0\">\n"
+    " <tileset firstgid=\"1\" name=\"ground\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"4\" columns=\"2\">\n"
+    "  <image source=\"ground.png\" width=\"32\" height=\"32\"/>\n"
+    "  <tile id=\"1\">\n"
+    "   <properties>\n"
+    "    <property name=\"solid\" type=\"bool\" value=\"true\"/>\n"
+    "   </properties>\n"
+    "  </tile>\n"
+    "  <tile id=\"2\">\n"
+    "   <properties>\n"
+    "    <property name=\"water\" type=\"bool\" value=\"false\"/>\n"
+    "    <property name=\"note\" value=\"deep\"/>\n"
+    "   </properties>\n"
+    "  </tile>\n"
+    " </tileset>\n"
+    " <tileset firstgid=\"5\" source=\"props.tsx\"/>\n"
+    " <layer id=\"1\" name=\"back\" width=\"4\" height=\"3\">\n"
+    "  <data encoding=\"csv\">\n"
+    "2,1,2,1,\n"
+    "2,2,2,2,\n"
+    "1,1,1,1\n"
+    "</data>\n"
+    " </layer>\n"
+    " <group id=\"2\" name=\"fore\" offsetx=\"8\" parallaxx=\"0.5\">\n"
+    "  <layer id=\"3\" name=\"front\" width=\"4\" height=\"3\" opacity=\"0.5\">\n"
+    "   <data encoding=\"base64\">\n"
+    "   AAAAAAAAAAADAACAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAA\n"
+    "   </data>\n"
+    "  </layer>\n"
+    " </group>\n"
+    " <objectgroup id=\"4\" name=\"things\">\n"
+    "  <object id=\"1\" name=\"hero\" type=\"actor.hero\" x=\"10\" y=\"20\" width=\"16\" height=\"8\"/>\n"
+    "  <object id=\"2\" gid=\"1\" x=\"32\" y=\"48\" width=\"16\" height=\"16\"/>\n"
+    " </objectgroup>\n"
+    " <imagelayer id=\"5\" name=\"sky\" parallaxx=\"0.25\">\n"
+    "  <image source=\"sky.png\" width=\"320\" height=\"180\"/>\n"
+    " </imagelayer>\n"
+    "</map>\n";
+
+static const char s_tsx[] =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<tileset version=\"1.10\" name=\"props\" tilewidth=\"16\" tileheight=\"16\" tilecount=\"2\" columns=\"2\">\n"
+    " <image source=\"props.png\" width=\"32\" height=\"16\"/>\n"
+    " <tile id=\"0\">\n"
+    "  <properties>\n"
+    "   <property name=\"spike\" type=\"bool\" value=\"true\"/>\n"
+    "  </properties>\n"
+    " </tile>\n"
+    "</tileset>\n";
+
+static const char s_tmj[] =
+    "{\"orientation\": \"orthogonal\", \"infinite\": false, \"width\": 4, \"height\": 3, \"tilewidth\": 16,\n"
+    " \"tileheight\": 16,\n"
+    " \"tilesets\": [{\"firstgid\": 1, \"name\": \"ground\", \"tilewidth\": 16, \"tileheight\": 16, \"tilecount\": 4,\n"
+    "   \"columns\": 2, \"image\": \"ground.png\", \"imagewidth\": 32, \"imageheight\": 32,\n"
+    "   \"tiles\": [{\"id\": 1, \"properties\": [{\"name\": \"solid\", \"type\": \"bool\", \"value\": true}]},\n"
+    "    {\"id\": 2, \"properties\": [{\"name\": \"water\", \"type\": \"bool\", \"value\": false},\n"
+    "     {\"name\": \"note\", \"type\": \"string\", \"value\": \"deep\"}]}]},\n"
+    "  {\"firstgid\": 5, \"source\": \"props.tsj\"}],\n"
+    " \"layers\": [{\"type\": \"tilelayer\", \"name\": \"back\", \"width\": 4, \"height\": 3,\n"
+    "   \"data\": [2, 1, 2, 1, 2, 2, 2, 2, 1, 1, 1, 1]},\n"
+    "  {\"type\": \"group\", \"name\": \"fore\", \"offsetx\": 8, \"parallaxx\": 0.5, \"layers\": [\n"
+    "   {\"type\": \"tilelayer\", \"name\": \"front\", \"width\": 4, \"height\": 3, \"opacity\": 0.5,\n"
+    "    \"encoding\": \"base64\", \"compression\": \"zlib\", \"data\": \"eJxjYIAAZgaGBhDNCuVjAywMDAwAE9gAjQ==\"}]},\n"
+    "  {\"type\": \"objectgroup\", \"name\": \"things\", \"objects\": [\n"
+    "   {\"id\": 1, \"name\": \"hero\", \"type\": \"actor.hero\", \"x\": 10, \"y\": 20, \"width\": 16, \"height\": "
+    "8},\n"
+    "   {\"id\": 2, \"gid\": 1, \"x\": 32, \"y\": 48, \"width\": 16, \"height\": 16}]},\n"
+    "  {\"type\": \"imagelayer\", \"name\": \"sky\", \"image\": \"sky.png\", \"parallaxx\": 0.25}]}\n";
+
+static const char s_tsj[] =
+    "{\"name\": \"props\", \"tilewidth\": 16, \"tileheight\": 16, \"tilecount\": 2, \"columns\": 2,\n"
+    " \"image\": \"props.png\", \"imagewidth\": 32, \"imageheight\": 16,\n"
+    " \"tiles\": [{\"id\": 0, \"properties\": [{\"name\": \"spike\", \"type\": \"bool\", "
+    "\"value\": true}]}]}\n";
+
+// the length of a terminated text of the check, a few thousand bytes at most
+static unsigned int length_of(const char *text)
+{
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 16384u);
+}
+
+// the text read into `map`, its line into `line`: the answer
+static unsigned int read_of(Reddo2dMap *map, const char *text, unsigned int *line)
+{
+    return EMBED_CALL(reddo2d_map.read, Reddo2dMapCfg, .text = text, .length = length_of(text), .map = map,
+                      .owner = g_cli_view_owner, .line_out = line);
+}
+
+// whether `count` bytes at `left` and `right` are the same
+static int same(const void *left, const void *right, size_t count)
+{
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = count) == 0;
+}
+
+static void tmx_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check(read_of(&s_map, s_tmx, &line) == REDDO2D_READ, "a TMX map reads");
+    const Reddo2dMap *const map = &s_map;
+    cli_check((map->width == 4u) && (map->height == 3u) && (map->tile_size == 16u) && (map->layers_count == 4u) &&
+                  (map->tilesets_count == 2u) && (map->objects_count == 2u) && (map->gids_count == 24u),
+              "the map holds its size, its tile, and the counts of its tables");
+    cli_check((map->tilesets[0].read == 1u) && (map->tilesets[0].tiles == 4u) &&
+                  (map->tilesets[0].image_width == 32u) && (map->tilesets[0].flags_count == 1u) &&
+                  same(map->tilesets[0].image, "ground.png", 11u) && (map->tilesets[1].read == 0u) &&
+                  (map->tilesets[1].first_gid == 5u) && same(map->tilesets[1].source, "props.tsx", 10u),
+              "a tileset keeps its image and the bool properties that are true, and a tileset of its own file waits");
+    cli_check((map->gids[0] == 2u) && (map->gids[11] == 1u) && same(map->gids + 12u, s_front, sizeof(s_front)),
+              "the CSV data and the base64 data give the gids, with their flips");
+    const Reddo2dMapLayer *const front = &map->layers[1];
+    cli_check(same(front->name, "front", 6u) && (front->offset_x == REDDO2D_FIXED(8)) &&
+                  (front->parallax_x == (REDDO2D_FIXED(1) / 2)) && (front->parallax_y == REDDO2D_FIXED(1)) &&
+                  (front->opacity == (REDDO2D_FIXED(1) / 2)) && (front->visible == 1u),
+              "a layer inside a group takes the offset and the parallax of the group");
+    cli_check((map->layers[2].kind == REDDO2D_MAP_OBJECT_LAYER) && (map->layers[2].count == 2u) &&
+                  (map->layers[3].kind == REDDO2D_MAP_IMAGE_LAYER) && same(map->layers[3].image, "sky.png", 8u) &&
+                  (map->layers[3].parallax_x == (REDDO2D_FIXED(1) / 4)),
+              "an object layer holds its objects, and an image layer its image");
+    cli_check(same(map->objects[0].type, "actor.hero", 11u) && (map->objects[0].x == REDDO2D_FIXED(10)) &&
+                  (map->objects[0].y == REDDO2D_FIXED(20)) && (map->objects[1].gid == 1u) &&
+                  (map->objects[1].y == REDDO2D_FIXED(32)),
+              "an object keeps its type and its box, and a tile object moves up to its top left");
+    cli_check(EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner,
+                         .line_out = &line) == REDDO2D_NAME_UNKNOWN,
+              "a map does not finish before its tileset of its own file reads");
+    cli_check(
+        (EMBED_CALL(reddo2d_map.tileset_read, Reddo2dMapCfg, .map = &s_map, .tileset = 0u, .text = s_tsx,
+                    .length = length_of(s_tsx), .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_RANGE) &&
+            (EMBED_CALL(reddo2d_map.tileset_read, Reddo2dMapCfg, .map = &s_map, .tileset = 1u, .text = s_tsx,
+                        .length = length_of(s_tsx), .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ),
+        "a TSX file reads into the tileset that names it, and into no other");
+    cli_check(EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner,
+                         .line_out = &line) == REDDO2D_READ,
+              "the map finishes");
+    cli_check((map->names_count == 2u) &&
+                  (EMBED_CALL(reddo2d_map.flag, Reddo2dMapCfg, .map_read = map, .name = "solid") == 0u) &&
+                  (EMBED_CALL(reddo2d_map.flag, Reddo2dMapCfg, .map_read = map, .name = "spike") == 1u) &&
+                  (EMBED_CALL(reddo2d_map.flag, Reddo2dMapCfg, .map_read = map, .name = "water") == REDDO2D_NONE),
+              "each flag is a bit in the order of the names, and a bool that is false is no flag");
+    cli_check((map->bits[0] == 1u) && (map->bits[1] == 0u) && (map->bits[4] == 3u) && (map->bits[8] == 0u),
+              "each place takes the bits of the tiles of each layer at it");
+    static const unsigned char rows[12] = {1u, 0u, 1u, 0u, 1u, 1u, 1u, 1u, 0u, 0u, 0u, 0u};
+    static const unsigned char columns[12] = {1u, 1u, 0u, 0u, 1u, 0u, 1u, 1u, 0u, 0u, 1u, 0u};
+    cli_check(same(map->solid, rows, 12u) && same(map->solid_down, columns, 12u) && (map->tiles.columns == 4u) &&
+                  (map->tiles.rows == 3u) && (map->tiles.size == REDDO2D_FIXED(16)),
+              "the flag solid fills the grid of solid tiles by rows and by columns");
+    cli_check((EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map, .gid = 6u) == 1u) &&
+                  (EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map,
+                              .gid = 3u | REDDO2D_MAP_FLIP_ACROSS) == 0u) &&
+                  (EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map, .gid = 0u) == REDDO2D_NONE) &&
+                  (EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map, .gid = 7u) == REDDO2D_NONE),
+              "a gid finds its tileset without its flips, and the gid 0 or a gid past each tileset finds none");
+}
+
+static void tmj_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check(
+        (read_of(&s_twin, s_tmj, &line) == REDDO2D_READ) &&
+            (EMBED_CALL(reddo2d_map.tileset_read, Reddo2dMapCfg, .map = &s_twin, .tileset = 1u, .text = s_tsj,
+                        .length = length_of(s_tsj), .owner = g_cli_view_owner, .line_out = &line) == REDDO2D_READ) &&
+            (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_twin, .owner = g_cli_view_owner,
+                        .line_out = &line) == REDDO2D_READ),
+        "a TMJ map, its TSJ tileset and its finish read");
+    const Reddo2dMap *const twin = &s_twin;
+    int layers = (twin->layers_count == s_map.layers_count);
+    for (unsigned int at = 0u; layers && (at < twin->layers_count); at += 1u)
+    {
+        const Reddo2dMapLayer *const one = &s_map.layers[at];
+        const Reddo2dMapLayer *const two = &twin->layers[at];
+        layers = same(one->name, two->name, REDDO2D_CHAIN_BYTES) && (one->kind == two->kind) &&
+                 (one->offset_x == two->offset_x) && (one->parallax_x == two->parallax_x) &&
+                 (one->opacity == two->opacity) && (one->first == two->first) && (one->count == two->count) &&
+                 same(one->image, two->image, REDDO2D_MAP_PATH_BYTES);
+    }
+    int objects = (twin->objects_count == s_map.objects_count);
+    for (unsigned int at = 0u; objects && (at < twin->objects_count); at += 1u)
+    {
+        const Reddo2dMapObject *const one = &s_map.objects[at];
+        const Reddo2dMapObject *const two = &twin->objects[at];
+        objects = same(one->type, two->type, REDDO2D_CHAIN_BYTES) && (one->x == two->x) && (one->y == two->y) &&
+                  (one->width == two->width) && (one->gid == two->gid);
+    }
+    cli_check(layers && objects, "the layers and the objects of TMJ are those of TMX");
+    cli_check(same(twin->gids, s_map.gids, sizeof(embed_u32) * 24u) &&
+                  same(twin->bits, s_map.bits, sizeof(embed_u32) * 12u) && same(twin->solid, s_map.solid, 12u) &&
+                  same(twin->names, s_map.names, sizeof(twin->names)),
+              "the gids, the bits and the solid tiles of TMJ are those of TMX");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_twin, .owner = g_cli_view_owner);
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+}
+
+// The read of a map of 4 by 3 with one layer of the base64 `data` in the compression `compression`. The answer is
+// whether it reads, with the gids of the front layer
+static int base64_read(const char *compression, const char *data)
+{
+    static char text[1024];
+    static const char head[] =
+        "<map orientation=\"orthogonal\" width=\"4\" height=\"3\" tilewidth=\"16\" tileheight=\"16\">"
+        "<layer name=\"l\" width=\"4\" height=\"3\"><data encoding=\"base64\" compression=\"";
+    const char *const parts[5] = {head, compression, "\">", data, "</data></layer></map>"};
+    unsigned int at = 0u;
+    for (unsigned int part = 0u; part < 5u; part += 1u)
+    {
+        const char *const piece = parts[part];
+        const unsigned int length = length_of(piece);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text + at, .src = piece, .bytes = length);
+        at += length;
+    }
+    text[at] = '\0';
+    unsigned int line = 0u;
+    const int read = (read_of(&s_map, text, &line) == REDDO2D_READ) && same(s_map.gids, s_front, sizeof(s_front));
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+    return read;
+}
+
+static void base64_checked(void)
+{
+    cli_check(base64_read("", "AAAAAAAAAAADAACAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAA"),
+              "base64 data with no compression reads");
+    cli_check(base64_read("zlib", "eJxjYIAAZgaGBhDNCuVjAywMDAwAE9gAjQ=="), "base64 data in zlib reads");
+    cli_check(base64_read("gzip", "H4sIAAAAAAAC/2NggABmBoYGEM3KgBuwMDAwAACgYgZwMAAAAA=="), "base64 data in gzip reads");
+    cli_check(base64_read("zstd", "KLUv/SAwtQAAYAAAAwAAgAUABAAAAAMAOMMsjGAACw=="), "base64 data in zstd reads");
+}
+
+// the answer of the read of `text`, and whether its line is `line`
+static int refused(const char *text, unsigned int answer, unsigned int line)
+{
+    unsigned int at = 0u;
+    const unsigned int read = read_of(&s_map, text, &at);
+    return (read == answer) && (at == line) && (s_map.cells[0] == NULL);
+}
+
+static void refusals_checked(void)
+{
+    cli_check(refused("hello", REDDO2D_MARKUP, 0u), "a file that is not XML or JSON is no map");
+    cli_check(refused("{\"width\": }", REDDO2D_MARKUP, 1u), "a JSON name with no value is no map");
+    cli_check(refused("{\"layers\": [1, ]}", REDDO2D_MARKUP, 1u),
+              "a JSON array with a comma before its close is no map");
+    cli_check(refused("<tileset/>", REDDO2D_MARKUP, 0u), "a file with no map element is no map");
+    cli_check(refused("<map orientation=\"isometric\" width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"/>",
+                      REDDO2D_UNKNOWN, 1u),
+              "a map that is not orthogonal is refused");
+    cli_check(
+        refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\" infinite=\"1\"/>", REDDO2D_UNKNOWN, 1u),
+        "an infinite map is refused");
+    cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"16\" tileheight=\"8\"/>", REDDO2D_RANGE, 1u),
+              "a map whose tiles are not square is refused");
+    cli_check(refused("<map width=\"2\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n<layer>\n"
+                      "<data encoding=\"csv\">1</data></layer></map>",
+                      REDDO2D_RANGE, 3u),
+              "data of another count of tiles is refused at its line");
+    cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"><layer>"
+                      "<data encoding=\"base64\">@@@@</data></layer></map>",
+                      REDDO2D_NUMBER, 1u),
+              "base64 that does not decode is refused");
+    cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\"><layer>"
+                      "<data encoding=\"base64\" compression=\"lz4\">AAAAAA==</data></layer></map>",
+                      REDDO2D_UNKNOWN, 1u),
+              "a compression that Tiled does not write is refused");
+    cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n<layer name=\""
+                      "a.name.that.runs.past.the.bytes.of.a.chain.of.reddo2d.and.so.is.refused.here\"/></map>",
+                      REDDO2D_TEXT_LONG, 2u),
+              "a name past the bytes of a chain is refused");
+    cli_check(refused("{\"width\": 1, \"height\": 1, \"tilewidth\": 8, \"tileheight\": 8,\n \"layers\": "
+                      "[{\"type\": \"tilelayer\", \"data\": [1, 2]}]}",
+                      REDDO2D_RANGE, 2u),
+              "a TMJ layer of another count of tiles is refused at its line");
+    unsigned int line = 0u;
+    cli_check(
+        (read_of(&s_map,
+                 "<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n"
+                 "<tileset firstgid=\"1\" tilecount=\"4\"/>\n<layer><data encoding=\"csv\">9</data></layer></map>",
+                 &line) == REDDO2D_READ) &&
+            (EMBED_CALL(reddo2d_map.finished, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner,
+                        .line_out = &line) == REDDO2D_NAME_UNKNOWN) &&
+            (line == 3u),
+        "a gid of no tileset does not finish, at the line of its layer");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_cli_view_owner);
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)cli_pool_made(CLI_POOL_BYTES);
+    tmx_checked();
+    tmj_checked();
+    base64_checked();
+    refusals_checked();
+    return cli_on_check();
+}

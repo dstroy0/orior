@@ -4,7 +4,7 @@
 #ifndef TESSERA_RUN_INTERNAL_H
 #define TESSERA_RUN_INTERNAL_H
 
-#include "../engine_tessera_run/engine_tessera_run_calls.h"
+#include "../engine/engine_tessera_run/engine_tessera_run_calls.h"
 #include "../platform/platform.h"
 #include "tessera.h"
 

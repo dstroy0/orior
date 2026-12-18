@@ -23,8 +23,8 @@
 // The plan reads every case against every survivor at each level, and a good choice needs that work. This host does
 // it, against arithmetic that every system that computes agrees about. The target gets questions only on the cases
 // that the descent placed.
+#include "../../../../../../../includes/instrument/orior/orior.h"
 #include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../includes/orior/orior.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/gate/chain_build.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel.h"
 #include "embed_types.h"

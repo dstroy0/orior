@@ -1,0 +1,283 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// sheet_test.c: the check of the sheet of a skeleton. A sheet makes from its text with a region for each frame. A
+// sheet written to a folder gives each page as a PNG and its atlas. The atlas reads back to its regions, and the page
+// reads back to the red of the square. A sheet with bones holds each bone of each frame. A sheet with the setup pose
+// bakes it first, under the name of the skeleton
+//
+// A pose bake draws one pose at a time, and a new pose clears the old one.
+//
+// A refusal of the read gives its line and its step. A refusal of the art names its step. A folder that is not there
+// is a file that does not write
+#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/platform/platform_pool.h"
+#include "../../../../../../includes/reddo/reddo2d/sheet.h"
+#include "../../../ui/cli/cli_check.h"
+
+#define CHECK_REGIONS 8u
+#define CHECK_FILE (1u << 16u)
+
+static char s_root[CLI_PATH_MAX_LEN];
+static Reddo2dSheet s_sheet;
+static unsigned int s_pages;
+static Reddo2dAtlas s_atlas;
+static Reddo2dAtlasRegion s_regions[CHECK_REGIONS];
+static unsigned char s_file[CHECK_FILE];
+
+// the square of the bake check, in an animation of two frames
+static const char s_square[] = "skeleton dot\n"
+                               "x -8\n"
+                               "y -8\n"
+                               "size 16 16\n"
+                               "fps 2\n"
+                               "bone root\n"
+                               "slot root.body attachment square\n"
+                               "skin default\n"
+                               "attachment root.body.square region\n"
+                               "rect -4 -4 8 8 color ff0000ff\n"
+                               "end\n"
+                               "end\n"
+                               "animation move\n"
+                               "time 0\n"
+                               "root.translate(px 0 0)\n"
+                               "time 1\n"
+                               "root.translate(px 4 0)\n"
+                               "end\n";
+
+// the square on a bone of length 4 at the middle of the frame, in an animation of two frames
+static const char s_long[] = "skeleton dot\n"
+                             "x -8\n"
+                             "y -8\n"
+                             "size 16 16\n"
+                             "fps 2\n"
+                             "bone root length 4\n"
+                             "slot root.body attachment square\n"
+                             "skin default\n"
+                             "attachment root.body.square region\n"
+                             "rect -4 -4 8 8 color ff0000ff\n"
+                             "end\n"
+                             "end\n"
+                             "animation move\n"
+                             "time 0\n"
+                             "root.translate(px 0 0)\n"
+                             "time 1\n"
+                             "root.translate(px 4 0)\n"
+                             "end\n";
+
+// a skeleton with a word that the grammar does not hold at its line 2, and one whose art is not there
+static const char s_bad[] = "skeleton bad\nwobble 3\n";
+static const char s_lost[] = "skeleton lost\nsize 16 16\nfps 2\nimages gone.svg\n";
+
+// the length of a terminated text of the check
+static unsigned int length_of(const char *text)
+{
+    return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 4096u);
+}
+
+// the path `relative` of the folder of the check into `path`
+static void path_of(const char *relative, char *path)
+{
+    VerbaLinea line = {path, CLI_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "/");
+    mmgr_line_put(&line, relative);
+    (void)mmgr_line_finish(&line);
+}
+
+// a page of the bake counted
+static void page_counted(void *context, unsigned int page, const GuiRaster *raster)
+{
+    (void)context;
+    (void)page;
+    (void)raster;
+    s_pages += 1u;
+}
+
+// The sheet of `text` made, or written into `out` where it is not NULL. The answer is the answer of the call
+static unsigned int sheet_of(const char *text, const char *out, unsigned int *line, unsigned int *step)
+{
+    s_pages = 0u;
+    if (out == NULL)
+    {
+        return EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = text, .length = length_of(text),
+                          .folder = s_root, .page_side = 64u, .page_put = page_counted, .sheet = &s_sheet,
+                          .owner = g_cli_view_owner, .line_out = line, .step_out = step);
+    }
+    return EMBED_CALL(reddo2d_sheet.written, Reddo2dSheetCfg, .text = text, .length = length_of(text), .folder = s_root,
+                      .page_side = 64u, .sheet = &s_sheet, .owner = g_cli_view_owner, .line_out = line,
+                      .step_out = step, .out = out);
+}
+
+// 1 where the bone `bone` is at `x0`, `y0` with its tip at `x1`, `y1`, inside a hundredth of a pixel
+static int bone_at(const Reddo2dBakeBone *bone, float x0, float y0, float x1, float y1)
+{
+    const float far = arith_abs_f32(bone->x0 - x0) + arith_abs_f32(bone->y0 - y0) + arith_abs_f32(bone->x1 - x1) +
+                      arith_abs_f32(bone->y1 - y1);
+    return far < 0.01f;
+}
+
+// The bones of each frame of a sheet that asks for them. The second frame is half a second on, and the bone is two
+// pixels across from the first
+static void bones_checked(void)
+{
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = s_long, .length = length_of(s_long), .folder = s_root,
+                   .page_side = 64u, .bones = 1u, .page_put = page_counted, .sheet = &s_sheet,
+                   .owner = g_cli_view_owner, .line_out = &line, .step_out = &step);
+    const Reddo2dAtlasRegion *const regions = s_sheet.atlas.regions;
+    const int made = (answer == REDDO2D_READ) && (s_sheet.bones != NULL) && (s_sheet.atlas.regions_count == 2u);
+    const Reddo2dBakeBone *const first = made ? &s_sheet.bones[regions[0].frame] : NULL;
+    const Reddo2dBakeBone *const second = made ? &s_sheet.bones[regions[1].frame] : NULL;
+    cli_check(made && (regions[0].index == 0) && (regions[1].index == 1) && bone_at(first, 8.0f, 8.0f, 12.0f, 8.0f) &&
+                  bone_at(second, 10.0f, 8.0f, 14.0f, 8.0f),
+              "a sheet with bones holds the origin and the tip of each bone of each frame");
+    EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
+    cli_check(s_sheet.bones == NULL, "the end of a sheet gives back the cell of its bones");
+    cli_check((sheet_of(s_long, NULL, &line, &step) == REDDO2D_READ) && (s_sheet.bones == NULL),
+              "a sheet that asks for no bones takes no cell for them");
+    EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
+}
+
+static void setup_checked(void)
+{
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = s_long, .length = length_of(s_long), .folder = s_root,
+                   .page_side = 64u, .bones = 1u, .setup = 1u, .page_put = page_counted, .sheet = &s_sheet,
+                   .owner = g_cli_view_owner, .line_out = &line, .step_out = &step);
+    const Reddo2dAtlasRegion *const regions = s_sheet.atlas.regions;
+    const int made = (answer == REDDO2D_READ) && (s_sheet.atlas.regions_count == 3u);
+    cli_check(made &&
+                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = regions[0].name, .other = "dot",
+                              .cap = REDDO2D_CHAIN_BYTES) != 0) &&
+                  (regions[0].index == 0) && (regions[0].frame == 0u),
+              "a sheet with the setup pose bakes it first, as a region of the name of the skeleton");
+    cli_check(made && bone_at(&s_sheet.bones[0], 8.0f, 8.0f, 12.0f, 8.0f),
+              "the bone of the setup pose stands at the place of its statement");
+    EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
+}
+
+// the pixel at `x`, `y` of the frame of the pose bake of the sheet
+static GuiColor posed_pixel(unsigned int x, unsigned int y)
+{
+    const GuiRaster *const frame = &s_sheet.pose_bake.frame;
+    return frame->pixels[((size_t)y * frame->width) + x];
+}
+
+// The pose bake of the square. The setup pose draws the square in the middle of the frame, and its box holds it. The
+// root two units across moves the square and its box, and the old place goes clear. The end gives back each cell. A
+// refusal of the art names its step, and leaves the pose bake closed
+static void pose_bake_checked(void)
+{
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    const unsigned int begun = EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_square,
+                                          .length = length_of(s_square), .folder = s_root, .sheet = &s_sheet,
+                                          .owner = g_cli_view_owner, .line_out = &line, .step_out = &step);
+    const Reddo2dSkeleton *const skeleton = &s_sheet.skeleton;
+    static Reddo2dPose pose;
+    // the place of the box of the square is far inside the range of a float
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &pose, .skin = REDDO2D_NONE,
+               .x = (float)-skeleton->x, .y = (float)-skeleton->y);
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &pose);
+    const unsigned int *const box = s_sheet.pose_bake.box;
+    cli_check((begun == REDDO2D_READ) && (s_sheet.pose_bake.cell != NULL) && (s_sheet.text_cell != NULL) &&
+                  (EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose,
+                              .line_out = &line) == REDDO2D_READ) &&
+                  (box[0] == 4u) && (box[1] == 4u) && (box[2] == 8u) && (box[3] == 8u) &&
+                  (posed_pixel(8u, 8u) == 0xffff0000u),
+              "a pose_bake draws the setup pose, and its box holds the square");
+    pose.bones[0].local.x += 2.0f;
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &pose);
+    cli_check((EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose,
+                          .line_out = &line) == REDDO2D_READ) &&
+                  (box[0] == 6u) && (box[2] == 8u) && (posed_pixel(4u, 8u) == 0u) &&
+                  (posed_pixel(13u, 8u) == 0xffff0000u),
+              "a new pose moves the square, and the old place goes clear");
+    EMBED_CALL(reddo2d_sheet.pose_ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
+    cli_check((s_sheet.pose_bake.cell == NULL) && (s_sheet.text_cell == NULL) && (s_sheet.skeleton_cell == NULL),
+              "the end of a pose_bake gives back each cell");
+    cli_check((EMBED_CALL(reddo2d_sheet.pose_begun, Reddo2dSheetCfg, .text = s_lost, .length = length_of(s_lost),
+                          .folder = s_root, .sheet = &s_sheet, .owner = g_cli_view_owner, .line_out = &line,
+                          .step_out = &step) == REDDO2D_NAME_UNKNOWN) &&
+                  (step == REDDO2D_SHEET_ART) && (s_sheet.pose_bake.cell == NULL) && (s_sheet.text_cell == NULL),
+              "a refusal of the art names its step, and the pose_bake stays closed");
+}
+
+// the file `relative` of the folder of the check read into the file of the check, with its bytes into `size`
+static int file_read(const char *relative, unsigned long long *size)
+{
+    char path[CLI_PATH_MAX_LEN];
+    path_of(relative, path);
+    return platform_file_read(path, s_file, sizeof(s_file) - 1u, size);
+}
+
+static void made_checked(void)
+{
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    cli_check((sheet_of(s_square, NULL, &line, &step) == REDDO2D_READ) && (s_sheet.atlas.regions_count == 2u) &&
+                  (s_pages == 1u),
+              "a sheet makes with a region for each frame, and its page goes to the caller");
+    EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &s_sheet, .owner = g_cli_view_owner);
+    cli_check((sheet_of(s_bad, NULL, &line, &step) == REDDO2D_UNKNOWN) && (line == 2u) &&
+                  (step == REDDO2D_SHEET_SKELETON),
+              "a refusal of the read gives its line and its step");
+    cli_check((sheet_of(s_lost, NULL, &line, &step) == REDDO2D_NAME_UNKNOWN) && (step == REDDO2D_SHEET_ART) &&
+                  (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_sheet.skeleton.images, .other = "gone.svg",
+                              .cap = REDDO2D_CHAIN_BYTES) != 0),
+              "a refusal of the art names its step, and the skeleton still names its art");
+}
+
+static void written_checked(void)
+{
+    char out[CLI_PATH_MAX_LEN];
+    path_of("out", out);
+    cli_check(platform_folder_made(out), "the folder of the sheet is made");
+    unsigned int line = 0u;
+    unsigned int step = 0u;
+    cli_check(sheet_of(s_square, out, &line, &step) == REDDO2D_READ, "a sheet writes to its folder");
+    unsigned long long size = 0ULL;
+    const int atlas_read = file_read("out/dot.atlas", &size);
+    s_file[size] = '\0';
+    s_atlas = (Reddo2dAtlas){.regions = s_regions, .regions_room = CHECK_REGIONS};
+    // the atlas of the check is a few hundred bytes
+    cli_check(
+        atlas_read &&
+            (EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = (const char *)s_file, .length = (unsigned int)size,
+                        .atlas = &s_atlas, .line_out = &line, .owner = g_cli_view_owner) == REDDO2D_READ) &&
+            (s_atlas.regions_count == 2u) && (s_atlas.pages_count == 1u),
+        "the atlas reads back to a region for each frame on one page");
+    GuiRaster page = {0};
+    const int page_read = file_read("out/dot.png", &size);
+    cli_check(page_read &&
+                  (EMBED_CALL(reddo2d_png_art.read, Reddo2dPngArtCfg, .bytes = s_file, .size = size,
+                              .raster_out = &page, .owner = g_cli_view_owner) == REDDO2D_READ) &&
+                  (page.pixels[0] == 0xffff0000u),
+              "the page reads back to the red of the square");
+    if (page.pixels != NULL)
+    {
+        g_platform_guard->buf_release(page.pixels, g_cli_view_owner);
+    }
+    path_of("missing", out);
+    cli_check((sheet_of(s_square, out, &line, &step) == REDDO2D_UNWRITTEN) && (step == REDDO2D_SHEET_BAKE),
+              "a folder that is not there is a file that does not write");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)cli_pool_made(CLI_POOL_BYTES);
+    cli_check_folder("sheet_tree", s_root);
+    made_checked();
+    bones_checked();
+    setup_checked();
+    pose_bake_checked();
+    written_checked();
+    return cli_on_check();
+}

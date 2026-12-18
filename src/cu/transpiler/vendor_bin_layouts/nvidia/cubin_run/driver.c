@@ -4,7 +4,7 @@
 // by name through the platform. It drains them before a launch, and reads them after it for a fault.
 #include "../../../../../../includes/error_frame/error_note.h"
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/transpiler_driver_events/transpiler_driver_events_calls.h"
+#include "../../../../../../includes/transpiler/transpiler_driver_events/transpiler_driver_events_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run_internal.h"
 #include "memoria_operor/memoria_operor.h"

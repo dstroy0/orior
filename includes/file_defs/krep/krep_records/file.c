@@ -4,7 +4,7 @@
 // by a who, frees it, and puts it in a table by a who
 #include "../../../parsers/who.h"
 #include "../../../platform/platform.h"
-#include "../../../transpiler_table_text/transpiler_table_text_calls.h"
+#include "../../../transpiler/transpiler_table_text/transpiler_table_text_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "krep_records_internal.h"
 #include "memoria_operor/memoria_operor.h"

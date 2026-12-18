@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../includes/arith/arith.h"
 #include "../../includes/codecs/sha256/sha256.h"
+#include "../../includes/instrument/orior/orior.h"
 #include "../../includes/platform/platform.h"
-#include "../../includes/orior/orior.h"
 #include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

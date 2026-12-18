@@ -3,8 +3,8 @@
 // form_text.c: the text of a form. It finds the runs that print an operand, and composes the text of a form from them.
 // It stores a form in the machine under that text.
 #include "../../../platform/platform.h"
-#include "../../../transpiler_run_channel/transpiler_run_channel_calls.h"
-#include "../../../transpiler_sass_assemble/transpiler_sass_assemble_calls.h"
+#include "../../../transpiler/transpiler_run_channel/transpiler_run_channel_calls.h"
+#include "../../../transpiler/transpiler_sass_assemble/transpiler_sass_assemble_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "khw_machine_write_internal.h"
 #include "memoria_operor/memoria_operor.h"

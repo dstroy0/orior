@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_tessera_link.c: the link of a tessera client to the system's daemon on Linux and macOS, a local socket. The
 // client checks the owners and the modes of the folders that hold the daemon's endpoint
-#include "../../engine_tessera_link/engine_tessera_link_calls.h"
+#include "../../engine/engine_tessera_link/engine_tessera_link_calls.h"
 #include "../platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -101,7 +101,7 @@ int tessera_link_written(unsigned long long link, const unsigned char *bytes, un
             continue;
         }
         ok = moved > 0;
-        // a count of bytes moved is positive and at max what is left
+        // a count of bytes moved is positive and at max the bytes that remain
         sent += ok ? (unsigned int)moved : 0u;
     }
     return ok;
@@ -121,7 +121,7 @@ int tessera_link_read(unsigned long long link, unsigned char *bytes, unsigned in
         {
             return 0;
         }
-        // a count of bytes moved is positive and at max what is left
+        // a count of bytes moved is positive and at max the bytes that remain
         got += (unsigned int)moved;
     }
     return 1;

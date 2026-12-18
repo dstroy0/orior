@@ -28,8 +28,8 @@
 // Each key goes into the body of the active animation at the frame on show (skeleton_editor_pose.c)
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
-#include "../../../../includes/reddo2d/dopesheet.h"
-#include "../../../../includes/reddo2d/tree.h"
+#include "../../../../includes/reddo/reddo2d/dopesheet.h"
+#include "../../../../includes/reddo/reddo2d/tree.h"
 #include "../preview/preview.h"
 #include "../servers/sheets.h"
 

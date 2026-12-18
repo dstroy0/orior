@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #ifndef RUN_CHANNEL_H
 #define RUN_CHANNEL_H
-#include "../../../../../../includes/transpiler_run_channel/transpiler_run_channel_calls.h"
+#include "../../../../../../includes/transpiler/transpiler_run_channel/transpiler_run_channel_calls.h"
 
 // The run channel: words put at a part's address, the part started, words read back.
 //

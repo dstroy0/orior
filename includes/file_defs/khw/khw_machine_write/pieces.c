@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pieces.c: the pieces. It reads a run and the pieces of the listing of the vendor. It gives what a read contains, and
 // the reading and name of a piece. It composes the name of a form, and it begins the machine and takes forms out of it
-#include "../../../transpiler_read/transpiler_read_calls.h"
 #include "../../../platform/platform.h"
+#include "../../../transpiler/transpiler_read/transpiler_read_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "khw_machine_write_internal.h"
 #include "memoria_operor/memoria_operor.h"

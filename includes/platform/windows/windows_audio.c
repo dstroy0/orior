@@ -10,7 +10,7 @@
 // the thread, and the game goes on with no sound
 #if defined(_WIN32)
 #define COBJMACROS
-#include "../../audio/audio_device.h"
+#include "../../reddo/audio/audio_device.h"
 #include <audioclient.h>
 #include <mmdeviceapi.h>
 #include <windows.h>

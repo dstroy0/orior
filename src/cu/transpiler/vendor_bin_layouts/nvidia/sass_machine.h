@@ -4,7 +4,7 @@
 #ifndef SASS_MACHINE_H
 #define SASS_MACHINE_H
 
-#include "../../../../../includes/transpiler_sass_machine/transpiler_sass_machine_calls.h"
+#include "../../../../../includes/transpiler/transpiler_sass_machine/transpiler_sass_machine_calls.h"
 #include "embed_types.h"
 
 // A form is an operation with its modifiers. For each printed operand, it also has the type of thing that the operand

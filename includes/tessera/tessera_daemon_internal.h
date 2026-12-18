@@ -9,7 +9,7 @@
 #include "tessera_measure.h"
 #include "tessera_text.h"
 
-#include "../engine_tessera_serve/engine_tessera_serve_calls.h"
+#include "../engine/engine_tessera_serve/engine_tessera_serve_calls.h"
 #include "../platform/platform.h"
 #include "embed_ticket_ring.h"
 

@@ -9,7 +9,7 @@
 // after the buffer ran out prepares the device again and goes on. An output that another program holds, as a sound
 // server can, refuses the open, and the game goes on with no sound
 #if defined(__linux__)
-#include "../../../audio/audio_device.h"
+#include "../../../reddo/audio/audio_device.h"
 #include "../posix_kernel.h"
 #include "memoria_operor/memoria_operor.h"
 #include <stddef.h>

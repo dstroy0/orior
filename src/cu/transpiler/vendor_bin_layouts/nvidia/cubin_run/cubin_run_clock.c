@@ -12,7 +12,7 @@
 #include "cubin_run_internal.h"
 
 #if defined(_WIN32)
-#include "../../../../../../includes/transpiler_mmio/transpiler_mmio_calls.h"
+#include "../../../../../../includes/transpiler/transpiler_mmio/transpiler_mmio_calls.h"
 
 static unsigned long long s_bus = MMIO_DEVICE_NONE;
 static unsigned int s_clock_offset = 0u;

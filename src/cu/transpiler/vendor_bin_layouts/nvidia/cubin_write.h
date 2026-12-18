@@ -5,7 +5,7 @@
 #ifndef CUBIN_WRITE_H
 #define CUBIN_WRITE_H
 
-#include "../../../../../includes/transpiler_cubin_write/transpiler_cubin_write_calls.h"
+#include "../../../../../includes/transpiler/transpiler_cubin_write/transpiler_cubin_write_calls.h"
 #include "../container_write.h"
 
 // A cubin is an ELF, and almost all of it tells what the kernel takes and not what it does. That is its parameters, the

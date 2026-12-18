@@ -6,8 +6,8 @@
 #ifndef INTERFACE_INTERNAL_H
 #define INTERFACE_INTERNAL_H
 
-#include "../../../../../includes/transpiler_interface/transpiler_interface_calls.h"
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/transpiler/transpiler_interface/transpiler_interface_calls.h"
 #include "interface.h"
 
 #define INTERFACE_MILLION 1000000ULL

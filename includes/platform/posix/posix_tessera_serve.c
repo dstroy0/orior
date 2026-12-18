@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_tessera_serve.c: the system's side of the tessera daemon on Linux and macOS. The daemon's lock, its local
-// socket, the socket that the service manager hands over, the reads and the writes of each peer, and the uid of a peer
-#include "../../engine_tessera_serve/engine_tessera_serve_calls.h"
+// posix_tessera_serve.c: the system's side of the tessera daemon on Linux and macOS. It holds the daemon's lock, its
+// local socket and the socket that the service manager hands over. It holds the reads and the writes of each peer,
+// and the uid of a peer
+#include "../../engine/engine_tessera_serve/engine_tessera_serve_calls.h"
 #include "../platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
@@ -35,7 +36,7 @@ void tessera_serve_handed(TesseraServe *serve)
 TesseraServeOpen tessera_serve_opened(TesseraServe *serve, const char *endpoint, const char *lock_path)
 {
     serve->endpoint = endpoint;
-    // the lock lasts as long as the process, and a second daemon finds it held
+    // the lock lasts as long as the process, and a second daemon finds it taken
     const int lock = (lock_path != NULL) ? kernel_open(lock_path, KERNEL_O_RDWR | KERNEL_O_CREAT, 0600) : -1;
     if ((lock < 0) || (kernel_flock(lock, KERNEL_LOCK_EX | KERNEL_LOCK_NB) != 0))
     {
@@ -224,7 +225,7 @@ int tessera_peer_written(const TesseraPeerLink *link, const unsigned char *bytes
         {
             return 0;
         }
-        // a count of bytes moved is positive and at max what is left of the bytes
+        // a count of bytes moved is positive and at max the bytes that remain
         sent += (unsigned int)moved;
     }
     return 1;

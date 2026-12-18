@@ -14,7 +14,7 @@
 //
 // A cursor in the block of another animation plays that animation. A text that the read refuses shows one run: the
 // path, the line and the reason. Its diagnostic is at its line
-#include "../../../../../includes/reddo2d/answer.h"
+#include "../../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/editor/view.h"
 #include "../../../../../ui/cli/src/preview/preview_skeleton.h"

@@ -3,7 +3,7 @@
 #ifndef TESSERA_MEASURE_H
 #define TESSERA_MEASURE_H
 
-#include "../engine_tessera_measure/engine_tessera_measure_calls.h"
+#include "../engine/engine_tessera_measure/engine_tessera_measure_calls.h"
 #include "tessera.h"
 
 #ifdef __cplusplus

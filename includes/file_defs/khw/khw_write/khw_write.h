@@ -6,10 +6,10 @@
 #ifndef KHW_WRITE_H
 #define KHW_WRITE_H
 
-#include "../../../transpiler_ladder/transpiler_ladder_calls.h"
-#include "../../../transpiler_frame_relation/transpiler_frame_relation_calls.h"
-#include "../../../transpiler_wide_relation/transpiler_wide_relation_calls.h"
 #include "../../../parsers/line_read.h"
+#include "../../../transpiler/transpiler_frame_relation/transpiler_frame_relation_calls.h"
+#include "../../../transpiler/transpiler_ladder/transpiler_ladder_calls.h"
+#include "../../../transpiler/transpiler_wide_relation/transpiler_wide_relation_calls.h"
 #include "../../qry/writer/qry_member.h"
 #include "../../vendor_writer_run.h"
 

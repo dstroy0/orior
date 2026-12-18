@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness.py reddo2d: the checks of the sprite engine and its demo. The source group gains the checks of a change.
 
-    `harness.py reddo2d check [name...]`  each *_test.c under utils/test/src/includes/reddo2d, or those named.
+    `harness.py reddo2d check [name...]`  each *_test.c under utils/test/src/includes/reddo/reddo2d, or those named.
     `harness.py reddo2d demo`             the demo game played from its replay, its digests compared.
     `harness.py reddo2d full`             the window's checks, the checks of reddo2d, the window, the game compositor
                                           and the demo, with one summary.
@@ -28,8 +28,8 @@ import harness_unity  # noqa: E402
 
 ROOT = findroot.root()
 GUI_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "gui", "gui_test.sh")
-REDDO2D_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo2d", "reddo2d_test.sh")
-GAME_BUILD = os.path.join(ROOT, "includes", "reddo2d", "game_compositor", "build.sh")
+REDDO2D_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo", "reddo2d", "reddo2d_test.sh")
+GAME_BUILD = os.path.join(ROOT, "includes", "reddo", "reddo2d", "game_compositor", "build.sh")
 DEMO_GAME = os.path.join(ROOT, "examples", "reddo2d", "demo.game")
 DEMO_FOLDER = os.path.join(ROOT, "build", "demo_try")
 DEMO_SAME = "each digest is the same"
@@ -69,7 +69,7 @@ def checks_ran(script, names, label):
 
 
 def cmd_check(a):
-    """The checks of reddo2d, each *_test.c under utils/test/src/includes/reddo2d, or those named"""
+    """The checks of reddo2d, each *_test.c under utils/test/src/includes/reddo/reddo2d, or those named"""
     return checks_ran(REDDO2D_CHECKS, a.names, "reddo2d check")
 
 
@@ -203,7 +203,7 @@ def register(sub):
     """The reddo2d group's commands added to harness.py's subparsers"""
     group = sub.add_parser("reddo2d", help="the checks of the sprite engine, its demo, and the full run of both")
     reddo2d = group.add_subparsers(dest="command", required=True)
-    p = reddo2d.add_parser("check", help="each *_test.c under utils/test/src/includes/reddo2d, or those named")
+    p = reddo2d.add_parser("check", help="each *_test.c under utils/test/src/includes/reddo/reddo2d, or those named")
     p.add_argument("names", nargs="*", help="checks by name, pose or edit")
     p.set_defaults(fn=cmd_check)
     p = reddo2d.add_parser("demo", help="the demo game played from its replay, each digest compared with the record")

@@ -12,7 +12,7 @@
 #include "../klang/klang.h"
 
 #include "../../parsers/who.h"
-#include "../../transpiler_table_text/transpiler_table_text_calls.h"
+#include "../../transpiler/transpiler_table_text/transpiler_table_text_calls.h"
 
 // the bytes of a who line, `who <code>` or `who -`, with its terminator
 #define KFILE_WHO_LINE (WHO_CODE_CHARACTERS + 8u)

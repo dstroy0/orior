@@ -1,0 +1,242 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// play_image.c: the images of a play. A page of a skeleton that the play baked is the page of the bake. Each PNG
+// image reads from its file once, onto the persistent tier. The multiply of a PNG by the alpha goes a pixel at a time.
+// The red and the blue lanes go in one word and the green lane in another, each rounded as the compositor rounds.
+//
+// The drawn images are at the scale of the window. An SVG paints once at that scale. A PNG at a larger scale takes
+// each pixel as a square of that side, through the scale of the raster
+#include "../../formats/png/png.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "play_internal.h"
+#include "png_art.h"
+#include "svg_file.h"
+
+// The `count` pixels at `pixels`, straight 0xAARRGGBB, each with its colors multiplied by its alpha. Each lane is
+// x * a + 128, then (p + (p >> 8)) >> 8, which rounds x * a / 255 as the compositor does
+static void image_multiplied(GuiColor *pixels, unsigned long long count)
+{
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        const embed_u32 pixel = pixels[at];
+        const embed_u32 alpha = pixel >> 24u;
+        embed_u32 red_blue = ((pixel & 0x00ff00ffu) * alpha) + 0x00800080u;
+        red_blue = ((red_blue + ((red_blue >> 8u) & 0x00ff00ffu)) >> 8u) & 0x00ff00ffu;
+        embed_u32 green = ((pixel & 0x0000ff00u) * alpha) + 0x00008000u;
+        green = ((green + ((green >> 8u) & 0x0000ff00u)) >> 8u) & 0x0000ff00u;
+        pixels[at] = (alpha << 24u) | red_blue | green;
+    }
+}
+
+// The whole pixels that cover `length` pixels of a document, 0 for a length past the side of a PNG
+static unsigned int image_side(float length)
+{
+    if (!(length > 0.0f) || (length > (float)GUI_PNG_SIDE_MAX))
+    {
+        return 0u;
+    }
+    // the length lies inside the side of a PNG, far inside an unsigned int
+    const unsigned int whole = (unsigned int)length;
+    return whole + (((float)whole < length) ? 1u : 0u);
+}
+
+// The cell of the drawn image `image` of `play` taken at `width` by `height`, clear. The answer is REDDO2D_READ,
+// REDDO2D_RANGE for an image of no pixels or past PLAY_DRAWN_PIXELS, or REDDO2D_NO_CELL
+static unsigned int image_drawn_taken(Reddo2dPlay *play, unsigned int image, unsigned long long width,
+                                      unsigned long long height, const CellOwner *owner)
+{
+    const unsigned long long pixels = width * height;
+    if ((pixels == 0ULL) || (pixels > PLAY_DRAWN_PIXELS))
+    {
+        return REDDO2D_RANGE;
+    }
+    GuiColor *const cell = (GuiColor *)g_platform_guard->persistent_buf_alloc((size_t)pixels * sizeof(GuiColor), owner);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (size_t)pixels * sizeof(GuiColor));
+    // each side is inside PLAY_DRAWN_PIXELS, far inside an unsigned int
+    play->drawn[image] = (GuiRaster){(unsigned int)width, (unsigned int)height, cell, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    play->drawn_taken[image] = 1u;
+    return REDDO2D_READ;
+}
+
+// The SVG of `length` bytes at `bytes` painted once at the whole scale `scale` into the drawn image `image` of `play`,
+// in a cell of the persistent tier. The pixels leave the paint multiplied by their alpha. The answer is REDDO2D_READ,
+// or a refusal at `path` put into the play
+static unsigned int image_painted(Reddo2dPlay *play, unsigned int image, const char *path, const char *bytes,
+                                  unsigned int length, unsigned int scale, const CellOwner *owner)
+{
+    Reddo2dSvgFile file;
+    unsigned int line = 0u;
+    unsigned int answer = EMBED_CALL(reddo2d_svg_file.read, Reddo2dSvgFileCfg, .text = bytes, .length = length,
+                                     .file = &file, .owner = owner, .persistent = 0u, .line_out = &line);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, path, line, answer);
+    }
+    // the scale of a window is a small whole number
+    const float times = (float)scale;
+    answer = image_drawn_taken(play, image, image_side(file.document.width * times),
+                               image_side(file.document.height * times), owner);
+    if (answer == REDDO2D_READ)
+    {
+        unsigned int shape = 0u;
+        answer = EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &file.document,
+                            .raster = &play->drawn[image], .transform = {.scale_x = times, .scale_y = times},
+                            .first_shape = 0u, .shapes = file.document.shapes_drawn, .owner = owner,
+                            .shape_out = &shape, .premultiplied = 1u);
+        line = (answer == REDDO2D_READ) ? 0u
+                                        : EMBED_CALL(reddo2d_xml.line, Reddo2dXmlCfg, .xml_read = &file.xml,
+                                                     .at = file.xml.nodes[file.document.shapes[shape].node].at);
+    }
+    EMBED_CALL(reddo2d_svg_file.ended, Reddo2dSvgFileCfg, .file = &file, .owner = owner);
+    return (answer == REDDO2D_READ) ? answer : play_refused(play, path, line, answer);
+}
+
+// whether `path` names an SVG file: a name before `.svg`
+static int image_is_svg(const char *path)
+{
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = REDDO2D_MAP_PATH_BYTES});
+    return (length > 4u) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = path + length - 4u, .other = ".svg", .cap = REDDO2D_MAP_PATH_BYTES});
+}
+
+// The path into `path` of the file of the image `image` of the scene of `play`. The answer is REDDO2D_READ, or a
+// refusal put into the play
+static unsigned int image_path(Reddo2dPlay *play, unsigned int image, char *path)
+{
+    return (play_beside(path, play->game_path, play->scene.images[image].path) == REDDO2D_READ)
+               ? REDDO2D_READ
+               : play_refused(play, play->game_path, 0u, REDDO2D_TEXT_LONG);
+}
+
+// The SVG image `image` of the scene of `play` read from its file and painted at the whole scale `scale` into its
+// drawn image. The answer is REDDO2D_READ, or a refusal put into the play
+static unsigned int image_svg_drawn(Reddo2dPlay *play, unsigned int image, const char *path, unsigned int scale,
+                                    const CellOwner *owner)
+{
+    char *bytes = NULL;
+    unsigned int length = 0u;
+    unsigned int answer = play_file_read(path, owner, &bytes, &length);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, path, 0u, answer);
+    }
+    answer = image_painted(play, image, path, bytes, length, scale, owner);
+    g_platform_guard->buf_release(bytes, owner);
+    return answer;
+}
+
+// The PNG image `image` of the scene of `play` read from its file into a cell of the play, at its own size. An SVG
+// image reads nothing here. The answer is REDDO2D_READ, or a refusal put into the play
+static unsigned int image_read(Reddo2dPlay *play, unsigned int image, const CellOwner *owner)
+{
+    const Reddo2dSceneImage *const named = &play->scene.images[image];
+    char path[REDDO2D_MAP_PATH_BYTES];
+    unsigned int answer = image_path(play, image, path);
+    if ((answer != REDDO2D_READ) || image_is_svg(path))
+    {
+        return answer;
+    }
+    char *bytes = NULL;
+    unsigned int length = 0u;
+    answer = play_file_read(path, owner, &bytes, &length);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, path, 0u, answer);
+    }
+    answer = EMBED_CALL(reddo2d_png_read, Reddo2dPngArtCfg, .bytes = (const unsigned char *)bytes, .size = length,
+                        .raster_out = &play->images[image], .owner = owner, .persistent = 1u);
+    g_platform_guard->buf_release(bytes, owner);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, path, 0u, answer);
+    }
+    play->taken[image] = 1u;
+    const int multiplied =
+        (named->kind == REDDO2D_SCENE_PAGE) && (play->atlases[named->file].pages[named->part].pma != 0u);
+    if (!multiplied)
+    {
+        image_multiplied(play->images[image].pixels,
+                         (unsigned long long)play->images[image].width * play->images[image].height);
+    }
+    return REDDO2D_READ;
+}
+
+unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner)
+{
+    for (unsigned int image = 0u; image < play->scene.images_count; image += 1u)
+    {
+        const Reddo2dSceneImage *const named = &play->scene.images[image];
+        const int baked = (named->kind == REDDO2D_SCENE_PAGE) && (play->baked[named->file] != 0u);
+        play->images[image] = baked ? play->pages[named->file][named->part] : play->images[image];
+        const unsigned int answer = baked ? REDDO2D_READ : image_read(play, image, owner);
+        if (answer != REDDO2D_READ)
+        {
+            return answer;
+        }
+    }
+    return REDDO2D_READ;
+}
+
+// The read image `image` of `play` made into its drawn image at the whole scale `scale`: each pixel a square of that
+// side. The answer is REDDO2D_READ, or a refusal put into the play
+static unsigned int image_enlarged(Reddo2dPlay *play, unsigned int image, unsigned int scale, const CellOwner *owner)
+{
+    const GuiRaster *const read = &play->images[image];
+    const unsigned int answer = image_drawn_taken(play, image, (unsigned long long)read->width * scale,
+                                                  (unsigned long long)read->height * scale, owner);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, play->game_path, 0u, answer);
+    }
+    (void)EMBED_CALL(gui_raster_scale.scaled, GuiRasterScaledCfg, .target = &play->drawn[image], .source = read,
+                     .clear = 0u);
+    return REDDO2D_READ;
+}
+
+unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const CellOwner *owner)
+{
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int image = 0u; (answer == REDDO2D_READ) && (image < play->scene.images_count); image += 1u)
+    {
+        const Reddo2dSceneImage *const named = &play->scene.images[image];
+        const int baked = (named->kind == REDDO2D_SCENE_PAGE) && (play->baked[named->file] != 0u);
+        char path[REDDO2D_MAP_PATH_BYTES];
+        answer = baked ? REDDO2D_READ : image_path(play, image, path);
+        const int svg = (answer == REDDO2D_READ) && !baked && image_is_svg(path);
+        play->drawn[image] = (scale == 1u) ? play->images[image] : (GuiRaster){0};
+        answer = (answer != REDDO2D_READ)   ? answer
+                 : svg                      ? image_svg_drawn(play, image, path, scale, owner)
+                 : (baked || (scale == 1u)) ? REDDO2D_READ
+                                            : image_enlarged(play, image, scale, owner);
+    }
+    play->drawn_count = play->scene.images_count;
+    return answer;
+}
+
+unsigned int reddo2d_play_texts(const Reddo2dPlayCfg *args)
+{
+    Reddo2dPlay *const play = args->play;
+    unsigned int line = 0u;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &play->scene, .game_read = &play->game,
+                   .program = (play->font_read != 0u) ? &play->font : NULL, .size = play->game.font_size,
+                   .scale = args->scale, .compositor = args->compositor, .owner = args->owner, .line_out = &line);
+    return (answer == REDDO2D_READ) ? answer : play_refused(play, play->game_path, line, answer);
+}
+
+unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args)
+{
+    const Reddo2dPlay *const play = args->play;
+    for (unsigned int image = 0u; image < play->drawn_count; image += 1u)
+    {
+        (void)EMBED_CALL(gui_compositor.image, GuiCompositorImageCfg, .compositor = args->compositor, .image = image,
+                         .pixels = play->drawn[image].pixels, .width = play->drawn[image].width,
+                         .height = play->drawn[image].height);
+    }
+    return reddo2d_play_texts(args);
+}

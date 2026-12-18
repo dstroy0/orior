@@ -6,7 +6,7 @@
 
 #include "sim_camera.h"
 
-#include "../../../../../../includes/entropy_history/entropy_history.h"
+#include "../../../../../../includes/instrument/entropy_history/entropy_history.h"
 
 #define KNF_KEY 0x4E424F4459ULL
 

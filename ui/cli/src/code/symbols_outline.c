@@ -12,7 +12,7 @@
 #include "../editor/document_internal.h"
 #include "../../../../includes/text/text.h"
 
-#include "../../../../includes/reddo2d/tree.h"
+#include "../../../../includes/reddo/reddo2d/tree.h"
 
 // the bytes that the code copies each row's name and type into
 #define OUTLINE_TEXT_BYTES (256u * 1024u)

@@ -1468,13 +1468,13 @@
     },
     "entropy_history_paths": {
       "desc": "The path of the entropy history on the device, with the engine linked into the program. A seeded volume of flipping bits projects through entropy_history_project. The parity of each voxel holds, the history and the cloud equal the counts of the host flip by flip, and both equal the signum of the device path.",
-      "script": "utils/test/includes/entropy_history/entropy_history_paths_test.sh",
+      "script": "utils/test/includes/instrument/entropy_history/entropy_history_paths_test.sh",
       "src": [
-        "+<../includes/entropy_history/*>",
+        "+<../includes/instrument/entropy_history/*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
-        "includes/entropy_history"
+        "includes/instrument/entropy_history"
       ]
     },
     "box_history_paths": {
@@ -1527,14 +1527,14 @@
     },
     "noise_detector_paths": {
       "desc": "The paths of the noise detector on the device, with the engine linked into the program at the width of its exact integer. Two seeded volumes hold a fixed pattern, row offsets, noise and a shared drift, stuck pixels, clips and spikes. The flicker, the lines, the neighbors, the clips, the crosstalk, the charge, the structure and the halves read both. Each path writes an answer that is not 0, and the answers of each path equal the signum of its case.",
-      "script": "utils/test/includes/noise_detector/noise_detector_paths_test.sh",
+      "script": "utils/test/includes/instrument/noise_detector/noise_detector_paths_test.sh",
       "src": [
-        "+<../includes/noise_detector/*>",
+        "+<../includes/instrument/noise_detector/*>",
         "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
-        "includes/noise_detector"
+        "includes/instrument/noise_detector"
       ]
     },
     "climb_machine_paths": {

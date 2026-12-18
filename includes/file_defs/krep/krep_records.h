@@ -64,9 +64,9 @@
 
 #include "../qry/writer/qry_member.h"
 
-#include "../../transpiler_table_text/transpiler_table_text_calls.h"
 #include "../../parsers/who.h"
 #include "../../platform/platform.h"
+#include "../../transpiler/transpiler_table_text/transpiler_table_text_calls.h"
 #include "embed_types.h"
 
 #ifdef __cplusplus

@@ -58,7 +58,7 @@ PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
           ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet
           ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress
-          ../includes/noise_catalog)
+          ../includes/instrument/noise_catalog)
 INCLUDES=(-I "$TOP/includes/codecs/crc" -I "$TOP/includes/formats/stack" -I "$TOP")
 SOURCES=("$HERE/arto.c" "$HERE/arto_sieve.c" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 for portable in "${PORTABLE[@]}"; do

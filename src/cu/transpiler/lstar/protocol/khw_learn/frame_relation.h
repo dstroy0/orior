@@ -5,8 +5,8 @@
 #ifndef FRAME_RELATION_H
 #define FRAME_RELATION_H
 
-#include "../../../../../../includes/transpiler_frame_relation/transpiler_frame_relation_calls.h"
 #include "../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
+#include "../../../../../../includes/transpiler/transpiler_frame_relation/transpiler_frame_relation_calls.h"
 #include "../teacher/run_channel.h"
 
 #ifdef __cplusplus

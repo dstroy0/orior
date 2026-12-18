@@ -10,7 +10,7 @@
 // that no key holds (skeleton_editor_pose.c)
 #include "skeleton_editor_internal.h"
 
-#include "../../../../includes/reddo2d/edit.h"
+#include "../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/document.h"
 #include "../editor/view.h"
