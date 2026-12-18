@@ -173,10 +173,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_pairs/test_pairs.c");
-  run_test(test_a_parts_name_for_the_vendors_reader, "test_a_parts_name_for_the_vendors_reader", 67);
-  run_test(test_a_parts_name_with_a_character_after_it, "test_a_parts_name_with_a_character_after_it", 75);
-  run_test(test_the_dry_transports_flags_come_first, "test_the_dry_transports_flags_come_first", 83);
-  run_test(test_a_live_transport_has_no_dry_flags, "test_a_live_transport_has_no_dry_flags", 92);
+  run_test(test_a_parts_name_for_the_vendors_reader, "test_a_parts_name_for_the_vendors_reader", 68);
+  run_test(test_a_parts_name_with_a_character_after_it, "test_a_parts_name_with_a_character_after_it", 76);
+  run_test(test_the_dry_transports_flags_come_first, "test_the_dry_transports_flags_come_first", 84);
+  run_test(test_a_live_transport_has_no_dry_flags, "test_a_live_transport_has_no_dry_flags", 93);
   run_test(test_a_live_transports_remaining_words_match_the_dry_ones, "test_a_live_transports_remaining_words_match_the_dry_ones", 101);
   run_test(test_a_pairs_words_are_read, "test_a_pairs_words_are_read", 110);
   run_test(test_a_curves_words_are_read_with_its_trace, "test_a_curves_words_are_read_with_its_trace", 122);

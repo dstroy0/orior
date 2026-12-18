@@ -77,17 +77,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-        UnityPrint("utils/test/includes/platform/posix/test_platform_posix/test_platform_posix.");
-        UNITY_PRINT_EOL();
-        UnityPrint("  test_a_file_of_many_pages_maps_as_written");
-        UNITY_PRINT_EOL();
-        UnityPrint("  test_a_file_end_a_mebibyte_maps_as_written");
-        UNITY_PRINT_EOL();
-        UnityPrint("  test_an_empty_file_maps_to_no_bytes");
-        UNITY_PRINT_EOL();
-        UnityPrint("  test_a_missing_file_does_not_map");
-        UNITY_PRINT_EOL();
-        return 0;
+      UnityPrint("utils/test/includes/platform/posix/test_platform_posix/test_platform_posix.");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_many_pages_maps_as_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_end_a_mebibyte_maps_as_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_empty_file_maps_to_no_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_missing_file_does_not_map");
+      UNITY_PRINT_EOL();
+      return 0;
     }
     return parse_status;
   }

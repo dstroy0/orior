@@ -174,11 +174,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_coloring_begun_within_another_on_its_thread_colors_and_the_other_goes_on, "test_a_coloring_begun_within_another_on_its_thread_colors_and_the_other_goes_on", 576);
   run_test(test_a_grammars_indent_runs_its_block_each_close_a_mark, "test_a_grammars_indent_runs_its_block_each_close_a_mark", 594);
   run_test(test_the_c_grammar_names_a_local_at_its_declaration_and_an_identifier_at_its_use, "test_the_c_grammar_names_a_local_at_its_declaration_and_an_identifier_at_its_use", 616);
-  run_test(test_the_tex_grammar_names_each_command_by_its_spec_list_and_each_mode_by_its_state,
-           "test_the_tex_grammar_names_each_command_by_its_spec_list_and_each_mode_by_its_state", 652);
-  run_test(test_a_pattern_not_read_here_is_refused, "test_a_pattern_not_read_here_is_refused", 715);
-  run_test(test_the_grammars_report_the_max_they_and_their_capacities_used_of_the_series_cellularum,
-           "test_the_grammars_report_the_max_they_and_their_capacities_used_of_the_series_cellularum", 721);
+  run_test(test_the_tex_grammar_names_each_command_by_its_spec_list_and_each_mode_by_its_state, "test_the_tex_grammar_names_each_command_by_its_spec_list_and_each_mode_by_its_state", 652);
+  run_test(test_a_pattern_not_read_here_is_refused, "test_a_pattern_not_read_here_is_refused", 726);
+  run_test(test_the_grammars_report_the_max_they_and_their_capacities_used_of_the_series_cellularum, "test_the_grammars_report_the_max_they_and_their_capacities_used_of_the_series_cellularum", 732);
 
   return UNITY_END();
 }

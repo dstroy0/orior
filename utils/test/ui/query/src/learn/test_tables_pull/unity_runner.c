@@ -134,22 +134,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_tables_pull/test_tables_pull.c");
-  run_test(test_architectures_alone_or_nothing_request_a_pull, "test_architectures_alone_or_nothing_request_a_pull", 85);
-  run_test(test_the_fields_of_a_table_are_a_read_state_of_one_architecture, "test_the_fields_of_a_table_are_a_read_state_of_one_architecture", 92);
-  run_test(test_a_read_state_of_encodings_is_of_two_words_and_a_banks_size, "test_a_read_state_of_encodings_is_of_two_words_and_a_banks_size", 101);
-  run_test(test_words_the_tables_refuse_start_no_run, "test_words_the_tables_refuse_start_no_run", 375);
-  run_test(test_a_pull_that_wants_no_architecture_ends_its_run_and_says_why, "test_a_pull_that_wants_no_architecture_ends_its_run_and_says_why", 386);
-  run_test(test_a_pull_where_every_architecture_has_its_tables_writes_nothing, "test_a_pull_where_every_architecture_has_its_tables_writes_nothing", 394);
-  run_test(test_a_pull_captures_and_funnels_each_architecture_that_lacks_a_table, "test_a_pull_captures_and_funnels_each_architecture_that_lacks_a_table", 408);
-  run_test(test_a_pull_that_writes_every_table_answers_zero, "test_a_pull_that_writes_every_table_answers_zero", 436);
-  run_test(test_a_pull_of_more_cubins_than_one_run_holds_runs_the_container_again, "test_a_pull_of_more_cubins_than_one_run_holds_runs_the_container_again", 443);
-  run_test(test_a_pull_stops_where_a_step_of_its_capture_fails, "test_a_pull_stops_where_a_step_of_its_capture_fails", 467);
-  run_test(test_a_capture_that_does_not_end_clean_funnels_nothing, "test_a_capture_that_does_not_end_clean_funnels_nothing", 481);
-  run_test(test_a_pull_whose_tables_folder_is_not_made_funnels_nothing, "test_a_pull_whose_tables_folder_is_not_made_funnels_nothing", 489);
-  run_test(test_a_read_or_its_fields_run_the_reader_over_the_architectures_table, "test_a_read_or_its_fields_run_the_reader_over_the_architectures_table", 507);
-  run_test(test_a_read_with_no_table_or_reader_says_why, "test_a_read_with_no_table_or_reader_says_why", 520);
-  run_test(test_a_reader_that_answers_below_zero_with_no_why_prints_nothing, "test_a_reader_that_answers_below_zero_with_no_why_prints_nothing", 538);
-  run_test(test_a_run_that_does_not_end_answers_minus_one, "test_a_run_that_does_not_end_answers_minus_one", 547);
+  run_test(test_architectures_alone_or_nothing_request_a_pull, "test_architectures_alone_or_nothing_request_a_pull", 87);
+  run_test(test_the_fields_of_a_table_are_a_read_state_of_one_architecture, "test_the_fields_of_a_table_are_a_read_state_of_one_architecture", 94);
+  run_test(test_a_read_state_of_encodings_is_of_two_words_and_a_banks_size, "test_a_read_state_of_encodings_is_of_two_words_and_a_banks_size", 103);
+  run_test(test_words_the_tables_refuse_start_no_run, "test_words_the_tables_refuse_start_no_run", 377);
+  run_test(test_a_pull_that_wants_no_architecture_ends_its_run_and_says_why, "test_a_pull_that_wants_no_architecture_ends_its_run_and_says_why", 388);
+  run_test(test_a_pull_where_every_architecture_has_its_tables_writes_nothing, "test_a_pull_where_every_architecture_has_its_tables_writes_nothing", 396);
+  run_test(test_a_pull_captures_and_funnels_each_architecture_that_lacks_a_table, "test_a_pull_captures_and_funnels_each_architecture_that_lacks_a_table", 410);
+  run_test(test_a_pull_that_writes_every_table_answers_zero, "test_a_pull_that_writes_every_table_answers_zero", 438);
+  run_test(test_a_pull_of_more_cubins_than_one_run_holds_runs_the_container_again, "test_a_pull_of_more_cubins_than_one_run_holds_runs_the_container_again", 445);
+  run_test(test_a_pull_stops_where_a_step_of_its_capture_fails, "test_a_pull_stops_where_a_step_of_its_capture_fails", 469);
+  run_test(test_a_capture_that_does_not_end_clean_funnels_nothing, "test_a_capture_that_does_not_end_clean_funnels_nothing", 483);
+  run_test(test_a_pull_whose_tables_folder_is_not_made_funnels_nothing, "test_a_pull_whose_tables_folder_is_not_made_funnels_nothing", 491);
+  run_test(test_a_read_or_its_fields_run_the_reader_over_the_architectures_table, "test_a_read_or_its_fields_run_the_reader_over_the_architectures_table", 509);
+  run_test(test_a_read_with_no_table_or_reader_says_why, "test_a_read_with_no_table_or_reader_says_why", 522);
+  run_test(test_a_reader_that_answers_below_zero_with_no_why_prints_nothing, "test_a_reader_that_answers_below_zero_with_no_why_prints_nothing", 540);
+  run_test(test_a_run_that_does_not_end_answers_minus_one, "test_a_run_that_does_not_end_answers_minus_one", 549);
 
   return UNITY_END();
 }

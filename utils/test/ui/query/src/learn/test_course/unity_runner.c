@@ -122,18 +122,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_course/test_course.c");
-  run_test(test_the_steps_run_the_protocol_in_order, "test_the_steps_run_the_protocol_in_order", 51);
-  run_test(test_the_course_starts_at_the_first_step_where_none_is_named, "test_the_course_starts_at_the_first_step_where_none_is_named", 62);
-  run_test(test_the_course_starts_at_a_step_by_its_name, "test_the_course_starts_at_a_step_by_its_name", 71);
-  run_test(test_a_name_two_steps_share_names_the_first, "test_a_name_two_steps_share_names_the_first", 81);
-  run_test(test_a_from_flag_with_no_name_is_refused, "test_a_from_flag_with_no_name_is_refused", 91);
-  run_test(test_a_from_name_no_step_has_is_refused, "test_a_from_name_no_step_has_is_refused", 100);
-  run_test(test_words_before_the_from_flag_are_passed_over, "test_words_before_the_from_flag_are_passed_over", 111);
-  run_test(test_the_course_runs_every_step_in_its_own_run_and_says_it_ended, "test_the_course_runs_every_step_in_its_own_run_and_says_it_ended", 248);
-  run_test(test_the_course_starts_at_the_step_named, "test_the_course_starts_at_the_step_named", 265);
-  run_test(test_a_step_that_ends_with_a_code_stops_the_course_with_it, "test_a_step_that_ends_with_a_code_stops_the_course_with_it", 274);
-  run_test(test_a_step_that_fails_stops_the_course_with_its_why, "test_a_step_that_fails_stops_the_course_with_its_why", 286);
-  run_test(test_the_course_stops_where_its_words_or_its_run_fail, "test_the_course_stops_where_its_words_or_its_run_fail", 297);
+  run_test(test_the_steps_run_the_protocol_in_order, "test_the_steps_run_the_protocol_in_order", 53);
+  run_test(test_the_course_starts_at_the_first_step_where_none_is_named, "test_the_course_starts_at_the_first_step_where_none_is_named", 64);
+  run_test(test_the_course_starts_at_a_step_by_its_name, "test_the_course_starts_at_a_step_by_its_name", 73);
+  run_test(test_a_name_two_steps_share_names_the_first, "test_a_name_two_steps_share_names_the_first", 83);
+  run_test(test_a_from_flag_with_no_name_is_refused, "test_a_from_flag_with_no_name_is_refused", 93);
+  run_test(test_a_from_name_no_step_has_is_refused, "test_a_from_name_no_step_has_is_refused", 102);
+  run_test(test_words_before_the_from_flag_are_passed_over, "test_words_before_the_from_flag_are_passed_over", 113);
+  run_test(test_the_course_runs_every_step_in_its_own_run_and_says_it_ended, "test_the_course_runs_every_step_in_its_own_run_and_says_it_ended", 250);
+  run_test(test_the_course_starts_at_the_step_named, "test_the_course_starts_at_the_step_named", 267);
+  run_test(test_a_step_that_ends_with_a_code_stops_the_course_with_it, "test_a_step_that_ends_with_a_code_stops_the_course_with_it", 276);
+  run_test(test_a_step_that_fails_stops_the_course_with_its_why, "test_a_step_that_fails_stops_the_course_with_its_why", 288);
+  run_test(test_the_course_stops_where_its_words_or_its_run_fail, "test_the_course_stops_where_its_words_or_its_run_fail", 299);
 
   return UNITY_END();
 }
