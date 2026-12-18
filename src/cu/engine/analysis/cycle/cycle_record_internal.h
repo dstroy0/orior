@@ -6,7 +6,7 @@
 
 #include "cycle_record_arithmetic.h"
 
-#include "../../runtime/daemon/tessera_job.h"
+#include "../../../../../includes/tessera/tessera_job.h"
 #include "cycle_record_operate.h"
 
 // DIVIDES is 1 for a program that holds a division operation. Only such a program carries the division scratch

@@ -9,7 +9,7 @@
 #include "tower.h"
 
 #include "../../../../../includes/platform/platform.h"
-#include "../../runtime/daemon/tessera_job.h"
+#include "../../../../../includes/tessera/tessera_job.h"
 #include "../../engine_config.h"
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal

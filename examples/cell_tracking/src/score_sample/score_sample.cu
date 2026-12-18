@@ -4,6 +4,7 @@
 #include "../../../../includes/error_frame/error_note.h"
 #include "embed_types.h"
 #include "score_sample.h"
+#include "../../../../includes/exact_types/integers/exact_word.h"
 
 #include "../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../src/cu/engine/analysis/golden_bands/golden_bands.h"
@@ -2323,7 +2324,7 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             size_t positives = 0u;
             for (size_t word = 0u; word < (voxels + 63u) / 64u; word += 1u)
             {
-                positives += engine_word_population(positive[word]);
+                positives += exact_word_population(positive[word]);
             }
             ok = ok && engine_object_reserve(&frame_runs, &frame_runs_capacity, positives + 2u, 3u) &&
                  engine_object_reserve(&object_runs, &object_run_capacity, object_run_count + positives, 2u) &&

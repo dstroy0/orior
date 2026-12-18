@@ -5,8 +5,8 @@
 #define CLIMB_MACHINE_INTERNAL_H
 
 #include "../../../../../includes/platform/platform_device.h"
+#include "../../../../../includes/tessera/tessera_job.h"
 #include "../../engine_config.h"
-#include "../../runtime/daemon/tessera_job.h"
 #include "climb_machine.h"
 #include "spiral_table.h"
 

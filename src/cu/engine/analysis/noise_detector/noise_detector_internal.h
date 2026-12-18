@@ -10,7 +10,7 @@
 #include "noise_detector_static.h"
 
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
-#include "../../runtime/daemon/tessera_job.h"
+#include "../../../../../includes/tessera/tessera_job.h"
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
 #define NOISE_DETECTOR_STATUS_CHECK(call_, evacaddr_, error_)                                                          \

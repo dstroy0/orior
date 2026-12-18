@@ -64,7 +64,7 @@ MODULES=(../includes/formats/stack ../includes/file_defs/krep ../includes/codecs
          cu/engine/runtime/schedule cu/engine/analysis/keymath cu/engine/analysis/key_schedule
          cu/engine/analysis/cycle cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
          cu/engine/runtime/radix_keys
-         cu/engine/analysis/unit_sweep cu/engine/runtime/obsignatio ../includes/codecs/obsignatio cu/engine/analysis/residual
+         cu/engine/analysis/unit_sweep ../includes/codecs/obsignatio cu/engine/analysis/residual
          cu/engine/nbody/max_tree cu/engine/nbody/flatten cu/engine/analysis/golden_bands
          cu/engine/analysis/residual_survey cu/engine/nbody/grow cu/engine/analysis/shift_agreement
          cu/engine/nbody/climb_machine cu/engine/nbody/body_overlap cu/engine/nbody/fingerprint
@@ -79,7 +79,7 @@ INGEST=(../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs
         ../includes/formats/parquet ../includes/formats/fits
         ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
 MODULES+=("${INGEST[@]}")
-INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/runtime/daemon")
+INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/../../../includes/tessera")
 SOURCES=("$HERE/knee_period.cu" "$ENGINE"/engine_{record,residual,report,history}.cu)
 for module in "${MODULES[@]}"; do
     folder="$(build_path "$module")"

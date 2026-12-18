@@ -5,7 +5,7 @@
 #define CHAITIN_OMEGA_INTERNAL_H
 
 #include "../../../../../../includes/platform/platform_device.h"
-#include "../../../../../cu/engine/runtime/daemon/tessera_job.h"
+#include "../../../../../../includes/tessera/tessera_job.h"
 #include "chaitin_omega_declarations.h"
 
 // the engine's index is 32 bits. Every token a round reads must sit below this in the pool

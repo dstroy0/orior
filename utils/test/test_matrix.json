@@ -165,27 +165,27 @@
     },
     "tessera_crossing": {
       "desc": "One job through the job interface of tessera: the values and an empty answer cross in, one cooperative launch takes its cells on the device, squares the values, syncs the grid and sums and counts them, decides on the device whether it takes a second cell, and the answer crosses out the host's.",
-      "script": "utils/test/src/cu/engine/runtime/daemon/tessera_crossing_test.sh",
+      "script": "utils/test/includes/tessera/tessera_crossing_test.sh",
       "src": [
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [
-        "src/cu/engine/runtime/daemon"
+        "includes/tessera"
       ]
     },
     "daemon": {
       "desc": "The tessera daemon: ledger, frame, measure, job and tessera_run tests.",
-      "script": "utils/test/src/cu/engine/runtime/daemon/run.sh",
+      "script": "utils/test/includes/tessera/run.sh",
       "src": [
-        "+<cu/engine/runtime/obsignatio/*>",
+        "+<../includes/codecs/obsignatio/*>",
         "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<cu/engine/runtime/daemon/*>",
+        "+<../includes/tessera/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "src/cu/engine/runtime/daemon",
-        "src/cu/engine/runtime/daemon"
+        "includes/tessera",
+        "includes/tessera"
       ]
     },
     "atomic_device": {
@@ -323,15 +323,15 @@
     },
     "obsignatio": {
       "desc": "obsignatio, host and device.",
-      "script": "utils/test/src/cu/engine/runtime/obsignatio/run.sh",
+      "script": "utils/test/includes/codecs/obsignatio/run.sh",
       "src": [
-        "+<cu/engine/runtime/obsignatio/*>",
+        "+<../includes/codecs/obsignatio/*>",
         "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "src/cu/engine/runtime/obsignatio",
-        "src/cu/engine/runtime/obsignatio"
+        "includes/codecs/obsignatio",
+        "includes/codecs/obsignatio"
       ]
     },
     "period": {
@@ -1304,15 +1304,15 @@
     },
     "tessera_device": {
       "desc": "The device's tessera held to the host daemon's ledger, answer for answer.",
-      "script": "utils/test/src/cu/engine/runtime/daemon/tessera_test.sh",
+      "script": "utils/test/includes/tessera/tessera_test.sh",
       "src": [
         "+<../includes/exact_types/integers/*>",
-        "+<cu/engine/runtime/daemon/*>",
+        "+<../includes/tessera/*>",
         "+<../includes/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "src/cu/engine/runtime/daemon",
-        "src/cu/engine/runtime/daemon"
+        "includes/tessera",
+        "includes/tessera"
       ]
     },
     "flatten_paths": {
@@ -1321,7 +1321,7 @@
       "src": [
         "+<cu/engine/nbody/flatten/*>",
         "+<cu/engine/nbody/max_tree/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1333,7 +1333,7 @@
       "script": "utils/test/src/cu/engine/analysis/shift_agreement/shift_agreement_paths_test.sh",
       "src": [
         "+<cu/engine/analysis/shift_agreement/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1356,7 +1356,7 @@
       "script": "utils/test/src/cu/engine/nbody/box_history/box_history_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/box_history/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1368,7 +1368,7 @@
       "script": "utils/test/src/cu/engine/render/raster_device_test.sh",
       "src": [
         "+<cu/engine/render/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1380,7 +1380,7 @@
       "script": "utils/test/src/cu/engine/nbody/marginal/marginal_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/marginal/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1392,7 +1392,7 @@
       "script": "utils/test/src/cu/engine/nbody/body_overlap/body_overlap_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/body_overlap/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1404,7 +1404,7 @@
       "script": "utils/test/src/cu/engine/analysis/noise_detector/noise_detector_paths_test.sh",
       "src": [
         "+<cu/engine/analysis/noise_detector/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1416,7 +1416,7 @@
       "script": "utils/test/src/cu/engine/nbody/climb_machine/climb_machine_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/climb_machine/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1428,7 +1428,7 @@
       "script": "utils/test/src/cu/engine/nbody/max_tree/max_tree_paths_test.sh",
       "src": [
         "+<cu/engine/nbody/max_tree/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
@@ -1440,7 +1440,7 @@
       "script": "utils/test/src/cu/engine/nbody/max_tree/max_tree_objects_test.sh",
       "src": [
         "+<cu/engine/nbody/max_tree/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [
@@ -1456,9 +1456,9 @@
         "+<cu/engine/analysis/tower/*>",
         "+<../includes/codecs/tower/*>",
         "+<../includes/codecs/kcr/*>",
-        "+<cu/engine/runtime/obsignatio/*>",
+        "+<../includes/codecs/obsignatio/*>",
         "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [
@@ -1529,15 +1529,15 @@
     },
     "obsignatio_job": {
       "desc": "The seals of the lanes and of a stream of bits as jobs of the device, their bytes crossed in through tessera and their signa crossed out. The lanes job agrees with obsignatio_lanes node for node, with rows below one chunk and across three chunks. The bits job agrees with obsignatio_bits signum for signum, and an offset past the stream errors both ways.",
-      "script": "utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.sh",
+      "script": "utils/test/includes/codecs/obsignatio/obsignatio_job_test.sh",
       "src": [
-        "+<cu/engine/runtime/obsignatio/*>",
+        "+<../includes/codecs/obsignatio/*>",
         "+<../includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [
-        "src/cu/engine/runtime/obsignatio"
+        "includes/codecs/obsignatio"
       ]
     },
     "tower_job": {
@@ -1546,7 +1546,7 @@
       "src": [
         "+<cu/engine/analysis/tower/*>",
         "+<../includes/codecs/tower/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/tessera/tessera_job.*>",
         "+<../includes/platform/platform_device.*>"
       ],
       "tests": [

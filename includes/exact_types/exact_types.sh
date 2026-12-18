@@ -245,7 +245,7 @@ exact_types_split_device_added()
 # of tessera crosses the bytes of a job in and out of the pool of the device. 0, or 1 where a source did not compile
 exact_types_device_line()
 {
-    exact_types_device_platform "$EXACT_TYPES_REPO/src/cu/engine/runtime/daemon/tessera_job.cu"
+    exact_types_device_platform "$EXACT_TYPES_REPO/includes/tessera/tessera_job.cu"
 }
 
 # exact_types_device_platform [SOURCE.cu ...]: the line of MMgr, the cellblock, the device hooks of the platform

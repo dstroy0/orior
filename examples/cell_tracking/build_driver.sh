@@ -70,7 +70,7 @@ FUNCTIONALS=(cell_tracking/src/run_cfg ../includes/formats/cfg_json cell_trackin
              cu/engine/analysis/key_schedule cu/engine/analysis/cycle
              cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
              cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
-             cu/engine/runtime/obsignatio ../includes/codecs/obsignatio ../includes/entry
+             ../includes/codecs/obsignatio ../includes/entry
              cu/engine/analysis/residual
              cu/engine/nbody/max_tree cu/engine/nbody/flatten
              cell_tracking/src/track cu/engine/analysis/golden_bands
@@ -95,7 +95,7 @@ INGEST=(../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/infl
         ../includes/formats/parquet ../includes/formats/fits
         ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
 FUNCTIONALS+=("${INGEST[@]}")
-FUNCTIONAL_INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/runtime/daemon")
+FUNCTIONAL_INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$ENGINE/../../../includes/codecs/crc" -I "$ENGINE/../../../includes/tessera")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
 source "$ENGINE/../../../includes/file_defs/file_defs.sh"
 source "$ENGINE/../../../includes/exact_types/exact_types.sh"
@@ -164,9 +164,9 @@ PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]}")
 # Every run of the driver is a job on the system's tessera daemon, which its service starts. The client goes into the
 # driver. The script builds the daemon and publishes it beside the driver for an install of the service. The sources
 # come as the two clients, then the three that the clients and the daemon both link, then the daemon's own
-shared_objects_built DAEMON_WORDS "$ENGINE/runtime/daemon"/tessera_client_{socket,jobs}.c \
-    "$ENGINE/runtime/daemon"/tessera_{paths,frame,self,ledger,measure}.c \
-    "$ENGINE/runtime/daemon"/tessera_daemon_{state,admission,peers,main}.c || exit 1
+shared_objects_built DAEMON_WORDS "$ENGINE/../../../includes/tessera"/tessera_client_{socket,jobs}.c \
+    "$ENGINE/../../../includes/tessera"/tessera_{paths,frame,self,ledger,measure}.c \
+    "$ENGINE/../../../includes/tessera"/tessera_daemon_{state,admission,peers,main}.c || exit 1
 PORTABLE_OBJECTS+=("${SHARED_OBJECTS[@]:0:5}")
 TESSERA_DAEMON_OBJECTS=("${SHARED_OBJECTS[@]:2}")
 # the daemon takes its calls into the system from the platform: those of its measure, then those of its endpoint
@@ -182,7 +182,7 @@ DAEMON="$OUT/tessera_daemon$SUFFIX"
 rm -f "$DAEMON"
 # the seal's device objects link with the line's, and so they take its EXACT_TYPES_DEVICE_EXTRA, as tessera_build's do
 SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${GENCODE[@]}" "${FUNCTIONAL_INCLUDES[@]}")
-exact_types_split_built SEAL_WORDS "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$ENGINE/../../cu/engine/runtime/obsignatio/obsignatio_seal.cu" || exit 1
+exact_types_split_built SEAL_WORDS "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_seal.cu" || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 EXACT_TYPES_PROGRAM_FLAGS=()
 exact_types_split_link "$DAEMON" "${LINK_FLAGS[@]}" "${TESSERA_DAEMON_OBJECTS[@]}" "${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${DAEMON_LIBRARIES[@]}" "${EXACT_TYPES_LIBRARIES[@]}"

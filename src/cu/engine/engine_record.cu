@@ -4,7 +4,7 @@
 #include "../../../includes/platform/platform.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "runtime/daemon/tessera_job.h"
+#include "../../../includes/tessera/tessera_job.h"
 
 extern "C" void engine_percent_of(unsigned long long numerator, unsigned long long denominator,
                                   unsigned long long *percent, unsigned long long *tenth)
@@ -195,7 +195,7 @@ extern "C" long engine_record_bytes(const EngineRecordRequest *request, EngineRe
                                           request->field_offset, request->fields,      request->members,
                                           request->in_limbs,     request->outputs,     request->output_count,
                                           request->tables,       request->table_count, request->reuse};
-    // the layout of the device, which gives its cells back before the record loads; then the record, with the lane
+    // the layout of the device, which gives its cells back before the record loads. Then the record, with the lane
     // that its load writes on the device beside it
     const unsigned long long arranged = layout_device_bytes(&device_request, arena_capacity);
     bytes->held = cycle_record_bytes(&layout);
@@ -215,7 +215,7 @@ extern "C" unsigned long long engine_record_sweep_bytes(const EngineRecordBytes 
                                                        const EngineRecordSweep *request)
 {
     // the takes of engine_record_sweep, in its order: the records, each member that no member before it shares, and
-    // the index. The run takes its own cells while they are held
+    // the index. The run takes its own cells while the sweep keeps these
     unsigned long long bytes = platform_cell_bytes(request->count * record->out_limbs * sizeof(unsigned int));
     for (unsigned int member = 0u; member < record->members; member += 1u)
     {

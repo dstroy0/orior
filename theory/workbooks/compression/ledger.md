@@ -2385,3 +2385,21 @@ The two tests share one case. It holds a seeded volume of 40 frames and 1,920 vo
 | the host pass of clang-23: the device body, its wrapper, the device test, engine_history.cu and the two files of the sim knf_identity | 6 of 6 pass |
 
 The CRC of the history of the case is 0xc137c107099f7658, and the CRC of its cloud is 0xf4a83003356f58f0.
+
+## Tessera and the seal move down to includes/ (R6)
+
+The instruments of the noise catalog take their cells of the device through tessera's job interface. Those calls sat in src/cu/engine/runtime/daemon, and so each instrument under includes/ reached up into the engine for them. The user asked that tessera move down to includes/, with the instruments that need it. The caller of each instrument then hands it its resources.
+
+The 28 files of tessera and its service move to includes/tessera, and its tests to utils/test/includes/tessera. The seal of src/cu/engine/runtime/obsignatio joins its hash in includes/codecs/obsignatio, with its tests beside the others of includes/. The builds of the engine, the sims and the examples drop the old folder of the seal. The folder of the codec now holds it. tessera.h and tessera_ledger.h took the engine's config. They now take the error frame, the krep types and the bound of a path from includes/.
+
+The config had also given tessera the count of the set bits of a word. That count moves to includes/exact_types/integers/exact_word.h as exact_word_population. Its three callers take it from there, and the engine keeps no copy.
+
+| check | result |
+|---|---|
+| the 24 C files of tessera, compiled alone from includes/tessera | 24 of 24 compile |
+| `includes/tessera/build.sh` on the Pi, with no nvcc | tessera_run and tessera_daemon link and publish |
+| the host pass of clang-23 over the 92 modules of the engine build | 92 of 92 pass |
+| the host pass of tessera, the job interface, the seal, orior_scan, the entropy history and the 14 moved test and wrapper files | 20 of 21 pass |
+| tools_table.c, the service of the CLI and of Linux, and the test of the service | all compile |
+
+The failure of the 21 is `score_sample.cu`, on `engine_object_reserve`, which is still open from before.

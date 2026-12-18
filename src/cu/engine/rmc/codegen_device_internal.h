@@ -5,11 +5,11 @@
 #define CODEGEN_DEVICE_INTERNAL_H
 
 #include "../../../../includes/platform/platform_device.h"
+#include "../../../../includes/tessera/tessera_job.h"
 #include "../../engine/analysis/cycle/cycle.h"
 #include "../../engine/analysis/key_schedule/key_schedule.h"
 #include "../../engine/analysis/key_schedule/key_schedule_core.h"
 #include "../../engine/analysis/keymath/keymath_core.h"
-#include "../../engine/runtime/daemon/tessera_job.h"
 #include "codegen_device.h"
 
 #include "embed_types.h"

@@ -35,7 +35,7 @@
  */
 
 #include "../platform/platform.h"
-#include "../../src/cu/engine/runtime/daemon/tessera_job.h"
+#include "../tessera/tessera_job.h"
 #include "embed_types.h"
 #include "orior.h"
 

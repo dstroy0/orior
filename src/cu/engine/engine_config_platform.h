@@ -39,14 +39,6 @@ extern "C"
         return platform_epoch_microseconds();
     }
 
-    static inline unsigned int engine_word_population(unsigned long long word)
-    {
-        const unsigned long long pairs = word - ((word >> 1u) & 0x5555555555555555ULL);
-        const unsigned long long nibbles = (pairs & 0x3333333333333333ULL) + ((pairs >> 2u) & 0x3333333333333333ULL);
-        const unsigned long long bytes = (nibbles + (nibbles >> 4u)) & 0x0F0F0F0F0F0F0F0FULL;
-        return (unsigned int)((bytes * 0x0101010101010101ULL) >> 56u);
-    }
-
     // the largest unit both counts are whole multiples of, by Euclid's remainders; 0 where both are 0
     static inline unsigned long long engine_common_unit(unsigned long long first, unsigned long long second)
     {

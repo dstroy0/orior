@@ -3636,3 +3636,29 @@ the host pass of clang-23: the device body, its wrapper, the device test, engine
 }
 
 The CRC of the history of the case is 0xc137c107099f7658, and the CRC of its cloud is 0xf4a83003356f58f0.
+
+\section{\texorpdfstring{Tessera and the seal move down to includes/ (R6)}{Tessera and the seal move down to includes/ (R6)}}
+
+The instruments of the noise catalog take their cells of the device through tessera's job interface. Those calls sat in src/cu/engine/runtime/daemon, and so each instrument under includes/ reached up into the engine for them. The user asked that tessera move down to includes/, with the instruments that need it. The caller of each instrument then hands it its resources.
+
+The 28 files of tessera and its service move to includes/tessera, and its tests to utils/test/includes/tessera. The seal of src/cu/engine/runtime/obsignatio joins its hash in includes/codecs/obsignatio, with its tests beside the others of includes/. The builds of the engine, the sims and the examples drop the old folder of the seal. The folder of the codec now holds it. tessera.h and tessera\_\allowbreak{}ledger.h took the engine's config. They now take the error frame, the krep types and the bound of a path from includes/.
+
+The config had also given tessera the count of the set bits of a word. That count moves to includes/exact\_\allowbreak{}types/integers/exact\_\allowbreak{}word.h as exact\_\allowbreak{}word\_\allowbreak{}population. Its three callers take it from there, and the engine keeps no copy.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.6295\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3705\linewidth-2\tabcolsep\relax}}
+\toprule
+check & result \\
+\midrule
+\endhead
+the 24 C files of tessera, compiled alone from includes/tessera & 24 of 24 compile \\
+\texttt{includes/\allowbreak{}tessera/\allowbreak{}build.\allowbreak{}sh} on the Pi, with no nvcc & tessera\_\allowbreak{}run and tessera\_\allowbreak{}daemon link and publish \\
+the host pass of clang-23 over the 92 modules of the engine build & 92 of 92 pass \\
+the host pass of tessera, the job interface, the seal, orior\_\allowbreak{}scan, the entropy history and the 14 moved test and wrapper files & 20 of 21 pass \\
+tools\_\allowbreak{}table.c, the service of the CLI and of Linux, and the test of the service & all compile \\
+\bottomrule
+\end{longtable}
+}
+
+The failure of the 21 is \texttt{score\_\allowbreak{}sample.\allowbreak{}cu}, on \texttt{engine\_\allowbreak{}object\_\allowbreak{}reserve}, which is still open from before.

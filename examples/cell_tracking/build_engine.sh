@@ -67,7 +67,7 @@ MODULES=(../includes/formats/stack ../includes/file_defs/krep
          cu/engine/analysis/key_schedule
          cu/engine/analysis/cycle cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat
          ../includes/file_defs/klq cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
-         cu/engine/runtime/obsignatio ../includes/codecs/obsignatio ../includes/entry
+         ../includes/codecs/obsignatio ../includes/entry
          cu/engine/analysis/residual cu/engine/nbody/max_tree
          cu/engine/nbody/flatten cu/engine/nbody/grow
          ../includes/exact_types/integerfloats/double_fields ../includes/exact_types/integerfloats/decimal_double

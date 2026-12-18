@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../../includes/platform/platform.h"
-#include "../../runtime/daemon/tessera_job.h"
+#include "../../../../../includes/tessera/tessera_job.h"
 #include "../../runtime/radix_keys/radix_keys.h"
 #include "body_overlap.h"
 #include "memoria_operor/memoria_operor.h"
@@ -210,7 +210,7 @@ static int overlap_lags(const BodyOverlapRequest *args, TesseraJobCells *cells, 
 }
 
 // The runs of the call. A first sweep counts the runs of each chunk, and the offsets of the chunks come from the
-// counts. The cells of the runs are then taken at their count, and a second sweep writes them. The host sorts them
+// counts. The call then takes the cells of the runs at their count, and a second sweep writes them. The host sorts them
 // and sums the runs of each pair. The cells of the device go in the list `cells`. The cells of the host are on the
 // temporary tier, and the call gives them back before it returns, the newest first
 static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cells, OverlapView view,

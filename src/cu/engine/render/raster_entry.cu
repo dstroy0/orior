@@ -3,7 +3,7 @@
 // raster_entry.cu: the device entry points
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/platform/platform_device.h"
-#include "../runtime/daemon/tessera_job.h"
+#include "../../../../includes/tessera/tessera_job.h"
 #include "embed_types.h"
 #include "raster_cuda_internal.h"
 

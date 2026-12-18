@@ -5,7 +5,7 @@
 #include "cycle_internal.h"
 
 #include "../../../../../includes/platform/platform.h"
-#include "../../runtime/daemon/tessera_job.h"
+#include "../../../../../includes/tessera/tessera_job.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the owner that the cells of a loaded key and of a launch count to
@@ -82,7 +82,7 @@ extern "C" unsigned int cycle_key_scratch_limbs(const CycleKey *key)
 
 extern "C" unsigned long long cycle_key_bytes(const EngineKeyLayout *layout)
 {
-    // the terms, and the weights with the one word past their count
+    // the terms, and the weights with a word more than their count
     return platform_cell_bytes((unsigned long long)layout->terms * sizeof(DeviceTerm)) +
            platform_cell_bytes((layout->weight_count + 1ULL) * sizeof(unsigned int));
 }
@@ -264,7 +264,7 @@ extern "C" long cycle_run(const CycleRunRequest *request)
     launch.stride[0] = extent->height * extent->width;
     launch.stride[1] = extent->width;
     launch.stride[2] = 1ULL;
-    // the folds of each axis, its extent and the range on each side of it, counted before the one cell is taken
+    // the folds of each axis, its extent and the range on each side of it, counted before the call takes its single cell
     unsigned long long fold_count = 0ULL;
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {

@@ -29,7 +29,7 @@ The engine's folders are under `c/engine/`, with the device code of each under t
   cycle machine of the record compiler.
 - `runtime/` holds the seal (`obsignatio/`), the scheduler, the radix keys, and tessera,
   the one daemon per device that admits every process's device jobs
-  ([runtime/daemon/README.md](cu/engine/runtime/daemon/README.md)).
+  ([includes/tessera/README.md](../includes/tessera/README.md)).
 - `nbody/` holds over n ≥ 1 bodies, and n = 1 is its base case. There is no single-body folder, because one body
   is the case n = 1 instead of a separate machine.
 - `prg_sch/` holds the programs and schedules that compose the two: the cfgs and the n-body program.
@@ -63,9 +63,9 @@ it:
 
 | script | builds and runs |
 |---|---|
-| `../../utils/test/src/cu/engine/runtime/daemon/run.sh` | the tessera suite (ledger, frame, measure, job), and the daemon into the run's build directory |
+| `../../utils/test/includes/tessera/run.sh` | the tessera suite (ledger, frame, measure, job), and the daemon into the run's build directory |
 | `src/sims/run.sh <sim> [-- arguments]` | one sim, its modules, the tessera client, and a daemon beside the sim. The sims are `nbody_lattice`, `knf_identity`, `noise_floor`, `noise_terms`, `period_power`, `root_universal`, `povm_state`, `ka_psi`, `chaitin_omega`, `fixed_pattern` and `classify_reject_recover`. Each prints its readings and exits 0 only when every check holds |
-| `../../utils/test/src/cu/engine/runtime/obsignatio/run.sh` | the seal against its test vectors (`test_vectors.json`); where `nvcc` is not on the path, the seal as C++ and the host's questions alone |
+| `../../utils/test/includes/codecs/obsignatio/run.sh` | the seal against its test vectors (`test_vectors.json`); where `nvcc` is not on the path, the seal as C++ and the host's questions alone |
 | `CMakeLists.txt` | the C side only: the exact integer, the sift, the renderer, their arms and the benches. None of the CUDA engine |
 
 The sims pick the device architecture from `nvidia-smi` (`sm_<compute capability>`, else `sm_86`), or take it from
@@ -197,7 +197,7 @@ For each sample, in the order named, `engine_ingest_set`:
 2. lifts the lanes through the tower, on the device (`tower_lift_job`) or, with none, on the host
    (`tower_host_lift`). It then codes the coefficients on the host (`compression_context_encode`) into the stored
    stream;
-3. seals it (`runtime/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
+3. seals it (`../includes/codecs/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
    and a leaf per stored chunk. Then the stream, the construction set's side bytes, and its members. Last, the
    root of the sample over all of them;
 4. writes the crystal (`krep_crystal_write`) and, where the parent has members, its construction set beside it
@@ -497,7 +497,7 @@ writes each chunk as a stage, with the bytes it needs, as JSON to the path the c
 
 # The daemon and device sharing
 
-[runtime/daemon/README.md](cu/engine/runtime/daemon/README.md) is the full guide: the daemon's start, a job's submission, what each ticket means,
+[includes/tessera/README.md](../includes/tessera/README.md) is the full guide: the daemon's start, a job's submission, what each ticket means,
 the job test, Linux, and the service files. In short:
 
 - **One daemon for the system.** It gates the host's processors and every GPU, for every user. Every process that
@@ -523,7 +523,7 @@ the job test, Linux, and the service files. In short:
 - **The frame** between client and daemon is 128 bytes (`TESSERA_FRAME_BYTES`).
 
 **The reservation, as the code is.** The working tree reserves each job the larger of its declaration and its
-signum's kept peak (`tessera_ledger_wants`, `runtime/daemon/tessera_ledger.c`). Admission, the head's shadow, the backfill's
+signum's kept peak (`tessera_ledger_wants`, `../includes/tessera/tessera_ledger.c`). Admission, the head's shadow, the backfill's
 spare and the reservation all use that figure. Doug's stated rule is different: "We reserve what they ask for and then
 if it cost less we remember that for next time". The max rule has no approval, and it waits on a decision.
 
@@ -534,7 +534,7 @@ if it cost less we remember that for next time". The max rule has no approval, a
 | endpoint | `\\.\pipe\tessera` | `/run/tessera/tessera.sock` | the same as Linux |
 | one daemon | `FILE_FLAG_FIRST_PIPE_INSTANCE` | a lock file, and a live endpoint answering | the same as Linux |
 | measures | each job's pid, through the PDH counter under WDDM | each job's pid, through NVML | each client reports its own bytes through dxcore (`tessera_self.c`), and the daemon runs in reported mode (`tessera_self_paravirtual` reads `/proc/sys/kernel/osrelease`) |
-| service | none yet: no daemon answers | systemd system units `runtime/daemon/service/tessera.socket` and `tessera.service`, the daemon as a user that systemd makes for it, with the socket passed over as fd 3 | the same as Linux |
+| service | none yet: no daemon answers | systemd system units `../includes/tessera/service/tessera.socket` and `tessera.service`, the daemon as a user that systemd makes for it, with the socket passed over as fd 3 | the same as Linux |
 
 In a container, mount the host's `/run/tessera` at the same path. The daemon reads a client's pid and user with
 `SO_PEERCRED`, which gives them in the host's namespace. Native Linux (NVML by pid) has not run here, because this
@@ -560,7 +560,7 @@ never touch the device, and they submit nothing.
 | `codecs/deflate/deflate.h`, `codecs/deflate/deflate_zlib.c` | 1: zlib streams as zlib 1.3.1 writes them, for the TIFF reader's record and its bridge |
 | `formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |
 | `arithmetic/double_fields/double_fields.{c,h}`, `arithmetic/decimal_double/decimal_double.{c,h}` | 1, 6: a source's floating and decimal fields made exact |
-| `includes/codecs/obsignatio/obsignatio.h`, `includes/codecs/obsignatio/obsignatio_hash.cu`, `runtime/obsignatio/obsignatio_{seal,job}.cu`, `../../utils/test/src/cu/engine/runtime/obsignatio/` | 2 |
+| `includes/codecs/obsignatio/obsignatio.h`, `includes/codecs/obsignatio/obsignatio_hash.cu`, `includes/codecs/obsignatio/obsignatio_{seal,job}.cu`, `../../utils/test/includes/codecs/obsignatio/` | 2 |
 | `includes/codecs/crc/crc.h`, `codecs/crc/crc_key.h` | 2, 3: the CRC-64 checks the seal is replacing (stage B) |
 | `includes/file_defs/krep/krep.h`, `includes/file_defs/krep/krep_*.cu` | 2, 3: frames the crystal, its seal and the other engine files |
 | `includes/entry/entry.h`, `includes/entry/entry_crystal.h`, `includes/entry/entry_*.c`, `includes/entry/entry_device.cu` | 1, 2, 3: the bridges of the crystal. They read the source, code, seal and list the crystal, and write its parent again. The engine and arto link the same files |
@@ -574,7 +574,7 @@ never touch the device, and they submit nothing.
 | `compiler/interface/cell.{c,h}` | none of the six: the cell, a probe runner, error module 23 (`ENGINE_MODULE_INTERFACE`). Each probe, a small program that asks the target one question, runs in a child process the cell can lose (a job object on Windows, a process group on POSIX), and the cell records how it ended: exited, signaled, faulted, out of time or not started, the code, the rule a signal or fault names (arithmetic, address, instruction, stack, trap, abort), its output and its time. `utils/test/src/cu/transpiler/lstar/interface/interface_test.sh` asks the host part (17 checks, 0 failed on Windows and on WSL); `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_ptx_test.sh` asks the device in `ptx.krs`'s own forms, written through `ruleset_opcode` (`src/cu/engine/rmc/target.h`): 55 arithmetic, test and conversion forms over 65,536 cases each against the host's integers, and the illegal operations, each from a fresh process (10 checks, 0 failed). Not in the engine library build |
 | `arithmetic/no_rounding/` | 4, 5, 6: the exact integer and its arms |
 | `runtime/schedule/schedule.{cu,h}` | 1–6: the program's stages against the device |
-| `runtime/daemon/tessera.h`, `runtime/daemon/tessera_frame.c`, `runtime/daemon/tessera_ledger.{c,h}`, `runtime/daemon/tessera_measure.{c,h}`, `runtime/daemon/tessera_self.c`, `runtime/daemon/tessera_client_*.c`, `runtime/daemon/tessera_daemon_*.c`, `runtime/daemon/tessera_paths.c`, `../../utils/test/src/cu/engine/runtime/daemon/` | 1–6: the device scheduler every step's device work passes through. The daemon is built and run by `../../utils/test/src/cu/engine/runtime/daemon/run.sh`, and `tessera_job_test` drives the client against it end to end (25 checks, 0 failed). The history and the lost tickets are sealed, and a damaged, cut or unsealed history errors. Every sim that uses the device submits a job (`src/sims/cu/sim_job.cu`). Under WSL 2 each client reports its own device bytes through dxcore (`tessera_self.c`), and the daemon runs in reported mode. [runtime/daemon/README.md](cu/engine/runtime/daemon/README.md) covers submitting jobs and starting the daemon |
+| `../includes/tessera/tessera.h`, `../includes/tessera/tessera_frame.c`, `../includes/tessera/tessera_ledger.{c,h}`, `../includes/tessera/tessera_measure.{c,h}`, `../includes/tessera/tessera_self.c`, `../includes/tessera/tessera_client_*.c`, `../includes/tessera/tessera_daemon_*.c`, `../includes/tessera/tessera_paths.c`, `../../utils/test/includes/tessera/` | 1–6: the device scheduler every step's device work passes through. The daemon is built and run by `../../utils/test/includes/tessera/run.sh`, and `tessera_job_test` drives the client against it end to end (25 checks, 0 failed). The history and the lost tickets are sealed, and a damaged, cut or unsealed history errors. Every sim that uses the device submits a job (`src/sims/cu/sim_job.cu`). Under WSL 2 each client reports its own device bytes through dxcore (`tessera_self.c`), and the daemon runs in reported mode. [includes/tessera/README.md](../includes/tessera/README.md) covers submitting jobs and starting the daemon |
 | `render/orior_raster.h`, `render/orior_raster_*.c`, `render/raster_cuda_*.cu` | 4–6: renders a step's state as a sheet or a volume |
 | `nbody/max_tree/max_tree.h`, `nbody/max_tree/max_tree_*.c`, `nbody/max_tree/max_tree_device_*.cu`, `nbody/grow/grow.{cu,h}` | 5 |
 | `nbody/flatten/flatten.{cu,h}` | 5: the bodies' magnitudes flattened and stored |

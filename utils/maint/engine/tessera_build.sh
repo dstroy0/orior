@@ -2,7 +2,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 
-# A program that uses the device is a job on the device's tessera daemon (engine/runtime/daemon). The program submits
+# A program that uses the device is a job on the device's tessera daemon (includes/tessera). The program submits
 # it through sims/cu/sim_job.cu. TESSERA_INCLUDES are the headers the program and sim_job.cu read.
 #
 # `tessera_build` compiles the client objects that the program links, and the seal that signs its job. It builds the
@@ -15,8 +15,8 @@
 #
 # The seal reaches the tables of MMgr in each pass of nvcc. It compiles with -rdc=true, and the daemon and tessera_run
 # link with the device link.
-TESSERA_INCLUDES=(-I "$ENGINE/../../sims/cu" -I "$ENGINE/runtime/daemon" -I "$ENGINE/runtime/obsignatio"
-                  -I "$ENGINE/../../cu/engine/runtime/obsignatio")
+TESSERA_INCLUDES=(-I "$ENGINE/../../sims/cu" -I "$ENGINE/../../../includes/tessera"
+                  -I "$ENGINE/../../../includes/codecs/obsignatio")
 # the daemon and tessera_run are programs of the platform, as every program is. They link its process stage, its pool
 # and system calls, and the carcer of the pool. TESSERA_PLATFORM holds the stage, the pool and the system calls, which
 # tessera_build compiles. The carcer comes with the line of the caller
@@ -38,7 +38,7 @@ tessera_words()
 tessera_build()
 {
     local linea_objects=("$@")
-    local daemon_directory="$ENGINE/runtime/daemon"
+    local daemon_directory="$ENGINE/../../../includes/tessera"
     local includes=("${INCLUDES[@]}" "${TESSERA_INCLUDES[@]}")
     local daemon_objects=()
     local long_paths=()
@@ -79,7 +79,7 @@ tessera_build()
     TESSERA_OBJECTS+=("${SHARED_OBJECTS[@]}")
     # the seal's device objects link with the line's, and so they take the caller's EXACT_TYPES_DEVICE_EXTRA too
     local seal_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${GENCODE[@]}" "${includes[@]}")
-    exact_types_split_built seal_words "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$ENGINE/../../cu/engine/runtime/obsignatio/obsignatio_seal.cu" || return 1
+    exact_types_split_built seal_words "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_hash.cu" "$ENGINE/../../../includes/codecs/obsignatio/obsignatio_seal.cu" || return 1
     TESSERA_SEAL=("${SHARED_OBJECTS[@]}")
     # the caller's objects stay as the caller compiled them
     local caller_objects=("${EXACT_TYPES_OBJECTS[@]+"${EXACT_TYPES_OBJECTS[@]}"}")
@@ -113,7 +113,7 @@ tessera_run_build()
     rm -f "$run"
     local words
     tessera_words words
-    shared_objects_built words "$ENGINE/runtime/daemon"/tessera_run_{common,child,main}.c \
+    shared_objects_built words "$ENGINE/../../../includes/tessera"/tessera_run_{common,child,main}.c \
         "${PLATFORM_TESSERA_RUN_OWN[@]}" || return 1
     EXACT_TYPES_PROGRAM_FLAGS=()
     exact_types_split_link "$run" "${long_paths[@]}" "${SHARED_OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${linea_objects[@]}" "${TESSERA_PLATFORM[@]}" "${TESSERA_SEAL[@]}" "${run_libraries[@]}" "${EXACT_TYPES_LIBRARIES[@]}"

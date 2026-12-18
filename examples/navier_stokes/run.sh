@@ -25,9 +25,9 @@ source "$SRC/../includes/file_defs/file_defs.sh"
 source "$SRC/../includes/exact_types/exact_types.sh"
 NO_ROUNDING="$SRC/../includes/exact_types/integers"
 CFG_JSON="$SRC/../includes/formats/cfg_json"
-DAEMON_DIRECTORY="$SRC/cu/engine/runtime/daemon"
-OBSIGNATIO="$SRC/cu/engine/runtime/obsignatio"
-OBSIGNATIO_CU="$SRC/cu/engine/runtime/obsignatio"
+DAEMON_DIRECTORY="$SRC/../includes/tessera"
+OBSIGNATIO="$SRC/../includes/codecs/obsignatio"
+OBSIGNATIO_CU="$SRC/../includes/codecs/obsignatio"
 
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)

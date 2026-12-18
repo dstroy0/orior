@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "../../../../../includes/platform/platform.h"
-#include "../../runtime/daemon/tessera_job.h"
+#include "../../../../../includes/tessera/tessera_job.h"
 #include "memoria_operor/memoria_operor.h"
 #include "unit_sweep.h"
 
@@ -580,7 +580,7 @@ extern "C" unsigned long long unit_sweep_bytes(const UnitSweepRequest *request)
     const unsigned long long wide_bits = unit_sweep_bits(request) - 1ULL;
     const unsigned long long narrow = voxels * ((narrow_bits + 31ULL) / 32ULL) * sizeof(unsigned int);
     const unsigned long long wide = voxels * ((wide_bits + 31ULL) / 32ULL) * sizeof(unsigned int);
-    // the two planes, each a cell of the device pool, and where the request gives planes, the word of
+    // the two planes, each a cell of the device pool. Where the request gives planes, also the word of
     // unit_sweep_planes_load that counts the readings past the width
     const unsigned long long over_width =
         (request->device_planes != NULL) ? platform_cell_bytes(sizeof(unsigned int)) : 0ULL;

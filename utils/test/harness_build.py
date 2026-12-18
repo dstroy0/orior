@@ -130,7 +130,7 @@ def cmd_build_cli(a):
 
 def cmd_build_tessera(a):
     """tessera's host programs, the system's daemon and tessera_run, built and published to build/tessera_host
-    (src/cu/engine/runtime/daemon/build.sh). Under WSL the same command builds and publishes the Linux programs."""
+    (includes/tessera/build.sh). Under WSL the same command builds and publishes the Linux programs."""
     import harness_cli
 
     out = os.path.join(BUILD, "tessera_host_build")

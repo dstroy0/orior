@@ -5,7 +5,7 @@
 #define MAX_TREE_DEVICE_INTERNAL_H
 
 #include "../../../../../includes/platform/platform_device.h"
-#include "../../runtime/daemon/tessera_job.h"
+#include "../../../../../includes/tessera/tessera_job.h"
 #include "../../engine_config.h"
 #include "max_tree.h"
 

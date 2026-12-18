@@ -6,7 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 
-#include "../../cu/engine/runtime/daemon/tessera.h"
+#include "../../../includes/tessera/tessera.h"
 #include "../../../includes/codecs/obsignatio/obsignatio.h"
 
 #if defined(_WIN32)
@@ -39,7 +39,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     unsigned char *const request = (unsigned char *)platform_cell_taken(
         (unsigned long long)((size_t)bytes), (unsigned int)platform_place_g_program_owner, 0);
     // The declaration sizes the pool of the device, and the call takes the pool and the context before the job
-    // requests. The daemon measures them with the process, so the process holds all that the job needs as it requests
+    // requests. The daemon measures them with the process. The process thus holds all that the job needs as it requests
     const int sized = (declared != 0ULL) && platform_device_pool_declared(declared);
     sim_check(results, sized, "the device's pool is sized from the sim's declaration before its first take");
     int ok = (request != NULL) && sized && platform_device_identity_read(&properties) &&
@@ -76,7 +76,7 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif
-    // the process already holds its pool, so the job asks for no bytes past what the daemon measures
+    // the process already holds its pool. The job thus asks for no bytes past what the daemon measures
     submit.declared = 0ULL;
     submit.grace_microseconds = SIM_JOB_RUNNING_MICROSECONDS;
     submit.sweep_microseconds = SIM_JOB_SWEEP_MICROSECONDS;

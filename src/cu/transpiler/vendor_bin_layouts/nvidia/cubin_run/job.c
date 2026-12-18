@@ -13,7 +13,7 @@
 
 #include "../../../../../../includes/codecs/obsignatio/obsignatio.h"
 #include "../../../../../../includes/error_frame/error_note.h"
-#include "../../../../engine/runtime/daemon/tessera.h"
+#include "../../../../../../includes/tessera/tessera.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 

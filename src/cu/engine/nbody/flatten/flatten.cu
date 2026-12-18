@@ -8,7 +8,7 @@
 #include "../../../../../includes/file_defs/krep/krep.h"
 #include "../../analysis/cycle/cycle.h"
 #include "../../engine.h"
-#include "../../runtime/daemon/tessera_job.h"
+#include "../../../../../includes/tessera/tessera_job.h"
 #include "../max_tree/max_tree.h"
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
@@ -342,14 +342,14 @@ int flatten_set(const FlattenSetRequest *request)
     // the set's as the code packs each frame
     unsigned int *magnitudes = NULL;
     size_t device_capacity = 0u;
-    // One frame's packed bodies on the host, and the bodies of every frame. Those grow across every sample, so they go
+    // One frame's packed bodies on the host, and the bodies of every frame. Those grow across every sample. They thus go
     // on the movable tier, a body of the layout's limbs each
     unsigned int *frame_bodies = NULL;
     PlatformArray gathered;
     platform_array_begun(&gathered, (unsigned long long)layout.limbs * sizeof(unsigned int),
                          platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
-    // the engine's lanes and residual, and the max tree's cells with the room of the request's bodies, each taken once
-    // for the largest view before the frames run
+    // the engine's lanes and residual, and the max tree's cells with the room of the request's bodies. The call takes
+    // each once, for the largest view, before the frames run
     EngineResidualRequest widest;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &widest, .bytes = sizeof(widest), .val = 0);
     widest.depth = largest[0];
@@ -476,7 +476,7 @@ int flatten_set(const FlattenSetRequest *request)
                                frame_bodies, error, ENGINE_ERROR_RESOURCE);
             for (long body = 0L; ok && (body < found); body += 1L)
             {
-                // body is at least 0 and below found, so it widens from long to the counts exactly
+                // body is at least 0 and below found. It thus widens from long to the counts exactly
                 ok = FLATTEN_CHECK(platform_array_written(&gathered, bodies + (unsigned long long)body,
                                                           &frame_bodies[(size_t)body * layout.limbs]) != 0,
                                    &gathered, error, ENGINE_ERROR_RESOURCE);

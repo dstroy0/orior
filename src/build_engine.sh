@@ -70,7 +70,7 @@ MODULES=(engine/formats/stack ../includes/formats/stack ../includes/file_defs/kr
          cu/engine/analysis/key_schedule engine/compiler/cycle cu/engine/analysis/cycle
          engine/compiler/codegen cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
          engine/analysis/unit_sweep cu/engine/analysis/unit_sweep engine/runtime/obsignatio
-         cu/engine/runtime/obsignatio ../includes/codecs/obsignatio ../includes/entry engine/analysis/residual
+         ../includes/codecs/obsignatio ../includes/entry engine/analysis/residual
          cu/engine/analysis/residual
          engine/nbody/max_tree cu/engine/nbody/max_tree engine/nbody/flatten cu/engine/nbody/flatten
          engine/analysis/golden_bands cu/engine/analysis/golden_bands engine/analysis/residual_survey

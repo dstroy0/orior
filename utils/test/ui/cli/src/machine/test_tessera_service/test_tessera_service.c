@@ -263,7 +263,7 @@ void setUp(void)
     char folder[CLI_PATH_MAX_LEN];
     cli_unity_begun();
     cli_unity_folder("tessera_service", s_root);
-    cli_unity_folder("tessera_service/src/cu/engine/runtime/daemon/service", folder);
+    cli_unity_folder("tessera_service/includes/tessera/service", folder);
     cli_unity_folder("tessera_temp", s_temporary);
     s_said[0] = '\0';
     s_why = (VerbaLinea){s_why_buf, sizeof(s_why_buf), 0ULL};
@@ -411,7 +411,7 @@ void test_an_install_builds_the_daemon_then_runs_raised_and_says_its_account(voi
     mmgr_line_put(&line, cli_message("tessera-service.building"));
     mmgr_line_put(&line, "|  $ /bin/bash ");
     mmgr_line_put(&line, s_root);
-    mmgr_line_put(&line, "/src/cu/engine/runtime/daemon/build.sh|start|");
+    mmgr_line_put(&line, "/includes/tessera/build.sh|start|");
     mmgr_line_put(&line, cli_message("tessera-service.elevating"));
     mmgr_line_put(&line, "|raised-run|/usr/bin/imp|tessera-raised|install|");
     mmgr_line_put(&line, s_root);

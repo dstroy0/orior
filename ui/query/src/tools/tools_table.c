@@ -151,11 +151,11 @@ static const char *const s_protocol[] = {"src/cu/transpiler/lstar/protocol", NUL
 // The client of the tessera daemon that a program of the part links, and its seal that hashes the signum of a job.
 // Then the link of the platform that joins the daemon, and the programs of the platform that start the daemon where
 // none runs
-static const char *const s_tessera_client[] = {"src/cu/engine/runtime/daemon/tessera_client_socket.c",
-                                               "src/cu/engine/runtime/daemon/tessera_client_jobs.c",
-                                               "src/cu/engine/runtime/daemon/tessera_paths.c",
-                                               "src/cu/engine/runtime/daemon/tessera_frame.c",
-                                               "src/cu/engine/runtime/daemon/tessera_self.c",
+static const char *const s_tessera_client[] = {"includes/tessera/tessera_client_socket.c",
+                                               "includes/tessera/tessera_client_jobs.c",
+                                               "includes/tessera/tessera_paths.c",
+                                               "includes/tessera/tessera_frame.c",
+                                               "includes/tessera/tessera_self.c",
                                                "includes/platform/windows/windows_tessera_link.c",
                                                "includes/platform/posix/posix_tessera_link.c",
                                                "includes/platform/windows/platform_windows_programs.c",
@@ -165,12 +165,12 @@ static const char *const s_tessera_client[] = {"src/cu/engine/runtime/daemon/tes
                                                NULL};
 
 static const char *const s_tessera_seal[] = {"includes/codecs/obsignatio/obsignatio_hash.cu",
-                                             "src/cu/engine/runtime/obsignatio/obsignatio_seal.cu", NULL};
+                                             "includes/codecs/obsignatio/obsignatio_seal.cu", NULL};
 
 // The platform of the device and the job interface of tessera, which nvcc compiles in two passes. Then the defaults of
 // the settings of the device, a unit of C on the host alone (exact_types_device_line)
 static const char *const s_device_platform[] = {"includes/platform/platform_device.cu",
-                                                "src/cu/engine/runtime/daemon/tessera_job.cu", NULL};
+                                                "includes/tessera/tessera_job.cu", NULL};
 
 static const char *const s_device_defaults[] = {"includes/platform/platform_device_defaults.c", NULL};
 

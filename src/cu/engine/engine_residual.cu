@@ -5,7 +5,7 @@
 #include "../../../includes/platform/platform_device.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "runtime/daemon/tessera_job.h"
+#include "../../../includes/tessera/tessera_job.h"
 
 static EngineResidualResident s_residual_resident;
 
@@ -80,7 +80,7 @@ static void engine_residual_free(void)
 
 // A buffer of `wanted` units on the device, a persistent cell of the pool of the device taken once. The cell is
 // persistent because the caller reads the residual after the call returns, until the next call or the release. A
-// buffer that contains `wanted` stays as it is. A buffer that contains less refuses the call, and nothing is taken again
+// buffer that contains `wanted` stays as it is. A buffer that contains less refuses the call, and the call takes nothing again
 static int engine_residual_cell_reserve(void **buffer, size_t *buffer_size, size_t wanted, size_t unit,
                                         EngineError *error)
 {

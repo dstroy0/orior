@@ -133,9 +133,9 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-DAEMON_DIRECTORY="$TOP/cu/engine/runtime/daemon"
-OBSIGNATIO="$TOP/cu/engine/runtime/obsignatio"
-OBSIGNATIO_CU="$TOP/cu/engine/runtime/obsignatio"
+DAEMON_DIRECTORY="$TOP/../includes/tessera"
+OBSIGNATIO="$TOP/../includes/codecs/obsignatio"
+OBSIGNATIO_CU="$TOP/../includes/codecs/obsignatio"
 INCLUDES=(-I "$TOP/cu/engine" -I "$SIMS" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING" -I "$PERIOD" -I "$PERIOD_CU" -I "$TOWER" -I "$TOWER_CU"
           -I "$COMPRESSION" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$DAEMON_DIRECTORY" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU")
 if [ "$SIM" = "knf_identity" ]; then

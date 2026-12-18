@@ -291,7 +291,7 @@ orior --completions <shell>             completions for bash, zsh, fish or power
 
 `orior file tessera <job>` runs a job of tessera's service, the one daemon of the system, which gates the host's processors and each GPU. A job runs only when you name it. `install` and `reinstall` build the daemon in the tree first, with your own rights. The system then prompts you for its rights, and the job runs with them.
 
-A stop is graceful: the daemon admits no new job, and the stop waits until the jobs that it holds end. `install`, `reinstall` and `clean` stop the service first. `clean` removes the service, the daemon, its user and its folder. The daemon's [README](https://github.com/dstroy0/orior/blob/main/src/cu/engine/runtime/daemon/README.md) says what each system holds.
+A stop is graceful: the daemon admits no new job, and the stop waits until the jobs that it holds end. `install`, `reinstall` and `clean` stop the service first. `clean` removes the service, the daemon, its user and its folder. The daemon's [README](https://github.com/dstroy0/orior/blob/main/includes/tessera/README.md) says what each system holds.
 
 To complete words as you type, load the script for your shell: `eval "$(orior --completions bash)"` in bash, `orior --completions fish | source` in fish, and `orior --completions powershell | Out-String | Invoke-Expression` in PowerShell.
 
