@@ -4464,3 +4464,148 @@ the 12 frames and the two tables on the share & SHA256SUMS written \\
 }
 
 The frames, the tables, \texttt{wide\_\allowbreak{}limbs.\allowbreak{}c} and the scripts sit on the share under corpus/sensors. The device session has the same message, with a full sector of one CCD to run on its 64 GB.
+
+\section{\texorpdfstring{Five other sensors, the general coders beside the sieve, and where they win (R6)}{Five other sensors, the general coders beside the sieve, and where they win (R6)}}
+
+The share now holds five more sensor sets under corpus/sensors, each with its source and license in fetch\_\allowbreak{}sensors.sh:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2500\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4187\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3314\linewidth-2\tabcolsep\relax}}
+\toprule
+folder & sensor & source \\
+\midrule
+\endhead
+thermal\_\allowbreak{}ici & a 640x480 microbolometer, 5,186 frames of .x16 & Zenodo 4958643, CC BY 4.0 \\
+xray\_\allowbreak{}walnut & a Hamamatsu C7942CA-22 flat panel, 100 projections & Zenodo 6986012, CC BY 4.0 \\
+depth\_\allowbreak{}tum & the depth of a Kinect, 798 PNGs of 16 bits & TUM RGB-D fr1/xyz, CC BY 4.0 \\
+em\_\allowbreak{}counting & a K3 in counting mode, one movie of 76 frames & EMPIAR-11904, CC0 \\
+sar\_\allowbreak{}umbra & Umbra SAR, one GEC image of 16001x16001 & Umbra open data, CC BY 4.0 \\
+\bottomrule
+\end{longtable}
+}
+
+The EM movie broke off twice on the server's side, and curl resumed it to its full 333,631,030 bytes. All 76 of its frames read whole. A piece of each set fits the Pi: 64 thermal frames, 8 projections, the first 64 depth frames, 4 EM frames and the 4,096 by 4,096 middle of the SAR image. The scripts sit in corpus/sensors/tools on the share.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.0916\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1209\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1001\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1205\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1210\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.0831\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1202\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1205\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1220\linewidth-2\tabcolsep\relax}}
+\toprule
+piece & samples & distinct & kcr & the sieve & kept & xz & zstd & kcr, no floor lifted \\
+\midrule
+\endhead
+thermal & 19,660,800 & 3,345 & 12,712,271 & 12,638,197 & row and column bands & 18,210,932 & 21,107,071 & 20,446,531 \\
+X-ray & 42,434,560 & 1,978 & 29,926,643 & 29,895,062 & row bands & 36,498,100 & 41,220,768 & 41,277,926 \\
+depth & 19,660,800 & 528 & 13,105,783 & 6,053,279 & ranks & 3,700,452 & 4,146,825 & 18,561,132 \\
+EM, 8 bits & 94,279,680 & 229 & 22,835,783 & 22,834,477 & row bands & 15,885,512 & 15,914,775 & 14,372,125 \\
+SAR, 8 bits & 16,777,216 & 255 & 12,470,159 & 12,470,159 & none & 9,620,600 & 10,177,149 & 9,006,237 \\
+\bottomrule
+\end{longtable}
+}
+
+Each of the five restores gives every sample back. The last column comes from the scratch coder \texttt{wide\_\allowbreak{}limbs}, which skips the lift and codes one root band. On these pieces its lifted counts sit 155 to 157 bytes under arto's, the bytes of arto's head.
+
+The lift pays on the thermal frames and the X-ray projections, and the sieve ends 5,572,735 and 6,603,038 bytes under xz there. It costs on the SAR image and the EM movie. A likely reading, untested: a neighbor predicts little of a speckle sample or of a sparse count. The lift then spreads each sample into its neighbors' differences. With no floor lifted, kcr ends 614,363 bytes under xz on the SAR piece and 1,513,387 under it on the EM piece. The device session builds a code that tries the lifted form and the flat form and keeps the smaller.
+
+The EM run needed \texttt{-\allowbreak{}a tyx}, since the TIFF reader gives a stack of pages an axis outside t z y x. Its clip reader counts 61,890,671 points in a room of 5,892,481: the zeros of the counts at the floor, plus 198 hot samples at 255.
+
+Two tries at a map refute on one set and fall short on the other:
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2505\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1740\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1897\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1947\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1910\linewidth-2\tabcolsep\relax}}
+\toprule
+piece & the map & the rest & map and rest & the base \\
+\midrule
+\endhead
+SAR, a map of the 7,310,343 samples at 1 & 2,281,185 & 12,269,355 & 14,550,540 & 12,470,003 \\
+depth, a map of the 4,890,643 holes at 0, the rest as ranks & 261,803 & 4,453,722 & 4,715,525 & 13,105,628 \\
+\bottomrule
+\end{longtable}
+}
+
+The rest fills each marked sample with the unmarked sample before it in the scan, and the restore writes the mark back over it. On the SAR piece the speckle costs the bytes, and a map adds bytes to that. On the depth piece the map and the ranks end 1,337,754 bytes under the sieve. Yet xz still ends 1,015,073 under them. The depth samples repeat their left neighbor at 15,052,862 of 19,630,080 places, and xz codes such runs. The byte coder of the device session's change may meet them, and the depth piece goes to it.
+
+\section{\texorpdfstring{The 40 camera raws against the general coders (R6)}{The 40 camera raws against the general coders (R6)}}
+
+xz and zstd on the samples of each of the 40 mosaics, the 20 bytes of each stack's head left out:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4556\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5444\linewidth-2\tabcolsep\relax}}
+\toprule
+ & bytes \\
+\midrule
+\endhead
+kcr & 458,060,420 \\
+the sieve & 391,122,952 \\
+xz -9e & 465,158,744 \\
+zstd -19 --long=27 & 542,308,930 \\
+\bottomrule
+\end{longtable}
+}
+
+xz ends under the sieve on two sets. The HUAWEI VOG-L29 holds 3 of its 4 places of the mosaic at multiples of 4. The fourth place holds 92,749 samples off that step, and the common step of the whole image thus comes out at 1. Its quotient by 4 and its remainder, each coded by kcr, take 4,963,173 and 181,795 bytes. Their 5,144,968 bytes end 1,149,284 under xz and 1,755,015 under the sieve.
+
+The Blackmagic Pocket Cinema Camera 6K Pro holds 875 values in the whole image, and 220, 494, 496 and 294 at its four places. Its ranks among each place's own values, with the four tables, take 10,827,301 bytes. The ranks of the whole image take 14,629,633. Each place of a mosaic thus holds a census of its own.
+
+The ranks of each place, over all 40 sets, each decoded and compared:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.5512\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4488\linewidth-2\tabcolsep\relax}}
+\toprule
+ & bytes \\
+\midrule
+\endhead
+kcr on the image & 458,054,149 \\
+the ranks of the whole image and its table & 391,416,714 \\
+the ranks of each place and their tables & 385,778,541 \\
+the least of the three on each set & 385,578,056 \\
+the sieve & 391,122,952 \\
+xz -9e & 465,158,744 \\
+\bottomrule
+\end{longtable}
+}
+
+The ranks of each place give the least on 29 sets, the whole ranks on 6 and the image on 5. The least of the three ends 5,544,896 bytes under the sieve and 79,580,688 under xz, and xz ends under it on no set. A rebuild of the scratch coder in the middle of this run cost two sets a count. They are the Apple iPhone 6s Plus and the Autel Model 323. Each ran again alone, and the table holds those runs.
+
+A sieve that knows the mosaic thus needs two readers it lacks. One takes the ranks of each place. The other takes a common step with its exceptions as a lattice of remainders.
+
+\section{\texorpdfstring{The layout of a point term, five forms (R6)}{The layout of a point term, five forms (R6)}}
+
+The clip and impulse readers code their points as four squares. A scratch build of arto takes the layout from a compile-time word, and the 12 sets of the Pi's run went through each form:
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2514\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1419\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1446\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1533\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1564\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1524\linewidth-2\tabcolsep\relax}}
+\toprule
+ & one row & rows of 64 & squares & rows of 4,096 & a map and a square of values \\
+\midrule
+\endhead
+adv\_\allowbreak{}impulse, the sieve's end & 1,107,497 & 1,108,068 & 1,108,169 & 1,118,948 & 1,107,783 \\
+organoid\_\allowbreak{}l0c0, the clips alone & refused & +978,383 & +1,541,331 & +1,550,743 & +6,288 \\
+organoid\_\allowbreak{}l0c0, the impulses alone & refused & +690,522 & +705,007 & +725,026 & +638,150 \\
+OBXXXX1A\_\allowbreak{}2frame, the impulses alone & +70,230 & +80,021 & +80,902 & +89,537 & +67,620 \\
+adv\_\allowbreak{}mask, the impulses alone & +46,102 & +58,017 & +58,394 & +67,213 & +51,760 \\
+\bottomrule
+\end{longtable}
+}
+
+The squares give the committed counts on 12 of 12 sets, and every restore of every form gives every sample back. No form moves a set's end but adv\_\allowbreak{}impulse's. One row costs the least where it runs. On organoid\_\allowbreak{}l0c0 it asks the pool for a temporary cell of 7,860,727,172 bytes, and the pool of 8 GiB refuses it. The map costs the least where the points crowd: the clips of organoid\_\allowbreak{}l0c0 take 6,288 bytes past their gain, against 1,541,331 as squares. A term that prices the map and rows of 64 and keeps the smaller fits every row of this table.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.5329\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4671\linewidth-2\tabcolsep\relax}}
+\toprule
+check & result \\
+\midrule
+\endhead
+the five sensor pieces through arto -N & 5 of 5 restores exact \\
+the five pieces through \texttt{wide\_\allowbreak{}limbs}, lifted and flat, each decoded & 10 of 10 exact \\
+the maps, rests and tables of SAR and depth, each decoded & 10 of 10 exact, and each map and rest gives the piece back \\
+the ranks of each place on 40 mosaics, each decoded & 40 of 40 exact \\
+the five point forms over the 12 sets & 59 of 60 runs, every restore exact; one row refused on organoid\_\allowbreak{}l0c0 \\
+\bottomrule
+\end{longtable}
+}
