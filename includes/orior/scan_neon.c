@@ -40,8 +40,10 @@
 #define ORIOR_STEER_LANES 16u
 
 size_t orior_steer_truthy_after_neon(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive, embed_u8 wanted,
-                                     size_t offset)
+                                     size_t offset, unsigned int place)
 {
+    // a host arm takes no cell, and leaves the owner unread
+    (void)place;
     /* Counted before the argument check. A caller that passes nothing still records that this arm
      * was the one requested. The claim that the counters carry is which arm RAN, and not what it
      * returned. */

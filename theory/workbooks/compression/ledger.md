@@ -2495,3 +2495,21 @@ A tier of the pool is apart from its owner, since the pool only counts a cell to
 | `noise_detector_static.c` and `exact_counts_frames.c`, compiled alone with every warning | compile, no warning |
 
 The scan of orior on the device keeps the owner of the engine for now. It is one arm of six, and each arm is a bare function pointer of one shape. A place for that arm alone would break the shape that the five host arms share.
+
+## The caller hands the scan arms of orior their owner (R6)
+
+The scan of orior has six arms: portable, AVX2, AVX-512, NEON, SVE and CUDA. Each is a bare function pointer of one shape, and the planner calls whichever the machine carries. The CUDA arm takes cells of the device pool, and it named the owner of the engine for them. The five host arms take no cell. The user chose one shape with an owner for all six, over a shape for the CUDA arm alone.
+
+Each arm now takes `place` last. A host arm leaves it unread. The CUDA arm takes its cells for that owner and gives them back before it returns. The scan of the planner passes on the place that its caller gave. The request of a descent, OriorSteerDescent, carries `place`.
+
+A zero is a real owner, the owner of exact_types, and the descent treats it as no default. Every caller thus names the owner. Each caller is a program or a part of one, and passes the owner of the program. They are the gate of the L* protocol, three benches, five test files of orior and the test of the gate.
+
+| check | result |
+|---|---|
+| test_steer, test_adversarial and test_o2_spawn, built by hand on the Pi with the NEON arm | 0 failed in each |
+| bench_steer_arms, built by hand on the Pi | links |
+| the SVE arm, checked by clang-23 with SVE on | no error, no warning |
+| the AVX2 and AVX-512 arms, checked by clang-23 for x86-64 against its own headers | no error, no warning |
+| the host pass of clang-23 over the CUDA arm and its unit wrapper | 2 of 2 pass |
+| the gate of the L* protocol, its test, bench_raster.c and bench_sigma.c, compiled alone | no error, no warning |
+| `check_arm_families.py` | both families name the same 6 sets |

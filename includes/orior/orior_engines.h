@@ -20,12 +20,16 @@ extern "C"
      * @note `count` takes the corpus, the alignment count, the survivor flags, the needle byte under
      *       test and the offset that it sits at. It returns how many truthy alignments agree. A planner
      *       queries a scan engine for this operation alone.
+     *
+     *       Last, it takes the owner at `place` of any cell that the arm takes. The CUDA arm takes cells
+     *       of the device pool, and gives them back before it returns. A host arm takes none. The caller
+     *       hands the owner to every arm alike.
      */
     typedef struct
     {
         const char *name; /**< What to print in a row. Never null. */
         size_t (*count)(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive, embed_u8 wanted,
-                        size_t offset);
+                        size_t offset, unsigned int place);
     } OriorSteerEngine;
 
     /**
@@ -73,10 +77,11 @@ extern "C"
      * @param[in] alive      One flag for each alignment, not zero where it is truthy [BORROWS].
      * @param[in] wanted     The needle byte under test.
      * @param[in] offset     The needle offset that the probe sits at.
+     * @param[in] place      The owner of any cell the arm takes. This arm takes none.
      * @return               How many truthy alignments agree.
      */
     size_t orior_steer_truthy_after_portable(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                             embed_u8 wanted, size_t offset);
+                                             embed_u8 wanted, size_t offset, unsigned int place);
 
 #if defined(ORIOR_STEER_HAVE_AVX2) && ORIOR_STEER_HAVE_AVX2
 
@@ -90,7 +95,7 @@ extern "C"
 
     /** @brief The scan under AVX2. Same contract as the portable one, same count. */
     size_t orior_steer_truthy_after_avx2(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                         embed_u8 wanted, size_t offset);
+                                         embed_u8 wanted, size_t offset, unsigned int place);
 
 #endif
 
@@ -107,7 +112,7 @@ extern "C"
 
     /** @brief The scan under AVX-512. Same contract as the portable one, same count. */
     size_t orior_steer_truthy_after_avx512(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                           embed_u8 wanted, size_t offset);
+                                           embed_u8 wanted, size_t offset, unsigned int place);
 
 #endif
 
@@ -123,7 +128,7 @@ extern "C"
 
     /** @brief The scan under NEON. Same contract as the portable one, same count. */
     size_t orior_steer_truthy_after_neon(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                         embed_u8 wanted, size_t offset);
+                                         embed_u8 wanted, size_t offset, unsigned int place);
 
 #endif
 
@@ -140,7 +145,7 @@ extern "C"
 
     /** @brief The scan under SVE. Same contract as the portable one, same count. */
     size_t orior_steer_truthy_after_sve(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                        embed_u8 wanted, size_t offset);
+                                        embed_u8 wanted, size_t offset, unsigned int place);
 
 #endif
 
@@ -183,7 +188,7 @@ extern "C"
      *       compares arms reads a count, and never a sentinel that it would read as a disagreement.
      */
     size_t orior_steer_truthy_after_cuda(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                         embed_u8 wanted, size_t offset);
+                                         embed_u8 wanted, size_t offset, unsigned int place);
 
 #endif
 

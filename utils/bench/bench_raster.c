@@ -115,10 +115,10 @@ int program_main(int argc, char **argv)
     }
 
     size_t spawned[ORIOR_STEER_ANCHORS];
-    const size_t coarms =
-        ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = spawned, .count = ORIOR_STEER_ANCHORS,
-                         .corpus = corpus, .corpus_len = RASTER_CORPUS, .needle = needle, .needle_len = RASTER_NEEDLE,
-                         .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
+    const size_t coarms = ORIOR_STEER_CALL(
+        orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = spawned,
+        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = RASTER_CORPUS, .needle = needle,
+        .needle_len = RASTER_NEEDLE, .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
     OriorRasterProbe steered[ORIOR_STEER_ANCHORS];
     for (size_t index = 0u; index < coarms; index += 1u)
     {

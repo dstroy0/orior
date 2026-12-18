@@ -95,7 +95,8 @@ static size_t bench_oracle_once(const embed_u32 *corpus, size_t corpus_len, cons
     const OriorField any = {
         .same = bench_same_symbol, .field = &pair, .alignments = alignments, .needle_len = BENCH_NEEDLE_LEN};
 
-    const OriorSteerDescent args = {.offsets = order_out,
+    const OriorSteerDescent args = {.place = platform_place_g_program_owner,
+                                    .offsets = order_out,
                                     .count = BENCH_CANDIDATES,
                                     .survivors = survivors,
                                     .survivors_length = alignments,

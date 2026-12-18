@@ -113,10 +113,10 @@ static size_t o2_compose(const embed_u8 *const corpus, const embed_u8 *const nee
         // What this level reads: every alignment on the first, its parent's survivors after that.
         const size_t located = alive;
         size_t offset = 0u;
-        const size_t placed = ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = &offset,
-                                               .count = 1u, .corpus = corpus, .corpus_len = O2_CORPUS, .needle = needle,
-                                               .needle_len = O2_NEEDLE, .survivors = survivors,
-                                               .survivors_length = alignments, .sample_stride = 1u, .resume = resume);
+        const size_t placed = ORIOR_STEER_CALL(
+            orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = &offset,
+            .count = 1u, .corpus = corpus, .corpus_len = O2_CORPUS, .needle = needle, .needle_len = O2_NEEDLE,
+            .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u, .resume = resume);
         resume = 1;
         alive = o2_alive(survivors, alignments);
         if (placed == 0u)

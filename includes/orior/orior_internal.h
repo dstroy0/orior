@@ -52,7 +52,8 @@ void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCens
 int orior_steer_prefers_free(const OriorFieldCensus *census);
 
 size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                          const embed_u8 *alive, size_t offset, size_t stride, const OriorField *any);
+                          const embed_u8 *alive, size_t offset, size_t stride, const OriorField *any,
+                          unsigned int place);
 
 size_t steer_truthy_total(const embed_u8 *alive, size_t alignments, size_t stride);
 

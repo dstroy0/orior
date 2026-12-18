@@ -505,13 +505,14 @@ int adversarial_case_stop_equals_continue(void)
     // force_full_depth is omitted on the first, and an omitted member is zero, the destroy
     // rule honored. Naming it on the second forces every level.
     const size_t stopped = ORIOR_STEER_CALL(
-        orior_steer_spawn_coarms, OriorSteerDescent, .offsets = shallow, .count = ORIOR_STEER_ANCHORS, .corpus = corpus,
-        .corpus_len = ADVERSARIAL_CORPUS, .needle = needle, .needle_len = sizeof(needle), .survivors = survivors,
-        .survivors_length = alignments, .sample_stride = 1u);
+        orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = shallow,
+        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = ADVERSARIAL_CORPUS, .needle = needle,
+        .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
     const size_t forced = ORIOR_STEER_CALL(
-        orior_steer_spawn_coarms, OriorSteerDescent, .offsets = deep, .count = ORIOR_STEER_ANCHORS, .corpus = corpus,
-        .corpus_len = ADVERSARIAL_CORPUS, .needle = needle, .needle_len = sizeof(needle), .survivors = survivors,
-        .survivors_length = alignments, .sample_stride = 1u, .force_full_depth = 1);
+        orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = deep,
+        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = ADVERSARIAL_CORPUS, .needle = needle,
+        .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u,
+        .force_full_depth = 1);
 
     const size_t reference = orior_naive(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle));
     const size_t shallow_count = orior_steer_count(corpus, ADVERSARIAL_CORPUS, needle, sizeof(needle), 1);

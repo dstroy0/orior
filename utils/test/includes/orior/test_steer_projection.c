@@ -350,18 +350,19 @@ static int check_any_type_agrees(void)
     }
 
     size_t by_bytes[ORIOR_STEER_ANCHORS];
-    const size_t placed_bytes =
-        ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = by_bytes, .count = ORIOR_STEER_ANCHORS,
-                         .corpus = corpus, .corpus_len = length, .needle = needle, .needle_len = sizeof(needle),
-                         .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
+    const size_t placed_bytes = ORIOR_STEER_CALL(
+        orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = by_bytes,
+        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = length, .needle = needle,
+        .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
 
     const ByteField byte_field = {corpus, needle};
     const OriorField as_any = {byte_same_at, &byte_field, alignments, sizeof(needle)};
 
     size_t by_oracle[ORIOR_STEER_ANCHORS];
-    const size_t placed_oracle = ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = by_oracle,
-                                                  .count = ORIOR_STEER_ANCHORS, .survivors = survivors,
-                                                  .survivors_length = alignments, .sample_stride = 1u, .any = &as_any);
+    const size_t placed_oracle =
+        ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
+                         .offsets = by_oracle, .count = ORIOR_STEER_ANCHORS, .survivors = survivors,
+                         .survivors_length = alignments, .sample_stride = 1u, .any = &as_any);
 
     if (placed_bytes != placed_oracle)
     {

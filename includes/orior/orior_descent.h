@@ -77,6 +77,8 @@ extern "C"
                                   *   gets that. The engine does not check that the set it receives is a valid
                                   *   superset, and leaves that to the caller. The engine verifies a lone
                                   *   survivor against the conditions not yet tested before it finds it. */
+        unsigned int place;      /**< The owner of any cell that the scan arm takes. Every caller names
+                                  *   it. A zero is the owner of exact_types, and never a default. */
     } OriorSteerDescent;
 
 /**

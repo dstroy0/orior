@@ -7,7 +7,8 @@
 /** @brief Shared entry the two planners differ only in their candidate set. */
 static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpus, size_t corpus_len,
                             const embed_u8 *needle, size_t needle_len, embed_u8 *survivors, size_t survivors_length,
-                            size_t sample_stride, int spawning, int force_full_depth, const OriorField *any, int resume)
+                            size_t sample_stride, int spawning, int force_full_depth, const OriorField *any, int resume,
+                            unsigned int place)
 {
     // A field of any symbol type supplies its own extents and its own validity, and the byte
     // pointers go unread. The call checks it on its own, and does not cast the field into the byte
@@ -104,7 +105,7 @@ static size_t steer_descend(size_t *offsets, size_t count, const embed_u8 *corpu
             }
 
             const size_t located =
-                steer_truthy_after(corpus, corpus_len, needle, needle_len, survivors, offset, stride, any);
+                steer_truthy_after(corpus, corpus_len, needle, needle_len, survivors, offset, stride, any, place);
             // Strictly fewer survivors wins. A tie retains the earlier candidate, and
             // the descent is therefore deterministic on identical input.
             if ((found == 0) || (located < best_located))
@@ -163,7 +164,7 @@ size_t orior_steer_plan_recursive(const OriorSteerDescent *args)
     // the spawn descent.
     return steer_descend(args->offsets, args->count, args->corpus, args->corpus_len, args->needle, args->needle_len,
                          args->survivors, args->survivors_length, args->sample_stride, 0, args->force_full_depth,
-                         args->any, args->resume);
+                         args->any, args->resume, args->place);
 }
 
 size_t orior_steer_spawn_coarms(const OriorSteerDescent *args)
@@ -176,7 +177,7 @@ size_t orior_steer_spawn_coarms(const OriorSteerDescent *args)
     // The spawn case. `spawning` is 1, and the candidates are every position in the needle.
     return steer_descend(args->offsets, args->count, args->corpus, args->corpus_len, args->needle, args->needle_len,
                          args->survivors, args->survivors_length, args->sample_stride, 1, args->force_full_depth,
-                         args->any, args->resume);
+                         args->any, args->resume, args->place);
 }
 
 int orior_steer_probe_fits(const OriorProbe *probe, size_t needle_len)

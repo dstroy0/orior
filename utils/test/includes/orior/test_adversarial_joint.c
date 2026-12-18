@@ -86,7 +86,8 @@ int adversarial_case_trichotomy(void)
     size_t offsets[ORIOR_STEER_ANCHORS];
 
     errors[0].what = "null offsets";
-    errors[0].args = (OriorSteerDescent){.offsets = NULL,
+    errors[0].args = (OriorSteerDescent){.place = platform_place_g_program_owner,
+                                         .offsets = NULL,
                                          .count = ORIOR_STEER_ANCHORS,
                                          .corpus = corpus,
                                          .corpus_len = ADVERSARIAL_CORPUS,
@@ -95,7 +96,8 @@ int adversarial_case_trichotomy(void)
                                          .survivors = survivors,
                                          .survivors_length = alignments};
     errors[1].what = "null corpus";
-    errors[1].args = (OriorSteerDescent){.offsets = offsets,
+    errors[1].args = (OriorSteerDescent){.place = platform_place_g_program_owner,
+                                         .offsets = offsets,
                                          .count = ORIOR_STEER_ANCHORS,
                                          .corpus = NULL,
                                          .corpus_len = ADVERSARIAL_CORPUS,
@@ -104,7 +106,8 @@ int adversarial_case_trichotomy(void)
                                          .survivors = survivors,
                                          .survivors_length = alignments};
     errors[2].what = "count over the bound";
-    errors[2].args = (OriorSteerDescent){.offsets = offsets,
+    errors[2].args = (OriorSteerDescent){.place = platform_place_g_program_owner,
+                                         .offsets = offsets,
                                          .count = ORIOR_STEER_ANCHORS + 1u,
                                          .corpus = corpus,
                                          .corpus_len = ADVERSARIAL_CORPUS,
@@ -113,7 +116,8 @@ int adversarial_case_trichotomy(void)
                                          .survivors = survivors,
                                          .survivors_length = alignments};
     errors[3].what = "needle length zero";
-    errors[3].args = (OriorSteerDescent){.offsets = offsets,
+    errors[3].args = (OriorSteerDescent){.place = platform_place_g_program_owner,
+                                         .offsets = offsets,
                                          .count = ORIOR_STEER_ANCHORS,
                                          .corpus = corpus,
                                          .corpus_len = ADVERSARIAL_CORPUS,
@@ -122,7 +126,8 @@ int adversarial_case_trichotomy(void)
                                          .survivors = survivors,
                                          .survivors_length = alignments};
     errors[4].what = "needle longer than corpus";
-    errors[4].args = (OriorSteerDescent){.offsets = offsets,
+    errors[4].args = (OriorSteerDescent){.place = platform_place_g_program_owner,
+                                         .offsets = offsets,
                                          .count = ORIOR_STEER_ANCHORS,
                                          .corpus = corpus,
                                          .corpus_len = 8u,
@@ -131,7 +136,8 @@ int adversarial_case_trichotomy(void)
                                          .survivors = survivors,
                                          .survivors_length = alignments};
     errors[5].what = "survivor buffer short by one";
-    errors[5].args = (OriorSteerDescent){.offsets = offsets,
+    errors[5].args = (OriorSteerDescent){.place = platform_place_g_program_owner,
+                                         .offsets = offsets,
                                          .count = ORIOR_STEER_ANCHORS,
                                          .corpus = corpus,
                                          .corpus_len = ADVERSARIAL_CORPUS,
@@ -195,9 +201,10 @@ int adversarial_case_trichotomy(void)
     // RECURSES, and NEVER REVISITS. A well formed call places distinct offsets. Forcing full depth
     // takes the branch that ignores the destroy test, the recursing branch by construction.
     const size_t forced = ORIOR_STEER_CALL(
-        orior_steer_spawn_coarms, OriorSteerDescent, .offsets = offsets, .count = ORIOR_STEER_ANCHORS, .corpus = corpus,
-        .corpus_len = ADVERSARIAL_CORPUS, .needle = needle, .needle_len = sizeof(needle), .survivors = survivors,
-        .survivors_length = alignments, .sample_stride = 1u, .force_full_depth = 1);
+        orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = offsets,
+        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = ADVERSARIAL_CORPUS, .needle = needle,
+        .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u,
+        .force_full_depth = 1);
 
     for (size_t at = 0u; at < forced; at += 1u)
     {
@@ -232,9 +239,9 @@ int adversarial_case_trichotomy(void)
 
     // STOPS. Honoring the destroy test can only place fewer, never more.
     const size_t stopped = ORIOR_STEER_CALL(
-        orior_steer_spawn_coarms, OriorSteerDescent, .offsets = offsets, .count = ORIOR_STEER_ANCHORS, .corpus = corpus,
-        .corpus_len = ADVERSARIAL_CORPUS, .needle = needle, .needle_len = sizeof(needle), .survivors = survivors,
-        .survivors_length = alignments, .sample_stride = 1u);
+        orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = offsets,
+        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = ADVERSARIAL_CORPUS, .needle = needle,
+        .needle_len = sizeof(needle), .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
 
     if (stopped > forced)
     {

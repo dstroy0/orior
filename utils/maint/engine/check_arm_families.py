@@ -7,7 +7,7 @@
 #
 # The engine carries one operation per instruction set in two families: the steering scan in
 # includes/orior/scan_<set>.c and the exact arithmetic in
-# src/engine/arithmetic/no_rounding/arm_<set>.c.
+# includes/exact_types/integers/arm_<set>.c.
 # The CMake file states that a listing of the two directories names the same sets, because the
 # portable arm is the reference in each and every other set exists to be faster at an answer portable
 # already fixed. This check holds that invariant: it reads the two directories, takes the <set>

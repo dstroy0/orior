@@ -133,7 +133,7 @@ static size_t scan_host_fallback(const unsigned char *corpus, size_t alignments,
 }
 
 extern "C" size_t orior_steer_truthy_after_cuda(const embed_u8 *corpus, size_t alignments, const embed_u8 *alive,
-                                                embed_u8 wanted, size_t offset)
+                                                embed_u8 wanted, size_t offset, unsigned int place)
 {
     /* Counted before the argument check. A caller that passes nothing still records that this arm
      * was the one requested. The claim that the counters carry is which arm RAN, and not what it
@@ -153,7 +153,7 @@ extern "C" size_t orior_steer_truthy_after_cuda(const embed_u8 *corpus, size_t a
     // The corpus and the survivors cross in. The count is a temporary cell of the pool of the device, 0 at the take.
     // The call gives the cells back last first before it returns
     TesseraJobCells cells;
-    tessera_job_cells_begun(&cells, (unsigned int)platform_place_g_engine_owner);
+    tessera_job_cells_begun(&cells, place);
     void *cell[3] = {NULL, NULL, NULL};
     int ok = tessera_job_cells_in(&cells, host_corpus, (unsigned long long)corpus_bytes, &cell[0]) &&
              tessera_job_cells_in(&cells, host_alive, (unsigned long long)alignments, &cell[1]) &&

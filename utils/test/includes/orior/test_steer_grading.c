@@ -209,10 +209,10 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
     {
         reordered[at] = spatial[at].origin;
     }
-    const size_t depth = ORIOR_STEER_CALL(orior_steer_plan_recursive, OriorSteerDescent, .offsets = reordered,
-                                          .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = corpus_len,
-                                          .needle = needle, .needle_len = needle_len, .survivors = survivors,
-                                          .survivors_length = alignments, .sample_stride = 1u);
+    const size_t depth = ORIOR_STEER_CALL(
+        orior_steer_plan_recursive, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = reordered,
+        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = corpus_len, .needle = needle,
+        .needle_len = needle_len, .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
     OriorProbe recursive[ORIOR_STEER_ANCHORS];
     for (size_t at = 0u; at < depth; at += 1u)
     {
@@ -229,10 +229,10 @@ int grade_field(const char *label, const embed_u8 *corpus, size_t corpus_len)
 
     /* Coarms spawned wherever the field specifies, and not where a spread rule put them. */
     size_t spawned[ORIOR_STEER_ANCHORS];
-    const size_t coarms =
-        ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = spawned, .count = ORIOR_STEER_ANCHORS,
-                         .corpus = corpus, .corpus_len = corpus_len, .needle = needle, .needle_len = needle_len,
-                         .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
+    const size_t coarms = ORIOR_STEER_CALL(
+        orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner, .offsets = spawned,
+        .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = corpus_len, .needle = needle,
+        .needle_len = needle_len, .survivors = survivors, .survivors_length = alignments, .sample_stride = 1u);
     OriorProbe coarm_probes[ORIOR_STEER_ANCHORS];
     for (size_t at = 0u; at < coarms; at += 1u)
     {
@@ -421,10 +421,10 @@ int check_arm_is_wired(const embed_u8 *corpus, size_t corpus_len, const embed_u8
 
     orior_steer_scan_counters_reset();
     size_t spawned[ORIOR_STEER_ANCHORS];
-    (void)ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = spawned,
-                           .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = corpus_len, .needle = needle,
-                           .needle_len = needle_len, .survivors = survivors, .survivors_length = alignments,
-                           .sample_stride = 1u);
+    (void)ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
+                           .offsets = spawned, .count = ORIOR_STEER_ANCHORS, .corpus = corpus, .corpus_len = corpus_len,
+                           .needle = needle, .needle_len = needle_len, .survivors = survivors,
+                           .survivors_length = alignments, .sample_stride = 1u);
 
     {
         VerbaLinea *const output_line = platform_line_out();

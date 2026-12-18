@@ -236,9 +236,9 @@ static unsigned int gate_relation(unsigned int anchor, const LadderQuestion *cas
     for (unsigned int descent = 0u; descent < GATE_DESCENTS_MAX; descent += 1u)
     {
         const size_t depth =
-            ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = offsets,
-                             .count = ORIOR_STEER_ANCHORS, .survivors = s_survivors, .survivors_length = alignments,
-                             .sample_stride = 1u, .any = &field, .resume = resume);
+            ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
+                             .offsets = offsets, .count = ORIOR_STEER_ANCHORS, .survivors = s_survivors,
+                             .survivors_length = alignments, .sample_stride = 1u, .any = &field, .resume = resume);
         for (size_t index = 0u; index < depth; index += 1u)
         {
             const size_t at = offsets[index];
@@ -280,11 +280,12 @@ static unsigned int gate_relation(unsigned int anchor, const LadderQuestion *cas
         lost += ((s_survivors[at] == 0u) && (matches != 0u)) ? 1u : 0u;
     }
 
-    ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = offsets, .count = ORIOR_STEER_ANCHORS,
-                     .survivors = s_one_descent, .survivors_length = alignments, .sample_stride = 1u, .any = &field);
-    ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = offsets, .count = ORIOR_STEER_ANCHORS,
-                     .survivors = s_full_depth, .survivors_length = alignments, .sample_stride = 1u, .any = &field,
-                     .force_full_depth = 1);
+    ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
+                     .offsets = offsets, .count = ORIOR_STEER_ANCHORS, .survivors = s_one_descent,
+                     .survivors_length = alignments, .sample_stride = 1u, .any = &field);
+    ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
+                     .offsets = offsets, .count = ORIOR_STEER_ANCHORS, .survivors = s_full_depth,
+                     .survivors_length = alignments, .sample_stride = 1u, .any = &field, .force_full_depth = 1);
     const unsigned int stopped = gate_located(s_one_descent, alignments);
     const unsigned int continued = gate_located(s_full_depth, alignments);
 

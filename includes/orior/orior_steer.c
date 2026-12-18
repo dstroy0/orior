@@ -203,10 +203,12 @@ int orior_steer_prefers_free(const OriorFieldCensus *census)
  * @param[in] alive  One flag for each alignment, not zero for truthy [BORROWS].
  * @param[in] stride Sample every Nth alignment. The rank is a comparison between candidates.
  *                   A consistent sample ranks them consistently, with no read of them all.
+ * @param[in] place  The owner of any cell that the scan arm takes, from the caller of the descent.
  * @return           Count of survivors, in the sampled population.
  */
 size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed_u8 *needle, size_t needle_len,
-                          const embed_u8 *alive, size_t offset, size_t stride, const OriorField *any)
+                          const embed_u8 *alive, size_t offset, size_t stride, const OriorField *any,
+                          unsigned int place)
 {
     // ANY SYMBOL TYPE TAKES THE SCALAR LOOP AND CANNOT TAKE A WIDE ONE. A vector scan compares
     // bytes against a broadcast byte, which is a statement about the representation. The oracle is
@@ -257,7 +259,7 @@ size_t steer_truthy_after(const embed_u8 *corpus, size_t corpus_len, const embed
         }
         if (chosen != NULL)
         {
-            return chosen->count(corpus, alignments, alive, wanted, offset);
+            return chosen->count(corpus, alignments, alive, wanted, offset, place);
         }
     }
 

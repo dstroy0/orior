@@ -272,11 +272,13 @@ int program_main(int argc, char **argv)
                 const size_t offset = offsets[which_offset];
                 const embed_u8 wanted = corpus[offset];
 
-                const size_t want = arms[0]->count(corpus, alignments, alive, wanted, offset);
+                const size_t want =
+                    arms[0]->count(corpus, alignments, alive, wanted, offset, platform_place_g_program_owner);
                 int agreed = 1;
                 for (size_t which_arm = 1u; which_arm < arm_count; which_arm += 1u)
                 {
-                    const size_t got = arms[which_arm]->count(corpus, alignments, alive, wanted, offset);
+                    const size_t got = arms[which_arm]->count(corpus, alignments, alive, wanted, offset,
+                                                              platform_place_g_program_owner);
                     if (got != want)
                     {
                         {
@@ -362,7 +364,7 @@ int program_main(int argc, char **argv)
         const unsigned long long opened = platform_clock_ns();
         for (size_t pass = 0u; pass < passes; pass += 1u)
         {
-            sink += arms[which]->count(corpus, ARMS_CORPUS - 8u, alive, corpus[0], 0u);
+            sink += arms[which]->count(corpus, ARMS_CORPUS - 8u, alive, corpus[0], 0u, platform_place_g_program_owner);
         }
         const unsigned long long closed = platform_clock_ns();
         (void)sink;

@@ -3,6 +3,7 @@
 // descent_placed.c: the cases that orior's descent places for a relation, and its verdict on each arrangement
 #include "descent_placed.h"
 #include "../../../../../../includes/orior/orior.h"
+#include "../../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the needle at its longest: the ladder's cases, then the sweep's words
@@ -98,9 +99,10 @@ unsigned int descent_placed(unsigned int anchor, DescentPlaced *descent)
     int resume = 0;
     for (unsigned int run = 0u; run < DESCENT_RUNS_MAX; run += 1u)
     {
+        // the protocol runs as a program, and any cell of the scan counts to its owner
         const size_t depth =
-            ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .offsets = offsets,
-                             .count = ORIOR_STEER_ANCHORS, .survivors = descent->located,
+            ORIOR_STEER_CALL(orior_steer_spawn_coarms, OriorSteerDescent, .place = platform_place_g_program_owner,
+                             .offsets = offsets, .count = ORIOR_STEER_ANCHORS, .survivors = descent->located,
                              .survivors_length = alignments, .sample_stride = 1u, .any = &field, .resume = resume);
         for (size_t index = 0u; index < depth; index += 1u)
         {
