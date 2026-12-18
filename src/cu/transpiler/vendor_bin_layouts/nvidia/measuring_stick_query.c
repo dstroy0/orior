@@ -235,12 +235,21 @@ int program_main(int count, char **words)
         const MsqQuestion *const first = &questions[piece_of[piece]];
         const MsqBytes *const prefix = &prefixes.items[first->prefix_index];
         const MsqBytes *const tail = &tails.items[first->tail_index];
-        size_t joined_size = 0u;
-        size_t joined_room = 0u;
-        // a code is at max a container's, which a size_t counts
-        whole = msq_added(&piece_bytes[piece], &joined_size, &joined_room, prefix->bytes, (size_t)prefix->size) &&
-                msq_added(&piece_bytes[piece], &joined_size, &joined_room, s_nop, sizeof(s_nop)) &&
-                msq_added(&piece_bytes[piece], &joined_size, &joined_room, tail->bytes, (size_t)tail->size);
+        // The prefix, the NOP and the tail, their sum counted first and taken once. The piece's bytes go back before
+        // this call returns: a cell of the temporary tier. A code is at max a container's, which a size_t counts
+        const size_t joined_size = (size_t)prefix->size + sizeof(s_nop) + (size_t)tail->size;
+        piece_bytes[piece] =
+            (unsigned char *)platform_cell_taken(joined_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        whole = piece_bytes[piece] != NULL;
+        if (whole)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece_bytes[piece], .src = prefix->bytes,
+                       .bytes = (size_t)prefix->size);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece_bytes[piece] + prefix->size, .src = s_nop,
+                       .bytes = sizeof(s_nop));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece_bytes[piece] + prefix->size + sizeof(s_nop),
+                       .src = tail->bytes, .bytes = (size_t)tail->size);
+        }
         framed[whole_codes.count + piece].bytes = piece_bytes[piece];
         framed[whole_codes.count + piece].size = (unsigned long long)joined_size;
     }
@@ -284,8 +293,10 @@ int program_main(int count, char **words)
     MsqReader reader;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &reader, .bytes = sizeof(reader), .val = 0);
     reader.output_room = msq_printed_room(accumulated_bytes);
-    reader.output =
-        whole ? (char *)platform_cell_taken((size_t)reader.output_room, platform_place_g_program_owner, 0) : NULL;
+    // the output goes back before this call returns: a cell of the temporary tier
+    reader.output = whole ? (char *)platform_cell_taken((size_t)reader.output_room, platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY)
+                          : NULL;
     // the accumulated run's listing, which every reading and frame of it points into until the cross ends
     MsqListing accumulated;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &accumulated, .bytes = sizeof(accumulated), .val = 0);
@@ -319,7 +330,6 @@ int program_main(int count, char **words)
     whole = whole && msq_pool_ran(&pool);
     const unsigned long long accumulated_calls = reader.calls;
     platform_cell_released(reader.output, platform_place_g_program_owner);
-    platform_cell_released(reader.raw, platform_place_g_program_owner);
     platform_cell_released(run_pieces, platform_place_g_program_owner);
     platform_cell_released(aside, platform_place_g_program_owner);
     for (size_t code = 0u; met && (code < whole_codes.count); code += 1u)
@@ -359,7 +369,10 @@ int program_main(int count, char **words)
     // holds it. A frame that the vendor stopped in at no instruction that it named blocks its questions by no encoding,
     // and its round does not carry
     MsqVerdicts verdicts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &verdicts, .bytes = sizeof(verdicts), .val = 0);
+    platform_text_begun(&verdicts.gated, MSQ_VERDICT_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&verdicts.report, MSQ_VERDICT_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&verdicts.listed, MSQ_VERDICT_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&verdicts.read, MSQ_VERDICT_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     size_t gated_count = 0u;
     size_t unread = 0u;
     msq_questions_judged(questions, question_count, piece_frames, whole_frames, readings, addressed, &verdicts,
@@ -377,27 +390,42 @@ int program_main(int count, char **words)
     mmgr_line_put(&formed_line_1, "\n");
     (void)mmgr_line_finish(&formed_line_1);
     const int head_length = (int)formed_line_1.at;
-    unsigned char *whole_report = NULL;
-    size_t whole_report_size = 0u;
-    size_t whole_report_room = 0u;
-    msq_added(&whole_report, &whole_report_size, &whole_report_room, head, (size_t)head_length);
-    if (verdicts.report_size != 0u)
+    // Each verdict text is movable: one copy of each, which its text holds until it ends. A text that passed its max
+    // is no whole verdict, and the run files none of them
+    const char *const gated_bytes = platform_text_bytes(&verdicts.gated);
+    const char *const report_bytes = platform_text_bytes(&verdicts.report);
+    const char *const listed_bytes = platform_text_bytes(&verdicts.listed);
+    const char *const read_bytes = platform_text_bytes(&verdicts.read);
+    const size_t report_size = (size_t)platform_text_size(&verdicts.report);
+    // the head and the report, their sum counted first and taken once. The cell goes back before the call returns
+    const size_t whole_report_size = (size_t)head_length + report_size;
+    char *const whole_report =
+        (char *)platform_cell_taken(whole_report_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int verdicts_whole = (gated_bytes != NULL) && (report_bytes != NULL) && (listed_bytes != NULL) &&
+                               (read_bytes != NULL) && (whole_report != NULL) && mmgr_line_ok(&verdicts.gated.line) &&
+                               mmgr_line_ok(&verdicts.report.line) && mmgr_line_ok(&verdicts.listed.line) &&
+                               mmgr_line_ok(&verdicts.read.line);
+    if (verdicts_whole)
     {
-        msq_added(&whole_report, &whole_report_size, &whole_report_room, verdicts.report, verdicts.report_size);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole_report, .src = head, .bytes = (size_t)head_length);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = whole_report + head_length, .src = report_bytes,
+                   .bytes = report_size);
+        qry_member_append(gated_name, gated_bytes, platform_text_size(&verdicts.gated), QRY_ORDINARY);
+        qry_member_append(report_name, whole_report, whole_report_size, QRY_ORDINARY);
+        // the refusals that the teacher reads, passed even where there are none. Thus the teacher knows that the
+        // program read this round
+        if (gated_list_name != NULL)
+        {
+            qry_member_append(gated_list_name, listed_bytes, platform_text_size(&verdicts.listed), QRY_ORDINARY);
+        }
+        // the probes read clear, passed even where there are none. Thus the teacher knows that the program read the
+        // round
+        if (read_name != NULL)
+        {
+            qry_member_append(read_name, read_bytes, platform_text_size(&verdicts.read), QRY_ORDINARY);
+        }
     }
-    qry_member_append(gated_name, verdicts.gated, verdicts.gated_size, QRY_ORDINARY);
-    qry_member_append(report_name, whole_report, whole_report_size, QRY_ORDINARY);
-    // the refusals that the teacher reads, passed even where there are none. Thus the teacher knows that the program
-    // read this round
-    if (gated_list_name != NULL)
-    {
-        qry_member_append(gated_list_name, verdicts.listed, verdicts.listed_size, QRY_ORDINARY);
-    }
-    // the probes read clear, passed even where there are none. Thus the teacher knows that the program read the round
-    if (read_name != NULL)
-    {
-        qry_member_append(read_name, verdicts.read, verdicts.read_size, QRY_ORDINARY);
-    }
+    platform_cell_released(whole_report, platform_place_g_program_owner);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  questions read: ");
@@ -449,13 +477,16 @@ int program_main(int count, char **words)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    if (verdicts.report_size != 0u)
+    if (verdicts_whole && (report_size != 0u))
     {
         VerbaLinea *const output_line = platform_line_out();
-        (void)mmgr_line_put_n(output_line, (const char *)(verdicts.report),
-                              (size_t)(1u) * (size_t)(verdicts.report_size));
+        (void)mmgr_line_put_n(output_line, report_bytes, report_size);
         platform_line_out_ended();
     }
+    platform_text_ended(&verdicts.gated);
+    platform_text_ended(&verdicts.report);
+    platform_text_ended(&verdicts.listed);
+    platform_text_ended(&verdicts.read);
     for (size_t code = 0u; code < whole_codes.count; code += 1u)
     {
         msq_frame_free(&whole_frames[code]);
@@ -473,6 +504,19 @@ int program_main(int count, char **words)
     msq_distinct_free(&tails);
     msq_distinct_free(&prefixes);
     msq_distinct_free(&pieces);
+    if (!verdicts_whole)
+    {
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "orior_measuring_stick_query: a text of the verdicts passed ");
+            mmgr_line_decimal(&engine_note.line, MSQ_VERDICT_TEXT_MAX, 1u);
+            mmgr_line_put(&engine_note.line, " bytes, or there was no memory to copy it, and the run filed none");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        return 2;
+    }
     // a frame that the vendor named no stop in is no question that it read, and the round does not carry
     if (unread != 0u)
     {

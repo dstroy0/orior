@@ -2342,7 +2342,9 @@ static int forms_tool(const char *const *command)
 {
     if (s_tool_output == NULL)
     {
-        s_tool_output = (char *)platform_cell_grown(NULL, 0ULL, FORMS_TOOL_ROOM, platform_place_g_program_owner, 0);
+        // the process keeps the output over every run of a tool: a cell of the persistent tier
+        s_tool_output =
+            (char *)platform_cell_taken(FORMS_TOOL_ROOM, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         s_tool_room = (s_tool_output != NULL) ? FORMS_TOOL_ROOM : 0ULL;
     }
     for (unsigned int tried = 0u; tried < 2u; tried += 1u)
@@ -2375,16 +2377,16 @@ static int forms_tool(const char *const *command)
             forms_noted("the tool ", command[0], " did not end clean", "", "");
             return 0;
         }
-        // the output ran past its room: the room grows to hold it, and the tool runs again
-        const unsigned long long room = answer.output_bytes + FORMS_TOOL_ROOM;
-        char *const larger = (char *)platform_cell_grown(s_tool_output, s_tool_room, room,
-                                                         platform_place_g_program_owner, 0);
-        if (larger == NULL)
+        // The output ran past its room, and its count is known now. The old cell goes back, and a new one is taken at
+        // that count, with the room of the terminator. The tool runs again and fills it, and so the old bytes need no copy
+        const unsigned long long room = answer.output_bytes + 1ULL;
+        platform_cell_released(s_tool_output, platform_place_g_program_owner);
+        s_tool_output = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        s_tool_room = (s_tool_output != NULL) ? room : 0ULL;
+        if (s_tool_output == NULL)
         {
             break;
         }
-        s_tool_output = larger;
-        s_tool_room = room;
     }
     forms_noted("the output of the tool ", command[0], " did not fit its room", "", "");
     return 0;

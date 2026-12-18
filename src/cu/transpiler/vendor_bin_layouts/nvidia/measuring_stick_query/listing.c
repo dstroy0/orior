@@ -18,35 +18,16 @@ const char *s_architecture = NULL;
 embed_atomic_u64 s_streamed_nanoseconds;
 embed_atomic_u64 s_vendor_nanoseconds;
 
+// the digits of an offset as the listing writes it, which the span of an offset reads
+_Alignas(8) static const char s_msq_hex_digits[] = "0123456789abcdef";
+
+// the most digits of an offset that an unsigned long long holds
+#define MSQ_OFFSET_DIGITS 16u
+
 // the host's clock in nanoseconds, from a start of its own and only ever read against itself
 unsigned long long msq_now(void)
 {
     return platform_clock_ns();
-}
-
-// the bytes `size` of them at `bytes` added to the end of `*memory`, which contains `*size_used` of `*room`: 1, or 0
-// where the system gives no memory
-int msq_added(unsigned char **memory, size_t *size_used, size_t *room, const void *bytes, size_t size)
-{
-    if ((*size_used + size) > *room)
-    {
-        size_t grown = (*room != 0u) ? *room : 65536u;
-        while (grown < (*size_used + size))
-        {
-            grown *= 2u;
-        }
-        unsigned char *const larger =
-            (unsigned char *)platform_cell_grown(*memory, *room, grown, platform_place_g_program_owner, 0);
-        if (larger == NULL)
-        {
-            return 0;
-        }
-        *memory = larger;
-        *room = grown;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = *memory + *size_used, .src = bytes, .bytes = size);
-    *size_used += size;
-    return 1;
 }
 
 // the room for what the vendor prints of a raw run of `bytes`: MSQ_PRINTED_INSTRUCTION for each instruction, and
@@ -64,13 +45,24 @@ unsigned long long msq_printed_room(unsigned long long bytes)
 // and -1 where it could not run
 static int msq_vendor_printed(MsqReader *reader, const MsqBytes *runs, size_t count)
 {
-    reader->raw_size = 0u;
-    int joined = 1;
+    // The runs' sum counted first, then the raw run taken once at that sum and filled. The cell goes back once the
+    // stream holds it: a cell of the temporary tier. A run is at max a container's code, which a size_t counts
+    size_t raw_size = 0u;
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        raw_size += (size_t)runs[at].size;
+    }
+    unsigned char *const raw =
+        (unsigned char *)platform_cell_taken(raw_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int joined = (raw != NULL) || (raw_size == 0u);
+    size_t raw_at = 0u;
     for (size_t at = 0u; joined && (at < count); at += 1u)
     {
-        // a run is at max a container's code, which a size_t counts
-        joined = (runs[at].size == 0ULL) ||
-                 msq_added(&reader->raw, &reader->raw_size, &reader->raw_room, runs[at].bytes, (size_t)runs[at].size);
+        if (runs[at].size != 0ULL)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = raw + raw_at, .src = runs[at].bytes, .bytes = (size_t)runs[at].size);
+        }
+        raw_at += (size_t)runs[at].size;
     }
     char stream_name[64];
     char stream_path[1400];
@@ -81,8 +73,9 @@ static int msq_vendor_printed(MsqReader *reader, const MsqBytes *runs, size_t co
         (void)mmgr_line_finish(&buffer_line);
     }
     const unsigned long long streamed_began = msq_now();
-    const int streamed = joined && (qry_member_streamed(stream_name, reader->raw, (unsigned long long)reader->raw_size,
-                                                        stream_path, sizeof(stream_path)) != 0ULL);
+    const int streamed = joined && (qry_member_streamed(stream_name, raw, (unsigned long long)raw_size, stream_path,
+                                                        sizeof(stream_path)) != 0ULL);
+    platform_cell_released(raw, platform_place_g_program_owner);
     EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_streamed_nanoseconds,
                msq_now() - streamed_began);
     if (!streamed)
@@ -110,15 +103,16 @@ static int msq_vendor_printed(MsqReader *reader, const MsqBytes *runs, size_t co
         {
             break;
         }
-        const unsigned long long room = answer.output_bytes + 65536ULL;
-        char *const larger = (char *)platform_cell_grown(reader->output, reader->output_room, (size_t)room,
-                                                         platform_place_g_program_owner, 0);
-        if (larger == NULL)
+        // The output's count is known now: the old cell goes back, and a new one is taken at that count, with the
+        // room of the terminator. The read again fills it, and so the old bytes need no copy
+        const unsigned long long room = answer.output_bytes + 1ULL;
+        platform_cell_released(reader->output, platform_place_g_program_owner);
+        reader->output = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        reader->output_room = (reader->output != NULL) ? room : 0ULL;
+        if (reader->output == NULL)
         {
             return -1;
         }
-        reader->output = larger;
-        reader->output_room = room;
     }
     EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_vendor_nanoseconds, msq_now() - vendor_began);
     reader->output_size =
@@ -215,7 +209,8 @@ void msq_listing_free(MsqListing *listing)
 int msq_listing_read(const char *printed, size_t length, MsqListing *listing)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = listing, .bytes = sizeof(*listing), .val = 0);
-    char *const text = (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, 0);
+    // the caller reads the listing after this call returns, and frees it: cells of the persistent tier
+    char *const text = (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (text == NULL)
     {
         return 0;
@@ -223,6 +218,30 @@ int msq_listing_read(const char *printed, size_t length, MsqListing *listing)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = printed, .bytes = length);
     text[length] = '\0';
     listing->text = text;
+    // each instruction ends at a `;`, and so the `;` of the text, counted first, bound the lines taken once
+    size_t ends = 0u;
+    for (const char *mark = text; mark < (text + length); mark += 1)
+    {
+        mark = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = mark, .bytes = (size_t)((text + length) - mark),
+                                        .val = ';');
+        if (mark == NULL)
+        {
+            break;
+        }
+        ends += 1u;
+    }
+    if (ends != 0u)
+    {
+        listing->lines = (MsqLine *)platform_cell_taken(ends * sizeof(MsqLine), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_PERSISTENT);
+        if (listing->lines == NULL)
+        {
+            platform_cell_released(text, platform_place_g_program_owner);
+            listing->text = NULL;
+            return 0;
+        }
+        listing->room = ends;
+    }
     size_t at = 0u;
     while ((at + 1u) < length)
     {
@@ -239,18 +258,19 @@ int msq_listing_read(const char *printed, size_t length, MsqListing *listing)
             continue;
         }
         walk += 2u;
-        unsigned long long offset = 0ULL;
-        size_t digits = 0u;
-        // Explicit cast reads the byte as its code point. The listing writes its offsets in lower case hex
-        while ((walk < length) &&
-               (EMBED_CALL(ascii.in, AsciiCfg, .type = MMGR_ASCII_NUM, .byte = (embed_u8)text[walk]) ||
-                ((text[walk] >= 'a') && (text[walk] <= 'f'))))
-        {
-            offset = (offset << 4u) |
-                     (unsigned long long)((text[walk] <= '9') ? (text[walk] - '0') : (text[walk] - 'a' + 10));
-            digits += 1u;
-            walk += 1u;
-        }
+        // the listing writes its offsets in lower case hex. Of more digits than an unsigned long long holds, the last
+        // sixteen are the offset
+        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[walk], .cap = length - walk,
+                                         .other = s_msq_hex_digits);
+        const size_t kept = (digits < MSQ_OFFSET_DIGITS) ? digits : MSQ_OFFSET_DIGITS;
+        // the copy ends the digits, so that the conversion reads no byte after them
+        char piece[MSQ_OFFSET_DIGITS + 1u];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = &text[walk + (digits - kept)], .bytes = kept);
+        piece[kept] = '\0';
+        const unsigned long long offset =
+            (kept != 0u) ? EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = NULL, .base = 16u)
+                         : 0ULL;
+        walk += digits;
         if ((digits < 4u) || ((walk + 1u) >= length) || (text[walk] != '*') || (text[walk + 1u] != '/'))
         {
             continue;
@@ -269,25 +289,11 @@ int msq_listing_read(const char *printed, size_t length, MsqListing *listing)
             continue;
         }
         at = end + 1u;
-        size_t last = end;
-        while ((last > walk) && msq_space(text[last - 1u]))
-        {
-            last -= 1u;
-        }
+        // the text before the `;`, its spaces at the end struck off
+        const size_t last = end - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = &text[walk], .cap = end - walk,
+                                             .other = MSQ_SPACES);
         const size_t body = walk + msq_guard_length(&text[walk], last - walk);
-        if (listing->count == listing->room)
-        {
-            const size_t room = (listing->room != 0u) ? (listing->room * 2u) : 1024u;
-            MsqLine *const larger =
-                (MsqLine *)platform_cell_grown(listing->lines, listing->room * sizeof(MsqLine), room * sizeof(MsqLine),
-                                               platform_place_g_program_owner, 0);
-            if (larger == NULL)
-            {
-                return 0;
-            }
-            listing->lines = larger;
-            listing->room = room;
-        }
+        // the line ends at its own `;`, which the count holds, and so it has its place
         MsqLine *const line = &listing->lines[listing->count];
         line->offset = offset;
         line->raw = text + walk;

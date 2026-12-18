@@ -7,6 +7,7 @@
 #define MSQ_INTERNAL_H
 
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../../../../includes/platform/platform.h"
 #include "../../../lstar/interface/interface.h"
 #include "embed_atomic.h"
 
@@ -131,9 +132,6 @@ typedef struct
     unsigned int stream;
     int vendor;
     unsigned long long calls;
-    unsigned char *raw;
-    size_t raw_size;
-    size_t raw_room;
     char *output;
     unsigned long long output_room;
     unsigned long long output_size;
@@ -222,23 +220,18 @@ typedef struct
     const char *why;
 } MsqPool;
 
-// what the cross records, stored as it goes: the gated list and the report. Then the lines that it reports of each
-// refusal, and the refusals that the teacher reads. Then the positions that it read clear, each a line
-// `<stem> <operation>`, for a conference that the gate can call
+// the bytes that each text of the verdicts holds at max. A write past them fills the text, and the run refuses to file it
+#define MSQ_VERDICT_TEXT_MAX (1ULL << 30u)
+
+// What the cross records, stored as it goes: the gated list and the report. Then the refusals that the teacher reads.
+// Then the positions that it read clear, each a line `<stem> <operation>`, for a conference that the gate can call. Each
+// text grows with each question, and the run files it at its end, and so each is on the movable tier
 typedef struct
 {
-    unsigned char *gated;
-    size_t gated_size;
-    size_t gated_room;
-    unsigned char *report;
-    size_t report_size;
-    size_t report_room;
-    unsigned char *listed;
-    size_t listed_size;
-    size_t listed_room;
-    unsigned char *read;
-    size_t read_size;
-    size_t read_room;
+    PlatformText gated;
+    PlatformText report;
+    PlatformText listed;
+    PlatformText read;
 } MsqVerdicts;
 
 extern QryShared *s_run;
@@ -248,7 +241,6 @@ extern embed_atomic_u64 s_streamed_nanoseconds;
 extern embed_atomic_u64 s_vendor_nanoseconds;
 
 unsigned long long msq_now(void);
-int msq_added(unsigned char **memory, size_t *size_used, size_t *room, const void *bytes, size_t size);
 unsigned long long msq_printed_room(unsigned long long bytes);
 int msq_read(MsqReader *reader, const MsqBytes *runs, size_t count);
 int msq_tables_printed(MsqReader *reader, const MsqBytes *runs, size_t count);

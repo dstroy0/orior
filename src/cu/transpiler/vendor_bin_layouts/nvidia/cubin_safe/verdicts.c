@@ -226,43 +226,18 @@ int cubin_safe_verdict_added(const char *bytes, unsigned long long size)
 
 int cubin_safe_verdict_load(const char *path)
 {
-    PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    // The file's size first, then one cell of the temporary tier at that size, and the file read whole into it once.
+    // The list then reads the buffer, and the cell goes back before the call returns
+    unsigned long long size = 0ULL;
+    if (!platform_file_size(path, &size))
     {
         return 0;
     }
-    // the file read whole, then read as the list a buffer contains
-    char *bytes = NULL;
-    size_t size = 0u;
-    size_t room = 0u;
-    int whole = 1;
-    // The loop ends on its condition, and each early end clears its flag.
-    int going = 1;
-    while (going && whole)
-    {
-        if (size == room)
-        {
-            room = (room != 0u) ? (room * 2u) : 65536u;
-            char *const larger = (char *)platform_cell_grown(bytes, size, room, platform_place_g_program_owner, 0);
-            whole = (larger != NULL);
-            bytes = (larger != NULL) ? larger : bytes;
-            if (!whole)
-            {
-                going = 0;
-                continue;
-            }
-        }
-        const size_t read = platform_file_read_items(bytes + size, 1u, room - size, file);
-        if (read == 0u)
-        {
-            going = 0;
-            continue;
-        }
-        size += read;
-    }
-    whole = whole && (platform_file_failed(file) == 0);
-    platform_file_close(file);
-    const int loaded = whole && cubin_safe_verdict_read(bytes, (unsigned long long)size, NULL, 0ULL);
+    char *const bytes =
+        (char *)platform_cell_taken((size != 0ULL) ? size : 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long read = 0ULL;
+    const int whole = (bytes != NULL) && platform_file_read(path, bytes, size, &read) && (read == size);
+    const int loaded = whole && cubin_safe_verdict_read(bytes, size, NULL, 0ULL);
     platform_cell_released(bytes, platform_place_g_program_owner);
     if (!loaded)
     {

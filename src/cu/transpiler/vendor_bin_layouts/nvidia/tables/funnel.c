@@ -12,25 +12,32 @@
 // the max an archive unpacks to: a table is a few million bytes, and a header past this is no header
 #define TABLES_MAX (256u * 1024u * 1024u)
 
+int tables_text_taken(TablesText *text, size_t room)
+{
+    if (text->bytes != NULL)
+    {
+        return 0;
+    }
+    if (room == 0u)
+    {
+        return 1;
+    }
+    // the caller reads the text after the call that fills it returns, and frees it: a cell of the persistent tier
+    text->bytes = (unsigned char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    text->room = (text->bytes != NULL) ? room : 0u;
+    return text->bytes != NULL;
+}
+
 int tables_text_added(TablesText *text, const void *bytes, size_t count)
 {
-    if (text->length + count > text->room)
+    if (count > (text->room - text->length))
     {
-        size_t room = (text->room == 0u) ? 65536u : text->room;
-        while (room < text->length + count)
-        {
-            room *= 2u;
-        }
-        unsigned char *const grown =
-            (unsigned char *)platform_cell_grown(text->bytes, text->room, room, platform_place_g_program_owner, 0);
-        if (grown == NULL)
-        {
-            return 0;
-        }
-        text->bytes = grown;
-        text->room = room;
+        return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text->bytes + text->length, .src = bytes, .bytes = count);
+    if (count != 0u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text->bytes + text->length, .src = bytes, .bytes = count);
+    }
     text->length += count;
     return 1;
 }
@@ -52,12 +59,13 @@ int tables_record_read(const unsigned char *bytes, size_t size, size_t *at, Tabl
     {
         return 0;
     }
-    size_t length = 0u;
-    while ((place + 1u + length < size) && (length + 1u < sizeof(line)) && (bytes[place + 1u + length] != '\n'))
-    {
-        line[length] = (char)bytes[place + 1u + length];
-        length += 1u;
-    }
+    // the line up to its end, or up to the room of the copy
+    const size_t left = size - (place + 1u);
+    const size_t reach = (left < (sizeof(line) - 1u)) ? left : (sizeof(line) - 1u);
+    const unsigned char *const newline =
+        (const unsigned char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = bytes + place + 1u, .bytes = reach, .val = '\n');
+    const size_t length = (newline != NULL) ? (size_t)(newline - (bytes + place + 1u)) : reach;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = line, .src = bytes + place + 1u, .bytes = length);
     line[length] = '\0';
     unsigned long long to = 0ULL;
     unsigned long long from = 0ULL;
@@ -177,6 +185,28 @@ int tables_unpacked(const unsigned char *bytes, size_t size, TablesText *text)
     {
         return 0;
     }
+    // the unpacked counts of the blocks summed first, then the text taken once at that sum
+    size_t total = 0u;
+    for (size_t head = 8u; head + 8u <= size;)
+    {
+        const unsigned long long unpacked =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + head, .width = MMGR_ENDIAN_32);
+        const unsigned long long packed =
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = bytes + head + 4u, .width = MMGR_ENDIAN_32);
+        head += 8u;
+        if ((packed == 0ULL) || (packed > (unsigned long long)(size - head)) || (unpacked > TABLES_MAX) ||
+            (total > (TABLES_MAX - (size_t)unpacked)))
+        {
+            return 0;
+        }
+        // the counts are within the archive and TABLES_MAX, which a size_t spans
+        total += (size_t)unpacked;
+        head += (size_t)packed;
+    }
+    if (!tables_text_taken(text, total))
+    {
+        return 0;
+    }
     size_t at = 8u;
     while (at + 8u <= size)
     {
@@ -201,8 +231,45 @@ int tables_unpacked(const unsigned char *bytes, size_t size, TablesText *text)
 
 static const char s_latencies_head[] = "OPERATION SETS";
 
+// 1 where `record` is a copy whose bytes begin with the head of the latencies, past the line ends and spaces before it
+static int tables_latencies_head(const TablesRecord *record)
+{
+    // Explicit cast reads the copied bytes as text
+    const size_t lead = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)record->bytes,
+                                   .cap = record->size, .other = "\n ");
+    return (record->from != record->to) && (record->size - lead >= sizeof(s_latencies_head) - 1u) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record->bytes + lead, .other = s_latencies_head,
+                       .bytes = sizeof(s_latencies_head) - 1u) == 0);
+}
+
+// the bytes of the copies out of the latencies' buffer in the capture, from the first that begins with its head
+static size_t tables_latencies_counted(const unsigned char *bytes, size_t size)
+{
+    size_t total = 0u;
+    int buffer_found = 0;
+    unsigned long long buffer = 0ULL;
+    size_t at = 0u;
+    TablesRecord record;
+    while (tables_record_read(bytes, size, &at, &record))
+    {
+        if (!buffer_found && tables_latencies_head(&record))
+        {
+            buffer_found = 1;
+            buffer = record.from;
+        }
+        // each record lies within the capture, and so the sum does not pass its size
+        total += (buffer_found && (record.from != record.to) && (record.from == buffer)) ? record.size : 0u;
+    }
+    return total;
+}
+
 unsigned int tables_funnelled(const unsigned char *bytes, size_t size, TablesText *instructions, TablesText *latencies)
 {
+    // the copies of the latencies counted first, then their text taken once at that count
+    if (!tables_text_taken(latencies, tables_latencies_counted(bytes, size)))
+    {
+        return 0u;
+    }
     unsigned int found = 0u;
     int archive_read = 0;
     unsigned long long buffer = 0ULL;
@@ -217,13 +284,8 @@ unsigned int tables_funnelled(const unsigned char *bytes, size_t size, TablesTex
             found += tables_unpacked(record.bytes, record.size, instructions) ? 1u : 0u;
         }
         const int copy = (record.from != record.to);
-        // the buffer's first copy begins with the head, past the line ends and spaces before it
-        // Explicit cast reads the copied bytes as text
-        const size_t lead = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = (const char *)record.bytes,
-                                       .cap = record.size, .other = "\n ");
-        if (!buffer_found && copy && (record.size - lead >= sizeof(s_latencies_head) - 1u) &&
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record.bytes + lead, .other = s_latencies_head,
-                        .bytes = sizeof(s_latencies_head) - 1u) == 0))
+        // the buffer's first copy begins with the head
+        if (!buffer_found && tables_latencies_head(&record))
         {
             buffer_found = 1;
             buffer = record.from;

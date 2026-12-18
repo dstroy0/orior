@@ -12,8 +12,8 @@ extern "C"
 {
 #endif
 
-    // bytes the funnel owns, grown as it writes them; `bytes` is NULL and the counts 0 before the first write and
-    // after tables_text_freed
+    // Bytes the funnel owns, taken once at their count before the first write. `bytes` is NULL and the counts 0 before
+    // the take and after tables_text_freed
     typedef struct
     {
         unsigned char *bytes;
@@ -30,7 +30,10 @@ extern "C"
         size_t size;
     } TablesRecord;
 
-    // `count` bytes at `bytes` added to the end of `text`: 1, or 0 where there was no memory, the text as it was
+    // `text`, which holds no bytes, taken at `room` bytes: 1, or 0 where it already holds bytes or there was no memory
+    int tables_text_taken(TablesText *text, size_t room);
+
+    // `count` bytes at `bytes` added to the end of `text`: 1, or 0 where they pass its room, the text as it was
     int tables_text_added(TablesText *text, const void *bytes, size_t count);
 
     void tables_text_freed(TablesText *text);

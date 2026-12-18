@@ -264,6 +264,42 @@ static int qry_crystal_written(const char *qry, const char *set)
     return 1;
 }
 
+// The most cells of one part of `set`, read off the head of each part up to the first that the disk does not hold. The
+// return is 1, or 0 where a head did not read
+static int qry_crystal_largest(const char *set, unsigned long long *largest)
+{
+    *largest = 0ULL;
+    for (unsigned int part = 0u; part < QRY_CRYSTAL_PARTS; part += 1u)
+    {
+        char name[16];
+        char path[1200];
+        {
+            VerbaLinea buffer_line = mmgr_line_over(name, sizeof(name));
+            mmgr_line_put(&buffer_line, "part");
+            mmgr_line_decimal(&buffer_line, part, 4u);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        engine_sample_path(path, sizeof(path), set, name, ".kcr");
+        PlatformFile *const sample_file = platform_file_open(path, "rb");
+        if (sample_file == NULL)
+        {
+            return 1;
+        }
+        platform_file_close(sample_file);
+        unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+        EngineError error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        if (engine_iapx_head(set, name, extent, &error) == ENGINE_ERROR)
+        {
+            qry_crystal_error_printed("a sample's head could not be read", &error);
+            return 0;
+        }
+        const unsigned long long count = extent[0] * extent[1] * extent[2] * extent[3];
+        *largest = (count > *largest) ? count : *largest;
+    }
+    return 1;
+}
+
 static int qry_crystal_read(const char *set, const char *qry)
 {
     PlatformFile *const file = platform_file_open(qry, "wb");
@@ -280,12 +316,17 @@ static int qry_crystal_read(const char *set, const char *qry)
         }
         return 0;
     }
-    int whole = 1;
     unsigned int parts = 0u;
     unsigned long long total = 0ULL;
-    unsigned char *bytes = NULL;
-    // the bytes of the cell that `bytes` names, which the next grow copies
-    unsigned long long bytes_room = 0ULL;
+    // The most cells of one part, counted first off the heads, then one cell taken at that count for every part. It
+    // goes back before this call returns: a cell of the temporary tier
+    unsigned long long largest = 0ULL;
+    int whole = qry_crystal_largest(set, &largest);
+    unsigned char *const bytes =
+        whole ? (unsigned char *)platform_cell_taken(largest + 1ULL, platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY)
+              : NULL;
+    whole = whole && (bytes != NULL);
     for (; whole && (parts < QRY_CRYSTAL_PARTS); parts += 1u)
     {
         char name[16];
@@ -310,12 +351,8 @@ static int qry_crystal_read(const char *set, const char *qry)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
         whole = (engine_iapx_load(set, name, extent, &lanes, &root, NULL, &error) != ENGINE_ERROR);
         const unsigned long long count = extent[0] * extent[1] * extent[2] * extent[3];
-        unsigned char *const larger = whole ? (unsigned char *)platform_cell_grown(bytes, bytes_room, count + 1ULL,
-                                                                                   platform_place_g_program_owner, 0)
-                                            : NULL;
-        whole = whole && (larger != NULL);
-        bytes = (larger != NULL) ? larger : bytes;
-        bytes_room = (larger != NULL) ? (count + 1ULL) : bytes_room;
+        // a part that holds more cells than its head gave is no part that the cell can hold
+        whole = whole && (count <= largest);
         for (unsigned long long at = 0ULL; whole && (at < count); at += 1ULL)
         {
             // a lane of an unsigned byte represents that byte

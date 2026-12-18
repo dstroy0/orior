@@ -5,15 +5,15 @@
 #ifndef CUBIN_LISTING_H
 #define CUBIN_LISTING_H
 
+#include "../../../../../includes/platform/platform.h"
 #include "embed_types.h"
 
-// The listing of each kernel, cut out of one listing, all in one block of text. That of kernel `n` is `size[n]` bytes
-// from `start[n]`, and `found[n]` is 1 where its code section is in the listing
+// The listing of each kernel, cut out of one listing, all in one text. That of kernel `n` is `size[n]` bytes from
+// `start[n]`, and `found[n]` is 1 where its code section is in the listing. The text grows with each line of the cut,
+// and so it is on the movable tier
 typedef struct
 {
-    char *text;
-    size_t text_size;
-    size_t text_room;
+    PlatformText text;
     size_t *start;
     size_t *size;
     int *found;

@@ -75,50 +75,55 @@ static int listing_read(const char *nvdisasm, const char *architecture, const ch
             s_output_size = answer.output_bytes;
             return ((answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL)) ? 0 : 1;
         }
-        // the output ran past its room: the room grown to contain it, and the read made again
-        const unsigned long long room = answer.output_bytes + 1048576ULL;
-        char *const larger =
-            (char *)platform_cell_grown(s_output, s_output_room, (size_t)room, platform_place_g_program_owner, 0);
-        if (larger == NULL)
+        // The output ran past its room, and its count is known now. The old cell goes back, and a new one is taken at
+        // that count, with the room of the terminator. The read again fills it, and so the old bytes need no copy
+        const unsigned long long room = answer.output_bytes + 1ULL;
+        platform_cell_released(s_output, platform_place_g_program_owner);
+        s_output = (char *)platform_cell_taken(room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        s_output_room = (s_output != NULL) ? room : 0ULL;
+        if (s_output == NULL)
         {
             return -1;
         }
-        s_output = larger;
-        s_output_room = room;
     }
     return -1;
 }
 
-// the address the vendor stopped at, read off `at address 0x<hex>`: 1, or 0 where it names none
+// the digits of an address as the vendor prints it, which the span of an address reads
+_Alignas(8) static const char s_listing_hex_digits[] = "0123456789abcdef";
+
+// the most digits of an address that an unsigned long long holds
+#define LISTING_ADDRESS_DIGITS 16u
+
+// The address the vendor stopped at, read off the first `at address 0x<hex>` that names one: 1, or 0 where it names
+// none. Of more digits than an unsigned long long holds, the last sixteen are the address
 static int listing_stopped_at(unsigned long long *address)
 {
     static const char s_address_marker[] = "at address 0x";
     const size_t marker_length = sizeof(s_address_marker) - 1u;
-    for (unsigned long long at = 0ULL; (at + marker_length) < s_output_size; at += 1ULL)
+    const char *const end = s_output + s_output_size;
+    const char *at = (s_output_size != 0ULL) ? s_output : NULL;
+    while (at != NULL)
     {
-        if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_output + at, .other = s_address_marker,
-                       .bytes = marker_length) != 0)
+        at = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = at, .cap = (size_t)(end - at), .other = s_address_marker);
+        if (at == NULL)
         {
-            continue;
+            return 0;
         }
-        unsigned long long value = 0ULL;
-        size_t digits = 0u;
-        for (unsigned long long walk = at + marker_length; walk < s_output_size; walk += 1ULL)
-        {
-            const char c = s_output[walk];
-            const int digit = ((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'f'));
-            if (!digit)
-            {
-                break;
-            }
-            value = (value << 4u) | (unsigned long long)((c <= '9') ? (c - '0') : (c - 'a' + 10));
-            digits += 1u;
-        }
+        const char *const digits_at = at + marker_length;
+        const size_t digits = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = digits_at,
+                                         .cap = (size_t)(end - digits_at), .other = s_listing_hex_digits);
         if (digits != 0u)
         {
-            *address = value;
+            const size_t kept = (digits < LISTING_ADDRESS_DIGITS) ? digits : LISTING_ADDRESS_DIGITS;
+            // the copy ends the digits, so that the conversion reads no byte after them
+            char piece[LISTING_ADDRESS_DIGITS + 1u];
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece, .src = digits_at + (digits - kept), .bytes = kept);
+            piece[kept] = '\0';
+            *address = EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = piece, .end = NULL, .base = 16u);
             return 1;
         }
+        at = digits_at;
     }
     return 0;
 }
@@ -263,6 +268,9 @@ static int listing_cubin_read(const ListedCode *codes, unsigned int count, const
     {
         read = cut.found[at];
     }
+    // the cut's text is movable: one copy of it, which the cut holds until it ends
+    const char *const cut_text = read ? platform_text_bytes(&cut.text) : NULL;
+    read = read && (cut_text != NULL);
     for (unsigned int at = 0u; read && (at < retained); at += 1u)
     {
         char name[96];
@@ -272,7 +280,7 @@ static int listing_cubin_read(const ListedCode *codes, unsigned int count, const
             mmgr_line_put(&buffer_line, ".dis");
             (void)mmgr_line_finish(&buffer_line);
         }
-        read = qry_member_append(name, cut.text + cut.start[at], cut.size[at], QRY_ORDINARY) != 0;
+        read = qry_member_append(name, cut_text + cut.start[at], cut.size[at], QRY_ORDINARY) != 0;
     }
     cubin_listing_cut_freed(&cut);
     platform_cell_released(parts, platform_place_g_program_owner);
@@ -428,7 +436,8 @@ int program_main(int count, char **words)
         code->aside = !cubin_code_of(pattern, pattern_size, code->kernel, &offset, &size) || (code->exit_count == 0u);
     }
     s_output_room = ((unsigned long long)code_count * 65536ULL) + 16777216ULL;
-    s_output = (char *)platform_cell_taken((size_t)s_output_room, platform_place_g_program_owner, 0);
+    // the output goes back before this call returns: a cell of the temporary tier
+    s_output = (char *)platform_cell_taken((size_t)s_output_room, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (s_output == NULL)
     {
         return 2;

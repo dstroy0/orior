@@ -85,12 +85,14 @@ static const char s_two[] = "        /*0000*/                   BRA 0x20;\n"
                             "        /*0020*/                   EXIT ;\n";
 
 // 1 where kernel `at` of `cut` reads exactly `expected`
-static int cut_reads(const CubinListingCut *cut, unsigned int at, const char *expected)
+static int cut_reads(CubinListingCut *cut, unsigned int at, const char *expected)
 {
-    return cut->found[at] &&
+    // the cut's text is movable: a copy of it, which the cut holds until its next read or its end
+    const char *const text = platform_text_bytes(&cut->text);
+    return (text != NULL) && cut->found[at] &&
            (cut->size[at] ==
             EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = expected, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = cut->text + cut->start[at], .other = expected,
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + cut->start[at], .other = expected,
                        .bytes = cut->size[at]) == 0);
 }
 
@@ -106,7 +108,7 @@ int program_main(int argc, char **argv)
                "forward and back, and the label it does not set retained as printed");
     check_that(cut_reads(&cut, 0u, s_two), "labels: k_two's forward label is put as the offset after the NOP");
     check_that(!cut.found[1] && (cut.size[1] == 0u), "apart: a kernel no section contains is not found");
-    check_that(cut.text_size ==
+    check_that(platform_text_size(&cut.text) ==
                    (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_one, .cap = PLATFORM_TEXT_TO_TERMINATOR) +
                     EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_two, .cap = PLATFORM_TEXT_TO_TERMINATOR)),
                "apart: no line of the section no kernel is named for is retained");

@@ -27,40 +27,24 @@ typedef struct
     unsigned long long offset;
 } CubinLabel;
 
-// the lines and the labels of the section that the cut is in, stored in memory that grows as a section needs. The
-// cut keeps it over the whole cut, so that a section takes no memory of its own
+// The lines and the labels of the section that the cut is in. The cut takes each once, at the count of the lines of the
+// listing, and keeps them over the whole cut. No section holds more lines or labels than the listing holds lines
 typedef struct
 {
     CubinLine *lines;
     size_t line_count;
-    size_t line_room;
     CubinLabel *labels;
     size_t label_count;
-    size_t label_room;
 } CubinSection;
 
-// `size` bytes at `bytes` added to the end of the cut's text: 1, or 0 where the system gave no memory
+// The most bytes that the cut's text holds for a listing of `length` bytes. A label of three bytes or more becomes
+// eighteen bytes or fewer, a note of four bytes or more becomes one space, and each line gives one newline or fewer
+#define CUBIN_CUT_MAX(length_) (((unsigned long long)(length_) * 6ULL) + 1ULL)
+
+// `size` bytes at `bytes` added to the end of the cut's text: 1, or 0 where the text passes its max
 static int cubin_text_added(CubinListingCut *cut, const char *bytes, size_t size)
 {
-    if ((cut->text_size + size) > cut->text_room)
-    {
-        size_t grown = (cut->text_room != 0u) ? cut->text_room : 1048576u;
-        while (grown < (cut->text_size + size))
-        {
-            grown *= 2u;
-        }
-        char *const larger =
-            (char *)platform_cell_grown(cut->text, cut->text_room, grown, platform_place_g_program_owner, 0);
-        if (larger == NULL)
-        {
-            return 0;
-        }
-        cut->text = larger;
-        cut->text_room = grown;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut->text + cut->text_size, .src = bytes, .bytes = size);
-    cut->text_size += size;
-    return 1;
+    return mmgr_line_put_n(&cut->text.line, bytes, size) == size;
 }
 
 // 1 where `c` is a space or a tab
@@ -161,14 +145,10 @@ static int cubin_code_section(const char *listing, size_t begin, size_t end, siz
 // the place past the `*)` that ends a note begun before `from`, searched up to `end`, or NULL where none ends it
 static const char *cubin_note_end(const char *listing, size_t from, size_t end)
 {
-    for (size_t at = from; (at + 1u) < end; at += 1u)
-    {
-        if ((listing[at] == '*') && (listing[at + 1u] == ')'))
-        {
-            return listing + at + 2u;
-        }
-    }
-    return NULL;
+    const char *const close = (from < end) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = listing + from,
+                                                        .cap = end - from, .other = "*)")
+                                           : NULL;
+    return (close != NULL) ? (close + 2) : NULL;
 }
 
 // the section's retained lines written into the cut as kernel `kernel`'s listing, each label they name put as its
@@ -183,7 +163,7 @@ static int cubin_section_written(const char *listing, CubinSection *section, uns
         section->labels[at].offset =
             (section->labels[at].offset == CUBIN_LABEL_UNSET) ? end_offset : section->labels[at].offset;
     }
-    cut->start[kernel] = cut->text_size;
+    cut->start[kernel] = (size_t)platform_text_size(&cut->text);
     int written_ok = 1;
     for (size_t line = 0u; written_ok && (line < section->line_count); line += 1u)
     {
@@ -203,11 +183,9 @@ static int cubin_section_written(const char *listing, CubinSection *section, uns
             const char *const note_end = noted ? cubin_note_end(listing, (size_t)(note - listing) + 2u, end) : NULL;
             if (note_end != NULL)
             {
-                size_t prefix_length = (size_t)(note - listing);
-                while ((prefix_length > at) && cubin_blank(listing[prefix_length - 1u]))
-                {
-                    prefix_length -= 1u;
-                }
+                const size_t prefix_length =
+                    (size_t)(note - listing) - EMBED_CALL(cellul.span_last, CatenaFinitaCfg, .src = listing + at,
+                                                          .cap = (size_t)(note - listing) - at, .other = " \t");
                 written_ok = cubin_text_added(cut, listing + at, prefix_length - at) && cubin_text_added(cut, " ", 1u);
                 at = (size_t)(note_end - listing);
                 continue;
@@ -252,44 +230,58 @@ static int cubin_section_written(const char *listing, CubinSection *section, uns
         }
         written_ok = written_ok && cubin_text_added(cut, "\n", 1u);
     }
-    cut->size[kernel] = cut->text_size - cut->start[kernel];
+    cut->size[kernel] = (size_t)platform_text_size(&cut->text) - cut->start[kernel];
     cut->found[kernel] = 1;
     return written_ok;
 }
 
-// room for one more of `size` bytes in `*items`, which has room for `*room`: 1, or 0 where the system gave no memory
-static int cubin_room(void **items, size_t *room, size_t count, size_t size)
+// the lines of the `length` bytes at `listing`: one for each newline, and one for the bytes after the last
+static size_t cubin_lines_counted(const char *listing, size_t length)
 {
-    if (count < *room)
+    size_t lines = 1u;
+    const char *at = listing;
+    const char *const end = listing + length;
+    while (at < end)
     {
-        return 1;
+        const char *const newline =
+            (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (size_t)(end - at), .val = '\n');
+        if (newline == NULL)
+        {
+            break;
+        }
+        lines += 1u;
+        at = newline + 1;
     }
-    const size_t grown = (*room != 0u) ? (*room * 2u) : 256u;
-    void *const larger = platform_cell_grown(*items, *room * size, grown * size, platform_place_g_program_owner, 0);
-    if (larger == NULL)
-    {
-        return 0;
-    }
-    *items = larger;
-    *room = grown;
-    return 1;
+    return lines;
 }
 
 int cubin_listing_cut(const char *listing, size_t length, const char *const *names, unsigned int count,
                       CubinListingCut *cut)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cut, .bytes = sizeof(*cut), .val = 0);
-    cut->start = (size_t *)platform_cell_cleared((size_t)count + 1u, sizeof(size_t), platform_place_g_program_owner, 0);
-    cut->size = (size_t *)platform_cell_cleared((size_t)count + 1u, sizeof(size_t), platform_place_g_program_owner, 0);
-    cut->found = (int *)platform_cell_cleared((size_t)count + 1u, sizeof(int), platform_place_g_program_owner, 0);
+    // the text grows with each line of the cut, and its reader reads it after the cut returns
+    platform_text_begun(&cut->text, CUBIN_CUT_MAX(length), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    cut->start = (size_t *)platform_cell_cleared((size_t)count + 1u, sizeof(size_t), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY);
+    cut->size = (size_t *)platform_cell_cleared((size_t)count + 1u, sizeof(size_t), platform_place_g_program_owner,
+                                                PLATFORM_TIER_TEMPORARY);
+    cut->found = (int *)platform_cell_cleared((size_t)count + 1u, sizeof(int), platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
     if ((cut->start == NULL) || (cut->size == NULL) || (cut->found == NULL))
     {
         return 0;
     }
+    // the lines of the listing counted first, then the lines and labels of a section taken once at that count. They
+    // end with this call: cells of the temporary tier
+    const size_t lines = cubin_lines_counted(listing, length);
     CubinSection section;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &section, .bytes = sizeof(section), .val = 0);
+    section.lines =
+        (CubinLine *)platform_cell_taken(lines * sizeof(CubinLine), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    section.labels = (CubinLabel *)platform_cell_taken(lines * sizeof(CubinLabel), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
     unsigned int kernel = count;
-    int written_ok = 1;
+    int written_ok = (section.lines != NULL) && (section.labels != NULL);
     size_t at = 0u;
     while (written_ok && (at < length))
     {
@@ -325,12 +317,9 @@ int cubin_listing_cut(const char *listing, size_t length, const char *const *nam
         }
         else if ((kernel != count) && cubin_instruction_line(listing, at, end, &offset))
         {
-            written_ok = cubin_room((void **)&section.lines, &section.line_room, section.line_count, sizeof(CubinLine));
-            if (written_ok)
-            {
-                section.lines[section.line_count] = (CubinLine){at, end, offset};
-                section.line_count += 1u;
-            }
+            // the section holds no more lines than the listing, and so the line has its place
+            section.lines[section.line_count] = (CubinLine){at, end, offset};
+            section.line_count += 1u;
             // every label read since the last instruction is before this one
             for (size_t label = section.label_count; label > 0u; label -= 1u)
             {
@@ -343,13 +332,9 @@ int cubin_listing_cut(const char *listing, size_t length, const char *const *nam
         }
         else if ((kernel != count) && cubin_label_line(listing, at, end))
         {
-            written_ok =
-                cubin_room((void **)&section.labels, &section.label_room, section.label_count, sizeof(CubinLabel));
-            if (written_ok)
-            {
-                section.labels[section.label_count] = (CubinLabel){at, (end - at) - 1u, CUBIN_LABEL_UNSET};
-                section.label_count += 1u;
-            }
+            // a label is a line of its own, and so it has its place as a line has
+            section.labels[section.label_count] = (CubinLabel){at, (end - at) - 1u, CUBIN_LABEL_UNSET};
+            section.label_count += 1u;
         }
         at = next;
     }
@@ -365,7 +350,7 @@ int cubin_listing_cut(const char *listing, size_t length, const char *const *nam
 
 void cubin_listing_cut_freed(CubinListingCut *cut)
 {
-    platform_cell_released(cut->text, platform_place_g_program_owner);
+    platform_text_ended(&cut->text);
     platform_cell_released(cut->start, platform_place_g_program_owner);
     platform_cell_released(cut->size, platform_place_g_program_owner);
     platform_cell_released(cut->found, platform_place_g_program_owner);
