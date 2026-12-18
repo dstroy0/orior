@@ -1,13 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/platform/platform.h"
-#include "../../runtime/daemon/tessera_job.h"
+#include "../platform/platform.h"
 #include "entropy_history.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "crc.h"
+#include "../codecs/crc/crc.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "../platform/platform_device.h"
 static_assert(0 == 0, "the engine reads a CUDA status of 0 as success");
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
@@ -184,17 +183,20 @@ extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *requ
     const unsigned long long history_bytes = (unsigned long long)words * sizeof(unsigned long long);
     const unsigned long long cloud_bytes = (unsigned long long)entries * sizeof(unsigned long long);
     // The lanes cross in. The history, the count of the breaks and the cloud are temporary cells of the pool of the
-    // device. Every byte is 0 at the take. The call gives them back last first before it returns
-    TesseraJobCells cells;
-    tessera_job_cells_begun(&cells, (unsigned int)platform_place_g_engine_owner);
+    // device. Every byte is 0 at the take. The call gives them back last first before it returns, the order that the
+    // temporary tier keeps
+    const unsigned int place = (unsigned int)platform_place_g_engine_owner;
     void *cell[4] = {NULL, NULL, NULL, NULL};
+    const unsigned long long cell_bytes[4] = {frames * voxels * sizeof(unsigned short), history_bytes,
+                                              sizeof(unsigned long long), cloud_bytes};
     *broken = 1ULL;
-    int ok = ENTROPY_HISTORY_CHECK(
-        tessera_job_cells_in(&cells, request->volume, frames * voxels * sizeof(unsigned short), &cell[0]) &&
-            tessera_job_cells_room(&cells, history_bytes, &cell[1]) &&
-            tessera_job_cells_room(&cells, sizeof(unsigned long long), &cell[2]) &&
-            tessera_job_cells_room(&cells, cloud_bytes, &cell[3]),
-        request->volume, error, ENGINE_ERROR_RESOURCE);
+    int taken = 1;
+    for (unsigned int one = 0u; taken && (one < 4u); one += 1u)
+    {
+        taken = platform_device_room_taken(cell_bytes[one], place, 1, &cell[one]);
+    }
+    taken = taken && platform_device_crossed_into(cell[0], request->volume, cell_bytes[0]);
+    int ok = ENTROPY_HISTORY_CHECK(taken, request->volume, error, ENGINE_ERROR_RESOURCE);
     // Explicit casts read each cell as the words that it holds
     const unsigned short *const device_lanes = (const unsigned short *)cell[0];
     unsigned long long *const device_history = (unsigned long long *)cell[1];
@@ -208,11 +210,14 @@ extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *requ
                                voxels, (unsigned int)windows, device_history, device_broken, device_cloud);
         ok = ENTROPY_HISTORY_STATUS_CHECK(!platform_device_waited(), device_history, error);
     }
-    ok = ok && ENTROPY_HISTORY_CHECK(tessera_job_crossed_out(history->history, device_history, history_bytes) &&
-                                         tessera_job_crossed_out(history->cloud, device_cloud, cloud_bytes) &&
-                                         tessera_job_crossed_out(broken, device_broken, sizeof(unsigned long long)),
+    ok = ok && ENTROPY_HISTORY_CHECK(platform_device_crossed_out(history->history, device_history, history_bytes) &&
+                                         platform_device_crossed_out(history->cloud, device_cloud, cloud_bytes) &&
+                                         platform_device_crossed_out(broken, device_broken, sizeof(unsigned long long)),
                                      history->history, error, ENGINE_ERROR_RESOURCE);
-    tessera_job_cells_given(&cells);
+    for (unsigned int one = 4u; one > 0u; one -= 1u)
+    {
+        platform_device_given(cell[one - 1u], place);
+    }
     if ((ok == 0) || !ENTROPY_HISTORY_CHECK(*broken == 0ULL, broken, error, ENGINE_ERROR_LOGIC))
     {
         return ENTROPY_HISTORY_ERROR;

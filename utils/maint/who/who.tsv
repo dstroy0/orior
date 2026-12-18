@@ -3615,3 +3615,7 @@ number	source
 0x0e21	includes/word_web/word_web_corpus.h
 0x0e22	utils/test/includes/word_web/word_web_corpus_check.c
 0x0e23	utils/test/includes/word_web/word_web_corpus_test.c
+0x0e24	includes/entropy_history/entropy_history.cu
+0x0e25	includes/entropy_history/entropy_history.h
+0x0e26	utils/test/includes/entropy_history/entropy_history_paths_test.cu
+0x0e27	utils/test/includes/unit/entropy_history/entropy_history_wrap.cu

@@ -1342,14 +1342,13 @@
     },
     "entropy_history_paths": {
       "desc": "The path of the entropy history on the device, with the engine linked into the program. A seeded volume of flipping bits projects through entropy_history_project. The parity of each voxel holds, the history and the cloud equal the counts of the host flip by flip, and both equal the signum of the device path.",
-      "script": "utils/test/src/cu/engine/analysis/entropy_history/entropy_history_paths_test.sh",
+      "script": "utils/test/includes/entropy_history/entropy_history_paths_test.sh",
       "src": [
-        "+<cu/engine/analysis/entropy_history/*>",
-        "+<cu/engine/runtime/daemon/tessera_job.*>",
+        "+<../includes/entropy_history/*>",
         "+<platform/platform_device.*>"
       ],
       "tests": [
-        "src/cu/engine/analysis/entropy_history"
+        "includes/entropy_history"
       ]
     },
     "box_history_paths": {

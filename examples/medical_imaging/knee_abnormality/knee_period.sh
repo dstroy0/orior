@@ -60,7 +60,7 @@ EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXA
 
 MODULES=(../includes/formats/stack ../includes/file_defs/krep ../includes/codecs/kcr ../includes/entry
          cu/engine/analysis/tower
-         cu/engine/analysis/entropy_history cu/engine/analysis/noise_detector
+         ../includes/entropy_history cu/engine/analysis/noise_detector
          cu/engine/runtime/schedule cu/engine/analysis/keymath cu/engine/analysis/key_schedule
          cu/engine/analysis/cycle cu/engine/rmc ../includes/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
          cu/engine/runtime/radix_keys

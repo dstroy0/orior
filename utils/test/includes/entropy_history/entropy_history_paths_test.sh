@@ -7,7 +7,7 @@
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOP="$(cd "$TEST/../../../../../../.." && pwd)"
+TOP="$(cd "$TEST/../../../.." && pwd)"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp entropy_history_paths_test
 

@@ -3,7 +3,8 @@
 #ifndef ENTROPY_HISTORY_H
 #define ENTROPY_HISTORY_H
 
-#include "../../engine_config.h"
+#include "../error_frame/error_frame.h"
+#include "../file_defs/krep/krep_sections.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -26,8 +27,8 @@ extern "C"
     long entropy_history_project(const EntropyHistoryProjectRequest *request, unsigned long long *broken);
 
     // The device bytes that entropy_history_project takes for a lattice of `extent`. They are the lanes, the history,
-    // the count of the breaks and the cloud, each a temporary cell as platform_cell_bytes counts it. 0 where the
-    // extent is refused
+    // the count of the breaks and the cloud, each a temporary cell as platform_cell_bytes counts it. 0 where
+    // entropy_history_windows refuses the extent
     unsigned long long entropy_history_project_bytes(const unsigned long long extent[4]);
 
     void entropy_history_report(const EngineHistory *history);

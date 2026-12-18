@@ -400,7 +400,7 @@ leaf by the labels, in leaf order. `engine_bodies_results` returns the frames, b
 | `<sample>.bapx` | `engine_bodies_write` | the body table: `ENGINE_BODY_WORDS` (11) words per body (peak, mass, 3 sums, 6 moments), where each frame starts, and a CRC-64 over the words |
 
 `engine_entropy_set` loads each crystal through its proof and projects the history
-(`analysis/entropy_history`). Each voxel's flips must retain parity with its net change, or the sample errors ("entropy
+(`../includes/entropy_history`). Each voxel's flips must retain parity with its net change, or the sample errors ("entropy
 not conserved"). It then writes the history, reads it back and compares. With `retain` set, the step skips a sample whose
 history came from the current root of the crystal. `engine_entropy_cloud` reads only the cloud.
 
@@ -566,7 +566,7 @@ never touch the device, and they submit nothing.
 | `includes/entry/entry.h`, `includes/entry/entry_crystal.h`, `includes/entry/entry_*.c`, `includes/entry/entry_device.cu` | 1, 2, 3: the bridges of the crystal. They read the source, code, seal and list the crystal, and write its parent again. The engine and arto link the same files |
 | `includes/codecs/kcr/compression.h`, `includes/codecs/kcr/compression_context.c`, `includes/codecs/kcr/kcr_*.c`, `includes/codecs/kcr/compression_floors.cu`, `analysis/tower/tower.h`, `includes/codecs/tower/tower_device.h`, `includes/codecs/tower/tower_host.c`, `analysis/tower/tower_*.cu` | 3: the crystal's code is the context coder, plain C on the host, and the tower lifts on the device or in `tower_host.c`, one step shared by both (`tower_lifting.h`). A part with no device compresses and rebuilds a lattice with no CUDA. The tower can position reversible lookup edges between its floors (`TowerEdge`, a permutation of a coefficient's low bits), which `tower_lower` undoes in reverse order. `tower_record_lift` and `tower_record_lower` emit T and T⁻¹ as record floors into a caller's program, one block to a lane, each floor focused from a ruleset of lifting steps (`TowerLiftingStep`); with none named, the ruleset is the kernels' 5/3. The coefficients, the scratch, the flag and the mismatch count are cells of the pool of the device. `tower_reserve_bytes` gives the bytes of those cells for a lattice before any device work, which the driver declares. The context code takes no device memory |
 | `analysis/residual/residual.{cu,h}`, `analysis/residual_survey/residual_survey.{cu,h}`, `analysis/unit_sweep/unit_sweep.{cu,h}` | 4 |
-| `analysis/entropy_history/entropy_history.{cu,h}` | 4 |
+| `../includes/entropy_history/entropy_history.{cu,h}` | 4: an instrument that arto also reads |
 | `analysis/shift_agreement/shift_agreement.{c,h}`, `analysis/shift_agreement/shift_agreement_*.cu` | 4, 6: the lag at which two frames agree |
 | `analysis/period/period.h`, `analysis/period/period_*.cu` | 4: the period of each axis of one lattice, with the exact counts that decide it |
 | `analysis/golden_bands/golden_bands.{cu,h}` | 5: the bands a value falls into |

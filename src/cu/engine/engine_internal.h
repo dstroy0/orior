@@ -8,8 +8,8 @@
 #include "../../../includes/entry/entry_crystal.h"
 #include "engine.h"
 
+#include "../../../includes/entropy_history/entropy_history.h"
 #include "analysis/cycle/cycle.h"
-#include "analysis/entropy_history/entropy_history.h"
 #include "analysis/key_schedule/key_schedule.h"
 #include "analysis/keymath/keymath.h"
 #include "analysis/residual/residual.h"

@@ -2359,3 +2359,13 @@ The check joins the rows of each language of the Salishan extraction as word_web
 | the C web | 0.99 | 130,560 |
 
 The largest language, 2013_Nater, makes 2,470,016 pairs before the count. The pairs and the room of their sort take 79,040,512 bytes. Each pair is a cell of 16 bytes, and a corpus of the size of a file set can pass the pool. A web of that size thus needs a count of the pairs of each group before it takes cells, and that count is open.
+
+## The entropy history moves down to includes/ (R6)
+
+The entropy history counts the flips of each bit of each voxel in windows of 11 transitions. It also counts the cloud, the product of the densities of each pair of windows. The count of the flips of a bit tells a drawn plane from a plane of structure. The cloud tells how long a voxel keeps its memory. The catalog of noise reads both. The user asked that each instrument that the engine shares move down to includes/ as the work reaches it.
+
+src/cu/engine/analysis/entropy_history moves to includes/entropy_history, with its test and its unit wrapper beside the others of includes/. Its header took the error frame and the history from the engine's config. It now takes them from includes/error_frame and includes/file_defs/krep. Its body took its cells of the device through the list of tessera_job, and tessera leaves the tree. The body now takes them from the platform calls under that list, in the same order. It gives them back newest first, as the list did.
+
+The host pass of clang-23 checks the 7 files that reach the history. Six of them pass: the history, its wrapper, its test, `engine_history.cu` and the two files of the sim knf_identity. The file `score_sample.cu` of the example of cell tracking fails on `engine_object_reserve`, which b587a2b66 took out of the engine before this move. That find stays open.
+
+The history runs only on the device. The program arto on a host with no device thus needs a host body of the same counts. That body changes four builds, and it goes to the user first.
