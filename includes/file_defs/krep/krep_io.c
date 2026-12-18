@@ -291,6 +291,8 @@ void krep_crystal_words(const EngineStream *stream, unsigned long long head[KREP
     head[KREP_HEAD_PARENT_CHANNELS] = stream->parent.channels;
     head[KREP_HEAD_PARENT_CHANNEL] = stream->parent.channel;
     head[KREP_HEAD_BASIS] = stream->basis;
+    head[KREP_HEAD_RANKS] = stream->ranks;
+    head[KREP_HEAD_RANK_BITS] = stream->rank_bits;
 }
 
 // the base of a crystal file, and of a shard's first crystal
@@ -467,6 +469,8 @@ int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, const uns
     stream->parent.channels = head[KREP_HEAD_PARENT_CHANNELS];
     stream->parent.channel = head[KREP_HEAD_PARENT_CHANNEL];
     stream->basis = head[KREP_HEAD_BASIS];
+    stream->ranks = head[KREP_HEAD_RANKS];
+    stream->rank_bits = head[KREP_HEAD_RANK_BITS];
     const unsigned long long lanes = ok ? krep_lanes(stream->extent) : 0ULL;
     // a rule outside tower_level.h's set gives no level, and bits 8 to 31 name nothing
     const int based = (KREP_BASIS_RULE(stream->basis) <= TOWER_LEVEL_LAST) &&
@@ -479,8 +483,16 @@ int krep_crystal_head_from(const void *subject, KrepFileRead *crystal, const uns
                           (element_bytes == 8u)) &&
                          (KREP_PARENT_ELEMENT_TYPE(stream->parent.element) <= 2u) &&
                          (stream->parent.channels != 0ULL) && (stream->parent.channel < stream->parent.channels);
+    // A stream of ranks codes an element of 4 or 8 bytes, with no basis. Its ranks' part ends within the stream, and
+    // its table starts at the next limb. A head of no ranks holds no rank bits
+    const unsigned long long rank_limb_bits = 32ULL * ((stream->rank_bits + 31ULL) / 32ULL);
+    const int ranked =
+        (stream->ranks == 0ULL)
+            ? (stream->rank_bits == 0ULL)
+            : ((stream->ranks <= KREP_RANKS_MOST) && (element_bytes >= 4u) && (stream->basis == 0ULL) &&
+               (stream->rank_bits != 0ULL) && (stream->rank_bits <= stream->bits) && (rank_limb_bits < stream->bits));
     return ok && KREP_CHECK((lanes != 0ULL) && (stream->chunks <= lanes) && (stream->bits <= (64ULL * lanes)) &&
-                                parented && based,
+                                parented && based && ranked,
                             head, error, ENGINE_ERROR_LOGIC);
 }
 

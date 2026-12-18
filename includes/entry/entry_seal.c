@@ -176,7 +176,8 @@ static int entry_seal_sample(const EngineStream *stream, EngineSeal *seal, Engin
         stream->extent[0],       stream->extent[1],      stream->extent[2],      stream->extent[3],
         stream->chunks,          stream->bits,           stream->lane_offset,    stream->leaves,
         seal->lane_count,        stream->parent.format,  stream->parent.element, stream->parent.axes,
-        stream->parent.channels, stream->parent.channel, stream->basis};
+        stream->parent.channels, stream->parent.channel, stream->basis,          stream->ranks,
+        stream->rank_bits};
     unsigned char byte[(8u * ENTRY_SAMPLE_WORDS) + (ENTRY_SAMPLE_ROOTS * ENGINE_SIGNUM_BYTES)];
     entry_words_place(byte, words, ENTRY_SAMPLE_WORDS);
     unsigned char *const roots = &byte[8u * ENTRY_SAMPLE_WORDS];

@@ -3124,3 +3124,106 @@ census, since its data are records.
 | the table at each rank against each sample | 12 of 12 sets, 0 samples differ |
 
 The crystal thus takes F1 with steps. The ingest prices the ranks and the words of a wide element and keeps the smaller.
+
+## The rank form in arto, against main, and its costs (R6)
+
+The crystal now takes the rank form that the last entry priced. Head word 13 counts the distinct values of a wide
+element, and word 14 holds the bits of the ranks' part. The table's steps follow from the next limb. The lanes stay
+the element's words, and the seal holds them in either form. An element of 4 or 8 bytes codes both forms, and the
+crystal keeps the smaller. A crystal, a whole image of a shard and a tile of a batch all choose so.
+
+Each set went through main's arto at 29764a26a and through the rank form's build, one run at a time. Each crystal
+passed `arto -t`, and `arto -d` wrote each source back byte for byte. The table gives the crystal's bytes. A shard
+holds its construction set inside, and a crystal's lies beside it, the same in both builds.
+
+| set | elements | main | the rank form |
+|---|---|---|---|
+| TESS s0001 1-1, 4 frames | int32 | 7,712,143 to 7,764,227 | 3,878,826 to 3,889,546 |
+| TESS s0001 3-2, 4 frames | int32 | 7,551,519 to 7,565,235 | 3,944,646 to 3,954,570 |
+| TESS s0040 2-4, 4 frames | int32 | 8,308,467 to 8,341,359 | 4,260,950 to 4,266,194 |
+| astropy 1904-66_AZP | float32 | 114,103 | 104,354 |
+| astropy wcs dist | float32 | 12,940 | 12,940 |
+| astropy ie6d07ujq_wcs, a shard | float32 | 17,355 | 4,122 |
+| NASA FGSf64y0106m | int32 | 640,735 | 480,746 |
+| NASA FOSy19g0309t | float32 | 12,198 | 12,198 |
+| NASA HRSz0yd020fm | float32 | 23,314 | 23,314 |
+| NASA NICMOS n4hk12010, a shard | float32 | 533,477 | 498,172 |
+| NASA WFPC2ASSN u5780205bx | float32 | 35,693 | 35,343 |
+| NASA FOC x38i0101t, 991,184 values | float32 | 3,348,480 | 3,348,480 |
+| NASA WFPC2 u5780205r, 159,674 values | float32 | 651,425 | 651,425 |
+
+The 12 TESS frames come to 94,489,132 bytes on main and 48,386,044 in the rank form. The two images of more than
+65,536 values keep their words. On the three images of near one value a sample, the words win, and the crystal keeps
+them.
+
+Five sets of 16 bits check that nothing else moves:
+
+| set | source | main | the rank form |
+|---|---|---|---|
+| HST ACS j6la01umq, a shard | 34,344,000 | 15,985,607 | 15,985,607 |
+| Keck LRIS 41155 | 9,221,760 | 4,756,795 | 4,756,795 |
+| SDSS cube, camcol 1 | 12,810,240 | 3,870,821 | 3,870,821 |
+| Sentinel-2 B05 TIFF | 47,586,267 | 23,992,231 | 23,992,231 |
+| JWST NIRCam uncal | 100,716,480 | 43,832,498 | 43,832,498 |
+
+Each of the 27 sets writes back byte for byte in both builds.
+
+### The gain against the time
+
+`arto -p` now times a ranks phase: the keys, their sort, each rank and the table, both ways. The lift and the code of
+the ranks and the table count in their own phases. One TESS frame, 4,438,608 samples, gives these milliseconds:
+
+| phase | main, encode | rank form, encode | main, decode | rank form, decode |
+|---|---|---|---|---|
+| lift or lower | 203 | 300 | 219 | 108 |
+| code or decode | 2,396 | 3,606 | 2,358 | 1,228 |
+| ranks | | 337 | | 28 |
+| seal | 256 | 205 | 128 | 102 |
+| total | 5,795 | 6,141 | 2,844 | 1,585 |
+
+The encode of the rank form codes the words too, and so it holds both. The ranks' own part is the difference: 97 ms of
+lift, 1,210 ms of code and 337 ms of ranks, 1,644 ms in all. The words take 2,599 ms. Where the rank form holds, it is
+thus the faster code as well as the smaller.
+
+The keep of the smaller costs the encode 346 ms in all on this frame. The
+decode saves 1,259 ms of each read. The frame gives 3,822,597 bytes for those 346 ms.
+
+| transform | order of the work | its gain here |
+|---|---|---|
+| keys from the words | n p | none of its own; the sort needs them |
+| the sort, a count a 16-bit word | n p | gives k = 10,066 values |
+| a rank a sample, a search of the keys | n log k | the ranks code in 1,210 ms, the words in 2,396 |
+| the table as steps | k | 6,384 to 7,244 bytes under the values (last entry) |
+| the decode: the keys from the steps, then a key a rank | k, then n | 28 ms; decode and lower take 1,336 against 2,577 |
+
+Here n counts samples, k distinct values and p planes of 16 bits. Each time is one run on the Pi, and the TESS encodes
+of main vary from 5,948 to 8,938 ms across the sweep. The bytes are exact, and the times give an order alone.
+
+### The transforms of this work on the key machine
+
+The key machine runs a straight-line program of exact integer steps, one lane a record (src/cu/engine/prg_sch). A
+program proves itself where the host and the device agree word for word. With an index, a lane reads any record of a
+member. A sweep's outputs can be the members of the next sweep. Each transform of the sieve and the rank form maps
+onto these parts as the table gives. The orders count n samples, k distinct values and p planes of 16 bits.
+
+| transform | its steps on the machine | sweeps | work on the machine | work on the host today |
+|---|---|---|---|---|
+| a float's key and back | AND of the sign, COMPARE with 0, XOR with the sign plus the flag times the sign less 1 | 1 | n | n |
+| a signed top word plus 2^15 | XOR with 0x8000 | 1 | n | n |
+| words joined to a key, and split again | PRODUCT by 2^16 and SUM; QUOTIENT and REMAINDER by 2^16 | 1 | n p | n p |
+| a quotient and remainder by a common step | QUOTIENT and REMAINDER, then PRODUCT and SUM back | 1 | n | n |
+| a CFA place of a sample | LANE, then REMAINDER by the row and by 2 | 1 | n | n |
+| a rank to its key, the decode | TABLE of 16 index bits, its entries the table's keys | 1 | n | n |
+| a key to its rank, the encode | 16 floors: TABLE of the keys at the place plus 2^j, COMPARE, a selector | 1 | n log k | n log k |
+| the table's steps | DIFFERENCE of record i and record i less 1, through the index | 1 | k | k |
+| the table's keys from its steps | a sum of record i and record i less 2^j through the index, each sweep on the last | at most 16 | k log k | k |
+| the sort of the keys | a network of compare and exchange, each stage a sweep through the index | 276 for TESS | n (log n)^2 | n p |
+
+Every row holds exact integers and runs with no branch. The decode of the rank form is one TABLE step and the turn
+of a float, one sweep. The encode's search is one sweep of 16 floors. The table's own work is over k values, at most
+65,536.
+
+The sort costs the machine (log n)^2 passes, against p passes of a count on the host. For the 4,438,608 samples
+of a TESS frame, that is 276 sweeps against 2 passes. The sort thus stays on the host unless a device run proves
+otherwise. The machine lives in the engine, and arto links no engine. These are candidates for the engine's session,
+untested.

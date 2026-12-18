@@ -36,6 +36,9 @@ extern "C"
         EngineParent parent;
         // 0, or the rule and the crystal whose level the stream's lanes take away (kcr.h)
         unsigned long long basis;
+        // 0, or the count of the element's distinct values and the bits of the ranks' part of the stream (kcr.h)
+        unsigned long long ranks;
+        unsigned long long rank_bits;
         const unsigned long long *offsets;
         const unsigned int *stream;
     } EngineStream;

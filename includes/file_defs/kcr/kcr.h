@@ -6,7 +6,7 @@
 
 #define KREP_TYPE_CRYSTAL "KCR\0"
 
-#define KREP_CRYSTAL_HEAD_WORDS 13u
+#define KREP_CRYSTAL_HEAD_WORDS 15u
 
 // The roots of the seal of a crystal in a shard: the sample root and the stream root. These are the first two roots of
 // the seal (EngineSealRoot). A crystal file of its own holds all four (ENGINE_SEAL_ROOTS)
@@ -38,8 +38,19 @@ typedef enum
     KREP_HEAD_PARENT_AXES = 9,
     KREP_HEAD_PARENT_CHANNELS = 10,
     KREP_HEAD_PARENT_CHANNEL = 11,
-    KREP_HEAD_BASIS = 12
+    KREP_HEAD_BASIS = 12,
+    KREP_HEAD_RANKS = 13,
+    KREP_HEAD_RANK_BITS = 14
 } KrepCrystalHead;
+
+// The ranks words. A wide element of few distinct values codes far smaller as its rank among them than as its words.
+// A TESS frame of 32-bit samples takes 3,889,546 bytes so, and 7,712,143 as its words (the ledger).
+//
+// The ranks word is 0 where the stream codes the lanes. Otherwise it counts the element's distinct values, at most
+// KREP_RANKS_MOST. The stream then codes the rank of each element as one plane, in its first rank-bits bits. The table
+// of the distinct values follows from the next 32-bit limb, as kcr's own code (entry_listing.c). The lanes stay the
+// element's words in each case. The seal thus holds the same lanes in either form
+#define KREP_RANKS_MOST 65536ULL
 
 // The bytes of a head at most: the mask and each word in 10 bytes. A reader of one crystal in a shard reads this
 // much of the first crystal for its base

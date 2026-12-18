@@ -19,10 +19,10 @@
 #define KREP_IO(condition_, evacaddr_, error_)                                                                         \
     engine_io_check((condition_), ENGINE_MODULE_KREP, (unsigned int)__LINE__, (const void *)(evacaddr_), (error_))
 
-_Static_assert(KREP_HEAD_BASIS + 1 == KREP_CRYSTAL_HEAD_WORDS, "the crystal's head words end at its basis");
+_Static_assert(KREP_HEAD_RANK_BITS + 1 == KREP_CRYSTAL_HEAD_WORDS, "the crystal's head words end at its rank bits");
 
-// the mask of a head holds a bit for each word in one length of at most 2 bytes
-_Static_assert(KREP_CRYSTAL_HEAD_WORDS <= 14u, "a head's mask fits 14 bits");
+// the mask of a head holds a bit for each word in one length of at most 3 bytes
+_Static_assert(KREP_CRYSTAL_HEAD_WORDS <= 21u, "a head's mask fits 21 bits");
 
 _Static_assert(sizeof(EngineSignum) == ENGINE_SIGNUM_BYTES, "a signum is its 32 bytes and nothing more");
 

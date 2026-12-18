@@ -9,6 +9,40 @@
 #include "entry_names.h"
 #include "memoria_operor/memoria_operor.h"
 
+// An element of 4 or 8 bytes codes too as its ranks among its distinct values (kcr.h), and the crystal keeps the
+// smaller against its `base`. The ranks win where the element takes few values, the words where nearly each sample
+// holds a value of its own (the ledger). The lanes and the seal stay the same in either form.
+//
+// `written` holds the stream of words in `cells`, its head words set. Where the ranks win, `written`, `cells` and
+// `floors` take theirs. A stream on a basis keeps its words. 1, or 0 with the error set
+static int entry_ranks_kept(const unsigned short *lanes, EngineStream *written, CompressionCells *cells,
+                            unsigned int *floors, const unsigned long long *base, EngineError *error)
+{
+    if ((entry_parent_planes(written->parent.element) < 2u) || (written->basis != 0ULL))
+    {
+        return 1;
+    }
+    CompressionCells rank_cells;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &rank_cells, .bytes = sizeof(rank_cells), .val = 0);
+    EngineStream ranked;
+    unsigned int rank_floors = 0u;
+    const int ok =
+        entry_ranks_encode(lanes, written->extent, written->parent.element, &rank_cells, &ranked, &rank_floors, error);
+    ranked.lane_offset = written->lane_offset;
+    ranked.leaves = written->leaves;
+    ranked.parent = written->parent;
+    if (ok && (ranked.ranks != 0ULL) && (krep_crystal_bytes(&ranked, base) < krep_crystal_bytes(written, base)))
+    {
+        const CompressionCells words_cells = *cells;
+        *cells = rank_cells;
+        rank_cells = words_cells;
+        *written = ranked;
+        *floors = rank_floors;
+    }
+    compression_cells_release(&rank_cells);
+    return ok;
+}
+
 int entry_crystal_ingest(const EntryCrystalIngest *ingest)
 {
     EngineError *const error = ingest->error;
@@ -56,6 +90,7 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     written.lane_offset = lane_offset;
     written.leaves = side.leaves;
     written.parent = parent;
+    ok = ok && entry_ranks_kept(host_lanes, &written, &cells, &floors, NULL, error);
     ok = ok && entry_seal_make(host_lanes, &written, &side, &seal, error);
     // A construction set left at the path by an earlier crystal would sit beside this one, and fail against its seal.
     // The ingest thus takes it away before it writes the pair
@@ -811,6 +846,7 @@ static int entry_shard_part(const EntryCrystalIngest *ingest, const EngineSideBy
     written->leaves = side->leaves;
     written->parent = parent;
     written->basis = basis;
+    ok = ok && entry_ranks_kept(host_lanes, written, &cells, &floors, writer->base, error);
     ok = ok && entry_seal_make(host_lanes, written, side, &seal, error);
     const unsigned long long bytes = ok ? krep_crystal_bytes(written, writer->base) : 0ULL;
     // the crystal's bytes end with this call: a cell of the temporary tier
@@ -1150,7 +1186,8 @@ static int entry_batch_sealed(const EntryCrystalIngest *ingest, const EngineSide
     EngineStream *const written = &tile->written;
     unsigned long long extent[4];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = written->extent, .bytes = sizeof(extent));
-    int ok = entry_seal_make(tile->host_lanes, written, side, &tile->seal, error);
+    int ok = entry_ranks_kept(tile->host_lanes, written, &tile->cells, &tile->floors, writer->base, error) &&
+             entry_seal_make(tile->host_lanes, written, side, &tile->seal, error);
     tile->bytes = ok ? krep_crystal_bytes(written, writer->base) : 0ULL;
     // the tile holds its crystal until its batch drops it, inside the ingest's call: a cell of the temporary tier
     tile->crystal = ok ? (unsigned char *)platform_cell_taken((size_t)tile->bytes + 1u, platform_place_g_program_owner,

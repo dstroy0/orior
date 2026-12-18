@@ -226,7 +226,9 @@ extern "C"
     unsigned long long entry_memory_budget(unsigned long long memory);
 
     // The phases of the work on a crystal, each timed apart. No phase holds another. The phases are the side pass of a
-    // grid, the read of the source, the lift, the code and the seal. Then the decode, the lower and the write back
+    // grid, the read of the source, the lift, the code and the seal. Then the decode, the lower and the write back. The
+    // ranks phase is a wide element's keys, their sort, each rank and the table, both ways (kcr.h). The lift and the
+    // code of the ranks and the table count in their own phases
     typedef enum
     {
         ENTRY_PHASE_SIDE = 0,
@@ -237,6 +239,7 @@ extern "C"
         ENTRY_PHASE_DECODE,
         ENTRY_PHASE_LOWER,
         ENTRY_PHASE_WRITE_BACK,
+        ENTRY_PHASE_RANKS,
         ENTRY_PHASE_COUNT
     } EntryPhase;
 
@@ -263,6 +266,13 @@ extern "C"
     // in `cells`, the caller's, until its next encode into them. 1, or 0 with the error set
     int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                           CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error);
+
+    // The lanes of a wide `element` of 4 or 8 bytes, as kcr.h's ranks: the rank of each among its distinct values,
+    // then their table. The stream lies in `cells`, the caller's. Its ranks word counts the values.
+    // An element of more than KREP_RANKS_MOST values gets no stream, and its ranks word stays 0. 1, or 0 with the
+    // error set
+    int entry_ranks_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned long long element,
+                           CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error);
 
     // The encode of entry_iapx_encode in its parts, as a batch of crystals runs it. The lift takes the samples `lanes`
     // into `coefficients`, a cell of the caller of the lanes of the extent. The begin of the code waits in the slots
