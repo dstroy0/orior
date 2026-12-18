@@ -2790,3 +2790,24 @@ A sign is the offer's change against the source alone. The squares never cost le
 | the catalog's rows against the Lean | 38 of 38 equal |
 | arto with the squares, built by build_arto.sh on the Pi | no warning |
 | the restores of the 29 runs of the two passes and the 12 runs of the squares | each gives every sample back |
+
+## The rest priced with the frames apart (R6)
+
+The frames-apart build of 17 December codes each frame of a stack as a tower of its own. Its switch, ENTRY_FRAMES_APART, is not on main. A scratch build of the two-pass sieve priced the source and each rest both ways, and took the smaller. Its points lie in one row, as in the run before the squares. It ran the 31 sets on the Raspberry Pi 5, beside the two-pass run.
+
+The table holds the sets where the two runs differ. On the other 23 of the 28 sets that both finished, the starts and the ends are equal.
+
+| set | kcr | kcr, the smaller form | the two passes | the two passes, the smaller form | kept, the smaller form |
+|---|---|---|---|---|---|
+| OBXXXX1A_2frame | 102,890 | 67,434 | 53,396 | 53,396 | the row bands |
+| ccd_light | 25,870,651 | 25,566,959 | 25,739,924 | 25,560,379 | the ranks of the values |
+| eCT_Supplemental | 114,638 | 96,514 | 86,294 | 75,198 | the ranks of the values |
+| sdss_cube | 3,875,935 | 3,801,755 | 3,856,124 | 3,801,383 | the ranks of the values |
+| ccd_bias | 110,031,704 | 110,002,456 | 110,013,520 | 109,940,268 | the ranks of the values |
+| the 28 sets | 595,324,818 | 594,864,118 | 574,307,077 | 573,988,443 | |
+
+On the 28 sets the smaller form ends 318,634 bytes under the two passes. Every restore of the 29 runs that finished gives every sample back. The gains of the sieve and of the frames apart do not add. On OBXXXX1A_2frame the frames apart take kcr from 102,890 bytes to 67,434, and both sieves end at 53,396.
+
+With the frames apart, the sieve keeps the ranks alone on ccd_light, eCT_Supplemental and sdss_cube. In the whole form it also kept the level of each frame, the mean image, or both. A hypothesis: the tower of each frame holds the frame's level at its root, and a term for the level then has nothing to take. No run tests it yet.
+
+The run on hst_acs failed, since the out-of-memory killer took arto at 4,988,752 kB with the two-pass run beside it. The run on organoid_l0c0 failed in the one row of its points, as in the two-pass run. The run on hela01 finished, at 44,967,541 bytes with the level of each frame, 247 under kcr.
