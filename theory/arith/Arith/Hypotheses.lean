@@ -1,22 +1,24 @@
 import Arith.MinMax
 import Arith.RootWhole
+import Arith.Round
 
 /-!
 # arith, the tests of the hypotheses
 
-Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean` and `RootWhole.lean`
-holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same
-time. So no theorem holds only because no value meets its hypotheses.
+Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`
+and `Round.lean` holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem
+hold at the same time. So no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `round_exact` are its ends: the least subnormal, the greatest finite double, and 1. The witnesses of
 `whole_value` are one double in each branch of `arith_whole`: 0.5 below the point, 2.5 with the point inside the
 fraction, and `2 ^ 60` past it. The witnesses of `floor_value` and `ceil_value` are 2.5 and -2.5. The witnesses of
-`rootWhole_exact` are 0 and the greatest word.
+`round_value` are 2.5, -2.5 and 2.25, one in each branch of `arith_round`. The witnesses of `rootWhole_exact` are 0 and
+the greatest word.
 -/
 
 namespace Arith.Hypotheses
 
-open Arith Arith.Exact Arith.Bits Arith.Whole Arith.Floor Arith.Functions
+open Arith Arith.Exact Arith.Bits Arith.Whole Arith.Floor Arith.Round Arith.Functions
 
 /-! ## The power of two of a rational -/
 
@@ -106,6 +108,40 @@ theorem add_witness :
 
 /-- `integer_exact` at its ends, 1 and `2 ^ 52`. -/
 theorem integer_witness : (0 < 1 ∧ 1 ≤ 2 ^ 52) ∧ (0 < 2 ^ 52 ∧ 2 ^ 52 ≤ 2 ^ 52) := by decide
+
+/-! ## The round to the nearest whole value -/
+
+/-- The bits of 2.25. `round` keeps its whole part 2. -/
+def twoAndQuarter : Nat := 0x4002000000000000
+
+/-- `fraction_exact` and `round_value` take finite bits below `2 ^ 64`. 2.5, -2.5 and 2.25 meet them. `round` steps
+2.5 up, steps -2.5 down, and keeps the whole part of 2.25. -/
+theorem round_witness :
+    (twoAndHalf < 2 ^ 64 ∧ binary64.finite twoAndHalf = true) ∧
+      (negTwoAndHalf < 2 ^ 64 ∧ binary64.finite negTwoAndHalf = true) ∧
+      (twoAndQuarter < 2 ^ 64 ∧ binary64.finite twoAndQuarter = true) := by
+  decide
+
+/-- `add_value` at 1 and -1: a sum of 0, the significand 0 at the power 0. -/
+theorem add_value_witness :
+    binary64.finite one = true ∧ binary64.finite (binary64.neg one) = true ∧ 0 < 2 ^ 53 ∧
+      -1074 ≤ (0 : Int) ∧ ((Nat.log2 0 : Nat) : Int) + 0 ≤ 1023 ∧
+      binary64.value one + binary64.value (binary64.neg one) = signOf false * ((0 : Nat) : Rat) * pow2 0 := by
+  obtain ⟨nfin, -, nval, -⟩ := neg_facts one one_facts.2.2.2 one_facts.1
+  refine ⟨one_facts.1, nfin, by decide, by decide, by decide, ?_⟩
+  rw [nval, one_facts.2.2.1, pow2_zero]
+  simp only [signOf, Bool.false_eq_true, ↓reduceIte]
+  grind
+
+/-- `eq_finite` takes finite bits. The bits of 1 and of 1/2 are such bits. -/
+theorem eq_witness : binary64.finite one = true ∧ binary64.finite Functions.half = true :=
+  ⟨one_facts.1, half_facts.1⟩
+
+/-- `half_gap` at 1 and 1/2. -/
+theorem half_gap_witness : (1 : Rat) - 1 / 2 = 1 / 2 := by grind
+
+/-- `round_nearest` takes the whole part toward 0 of the value. Each value has one. -/
+theorem nearest_witness (v : Rat) : ∃ T : Int, T = if v < 0 then -((-v).floor) else v.floor := ⟨_, rfl⟩
 
 /-! ## The least, the greatest and the clamp -/
 

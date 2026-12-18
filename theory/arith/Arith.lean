@@ -7,4 +7,5 @@ import Arith.Whole
 import Arith.Floor
 import Arith.MinMax
 import Arith.RootWhole
+import Arith.Round
 import Arith.Hypotheses

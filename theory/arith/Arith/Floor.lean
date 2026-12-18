@@ -76,7 +76,7 @@ theorem neg_facts (y : Nat) (hy : y < 2 ^ 64) (hfin : binary64.finite y = true) 
     cases s <;> simp [signPart] <;> omega
   rw [flip]
   obtain ⟨sign_n, field_n, fraction_n⟩ := fields (!s) f r hf hr
-  refine ⟨finite_of_field _ (by rw [field_n]; omega), by simp [sign_n, sign_y], ?_,
+  refine ⟨finite_of_field _ (by rw [field_n]; omega), by simp [sign_n], ?_,
     by cases s <;> simp [signPart] <;> omega⟩
   unfold Format.value Format.significand Format.scale
   rw [field_n, fraction_n, sign_n, field_y, fraction_y, sign_y]
@@ -96,12 +96,12 @@ theorem truncate_facts (v : Rat) (T : Int) (hT : T = if v < 0 then -((-v).floor)
     subst h
     exact Rat.floor_intCast 0
   by_cases neg : v < 0
-  · rw [if_pos neg] at hT
+  · rw [ite_eq_left neg] at hT
     subst hT
     rw [Rat.intCast_neg]
     refine ⟨⟨fun _ => ⟨neg, by grind⟩, fun h => ⟨by grind, by grind⟩⟩,
       ⟨fun h => by grind, fun _ => ⟨by grind, by grind⟩⟩⟩
-  · rw [if_neg neg] at hT
+  · rw [ite_eq_right neg] at hT
     subst hT
     have above : (v.floor : Rat) < v → 0 < v := by
       intro h

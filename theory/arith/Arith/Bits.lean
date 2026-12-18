@@ -53,8 +53,8 @@ theorem and_two_pow (x n : Nat) : x &&& 2 ^ n = if x.testBit n then 2 ^ n else 0
   rw [Nat.testBit_and, Nat.testBit_two_pow]
   by_cases hi : n = i
   · subst hi
-    by_cases hb : x.testBit n <;> simp [hb, Nat.testBit_two_pow]
-  · by_cases hb : x.testBit n <;> simp [hb, hi, Nat.testBit_two_pow]
+    by_cases hb : x.testBit n <;> simp [hb]
+  · by_cases hb : x.testBit n <;> simp [hb, hi]
 
 /-- The sign mask keeps the sign bit: `2 ^ 63` for a set sign, and 0 for a clear one. -/
 theorem sign_mask (x : Nat) : x &&& signMask = signPart (binary64.sign x) := by
