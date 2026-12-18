@@ -27,7 +27,7 @@
  */
 
 #include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/sift/orior.h"
+#include "../../../../../../includes/orior/orior.h"
 #include "embed_types.h"
 
 /* Long enough that an anchor spread is meaningful and short enough to stay a unit test. */

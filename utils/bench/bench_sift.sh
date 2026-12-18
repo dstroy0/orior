@@ -9,7 +9,7 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
-SIFT="$TOP/includes/sift"
+SIFT="$TOP/includes/orior"
 source "$TOP/includes/exact_types/exact_types.sh"
 OUT="$TOP/build/bench"
 mkdir -p "$OUT"

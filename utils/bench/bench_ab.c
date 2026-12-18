@@ -3,7 +3,7 @@
 #include "../../includes/arith/arith.h"
 #include "../../includes/codecs/sha256/sha256.h"
 #include "../../includes/platform/platform.h"
-#include "../../includes/sift/orior.h"
+#include "../../includes/orior/orior.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 

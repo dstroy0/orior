@@ -6,7 +6,7 @@
 #     python utils/maint/engine/check_arm_families.py
 #
 # The engine carries one operation per instruction set in two families: the steering scan in
-# includes/sift/scan_<set>.c and the exact arithmetic in
+# includes/orior/scan_<set>.c and the exact arithmetic in
 # src/engine/arithmetic/no_rounding/arm_<set>.c.
 # The CMake file states that a listing of the two directories names the same sets, because the
 # portable arm is the reference in each and every other set exists to be faster at an answer portable
@@ -26,7 +26,7 @@ from pathlib import Path
 # __file__ and not by walking up for a marker, since a marker the tree also produces can send the
 # resolution off the top of the drive.
 ROOT = Path(__file__).resolve().parents[3]
-SCAN_DIR = ROOT / "includes" / "sift"
+SCAN_DIR = ROOT / "includes" / "orior"
 ARM_DIR = ROOT / "includes" / "exact_types" / "integers"
 
 # The reference every other arm is graded against. A family without it has no baseline and errors.
@@ -56,7 +56,7 @@ def sets_in(directory, prefix):
 
 
 def main():
-    print("  arm family homogeneity, sift/scan_<set> against exact_types/integers/arm_<set>")
+    print("  arm family homogeneity, orior/scan_<set> against exact_types/integers/arm_<set>")
     print("  roots scanned:")
     print("    " + str(SCAN_DIR))
     print("    " + str(ARM_DIR))
@@ -107,7 +107,7 @@ def main():
             "scan_" + one + " has no matching arm_" + one + " in exact_types/integers/"
         )
     for one in sorted(arm_only):
-        problems.append("arm_" + one + " has no matching scan_" + one + " in includes/sift/")
+        problems.append("arm_" + one + " has no matching scan_" + one + " in includes/orior/")
 
     if problems:
         for one in problems:

@@ -2334,3 +2334,7 @@ The check of the arm families looked for two folders that no longer existed befo
 | `check_arm_families.py` | both families name the same 6 sets |
 
 Three builds fail on this Pi for causes outside the move, and they stay open. The shared library orior_host of CMake links the static MMgr, which is not position independent. The test programs of CMake link no source of the posix kernel. bench_sift.sh links no source of `arith_log2` and `arith_pow`.
+
+## The instrument takes the name orior (R6)
+
+The user named the folder of the sift orior, after its files. includes/sift is now includes/orior. Its tests are in utils/test/includes/orior, and its unit wrapper in utils/test/includes/unit/orior. The same checks pass: 28 of 28 files compile alone, the host pass of clang passes 2 of 2, and both arm families name the same 6 sets.

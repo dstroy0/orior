@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // descent_placed.c: the cases that orior's descent places for a relation, and its verdict on each arrangement
 #include "descent_placed.h"
-#include "../../../../../../includes/sift/orior.h"
+#include "../../../../../../includes/orior/orior.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the needle at its longest: the ladder's cases, then the sweep's words

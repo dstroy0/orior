@@ -30,7 +30,7 @@
  *       the upper bound orior_field_pair_project documents has not been measured.
  *
  * @note WHY THE SUITE DID NOT CATCH IT. The one projected search in test_steer builds its rank
- *       needle by copying out of the corpus's own projected ranks (`utils/test/includes/sift/test_steer_*.c`,
+ *       needle by copying out of the corpus's own projected ranks (`utils/test/includes/orior/test_steer_*.c`,
  *       the loop filling `rank_needle`). Its needle and corpus come from one population by
  *       construction and the two orders could never disagree.
  */

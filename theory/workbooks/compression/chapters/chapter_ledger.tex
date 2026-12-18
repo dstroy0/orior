@@ -3561,3 +3561,7 @@ the device scan and its unit wrapper, the host pass of clang & 2 of 2 pass \\
 }
 
 Three builds fail on this Pi for causes outside the move, and they stay open. The shared library orior\_\allowbreak{}host of CMake links the static MMgr, which is not position independent. The test programs of CMake link no source of the posix kernel. bench\_\allowbreak{}sift.sh links no source of \texttt{arith\_\allowbreak{}log2} and \texttt{arith\_\allowbreak{}pow}.
+
+\section{\texorpdfstring{The instrument takes the name orior (R6)}{The instrument takes the name orior (R6)}}
+
+The user named the folder of the sift orior, after its files. includes/sift is now includes/orior. Its tests are in utils/test/includes/orior, and its unit wrapper in utils/test/includes/unit/orior. The same checks pass: 28 of 28 files compile alone, the host pass of clang passes 2 of 2, and both arm families name the same 6 sets.

@@ -144,7 +144,7 @@ extern "C"
      *       Past 256 classes, every class at place 255 or later takes rank 255. Alignments whose symbols differ can
      *       then agree on every rank. The full compare of the byte engine cannot remove them, because on rank fields it
      *       compares ranks. The count is then an upper bound, and it never falls below the symbol count. Case 13 in
-     *       utils/test/includes/sift/test_adversarial_*.c measures it above: 44 against 1 on a 300-class
+     *       utils/test/includes/orior/test_adversarial_*.c measures it above: 44 against 1 on a 300-class
      *       field.
      *
      *       For an exact count past 256 classes, check the rank survivors against the symbols through the oracle, or

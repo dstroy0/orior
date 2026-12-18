@@ -22,7 +22,7 @@
 #   steer   test_steer, the engine's consumer of the exact integer
 #
 # The engine itself needs 8 limbs. Its dispatch rule reaches 143 bits on a 64 bit census, and
-# includes/sift/orior_internal.h errors on a narrower width at compile time. Below 8 limbs the
+# includes/orior/orior_internal.h errors on a narrower width at compile time. Below 8 limbs the
 # steer column reads "-", since there is no engine at that width to grade. The exact integer is graded at
 # every width regardless.
 #

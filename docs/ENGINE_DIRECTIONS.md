@@ -189,7 +189,7 @@ The destroy rule catches what the prediction missed, and the gap between them is
 The header states the plan cost as a worst case, and does not measure it. `orior_steer_sweep_probes`
 performs about `wanted * needle_len^2 * max_length^2 * alignments / sample_stride` byte comparisons
 at worst, which exceeds the scan it plans for on any but a short needle
-([`orior_descent.h:325-332`](https://github.com/dstroy0/orior/blob/main/includes/sift/orior_descent.h#L325-L332)). That is the engine's
+([`orior_descent.h:325-332`](https://github.com/dstroy0/orior/blob/main/includes/orior/orior_descent.h#L325-L332)). That is the engine's
 sharpest open cost problem, and the determinant removes its dominant factor.
 
 The score of a candidate today walks the alignments. A score by determinant walks a `k` by `k`

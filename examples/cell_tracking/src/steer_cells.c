@@ -6,7 +6,7 @@
 #include "memoria_operor/memoria_operor.h"
 
 #include "../../../includes/platform/platform.h"
-#include "../../../includes/sift/orior.h"
+#include "../../../includes/orior/orior.h"
 
 typedef struct
 {
