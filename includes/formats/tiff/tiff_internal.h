@@ -178,13 +178,10 @@ typedef struct
     // file, and its part. A part holds the chunk's samples outside the image, and the chunk's bytes that its samples
     // do not give (tiff_bridge.c)
     unsigned int record;
-    // the holes as TiffHole records, hole_count of them in hole_capacity bytes
-    unsigned char *holes;
-    unsigned long long hole_count;
-    unsigned long long hole_capacity;
-    unsigned char *parts;
-    unsigned long long parts_bytes;
-    unsigned long long parts_capacity;
+    // The holes as TiffHole records, and the parts as one run of bytes. Both grow chunk by chunk across the read, and
+    // so they are on the movable tier. A zeroed scratch begins each at its first write (tiff_bridge.c)
+    PlatformArray holes;
+    PlatformText parts;
     unsigned char *recipe;
     unsigned long long recipe_capacity;
     // A Deflate chunk's bytes as its stream holds them, before the read undid its Predictor and byte order. The

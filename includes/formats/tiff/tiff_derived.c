@@ -325,8 +325,8 @@ static int tiff_derived_level_tried(TiffFile *file, TiffDerived *derived, const 
 // gives 0 and leaves the record as it was: one out of order, an empty one, or one the bridge cannot write
 static int tiff_derived_matched(TiffFile *file, TiffScratch *scratch, const TiffPage *page, const unsigned char *level)
 {
-    const unsigned long long holes = scratch->hole_count;
-    const unsigned long long parts = scratch->parts_bytes;
+    const unsigned long long holes = scratch->holes.count;
+    const unsigned long long parts = platform_text_size(&scratch->parts);
     const unsigned long long element_bytes = page->element_bytes;
     unsigned long long *offsets = NULL;
     unsigned long long *counts = NULL;
@@ -359,8 +359,13 @@ static int tiff_derived_matched(TiffFile *file, TiffScratch *scratch, const Tiff
     if (!tiff_derived_tried(file) || !matched)
     {
         scratch->record = 1u;
-        scratch->hole_count = holes;
-        scratch->parts_bytes = parts;
+        // a cut to fewer elements takes no room from the pool, and so it does not fail
+        (void)platform_array_counted(&scratch->holes, holes);
+        // a text that no write began has no cell to cut
+        if (scratch->parts.max != 0ULL)
+        {
+            platform_text_cut(&scratch->parts, parts);
+        }
         return 0;
     }
     return 1;
