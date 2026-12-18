@@ -234,12 +234,12 @@ int qry_member_file(const char *path, const QryRecord **record)
         return 1;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = qry_member_file_mapped(path, &size);
+    const unsigned char *const bytes = platform_file_mapped(path, &size);
     const int appended = (bytes != NULL) && (size <= (QRY_WRITER_RING_BYTES / 2ULL)) &&
                          qry_member_append(name, bytes, size, QRY_ORDINARY);
     if (bytes != NULL)
     {
-        qry_member_file_unmapped(bytes, size);
+        platform_file_unmapped(bytes, size);
     }
     if (!appended)
     {

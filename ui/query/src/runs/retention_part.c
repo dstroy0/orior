@@ -182,10 +182,10 @@ static void query_size_walk(const CliEachNameIsFolderCfg *args)
         return;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = qry_member_file_mapped(path, &size);
+    const unsigned char *const bytes = platform_file_mapped(path, &size);
     if (bytes != NULL)
     {
-        qry_member_file_unmapped(bytes, size);
+        platform_file_unmapped(bytes, size);
         walk->total += size;
     }
 }
@@ -251,10 +251,10 @@ void query_crystals(const QueryRetentionContextOwnCtx *args)
         char text[QUERY_PATH_MAX_LEN + 4096u];
         VerbaLinea line = {text, sizeof(text), 0ULL};
         unsigned long long size = 0ULL;
-        const unsigned char *const mapped = qry_member_file_mapped(paths[at], &size);
+        const unsigned char *const mapped = platform_file_mapped(paths[at], &size);
         if (mapped != NULL)
         {
-            qry_member_file_unmapped(mapped, size);
+            platform_file_unmapped(mapped, size);
         }
         if (written && (EMBED_CALL(query_size_under, RetentionPartCtx, .folder = crystal_folder) >= size))
         {

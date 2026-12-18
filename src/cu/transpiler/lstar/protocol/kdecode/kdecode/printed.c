@@ -359,7 +359,7 @@ int kdecode_table(const char *path, const char *table, int raw, unsigned long lo
     static KdecodeContent s_contents[KDECODE_CONTENTS_MAX];
     KdecodeRun run = {table, from, to, max, s_blobs, 0u, s_texts, 0u, s_files, 0u, s_rows, 0u, s_contents, 0u, 0};
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = qry_member_file_mapped(path, &size);
+    const unsigned char *const bytes = platform_file_mapped(path, &size);
     const int read = kdecode_records_each(bytes, size, kdecode_blob, &run);
     if (!read || run.failed)
     {
@@ -439,7 +439,7 @@ int kdecode_table(const char *path, const char *table, int raw, unsigned long lo
     }
     if (bytes != NULL)
     {
-        qry_member_file_unmapped(bytes, size);
+        platform_file_unmapped(bytes, size);
     }
     return read && !run.failed;
 }

@@ -558,6 +558,49 @@ int platform_file_written(const char *path, const void *data, unsigned long long
     return platform_file_put(path, data, count, 1);
 }
 
+const unsigned char *platform_file_mapped(const char *path, unsigned long long *size)
+{
+    static const unsigned char s_none[1] = {0u};
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
+                            ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                                          FILE_ATTRIBUTE_NORMAL, NULL)
+                            : INVALID_HANDLE_VALUE;
+    LARGE_INTEGER length;
+    if ((file == INVALID_HANDLE_VALUE) || !GetFileSizeEx(file, &length))
+    {
+        if (file != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(file);
+        }
+        return NULL;
+    }
+    // a file's length is not negative
+    *size = (unsigned long long)length.QuadPart;
+    if (*size == 0ULL)
+    {
+        CloseHandle(file);
+        return s_none;
+    }
+    const HANDLE section = CreateFileMappingA(file, NULL, PAGE_READONLY, 0u, 0u, NULL);
+    CloseHandle(file);
+    if (section == NULL)
+    {
+        return NULL;
+    }
+    const unsigned char *const view = (const unsigned char *)MapViewOfFile(section, FILE_MAP_READ, 0u, 0u, 0u);
+    CloseHandle(section);
+    return view;
+}
+
+void platform_file_unmapped(const unsigned char *bytes, unsigned long long size)
+{
+    if ((bytes != NULL) && (size != 0ULL))
+    {
+        UnmapViewOfFile(bytes);
+    }
+}
+
 int platform_file_written_at(const char *path, unsigned long long at, const void *data, unsigned long long count)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];

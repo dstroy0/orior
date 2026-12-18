@@ -133,7 +133,7 @@ int krep_file_ended(KrepFileWrite *write, const char *path, int whole)
 {
     const int filed = whole && (write->cell != NULL) && mmgr_line_ok(&write->line) &&
                       ((unsigned long long)write->line.at == write->bytes) &&
-                      (qry_member_written(path, write->cell, write->bytes) != 0ULL);
+                      (krep_store_written(path, write->cell, write->bytes) != 0);
     platform_cell_released(write->cell, platform_place_g_program_owner);
     write->cell = NULL;
     return filed;
@@ -143,16 +143,14 @@ int krep_file_taken(KrepFileRead *read, const char *path)
 {
     read->at = 0ULL;
     read->size = 0ULL;
-    read->mapped = (qry_member_run() == NULL);
-    read->bytes = read->mapped ? qry_member_file_mapped(path, &read->size) : NULL;
-    return read->mapped ? (read->bytes != NULL) : qry_member_file_blob(path, &read->bytes, &read->size);
+    return krep_store_taken(path, &read->bytes, &read->size, &read->mapped);
 }
 
 void krep_file_given(KrepFileRead *read)
 {
     if (read->mapped && (read->bytes != NULL))
     {
-        qry_member_file_unmapped(read->bytes, read->size);
+        platform_file_unmapped(read->bytes, read->size);
     }
     read->bytes = NULL;
 }
@@ -759,7 +757,7 @@ int krep_shard_begun(const char *path, unsigned int parent, EngineError *error)
     unsigned char head[KREP_HEAD_BYTES + (4u * KSH_HEAD_LIMBS) + 1u];
     VerbaLinea line = mmgr_line_over((char *)head, sizeof(head));
     const unsigned int limbs[KSH_HEAD_LIMBS] = {KSH_FORMAT_PARTS, parent};
-    return KREP_CHECK(qry_member_run() == NULL, path, error, ENGINE_ERROR_REQUEST) &&
+    return KREP_CHECK(krep_store_whole() == 0, path, error, ENGINE_ERROR_REQUEST) &&
            KREP_IO(krep_head_write(&line, KREP_TYPE_SHARD) != 0, &line, error) &&
            KREP_IO(krep_limbs_write(&line, limbs, KSH_HEAD_LIMBS) != 0, &line, error) &&
            KREP_IO(platform_file_written(path, head, sizeof(head) - 1u) != 0, path, error);
@@ -826,7 +824,7 @@ int krep_shard_indexed(const char *path, unsigned int *parent, KrepShardPart *pa
     unsigned int limbs[KSH_HEAD_LIMBS] = {0u, 0u};
     KrepFileRead read = {head, sizeof(head), 0ULL, 0};
     int ok =
-        KREP_CHECK(qry_member_run() == NULL, &path, error, ENGINE_ERROR_REQUEST) &&
+        KREP_CHECK(krep_store_whole() == 0, &path, error, ENGINE_ERROR_REQUEST) &&
         KREP_IO(platform_file_size(path, &size) != 0, path, error) &&
         KREP_IO((platform_file_read_at(path, 0ULL, head, sizeof(head), &got) != 0) && (got == sizeof(head)), path,
                 error) &&

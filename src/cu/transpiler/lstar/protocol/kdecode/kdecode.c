@@ -150,7 +150,7 @@ int program_main(int count, char **words)
         const int mapped = (qry_member_run() == NULL);
         if (mapped)
         {
-            bytes = qry_member_file_mapped(words[given], &size);
+            bytes = platform_file_mapped(words[given], &size);
         }
         const int found = mapped ? (bytes != NULL) : qry_member_file_blob(words[given], &bytes, &size);
         const int k_file = found && (size >= KREP_HEAD_BYTES) &&
@@ -163,7 +163,7 @@ int program_main(int count, char **words)
         const int ran = !k_file && found && kdecode_run_whole(bytes, size);
         if (mapped && (bytes != NULL))
         {
-            qry_member_file_unmapped(bytes, size);
+            platform_file_unmapped(bytes, size);
         }
         if (!k_file)
         {

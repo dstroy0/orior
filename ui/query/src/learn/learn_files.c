@@ -176,13 +176,13 @@ int query_base_compile(const QueryLoopsContextErrMsgCfg *args)
     if (code == 0LL)
     {
         unsigned long long size = 0ULL;
-        const unsigned char *const bytes = qry_member_file_mapped(cubin, &size);
+        const unsigned char *const bytes = platform_file_mapped(cubin, &size);
         if (bytes != NULL)
         {
             const int appended = EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx,
                                             .writer = &args->run->writer, .name = "base_nvcc.cubin", .bytes = bytes,
                                             .size = size, .priority = QRY_ORDINARY, .err_msg = err_msg);
-            qry_member_file_unmapped(bytes, size);
+            platform_file_unmapped(bytes, size);
             if (!appended)
             {
                 return 0;

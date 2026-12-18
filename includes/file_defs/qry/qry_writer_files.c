@@ -188,7 +188,7 @@ static int qry_writer_file_in_place(QryShared *shared, const char *name, unsigne
                     qry_writer_additions_put(shared, &s_writing, hash, from);
     if (mapped)
     {
-        qry_member_file_unmapped(base, base_size);
+        platform_file_unmapped(base, base_size);
     }
     return ksg_writing_ended(&s_writing, put) && put;
 }
@@ -210,7 +210,7 @@ static const unsigned char *qry_writer_stream_mapped(const char *qry_path, const
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_stream + qry + 1u, .src = QRY_RECORD_BLOB(record),
                .bytes = (size_t)record->blob_length);
     s_stream[qry + 1u + (size_t)record->blob_length] = '\0';
-    return qry_member_file_mapped(s_stream, size);
+    return platform_file_mapped(s_stream, size);
 }
 
 // The file whose name is the `length` bytes at `name`, as the disk holds it, then the additions at `hash` from the
@@ -230,7 +230,7 @@ static int qry_writer_disk_placed(QryShared *shared, size_t top, const char *nam
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_disk + top + 1u, .src = name, .bytes = length);
     s_disk[top + 1u + length] = '\0';
     unsigned long long size = 0ULL;
-    const unsigned char *const base = qry_member_file_mapped(s_disk, &size);
+    const unsigned char *const base = platform_file_mapped(s_disk, &size);
     return qry_writer_file_in_place(shared, name, length, base, (base != NULL) ? size : 0ULL, base != NULL, hash, from);
 }
 

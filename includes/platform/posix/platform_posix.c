@@ -152,7 +152,7 @@ unsigned int platform_processors(void)
     return kernel_processors();
 }
 
-// the processors past which a core's siblings are not read: the masks hold sixty-four processors
+// the processors past which the call reads no sibling of a core: the masks hold sixty-four processors
 #define PLATFORM_CORE_PROCESSORS 64u
 
 // the most hex digits of one word of a mask that the mask keeps
@@ -486,6 +486,42 @@ static int platform_file_put(const char *path, const void *data, unsigned long l
 int platform_file_written(const char *path, const void *data, unsigned long long count)
 {
     return platform_file_put(path, data, count, 1);
+}
+
+const unsigned char *platform_file_mapped(const char *path, unsigned long long *size)
+{
+    static const unsigned char s_none[1] = {0u};
+    const int file = kernel_open(path, KERNEL_O_RDONLY, 0u);
+    KernelFacts st;
+    if ((file < 0) || (kernel_fstat(file, &st) != 0))
+    {
+        if (file >= 0)
+        {
+            kernel_close(file);
+        }
+        return NULL;
+    }
+    // a file's size is not negative
+    *size = (unsigned long long)st.st_size;
+    if (*size == 0ULL)
+    {
+        kernel_close(file);
+        return s_none;
+    }
+    // a file mapped whole is in memory, whose bytes a size_t counts
+    const void *const view = kernel_mmap(NULL, (size_t)*size, KERNEL_PROT_READ, KERNEL_MAP_PRIVATE, file, 0);
+    kernel_close(file);
+    return (view == KERNEL_MAP_FAILED) ? NULL : (const unsigned char *)view;
+}
+
+void platform_file_unmapped(const unsigned char *bytes, unsigned long long size)
+{
+    if ((bytes != NULL) && (size != 0ULL))
+    {
+        // the map took the bytes whole, and a size_t counts their size. The call munmap writes nothing through the
+        // address that it takes, which passes through an integer to reach its parameter
+        kernel_munmap((void *)(uintptr_t)bytes, (size_t)size);
+    }
 }
 
 int platform_file_written_at(const char *path, unsigned long long at, const void *data, unsigned long long count)

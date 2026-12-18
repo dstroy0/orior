@@ -2120,3 +2120,26 @@ The move of the bridges, 6f11a583f, passed every check on the Pi, and both build
 The host pass of clang 23 parses the CUDA of a .cu with no toolkit (`-x cuda --cuda-host-only -nocudainc`). It checks the declarations alone, and the code of the device stays with nvcc. On the Pi it found the same 8 failures in the 92 files that src/build_engine.sh compiles, and no others. After 88f548b35 it passes all 92. Over the 30 .cu files of the three example folders it fails one file, slide_score.cu, which no build compiles and which lacks its own includes. The pass now runs before each push of a move (host_pass.sh).
 
 Status: refuted, the claim that the Pi could not check the engine's build before a push.
+
+## arto links no part of qry, and its crystals carry no seal file (R3)
+
+The program arto linked qry's writer for one reason. The module krep wrote and read each k-file through qry. That path puts a file into a query run where one runs. arto never runs a query. Through that path, each crystal that arto wrote also took a .ksg seal beside it. The user decided earlier that arto writes no seal by default, and -s writes one.
+
+The user chose two bodies for krep's store, picked at the link. The header krep_store.h names three calls: a write, a read and the test for a run. The body krep_disk.c keeps the files on the disk with no seal, and arto links it. The body qry_krep_store.c keeps the old route. The engine and the CLI link it, and thus they do not change.
+
+The file map was the platform's own mmap under a name of qry. The user chose to rename it platform_file_mapped and move it into the platform, and 25 files took the new name.
+
+| arto | main, 8bade0e50 | after |
+|---|---|---|
+| sources of qry and ksg that it links | 8 | 0 |
+| symbols of qry_ or ksg_ in its binary | 24 | 0 |
+| bytes of its binary | 733,488 | 730,784 |
+| crystal bytes over the 28 files of the recheck | 48,546,400 | 48,546,400 |
+| .ksg files that it writes for them | 56 | 0 |
+| bytes of those seals | 6,197,120 | 0 |
+
+The crystals do not change, and each of the 28 files comes back byte for byte. The seal took 6,197,120 bytes on 48,546,400 bytes of crystal. That is the price of a .ksg wherever -s asks for one.
+
+The suite of the map, test_platform_posix, calls the pool of the CLI, and the Pi builds it only through the harness. The same map ran in each read of the recheck, since every crystal comes back through platform_file_mapped. The three files of Windows compile with the headers of MinGW and no error.
+
+The recheck passed: ksg 2, ljpeg 67, dicom_write 53, fits_read 288, tiff_bridge 275, tiff_shard 464 and tiff_subfile 11, with 0 failed. The store check passed 58 checks, the name check 12 with each map, the level check 22 and the shard check 15. The CLI and kdecode build, and the host pass of clang passes all 92 files of the engine. Status: built; the crystals do not change.

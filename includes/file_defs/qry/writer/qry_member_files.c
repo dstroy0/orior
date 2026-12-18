@@ -211,7 +211,7 @@ static int qry_member_file_joined(const char *path, const char *name, size_t len
     {
         mapped = qry_member_stream_path((const char *)QRY_RECORD_BLOB(whole), (size_t)whole->blob_length, stream,
                                         sizeof(stream));
-        base = mapped ? qry_member_file_mapped(stream, &base_size) : NULL;
+        base = mapped ? platform_file_mapped(stream, &base_size) : NULL;
         if (base == NULL)
         {
             return 0;
@@ -220,7 +220,7 @@ static int qry_member_file_joined(const char *path, const char *name, size_t len
     else
     {
         // the disk's file, which the additions go after. A file that the disk does not hold is empty
-        base = qry_member_file_mapped(path, &base_size);
+        base = platform_file_mapped(path, &base_size);
         mapped = (base != NULL);
         base_size = mapped ? base_size : 0ULL;
     }
@@ -233,7 +233,7 @@ static int qry_member_file_joined(const char *path, const char *name, size_t len
     }
     if (mapped)
     {
-        qry_member_file_unmapped(base, base_size);
+        platform_file_unmapped(base, base_size);
     }
     if (cell == NULL)
     {
@@ -433,7 +433,7 @@ int qry_member_file_blob_at(const char *path, const unsigned char **blob, unsign
     // The run holds nothing of the file. The call takes the disk's file into the run. A file larger than a record of
     // half a ring holds goes in through a stream
     unsigned long long disk_size = 0ULL;
-    const unsigned char *const disk = qry_member_file_mapped(path, &disk_size);
+    const unsigned char *const disk = platform_file_mapped(path, &disk_size);
     if (disk == NULL)
     {
         return 0;
@@ -441,7 +441,7 @@ int qry_member_file_blob_at(const char *path, const unsigned char **blob, unsign
     const unsigned long long taken = (QRY_RECORD_BYTES(length, disk_size) <= (QRY_WRITER_RING_BYTES / 2ULL))
                                          ? qry_member_append(name, disk, disk_size, QRY_ORDINARY)
                                          : qry_member_handed(name, disk, disk_size);
-    qry_member_file_unmapped(disk, disk_size);
+    platform_file_unmapped(disk, disk_size);
     return (taken != 0ULL) && qry_member_file_blob_at(path, blob, size, time);
 }
 

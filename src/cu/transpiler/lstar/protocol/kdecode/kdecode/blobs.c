@@ -97,7 +97,7 @@ int kdecode_blobs(const char *path, const char *name, int latest)
 {
     KdecodeBlobs walk = {name, latest, 0ULL, NULL, 0ULL};
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = qry_member_file_mapped(path, &size);
+    const unsigned char *const bytes = platform_file_mapped(path, &size);
     const int read = kdecode_records_each(bytes, size, blobs_each, &walk);
     if (!read)
     {
@@ -114,7 +114,7 @@ int kdecode_blobs(const char *path, const char *name, int latest)
     }
     if (bytes != NULL)
     {
-        qry_member_file_unmapped(bytes, size);
+        platform_file_unmapped(bytes, size);
     }
     return read;
 }

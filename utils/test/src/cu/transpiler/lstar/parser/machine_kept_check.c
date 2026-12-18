@@ -39,10 +39,10 @@ static void check_that(int passed, const char *what)
 static int machine_holds(const char *path, const char *bytes, unsigned long long size)
 {
     unsigned long long held_size = 0ULL;
-    const unsigned char *const held = qry_member_file_mapped(path, &held_size);
+    const unsigned char *const held = platform_file_mapped(path, &held_size);
     const int same = (held != NULL) && (held_size == size) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = held, .other = bytes, .bytes = (size_t)size) == 0);
-    qry_member_file_unmapped(held, held_size);
+    platform_file_unmapped(held, held_size);
     return same;
 }
 
@@ -80,7 +80,7 @@ int program_main(int argc, char **argv)
     check_that(!khw_machine_kept(absent), "none: a machine file that is not there is not kept");
     khw_machine_arranged("gate");
     check_that(khw_machine_settled(absent), "none: the pass settles");
-    check_that(qry_member_file_mapped(absent, &(unsigned long long){0ULL}) == NULL, "none: no machine file is filed");
+    check_that(platform_file_mapped(absent, &(unsigned long long){0ULL}) == NULL, "none: no machine file is filed");
 
     {
         VerbaLinea *const output_line = platform_line_out();

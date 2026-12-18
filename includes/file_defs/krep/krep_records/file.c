@@ -175,7 +175,7 @@ int krep_read(KrepFile *file, const char *path, const char *type, char *error, s
     // with no run, the call maps the file where the disk holds it, and the file lets the map go as it frees
     if (qry_member_run() == NULL)
     {
-        bytes = qry_member_file_mapped(path, &size);
+        bytes = platform_file_mapped(path, &size);
         file->mapped = bytes;
         file->mapped_size = size;
     }
@@ -337,7 +337,7 @@ void krep_free(KrepFile *file)
 {
     if (file->mapped != NULL)
     {
-        qry_member_file_unmapped(file->mapped, file->mapped_size);
+        platform_file_unmapped(file->mapped, file->mapped_size);
     }
     platform_cell_released(file->base_place, platform_place_g_program_owner);
     platform_cell_released(file->base_text, platform_place_g_program_owner);

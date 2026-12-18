@@ -3543,3 +3543,8 @@ number	source
 0x0dd9	includes/entry/entry_source.c
 0x0dda	includes/entry/entry_zarr.c
 0x0ddb	utils/test/includes/entry/entry_names_check.c
+0x0ddc	includes/file_defs/krep/disk/krep_disk.c
+0x0ddd	includes/file_defs/krep/krep_store.h
+0x0dde	includes/file_defs/qry/writer/qry_krep_store.c
+0x0ddf	utils/test/includes/platform/posix/test_platform_posix/test_platform_posix.c
+0x0de0	utils/test/includes/platform/posix/test_platform_posix/unity_runner.c

@@ -390,7 +390,7 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
     mmgr_line_put(&listing_line, "/cell_tracking_engine.objects");
     mmgr_line_finish(&listing_line);
     unsigned long long listed_size = 0ULL;
-    const unsigned char *const list = qry_member_file_mapped(list_entries, &listed_size);
+    const unsigned char *const list = platform_file_mapped(list_entries, &listed_size);
     char *const text =
         (list != NULL) ? g_platform_guard->persistent_buf_alloc(listed_size + 1ULL, g_query_owner) : NULL;
     *args->text = text;
@@ -416,7 +416,7 @@ unsigned int query_engine_objects(const QueryNvccCtx *args)
     }
     if (list != NULL)
     {
-        qry_member_file_unmapped(list, listed_size);
+        platform_file_unmapped(list, listed_size);
     }
     return objects;
 }

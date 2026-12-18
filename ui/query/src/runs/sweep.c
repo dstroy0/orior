@@ -84,14 +84,14 @@ static unsigned long long sweep_slice(const QuerySizeCfg *args)
     for (unsigned long long at = 0ULL; at < QUERY_SWEEP_READ_BYTES; at += size)
     {
         unsigned long long mapped = 0ULL;
-        const unsigned char *const bytes = qry_member_file_mapped(s_scratch, &mapped);
+        const unsigned char *const bytes = platform_file_mapped(s_scratch, &mapped);
         for (unsigned long long byte = at; (bytes != NULL) && (byte < (at + size)) && (byte < mapped); byte += 1ULL)
         {
             sum += bytes[byte];
         }
         if (bytes != NULL)
         {
-            qry_member_file_unmapped(bytes, mapped);
+            platform_file_unmapped(bytes, mapped);
         }
     }
     s_read_sum = sum;

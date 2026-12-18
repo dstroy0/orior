@@ -47,13 +47,13 @@ static unsigned long long log_joined(const char *qry)
         return whole ? size : QRY_MEMBER_UNREAD;
     }
     unsigned long long mapped = 0ULL;
-    const unsigned char *const bytes = qry_member_file_mapped(qry, &mapped);
+    const unsigned char *const bytes = platform_file_mapped(qry, &mapped);
     while (whole && (bytes != NULL) && qry_record_read(bytes, mapped, &at, &record))
     {
         whole = log_record_joined(record, &size);
     }
     whole = whole && (bytes != NULL) && (at == mapped);
-    qry_member_file_unmapped(bytes, mapped);
+    platform_file_unmapped(bytes, mapped);
     return whole ? size : QRY_MEMBER_UNREAD;
 }
 

@@ -291,8 +291,8 @@ static const QueryNameValueNs s_test_value = {.environment_read = environment_re
 #define qry_writer_file_put file_put_given
 #define qry_writer_file_closed file_closed_given
 #define qry_writer_file_removed file_removed_given
-#define qry_member_file_mapped mapped_given
-#define qry_member_file_unmapped unmapped_given
+#define platform_file_mapped mapped_given
+#define platform_file_unmapped unmapped_given
 #define g_platform_guard s_test_guard
 #define query_loops_context_run s_test_context
 #define query_folder_runs_internal s_test_runs
@@ -311,8 +311,8 @@ static const QueryNameValueNs s_test_value = {.environment_read = environment_re
 #undef qry_writer_file_put
 #undef qry_writer_file_closed
 #undef qry_writer_file_removed
-#undef qry_member_file_mapped
-#undef qry_member_file_unmapped
+#undef platform_file_mapped
+#undef platform_file_unmapped
 #undef g_platform_guard
 #undef query_loops_context_run
 #undef query_folder_runs_internal

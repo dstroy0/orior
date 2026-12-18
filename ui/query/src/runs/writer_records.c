@@ -35,7 +35,7 @@ int query_writer_latest(const QueryCountNameCtx *args)
         return qry_member_blob(args->name, bytes, size, NULL);
     }
     unsigned long long mapped_size = 0ULL;
-    const unsigned char *const mapped = qry_member_file_mapped(args->writer->qry, &mapped_size);
+    const unsigned char *const mapped = platform_file_mapped(args->writer->qry, &mapped_size);
     if (mapped == NULL)
     {
         return 0;
@@ -61,7 +61,7 @@ int query_writer_latest(const QueryCountNameCtx *args)
         *bytes = s_read;
         *size = latest->blob_length;
     }
-    qry_member_file_unmapped(mapped, mapped_size);
+    platform_file_unmapped(mapped, mapped_size);
     return s_read != NULL;
 }
 
@@ -82,7 +82,7 @@ int query_writer_read(const QueryCountNameCtx *args)
         return 1;
     }
     unsigned long long mapped_size = 0ULL;
-    const unsigned char *const mapped = qry_member_file_mapped(args->writer->qry, &mapped_size);
+    const unsigned char *const mapped = platform_file_mapped(args->writer->qry, &mapped_size);
     if (mapped == NULL)
     {
         return 0;
@@ -99,7 +99,7 @@ int query_writer_read(const QueryCountNameCtx *args)
             found = 1;
         }
     }
-    qry_member_file_unmapped(mapped, mapped_size);
+    platform_file_unmapped(mapped, mapped_size);
     return found && mmgr_line_ok(args->joined);
 }
 
@@ -145,7 +145,7 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
         }
     }
     unsigned long long mapped_size = 0ULL;
-    const unsigned char *const mapped = qry_member_file_mapped(args->writer->qry, &mapped_size);
+    const unsigned char *const mapped = platform_file_mapped(args->writer->qry, &mapped_size);
     if (mapped == NULL)
     {
         return NULL;
@@ -174,7 +174,7 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
             put += record->blob_length;
         }
     }
-    qry_member_file_unmapped(mapped, mapped_size);
+    platform_file_unmapped(mapped, mapped_size);
     if (joined != NULL)
     {
         joined[put] = '\0';
@@ -210,7 +210,7 @@ int query_writer_records_import(const QueryCountNameCtx *args)
         return 0;
     }
     unsigned long long mapped_size = 0ULL;
-    const unsigned char *const mapped = qry_member_file_mapped(args->from, &mapped_size);
+    const unsigned char *const mapped = platform_file_mapped(args->from, &mapped_size);
     if (mapped == NULL)
     {
         cli_message_put(&(CliMessageCfg){.id = "writer-records.could-not-read-whole",
@@ -271,7 +271,7 @@ int query_writer_records_import(const QueryCountNameCtx *args)
     }
     g_platform_guard->buf_release((void *)latest, g_query_owner);
     qry_member_settled();
-    qry_member_file_unmapped(mapped, mapped_size);
+    platform_file_unmapped(mapped, mapped_size);
     if (!whole)
     {
         cli_message_put(&(CliMessageCfg){.id = "writer-records.could-not-read-whole",

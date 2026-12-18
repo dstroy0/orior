@@ -42,8 +42,8 @@ extern "C"
     // The write of a k-file of `bytes` bytes begun. The result is 1, or 0 where the pool cannot meet its cell
     int krep_file_begun(KrepFileWrite *write, unsigned long long bytes);
 
-    // The k-file written as the file at `path` through the run's writer (qry_member_written). That is where `whole` is
-    // 1 and the line holds the count of bytes. The cell goes back in each case. The result is 1 where the file went,
+    // The k-file written as the file at `path` through the program's store (krep_store_written). That is where `whole`
+    // is 1 and the line holds the count of bytes. The cell goes back in each case. The result is 1 where the file went,
     // else 0
     int krep_file_ended(KrepFileWrite *write, const char *path, int whole);
 

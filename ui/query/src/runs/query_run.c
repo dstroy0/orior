@@ -317,7 +317,7 @@ int query_run_files_add(const QueryCountFolderCtx *args)
         {
             continue;
         }
-        const unsigned char *const mapped = qry_member_file_mapped(args->files[file], &size);
+        const unsigned char *const mapped = platform_file_mapped(args->files[file], &size);
         if (mapped == NULL)
         {
             cli_message_put(&(CliMessageCfg){.id = "run.could-not-read",
@@ -331,7 +331,7 @@ int query_run_files_add(const QueryCountFolderCtx *args)
             EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &args->run->writer,
                        .name = EMBED_CALL(query_base, RunCtx, .path = args->files[file]), .bytes = mapped, .size = size,
                        .priority = QRY_ORDINARY, .err_msg = args->err_msg);
-        qry_member_file_unmapped(mapped, size);
+        platform_file_unmapped(mapped, size);
         if (!appended)
         {
             return 0;
@@ -372,7 +372,7 @@ int query_run_read(const QueryCountErrMsgCtx *args)
         if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &args->run->writer,
                         .name = name, .bytes_u8s = &bytes, .size_pointer = &size))
         {
-            const unsigned char *const mapped = qry_member_file_mapped(args->paths_characters[at], &size);
+            const unsigned char *const mapped = platform_file_mapped(args->paths_characters[at], &size);
             if (mapped == NULL)
             {
                 cli_message_put(&(CliMessageCfg){.id = "run.could-not-read-2",
@@ -385,7 +385,7 @@ int query_run_read(const QueryCountErrMsgCtx *args)
             const int appended = EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx,
                                             .writer = &args->run->writer, .name = name, .bytes = mapped, .size = size,
                                             .priority = QRY_ORDINARY, .err_msg = args->err_msg);
-            qry_member_file_unmapped(mapped, size);
+            platform_file_unmapped(mapped, size);
             if (!appended)
             {
                 return 0;

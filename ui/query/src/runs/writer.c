@@ -215,7 +215,7 @@ int query_writer_leave(const QueryPathBytesSizeCtx *args)
         return 1;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = qry_member_file_mapped(args->path, &size);
+    const unsigned char *const bytes = platform_file_mapped(args->path, &size);
     if (bytes == NULL)
     {
         cli_message_put(&(CliMessageCfg){.id = "writer.could-not-read",
@@ -228,7 +228,7 @@ int query_writer_leave(const QueryPathBytesSizeCtx *args)
     const int filed =
         EMBED_CALL(query_path_bytes_size_internal.writer_file, QueryPathBytesSizeCtx, .writer = args->writer,
                    .path = args->path, .bytes = bytes, .size = size, .err_msg = args->err_msg);
-    qry_member_file_unmapped(bytes, size);
+    platform_file_unmapped(bytes, size);
     return filed;
 }
 

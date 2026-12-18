@@ -273,49 +273,6 @@ void qry_member_unshared(QryShared *run)
     UnmapViewOfFile(run);
 }
 
-const unsigned char *qry_member_file_mapped(const char *path, unsigned long long *size)
-{
-    static const unsigned char s_none[1] = {0u};
-    wchar_t wide[QRY_WIDE_MAX_LEN];
-    const HANDLE file = platform_wide(path, wide, QRY_WIDE_MAX_LEN)
-                            ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
-                                          FILE_ATTRIBUTE_NORMAL, NULL)
-                            : INVALID_HANDLE_VALUE;
-    LARGE_INTEGER length;
-    if ((file == INVALID_HANDLE_VALUE) || !GetFileSizeEx(file, &length))
-    {
-        if (file != INVALID_HANDLE_VALUE)
-        {
-            CloseHandle(file);
-        }
-        return NULL;
-    }
-    // a file's length is not negative
-    *size = (unsigned long long)length.QuadPart;
-    if (*size == 0ULL)
-    {
-        CloseHandle(file);
-        return s_none;
-    }
-    const HANDLE section = CreateFileMappingA(file, NULL, PAGE_READONLY, 0u, 0u, NULL);
-    CloseHandle(file);
-    if (section == NULL)
-    {
-        return NULL;
-    }
-    const unsigned char *const view = (const unsigned char *)MapViewOfFile(section, FILE_MAP_READ, 0u, 0u, 0u);
-    CloseHandle(section);
-    return view;
-}
-
-void qry_member_file_unmapped(const unsigned char *bytes, unsigned long long size)
-{
-    if ((bytes != NULL) && (size != 0ULL))
-    {
-        UnmapViewOfFile(bytes);
-    }
-}
-
 int qry_member_program(char *path, size_t room)
 {
     wchar_t wide[QRY_WIDE_MAX_LEN];

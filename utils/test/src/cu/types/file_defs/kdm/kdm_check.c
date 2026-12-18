@@ -333,14 +333,14 @@ int program_main(int count, char **words)
             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put_bytes, .other = put_text, .bytes = (size_t)put_size) == 0),
         "and read back as the run stores it");
     unsigned long long disk_size = 0ULL;
-    const unsigned char *const disk_bytes = qry_member_file_mapped(put_path, &disk_size);
+    const unsigned char *const disk_bytes = platform_file_mapped(put_path, &disk_size);
     const int on_disk =
         (disk_bytes != NULL) &&
         (disk_size == EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = put_text, .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = disk_bytes, .other = put_text, .bytes = (size_t)disk_size) == 0);
     if (disk_bytes != NULL)
     {
-        qry_member_file_unmapped(disk_bytes, disk_size);
+        platform_file_unmapped(disk_bytes, disk_size);
     }
     check_that(!on_disk, "and not on the disk while the run runs");
 

@@ -319,13 +319,6 @@ extern "C"
     // the system gives none
     int qry_member_program(char *path, size_t room);
 
-    // the file at `path` mapped whole, for a read where it lies, with its size in `*size`. The result is its bytes, or
-    // NULL where the call cannot map it. A file of no bytes maps to bytes of none
-    const unsigned char *qry_member_file_mapped(const char *path, unsigned long long *size);
-
-    // the `size` bytes at `bytes` qry_member_file_mapped mapped let go
-    void qry_member_file_unmapped(const unsigned char *bytes, unsigned long long size);
-
     // the file at `path` read whole into `bytes`, which has room for `room`. The call reads to its end, whatever length
     // the system gives it. The result is the bytes it holds. It is QRY_MEMBER_UNREAD where the call cannot read it
     // whole, or where it is larger than `room`

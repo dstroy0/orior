@@ -66,13 +66,13 @@ int query_stick_change(const QueryLoopsCuCfg *args)
 {
     unsigned long long old_size = 0ULL;
     unsigned long long new_size = 0ULL;
-    const unsigned char *const before = qry_member_file_mapped(args->cu, &old_size);
-    const unsigned char *const after = qry_member_file_mapped(args->fresh, &new_size);
+    const unsigned char *const before = platform_file_mapped(args->cu, &old_size);
+    const unsigned char *const after = platform_file_mapped(args->fresh, &new_size);
     const int same = (before != NULL) && (after != NULL) && (old_size == new_size) &&
                      ((old_size == 0ULL) ||
                       (memor.cmp(&(MemoriaCfg){.src = before, .other = after, .bytes = (size_t)old_size}) == 0));
-    qry_member_file_unmapped(before, old_size);
-    qry_member_file_unmapped(after, new_size);
+    platform_file_unmapped(before, old_size);
+    platform_file_unmapped(after, new_size);
     return !(same && EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->cubin));
 }
 

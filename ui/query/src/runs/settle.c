@@ -146,7 +146,7 @@ EMBED_INLINE int query_leaf_settled(const SettleCtx *args)
         return 1;
     }
     unsigned long long tree_size = 0ULL;
-    const unsigned char *const tree = qry_member_file_mapped(args->what, &tree_size);
+    const unsigned char *const tree = platform_file_mapped(args->what, &tree_size);
     const int same = (tree != NULL) && (tree_size == stored_size) &&
                      ((tree_size == 0ULL) ||
                       (memor.cmp(&(MemoriaCfg){.src = tree, .other = stored, .bytes = (size_t)stored_size}) == 0));
@@ -162,7 +162,7 @@ EMBED_INLINE int query_leaf_settled(const SettleCtx *args)
     }
     const int settled = !refused || EMBED_CALL(query_leaf_refused, SettleCtx, .run_read = args->run_read,
                                                .what = args->what, .context = args->context, .err_msg = args->err_msg);
-    qry_member_file_unmapped(tree, tree_size);
+    platform_file_unmapped(tree, tree_size);
     return settled;
 }
 

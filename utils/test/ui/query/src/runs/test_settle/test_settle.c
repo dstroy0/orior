@@ -69,13 +69,13 @@ static int current_is(const char *path, const char *text)
 static int disk_is(const char *path, const char *text)
 {
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = qry_member_file_mapped(path, &size);
+    const unsigned char *const bytes = platform_file_mapped(path, &size);
     const int is = (text == NULL) ? (bytes == NULL)
                                   : ((bytes != NULL) && (size == CLI_UNITY_LENGTH(text)) &&
                                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = text, .bytes = size}) == 0));
     if (bytes != NULL)
     {
-        qry_member_file_unmapped(bytes, size);
+        platform_file_unmapped(bytes, size);
     }
     return is;
 }

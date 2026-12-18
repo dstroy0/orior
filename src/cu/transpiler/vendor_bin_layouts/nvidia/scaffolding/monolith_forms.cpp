@@ -2399,11 +2399,11 @@ static int forms_tool_filed(const char *path)
         return 1;
     }
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = qry_member_file_mapped(path, &size);
+    const unsigned char *const bytes = platform_file_mapped(path, &size);
     const int filed = (bytes != NULL) && (qry_member_filed(path, bytes, size) != 0ULL);
     if (bytes != NULL)
     {
-        qry_member_file_unmapped(bytes, size);
+        platform_file_unmapped(bytes, size);
     }
     if (!filed)
     {

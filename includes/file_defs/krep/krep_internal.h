@@ -5,11 +5,11 @@
 #define KREP_INTERNAL_H
 
 #include "../../platform/platform.h"
-#include "../qry/writer/qry_member.h"
 #include "krep.h"
+#include "krep_store.h"
 
+#include "../../codecs/crc/crc.h"
 #include "../../codecs/tower/tower_level.h"
-#include "crc.h"
 #include "endian/endian.h"
 
 #define KREP_CHECK(condition_, evacaddr_, error_, type_)                                                               \

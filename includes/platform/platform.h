@@ -329,6 +329,13 @@ int platform_file_written(const char *path, const void *data, unsigned long long
 // of its own thus holds one piece at a time. 1 where every byte went
 int platform_file_written_at(const char *path, unsigned long long at, const void *data, unsigned long long count);
 
+// the file at `path` mapped whole, for a read where it lies, with its size in `*size`. The result is its bytes, or
+// NULL where the call cannot map it. A file of no bytes maps to bytes of none
+const unsigned char *platform_file_mapped(const char *path, unsigned long long *size);
+
+// the `size` bytes at `bytes` that platform_file_mapped mapped, let go
+void platform_file_unmapped(const unsigned char *bytes, unsigned long long size);
+
 // `count` bytes of `data` written after the end of the file at `path`, which is there already. The return is 1 where
 // every byte went, and 0 where no file is there or a write failed
 int platform_file_appended(const char *path, const void *data, unsigned long long count);

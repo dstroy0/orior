@@ -214,7 +214,7 @@ static void krep_viewed_error(char *error, size_t room, const char *first, const
 int krep_viewed_at(const char *path, const char *table, const char *name, KrepFile *view, char *error, size_t room)
 {
     unsigned long long size = 0ULL;
-    const unsigned char *const bytes = qry_member_file_mapped(path, &size);
+    const unsigned char *const bytes = platform_file_mapped(path, &size);
     char type[5] = "";
     unsigned long long key = 0ULL;
     unsigned long long at = 0ULL;
@@ -228,7 +228,7 @@ int krep_viewed_at(const char *path, const char *table, const char *name, KrepFi
         krep_viewed_error(error, room, path, (bytes == NULL) ? "" : ": the table ",
                           (bytes == NULL) ? ": the run could not be read" : table);
         krep_open(view, "\0\0\0\0");
-        qry_member_file_unmapped(bytes, size);
+        platform_file_unmapped(bytes, size);
         return 0;
     }
     // the view holds the map of the .qry, where the bytes of its base lie, and lets it go as it frees

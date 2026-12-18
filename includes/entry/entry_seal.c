@@ -392,12 +392,14 @@ void entry_seal_failure(VerbaLinea *line, const EngineSampleRecord *record)
         mmgr_line_put(line, "the head's extent disagrees with its seal's node counts, so no node was compared");
         return;
     }
-    // The crystal stores its roots alone. A root thus names the part that differs, and the file's seal beside it
-    // names the bytes
+    // The crystal stores its roots alone. A root thus names the part that differs, and the file's seal beside it,
+    // where a program wrote one, names the bytes
     mmgr_line_decimal(line, record->roots_differ, 1u);
     mmgr_line_put(line, " roots differ, ");
     mmgr_line_decimal(line, record->voxels_differ, 1u);
-    mmgr_line_put(line, " voxels differ from the source; the seal beside the crystal (.ksg) names the bytes; ");
+    mmgr_line_put(
+        line,
+        " voxels differ from the source; a seal beside the crystal (.ksg), where one is there, names the bytes; ");
     if (record->root_rebuilt == 0ULL)
     {
         mmgr_line_put(line, "the check stopped before a root was rebuilt, against the file's ");
