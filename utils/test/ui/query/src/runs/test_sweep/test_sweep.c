@@ -287,10 +287,10 @@ static const QueryNameValueNs s_test_value = {.environment_read = environment_re
 #define qry_shared_positioned positioned_given
 #define qry_writer_shared_made shared_made_given
 #define qry_writer_shared_released shared_released_given
-#define qry_writer_file_made file_made_given
-#define qry_writer_file_put file_put_given
-#define qry_writer_file_closed file_closed_given
-#define qry_writer_file_removed file_removed_given
+#define platform_file_made file_made_given
+#define platform_file_put file_put_given
+#define platform_file_closed file_closed_given
+#define platform_file_removed file_removed_given
 #define platform_file_mapped mapped_given
 #define platform_file_unmapped unmapped_given
 #define g_platform_guard s_test_guard
@@ -307,10 +307,10 @@ static const QueryNameValueNs s_test_value = {.environment_read = environment_re
 #undef qry_shared_positioned
 #undef qry_writer_shared_made
 #undef qry_writer_shared_released
-#undef qry_writer_file_made
-#undef qry_writer_file_put
-#undef qry_writer_file_closed
-#undef qry_writer_file_removed
+#undef platform_file_made
+#undef platform_file_put
+#undef platform_file_closed
+#undef platform_file_removed
 #undef platform_file_mapped
 #undef platform_file_unmapped
 #undef g_platform_guard
@@ -332,13 +332,13 @@ static QueryContext s_context;
 static const QueryWriter s_own;
 
 // the header's line of the write size
-static const char s_header_line[] = "#define QRY_WRITER_PIECE_BYTES ";
+static const char s_header_line[] = "#define PLATFORM_FILE_PIECE_BYTES ";
 
 // the folder of the host's header made under the tree
 static void header_folder_made(void)
 {
     char folder[QUERY_PATH_MAX_LEN];
-    cli_unity_folder("sweep/includes/file_defs/qry/writer", folder);
+    cli_unity_folder("sweep/includes/platform", folder);
 }
 
 // the host's header as the tree holds it, into `text`, sized 1024: its size
@@ -563,13 +563,13 @@ void test_the_host_header_is_written_from_the_medians_of_the_sweeps(void)
     record_written(4u, s_medians, 0);
     s_record_sizes[4] = 8ULL;
     TEST_ASSERT_EQUAL_INT(0, picked());
-    TEST_ASSERT_EQUAL_STRING("|  includes/file_defs/qry/writer/qry_host.h written", s_said);
+    TEST_ASSERT_EQUAL_STRING("|  includes/platform/platform_host.h written", s_said);
     char text[1024];
     (void)header_read(text);
-    CLI_TEST_ASSERT_CONTAINS("#define QRY_WRITER_PIECE_BYTES 16777216ull\n", text);
+    CLI_TEST_ASSERT_CONTAINS("#define PLATFORM_FILE_PIECE_BYTES 16777216ull\n", text);
     s_said[0] = '\0';
     TEST_ASSERT_EQUAL_INT(0, picked());
-    TEST_ASSERT_EQUAL_STRING("|  includes/file_defs/qry/writer/qry_host.h stays as it was", s_said);
+    TEST_ASSERT_EQUAL_STRING("|  includes/platform/platform_host.h stays as it was", s_said);
 }
 
 void test_a_header_whose_folder_is_missing_could_not_be_written(void)
@@ -580,7 +580,7 @@ void test_a_header_whose_folder_is_missing_could_not_be_written(void)
         record_written(run, s_medians, 0);
     }
     TEST_ASSERT_EQUAL_INT(0, picked());
-    TEST_ASSERT_EQUAL_STRING("|  includes/file_defs/qry/writer/qry_host.h could not be written", s_said);
+    TEST_ASSERT_EQUAL_STRING("|  includes/platform/platform_host.h could not be written", s_said);
 }
 
 void test_fewer_sweeps_than_the_least_write_no_header(void)
@@ -694,7 +694,7 @@ void test_a_sweep_times_each_entry_records_it_and_writes_the_header_from_its_run
     char text[1024];
     (void)header_read(text);
     // every write took as long, and so the pick takes the smallest
-    CLI_TEST_ASSERT_CONTAINS("#define QRY_WRITER_PIECE_BYTES 65536ull\n", text);
+    CLI_TEST_ASSERT_CONTAINS("#define PLATFORM_FILE_PIECE_BYTES 65536ull\n", text);
     CLI_TEST_ASSERT_CONTAINS(s_header_line, text);
 }
 

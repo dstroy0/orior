@@ -406,7 +406,3 @@ unsigned long long qry_member_file_read(const char *path, unsigned char *bytes, 
     return platform_file_read(path, bytes, room, &size) ? size : QRY_MEMBER_UNREAD;
 }
 
-int qry_writer_file_removed(const char *path)
-{
-    return platform_file_removed(path);
-}

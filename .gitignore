@@ -65,4 +65,4 @@ theory/*/*/*/main.pdf
 Thumbs.db
 
 # A host's own sweep of timings for the run's buffer, written by `imp protocol sweep` for that host alone.
-src/cu/transpiler/lstar/protocol/qry_host.h
+includes/platform/platform_host.h

@@ -53,78 +53,6 @@ void qry_writer_shared_released(QryShared *shared)
     kernel_shm_unlink(s_name);
 }
 
-long long qry_writer_file_made(const char *path)
-{
-    return (long long)kernel_open(path, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC | KERNEL_O_CLOEXEC, 0640);
-}
-
-int qry_writer_file_put(long long file, const unsigned char *bytes, unsigned long long size)
-{
-    unsigned long long done = 0ULL;
-    while (done < size)
-    {
-        // a write is at max QRY_WRITER_PIECE_BYTES, at max a gibibyte, which a size_t counts
-        const unsigned long long piece =
-            ((size - done) < QRY_WRITER_PIECE_BYTES) ? (size - done) : QRY_WRITER_PIECE_BYTES;
-        const kernel_ssize wrote = kernel_write((int)file, bytes + done, (size_t)piece);
-        if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
-        {
-            continue;
-        }
-        if (wrote <= 0)
-        {
-            return 0;
-        }
-        done += (unsigned long long)wrote;
-    }
-    return 1;
-}
-
-int qry_writer_file_durable(long long file)
-{
-    return kernel_fsync((int)file) == 0;
-}
-
-int qry_writer_file_closed(long long file)
-{
-    const int flushed = qry_writer_file_durable(file);
-    return (kernel_close((int)file) == 0) && flushed;
-}
-
-// the folder `path` is in made sure of on the disk; a rename into it therefore is once the call returns
-static void qry_writer_folder_synced(const char *path)
-{
-    char folder[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const char *const cut =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
-    if ((cut == NULL) || (length >= sizeof(folder)))
-    {
-        return;
-    }
-    // the cut is inside the path; its place is therefore not negative and below its length
-    const size_t folder_len = (cut == path) ? 1u : (size_t)(cut - path);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder, .src = path, .bytes = folder_len);
-    folder[folder_len] = '\0';
-    const int opened = kernel_open(folder, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
-    if (opened >= 0)
-    {
-        (void)kernel_fsync(opened);
-        (void)kernel_close(opened);
-    }
-}
-
-int qry_writer_file_placed(const char *beside, const char *placed)
-{
-    if (platform_file_relocated(beside, placed) == PLATFORM_MOVE_DONE)
-    {
-        qry_writer_folder_synced(placed);
-        return 1;
-    }
-    kernel_unlink(beside);
-    return 0;
-}
-
 // A raise of a process takes a privilege that the writer does not ask for. The writer keeps the level that it started
 // at
 void qry_writer_raised(void)
@@ -195,13 +123,13 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
     path[length] = ':';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + length + 1u, .src = name, .bytes = name_length);
     path[length + 1u + name_length] = '\0';
-    const long long file = qry_writer_file_made(path);
+    const long long file = platform_file_made(path);
     if (file < 0LL)
     {
         return 0;
     }
-    int whole = qry_writer_file_put(file, bytes, size);
-    whole = qry_writer_file_closed(file) && whole;
+    int whole = platform_file_put(file, bytes, size);
+    whole = platform_file_closed(file) && whole;
     // A stream that did not take all its bytes goes. The error of the system stays for platform_error_last
     if (!whole)
     {

@@ -70,12 +70,12 @@ static int qry_writer_record_put(QryShared *shared, const unsigned char *record,
         EMBED_CALL(embed_atomic_u64_store, EmbedAtomicU64StoreCfg, &shared->panicked, scheduled + 1ULL);
     }
     // a panic or a critical record is on the disk before its member's ring moves past it, and so is its stream
-    const int put = qry_writer_file_put(file, record, bytes);
+    const int put = platform_file_put(file, record, bytes);
     const char *const name = (const char *)(record + sizeof(head));
     const int streamed = (head.name_length < 2u) || (name[0] != ':') ||
                          qry_writer_stream_put(s_qry, name + 1, head.name_length - 1u,
                                                record + sizeof(head) + head.name_length, head.blob_length);
-    return put && streamed && ((head.priority == QRY_ORDINARY) || qry_writer_file_durable(file));
+    return put && streamed && ((head.priority == QRY_ORDINARY) || platform_file_durable(file));
 }
 
 // the record at the head of `ring`, past a wrap mark, its head into `head`: where it is, or NULL where the ring
@@ -233,7 +233,7 @@ int program_main(int count, char **words)
     const unsigned long long region_bytes = qry_shared_positioned(
         (requested_bytes != 0ULL) ? requested_bytes : QRY_WRITER_RUN_DEFAULT, &members, &places, &run_bytes);
     QryShared *const shared = qry_writer_shared_made(words[1], region_bytes);
-    const long long file = qry_writer_file_made(words[1]);
+    const long long file = platform_file_made(words[1]);
     if ((shared == NULL) || (file < 0))
     {
         return 1;
@@ -287,7 +287,7 @@ int program_main(int count, char **words)
     const unsigned long long crc = qry_record_crc(s_record, sizeof(s_record) - 8u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_record + sizeof(s_record) - 8u, .src = &crc, .bytes = sizeof(crc));
     whole &= qry_writer_record_put(shared, s_record, sizeof(s_record), file);
-    whole &= qry_writer_file_closed(file);
+    whole &= platform_file_closed(file);
     // A run that dropped a record places no file. The latest write of a file can be the record that it dropped
     whole &= (EMBED_CALL(embed_atomic_u64_load, EmbedAtomicU64LoadCfg, &shared->unplaced) == 0ULL) &&
              qry_writer_files_placed(shared, s_qry);

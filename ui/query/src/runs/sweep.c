@@ -5,8 +5,8 @@
 // in the run's blob `sweep`, with an entry's QUERY_SWEEP_ROUNDS words together. Each round starts one entry further
 // along than the round before.
 //
-// Then each entry's median over every recorded sweep. Once QUERY_SWEEP_MIN sweeps report, the call writes qry_host.h
-// for the writer and files_host.js for the window, from the fastest
+// Then each entry's median over every recorded sweep. Once QUERY_SWEEP_MIN sweeps report, the call writes
+// platform_host.h for the writer and files_host.js for the window, from the fastest
 #include "../../../../includes/file_defs/qry/writer/qry_writer_internal.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/messages/messages.h"
@@ -24,7 +24,7 @@ typedef struct
 // sweeps that it writes the files from. Then how far past the fastest a smaller slice still counts, in parts a
 // thousand. Last, the bytes that the call times over
 #define QUERY_SWEEPS "build/qry_sweep/qry"
-#define QUERY_SWEEP_HOST_HEADER "includes/file_defs/qry/writer/qry_host.h"
+#define QUERY_SWEEP_HOST_HEADER "includes/platform/platform_host.h"
 #define QUERY_SWEEP_ROUNDS 3u
 #define QUERY_SWEEP_MIN 3u
 #define QUERY_SWEEP_SLICE_ADJACENT 50ULL
@@ -60,14 +60,14 @@ static unsigned long long sweep_region(const QuerySizeCfg *args)
 // the writer's write call: a file written whole `size` bytes a call, flushed to the disk and taken away
 static unsigned long long sweep_write(const QuerySizeCfg *args)
 {
-    const long long file = qry_writer_file_made(s_scratch);
+    const long long file = platform_file_made(s_scratch);
     int whole = (file >= 0LL);
     for (unsigned long long at = 0ULL; whole && (at < QUERY_SWEEP_WRITE_BYTES); at += args->size)
     {
-        whole = qry_writer_file_put(file, s_bytes + (at % QUERY_SWEEP_READ_BYTES), args->size);
+        whole = platform_file_put(file, s_bytes + (at % QUERY_SWEEP_READ_BYTES), args->size);
     }
-    whole = (file >= 0LL) && qry_writer_file_closed(file) && whole;
-    (void)qry_writer_file_removed(s_scratch);
+    whole = (file >= 0LL) && platform_file_closed(file) && whole;
+    (void)platform_file_removed(s_scratch);
     return whole ? QUERY_SWEEP_WRITE_BYTES : 0ULL;
 }
 
@@ -207,7 +207,7 @@ EMBED_INLINE void sweep_on_write(const SweepCtx *args)
     EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = print_buf);
 }
 
-// every sweep recorded walked, each entry's timings gathered, and qry_host.h and files_host.js written from their
+// every sweep recorded walked, each entry's timings gathered, and platform_host.h and files_host.js written from their
 // medians: 0, or 1 where fewer than QUERY_SWEEP_MIN sweeps report
 EMBED_INLINE int sweep_pick(const SweepCtx *args)
 {
@@ -274,12 +274,13 @@ EMBED_INLINE int sweep_pick(const SweepCtx *args)
     }
     char text[1024];
     VerbaLinea header = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&header, "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
-                           "LicenseRef-Commercial OR LicenseRef-Educational\n// qry_host.h: this host's steps for the "
-                           "run's writer, the fastest "
-                           "of each size's median over the host's\n// sweeps, written by `imp protocol sweep` and "
-                           "read by qry_writer_internal.h\n#ifndef QRY_HOST_H\n#define QRY_HOST_H\n\n#define "
-                           "QRY_WRITER_PIECE_BYTES ");
+    mmgr_line_put(&header,
+                  "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
+                  "LicenseRef-Commercial OR LicenseRef-Educational\n// platform_host.h: this host's sizes for the "
+                  "platform's file writes, the fastest "
+                  "of each size's median over the host's\n// sweeps, written by `imp protocol sweep` and "
+                  "read by platform.h\n#ifndef PLATFORM_HOST_H\n#define PLATFORM_HOST_H\n\n#define "
+                  "PLATFORM_FILE_PIECE_BYTES ");
     mmgr_line_decimal(&header, write, 0u);
     mmgr_line_put(&header, "ull\n\n#endif\n");
     EMBED_CALL(sweep_on_write, SweepCtx, .context = context, .relative = QUERY_SWEEP_HOST_HEADER, .text = &header);

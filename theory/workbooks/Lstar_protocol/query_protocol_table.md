@@ -1729,7 +1729,7 @@ The query starts, joins, carries into, reads, leaves, stops and keeps a run. It 
 | `runs/leaves.c` | what a run leaves, compared with the tree, shown and confirmed before the writer writes it in place |
 | `runs/query_write.c` | the writers over the part's files and the rulesets; the query: the bridge written over two languages' rulesets, then its pairs put to a part |
 | `runs/retention.c`, `runs/retention_part.c` | the keepers: the writers' accounts of each run, crystals where the part is free, the newest runs kept |
-| `runs/sweep.c` | the host swept; `qry_host.h` and `files_host.js` written from the sweeps' median |
+| `runs/sweep.c` | the host swept; `platform_host.h` and `files_host.js` written from the sweeps' median |
 | `tools/tools_table.c` | each C program that a loop runs, a row each: its sources, its includes, its language and flags, how it links, and the folders whose headers make it stale |
 | `tools/tools.c`, `tools/tools_build.c` | a stale tool built into `build/engine/<name>`, the compilers all at once, and the stamp of the last link |
 | `tools/query_programs.c` | the programs, named by role and never by path |

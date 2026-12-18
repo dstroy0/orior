@@ -350,6 +350,39 @@ int platform_file_appended(const char *path, const void *data, unsigned long lon
 // between them. Where the system refused for any other reason, PLATFORM_MOVE_FAILED is the answer
 int platform_file_relocated(const char *from, const char *to);
 
+// ---- a file written through its handle ----
+
+// The host's own sizes, the fastest that its sweeps of timings found, are in platform_host.h beside this file. That
+// file exists where a sweep wrote one (`imp protocol sweep`), and it sets the sizes that it names. The rest take the
+// values below
+#if defined(__has_include)
+#if __has_include("platform_host.h")
+#include "platform_host.h"
+#endif
+#endif
+
+// the max bytes one write call puts in a file, at max a gibibyte, which a DWORD counts
+#ifndef PLATFORM_FILE_PIECE_BYTES
+#define PLATFORM_FILE_PIECE_BYTES (1ULL << 30u)
+#endif
+
+// the file at `path`, made anew: its handle, or -1 where the make failed
+long long platform_file_made(const char *path);
+
+// `size` bytes at `bytes` written at the end of the file `file`, PLATFORM_FILE_PIECE_BYTES at max a call: 1, or 0
+// where they did not all go
+int platform_file_put(long long file, const unsigned char *bytes, unsigned long long size);
+
+// the bytes written to the file sent to the storage device: 1, or 0 where the device did not take them
+int platform_file_durable(long long file);
+
+// the file sent to the storage device and closed: 1, or 0 where either failed
+int platform_file_closed(long long file);
+
+// The file at `beside` put in the place of the file at `placed`, whole, with its folder on the disk. The result is 1,
+// or 0 where the move failed, and the call then takes the file at `beside` away
+int platform_file_placed(const char *beside, const char *placed);
+
 // ---- a file as a stream ----
 
 // the bytes a file holds between the program and the system

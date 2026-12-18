@@ -267,7 +267,7 @@ unsigned int query_commands(const QueryCfg *args)
     s_commands[10] =
         (QueryCommand){"sweep",
                        "sweep",
-                       "the host swept: the writer's and the file window's sizes timed, and qry_host.h and "
+                       "the host swept: the writer's and the file window's sizes timed, and platform_host.h and "
                        "files_host.js written from the sweeps' median",
                        NULL,
                        0u,

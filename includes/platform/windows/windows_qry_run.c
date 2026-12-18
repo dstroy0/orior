@@ -65,76 +65,6 @@ void qry_writer_shared_released(QryShared *shared)
     CloseHandle(s_section);
 }
 
-long long qry_writer_file_made(const char *path)
-{
-    wchar_t wide[QRY_WIDE_MAX_LEN];
-    const HANDLE file =
-        platform_wide(path, wide, QRY_WIDE_MAX_LEN)
-            ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
-            : INVALID_HANDLE_VALUE;
-    return (file == INVALID_HANDLE_VALUE) ? -1 : (long long)(intptr_t)file;
-}
-
-int qry_writer_file_put(long long file, const unsigned char *bytes, unsigned long long size)
-{
-    unsigned long long done = 0ULL;
-    while (done < size)
-    {
-        // a write is at max QRY_WRITER_PIECE_BYTES, at max a gibibyte, which a DWORD counts
-        const DWORD piece = (DWORD)(((size - done) < QRY_WRITER_PIECE_BYTES) ? (size - done) : QRY_WRITER_PIECE_BYTES);
-        DWORD wrote = 0u;
-        if (!WriteFile((HANDLE)(intptr_t)file, bytes + done, piece, &wrote, NULL) || (wrote == 0u))
-        {
-            return 0;
-        }
-        done += wrote;
-    }
-    return 1;
-}
-
-int qry_writer_file_durable(long long file)
-{
-    return FlushFileBuffers((HANDLE)(intptr_t)file) != 0;
-}
-
-int qry_writer_file_closed(long long file)
-{
-    const int flushed = qry_writer_file_durable(file);
-    return (CloseHandle((HANDLE)(intptr_t)file) != 0) && flushed;
-}
-
-// A replace fails with `ERROR_SHARING_VIOLATION` while another process holds the file in its place open without
-// `FILE_SHARE_DELETE`. Such a hold is short: a reader opens the file, reads it and closes it. The replace tries again
-// every QRY_PLACED_PAUSE_MS for QRY_PLACED_TRIES tries at max, and fails after them
-#define QRY_PLACED_TRIES 50u
-#define QRY_PLACED_PAUSE_MS 10u
-
-int qry_writer_file_placed(const char *beside, const char *placed)
-{
-    wchar_t wide_beside[QRY_WIDE_MAX_LEN];
-    wchar_t wide_placed[QRY_WIDE_MAX_LEN];
-    const int named =
-        platform_wide(beside, wide_beside, QRY_WIDE_MAX_LEN) && platform_wide(placed, wide_placed, QRY_WIDE_MAX_LEN);
-    for (unsigned int tried = 0u; named && (tried < QRY_PLACED_TRIES); tried += 1u)
-    {
-        if (MoveFileExW(wide_beside, wide_placed, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
-        {
-            return 1;
-        }
-        const DWORD why = GetLastError();
-        if ((why != ERROR_SHARING_VIOLATION) && (why != ERROR_ACCESS_DENIED))
-        {
-            break;
-        }
-        platform_paused(QRY_PLACED_PAUSE_MS);
-    }
-    if (named)
-    {
-        DeleteFileW(wide_beside);
-    }
-    return 0;
-}
-
 int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_length, const unsigned char *bytes,
                           unsigned long long size)
 {
@@ -156,17 +86,8 @@ int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_l
     {
         return 0;
     }
-    unsigned long long done = 0ULL;
-    int whole = 1;
-    while (whole && (done < size))
-    {
-        // a write is at max QRY_WRITER_PIECE_BYTES, at max a gibibyte, which a DWORD counts
-        const DWORD piece = (DWORD)(((size - done) < QRY_WRITER_PIECE_BYTES) ? (size - done) : QRY_WRITER_PIECE_BYTES);
-        DWORD put = 0u;
-        whole = WriteFile(file, bytes + done, piece, &put, NULL) && (put == piece);
-        done += put;
-    }
-    whole = FlushFileBuffers(file) && whole;
+    int whole = platform_file_put((long long)(intptr_t)file, bytes, size);
+    whole = platform_file_durable((long long)(intptr_t)file) && whole;
     // A stream that did not take all its bytes goes. The error of the system stays for platform_error_last
     const DWORD error = whole ? ERROR_SUCCESS : GetLastError();
     CloseHandle(file);

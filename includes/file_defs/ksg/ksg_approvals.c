@@ -14,8 +14,6 @@
 #include "ksg_tool.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../qry/writer/qry_writer_internal.h"
-
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
@@ -79,7 +77,7 @@ static int ksg_written(const char *path, const unsigned char *const *pieces, con
     {
         return 0;
     }
-    const long long file = qry_writer_file_made(s_part);
+    const long long file = platform_file_made(s_part);
     if (file < 0)
     {
         return 0;
@@ -92,9 +90,9 @@ static int ksg_written(const char *path, const unsigned char *const *pieces, con
 #endif
     for (unsigned int at = 0u; whole && (at < count); at += 1u)
     {
-        whole = qry_writer_file_put(file, pieces[at], sizes[at]);
+        whole = platform_file_put(file, pieces[at], sizes[at]);
     }
-    whole = qry_writer_file_closed(file) && whole && qry_writer_file_placed(s_part, path);
+    whole = platform_file_closed(file) && whole && platform_file_placed(s_part, path);
     if (!whole)
     {
         (void)platform_file_removed(s_part);

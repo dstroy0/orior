@@ -455,10 +455,85 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
     return read_state;
 }
 
+long long platform_file_made(const char *path)
+{
+    return (long long)kernel_open(path, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_TRUNC | KERNEL_O_CLOEXEC, 0640);
+}
+
+_Static_assert((PLATFORM_FILE_PIECE_BYTES != 0ULL) && (PLATFORM_FILE_PIECE_BYTES <= (1ULL << 30u)),
+               "PLATFORM_FILE_PIECE_BYTES must be a write call's bytes, at max a gibibyte");
+
+int platform_file_put(long long file, const unsigned char *bytes, unsigned long long size)
+{
+    unsigned long long done = 0ULL;
+    while (done < size)
+    {
+        // a write is at max PLATFORM_FILE_PIECE_BYTES, at max a gibibyte, which a size_t counts
+        const unsigned long long piece =
+            ((size - done) < PLATFORM_FILE_PIECE_BYTES) ? (size - done) : PLATFORM_FILE_PIECE_BYTES;
+        const kernel_ssize wrote = kernel_write((int)file, bytes + done, (size_t)piece);
+        if ((wrote < 0) && (kernel_error_last() == KERNEL_EINTR))
+        {
+            continue;
+        }
+        if (wrote <= 0)
+        {
+            return 0;
+        }
+        done += (unsigned long long)wrote;
+    }
+    return 1;
+}
+
+int platform_file_durable(long long file)
+{
+    return kernel_fsync((int)file) == 0;
+}
+
+int platform_file_closed(long long file)
+{
+    const int flushed = platform_file_durable(file);
+    return (kernel_close((int)file) == 0) && flushed;
+}
+
+// the folder `path` is in made sure of on the disk; a rename into it therefore is once the call returns
+static void platform_folder_synced(const char *path)
+{
+    char folder[PLATFORM_PATH_BYTES];
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const char *const cut =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
+    if ((cut == NULL) || (length >= sizeof(folder)))
+    {
+        return;
+    }
+    // the cut is inside the path; its place is therefore not negative and below its length
+    const size_t folder_len = (cut == path) ? 1u : (size_t)(cut - path);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder, .src = path, .bytes = folder_len);
+    folder[folder_len] = '\0';
+    const int opened = kernel_open(folder, KERNEL_O_RDONLY | KERNEL_O_CLOEXEC, 0u);
+    if (opened >= 0)
+    {
+        (void)kernel_fsync(opened);
+        (void)kernel_close(opened);
+    }
+}
+
+int platform_file_placed(const char *beside, const char *placed)
+{
+    if (platform_file_relocated(beside, placed) == PLATFORM_MOVE_DONE)
+    {
+        platform_folder_synced(placed);
+        return 1;
+    }
+    kernel_unlink(beside);
+    return 0;
+}
+
 // `count` bytes of `data` written to the file at `path`. Where `fresh` is 1, the call makes the file new in place of
 // any file there. Where `fresh` is 0, it writes after the end of the file there. The return is 1 where every byte
 // went
-static int platform_file_put(const char *path, const void *data, unsigned long long count, int fresh)
+static int platform_path_put(const char *path, const void *data, unsigned long long count, int fresh)
 {
     // a file made new is the reader's to read and write, and its group's to read
     const int file = kernel_open(
@@ -469,23 +544,13 @@ static int platform_file_put(const char *path, const void *data, unsigned long l
         return 0;
     }
     // Explicit cast reads the source as its bytes
-    const char *const from = (const char *)data;
-    unsigned long long put = 0ULL;
-    int ok = 1;
-    while (ok && (put < count))
-    {
-        const kernel_ssize wrote = kernel_write(file, from + put, (size_t)(count - put));
-        ok = wrote > 0;
-        // a write that put bytes answers a positive count
-        put += ok ? (unsigned long long)wrote : 0ULL;
-    }
-    ok = (kernel_close(file) == 0) && ok;
-    return ok;
+    const int ok = platform_file_put((long long)file, (const unsigned char *)data, count);
+    return (kernel_close(file) == 0) && ok;
 }
 
 int platform_file_written(const char *path, const void *data, unsigned long long count)
 {
-    return platform_file_put(path, data, count, 1);
+    return platform_path_put(path, data, count, 1);
 }
 
 const unsigned char *platform_file_mapped(const char *path, unsigned long long *size)
@@ -549,7 +614,7 @@ int platform_file_written_at(const char *path, unsigned long long at, const void
 
 int platform_file_appended(const char *path, const void *data, unsigned long long count)
 {
-    return platform_file_put(path, data, count, 0);
+    return platform_path_put(path, data, count, 0);
 }
 
 unsigned long long platform_stream_opened(const char *path, int type)

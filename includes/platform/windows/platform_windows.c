@@ -523,10 +523,84 @@ int platform_file_read_uncached(const char *path, unsigned long long from, void 
     return read_state;
 }
 
+long long platform_file_made(const char *path)
+{
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const HANDLE file =
+        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+            ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
+            : INVALID_HANDLE_VALUE;
+    return (file == INVALID_HANDLE_VALUE) ? -1 : (long long)(intptr_t)file;
+}
+
+_Static_assert((PLATFORM_FILE_PIECE_BYTES != 0ULL) && (PLATFORM_FILE_PIECE_BYTES <= (1ULL << 30u)),
+               "PLATFORM_FILE_PIECE_BYTES must be a write call's bytes, at max a gibibyte");
+
+int platform_file_put(long long file, const unsigned char *bytes, unsigned long long size)
+{
+    unsigned long long done = 0ULL;
+    while (done < size)
+    {
+        // a write is at max PLATFORM_FILE_PIECE_BYTES, at max a gibibyte, which a DWORD counts
+        const DWORD piece =
+            (DWORD)(((size - done) < PLATFORM_FILE_PIECE_BYTES) ? (size - done) : PLATFORM_FILE_PIECE_BYTES);
+        DWORD wrote = 0u;
+        if (!WriteFile((HANDLE)(intptr_t)file, bytes + done, piece, &wrote, NULL) || (wrote == 0u))
+        {
+            return 0;
+        }
+        done += wrote;
+    }
+    return 1;
+}
+
+int platform_file_durable(long long file)
+{
+    return FlushFileBuffers((HANDLE)(intptr_t)file) != 0;
+}
+
+int platform_file_closed(long long file)
+{
+    const int flushed = platform_file_durable(file);
+    return (CloseHandle((HANDLE)(intptr_t)file) != 0) && flushed;
+}
+
+// A replace fails with `ERROR_SHARING_VIOLATION` while another process holds the file in its place open without
+// `FILE_SHARE_DELETE`. Such a hold is short: a reader opens the file, reads it and closes it. The replace tries again
+// every PLATFORM_PLACED_PAUSE_MS for PLATFORM_PLACED_TRIES tries at max, and fails after them
+#define PLATFORM_PLACED_TRIES 50u
+#define PLATFORM_PLACED_PAUSE_MS 10u
+
+int platform_file_placed(const char *beside, const char *placed)
+{
+    wchar_t wide_beside[PLATFORM_WIDE_PATH];
+    wchar_t wide_placed[PLATFORM_WIDE_PATH];
+    const int named = platform_wide(beside, wide_beside, PLATFORM_WIDE_PATH) &&
+                      platform_wide(placed, wide_placed, PLATFORM_WIDE_PATH);
+    for (unsigned int tried = 0u; named && (tried < PLATFORM_PLACED_TRIES); tried += 1u)
+    {
+        if (MoveFileExW(wide_beside, wide_placed, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
+        {
+            return 1;
+        }
+        const DWORD why = GetLastError();
+        if ((why != ERROR_SHARING_VIOLATION) && (why != ERROR_ACCESS_DENIED))
+        {
+            break;
+        }
+        platform_paused(PLATFORM_PLACED_PAUSE_MS);
+    }
+    if (named)
+    {
+        DeleteFileW(wide_beside);
+    }
+    return 0;
+}
+
 // `count` bytes of `data` written to the file at the UTF-8 `path`. Where `fresh` is 1, the call makes the file new in
 // place of any file there. Where `fresh` is 0, it writes after the end of the file there. The return is 1 where every
 // byte went
-static int platform_file_put(const char *path, const void *data, unsigned long long count, int fresh)
+static int platform_path_put(const char *path, const void *data, unsigned long long count, int fresh)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE file = platform_wide(path, wide, PLATFORM_WIDE_PATH)
@@ -538,24 +612,13 @@ static int platform_file_put(const char *path, const void *data, unsigned long l
         return 0;
     }
     // Explicit cast reads the source as its bytes
-    const char *const from = (const char *)data;
-    unsigned long long put = 0ULL;
-    int ok = 1;
-    while (ok && (put < count))
-    {
-        // a piece is a gibibyte at max, which a DWORD counts
-        const DWORD piece = (DWORD)(((count - put) < (1ULL << 30u)) ? (count - put) : (1ULL << 30u));
-        DWORD wrote = 0u;
-        ok = (WriteFile(file, from + put, piece, &wrote, NULL) != 0) && (wrote != 0u);
-        put += wrote;
-    }
-    ok = (CloseHandle(file) != 0) && ok;
-    return ok;
+    const int ok = platform_file_put((long long)(intptr_t)file, (const unsigned char *)data, count);
+    return (CloseHandle(file) != 0) && ok;
 }
 
 int platform_file_written(const char *path, const void *data, unsigned long long count)
 {
-    return platform_file_put(path, data, count, 1);
+    return platform_path_put(path, data, count, 1);
 }
 
 const unsigned char *platform_file_mapped(const char *path, unsigned long long *size)
@@ -634,7 +697,7 @@ int platform_file_written_at(const char *path, unsigned long long at, const void
 
 int platform_file_appended(const char *path, const void *data, unsigned long long count)
 {
-    return platform_file_put(path, data, count, 0);
+    return platform_path_put(path, data, count, 0);
 }
 
 unsigned long long platform_stream_opened(const char *path, int type)

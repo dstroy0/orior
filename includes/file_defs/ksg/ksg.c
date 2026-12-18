@@ -19,8 +19,6 @@
 #include "endian/endian.h"
 #include "ksg_tool.h"
 #include "memoria_operor/memoria_operor.h"
-
-#include "../qry/writer/qry_writer_internal.h"
 #include "verba_scribo/verba_scribo.h"
 
 // the bytes of a file read at once, and the max lines that differ named for one file
@@ -160,7 +158,7 @@ static int ksg_leaf_put(void *context, const unsigned char *leaf, unsigned long 
 {
     (void)line;
     const long long *const file = context;
-    return qry_writer_file_put(*file, leaf, KSG_SIGNUM_BYTES);
+    return platform_file_put(*file, leaf, KSG_SIGNUM_BYTES);
 }
 
 // `path`'s seal written beside it: 1, or 0 where it was not, why reported
@@ -169,7 +167,7 @@ static int ksg_sealed(const char *path)
     static char s_part[KSG_PATH_MAX_LEN];
     static char s_placed[KSG_PATH_MAX_LEN];
     long long file = (ksg_path_with(path, KSG_SUFFIX ".part", s_part) && ksg_path_with(path, KSG_SUFFIX, s_placed))
-                         ? qry_writer_file_made(s_part)
+                         ? platform_file_made(s_part)
                          : -1;
     if (file < 0)
     {
@@ -181,10 +179,10 @@ static int ksg_sealed(const char *path)
     unsigned char root[KSG_SIGNUM_BYTES];
     unsigned char trailer[KSG_TRAILER_BYTES];
     ksg_head(head);
-    int whole = qry_writer_file_put(file, head, sizeof(head)) && ksg_seal_begun(&s_seal, ksg_leaf_put, &file) &&
+    int whole = platform_file_put(file, head, sizeof(head)) && ksg_seal_begun(&s_seal, ksg_leaf_put, &file) &&
                 ksg_file_sealed(path) && ksg_seal_ended(&s_seal, root, trailer) &&
-                qry_writer_file_put(file, trailer, sizeof(trailer));
-    whole = qry_writer_file_closed(file) && whole && qry_writer_file_placed(s_part, s_placed);
+                platform_file_put(file, trailer, sizeof(trailer));
+    whole = platform_file_closed(file) && whole && platform_file_placed(s_part, s_placed);
     ksg_print(path);
     if (!whole)
     {

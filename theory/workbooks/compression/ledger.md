@@ -2143,3 +2143,22 @@ The crystals do not change, and each of the 28 files comes back byte for byte. T
 The suite of the map, test_platform_posix, calls the pool of the CLI, and the Pi builds it only through the harness. The same map ran in each read of the recheck, since every crystal comes back through platform_file_mapped. The three files of Windows compile with the headers of MinGW and no error.
 
 The recheck passed: ksg 2, ljpeg 67, dicom_write 53, fits_read 288, tiff_bridge 275, tiff_shard 464 and tiff_subfile 11, with 0 failed. The store check passed 58 checks, the name check 12 with each map, the level check 22 and the shard check 15. The CLI and kdecode build, and the host pass of clang passes all 92 files of the engine. Status: built; the crystals do not change.
+
+## The seal writer leaves qry, and the platform keeps one write loop (R3)
+
+The writer of the seal wrote each file through four calls of qry. Those calls were the platform's own writes under the names of qry. A program that sealed a file thus linked the run of qry. The user chose to move them into the platform as platform_file_made, put, durable, closed and placed.
+
+The move showed two more loops of the same write. The static put behind platform_file_written had its own loop. The stream put of qry on Windows had a third. Both now call platform_file_put.
+
+| | before | after |
+|---|---|---|
+| write loops in the platform for POSIX | 2 | 1 |
+| write loops in the platform for Windows | 3 | 1 |
+| files of the seal that include the header of qry | 3 | 0 |
+| retry on EINTR in platform_file_written on POSIX | no | yes |
+
+The size of one write call is a knob of each host. The sweep of the CLI times the writes and writes the fastest size into a header. The user chose the platform for the knob. The sweep now writes platform_host.h beside platform.h.
+
+The ignore list named the old path of the header of the sweep, under src/. A header from a sweep was thus free to go into a commit. The list now names the new path.
+
+The recheck passed, and its 28 crystals from arto match main. The suites test_sweep (28), test_settle (11), test_platform_posix (4) and test_ksg_seal (3) passed with 0 failed, each built by hand on the library of the CLI. So did the five suites of the writer of qry, three of the platform and test_file_paging. The files of Windows compile with the headers of MinGW and no error.
