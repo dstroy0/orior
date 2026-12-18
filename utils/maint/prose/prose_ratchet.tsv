@@ -199,7 +199,7 @@ examples/cell_tracking/maint/score_submission.py	5
 examples/cell_tracking/maint/zarr_frames.py	2
 examples/cell_tracking/src/check/edge_gap.py	2
 examples/cell_tracking/src/check/output_check.c	34
-examples/cell_tracking/src/check/points_check.c	8
+examples/cell_tracking/src/check/points_check.c	7
 examples/cell_tracking/src/coherence/coherence.cu	1
 examples/cell_tracking/src/divide/divide.h	5
 examples/cell_tracking/src/faces/faces.h	10
