@@ -3070,3 +3070,57 @@ The squares give the committed counts on 12 of 12 sets, and every restore of eve
 | the maps, rests and tables of SAR and depth, each decoded | 10 of 10 exact, and each map and rest gives the piece back |
 | the ranks of each place on 40 mosaics, each decoded | 40 of 40 exact |
 | the five point forms over the 12 sets | 59 of 60 runs, every restore exact; one row refused on organoid_l0c0 |
+
+## The format of a rank table, measured before the crystal takes it (R6)
+
+The ranks of a wide sample beat its words on TESS. A crystal holds no table today, and a table could take one of
+several forms. A scratch program, `rank_format.c`, links arto's own encode, decode and head count. It writes each form
+as arto would and counts the bytes of the whole crystal.
+
+| form | what the crystal holds |
+|---|---|
+| the words | today's form: each 32-bit element as two planes of 16-bit words, the high one first |
+| F1 | one crystal: the ranks as one plane, two head words more, and the table's stream after the lanes' stream |
+| F3 | two crystals of one shard: the ranks, then the table against the first crystal's head |
+
+The two head words of F1 hold the count of the table's values and the bits of its stream. The table lies in a square,
+in one of two layouts: the first value and then each step, or the values themselves. Each lays a 32-bit value out as
+two planes of 16-bit words.
+
+| TESS group | the words | F1, steps | F1, values | F3, steps |
+|---|---|---|---|---|
+| sector 1, camera 1, CCD 1 | 25,369,694 | 10,207,621 | 10,214,665 | 10,207,688 |
+| sector 1, camera 3, CCD 2 | 24,431,058 | 10,317,849 | 10,325,093 | 10,317,918 |
+| sector 40, camera 2, CCD 4 | 26,573,278 | 10,848,757 | 10,855,141 | 10,848,824 |
+
+F1 with steps costs the least on each group. F3 costs 67 to 69 bytes more, the head and roots of a second crystal. The
+steps cost 6,384 to 7,244 bytes less than the values. No step layout fits one plane, since a step of TESS reaches
+230,520.
+
+A census of the corpus finds the wide FITS images whose values 16-bit ranks can hold. Four images hold more values
+than that, among them a FOC frame of 991,184 values. On the others the scratch program prices the words and the least
+form of F1:
+
+| image | samples | values | the words | F1 |
+|---|---|---|---|---|
+| astropy 1904-66_AZP, float | 36,864 | 28,741 | 114,102 | 104,353 |
+| astropy wcs dist, float | 4,096 | 3,871 | 12,941 | 13,191 |
+| astropy ie6d07ujq_wcs, HDU 1, float | 2,048 | 79 | 8,048 | 1,607 |
+| astropy ie6d07ujq_wcs, HDU 2, float | 2,048 | 60 | 8,332 | 1,539 |
+| NASA FGSf64y0106m, int32 | 627,816 | 4,291 | 640,734 | 480,741 |
+| NASA FOSy19g0309t, float | 4,128 | 4,116 | 12,197 | 13,779 |
+| NASA HRSz0yd020fm, float | 8,000 | 7,992 | 23,313 | 26,023 |
+| NASA NICMOS n4hk12010, HDU 5, float | 71,010 | 909 | 73,302 | 37,995 |
+| NASA WFPC2ASSN u5780205bx, float | 10,000 | 9,998 | 35,692 | 35,342 |
+
+The ranks win on six images and the words on three. On those three nearly every sample holds a value of its own, and
+the table then repeats the image. The least of the two forms takes 710,028 bytes on the nine images, against 928,661 as
+words. A float's key turns its bits so that the keys sort as the floats do. A random-groups file of NASA left the
+census, since its data are records.
+
+| check | result |
+|---|---|
+| the words, the ranks and the steps of each image and group, each decoded | 12 of 12 sets, every stream exact |
+| the table at each rank against each sample | 12 of 12 sets, 0 samples differ |
+
+The crystal thus takes F1 with steps. The ingest prices the ranks and the words of a wide element and keeps the smaller.
