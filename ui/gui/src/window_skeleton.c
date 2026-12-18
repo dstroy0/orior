@@ -3,7 +3,7 @@
 // window_skeleton.c: a tab's .skeleton as its skeleton editor. The tab stays a view of the file's text, and the CLI's
 // editor keeps the key of each tab open as a skeleton. The skeleton editor shows over the editor while such a tab
 // shows. Each edit of the editor writes the text of the tab's view, and Open As Text gives the text back
-#include "../../cli/src/messages/messages.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/skeleton/skeleton_editor.h"
 #include "skeletonview.h"
 #include "window_internal.h"

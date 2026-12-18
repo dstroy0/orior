@@ -6,7 +6,7 @@
 //
 // A run settles each file that it leaves with the tree. A changed file shows and takes an answer. A refused file goes
 // back as the tree has it. A file that no step names settles as a named one does
-#include "ui/cli/src/command_line/callback_cfg.h"
+#include "includes/callback_cfg/callback_cfg.h"
 #include "ui/query/src/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

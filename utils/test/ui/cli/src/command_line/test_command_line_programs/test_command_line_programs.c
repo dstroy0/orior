@@ -9,7 +9,7 @@
 // line and its reason
 #include "includes/platform/platform.h"
 #include "ui/cli/src/command_line/command_line_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // what the command printed on its errors, each line ended by a newline

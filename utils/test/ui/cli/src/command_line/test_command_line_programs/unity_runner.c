@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "includes/platform/platform.h"
 #include "ui/cli/src/command_line/command_line_internal.h"
-#include "ui/cli/src/messages/messages.h"
+#include "includes/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
