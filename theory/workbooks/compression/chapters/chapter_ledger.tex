@@ -4220,3 +4220,56 @@ On the 28 sets the smaller form ends 318,634 bytes under the two passes. Every r
 With the frames apart, the sieve keeps the ranks alone on ccd\_\allowbreak{}light, eCT\_\allowbreak{}Supplemental and sdss\_\allowbreak{}cube. In the whole form it also kept the level of each frame, the mean image, or both. A hypothesis: the tower of each frame holds the frame's level at its root, and a term for the level then has nothing to take. No run tests it yet.
 
 The run on hst\_\allowbreak{}acs failed, since the out-of-memory killer took arto at 4,988,752 kB with the two-pass run beside it. The run on organoid\_\allowbreak{}l0c0 failed in the one row of its points, as in the two-pass run. The run on hela01 finished, at 44,967,541 bytes with the level of each frame, 247 under kcr.
+
+\section{\texorpdfstring{The two-pass sieve over the 31 sets on the device host (R6)}{The two-pass sieve over the 31 sets on the device host (R6)}}
+
+The Pi's 8,251,584 kB could not hold two runs of arto at once, and the runs of hela01 and hst\_\allowbreak{}acs failed there. The device session ran the committed sieve, main at 22e18b0fc, on a 5960X with 64 GB. It ran host arto under Windows over the 31 sets, one at a time. Every exit is 0, and every restore gives every sample back.
+
+The Pi also ran this build on 12 sets: the 10 adversarial sets with a point term, OBXXXX1A\_\allowbreak{}2frame and organoid\_\allowbreak{}l0c0. Each of the 12 ends at the same byte count on both machines, with the same terms kept. The coder and the sieve thus give one count on an Arm host under Linux and on an x86 host under Windows.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2663\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1851\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1857\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1865\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1763\linewidth-2\tabcolsep\relax}}
+\toprule
+set & kcr & the fixed order & the two passes, the points in squares & kept, in order \\
+\midrule
+\endhead
+GE\_\allowbreak{}DLX-8-MONO2-Multiframe & 4,204,655 & 4,174,999 & 4,174,999 & the mean image \\
+MR-MONO2-8-16x-heart & 379,515 & 379,515 & 200,238 & the common step \\
+NM-MONO2-16-13x-heart & 12,060 & 12,060 & 12,060 & none \\
+OBXXXX1A\_\allowbreak{}2frame & 102,890 & 53,396 & 53,396 & the row bands \\
+US-MONO2-8-8x-execho & 71,477 & 71,405 & 71,405 & the level of each frame \\
+ccd\_\allowbreak{}light & 25,870,651 & 25,868,088 & 25,739,924 & the level of each frame, the ranks of the values, the mean image \\
+ct\_\allowbreak{}torso & 13,926,579 & 13,763,251 & 13,756,831 & the ranks of the values, the mean image \\
+eCT\_\allowbreak{}Supplemental & 114,638 & 114,078 & 86,294 & the ranks of the values, the mean image \\
+emri\_\allowbreak{}small & 33,468 & 33,468 & 33,468 & none \\
+hst\_\allowbreak{}acs & 57,355,532 & 57,033,296 & 56,700,954 & the ranks of the values, the level of each frame \\
+jwst\_\allowbreak{}nircam & 49,404,660 & 42,027,701 & 42,027,701 & the mean image \\
+keck\_\allowbreak{}lris & 22,451,519 & 22,336,066 & 22,231,593 & the ranks of the values \\
+organoid\_\allowbreak{}l0c0 & 31,412,628 & 31,378,542 & 31,344,104 & the ranks of the values \\
+sdss\_\allowbreak{}cube & 3,875,935 & 3,856,244 & 3,856,124 & the level of each frame, the ranks of the values \\
+adv\_\allowbreak{}checker & 1,836,635 & 1,836,635 & 865 & the common step \\
+adv\_\allowbreak{}constant & 245 & 245 & 241 & the common step \\
+adv\_\allowbreak{}impulse & 1,880,875 & 1,880,875 & 1,108,169 & the clipped samples \\
+adv\_\allowbreak{}labels & 1,015,687 & 1,015,687 & 528,123 & the ranks of the values \\
+adv\_\allowbreak{}mask & 20,998 & 20,998 & 20,998 & none \\
+adv\_\allowbreak{}noise12 & 6,479,659 & 6,479,659 & 6,479,659 & none \\
+adv\_\allowbreak{}noise16 & 8,581,987 & 8,581,987 & 8,581,987 & none \\
+adv\_\allowbreak{}palette & 8,147,499 & 8,147,499 & 5,063,195 & the ranks of the values \\
+adv\_\allowbreak{}ramp & 8,686 & 8,686 & 981 & the ranks of the values \\
+adv\_\allowbreak{}shifted & 2,044,911 & 2,044,911 & 560,907 & the common step \\
+adv\_\allowbreak{}stripes & 2,207,755 & 4,656 & 4,656 & the row bands \\
+adv\_\allowbreak{}swapped & 7,621,399 & 7,621,399 & 7,450,509 & the ranks of the values \\
+adv\_\allowbreak{}tile & 8,453,267 & 8,453,267 & 6,167,620 & the ranks of the values \\
+ccd\_\allowbreak{}bias & 110,031,704 & 110,031,704 & 110,013,520 & the ranks of the values \\
+ccd\_\allowbreak{}dark & 112,006,096 & 111,978,724 & 111,969,648 & the level of each frame, the ranks of the values \\
+ccd\_\allowbreak{}flat & 204,539,368 & 204,289,663 & 204,112,638 & the level of each frame, the ranks of the values \\
+hela01 & 44,967,788 & 44,967,541 & 44,967,541 & the level of each frame \\
+the 31 sets & 729,060,766 & 718,466,245 & 707,320,348 &  \\
+\bottomrule
+\end{longtable}
+}
+
+On the 31 sets the sieve ends at 707,320,348 bytes against kcr's 729,060,766, and 21,740,418 under it. It ends 11,145,897 bytes under the fixed order. On the 29 sets of the Pi's run of the two passes, it ends 672 bytes higher. Those 672 bytes are the cost of the squares on adv\_\allowbreak{}impulse.
+
+The largest peak of the working set is 1,929,932 kB, on ccd\_\allowbreak{}flat, in 515.8 s. Each run takes less than a quarter of the Pi's memory. The two failures on the Pi thus came from two runs at once.
