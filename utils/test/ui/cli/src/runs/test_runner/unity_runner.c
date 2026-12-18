@@ -125,8 +125,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_empty_quote_is_one_empty_word, "test_an_empty_quote_is_one_empty_word", 191);
   run_test(test_a_quote_left_open_does_not_split, "test_a_quote_left_open_does_not_split", 197);
   run_test(test_a_command_is_begun_with_its_program_and_takes_words_settings_and_a_folder, "test_a_command_is_begun_with_its_program_and_takes_words_settings_and_a_folder", 202);
-  run_test(test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared, "test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared", 224);
-  run_test(test_a_variables_program_and_words_are_read_as_a_shell_splits_them, "test_a_variables_program_and_words_are_read_as_a_shell_splits_them", 250);
+  run_test(test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared, "test_run_lines_are_put_after_each_other_counted_measured_read_and_cleared", 225);
+  run_test(test_a_variables_program_and_words_are_read_as_a_shell_splits_them, "test_a_variables_program_and_words_are_read_as_a_shell_splits_them", 251);
 
   return UNITY_END();
 }

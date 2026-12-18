@@ -1,0 +1,131 @@
+import Arith.MinMax
+import Arith.RootWhole
+
+/-!
+# arith, the tests of the hypotheses
+
+Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean` and `RootWhole.lean`
+holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same
+time. So no theorem holds only because no value meets its hypotheses.
+
+The witnesses of `round_exact` are its ends: the least subnormal, the greatest finite double, and 1. The witnesses of
+`whole_value` are one double in each branch of `arith_whole`: 0.5 below the point, 2.5 with the point inside the
+fraction, and `2 ^ 60` past it. The witnesses of `floor_value` and `ceil_value` are 2.5 and -2.5. The witnesses of
+`rootWhole_exact` are 0 and the greatest word.
+-/
+
+namespace Arith.Hypotheses
+
+open Arith Arith.Exact Arith.Bits Arith.Whole Arith.Floor Arith.Functions
+
+/-! ## The power of two of a rational -/
+
+/-- `floorLog2_bounds` takes a rational above 0. 3 is one, and 1 is one. -/
+theorem floorLog2_witness : (0 : Rat) < 3 ∧ (0 : Rat) < 1 := ⟨by decide, by decide⟩
+
+/-! ## The values that a double holds -/
+
+/-- `encode_value` at the least subnormal, at the least normal, and at the greatest finite double. -/
+theorem encode_witness :
+    (1 < 2 ^ 53 ∧ -1074 ≤ (-1074 : Int) ∧ (-1074 : Int) ≤ 971 ∧ (2 ^ 52 ≤ 1 ∨ (-1074 : Int) = -1074)) ∧
+      (2 ^ 52 < 2 ^ 53 ∧ -1074 ≤ (-1074 : Int) ∧ (-1074 : Int) ≤ 971 ∧
+        (2 ^ 52 ≤ 2 ^ 52 ∨ (-1074 : Int) = -1074)) ∧
+      (2 ^ 53 - 1 < 2 ^ 53 ∧ -1074 ≤ (971 : Int) ∧ (971 : Int) ≤ 971 ∧
+        (2 ^ 52 ≤ 2 ^ 53 - 1 ∨ (971 : Int) = -1074)) := by
+  decide
+
+/-- `round_exact` at the least subnormal: the significand 1 at the power -1074. -/
+theorem round_least :
+    0 < 1 ∧ 1 < 2 ^ 53 ∧ -1074 ≤ (-1074 : Int) ∧ ((Nat.log2 1 : Nat) : Int) + -1074 ≤ 1023 := by
+  decide
+
+/-- `round_exact` at the greatest finite double: the significand `2 ^ 53 - 1` at the power 971. -/
+theorem round_greatest :
+    0 < 2 ^ 53 - 1 ∧ 2 ^ 53 - 1 < 2 ^ 53 ∧ -1074 ≤ (971 : Int) ∧
+      ((Nat.log2 (2 ^ 53 - 1) : Nat) : Int) + 971 ≤ 1023 := by
+  decide
+
+/-- `round_exact` at 1: the significand 1 at the power 0. -/
+theorem round_one : 0 < 1 ∧ 1 < 2 ^ 53 ∧ -1074 ≤ (0 : Int) ∧ ((Nat.log2 1 : Nat) : Int) + 0 ≤ 1023 := by
+  decide
+
+/-- The bits of `round_greatest`, as `arith.h` writes ARITH_F64_MAX. -/
+theorem round_greatest_bits : binary64.encode false (2 ^ 53 - 1) 971 = 0x7FEFFFFFFFFFFFFF := by decide
+
+/-! ## The bits of a double -/
+
+/-- The bits of 0.5, of 2.5 and of `2 ^ 60`. -/
+def half : Nat := 0x3FE0000000000000
+def twoAndHalf : Nat := 0x4004000000000000
+def twoTo60 : Nat := 0x43B0000000000000
+
+/-- `decompose` and `whole_value` take bits below `2 ^ 64` of a finite value. Each witness is one. -/
+theorem whole_witness :
+    (half < 2 ^ 64 ∧ binary64.finite half = true) ∧
+      (twoAndHalf < 2 ^ 64 ∧ binary64.finite twoAndHalf = true) ∧
+      (twoTo60 < 2 ^ 64 ∧ binary64.finite twoTo60 = true) := by
+  decide
+
+/-- Each witness falls in its own branch of `arith_whole`: the exponent below 0, from 0 to 51, and at 52 or more. -/
+theorem whole_branches : exponent half < 0 ∧ (0 ≤ exponent twoAndHalf ∧ exponent twoAndHalf < 52) ∧
+    52 ≤ exponent twoTo60 := by
+  decide
+
+/-- The bits that `whole` gives at each witness: the zero of the sign, 2, and `2 ^ 60` as it is. -/
+theorem whole_bits : whole half = 0 ∧ whole twoAndHalf = 0x4000000000000000 ∧ whole twoTo60 = twoTo60 := by
+  decide
+
+/-- `clear_low` takes bits below `2 ^ 64` and a count of bits at most 64. The mask of 51 bits of `arith_whole` at 2.5
+is one. -/
+theorem clear_low_witness : twoAndHalf < 2 ^ 64 ∧ 51 ≤ 64 := by decide
+
+/-! ## The floor, the ceiling and the sums they take -/
+
+/-- The bits of -2.5. `floor` steps its whole part -2 down by 1, and `ceil` keeps it. -/
+def negTwoAndHalf : Nat := 0xC004000000000000
+
+/-- `floor_value` and `ceil_value` take the hypotheses of `whole_value`. 2.5 and -2.5 meet them, one on each side of
+0, where `floor` and `ceil` each step once. -/
+theorem floor_witness :
+    (twoAndHalf < 2 ^ 64 ∧ binary64.finite twoAndHalf = true) ∧
+      (negTwoAndHalf < 2 ^ 64 ∧ binary64.finite negTwoAndHalf = true) := by
+  decide
+
+/-- `neg_facts` takes finite bits below `2 ^ 64`. The bits of 1 are such bits. -/
+theorem neg_witness : one < 2 ^ 64 ∧ binary64.finite one = true := ⟨one_facts.2.2.2, one_facts.1⟩
+
+/-- `add_exact` at 1 and 1: a sum of 2, the significand 2 at the power 0. -/
+theorem add_witness :
+    binary64.finite one = true ∧ 0 < 2 ∧ 2 < 2 ^ 53 ∧ -1074 ≤ (0 : Int) ∧
+      ((Nat.log2 2 : Nat) : Int) + 0 ≤ 1023 ∧
+      binary64.value one + binary64.value one = signOf false * ((2 : Nat) : Rat) * pow2 0 := by
+  refine ⟨one_facts.1, by decide, by decide, by decide, by decide, ?_⟩
+  rw [one_facts.2.2.1, pow2_zero]
+  simp only [signOf, Bool.false_eq_true, ↓reduceIte]
+  grind
+
+/-- `integer_exact` at its ends, 1 and `2 ^ 52`. -/
+theorem integer_witness : (0 < 1 ∧ 1 ≤ 2 ^ 52) ∧ (0 < 2 ^ 52 ∧ 2 ^ 52 ≤ 2 ^ 52) := by decide
+
+/-! ## The least, the greatest and the clamp -/
+
+/-- `minimum_value`, `maximum_value` and `clamp_between` take finite bits, with `least` at most `most`. The bits of 1
+as the value and as each bound meet them all. -/
+theorem clamp_witness : binary64.finite one = true ∧ binary64.value one ≤ binary64.value one :=
+  ⟨one_facts.1, Rat.le_refl⟩
+
+/-- `clamp_nan` takes the bits of a NaN. The quiet NaN of `arith_nan` is one. -/
+theorem clamp_nan_witness : binary64.isNaN Functions.nan = true := by decide
+
+/-! ## The whole root -/
+
+/-- `rootWhole_exact` takes a value below `2 ^ 64`. 0 is one, and the greatest word is one. -/
+theorem root_witness : 0 < 2 ^ 64 ∧ 2 ^ 64 - 1 < 2 ^ 64 := by decide
+
+/-- `loops_exact` takes a guess at or below `rootWholeMax`. `rootWholeMax` itself is one, and 0 is one. -/
+theorem guess_witness : rootWholeMax ≤ rootWholeMax ∧ 0 ≤ rootWholeMax := by decide
+
+/-- `rootWhole_unique` takes two whole roots of one value. At 24, 4 is a whole root. -/
+theorem unique_witness : 4 * 4 ≤ 24 ∧ 24 < (4 + 1) * (4 + 1) := by decide
+
+end Arith.Hypotheses

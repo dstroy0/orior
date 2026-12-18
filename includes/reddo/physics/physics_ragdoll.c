@@ -81,7 +81,7 @@ static void ragdoll_bent(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsig
     const embed_i64 held_x = ragdoll_coarse(ragdoll->x[parent] - ragdoll->x[base]);
     const embed_i64 held_y = ragdoll_coarse(ragdoll->y[parent] - ragdoll->y[base]);
     // each part is inside 2 to the power 15. Each square sum is then below 2 to the power 31, and their product fits
-    const embed_u64 lengths = physics_root((embed_u64)((pose_x * pose_x) + (pose_y * pose_y)) *
+    const embed_u64 lengths = arith_root_whole((embed_u64)((pose_x * pose_x) + (pose_y * pose_y)) *
                                            (embed_u64)((held_x * held_x) + (held_y * held_y)));
     const int still = lengths == 0ULL;
     const embed_i64 cosine = still ? 1 : ((pose_x * held_x) + (pose_y * held_y));
@@ -110,7 +110,7 @@ static void ragdoll_linked(PhysicsRagdoll *ragdoll, const RagdollStep *step, uns
     const embed_i64 across = (embed_i64)ragdoll->x[at] - (embed_i64)ragdoll->x[parent];
     const embed_i64 down = (embed_i64)ragdoll->y[at] - (embed_i64)ragdoll->y[parent];
     // a link inside 16384 pixels has a square below 2 to the power 61
-    const embed_i64 length = (embed_i64)physics_root((embed_u64)((across * across) + (down * down)));
+    const embed_i64 length = (embed_i64)arith_root_whole((embed_u64)((across * across) + (down * down)));
     const embed_i64 change = (length - (embed_i64)ragdoll->rest[at]) * (embed_i64)(length != 0);
     const embed_i64 divisor = length + (embed_i64)(length == 0);
     // a change of a link inside 16384 pixels fits 32 bits

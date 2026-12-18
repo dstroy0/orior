@@ -135,22 +135,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_command_line_menus/test_command_line_menus.c");
-  run_test(test_a_menus_jobs_are_those_of_its_groups_in_the_catalogs_order, "test_a_menus_jobs_are_those_of_its_groups_in_the_catalogs_order", 360);
-  run_test(test_a_menus_jobs_whose_cell_the_pool_refuses_are_none, "test_a_menus_jobs_whose_cell_the_pool_refuses_are_none", 373);
-  run_test(test_a_menus_commands_are_written_as_imp_lines_marked_where_they_act_in_the_window, "test_a_menus_commands_are_written_as_imp_lines_marked_where_they_act_in_the_window", 383);
-  run_test(test_a_menu_whose_rows_cannot_be_read_writes_none, "test_a_menu_whose_rows_cannot_be_read_writes_none", 404);
-  run_test(test_a_menu_of_jobs_names_its_jobs_after_its_commands, "test_a_menu_of_jobs_names_its_jobs_after_its_commands", 411);
-  run_test(test_a_menu_that_splits_its_jobs_names_each_subject_once, "test_a_menu_that_splits_its_jobs_names_each_subject_once", 421);
-  run_test(test_a_menu_of_jobs_with_no_tree_says_there_is_no_project, "test_a_menu_of_jobs_with_no_tree_says_there_is_no_project", 428);
-  run_test(test_the_lines_of_a_menu_whose_cell_the_pool_refuses_are_none, "test_the_lines_of_a_menu_whose_cell_the_pool_refuses_are_none", 436);
-  run_test(test_a_job_named_is_shown_in_the_tree_that_the_name_finds, "test_a_job_named_is_shown_in_the_tree_that_the_name_finds", 445);
-  run_test(test_a_job_that_is_not_there_says_why, "test_a_job_that_is_not_there_says_why", 452);
-  run_test(test_a_menu_of_jobs_with_no_word_lists_its_lines, "test_a_menu_of_jobs_with_no_word_lists_its_lines", 459);
-  run_test(test_a_subject_named_alone_lists_its_jobs_and_with_a_name_shows_one, "test_a_subject_named_alone_lists_its_jobs_and_with_a_name_shows_one", 467);
-  run_test(test_a_subject_that_the_menu_does_not_have_says_what_it_names, "test_a_subject_that_the_menu_does_not_have_says_what_it_names", 482);
-  run_test(test_a_name_that_finds_no_tree_says_why_and_a_why_past_its_room_goes_out_empty, "test_a_name_that_finds_no_tree_says_why_and_a_why_past_its_room_goes_out_empty", 494);
-  run_test(test_a_subject_or_job_name_past_the_room_of_its_why_goes_out_empty, "test_a_subject_or_job_name_past_the_room_of_its_why_goes_out_empty", 509);
-  run_test(test_a_job_whose_cell_the_pool_refuses_is_none, "test_a_job_whose_cell_the_pool_refuses_is_none", 523);
+  run_test(test_a_menus_jobs_are_those_of_its_groups_in_the_catalogs_order, "test_a_menus_jobs_are_those_of_its_groups_in_the_catalogs_order", 361);
+  run_test(test_a_menus_jobs_whose_cell_the_pool_refuses_are_none, "test_a_menus_jobs_whose_cell_the_pool_refuses_are_none", 374);
+  run_test(test_a_menus_commands_are_written_as_imp_lines_marked_where_they_act_in_the_window, "test_a_menus_commands_are_written_as_imp_lines_marked_where_they_act_in_the_window", 384);
+  run_test(test_a_menu_whose_rows_cannot_be_read_writes_none, "test_a_menu_whose_rows_cannot_be_read_writes_none", 405);
+  run_test(test_a_menu_of_jobs_names_its_jobs_after_its_commands, "test_a_menu_of_jobs_names_its_jobs_after_its_commands", 412);
+  run_test(test_a_menu_that_splits_its_jobs_names_each_subject_once, "test_a_menu_that_splits_its_jobs_names_each_subject_once", 422);
+  run_test(test_a_menu_of_jobs_with_no_tree_says_there_is_no_project, "test_a_menu_of_jobs_with_no_tree_says_there_is_no_project", 429);
+  run_test(test_the_lines_of_a_menu_whose_cell_the_pool_refuses_are_none, "test_the_lines_of_a_menu_whose_cell_the_pool_refuses_are_none", 437);
+  run_test(test_a_job_named_is_shown_in_the_tree_that_the_name_finds, "test_a_job_named_is_shown_in_the_tree_that_the_name_finds", 446);
+  run_test(test_a_job_that_is_not_there_says_why, "test_a_job_that_is_not_there_says_why", 453);
+  run_test(test_a_menu_of_jobs_with_no_word_lists_its_lines, "test_a_menu_of_jobs_with_no_word_lists_its_lines", 460);
+  run_test(test_a_subject_named_alone_lists_its_jobs_and_with_a_name_shows_one, "test_a_subject_named_alone_lists_its_jobs_and_with_a_name_shows_one", 468);
+  run_test(test_a_subject_that_the_menu_does_not_have_says_what_it_names, "test_a_subject_that_the_menu_does_not_have_says_what_it_names", 483);
+  run_test(test_a_name_that_finds_no_tree_says_why_and_a_why_past_its_room_goes_out_empty, "test_a_name_that_finds_no_tree_says_why_and_a_why_past_its_room_goes_out_empty", 495);
+  run_test(test_a_subject_or_job_name_past_the_room_of_its_why_goes_out_empty, "test_a_subject_or_job_name_past_the_room_of_its_why_goes_out_empty", 510);
+  run_test(test_a_job_whose_cell_the_pool_refuses_is_none, "test_a_job_whose_cell_the_pool_refuses_is_none", 524);
 
   return UNITY_END();
 }

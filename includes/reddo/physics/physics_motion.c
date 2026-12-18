@@ -34,7 +34,7 @@ static void motion_rubbed(PhysicsBodies *bodies, unsigned int at)
     const embed_i64 across = bodies->hspeed[at];
     const embed_i64 down = bodies->vspeed[at];
     // each speed is below 2 to the power 30. Thus each square and their sum fit 62 bits
-    const embed_i64 speed = (embed_i64)physics_root((embed_u64)((across * across) + (down * down)));
+    const embed_i64 speed = (embed_i64)arith_root_whole((embed_u64)((across * across) + (down * down)));
     const embed_i64 slower = speed - friction;
     const embed_i64 left = slower * (embed_i64)(slower > 0);
     const embed_i64 divisor = speed + (embed_i64)(speed == 0);

@@ -138,13 +138,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers, "test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers", 409);
   run_test(test_a_file_with_no_sink_for_diagnostics_or_no_file_uri_or_nothing_stored, "test_a_file_with_no_sink_for_diagnostics_or_no_file_uri_or_nothing_stored", 439);
   run_test(test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there, "test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there", 457);
-  run_test(test_a_path_shows_from_the_tree_or_a_mount_by_each_separator, "test_a_path_shows_from_the_tree_or_a_mount_by_each_separator", 499);
-  run_test(test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out, "test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out", 528);
-  run_test(test_a_name_that_a_build_tool_gives_is_not_reported_undefined, "test_a_name_that_a_build_tool_gives_is_not_reported_undefined", 575);
-  run_test(test_a_cell_that_the_pool_refuses_leaves_its_part_out, "test_a_cell_that_the_pool_refuses_leaves_its_part_out", 639);
-  run_test(test_a_paths_published_diagnostics_are_copied_out, "test_a_paths_published_diagnostics_are_copied_out", 669);
-  run_test(test_the_files_that_report_an_attribute_go_out_again, "test_the_files_that_report_an_attribute_go_out_again", 689);
-  run_test(test_a_stores_entry_goes_once_removed_and_all_once_cleared, "test_a_stores_entry_goes_once_removed_and_all_once_cleared", 725);
+  run_test(test_a_path_shows_from_the_tree_or_a_mount_by_each_separator, "test_a_path_shows_from_the_tree_or_a_mount_by_each_separator", 500);
+  run_test(test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out, "test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out", 529);
+  run_test(test_a_name_that_a_build_tool_gives_is_not_reported_undefined, "test_a_name_that_a_build_tool_gives_is_not_reported_undefined", 576);
+  run_test(test_a_cell_that_the_pool_refuses_leaves_its_part_out, "test_a_cell_that_the_pool_refuses_leaves_its_part_out", 640);
+  run_test(test_a_paths_published_diagnostics_are_copied_out, "test_a_paths_published_diagnostics_are_copied_out", 670);
+  run_test(test_the_files_that_report_an_attribute_go_out_again, "test_the_files_that_report_an_attribute_go_out_again", 690);
+  run_test(test_a_stores_entry_goes_once_removed_and_all_once_cleared, "test_a_stores_entry_goes_once_removed_and_all_once_cleared", 726);
 
   return UNITY_END();
 }

@@ -184,6 +184,17 @@ double arith_root(double value)
     {
         return 0.0;
     }
+    // the root of an infinity is an infinity, and a NaN comes back as it is
+    if (!arith_finite(value))
+    {
+        return value;
+    }
+    // a subnormal value scales up by 2^54 first, and its root scales back down by 2^27
+    if (arith_exponent(value) == -ARITH_BIAS)
+    {
+        return arith_root(value * arith_value((embed_u64)(54LL + ARITH_BIAS) << ARITH_MANTISSA_BITS)) *
+               arith_value((embed_u64)(-27LL + ARITH_BIAS) << ARITH_MANTISSA_BITS);
+    }
     double root = arith_value((arith_bits(value) >> 1u) + 0x1FF7A3BEA91D9B1BULL);
     root = 0.5 * (root + (value / root));
     root = 0.5 * (root + (value / root));
@@ -331,9 +342,22 @@ double arith_log(double value)
     {
         return -ARITH_F64_MAX;
     }
-    embed_i64 exponent = arith_exponent(value);
+    // the exponent field of an infinity and of a NaN holds no power, and each comes back as it is
+    if (!arith_finite(value))
+    {
+        return value;
+    }
+    double normal = value;
+    embed_i64 below = 0;
+    // a subnormal value scales up by 2^54 first, so that its exponent field holds its power
+    if (arith_exponent(value) == -ARITH_BIAS)
+    {
+        normal = value * arith_value((embed_u64)(54LL + ARITH_BIAS) << ARITH_MANTISSA_BITS);
+        below = 54;
+    }
+    embed_i64 exponent = arith_exponent(normal) - below;
     const embed_u64 mantissa_bits =
-        (arith_bits(value) & ((1ULL << ARITH_MANTISSA_BITS) - 1ULL)) | ((embed_u64)ARITH_BIAS << ARITH_MANTISSA_BITS);
+        (arith_bits(normal) & ((1ULL << ARITH_MANTISSA_BITS) - 1ULL)) | ((embed_u64)ARITH_BIAS << ARITH_MANTISSA_BITS);
     double mantissa = arith_value(mantissa_bits);
     if (mantissa > ARITH_ROOT_TWO)
     {
@@ -622,4 +646,192 @@ float arith_remainder_f32(float value, float by)
 {
     // Explicit cast narrows the remainder of the double entry to a float
     return (float)arith_remainder((double)value, (double)by);
+}
+
+long long arith_floor_whole(double value)
+{
+    // Explicit cast reads the floor, whole already, as the integer it is
+    return (long long)arith_floor(value);
+}
+
+long long arith_ceil_whole(double value)
+{
+    // Explicit cast reads the ceiling, whole already, as the integer it is
+    return (long long)arith_ceil(value);
+}
+
+// the largest root whose square a word of 64 bits holds
+#define ARITH_ROOT_WHOLE_MAX 0xFFFFFFFFULL
+
+// The root of the double nearest `square` is the first guess, limited to the largest root a word squares. Each step
+// moves it by one until its square is at most `square` and the square of the next is past it
+embed_u64 arith_root_whole(embed_u64 square)
+{
+    // Explicit casts widen the square to the nearest double, and read its root, at most 2^32, as the whole part of it
+    embed_u64 root = (embed_u64)arith_root((double)square);
+    if (root > ARITH_ROOT_WHOLE_MAX)
+    {
+        root = ARITH_ROOT_WHOLE_MAX;
+    }
+    while ((root * root) > square)
+    {
+        root -= 1ULL;
+    }
+    while ((root < ARITH_ROOT_WHOLE_MAX) && (((root + 1ULL) * (root + 1ULL)) <= square))
+    {
+        root += 1ULL;
+    }
+    return root;
+}
+
+double arith_clamp(double value, double least, double most)
+{
+    return arith_min(arith_max(value, least), most);
+}
+
+// The power of two that brings a subnormal value into the normal range, and the cube root of that power
+#define ARITH_CBRT_UP 18014398509481984.0
+#define ARITH_CBRT_DOWN 3.814697265625e-06
+
+// The cube root: the sign aside, a subnormal value scaled up by 2^54, a guess from the bits over three, and five Newton
+// steps. The root of the scale, 2^18, comes back off at the end
+double arith_cbrt(double value)
+{
+    if ((value == 0.0) || !arith_finite(value))
+    {
+        return value;
+    }
+    double size = arith_abs(value);
+    double after = 1.0;
+    if (arith_exponent(size) == -ARITH_BIAS)
+    {
+        size *= ARITH_CBRT_UP;
+        after = ARITH_CBRT_DOWN;
+    }
+    double root = arith_value((arith_bits(size) / 3ULL) + 0x2A9F7893782DA1CEULL);
+    root = ((2.0 * root) + (size / (root * root))) / 3.0;
+    root = ((2.0 * root) + (size / (root * root))) / 3.0;
+    root = ((2.0 * root) + (size / (root * root))) / 3.0;
+    root = ((2.0 * root) + (size / (root * root))) / 3.0;
+    root = ((2.0 * root) + (size / (root * root))) / 3.0;
+    return arith_copysign(root * after, value);
+}
+
+double arith_tan(double angle)
+{
+    if (arith_abs(angle) > ARITH_ANGLE_MAX)
+    {
+        return 0.0;
+    }
+    const ArithQuadrant quadrant = arith_quadrant(angle);
+    const double sine = arith_sin_small(quadrant.left);
+    const double cosine = arith_cos_small(quadrant.left);
+    // an odd quadrant turns the tangent into minus its inverse
+    return ((quadrant.quadrant & 1u) != 0u) ? -(cosine / sine) : (sine / cosine);
+}
+
+// the power of two past which the value is ARITH_F64_MAX, and the power below which it is 0
+#define ARITH_EXP2_MAX 1024.0
+#define ARITH_EXP2_MIN -1075.0
+
+// The whole part of the power goes to arith_ldexp, which scales by it exactly. The fraction, 0 to 1, is e to the
+// fraction times ln 2. A whole power has a fraction of 0, and its value is the power of two alone
+double arith_exp2(double power)
+{
+    if (arith_is_nan(power))
+    {
+        return power;
+    }
+    if (power >= ARITH_EXP2_MAX)
+    {
+        return ARITH_F64_MAX;
+    }
+    if (power < ARITH_EXP2_MIN)
+    {
+        return 0.0;
+    }
+    const double whole = arith_floor(power);
+    // the fraction is exact: the whole part holds no bit below the last bit of the power
+    const double fraction = power - whole;
+    const double scale = (fraction == 0.0) ? 1.0 : arith_exp(fraction * (ARITH_LN2_HIGH + ARITH_LN2_LOW));
+    // Explicit cast reads the whole part, from -1075 to 1023 here, as the int power of two
+    return arith_ldexp(scale, (int)whole);
+}
+
+// the logarithm of e in base ten
+#define ARITH_LOG10_E 0.4342944819032518
+
+double arith_log10(double value)
+{
+    if (value <= 0.0)
+    {
+        return -ARITH_F64_MAX;
+    }
+    return arith_log(value) * ARITH_LOG10_E;
+}
+
+double arith_asin(double sine)
+{
+    const double bounded = arith_clamp(sine, -1.0, 1.0);
+    if (bounded >= 1.0)
+    {
+        return ARITH_PI / 2.0;
+    }
+    if (bounded <= -1.0)
+    {
+        return -(ARITH_PI / 2.0);
+    }
+    // the tangent of the arc is the sine over the cosine, and the cosine is the root of (1 - s)(1 + s)
+    return arith_atan(bounded / arith_root((1.0 - bounded) * (1.0 + bounded)));
+}
+
+long long arith_floor_whole_f32(float value)
+{
+    return arith_floor_whole((double)value);
+}
+
+long long arith_ceil_whole_f32(float value)
+{
+    return arith_ceil_whole((double)value);
+}
+
+float arith_clamp_f32(float value, float least, float most)
+{
+    return arith_min_f32(arith_max_f32(value, least), most);
+}
+
+float arith_cbrt_f32(float value)
+{
+    // Explicit cast narrows the root, within the float's range, to the float
+    return (float)arith_cbrt((double)value);
+}
+
+float arith_tan_f32(float angle)
+{
+    // Explicit cast narrows the tangent to the float; a tangent past the float's range narrows to infinity
+    return (float)arith_tan((double)angle);
+}
+
+float arith_asin_f32(float sine)
+{
+    // Explicit cast narrows a value between minus and plus a quarter turn to the float
+    return (float)arith_asin((double)sine);
+}
+
+float arith_atan_f32(float ratio)
+{
+    // Explicit cast narrows a value between minus and plus a quarter turn to the float
+    return (float)arith_atan((double)ratio);
+}
+
+float arith_log_f32(float value)
+{
+    // Explicit cast narrows the logarithm to the float; -ARITH_F64_MAX narrows to minus infinity
+    return (float)arith_log((double)value);
+}
+
+float arith_log2_f32(float value)
+{
+    // Explicit cast narrows the logarithm to the float; -ARITH_F64_MAX narrows to minus infinity
+    return (float)arith_log2((double)value);
 }

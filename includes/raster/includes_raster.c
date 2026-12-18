@@ -1552,9 +1552,9 @@ void raster_dot(const RasterColorCfg *args)
         {
             if (distance_squared < edge_squared)
             {
-                // The root of the exact 32.32 square is the distance in 16.16. The hardware root of a double
-                // rounds correctly, and the conversion truncates it to 2^-16 of a pixel
-                const embed_i64 inside = edge - (embed_i64)arith_root((double)distance_squared);
+                // The whole root of the exact 32.32 square is the distance in 16.16, down to 2^-16 of a pixel. Explicit
+                // casts read the square, a sum of squares, as unsigned, and its root, below 2^32, as signed
+                const embed_i64 inside = edge - (embed_i64)arith_root_whole((embed_u64)distance_squared);
                 if (inside > 0)
                 {
                     const Color ground = *at;
@@ -1605,12 +1605,12 @@ unsigned int raster_stamp_made(const RasterStampCfg *args)
             }
             if (count < args->capacity)
             {
-                // The place is a few pixels from the center, inside a signed char. The root of the exact 32.32
-                // square is the distance in 16.16, as raster_dot truncates it. It is below the edge, which 32
-                // bits hold
+                // The place is a few pixels from the center, inside a signed char. The whole root of the exact
+                // 32.32 square is the distance in 16.16, as raster_dot takes it. It is below the edge, which 32
+                // bits hold. Explicit casts read the square, a sum of squares, as unsigned, and narrow the root
                 args->pixels_out[count] =
                     (RasterStampPixel){(signed char)column, (signed char)row,
-                                          (unsigned int)(embed_i64)arith_root((double)distance_squared)};
+                                          (unsigned int)arith_root_whole((embed_u64)distance_squared)};
             }
             count += 1u;
         }

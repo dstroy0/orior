@@ -1,0 +1,9 @@
+name = "Arith"
+defaultTargets = ["Arith"]
+
+[[lean_lib]]
+name = "Arith"
+
+[[lean_exe]]
+name = "arith_match"
+root = "ArithMatch"

@@ -761,7 +761,6 @@ utils/test/harness_sonarqube.py	7
 utils/test/harness_window_host.py	10
 utils/test/harness_window_test.py	5
 utils/test/harness_wsl.py	16
-utils/test/includes/arith/test_arith/test_arith.c	1
 utils/test/includes/codecs/ed25519/ed25519_check.c	3
 utils/test/includes/codecs/ed25519/ed25519_check.sh	1
 utils/test/includes/codecs/obsignatio/obsignatio_job_test.sh	2

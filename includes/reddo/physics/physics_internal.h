@@ -1,22 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// physics_internal.h: the integer math that the motion, the ragdoll and the body share. The whole root takes the root
-// of the double as its first guess, and one correction down and one up make it exact. The inverse takes the quotient
-// of the doubles and corrects it the same way. The sine is a series in 2.30. Thus each target gives the same values
+// physics_internal.h: the integer math that the motion, the ragdoll and the body share. The whole root is
+// arith_root_whole. The inverse takes the quotient of the doubles as its first guess, and one correction down and one
+// up make it exact. The sine is a series in 2.30. Thus each target gives the same values
 #ifndef PHYSICS_INTERNAL_H
 #define PHYSICS_INTERNAL_H
 #include "../../arith/arith.h"
 #include "physics.h"
-
-// The whole root of `square`, the largest value whose square is at most `square`. A square below 2 to the power 62
-// converts to a double whose root is within 1 of the whole root
-static inline embed_u64 physics_root(embed_u64 square)
-{
-    embed_u64 root = (embed_u64)arith_root((double)square);
-    root -= (embed_u64)((root * root) > square);
-    root += (embed_u64)(((root + 1ULL) * (root + 1ULL)) <= square);
-    return root;
-}
 
 // the most of a value of 32 bits with a sign
 #define PHYSICS_WORD_MOST 2147483647LL
@@ -28,7 +18,7 @@ static inline embed_u64 physics_root(embed_u64 square)
 #define PHYSICS_TURN_FINE 6746518852LL
 
 // The inverse of `value` in 16.16, in 8.24, rounded down. The quotient of the doubles is the first guess. One
-// correction down and one up make it exact, as physics_root does. A value at or below 0 gives 0. A value below 1/128
+// correction down and one up make it exact. A value at or below 0 gives 0. A value below 1/128
 // gives the most of 32 bits. A value must stay below 2 to the power 62
 static inline embed_i32 physics_inverse(embed_i64 value)
 {

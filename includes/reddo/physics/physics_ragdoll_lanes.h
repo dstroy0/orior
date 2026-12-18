@@ -3,7 +3,7 @@
 // physics_ragdoll_lanes.h: the vectors of PHYSICS_LANES lanes that the ragdoll step and the reaches share, and the
 // math on them. Each lane takes the operators of C that the scalar form takes, in the same order. A compare gives a
 // lane of all ones or of 0, and a select takes the bits of one side through it. The whole root takes the root of the
-// double in each lane, then one correction down and one up, as physics_root does
+// double in each lane, then one correction down and one up, the value of arith_root_whole
 #ifndef PHYSICS_RAGDOLL_LANES_H
 #define PHYSICS_RAGDOLL_LANES_H
 #include "physics_ragdoll_internal.h"
@@ -69,7 +69,7 @@ static inline RagdollWides lanes_select(RagdollWides mask, RagdollWides one, Rag
     return (one & mask) | (other & ~mask);
 }
 
-// the whole root of each lane of `square`, each below 2 to the power 62, as physics_root gives it
+// the whole root of each lane of `square`, each below 2 to the power 62, as arith_root_whole gives it
 static inline RagdollRoots lanes_root(RagdollRoots square)
 {
     RagdollRoots root = __builtin_convertvector(

@@ -109,12 +109,12 @@ static void reach_solved(PhysicsRagdoll *ragdoll, const PhysicsReach *reach, emb
     const embed_i64 lower_x = end_x - joint_x;
     const embed_i64 lower_y = end_y - joint_y;
     // a bone inside 512 pixels squared is below 2 to the power 51, and its root holds with a sign
-    const embed_i64 upper = (embed_i64)physics_root((embed_u64)((upper_x * upper_x) + (upper_y * upper_y)));
-    const embed_i64 lower = (embed_i64)physics_root((embed_u64)((lower_x * lower_x) + (lower_y * lower_y)));
+    const embed_i64 upper = (embed_i64)arith_root_whole((embed_u64)((upper_x * upper_x) + (upper_y * upper_y)));
+    const embed_i64 lower = (embed_i64)arith_root_whole((embed_u64)((lower_x * lower_x) + (lower_y * lower_y)));
     const embed_i64 across = (embed_i64)reach->target_x - root_x;
     const embed_i64 down = (embed_i64)reach->target_y - root_y;
     // a place inside 16384 pixels squared is below 2 to the power 62, and its root holds with a sign
-    const embed_i64 distance = (embed_i64)physics_root((embed_u64)((across * across) + (down * down)));
+    const embed_i64 distance = (embed_i64)arith_root_whole((embed_u64)((across * across) + (down * down)));
     const embed_i64 whole = upper + lower;
     const embed_i64 softness = reach->softness;
     const embed_i64 over = (distance - whole) + softness;
@@ -131,7 +131,7 @@ static void reach_solved(PhysicsRagdoll *ragdoll, const PhysicsReach *reach, emb
     const embed_i64 along = ((upper * upper) - (lower * lower) + (length * length)) / (2 * chord);
     const embed_i64 rise_square = (upper * upper) - (along * along);
     // a square at least 0 and below 2 to the power 51 has a root that holds with a sign
-    const embed_i64 rise = (embed_i64)physics_root((embed_u64)((rise_square > 0) ? rise_square : 0));
+    const embed_i64 rise = (embed_i64)arith_root_whole((embed_u64)((rise_square > 0) ? rise_square : 0));
     const embed_i64 side = (embed_i64)reach->bend;
     const embed_i64 lift = rise * side;
     const embed_i64 divisor = distance + ((distance == 0) ? 1 : 0);

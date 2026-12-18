@@ -121,19 +121,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_cli_commands/test_cli_commands.c");
-  run_test(test_no_two_menus_share_a_word, "test_no_two_menus_share_a_word", 57);
-  run_test(test_no_menu_lists_a_command_twice, "test_no_menu_lists_a_command_twice", 71);
-  run_test(test_every_command_is_one_word, "test_every_command_is_one_word", 90);
-  run_test(test_no_command_of_a_job_menu_is_a_job_path, "test_no_command_of_a_job_menu_is_a_job_path", 105);
-  run_test(test_an_item_that_is_on_or_off_reads_the_name_of_its_state_and_every_other_none, "test_an_item_that_is_on_or_off_reads_the_name_of_its_state_and_every_other_none", 126);
-  run_test(test_arguments_outside_brackets_are_required, "test_arguments_outside_brackets_are_required", 151);
-  run_test(test_arguments_inside_brackets_are_optional, "test_arguments_inside_brackets_are_optional", 156);
-  run_test(test_a_choice_counts_as_one_argument, "test_a_choice_counts_as_one_argument", 161);
-  run_test(test_a_required_argument_after_an_optional_group_is_required, "test_a_required_argument_after_an_optional_group_is_required", 166);
-  run_test(test_the_preferences_list_the_terminals_folder_and_lines_as_settings, "test_the_preferences_list_the_terminals_folder_and_lines_as_settings", 171);
-  run_test(test_a_menu_is_found_by_its_word_and_names_its_title_word_and_split, "test_a_menu_is_found_by_its_word_and_names_its_title_word_and_split", 196);
-  run_test(test_a_menus_items_are_counted_and_read_into_a_cell_sized_for_them, "test_a_menus_items_are_counted_and_read_into_a_cell_sized_for_them", 212);
-  run_test(test_a_menus_command_a_chains_item_and_a_setting_node_are_found_by_their_words, "test_a_menus_command_a_chains_item_and_a_setting_node_are_found_by_their_words", 229);
+  run_test(test_no_two_menus_share_a_word, "test_no_two_menus_share_a_word", 58);
+  run_test(test_no_menu_lists_a_command_twice, "test_no_menu_lists_a_command_twice", 72);
+  run_test(test_every_command_is_one_word, "test_every_command_is_one_word", 91);
+  run_test(test_no_command_of_a_job_menu_is_a_job_path, "test_no_command_of_a_job_menu_is_a_job_path", 106);
+  run_test(test_an_item_that_is_on_or_off_reads_the_name_of_its_state_and_every_other_none, "test_an_item_that_is_on_or_off_reads_the_name_of_its_state_and_every_other_none", 127);
+  run_test(test_arguments_outside_brackets_are_required, "test_arguments_outside_brackets_are_required", 152);
+  run_test(test_arguments_inside_brackets_are_optional, "test_arguments_inside_brackets_are_optional", 157);
+  run_test(test_a_choice_counts_as_one_argument, "test_a_choice_counts_as_one_argument", 162);
+  run_test(test_a_required_argument_after_an_optional_group_is_required, "test_a_required_argument_after_an_optional_group_is_required", 167);
+  run_test(test_the_preferences_list_the_terminals_folder_and_lines_as_settings, "test_the_preferences_list_the_terminals_folder_and_lines_as_settings", 172);
+  run_test(test_a_menu_is_found_by_its_word_and_names_its_title_word_and_split, "test_a_menu_is_found_by_its_word_and_names_its_title_word_and_split", 197);
+  run_test(test_a_menus_items_are_counted_and_read_into_a_cell_sized_for_them, "test_a_menus_items_are_counted_and_read_into_a_cell_sized_for_them", 213);
+  run_test(test_a_menus_command_a_chains_item_and_a_setting_node_are_found_by_their_words, "test_a_menus_command_a_chains_item_and_a_setting_node_are_found_by_their_words", 230);
 
   return UNITY_END();
 }

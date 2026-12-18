@@ -52,6 +52,13 @@ long long arith_round_whole(double value);
 // the whole value nearest `value`, with a half to the even one of the two
 double arith_round_even(double value);
 
+// the largest whole value at or below `value`, and the smallest at or above it, each as an integer
+long long arith_floor_whole(double value);
+long long arith_ceil_whole(double value);
+
+// the largest whole number whose square is at most `square`, exact for each value of 64 bits
+embed_u64 arith_root_whole(embed_u64 square);
+
 // The error of the product of `one` and `other`: the exact product less the double nearest it. The value is exact
 // where each factor is below 2^996 in magnitude and the error is a normal double
 double arith_product_error(double one, double other);
@@ -60,21 +67,37 @@ double arith_product_error(double one, double other);
 double arith_min(double one, double other);
 double arith_max(double one, double other);
 
+// `value` kept between `least` and `most`, as arith_min of arith_max gives it: a NaN `value` comes back as it is
+double arith_clamp(double value, double least, double most);
+
 // what remains of `value` after the whole multiples of `by` below it: between 0 and `by` for a positive `by`
 double arith_remainder(double value, double by);
 
-// the square root of `value`: 0 for a value at or below 0
+// the square root of `value`: 0 for a value at or below 0, and an infinity or a NaN as it is
 double arith_root(double value);
+
+// the cube root of `value`, with the sign of `value`: an infinite value, a zero or a NaN comes back as it is
+double arith_cbrt(double value);
 
 // the sine and the cosine of `angle` in radians: 0 for an angle past 1.0e15 either way
 double arith_sin(double angle);
 double arith_cos(double angle);
 
+// the tangent of `angle` in radians: 0 for an angle past 1.0e15 either way
+double arith_tan(double angle);
+
 // e to the power `power`: ARITH_F64_MAX past 709, 0 below -745
 double arith_exp(double power);
 
-// the natural logarithm of `value`: -ARITH_F64_MAX for a value at or below 0
+// Two to the power `power`. A whole power from -1074 to 1023 gives the power of two exactly. The value is ARITH_F64_MAX
+// at 1024 and past it, 0 below -1075, and a NaN comes back as it is
+double arith_exp2(double power);
+
+// the natural logarithm of `value`: -ARITH_F64_MAX for a value at or below 0, and an infinity or a NaN as it is
 double arith_log(double value);
+
+// the logarithm of base ten of `value`: -ARITH_F64_MAX for a value at or below 0
+double arith_log10(double value);
 
 // `base` to the power `power`, for a base at or above 0: 0 for a base of 0
 double arith_pow(double base, double power);
@@ -96,6 +119,9 @@ double arith_atan2(double down, double across);
 
 // the arc cosine of `cosine`, in radians from 0 to pi, a value past 1 or -1 read as that bound
 double arith_acos(double cosine);
+
+// the arc sine of `sine`, in radians between minus and plus a quarter turn, a value past 1 or -1 read as that bound
+double arith_asin(double sine);
 
 // The logarithm of base two of `value`: the exponent field plus that of the mantissa. It is exact for a power of two,
 // and -ARITH_F64_MAX for a value at or below 0
@@ -129,6 +155,15 @@ float arith_atan2_f32(float down, float across);
 float arith_exp_f32(float power);
 float arith_remainder_f32(float value, float by);
 long long arith_round_whole_f32(float value);
+long long arith_floor_whole_f32(float value);
+long long arith_ceil_whole_f32(float value);
+float arith_clamp_f32(float value, float least, float most);
+float arith_cbrt_f32(float value);
+float arith_tan_f32(float angle);
+float arith_asin_f32(float sine);
+float arith_atan_f32(float ratio);
+float arith_log_f32(float value);
+float arith_log2_f32(float value);
 
 EMBED_END_DECLS
 
