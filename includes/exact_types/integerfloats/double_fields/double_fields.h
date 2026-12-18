@@ -3,7 +3,7 @@
 #ifndef DOUBLE_FIELDS_H
 #define DOUBLE_FIELDS_H
 
-#include "../../../record/record.h"
+#include "../../../engine/record/record.h"
 
 // the fields of an IEEE 754 double: its sign, its biased exponent and its mantissa
 #define ENGINE_DOUBLE_SIGN_MASK 0x8000000000000000ULL
