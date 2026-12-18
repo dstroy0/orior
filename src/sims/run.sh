@@ -67,7 +67,7 @@ if [ "$SIM" = "root_universal" ]; then
     MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu")
 fi
 if [ "$SIM" = "knf_identity" ]; then
-    MODULE_SOURCES+=("$ENTROPY_HISTORY_CU/entropy_history.cu")
+    MODULE_SOURCES+=("$ENTROPY_HISTORY_CU/entropy_history_device.cu")
 fi
 # noise_terms reads each planted volume back through the noise detector's volume readings, and noise_floor fits its
 # transfer curves by the detector's line over the level
@@ -83,6 +83,10 @@ if [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
 fi
 # chaitin_omega runs its reduction and pi_tower its BBP terms, as programs on the engine's record machine
 HOST_SOURCES=()
+# the shared C of the entropy history, beside its device body
+if [ "$SIM" = "knf_identity" ]; then
+    HOST_SOURCES+=("$ENTROPY_HISTORY/entropy_history.c")
+fi
 if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
     MODULE_SOURCES+=("$CYCLE_CU/cycle_compile_cache.cu" "$CYCLE_CU/cycle_compile.cu" "$CYCLE_CU/cycle_compile_route.cu" "$CYCLE_CU/cycle_compile_toolchain.cu" "$CYCLE_CU/cycle_launch.cu" "$CYCLE_CU/cycle_prelude.cu" "$CYCLE_CU/cycle_record.cu" "$CYCLE_CU/cycle_record_launch.cu" "$CYCLE_CU/cycle_sweep.cu" "$CODEGEN_CU/asm_printer_layout.cu" "$CODEGEN_CU/asm_printer_program.cu" "$CODEGEN_CU/code_generator.cu" "$CODEGEN_CU/code_generator_entries.cu" "$CODEGEN_CU/codegen.cu" "$CODEGEN_CU/codegen_lowering.cu" "$CODEGEN_CU/codegen_output.cu" "$CODEGEN_CU/codegen_reader.cu" "$CODEGEN_CU/codegen_rules.cu" "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu "$CODEGEN_CU/target_parse.cu" "$CODEGEN_CU/target_rulesets.cu" "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu")
     HOST_SOURCES+=("$CYCLE/cycle.c")

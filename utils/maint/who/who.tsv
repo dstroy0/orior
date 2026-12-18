@@ -3619,3 +3619,9 @@ number	source
 0x0e25	includes/entropy_history/entropy_history.h
 0x0e26	utils/test/includes/entropy_history/entropy_history_paths_test.cu
 0x0e27	utils/test/includes/unit/entropy_history/entropy_history_wrap.cu
+0x0e28	includes/entropy_history/entropy_history.c
+0x0e29	includes/entropy_history/entropy_history_device.cu
+0x0e2a	includes/entropy_history/entropy_history_host.c
+0x0e2b	includes/entropy_history/entropy_history_internal.h
+0x0e2c	utils/test/includes/entropy_history/entropy_history_case.h
+0x0e2d	utils/test/includes/entropy_history/entropy_history_host_test.c

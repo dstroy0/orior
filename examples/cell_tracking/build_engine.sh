@@ -108,6 +108,7 @@ for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching c
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+PORTABLE_SOURCES+=("$ENGINE/../../../includes/entropy_history/entropy_history.c")
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/file_defs/qry/writer"/*.c "$ENGINE/../../../includes/file_defs/ksg/ksg_seal.c" "$ENGINE/../../../includes/file_defs/ksg/ksg_writing.c"
     "${PLATFORM_QRY_RUN[@]}" "$ENGINE/../../../includes/file_defs/qry/qry_read.c"
     "${EXACT_TYPES_PLATFORM_LIBRARY[@]}")

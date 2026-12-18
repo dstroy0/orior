@@ -2369,3 +2369,19 @@ src/cu/engine/analysis/entropy_history moves to includes/entropy_history, with i
 The host pass of clang-23 checks the 7 files that reach the history. Six of them pass: the history, its wrapper, its test, `engine_history.cu` and the two files of the sim knf_identity. The file `score_sample.cu` of the example of cell tracking fails on `engine_object_reserve`, which b587a2b66 took out of the engine before this move. That find stays open.
 
 The history runs only on the device. The program arto on a host with no device thus needs a host body of the same counts. That body changes four builds, and it goes to the user first.
+
+## The entropy history gets a host body (R6)
+
+The user chose two bodies of entropy_history_project, with the link to pick one. The count of one voxel is now one function, entropy_history_voxel. The kernel of the device calls it, and so does the loop of the host. The check of a request, the close of a projection, the count of the windows and the report live in entropy_history.c. Every program of the history links that file, and then one body. A program with a device links entropy_history_device.cu, and arto on a host with no device links entropy_history_host.c.
+
+The engine, the sims and the three examples take the .cu files of the folder by a glob, and so they get the device body. Each now also names entropy_history.c. The folder is in no list of portable folders, since a glob of its .c files would take both bodies.
+
+The two tests share one case. It holds a seeded volume of 40 frames and 1,920 voxels, and the count of its history and its cloud flip by flip. The device test holds the device body to that count, and the host test holds the host body to it.
+
+| check | result |
+|---|---|
+| the host test: the history and the cloud against the count of the host, the close, three refusals | 8 of 8 hold |
+| the host test under ASan and UBSan of clang-23 | 8 of 8 hold, no report |
+| the host pass of clang-23: the device body, its wrapper, the device test, engine_history.cu and the two files of the sim knf_identity | 6 of 6 pass |
+
+The CRC of the history of the case is 0xc137c107099f7658, and the CRC of its cloud is 0xf4a83003356f58f0.
