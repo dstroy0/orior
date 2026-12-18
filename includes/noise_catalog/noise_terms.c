@@ -121,6 +121,32 @@ int noise_term_restored(NoiseField *field, const NoiseTerm *term)
     return noise_term_applied(field, term, 1u);
 }
 
+int noise_term_lowest(const NoiseField *field, const NoiseTerm *term, long long *lowest)
+{
+    if ((lowest == (long long *)0) || (term == (const NoiseTerm *)0) || (term->shape == NOISE_SHAPE_COORDINATE) ||
+        !noise_term_fits(field, term))
+    {
+        return 0;
+    }
+    long long least = 65535LL;
+    const unsigned long long plane = (unsigned long long)field->rows * field->columns;
+    for (unsigned long long frame = 0ULL; frame < field->frames; frame += 1ULL)
+    {
+        const unsigned short *const page = &field->samples[frame * plane];
+        for (unsigned long long row = 0ULL; row < field->rows; row += 1ULL)
+        {
+            for (unsigned long long column = 0ULL; column < field->columns; column += 1ULL)
+            {
+                const long long rest = (long long)page[(row * field->columns) + column] -
+                                       (long long)noise_term_value(field, term, frame, row, column);
+                least = (rest < least) ? rest : least;
+            }
+        }
+    }
+    *lowest = least;
+    return 1;
+}
+
 // Strip.lean's `sieve` and `kept`, one offer at a time. The caller prices each offer with the terms it kept before, and
 // so the sieve can only hold a count that a real split reached
 int noise_sieve_offered(NoiseSieve *sieve, unsigned long long offer)

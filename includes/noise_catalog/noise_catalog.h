@@ -148,6 +148,11 @@ int noise_term_stripped(NoiseField *field, const NoiseTerm *term);
 // the term added back to each sample of the field, modulo 65,536, with the refusals of the strip
 int noise_term_restored(NoiseField *field, const NoiseTerm *term);
 
+// The least sample less the term, over the whole field, as exact integers with no wrap. A caller that lowers the term
+// by that much leaves a rest whose least sample is 0. The rest then wraps at 0 nowhere. 1, or 0 for a coordinate or a
+// term that the strip refuses
+int noise_term_lowest(const NoiseField *field, const NoiseTerm *term, long long *lowest);
+
 // The sieve. `held` is the byte count of the set as it stands. `kept` is the caller's array, with room for one entry
 // for each offer. It gets the place of each kept offer among the offers
 typedef struct

@@ -386,6 +386,25 @@ static void test_readers(void)
                "an empty field has no page, and its level is 0");
     test_check(!noise_depth_read(&field, NOISE_AXES, 0u, values, place), "a depth of no axis is no read");
     test_check(!noise_page_read(&field, 0u, (unsigned short *)0, place), "a page with no room is no read");
+
+    // The samples 5 and 1 of one pixel have the mean 3, and 1 less 3 is -2. The term lowered by 2 leaves the rest 4
+    // and 0, with no wrap
+    unsigned short ramp[2] = {5u, 1u};
+    unsigned short mean[1] = {0u};
+    NoiseField pixel_pair = {.samples = ramp, .frames = 2u, .rows = 1u, .columns = 1u};
+    long long lowest = 0LL;
+    const NoiseTerm by_mean = {.shape = NOISE_SHAPE_PAGE, .values = mean};
+    const int lowered =
+        noise_page_read(&pixel_pair, 0u, mean, place) && noise_term_lowest(&pixel_pair, &by_mean, &lowest);
+    test_check(lowered && (mean[0] == 3u) && (lowest == -2LL), "the lowest of 5 and 1 less their mean 3 is -2");
+    mean[0] = (unsigned short)(mean[0] + (unsigned short)lowest);
+    (void)noise_term_stripped(&pixel_pair, &by_mean);
+    test_check((ramp[0] == 4u) && (ramp[1] == 0u), "the term lowered by 2 leaves the rest 4 and 0");
+    const NoisePoint one = {.frame = 0u, .row = 0u, .column = 0u, .value = 1u};
+    test_check(!noise_term_lowest(&pixel_pair,
+                                  &(NoiseTerm){.shape = NOISE_SHAPE_COORDINATE, .points = &one, .point_count = 1u},
+                                  &lowest),
+               "a coordinate has no lowest");
 }
 
 int program_main(int argc, char **argv)

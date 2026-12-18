@@ -5,7 +5,7 @@
 //
 // The source comes in as the compress reads it. The coder kcr prices the crystal of its samples, the first count of the
 // sieve. Each reader then reads its term from the field as it stands, after the terms kept before it. The coder prices
-// the term and the rest apart, each as a crystal of its own, head and all. The offer adds the two bytes of the level. A
+// the term and the rest apart, each as a crystal of its own, head and all. The offer adds the two bytes of the shift. A
 // kept term stays out of the field, and a term the sieve passes over goes back at once.
 //
 // No other coder takes part. The crystal codes with kcr alone, and a term thus earns its place only against kcr. Last,
@@ -21,7 +21,7 @@
 #define ARTO_SIEVE_LINE_BYTES 2048u
 #define ARTO_SIEVE_READERS 4u
 #define ARTO_SIEVE_NAMED_MOST 4u
-// the bytes of a term's level, one word of the lane
+// the bytes of a term's shift, one word of the lane
 #define ARTO_SIEVE_LEVEL_BYTES 2ULL
 
 // A reader and the places in the catalog of the categories that its term stands for. Each of those categories has a
@@ -46,10 +46,11 @@ static const ArtoSieveReader arto_sieve_readers[ARTO_SIEVE_READERS] = {
 };
 
 // The state of one run. `values` holds each reader's term until the rebuild, since a kept term must come back last
-// first. `coded` holds a term plus its level, the form that kcr prices
+// first. `coded` holds the rounded means of a term, the form that kcr prices. `paid` holds the bytes of the kept terms
 typedef struct
 {
     NoiseField field;
+    unsigned long long paid;
     unsigned short *source;
     unsigned short *coded;
     unsigned short *values[ARTO_SIEVE_READERS];
@@ -130,27 +131,32 @@ static void arto_sieve_names(VerbaLinea *line, const ArtoSieveReader *reader)
     mmgr_line_put(line, ")");
 }
 
-// One reader's offer: its term read, priced, stripped, and the rest priced. A term the sieve passes over goes back
+// One reader's offer: its term read, priced, stripped, and the rest priced. A term the sieve passes over goes back.
+//
+// The reader reads the rounded means with a level of 0, the form that the coder prices. The term then adds the
+// least sample less those means. The rest's least sample is thus 0, and no sample of the rest wraps below 0. A
+// constant on every sample costs the coder no byte, and so the shift changes no count but a wrap's
 static int arto_sieve_offer(ArtoSieveRun *run, unsigned int at)
 {
     const ArtoSieveReader *const reader = &arto_sieve_readers[at];
-    const unsigned short level = noise_field_level(&run->field);
     const int read = (reader->shape == NOISE_SHAPE_PAGE)
-                         ? noise_page_read(&run->field, level, run->values[at], ARTO_SIEVE_PLACE)
-                         : noise_depth_read(&run->field, reader->axis, level, run->values[at], ARTO_SIEVE_PLACE);
-    if (read == 0)
+                         ? noise_page_read(&run->field, 0u, run->values[at], ARTO_SIEVE_PLACE)
+                         : noise_depth_read(&run->field, reader->axis, 0u, run->values[at], ARTO_SIEVE_PLACE);
+    run->terms[at] = (NoiseTerm){.shape = reader->shape, .axis = reader->axis, .values = run->values[at]};
+    long long lowest = 0LL;
+    if ((read == 0) || (noise_term_lowest(&run->field, &run->terms[at], &lowest) == 0))
     {
         return 0;
     }
     for (unsigned long long value = 0ULL; value < run->counts[at]; value += 1ULL)
     {
-        run->coded[value] = (unsigned short)(run->values[at][value] + level);
+        run->coded[value] = run->values[at][value];
+        run->values[at][value] = (unsigned short)(run->values[at][value] + (unsigned short)lowest);
     }
     unsigned long long term_extent[4];
     arto_sieve_term_extent(reader, &run->field, term_extent);
     unsigned long long term_bytes = 0ULL;
     unsigned long long rest_bytes = 0ULL;
-    run->terms[at] = (NoiseTerm){.shape = reader->shape, .axis = reader->axis, .values = run->values[at]};
     const unsigned long long field_extent[4] = {run->field.frames, 1ULL, run->field.rows, run->field.columns};
     if ((arto_sieve_priced(run->coded, term_extent, &term_bytes, &run->error) == 0) ||
         (noise_term_stripped(&run->field, &run->terms[at]) == 0) ||
@@ -158,13 +164,17 @@ static int arto_sieve_offer(ArtoSieveRun *run, unsigned int at)
     {
         return 0;
     }
+    // The set's count holds every kept term's crystal as well as the rest. An offer without them would hold less than
+    // the set costs. The sieve would then keep a strip that adds bytes
     const unsigned long long held = run->sieve.held;
-    const unsigned long long offer = term_bytes + rest_bytes + ARTO_SIEVE_LEVEL_BYTES;
+    const unsigned long long own = term_bytes + ARTO_SIEVE_LEVEL_BYTES;
+    const unsigned long long offer = run->paid + own + rest_bytes;
     const int kept = noise_sieve_offered(&run->sieve, offer);
     if (kept == 0)
     {
         (void)noise_term_restored(&run->field, &run->terms[at]);
     }
+    run->paid += (kept != 0) ? own : 0ULL;
     char text[ARTO_SIEVE_LINE_BYTES];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, "  ");
@@ -174,7 +184,9 @@ static int arto_sieve_offer(ArtoSieveRun *run, unsigned int at)
     mmgr_line_decimal(&line, term_bytes, 1u);
     mmgr_line_put(&line, " bytes and the rest ");
     mmgr_line_decimal(&line, rest_bytes, 1u);
-    mmgr_line_put(&line, ", ");
+    mmgr_line_put(&line, ", the terms kept before ");
+    mmgr_line_decimal(&line, offer - own - rest_bytes, 1u);
+    mmgr_line_put(&line, ", in all ");
     mmgr_line_decimal(&line, offer, 1u);
     mmgr_line_put(&line, " against ");
     mmgr_line_decimal(&line, held, 1u);

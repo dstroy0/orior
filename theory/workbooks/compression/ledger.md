@@ -2587,3 +2587,43 @@ A term above 0 takes a sample of 0 below 0, and the lane wraps it to the top. Th
 | the same test under ASan and UBSan | 38 of 38 pass |
 | arto, built by build_arto.sh on the Pi | no warning |
 | the restore of the kept terms on the 14 sets | each gives every sample back |
+
+## The sieve's offers left out the kept terms: a correction, and the wrap of the lane (R6)
+
+The entry above is wrong. Its offers counted the term and the rest alone, and left out the crystals of the terms that the sieve kept before. A later offer thus weighed less than the set costs. On jwst_nircam the row bands offered 36,800,475 bytes after the mean image, and the mean image's 5,874,771 bytes were not in it. The sieve then kept strips that cost bytes. Its total of 13,328,880 bytes and its table are void.
+
+An offer now holds the kept terms, the new term and its shift, and the rest. The report prints each part. Strip.lean asks for this count: each offer is the bytes of the set with one more term taken out.
+
+The same run tested the wrap of the lane. Each reader now reads its rounded means with a level of 0, and kcr prices those. The term then adds the least sample less those means, an exact integer that `noise_term_lowest` gives. The rest's least sample is thus 0, and no sample wraps below 0. A scratch build kept the old form, each term less the field's rounded mean, with the counts fixed. Both builds ran on the same 14 stacks on the Raspberry Pi 5.
+
+| set | kcr | the mean form | kept | the shifted form | kept |
+|---|---|---|---|---|---|
+| jwst_nircam | 49,404,660 | 42,084,745 | the mean image | 42,027,701 | the mean image |
+| hst_acs | 57,355,532 | 57,033,292 | the level of each frame | 57,033,296 | the level of each frame |
+| ct_torso | 13,926,579 | 13,763,251 | the mean image | 13,763,251 | the mean image |
+| keck_lris | 22,451,519 | 22,451,519 | none | 22,336,066 | the row bands, the level of each frame |
+| ccd_light | 25,870,651 | 25,768,930 | the row bands | 25,868,088 | the mean image |
+| organoid_l0c0 | 31,412,628 | 31,412,628 | none | 31,378,542 | the level of each frame |
+| OBXXXX1A_2frame | 102,890 | 88,180 | the row bands | 53,396 | the row bands |
+| GE_DLX-8-MONO2-Multiframe | 4,204,655 | 4,204,655 | none | 4,174,999 | the mean image |
+| sdss_cube | 3,875,935 | 3,856,248 | the level of each frame | 3,856,244 | the level of each frame |
+| eCT_Supplemental | 114,638 | 114,638 | none | 114,078 | the mean image |
+| US-MONO2-8-8x-execho | 71,477 | 71,405 | the level of each frame | 71,405 | the level of each frame |
+| MR-MONO2-8-16x-heart | 379,515 | 379,515 | none | 379,515 | none |
+| emri_small | 33,468 | 33,468 | none | 33,468 | none |
+| NM-MONO2-16-13x-heart | 12,060 | 12,060 | none | 12,060 | none |
+| the 14 sets | 209,216,207 | 201,274,534 | | 201,102,109 | |
+
+The mean form ends 7,941,673 bytes under kcr, and the shifted form 8,114,098. Every restore of the 28 runs gives every sample back. The wrap was the cause on the sets with a background of 0. On NM-MONO2-16-13x-heart the rest after the level of each frame took 40,184 bytes in the first run, and takes 12,200 with the shift. On MR-MONO2-8-16x-heart it took 863,027 and takes 381,551. Neither set keeps a term now, and each stays at kcr's count.
+
+The shift wins on seven sets, ties on five and loses on two. It loses 4 bytes on hst_acs, and 99,158 on ccd_light. There the shift lets the mean image of 2 frames in first, and it saves 2,563 bytes. After it the row bands cost bytes. In the mean form the mean image did not pass, and the row bands saved 101,721 bytes.
+
+The sieve takes its readers in one order, and the first kept term can bar a better one. The order is the next experiment. The shifted form stays in arto.
+
+The JWST ramp keeps its mean image alone. The sieve ends 7,376,959 bytes under kcr's 49,404,660 there. Its row bands, column bands and level of each frame each cost bytes after the mean image.
+
+| check | result |
+|---|---|
+| the test of the catalog, with the cases of `noise_term_lowest` | 41 of 41 pass, and the same under ASan and UBSan |
+| arto with the counts fixed, and the scratch build of the mean form | both build with no warning |
+| the restores of the 28 runs | each gives every sample back |
