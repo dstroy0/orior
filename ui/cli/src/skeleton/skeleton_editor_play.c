@@ -123,6 +123,7 @@ int cli_skeleton_editor_animated(const CliSkeletonEditorCfg *args)
         ordinal += (unsigned int)(editor->tree[at].kind == REDDO2D_TREE_ANIMATION);
     }
     play_span_read(ordinal);
+    skeleton_editor_changes_cleared();
     skeleton_editor_sheet_read();
     editor->mode = CLI_SKELETON_EDITOR_ANIMATE;
     editor->at = 0u;

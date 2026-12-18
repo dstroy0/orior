@@ -327,7 +327,7 @@ and to the last frame. The loop comes last. Then come the frame on show, from 0,
 
 A play shows each frame for the time of its region (`duration`). At an end it goes round where the loop is on, and
 stops where it is off. A press on a control that plays ends the play. A new bake finds the active animation again by
-its name. A drag of a bone in animate mode writes nothing.
+its name.
 
 Under the controls, the ruler of the frames stands over the keys of the animation (`dopesheet.h`). The first row is
 the overview, with each key. A row follows for each bone, `slot`, constraint and event with keys, in the order of the
@@ -354,6 +354,20 @@ Each edit of the keys writes the body of the animation again (`dopesheet.h`). Th
 and a `time` leads each time with keys. Two keys at the same time share one `time`, with the curve of the first of
 them in the file. A `time` with no key after it goes. The lines under a key move with it. One undo takes back a whole
 drag.
+
+In animate mode a key button follows each tool of the main toolbar, and Auto Key follows the axes. A key button is
+green where the lit bone has no key of its tool at the frame on show. It shows red where the bone has a key there,
+and yellow where the bone has a change of the tool that no key holds.
+
+A drag of a bone in animate mode poses the frame on show, and moves the bone by the tool. No key holds the move: the
+bone moves, and the text stays. A change of the frame on show loses it, and so does a change of the
+mode. A press on a key button keys its tool on the lit bone, with its values at the frame on show. K keys each change.
+With Auto Key on, each move of a drag keys its change, and one undo takes back the whole drag.
+
+A key goes into the body of the active animation at the time of the frame on show (`dopesheet.h`). A turn, a place and
+a shear key their difference from the setup pose, and a scale keys its share of the setup scale. Translate, scale and
+shear key x and y together. A key of the same timeline of the bone at that frame gives its place, its time and its
+curve to the new key. Else the new key joins the keys of its time, or comes under a new `time`.
 
 A drag of a bone in the setup pose moves it by the tool (`edit.h`). Rotate and Shear follow the turn of the pointer
 round the origin of the bone. Translate follows the move of the pointer, and Scale follows the stretch of the pointer

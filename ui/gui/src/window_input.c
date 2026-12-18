@@ -1854,10 +1854,16 @@ void window_text(const GuiInputHandlerCfg *args)
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
         return;
     }
-    // the view over the editor takes the text while it is there
-    if (EMBED_CALL(gui_work.text, GuiWorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
-                   .frame = &window->frame, .glyphs = &window->glyphs, .text = args->input->text,
-                   .length = args->input->size))
+    // The view over the editor takes the text while it is there. A view that moved the cursor of the tab's view, or
+    // changed its text, has the view taken anew
+    const int answer = EMBED_CALL(
+        gui_work.text, GuiWorkCfg, .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+        .frame = &window->frame, .glyphs = &window->glyphs, .text = args->input->text, .length = args->input->size);
+    if ((answer == (int)GUI_WORK_CURSOR) || (answer == (int)GUI_WORK_EDITED))
+    {
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == (int)GUI_WORK_EDITED);
+    }
+    if (answer != 0)
     {
         window->pending = 1;
         return;

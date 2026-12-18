@@ -13,6 +13,8 @@ const char *const gui_skeletonview_words[GUI_SKELETONVIEW_WORDS] = {"Rotate", "T
                                                                     "Local",  "Parent",    "World"};
 // the words of the mode switch, as Spine names its modes
 const char *const gui_skeletonview_modes[GUI_SKELETONVIEW_MODES] = {"Setup", "Animate"};
+// the word of Auto Key, as Spine names it
+const char gui_skeletonview_auto[] = "Auto Key";
 // the icons of the controls of the playback, in the order of CLI_SKELETON_EDITOR_FIRST and on
 const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS] = {"first", "previous", "reverse", "play",
                                                                        "next",  "last",     "refresh"};
@@ -61,8 +63,9 @@ EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
     return (int)arith_ceil_f32(wide) + (2 * pad);
 }
 
-// The words of the toolbar and of the mode switch laid out in a row. The controls of the playback are squares in a row
-// at the left of the Dopesheet, and empty in setup mode
+// The words of the toolbar and of the mode switch laid out in a row. In animate mode a square key button follows each
+// tool, and Auto Key follows the axes. The controls of the playback are squares in a row at the left of the
+// Dopesheet. Each of those is empty in setup mode
 EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
 {
     const GuiWorkCfg *const work = args->work;
@@ -71,15 +74,27 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GAP);
     const int high = bar - (2 * gap);
+    const int animate = args->shown->mode == CLI_SKELETON_EDITOR_ANIMATE;
+    const int button = animate ? high : 0;
     int x = laid->bar.x + pad;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_WORDS; at += 1u)
     {
         const int width =
             EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_words[at]);
         laid->words[at] = (GuiRect){x, laid->bar.y + gap, width, high};
+        x += width;
+        const int tool = at < GUI_SKELETONVIEW_TOOLS;
+        if (tool)
+        {
+            laid->keying[at] = (GuiRect){x, laid->bar.y + gap, button, button};
+            x += button;
+        }
         // the axes stand apart from the tools by a word's padding more
-        x += width + gap + ((at + 1u == GUI_SKELETONVIEW_TOOLS) ? (2 * pad) : 0);
+        x += gap + ((at + 1u == GUI_SKELETONVIEW_TOOLS) ? (2 * pad) : 0);
     }
+    const int automatic =
+        animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_auto) : 0;
+    laid->automatic = (GuiRect){x + (2 * pad), laid->bar.y + gap, automatic, animate ? high : 0};
     x = laid->viewport.x + pad;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_MODES; at += 1u)
     {
@@ -122,7 +137,7 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     laid->bar = (GuiRect){rect.x, laid->sheet.y - bar, left, bar};
     laid->viewport = (GuiRect){rect.x, rect.y, left, rect.height - sheet - bar};
     EMBED_CALL(skeletonview_sheet_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
-    EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .laid_out = laid);
+    EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
@@ -152,10 +167,12 @@ static int skeletonview_hit(const GuiWorkCfg *args)
         const GuiRect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[3] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[5] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                   {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
+                  {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
+                  {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
                   {laid.controls, GUI_SKELETONVIEW_CONTROLS, GUI_SKELETONVIEW_CONTROL}};
-    for (unsigned int part = 0u; part < 3u; part += 1u)
+    for (unsigned int part = 0u; part < 5u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -228,6 +245,17 @@ static unsigned int skeletonview_press(const GuiWorkCfg *args)
     if ((args->index >= GUI_SKELETONVIEW_MODE) && (args->index < GUI_SKELETONVIEW_MODE + GUI_SKELETONVIEW_MODES))
     {
         EMBED_CALL(cli_skeleton_editor.moded, CliSkeletonEditorCfg, .mode = args->index - GUI_SKELETONVIEW_MODE);
+        return GUI_WORK_TAKEN;
+    }
+    if ((args->index >= GUI_SKELETONVIEW_KEYING) && (args->index < GUI_SKELETONVIEW_KEYING + GUI_SKELETONVIEW_TOOLS))
+    {
+        return EMBED_CALL(cli_skeleton_key.set, CliSkeletonEditorCfg, .tool = args->index - GUI_SKELETONVIEW_KEYING)
+                   ? GUI_WORK_EDITED
+                   : GUI_WORK_TAKEN;
+    }
+    if (args->index == GUI_SKELETONVIEW_AUTO)
+    {
+        EMBED_CALL(cli_skeleton_key.automatic, CliSkeletonEditorCfg, .key = NULL);
         return GUI_WORK_TAKEN;
     }
     if ((args->index >= GUI_SKELETONVIEW_CONTROL) &&
@@ -349,11 +377,13 @@ static unsigned int skeletonview_key(const GuiWorkCfg *args)
     return GUI_WORK_PASSED;
 }
 
-// the view takes typed text and does nothing, with the text under the view kept as it is
+// K keys each change that no key holds, as the hotkey of Spine does. The view takes other typed text and does nothing,
+// with the text under the view kept as it is
 static unsigned int skeletonview_text_typed(const GuiWorkCfg *args)
 {
-    (void)args;
-    return GUI_WORK_TAKEN;
+    const int keys = (args->length == 1ULL) && ((args->text[0] == 'k') || (args->text[0] == 'K'));
+    return (keys && EMBED_CALL(cli_skeleton_key.changes, CliSkeletonEditorCfg, .key = NULL)) ? GUI_WORK_EDITED
+                                                                                             : GUI_WORK_TAKEN;
 }
 
 const GuiWorkTable gui_skeletonview_table = {

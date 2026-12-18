@@ -11,6 +11,10 @@
 // The main toolbar stands at the foot of the viewport: Rotate, Translate, Scale and Shear, then Local, Parent and
 // World. The tool and the axes that it picks stand on the hover's ground.
 //
+// In animate mode a key button follows each tool, and Auto Key follows the axes. A key button is green where the lit
+// bone has no key of its tool at the frame on show. It shows red where the bone has a key there. It is yellow where
+// the bone has a change of the tool that no key holds. Auto Key stands on the hover's ground where it is on.
+//
 // The tree stands at the right, as tall as the view. Each row of it steps in by its depth. A group stands in the
 // second text color, and the row whose statement holds the cursor of the text stands on the hover's ground. The wheel
 // scrolls the rows of the tree.
@@ -26,7 +30,8 @@
 //
 // A press on a word picks it. A press on a bone or on a row of the tree selects it: the cursor of the text goes to its
 // statement. A press on the row of an animation also makes it the active animation, in animate mode. In setup mode, a
-// drag of the bone moves it by the tool in the axes, and its statement takes the new values.
+// drag of the bone moves it by the tool in the axes, and its statement takes the new values. In animate mode, the drag
+// gives the bone a change that no key holds. A press on a key button keys its tool, and K keys each change.
 //
 // The keys that edit a text do nothing over the view, and Escape stays over it. Each other key passes on, and thus
 // undo takes back a drag. Open As Text gives the text back (skeletonview.c, skeletonview_draw.c)
@@ -63,9 +68,10 @@
 #define GUI_SKELETONVIEW_CONTROLS 7u
 
 // What a press is on: from GUI_SKELETONVIEW_WORD on, the word whose index is the number less GUI_SKELETONVIEW_WORD.
-// From GUI_SKELETONVIEW_MODE on, the word of the mode switch, and then the viewport. From GUI_SKELETONVIEW_CONTROL on,
-// the control of the playback. From GUI_SKELETONVIEW_ROWS on, the row of the tree whose index is the number less
-// GUI_SKELETONVIEW_ROWS.
+// From GUI_SKELETONVIEW_MODE on, the word of the mode switch. From GUI_SKELETONVIEW_KEYING on, the key button of the
+// tool whose index is the number less GUI_SKELETONVIEW_KEYING. Then come Auto Key and the viewport. From
+// GUI_SKELETONVIEW_CONTROL on, the control of the playback. From GUI_SKELETONVIEW_ROWS on, the row of the tree whose
+// index is the number less GUI_SKELETONVIEW_ROWS.
 //
 // GUI_SKELETONVIEW_SHEET is the empty room of the Dopesheet, and GUI_SKELETONVIEW_RULER is its ruler. From
 // GUI_SKELETONVIEW_NAMES on, the name of the row of the Dopesheet whose index is the number less
@@ -73,6 +79,8 @@
 // GUI_SKELETONVIEW_KEYS on, the key of the Dopesheet whose index is the number less GUI_SKELETONVIEW_KEYS
 #define GUI_SKELETONVIEW_WORD 1u
 #define GUI_SKELETONVIEW_MODE 8u
+#define GUI_SKELETONVIEW_KEYING 10u
+#define GUI_SKELETONVIEW_AUTO 14u
 #define GUI_SKELETONVIEW_VIEWPORT 16u
 #define GUI_SKELETONVIEW_CONTROL 17u
 #define GUI_SKELETONVIEW_ROWS 32u
@@ -82,7 +90,9 @@
 #define GUI_SKELETONVIEW_MARKS 0x300000u
 #define GUI_SKELETONVIEW_KEYS 0x400000u
 _Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVIEW_MODE) &&
-                   (GUI_SKELETONVIEW_MODE + GUI_SKELETONVIEW_MODES <= GUI_SKELETONVIEW_VIEWPORT) &&
+                   (GUI_SKELETONVIEW_MODE + GUI_SKELETONVIEW_MODES <= GUI_SKELETONVIEW_KEYING) &&
+                   (GUI_SKELETONVIEW_KEYING + GUI_SKELETONVIEW_TOOLS <= GUI_SKELETONVIEW_AUTO) &&
+                   (GUI_SKELETONVIEW_AUTO < GUI_SKELETONVIEW_VIEWPORT) &&
                    (GUI_SKELETONVIEW_CONTROL + GUI_SKELETONVIEW_CONTROLS <= GUI_SKELETONVIEW_ROWS),
                "the numbers of each part of the view stand apart");
 

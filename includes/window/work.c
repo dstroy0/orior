@@ -193,10 +193,13 @@ int gui_work_text(const GuiWorkCfg *args)
     }
     if (open->text == NULL)
     {
-        return 1;
+        return (int)GUI_WORK_TAKEN;
     }
     const GuiWorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
-    return EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = open->text(&positioned));
+    const unsigned int answer = open->text(&positioned);
+    (void)EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = answer);
+    // an answer is one of the five of work.h, far inside an int
+    return (int)answer;
 }
 
 int gui_work_menu(const GuiWorkCfg *args)

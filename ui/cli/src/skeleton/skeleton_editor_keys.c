@@ -4,7 +4,9 @@
 // the statements of its keys, sorted. A key of each row with a line of the selection stands selected.
 //
 // A drag of keys takes the body of the active animation once, at its start. Each move writes the body again from that
-// take. Thus a move does not add to the round of the move before it. A delete takes the body and writes it once
+// take. Thus a move does not add to the round of the move before it. A delete takes the body and writes it once.
+//
+// A put of keys takes the body, adds each key to the take at the frame on show, and writes the body once
 #include "skeleton_editor_internal.h"
 
 #include "../editor/document.h"
@@ -16,8 +18,9 @@
 // the bytes of a `time` of a write at most: its word, its time, and a curve with four handles
 #define SKELETON_KEYS_TIME 160u
 
-// The take of a key edit: the keys of the body of the active animation and their count, and the body and its bytes.
-// Then the fps of the skeleton, the least time of a selected key, and the lines of the body in the text now.
+// The take of a key edit: the keys of the body of the active animation and their count, and the body. Then the bytes
+// of the body and the bytes of each new key after them, and their length. Then the fps of the skeleton, the least time
+// of a selected key, and the lines of the body in the text now.
 //
 // The drag ends the record: the frame of its press and the shift of its last write. Then whether it holds, whether it
 // wrote, and whether it copies
@@ -27,6 +30,7 @@ typedef struct
     unsigned int count;
     Reddo2dDopesheetBody body;
     char text[SKELETON_KEYS_BODY];
+    unsigned int length;
     double fps;
     double least;
     unsigned int lines;
@@ -245,6 +249,7 @@ static void keys_body_taken(const Reddo2dSkeleton *skeleton, void *context)
         least = ((entry->selected != 0u) && (entry->time < least)) ? entry->time : least;
     }
     take->count = count;
+    take->length = take->body.bytes;
     take->fps = skeleton->fps;
     take->least = least;
     take->lines = take->body.lines;
@@ -280,7 +285,7 @@ static int keys_written(unsigned int write, double shift, unsigned int drag)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     SkeletonKeysTake *const take = &s_keys_take;
-    const size_t room = (2u * (size_t)take->body.bytes) + (((2u * (size_t)take->count) + 1u) * SKELETON_KEYS_TIME);
+    const size_t room = (2u * (size_t)take->length) + (((2u * (size_t)take->count) + 1u) * SKELETON_KEYS_TIME);
     char *const put = g_platform_guard->temporary_buf_alloc(room, g_cli_skeleton_owner);
     if (put == NULL)
     {
@@ -382,6 +387,92 @@ int cli_skeleton_sheet_deleted(const CliSkeletonEditorCfg *args)
     editor->selections = written ? 0u : editor->selections;
     keys_selection_sorted();
     return written;
+}
+
+// A put of keys: the bits of the tools of each bone, and 1 where each key went into the take
+typedef struct
+{
+    const unsigned int *tools;
+    int put;
+} SkeletonKeysPut;
+
+// The take of the body of the active animation of `skeleton`, then each key of the put into the take. The values of
+// each key come from a pose of the frame on show in a temporary cell, which goes back
+static void keys_pose_keyed(const Reddo2dSkeleton *skeleton, void *context)
+{
+    const CliEachTextLengthCfg *const text = (const CliEachTextLengthCfg *)context;
+    SkeletonKeysPut *const put = (SkeletonKeysPut *)text->context;
+    SkeletonKeysTake *const take = &s_keys_take;
+    keys_body_taken(skeleton, context);
+    Reddo2dPose *const pose =
+        (take->fps > 0.0) ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_cli_skeleton_owner) : NULL;
+    if (pose == NULL)
+    {
+        return;
+    }
+    skeleton_editor_posed(skeleton, pose);
+    const unsigned int animation = skeleton_editor_animation_found(skeleton);
+    int kept = 1;
+    for (unsigned int bone = 0u; bone < skeleton->count.bones; bone += 1u)
+    {
+        for (unsigned int tool = 0u; tool < REDDO2D_TOOLS; tool += 1u)
+        {
+            kept =
+                kept && ((((put->tools[bone] >> tool) & 1u) == 0u) ||
+                         EMBED_CALL(reddo2d_dopesheet.keyed, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
+                                    .animation = animation, .bone = bone, .tool = tool, .frame = g_skeleton_editor.at,
+                                    .values_read = &pose->bones[bone].local, .entries = take->entries,
+                                    .entries_count = take->count, .entries_room = CLI_SKELETON_EDITOR_SHEET_KEYS,
+                                    .entries_count_out = &take->count, .text_out = take->text, .length = take->length,
+                                    .text_room = SKELETON_KEYS_BODY, .length_out = &take->length));
+        }
+    }
+    put->put = kept;
+    g_platform_guard->buf_release(pose, g_cli_skeleton_owner);
+}
+
+// the put of keys from the text of the view. The read gives the text on to the use, which only reads it
+static void keys_pose_text_taken(const CliEachTextLengthCfg *args)
+{
+    // the context of the read is not const, and the use reads the text through it and writes nothing
+    (void)skeleton_editor_read(&(SkeletonEditorRead){
+        .text = args->text, .length = args->length, .use = keys_pose_keyed, .context = (void *)args});
+}
+
+int skeleton_editor_keys_put(const unsigned int *tools, unsigned int drag)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    s_keys_take.count = 0u;
+    s_keys_take.fps = 0.0;
+    s_keys_take.held = 0;
+    if ((editor->mode != CLI_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u))
+    {
+        return 0;
+    }
+    SkeletonKeysPut put = {tools, 0};
+    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = editor->key, .each = keys_pose_text_taken,
+                     .context = &put);
+    CliPosition cursor = {0ULL, 0ULL};
+    const int placed =
+        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = editor->key, .cursor = &cursor);
+    const unsigned long long end = (unsigned long long)s_keys_take.body.line - 1ULL + s_keys_take.lines;
+    const unsigned long long before = s_keys_take.lines;
+    if (!put.put || !keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, drag))
+    {
+        return 0;
+    }
+    // The replace puts the cursor after the body, and the cursor goes back to its line. A line after the body moves by
+    // the lines that the body gained or lost, and the body keeps at least one line
+    const unsigned long long row = (cursor.line >= end) ? (cursor.line + s_keys_take.lines - before) : cursor.line;
+    const CliViewInput placed_back = {.type = CLI_VIEW_POSITION, .row = row, .column = cursor.col};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    if (placed)
+    {
+        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = editor->key, .input = &placed_back,
+                         .err_msg = &err_msg);
+    }
+    return 1;
 }
 
 void skeleton_editor_keys_released(void)

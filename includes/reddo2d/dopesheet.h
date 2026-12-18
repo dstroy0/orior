@@ -7,9 +7,13 @@
 // An expanded record has a row of each of its timelines after it, with the keys of that timeline.
 //
 // A key stands at its frame: its time at the fps of the skeleton, rounded. It keeps the place of its record in the
-// table of keys, its curve to the next key of its timeline, and its line
+// table of keys, its curve to the next key of its timeline, and its line.
+//
+// The edits of the keys rewrite the body of the animation (dopesheet_write.c). A key of the pose on show goes into the
+// body at its frame, as a statement of its tool (dopesheet_key.c)
 #ifndef REDDO2D_DOPESHEET_H
 #define REDDO2D_DOPESHEET_H
+#include "edit.h"
 #include "skeleton.h"
 #include "verba_scribo/verba_linea.h"
 
@@ -114,6 +118,17 @@ unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args);
 //
 // The answer is 1, or 0 where `out` has no room or the sort has no cell
 int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args);
+// the tool of edit.h whose key the bone timeline `timeline` holds, REDDO2D_NONE for a timeline of no tool
+unsigned int reddo2d_dopesheet_tool(const Reddo2dDopesheetCfg *args);
+// The key of the tool `tool` of the bone `bone` of `skeleton_read`, at the frame `frame` of the animation
+// `animation`. It has the local values of `values_read`, and it goes among the `entries_count` keys at `entries` of a
+// take of that animation. The `length` bytes at `text_out` are the bytes of the body of the take. The statement of
+// the key goes after them, inside `text_room` bytes, and the new length goes into `length_out`.
+//
+// The keys of the timelines of the tool on the bone at the frame go. The first of them gives its place, its time and
+// its curve to the new key. Else the new key goes after the last key, at the time of the frame, and linear. The count
+// of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room
+int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args);
 
 struct Reddo2dDopesheetCfg
 {
@@ -142,6 +157,14 @@ struct Reddo2dDopesheetCfg
     double shift;
     VerbaLinea *out;
     unsigned int *lines_out;
+    unsigned int timeline;
+    unsigned int bone;
+    unsigned int tool;
+    unsigned int frame;
+    const Reddo2dPoseValues *values_read;
+    char *text_out;
+    unsigned int text_room;
+    unsigned int *length_out;
 };
 
 typedef struct
@@ -151,14 +174,18 @@ typedef struct
     const char *(*record)(const Reddo2dDopesheetCfg *args);
     unsigned int (*taken)(const Reddo2dDopesheetCfg *args);
     int (*written)(const Reddo2dDopesheetCfg *args);
+    unsigned int (*tool)(const Reddo2dDopesheetCfg *args);
+    int (*keyed)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
     .record = reddo2d_dopesheet_record,
     .taken = reddo2d_dopesheet_taken,
     .written = reddo2d_dopesheet_written,
+    .tool = reddo2d_dopesheet_tool,
+    .keyed = reddo2d_dopesheet_keyed,
 };
 
 #endif

@@ -21,7 +21,11 @@
 // The mode is Setup or Animate, as Spine's switch names them. Animate mode shows the active animation at the frame on
 // show, with its bones. A pick of an animation in the tree makes it the active animation and goes to animate mode. The
 // controls of the playback move the frame on show, or play the animation forward or backward. A new sheet finds the
-// active animation again by its name (skeleton_editor_play.c)
+// active animation again by its name (skeleton_editor_play.c).
+//
+// A drag of a bone in animate mode gives the bone a change that no key holds. A change of the frame on show loses it.
+// A key button keys its tool on the lit bone, K keys each change, and Auto Key keys each change as the drag makes it.
+// Each key goes into the body of the active animation at the frame on show (skeleton_editor_pose.c)
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
 #include "../../../../includes/reddo2d/dopesheet.h"
@@ -55,6 +59,14 @@ typedef struct CliSkeletonEditorCfg CliSkeletonEditorCfg;
 #define CLI_SKELETON_EDITOR_LAST 5u
 #define CLI_SKELETON_EDITOR_LOOP 6u
 #define CLI_SKELETON_EDITOR_CONTROLS 7u
+
+// The state of a key button, as Spine colors one. It is off where no bone is lit or the mode is Setup. It is none
+// where the bone has no key of the tool at the frame on show, and keyed where it has one. The state CHANGED stands
+// where the bone has a change of the tool that no key holds
+#define CLI_SKELETON_EDITOR_KEY_OFF 0u
+#define CLI_SKELETON_EDITOR_KEY_NONE 1u
+#define CLI_SKELETON_EDITOR_KEY_KEYED 2u
+#define CLI_SKELETON_EDITOR_KEY_CHANGED 3u
 
 // The rows and the keys of the Dopesheet at most, and the records that stay expanded at most
 #define CLI_SKELETON_EDITOR_SHEET_ROWS 1024u
@@ -104,9 +116,12 @@ typedef struct
 // backward, and 0 for none.
 //
 // The Dopesheet ends the record: its rows and their count, its keys and their count, and the frames of its ruler. The
-// first row on show follows. Last come whether a box holds, and its corners: the frame and the row of the press, then
+// first row on show follows. Then come whether a box holds, and its corners: the frame and the row of the press, then
 // those of the pointer. A frame of a corner counts from the middle of the column of frame 0, and a row from the top of
-// row 0
+// row 0.
+//
+// The keys end the record: the state of the key button of each tool, CLI_SKELETON_EDITOR_KEY_*, for the bone whose
+// statement holds the cursor. Last comes whether Auto Key is on
 typedef struct
 {
     const char *key;
@@ -130,6 +145,8 @@ typedef struct
     unsigned int sheet_first;
     int boxing;
     float box[4];
+    unsigned int key_states[REDDO2D_TOOLS];
+    int auto_key;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -196,12 +213,14 @@ void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args);
 // the place
 unsigned long long cli_skeleton_editor_press(const CliSkeletonEditorCfg *args);
 // The drag of the bone whose statement is at `line`, from 0, begun at the place `x`, `y`. The drag reads the text of
-// the view, and poses its setup as the bake does. 1, or 0 in animate mode, where the text does not read, or where no
-// bone has its statement at `line`
+// the view, and poses its setup as the bake does. In animate mode it poses the active animation at the frame on show,
+// with the changes that no key holds. 1, or 0 where the text does not read, or where no bone has its statement at
+// `line`
 int cli_skeleton_editor_grabbed(const CliSkeletonEditorCfg *args);
-// The bone of the drag moved to the place `x`, `y`, with `grip` units the reach of a press. Its statement takes its
-// new values as one replace. The first replace of a drag begins a step of undo, and each later one joins it. 1 where
-// the text changed
+// The bone of the drag moved to the place `x`, `y`, with `grip` units the reach of a press. In setup mode its
+// statement takes its new values as one replace. In animate mode the bone holds a change that no key holds, and Auto
+// Key keys it. The first replace of a drag begins a step of undo, and each later one joins it. 1 where the text or
+// the bones on show changed
 int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args);
 // the drag of a bone, of the keys or of a box ended
 void cli_skeleton_editor_released(const CliSkeletonEditorCfg *args);
@@ -296,6 +315,28 @@ EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
     .boxed = cli_skeleton_sheet_boxed,
     .swept = cli_skeleton_sheet_swept,
     .deleted = cli_skeleton_sheet_deleted,
+};
+
+// Auto Key turned on where it is off, and off where it is on
+void cli_skeleton_key_automatic(const CliSkeletonEditorCfg *args);
+// The key button of the tool `tool` used. The bone whose statement holds the cursor keys that tool at the frame on
+// show, with its values there. 1 where the text changed
+int cli_skeleton_key_set(const CliSkeletonEditorCfg *args);
+// K of Spine: a key of each change at the frame on show, as one step of undo. 1 where the text changed
+int cli_skeleton_key_changes(const CliSkeletonEditorCfg *args);
+
+// the calls of the keys of the skeleton editor
+typedef struct
+{
+    void (*automatic)(const CliSkeletonEditorCfg *args);
+    int (*set)(const CliSkeletonEditorCfg *args);
+    int (*changes)(const CliSkeletonEditorCfg *args);
+} CliSkeletonKeyNs;
+EMBED_TABLE_LAYOUT(CliSkeletonKeyNs, automatic, set, changes);
+EMBED_TABLE_STORAGE CliSkeletonKeyNs cli_skeleton_key EMBED_UNUSED = {
+    .automatic = cli_skeleton_key_automatic,
+    .set = cli_skeleton_key_set,
+    .changes = cli_skeleton_key_changes,
 };
 
 #endif

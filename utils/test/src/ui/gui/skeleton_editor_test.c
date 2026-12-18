@@ -19,8 +19,8 @@
 //
 // Animate shows the animation of the square at its frames, and the controls of the playback move the frame on show or
 // play it. The Dopesheet shows the keys of the animation, and a press on a key selects it. A drag of a key moves or
-// copies it, and a double press or Delete deletes it. In animate mode a drag of a bone
-// writes nothing. A text that the read refuses shows its refusal
+// copies it, and a double press or Delete deletes it. In animate mode a drag of a bone is a change that no key holds.
+// K, Auto Key and the key buttons key it. A text that the read refuses shows its refusal
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
@@ -500,9 +500,106 @@ static void edits_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fram
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// the state of the key button of the tool `tool` of edit.h
+static unsigned int key_state(unsigned int tool)
+{
+    return shown_read().key_states[tool];
+}
+
+// The first place across the toolbar whose press finds the part `index`, at the middle of the row of the toolbar. -1
+// where no place finds it
+static int bar_part_x(const GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, unsigned int index)
+{
+    const GuiRect rect = frame->editor;
+    const int bar_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT - (GUI_SKELETONVIEW_BAR / 2);
+    int found = -1;
+    for (int x = rect.x; (x < (rect.x + rect.width)) && (found < 0); x += 1)
+    {
+        found = (EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                            .y = bar_y) == index)
+                    ? x
+                    : -1;
+    }
+    return found;
+}
+
+// The bone of the box `box` pressed and dragged 32 pixels across, four units of the pose. The answer is that of the
+// move
+static unsigned int bone_dragged(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, GuiRect box)
+{
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = GUI_SKELETONVIEW_VIEWPORT, .x = box.x + 80, .y = box.y + 66);
+    return moved_to(work, frame, glyphs, box.x + 112, box.y + 66, 0u);
+}
+
+// K typed over the view
+static int k_typed(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs)
+{
+    return EMBED_CALL(gui_work.text, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = "k",
+                      .length = 1ULL);
+}
+
+// The keys of animate mode with Translate, at the frame 0 of the animation turn. The lit bone has a key of Rotate
+// there, and no other key. A drag of the bone is a change that no key holds: the bone moves, and the text stays. K
+// keys it. With Auto Key each move keys it, and one undo takes back the drag.
+//
+// A key button keys its tool. A change of the frame on show loses a change
+static void keys_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
+                         const GuiPalette *palette, const char *key, GuiRect box)
+{
+    (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = GUI_SKELETONVIEW_VIEWPORT, .x = box.x + 80, .y = box.y + 66);
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((key_state(REDDO2D_TOOL_ROTATE) == CLI_SKELETON_EDITOR_KEY_KEYED) &&
+                  (key_state(REDDO2D_TOOL_TRANSLATE) == CLI_SKELETON_EDITOR_KEY_NONE) &&
+                  (key_state(REDDO2D_TOOL_SHEAR) == CLI_SKELETON_EDITOR_KEY_NONE),
+              "the key button of a tool with a key at the frame is red, and of one with none green");
+    drawn(raster, work, frame, glyphs, palette);
+    const GuiRect rect = frame->editor;
+    const int bar_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT - (GUI_SKELETONVIEW_BAR / 2);
+    const int rotate_x = bar_part_x(work, frame, glyphs, GUI_SKELETONVIEW_KEYING + REDDO2D_TOOL_ROTATE);
+    const int translate_x = bar_part_x(work, frame, glyphs, GUI_SKELETONVIEW_KEYING + REDDO2D_TOOL_TRANSLATE);
+    const int side = GUI_SKELETONVIEW_BAR - (2 * GUI_SKELETONVIEW_GAP);
+    cli_check((rotate_x >= 0) && (translate_x >= 0) &&
+                  (pixel_at(raster, rotate_x + (side / 2), bar_y) == palette->dot_failed) &&
+                  (pixel_at(raster, translate_x + (side / 2), bar_y) == palette->dot_up),
+              "a key button follows each tool in animate mode, in the color of its state");
+    cli_check((bone_dragged(work, frame, glyphs, box) == GUI_WORK_EDITED) && !view_holds(key, "translate") &&
+                  (key_state(REDDO2D_TOOL_TRANSLATE) == CLI_SKELETON_EDITOR_KEY_CHANGED),
+              "a drag of a bone in animate mode is a change that no key holds, and its key button is yellow");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(pixel_at(raster, box.x + 112, box.y + 64) == palette->signal, "the bone on show follows the change");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((k_typed(work, frame, glyphs) == (int)GUI_WORK_EDITED) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\nroot.translate(px 4 0)\ntime 1\n") &&
+                  (key_state(REDDO2D_TOOL_TRANSLATE) == CLI_SKELETON_EDITOR_KEY_KEYED),
+              "K keys the change at the frame on show");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the key");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_AUTO) == (int)GUI_WORK_TAKEN) && shown_read().auto_key,
+              "a press on Auto Key turns it on");
+    cli_check((bone_dragged(work, frame, glyphs, box) == GUI_WORK_EDITED) &&
+                  view_holds(key, "root.translate(px 4 0)\n") &&
+                  (moved_to(work, frame, glyphs, box.x + 144, box.y + 66, 0u) == GUI_WORK_EDITED) &&
+                  view_holds(key, "root.translate(px 8 0)\n") && !view_holds(key, "px 4 0"),
+              "with Auto Key each move of a drag keys the change");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the keys of the whole drag");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_AUTO);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_KEYING + REDDO2D_TOOL_SCALE) == (int)GUI_WORK_EDITED) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\nroot.scale(1 1)\ntime 1\n"),
+              "a press on a key button keys its tool with the values on show");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the key of the button");
+    (void)bone_dragged(work, frame, glyphs, box);
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_NEXT);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_FIRST);
+    cli_check((key_state(REDDO2D_TOOL_TRANSLATE) == CLI_SKELETON_EDITOR_KEY_NONE) &&
+                  (k_typed(work, frame, glyphs) == (int)GUI_WORK_TAKEN) && !view_holds(key, "translate"),
+              "a change of the frame on show loses the change, and K then keys nothing");
+}
+
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
-// next frame shows the bone a quarter turn on. Then the play. A press on a bone selects it, and a drag writes nothing.
-// Setup goes back, and a press on the row of the animation makes it active again
+// next frame shows the bone a quarter turn on. Then the play, the Dopesheet and the keys. Setup goes back, and a press
+// on the row of the animation makes it active again
 static void animate_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
                             const GuiPalette *palette, const char *key)
 {
@@ -541,14 +638,7 @@ static void animate_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fr
     play_checked(raster, work, frame, glyphs, palette, key);
     sheet_checked(raster, work, frame, glyphs, palette, key);
     edits_checked(raster, work, frame, glyphs, palette, key);
-    cli_check(
-        (EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
-                    .index = GUI_SKELETONVIEW_VIEWPORT, .x = box.x + 80, .y = box.y + 66) == (int)GUI_WORK_CURSOR) &&
-            (EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = box.x + 112,
-                        .y = box.y + 66) == GUI_WORK_TAKEN) &&
-            view_holds(key, "bone root length 4\n"),
-        "in animate mode a press on a bone selects it, and a drag writes nothing");
-    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    keys_checked(raster, work, frame, glyphs, palette, key, box);
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
     cli_check(shown_read().mode == CLI_SKELETON_EDITOR_SETUP, "Setup goes back to the setup pose");
     CliPosition cursor = {0ULL, 0ULL};

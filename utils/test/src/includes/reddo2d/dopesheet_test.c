@@ -205,6 +205,88 @@ static void write_checked(void)
               "the text of the move reads whole");
 }
 
+// The body that the keys must give. The rotate of hero at the frame 2 takes 25 in its place, and keeps its curve. The
+// translate of arm at the frame 3 gets a time of its own. The shear of hero at the frame 0 joins the keys of that time
+static const char s_keyed[] = "time 0\n"
+                              "hero.rotate(deg 0)\n"
+                              "hero.arm.rotate(deg 0)\n"
+                              "hero.shear(deg 0 5)\n"
+                              "time 0.2 curve stepped\n"
+                              "hero.rotate(deg 25)\n"
+                              "hero.translate(px 1 2)\n"
+                              "time 0.3\n"
+                              "hero.arm.translate(px 4 -2)\n"
+                              "time 0.5\n"
+                              "event step\n";
+
+// A key that the check puts: its bone, its tool, its frame, and the local values of its bone
+typedef struct
+{
+    unsigned int bone;
+    unsigned int tool;
+    unsigned int frame;
+    Reddo2dPoseValues values;
+} DopesheetKeying;
+
+// Each timeline of a bone gives its tool, and another timeline gives none. Three keys go into a take of the walk, and
+// the write gives the body with each key at its time. The text of that body reads whole
+static void key_checked(void)
+{
+    cli_check((EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = REDDO2D_TIMELINE_ROTATE) ==
+               REDDO2D_TOOL_ROTATE) &&
+                  (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = REDDO2D_TIMELINE_TRANSLATE_Y) ==
+                   REDDO2D_TOOL_TRANSLATE) &&
+                  (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = REDDO2D_TIMELINE_SCALE) ==
+                   REDDO2D_TOOL_SCALE) &&
+                  (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = REDDO2D_TIMELINE_SHEAR_X) ==
+                   REDDO2D_TOOL_SHEAR) &&
+                  (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = REDDO2D_TIMELINE_INHERIT) ==
+                   REDDO2D_NONE),
+              "each timeline of a bone gives its tool");
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int keyed =
+        skeleton_read() && (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                                       .animation = 0u, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
+                                       .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                                       .entries_count_out = &count, .owner = g_cli_view_owner) == REDDO2D_READ);
+    char text[1024];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_text + body.from, .bytes = body.bytes);
+    unsigned int length = body.bytes;
+    const DopesheetKeying keys[3] = {
+        {0u, REDDO2D_TOOL_ROTATE, 2u, {.rotation = 25.0f, .scale_x = 1.0f, .scale_y = 1.0f}},
+        {1u, REDDO2D_TOOL_TRANSLATE, 3u, {.x = 4.0f, .y = -2.0f, .scale_x = 1.0f, .scale_y = 1.0f}},
+        {0u, REDDO2D_TOOL_SHEAR, 0u, {.shear_y = 5.0f, .scale_x = 1.0f, .scale_y = 1.0f}}};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        keyed =
+            keyed && EMBED_CALL(reddo2d_dopesheet.keyed, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                                .animation = 0u, .bone = keys[at].bone, .tool = keys[at].tool, .frame = keys[at].frame,
+                                .values_read = &keys[at].values, .entries = entries, .entries_count = count,
+                                .entries_room = 8u, .entries_count_out = &count, .text_out = text, .length = length,
+                                .text_room = sizeof(text), .length_out = &length);
+    }
+    char put[512];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
+                                .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                                .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+    const unsigned long long wanted = sizeof(s_keyed) - 1u;
+    cli_check(keyed && (count == 7u) && (lines == 11u) && (out.at == wanted) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = (size_t)wanted) == 0),
+              "each key goes at its time, and a key of the frame takes the place of the key before it");
+    char whole[1024];
+    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    (void)mmgr_line_put_n(&joined, s_text, body.from);
+    (void)mmgr_line_put(&joined, s_keyed);
+    (void)mmgr_line_put(&joined, "end\n");
+    // the text of the check is far inside an unsigned int
+    cli_check(text_read(whole, (unsigned int)joined.at) && (s_skeleton.animations[0].keys == 7u),
+              "the text of the keys reads whole");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -212,5 +294,6 @@ int program_main(int word_count, char **words)
     (void)cli_pool_made(CLI_POOL_BYTES);
     dopesheet_checked();
     write_checked();
+    key_checked();
     return cli_on_check();
 }

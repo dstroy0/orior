@@ -100,6 +100,8 @@ void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
     editor->selections = 0u;
     editor->anchor = REDDO2D_NONE;
     editor->boxing = 0;
+    editor->mark_count = 0u;
+    skeleton_editor_changes_cleared();
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;
 }
@@ -120,6 +122,7 @@ void skeleton_editor_frame_read(void)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->bones, .val = 0u, .bytes = sizeof(editor->bones));
     }
+    skeleton_editor_changes_followed();
 }
 
 // A new sheet of the file read: its head, the rows of the tree, the active animation, the Dopesheet, and the frame on
@@ -160,28 +163,31 @@ int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args)
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    *args->shown_out =
-        (CliSkeletonEditorShown){.key = editor->key,
-                                 .head = &editor->head,
-                                 .frame = &editor->frame,
-                                 .bones = editor->bones,
-                                 .tool = editor->tool,
-                                 .axes = editor->axes,
-                                 .tree = editor->tree,
-                                 .rows = editor->rows,
-                                 .mode = editor->mode,
-                                 .span = &editor->span,
-                                 .at = editor->at,
-                                 .playing = editor->playing,
-                                 .loop = editor->loop,
-                                 .sheet = editor->sheet,
-                                 .sheet_rows = editor->sheet_rows,
-                                 .keys = editor->keys,
-                                 .key_count = editor->key_count,
-                                 .frames = editor->span.frames,
-                                 .sheet_first = editor->sheet_first,
-                                 .boxing = editor->boxing,
-                                 .box = {editor->box[0], editor->box[1], editor->box[2], editor->box[3]}};
+    unsigned int states[REDDO2D_TOOLS];
+    skeleton_editor_key_states(states);
+    *args->shown_out = (CliSkeletonEditorShown){.key = editor->key,
+                                                .head = &editor->head,
+                                                .frame = &editor->frame,
+                                                .bones = editor->bones,
+                                                .tool = editor->tool,
+                                                .axes = editor->axes,
+                                                .tree = editor->tree,
+                                                .rows = editor->rows,
+                                                .mode = editor->mode,
+                                                .span = &editor->span,
+                                                .at = editor->at,
+                                                .playing = editor->playing,
+                                                .loop = editor->loop,
+                                                .sheet = editor->sheet,
+                                                .sheet_rows = editor->sheet_rows,
+                                                .keys = editor->keys,
+                                                .key_count = editor->key_count,
+                                                .frames = editor->span.frames,
+                                                .sheet_first = editor->sheet_first,
+                                                .boxing = editor->boxing,
+                                                .box = {editor->box[0], editor->box[1], editor->box[2], editor->box[3]},
+                                                .key_states = {states[0], states[1], states[2], states[3]},
+                                                .auto_key = editor->auto_key};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

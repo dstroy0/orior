@@ -16,10 +16,12 @@ _Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKEL
                    (GUI_SKELETONVIEW_MARKS + CLI_SKELETON_EDITOR_SHEET_ROWS <= GUI_SKELETONVIEW_KEYS),
                "the rows of the tree, the names and the marks of the Dopesheet stand apart");
 
-// the words of the toolbar, the words of the mode switch, and the names of the icons of the controls of the playback
+// The words of the toolbar, the words of the mode switch, and the names of the icons of the controls of the playback.
+// Last comes the word of Auto Key
 extern const char *const gui_skeletonview_words[GUI_SKELETONVIEW_WORDS];
 extern const char *const gui_skeletonview_modes[GUI_SKELETONVIEW_MODES];
 extern const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS];
+extern const char gui_skeletonview_auto[];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
 // in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Then come the
@@ -30,7 +32,9 @@ extern const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS];
 //
 // The parts of the Dopesheet end the record. They are the strip of its controls, the ruler of its frames, and the
 // column of the names of its rows. Then come the room of their keys under the ruler, and the pixels of one frame of
-// the ruler
+// the ruler.
+//
+// The key button of each tool and Auto Key end the record. Each is empty in setup mode
 typedef struct
 {
     GuiRect bar;
@@ -49,6 +53,8 @@ typedef struct
     GuiRect names;
     GuiRect keys;
     float step;
+    GuiRect keying[GUI_SKELETONVIEW_TOOLS];
+    GuiRect automatic;
 } SkeletonviewLaid;
 
 typedef struct

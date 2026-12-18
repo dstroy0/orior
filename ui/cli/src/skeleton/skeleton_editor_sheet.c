@@ -5,7 +5,8 @@
 // the bounds of the editor. Then each goes into the tables of the editor with the names that it shows, and the cells go
 // back.
 //
-// The expanded records stay as their whole names. A record thus keeps its state where the text moves it
+// The expanded records stay as their whole names. A record thus keeps its state where the text moves it. Each read
+// also keeps a mark of each key of a bone, for the key buttons
 #include "skeleton_editor_internal.h"
 
 #include "../editor/document.h"
@@ -83,6 +84,48 @@ static void sheet_rows_put(const Reddo2dSkeleton *skeleton, unsigned int animati
     editor->key_count = keys_count;
 }
 
+// the order of two marks of keys, from the lower mark
+static int sheet_mark_order(const void *left, const void *right)
+{
+    const unsigned long long one = *(const unsigned long long *)left;
+    const unsigned long long other = *(const unsigned long long *)right;
+    return (one < other) ? -1 : ((one > other) ? 1 : 0);
+}
+
+// The mark of each key of a bone of the animation `animation` of `skeleton` into the marks of the editor, sorted once.
+// A key stands at its time at the fps, rounded, as the Dopesheet places it. The sort takes a temporary cell, and gives
+// it back. With no cell the marks stay empty
+static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animation)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const Reddo2dAnimation *const held = &skeleton->animations[animation];
+    const unsigned int count =
+        (held->keys < CLI_SKELETON_EDITOR_SHEET_KEYS) ? held->keys : CLI_SKELETON_EDITOR_SHEET_KEYS;
+    unsigned int marks = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const Reddo2dKey *const key = &skeleton->keys[held->first_key + at];
+        const unsigned int tool = EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = key->timeline);
+        const int bone = (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_BONE) && (tool != REDDO2D_NONE);
+        // a time of an animation is a few minutes at most, and its frame is far inside an unsigned int
+        const unsigned int frame = (unsigned int)((key->time * skeleton->fps) + 0.5);
+        editor->marks[marks] = SKELETON_EDITOR_MARK(REDDO2D_SKELETON_INDEX(key->target), frame, tool);
+        // a key of a bone adds its mark, and another key adds nothing
+        marks += (unsigned int)bone;
+    }
+    unsigned long long *const spare =
+        (marks > 1u)
+            ? g_platform_guard->temporary_buf_alloc((size_t)marks * sizeof(unsigned long long), g_cli_skeleton_owner)
+            : NULL;
+    if (spare != NULL)
+    {
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = editor->marks, .bytes = sizeof(unsigned long long),
+                         .scratch = spare, .count = marks, .order = sheet_mark_order);
+        g_platform_guard->buf_release(spare, g_cli_skeleton_owner);
+    }
+    editor->mark_count = ((marks > 1u) && (spare == NULL)) ? 0u : marks;
+}
+
 // The Dopesheet of the active animation of `skeleton` into temporary cells at the bounds of the editor, then into the
 // tables of the editor. A full table keeps the rows and the keys that fit
 static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
@@ -109,6 +152,7 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                          .keys_room = CLI_SKELETON_EDITOR_SHEET_KEYS, .rows_count_out = &rows_count,
                          .keys_count_out = &keys_count, .owner = g_cli_skeleton_owner);
         sheet_rows_put(skeleton, animation, rows, rows_count, keys, keys_count);
+        sheet_marks_put(skeleton, animation);
     }
     if (keys != NULL)
     {
@@ -133,6 +177,7 @@ void skeleton_editor_sheet_read(void)
     editor->serial = cli_document_marks(editor->key, &marks) ? marks.serial : 0ULL;
     editor->sheet_rows = 0u;
     editor->key_count = 0u;
+    editor->mark_count = 0u;
     if (editor->span.frames != 0u)
     {
         (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = editor->key, .each = sheet_text_read,
@@ -149,7 +194,10 @@ int skeleton_editor_sheet_followed(void)
     {
         return 0;
     }
+    // an edit of the text from outside the editor loses the changes that no key holds
+    skeleton_editor_changes_cleared();
     skeleton_editor_sheet_read();
+    skeleton_editor_frame_read();
     return 1;
 }
 

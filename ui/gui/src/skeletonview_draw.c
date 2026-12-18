@@ -25,8 +25,23 @@ EMBED_INLINE void skeletonview_word_draw(const SkeletonviewCtx *args)
                .color = (args->lit != 0ULL) ? palette->text : palette->text_2);
 }
 
+// The key button `rect` of the state `at`, CLI_SKELETON_EDITOR_KEY_*: a square of half its side in its middle. It is
+// green for no key, red for a key, and yellow for a change that no key holds. A button with no lit bone stands in the
+// line color
+EMBED_INLINE void skeletonview_key_draw(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiPalette *const palette = work->palette;
+    const GuiColor colors[4] = {palette->line, palette->dot_up, palette->dot_failed, palette->dot_stopping};
+    const int side = args->rect.width / 2;
+    const int inset = (args->rect.width - side) / 2;
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (GuiRect){args->rect.x + inset, args->rect.y + inset, side, side},
+               .color = colors[args->at & 3u]);
+}
+
 // The toolbar drawn: its ground and the line over it, then each word. The picked tool and axes stand on the hover's
-// ground
+// ground. In animate mode a key button follows each tool, and Auto Key stands on the hover's ground where it is on
 EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
 {
     const GuiWorkCfg *const work = args->work;
@@ -42,6 +57,18 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->words[at],
                    .text = gui_skeletonview_words[at], .lit = (unsigned long long)picked);
     }
+    if (args->shown->mode != CLI_SKELETON_EDITOR_ANIMATE)
+    {
+        return;
+    }
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_TOOLS; at += 1u)
+    {
+        EMBED_CALL(skeletonview_key_draw, SkeletonviewCtx, .work = work, .rect = laid->keying[at],
+                   .at = args->shown->key_states[at]);
+    }
+    // Auto Key is on or off, and so 1 or 0
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->automatic,
+               .text = gui_skeletonview_auto, .lit = (unsigned long long)(args->shown->auto_key != 0));
 }
 
 // the mode switch drawn at the top left of the viewport, each word on the surface and the mode on the hover's ground

@@ -241,12 +241,15 @@ static void window_floated_part_key(const GuiInputHandlerCfg *args)
 static void window_floated_part_text(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
-    if ((window->floated_part == GUI_FLOATED_WORK) &&
-        EMBED_CALL(gui_work.text, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
-                   .glyphs = &window->glyphs, .text = args->input->text, .length = args->input->size))
+    const int answer =
+        (window->floated_part == GUI_FLOATED_WORK)
+            ? EMBED_CALL(gui_work.text, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
+                         .glyphs = &window->glyphs, .text = args->input->text, .length = args->input->size)
+            : 0;
+    if (answer != 0)
     {
-        window->pending = 1;
-        window->floated_pending = 1;
+        // an answer is one of the five of work.h, and not negative
+        EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
         return;
     }
     window_text(args);

@@ -1,0 +1,185 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// dopesheet_key.c: a key of a bone put among the keys of a take, as the key buttons of Spine set one. The key takes
+// the values of the bone from its setup pose. A turn, a place and a shear take the setup away, and a scale divides by
+// it. Translate, scale and shear key x and y together.
+//
+// The keys of the timelines of the tool on the bone at the frame go. The first of them gives its place, its time, its
+// curve and the lines round its statement to the new key. Else the new key goes after the last key, at the time of the
+// frame. The write then puts each key in the order of its time (dopesheet_write.c)
+#include "dopesheet.h"
+
+#include "memoria_operor/memoria_operor.h"
+#include "statement.h"
+
+// the least scale of a setup pose that a key divides by
+#define DOPESHEET_SMALL 0.0001
+
+// the words of a key of each tool after the name of its bone, up to its first value
+static const char *const s_dopesheet_verbs[REDDO2D_TOOLS] = {".rotate(deg ", ".translate(px ", ".scale(",
+                                                             ".shear(deg "};
+
+unsigned int reddo2d_dopesheet_tool(const Reddo2dDopesheetCfg *args)
+{
+    const unsigned int line = args->timeline;
+    return (line == REDDO2D_TIMELINE_ROTATE)        ? REDDO2D_TOOL_ROTATE
+           : (line <= REDDO2D_TIMELINE_TRANSLATE_Y) ? REDDO2D_TOOL_TRANSLATE
+           : (line <= REDDO2D_TIMELINE_SCALE_Y)     ? REDDO2D_TOOL_SCALE
+           : (line <= REDDO2D_TIMELINE_SHEAR_Y)     ? REDDO2D_TOOL_SHEAR
+                                                    : REDDO2D_NONE;
+}
+
+// the value `value` onto `out` at `places` places after the point, with no sign of a rounded 0
+static void dopesheet_value_put(VerbaLinea *out, double value, double places)
+{
+    const double away = (value < 0.0) ? -0.5 : 0.5;
+    // a value of a bone is far inside a long long at its places
+    const double kept = ((double)(long long)((value * places) + away) / places) + 0.0;
+    mmgr_line_general(out, kept, 15u, 0u, EMBED_FALSE);
+}
+
+// the share of `value` in the scale `setup` of a setup pose, 1 where the setup scale is near 0
+static double dopesheet_share(float value, double setup)
+{
+    const int small = (setup < DOPESHEET_SMALL) && (setup > -DOPESHEET_SMALL);
+    return small ? 1.0 : ((double)value / setup);
+}
+
+// The statement of the key of the tool `tool` of the bone `bone` onto `out`, with its line end. 1, or 0 where `out`
+// is full. A scale keeps three places after the point, and a place, a turn and a shear keep two
+static int dopesheet_statement_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out)
+{
+    const Reddo2dBone *const bone = &args->skeleton_read->bones[args->bone];
+    const double *const setup = bone->value;
+    const Reddo2dPoseValues *const values = args->values_read;
+    const double numbers[REDDO2D_TOOLS][2] = {
+        {(double)values->rotation - setup[REDDO2D_BONE_ROTATION], 0.0},
+        {(double)values->x - setup[REDDO2D_BONE_X], (double)values->y - setup[REDDO2D_BONE_Y]},
+        {dopesheet_share(values->scale_x, setup[REDDO2D_BONE_SCALE_X]),
+         dopesheet_share(values->scale_y, setup[REDDO2D_BONE_SCALE_Y])},
+        {(double)values->shear_x - setup[REDDO2D_BONE_SHEAR_X], (double)values->shear_y - setup[REDDO2D_BONE_SHEAR_Y]}};
+    const unsigned int tool = args->tool;
+    const double places = (tool == REDDO2D_TOOL_SCALE) ? 1000.0 : 100.0;
+    mmgr_line_put(out, bone->name);
+    mmgr_line_put(out, s_dopesheet_verbs[tool]);
+    dopesheet_value_put(out, numbers[tool][0], places);
+    if (tool != REDDO2D_TOOL_ROTATE)
+    {
+        mmgr_line_ch(out, ' ');
+        dopesheet_value_put(out, numbers[tool][1], places);
+    }
+    mmgr_line_put(out, ")\n");
+    return mmgr_line_ok(out) ? 1 : 0;
+}
+
+// the place of the key whose statement is at `line` among the keys of the take, REDDO2D_NONE where none is
+static unsigned int dopesheet_entry_found(const Reddo2dDopesheetCfg *args, unsigned int count, unsigned int line)
+{
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        found = ((found == REDDO2D_NONE) && (args->entries[at].statement == line)) ? at : found;
+    }
+    return found;
+}
+
+// The keys of the bone at the frame, of the timelines of the tool, taken out of the take. The first of them in the
+// take stays. Each key that goes loses its statement, then one pass keeps the others in their order. The answer is the
+// place of the first key after the pass, REDDO2D_NONE where the take holds none of them. The new count goes into
+// `count`
+static unsigned int dopesheet_keys_gone(const Reddo2dDopesheetCfg *args, unsigned int *count)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
+    const unsigned int target = (REDDO2D_SKELETON_BONE << 24u) | args->bone;
+    unsigned int first = REDDO2D_NONE;
+    for (unsigned int key = 0u; key < animation->keys; key += 1u)
+    {
+        const Reddo2dKey *const held = &skeleton->keys[animation->first_key + key];
+        // a time of an animation is a few minutes at most, and its frame is far inside a long long
+        const long long frame = (long long)((held->time * skeleton->fps) + 0.5);
+        const int hit =
+            (held->target == target) && (frame == (long long)args->frame) &&
+            (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = held->timeline) == args->tool);
+        const unsigned int at = hit ? dopesheet_entry_found(args, *count, held->line) : REDDO2D_NONE;
+        if (at == REDDO2D_NONE)
+        {
+            continue;
+        }
+        const unsigned int gone = ((first == REDDO2D_NONE) || (at < first)) ? first : at;
+        first = ((first == REDDO2D_NONE) || (at < first)) ? at : first;
+        if (gone != REDDO2D_NONE)
+        {
+            args->entries[gone].statement = REDDO2D_NONE;
+        }
+    }
+    unsigned int kept = 0u;
+    unsigned int place = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < *count; at += 1u)
+    {
+        args->entries[kept] = args->entries[at];
+        place = (at == first) ? kept : place;
+        // a key that keeps its statement stays, and so it adds 1, and a key that goes adds 0
+        kept += (unsigned int)(args->entries[at].statement != REDDO2D_NONE);
+    }
+    *count = kept;
+    return place;
+}
+
+int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if ((args->bone >= skeleton->count.bones) || (args->tool >= REDDO2D_TOOLS) || (skeleton->fps <= 0.0))
+    {
+        return 0;
+    }
+    unsigned int count = args->entries_count;
+    const unsigned int first = dopesheet_keys_gone(args, &count);
+    if ((first == REDDO2D_NONE) && (count >= args->entries_room))
+    {
+        return 0;
+    }
+    const unsigned int length = args->length;
+    VerbaLinea out = mmgr_line_over(args->text_out + length, args->text_room - length);
+    Reddo2dDopesheetEntry *const entry = &args->entries[(first != REDDO2D_NONE) ? first : count];
+    // a key in the take keeps the lines before and after its statement, and a new key has none
+    const unsigned int from = (first != REDDO2D_NONE) ? entry->from : length;
+    const unsigned int end = (first != REDDO2D_NONE) ? (entry->from + entry->bytes) : length;
+    unsigned int at = from;
+    for (unsigned int lead = 0u; (first != REDDO2D_NONE) && (lead < entry->lead); lead += 1u)
+    {
+        at = statement_line(args->text_out, end, at).next;
+    }
+    const StatementLine statement = statement_line(args->text_out, end, at);
+    // the lines before the statement and its blanks lie inside the key, after its first byte
+    const unsigned int before = (first != REDDO2D_NONE) ? (unsigned int)(statement.text - (args->text_out + from)) : 0u;
+    const unsigned int after = (first != REDDO2D_NONE) ? (end - statement.next) : 0u;
+    (void)mmgr_line_put_n(&out, args->text_out + from, before);
+    const int put = dopesheet_statement_put(args, &out);
+    (void)mmgr_line_put_n(&out, args->text_out + statement.next, after);
+    if (!put || !mmgr_line_ok(&out))
+    {
+        return 0;
+    }
+    // a frame of an animation is far inside the places of a double
+    const double time = (first != REDDO2D_NONE) ? entry->time : ((double)args->frame / skeleton->fps);
+    *entry =
+        (first != REDDO2D_NONE)
+            ? (Reddo2dDopesheetEntry){entry->time,
+                                      entry->curve,
+                                      {entry->bezier[0], entry->bezier[1], entry->bezier[2], entry->bezier[3]},
+                                      length,
+                                      (unsigned int)out.at,
+                                      entry->lines,
+                                      entry->lead,
+                                      entry->statement,
+                                      entry->selected,
+                                      0u}
+            : (Reddo2dDopesheetEntry){
+                  time, REDDO2D_CURVE_LINEAR, {0.0f, 0.0f, 1.0f, 1.0f}, length, (unsigned int)out.at, 1u, 0u, 0u, 0u,
+                  0u};
+    *args->entries_count_out = count + ((first != REDDO2D_NONE) ? 0u : 1u);
+    // the text of the take is far below 4 GB, and so is the place after the new key
+    *args->length_out = length + (unsigned int)out.at;
+    return 1;
+}

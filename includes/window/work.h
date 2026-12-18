@@ -76,8 +76,9 @@ struct GuiWorkTable
 // - the menu at `index`.
 //
 // The last five give 1 where the open view took the input, and 0 with no view open or where the view passed it on.
-// The key gives the view's answer in place of 1, and GUI_WORK_TAKEN where Escape closes the view. The press gives the
-// view's answer, and GUI_WORK_TAKEN where the press is on no control or row of it.
+// The key gives the view's answer in place of 1, and GUI_WORK_TAKEN where Escape closes the view. The text gives the
+// view's answer, and GUI_WORK_TAKEN where the view has no call for text. The press gives the view's answer, and
+// GUI_WORK_TAKEN where the press is on no control or row of it.
 //
 // Then come the move of the pointer to x, y while a press on the view holds, which gives the view's answer. Last comes
 // the release of that press.
