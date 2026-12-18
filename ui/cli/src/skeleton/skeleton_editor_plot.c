@@ -164,6 +164,11 @@ void cli_skeleton_graph_snapping_turned(const CliSkeletonEditorCfg *args)
     g_skeleton_editor.graph_snap_off = !g_skeleton_editor.graph_snap_off;
 }
 
+void cli_skeleton_graph_handle_moded(const CliSkeletonEditorCfg *args)
+{
+    g_skeleton_editor.graph_shape = (args->at < 2u) ? args->at : g_skeleton_editor.graph_shape;
+}
+
 void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;

@@ -121,6 +121,7 @@ typedef struct
     int graph_snap_off;
     int plot_snapped;
     float plot_snap;
+    unsigned int graph_shape;
 } SkeletonEditor;
 
 // the page of a frame that names the frame of the pose bake, past every page of a sheet

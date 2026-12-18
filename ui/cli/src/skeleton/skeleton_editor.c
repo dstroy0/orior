@@ -212,7 +212,8 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .graph_axes = CLI_SKELETON_GRAPH_AXES & ~editor->graph_axes_off,
         .graph_snapping = !editor->graph_snap_off,
         .plot_snapped = editor->plot_snapped,
-        .plot_snap = editor->plot_snap};
+        .plot_snap = editor->plot_snap,
+        .graph_shape = editor->graph_shape};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

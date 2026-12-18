@@ -292,7 +292,8 @@ static int keys_body_written(unsigned int write, double shift, double pivot, dou
     const int written =
         EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &take->body, .text = take->text,
                    .entries = take->entries, .entries_count = take->count, .write = write, .shift = shift,
-                   .pivot = pivot, .factor = factor, .out = &out, .lines_out = &lines, .owner = g_skeleton_owner);
+                   .pivot = pivot, .factor = factor, .shape = g_skeleton_editor.graph_shape, .out = &out,
+                   .lines_out = &lines, .owner = g_skeleton_owner);
     const unsigned long long first = (unsigned long long)take->body.line - 1ULL;
     const ViewInput replaced = {.type = VIEW_REPLACE,
                                 .text = put,

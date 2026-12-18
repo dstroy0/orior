@@ -86,9 +86,11 @@
 // From GUI_SKELETONVIEW_CONTROL on, the control of the playback. From GUI_SKELETONVIEW_TAB on, the tab of the foot, and
 // from GUI_SKELETONVIEW_PLOTTING on, Frame and Auto. From GUI_SKELETONVIEW_CURVING on, the curve buttons of the Graph,
 // in the order of REDDO2D_CURVE_*. From GUI_SKELETONVIEW_SHAPING on, its preset buttons, in the order of
-// REDDO2D_DOPESHEET_AUTOMATIC and on. From GUI_SKELETONVIEW_SNAPPING on, the axes buttons Left/right and Up/down,
-// then Snapping. From GUI_SKELETONVIEW_ROWS on, the row of the tree whose index is the number less
-// GUI_SKELETONVIEW_ROWS.
+// REDDO2D_DOPESHEET_AUTOMATIC and on.
+//
+// From GUI_SKELETONVIEW_SNAPPING on, the axes buttons Left/right and Up/down, then Snapping. From
+// GUI_SKELETONVIEW_HANDLING on, the handle modes Value and Shape. From GUI_SKELETONVIEW_ROWS on, the row of the tree
+// whose index is the number less GUI_SKELETONVIEW_ROWS.
 //
 // GUI_SKELETONVIEW_SHEET is the empty room of the Dopesheet, and GUI_SKELETONVIEW_RULER is its ruler. From
 // GUI_SKELETONVIEW_NAMES on, the name of the row of the Dopesheet whose index is the number less
@@ -111,6 +113,7 @@
 #define GUI_SKELETONVIEW_CURVING 28u
 #define GUI_SKELETONVIEW_SHAPING 31u
 #define GUI_SKELETONVIEW_SNAPPING 37u
+#define GUI_SKELETONVIEW_HANDLING 40u
 #define GUI_SKELETONVIEW_ROWS 64u
 #define GUI_SKELETONVIEW_SHEET 0x100000u
 #define GUI_SKELETONVIEW_RULER 0x100001u
@@ -126,12 +129,13 @@
 #define GUI_SKELETONVIEW_PLOT_HANDLES 0x900000u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the
-// Graph, its preset buttons, and its axes buttons with Snapping
+// Graph, its preset buttons, its axes buttons with Snapping, and its handle modes
 #define GUI_SKELETONVIEW_TABS 2u
 #define GUI_SKELETONVIEW_PLOT_WORDS 2u
 #define GUI_SKELETONVIEW_CURVE_WORDS 3u
 #define GUI_SKELETONVIEW_PRESET_WORDS 6u
 #define GUI_SKELETONVIEW_SNAP_WORDS 3u
+#define GUI_SKELETONVIEW_HANDLE_WORDS 2u
 _Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVIEW_MODE) &&
                    (GUI_SKELETONVIEW_MODE + GUI_SKELETONVIEW_MODES <= GUI_SKELETONVIEW_KEYING) &&
                    (GUI_SKELETONVIEW_KEYING + GUI_SKELETONVIEW_TOOLS <= GUI_SKELETONVIEW_AUTO) &&
@@ -141,7 +145,8 @@ _Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVI
                    (GUI_SKELETONVIEW_PLOTTING + GUI_SKELETONVIEW_PLOT_WORDS <= GUI_SKELETONVIEW_CURVING) &&
                    (GUI_SKELETONVIEW_CURVING + GUI_SKELETONVIEW_CURVE_WORDS <= GUI_SKELETONVIEW_SHAPING) &&
                    (GUI_SKELETONVIEW_SHAPING + GUI_SKELETONVIEW_PRESET_WORDS <= GUI_SKELETONVIEW_SNAPPING) &&
-                   (GUI_SKELETONVIEW_SNAPPING + GUI_SKELETONVIEW_SNAP_WORDS <= GUI_SKELETONVIEW_ROWS),
+                   (GUI_SKELETONVIEW_SNAPPING + GUI_SKELETONVIEW_SNAP_WORDS <= GUI_SKELETONVIEW_HANDLING) &&
+                   (GUI_SKELETONVIEW_HANDLING + GUI_SKELETONVIEW_HANDLE_WORDS <= GUI_SKELETONVIEW_ROWS),
                "the numbers of each part of the view stand apart");
 
 // the skeleton editor's table of the work host

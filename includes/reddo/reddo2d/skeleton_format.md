@@ -429,6 +429,11 @@ on. With Snapping on, a drag that rises less than a press reaches keeps the valu
 takes the value of a key near it that the drag does not move, and a key of its own curve comes first. Shift and Alt
 together turn that key snapping off for the drag. A line across the plot stands at the value of a snap.
 
+The handle modes Value and Shape of the Graph keep the handles of a bezier where a move or a scale of keys changes the
+step of a key. Value is the mode at the open. With Value, each handle keeps its part of the step, and thus it scales
+across with the step. With Shape, each handle keeps its seconds from its key, inside the new step, and the key takes a
+bezier of its own.
+
 The two handles of a key stay in one line, as Spine links them. A drag of one handle turns the other handle of the same
 key with it, and the other handle keeps its place in its step. A key that is `separate` leaves its other handle where
 it is. Alt at the press on a handle makes its key `separate` first.

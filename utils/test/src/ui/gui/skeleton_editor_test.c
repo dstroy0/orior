@@ -847,6 +847,59 @@ static void snap_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// The handle modes Value and Shape, each found under its place in the strip, with Value in use. With Shape, a scale of
+// the two keys of a bezier to half a second keeps the seconds of each handle. Two undos take back the scale and the
+// bezier. Value is in use at the end
+static void handle_mode_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, Rect plot)
+{
+    const int strip_y = plot.y + plot.height + (GUI_SKELETONVIEW_BAR / 2);
+    unsigned int found = 0u;
+    for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
+    {
+        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int button = index - GUI_SKELETONVIEW_HANDLING;
+        // each button found sets its bit
+        found |= (button < GUI_SKELETONVIEW_HANDLE_WORDS) ? (1u << button) : 0u;
+    }
+    cli_check((found == 3u) && (shown_read().graph_shape == 0u),
+              "the strip holds Value and Shape, and Value is in use");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_HANDLING + 1u) == (int)WORK_TAKEN) &&
+                  (shown_read().graph_shape == 1u),
+              "a press on Shape puts the handle mode Shape in use");
+    static const char s_bezier[] = "time 0 curve bezier 0.25 0 0.75 1\n";
+    const ViewInput curved = {.type = VIEW_REPLACE,
+                              .text = s_bezier,
+                              .length = sizeof(s_bezier) - 1u,
+                              .from = {13ULL, 0ULL},
+                              .to = {14ULL, 0ULL}};
+    view_input(key, &curved);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    const unsigned int first = shown_read().graph[2].first_key;
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first);
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first + 1u, .adds = 1);
+    const float edge[2] = {0.0f, 90.0f};
+    const float moved[2] = {1.0f, 90.0f};
+    int edge_x = 0;
+    int edge_y = 0;
+    int moved_x = 0;
+    int moved_y = 0;
+    plot_point(plot, edge, &edge_x, &edge_y);
+    plot_point(plot, moved, &moved_x, &moved_y);
+    cli_check(
+        (key_pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOT_EDGES, edge_x, edge_y, 0u, 1u) == (int)WORK_TAKEN) &&
+            (moved_to(work, frame, glyphs, moved_x, edge_y, 0u) == WORK_EDITED) &&
+            view_holds(key, "root.rotate(deg 0) curve bezier 0.75 0 0.75 180\n"),
+        "with Shape, a scale of the keys keeps the seconds of each handle");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    cli_check(undone(work, frame, glyphs, key), "two undos take back the scale and the bezier");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_HANDLING);
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first, .adds = 1);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -939,6 +992,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     preset_buttons_checked(work, frame, glyphs, key, plot);
     box_scale_checked(work, frame, glyphs, key, plot);
     snap_checked(work, frame, glyphs, key, plot);
+    handle_mode_checked(work, frame, glyphs, key, plot);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&

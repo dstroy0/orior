@@ -765,6 +765,15 @@ static const char s_scaled[] = "time 0\n"
                                "time 3\n"
                                "hero.rotate(deg 120)\n";
 
+// The same scale in the handle mode Shape. The handles of the middle key keep their quarter of a second from their
+// keys, inside the new step of two seconds
+static const char s_shape_kept[] = "time 0\n"
+                                   "hero.rotate(deg 0) curve bezier 0.25 0 0.75 30\n"
+                                   "time 1\n"
+                                   "hero.rotate(deg 60) curve bezier 1.25 70 2.75 120\n"
+                                   "time 3\n"
+                                   "hero.rotate(deg 120)\n";
+
 // The three keys of the turn scaled by -1 from the last key. The keys go in the other order, and the last key at 2
 // stays first
 static const char s_reversed_head[] = "time 2\n"
@@ -772,9 +781,10 @@ static const char s_reversed_head[] = "time 2\n"
                                       "time 3\n"
                                       "hero.rotate(deg 60)";
 
-// The keys of the turn at `selected`, one bit for each key, scaled by `factor` from `pivot`, written onto `put`, which
-// holds 1024 bytes. The answer is the length of the body, 0 where the write refuses
-static unsigned long long scale_written(unsigned int selected, double pivot, double factor, char *put)
+// The keys of the turn at `selected`, one bit for each key, scaled by `factor` from `pivot` in the handle mode
+// `shape`, written onto `put`, which holds 1024 bytes. The answer is the length of the body, 0 where the write refuses
+static unsigned long long scale_written(unsigned int selected, double pivot, double factor, unsigned int shape,
+                                        char *put)
 {
     const unsigned int length = (unsigned int)(sizeof(s_shapes) - 1u);
     Reddo2dDopesheetEntry entries[8];
@@ -795,17 +805,20 @@ static unsigned long long scale_written(unsigned int selected, double pivot, dou
     written = written &&
               EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_shapes + body.from,
                          .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_SCALED, .pivot = pivot,
-                         .factor = factor, .out = &out, .lines_out = &lines, .owner = g_view_owner);
+                         .factor = factor, .shape = shape, .out = &out, .lines_out = &lines, .owner = g_view_owner);
     return written ? out.at : 0ULL;
 }
 
-// The edge of the box of the Graph scales the selected keys in time from the other edge, as in Spine
+// The edge of the box of the Graph scales the selected keys in time from the other edge, as in Spine. The handle
+// modes Value and Shape keep the handles of a key in their parts of the step or in their seconds
 static void scale_checked(void)
 {
     char put[1024];
-    const unsigned long long scaled = scale_written(6u, 1.0, 2.0, put);
+    const unsigned long long scaled = scale_written(6u, 1.0, 2.0, 0u, put);
     cli_check(body_is(put, scaled, s_scaled), "a scale by 2 from a key doubles the time of each selected key from it");
-    const unsigned long long reversed = scale_written(7u, 2.0, -1.0, put);
+    const unsigned long long kept = scale_written(6u, 1.0, 2.0, 1u, put);
+    cli_check(body_is(put, kept, s_shape_kept), "in the mode Shape, each handle keeps its seconds from its key");
+    const unsigned long long reversed = scale_written(7u, 2.0, -1.0, 0u, put);
     const unsigned long long head = sizeof(s_reversed_head) - 1u;
     cli_check((reversed > head) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_reversed_head, .bytes = (size_t)head) == 0),

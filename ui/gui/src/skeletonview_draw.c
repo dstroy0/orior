@@ -253,6 +253,12 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->snapping[at],
                    .text = gui_skeletonview_snap_words[at], .lit = (unsigned long long)(snaps[at] != 0u));
     }
+    for (unsigned int at = 0u; plotted && (at < GUI_SKELETONVIEW_HANDLE_WORDS); at += 1u)
+    {
+        // the handle mode in use is lit, 1 or 0
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->handling[at],
+                   .text = gui_skeletonview_handle_words[at], .lit = (unsigned long long)(at == shown->graph_shape));
+    }
     if (shown->span->frames == 0u)
     {
         return;

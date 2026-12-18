@@ -155,6 +155,11 @@ unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args);
 // A scale takes each selected key to `pivot` plus `factor` times its seconds from `pivot`, no earlier than 0. A
 // factor below 0 puts the keys in the other order.
 //
+// The handles of a bezier follow the handle mode of Spine where a move or a scale changes the step of a key. With
+// `shape` 0, the mode Value, each handle keeps its part of the step, and thus it scales across with the step. With
+// `shape` 1, the mode Shape, each handle keeps its seconds from its key, inside the new step. Such a key takes a
+// bezier of its own.
+//
 // Each key gets the line of its statement in the new body, and a deleted key gets REDDO2D_NONE. The count of the
 // lines of the new body goes into `lines_out`.
 //
@@ -236,6 +241,7 @@ struct Reddo2dDopesheetCfg
     double shift;
     double pivot;
     double factor;
+    unsigned int shape;
     VerbaLinea *out;
     unsigned int *lines_out;
     unsigned int timeline;

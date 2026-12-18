@@ -320,6 +320,41 @@ static int dopesheet_nexts_found(const Reddo2dDopesheetCfg *args, DopesheetPlace
     return sorted != REDDO2D_NONE;
 }
 
+// The `count` places of a move or a scale, with each handle of a bezier key kept at its seconds from its key. The
+// handle mode Shape of Spine keeps them so. A handle stays inside the new step of its key. A key whose step
+// stays, and a key with no next key, keep their handles
+static void dopesheet_shapes_kept(const Reddo2dDopesheetCfg *args, const DopesheetPlace *places, unsigned int count)
+{
+    const int moves = (args->write == REDDO2D_DOPESHEET_MOVED) || (args->write == REDDO2D_DOPESHEET_SCALED);
+    for (unsigned int at = 0u; (args->shape != 0u) && moves && (at < count); at += 1u)
+    {
+        const DopesheetPlace *const place = &places[at];
+        Reddo2dDopesheetEntry *const entry = &args->entries[place->at];
+        // kept times are far inside the places of a double
+        const double step = (place->next != REDDO2D_NONE)
+                                ? ((double)(places[place->next].tick - place->tick) / REDDO2D_DOPESHEET_TICKS)
+                                : 0.0;
+        const double change = step - entry->span;
+        const int changed = (change > 1e-9) || (change < -1e-9);
+        if (!changed || !(step > 0.0) || !(entry->span > 0.0) || !dopesheet_curve_bezier(entry) ||
+            (entry->timeline == REDDO2D_TIMELINE_DEFORM))
+        {
+            continue;
+        }
+        dopesheet_curve_made(entry);
+        // the old step over the new one, far inside a float for steps of a frame or more
+        const float ratio = (float)(entry->span / step);
+        for (unsigned int curve = 0u; curve < entry->curves; curve += 1u)
+        {
+            float *const handles = entry->handles[curve];
+            const float out = handles[0] * ratio;
+            const float in = (1.0f - handles[2]) * ratio;
+            handles[0] = (out < 1.0f) ? out : 1.0f;
+            handles[2] = 1.0f - ((in < 1.0f) ? in : 1.0f);
+        }
+    }
+}
+
 // The handles of each automatic key of the `count` places of a write placed against the keys before and after it in
 // the write. A key and its moved copy share one record, and the copy places it last
 static void dopesheet_automatics_placed(const Reddo2dDopesheetCfg *args, const DopesheetPlace *places,
@@ -394,6 +429,7 @@ int reddo2d_dopesheet_written(const Reddo2dDopesheetCfg *args)
     const int linked = (sorted != REDDO2D_NONE) && dopesheet_nexts_found(args, places, count);
     if (linked)
     {
+        dopesheet_shapes_kept(args, places, count);
         dopesheet_automatics_placed(args, places, count);
     }
     (void)mmgr_line_put_n(out, args->text, body->head);

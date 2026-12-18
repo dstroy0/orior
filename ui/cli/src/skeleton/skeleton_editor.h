@@ -207,7 +207,8 @@ typedef struct
 //
 // The axes and the snapping of a drag of keys come last. `graph_axes` has a bit for each axis that a drag moves,
 // CLI_SKELETON_GRAPH_LEFT_RIGHT and CLI_SKELETON_GRAPH_UP_DOWN. Then comes whether Snapping is on. Last come whether
-// the drag snapped, and the value that it snapped to, for the white line of Spine
+// the drag snapped, and the value that it snapped to, for the white line of Spine. The handle mode of Spine ends the
+// record, 0 for Value and 1 for Shape (dopesheet.h)
 typedef struct
 {
     const char *key;
@@ -249,6 +250,7 @@ typedef struct
     int graph_snapping;
     int plot_snapped;
     float plot_snap;
+    unsigned int graph_shape;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -464,6 +466,9 @@ void cli_skeleton_graph_automatic(const CliSkeletonEditorCfg *args);
 void cli_skeleton_graph_axis_turned(const CliSkeletonEditorCfg *args);
 // Snapping turned on where it is off, and off where it is on
 void cli_skeleton_graph_snapping_turned(const CliSkeletonEditorCfg *args);
+// The handle mode of Spine set to `at`, 0 for Value and 1 for Shape. A move and a scale of keys keep the handles of
+// each key by it. Another number changes nothing
+void cli_skeleton_graph_handle_moded(const CliSkeletonEditorCfg *args);
 // The plot zoomed by `rows` turns of the wheel round the frame `x` and the value `y`, both axes by the same amount. A
 // turn down zooms out
 void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args);
@@ -518,6 +523,7 @@ typedef struct
     void (*automatic)(const CliSkeletonEditorCfg *args);
     void (*axis_turned)(const CliSkeletonEditorCfg *args);
     void (*snapping_turned)(const CliSkeletonEditorCfg *args);
+    void (*handle_moded)(const CliSkeletonEditorCfg *args);
     void (*zoomed)(const CliSkeletonEditorCfg *args);
     void (*scrolled)(const CliSkeletonEditorCfg *args);
     void (*held)(const CliSkeletonEditorCfg *args);
@@ -532,8 +538,9 @@ typedef struct
     int (*curved)(const CliSkeletonEditorCfg *args);
     int (*shaped)(const CliSkeletonEditorCfg *args);
 } CliSkeletonGraphNs;
-EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, axis_turned, snapping_turned, zoomed,
-                   scrolled, held, panned, stretched, keyed, grabbed, boxed, moved, handled, edged, curved, shaped);
+EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, axis_turned, snapping_turned, handle_moded,
+                   zoomed, scrolled, held, panned, stretched, keyed, grabbed, boxed, moved, handled, edged, curved,
+                   shaped);
 EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .tabbed = cli_skeleton_graph_tabbed,
     .dotted = cli_skeleton_graph_dotted,
@@ -541,6 +548,7 @@ EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .automatic = cli_skeleton_graph_automatic,
     .axis_turned = cli_skeleton_graph_axis_turned,
     .snapping_turned = cli_skeleton_graph_snapping_turned,
+    .handle_moded = cli_skeleton_graph_handle_moded,
     .zoomed = cli_skeleton_graph_zoomed,
     .scrolled = cli_skeleton_graph_scrolled,
     .held = cli_skeleton_graph_held,
