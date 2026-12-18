@@ -359,6 +359,10 @@ typedef struct
 // has four handles for each curve of the key: cx1, cy1, cx2 and cy2. Each cx is a time in seconds, and each cy a
 // value in the unit of its curve, as the JSON of Spine 4 gives them.
 //
+// The states of the handles of the key end the record, each 1 where its statement gives it. `automatic` is 1 where
+// the handles take their angle from the keys before and after the key. `separate` is 1 where a move of one handle of
+// the key leaves the other handle of the key where it is.
+//
 // For an event key, `given` has a bit for each value that the key gives. Its `text` holds the place and the length
 // of its string, 0 for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*
 typedef struct
@@ -376,6 +380,8 @@ typedef struct
     unsigned int owned;
     unsigned int own;
     float handles[REDDO2D_CURVES][4];
+    unsigned int automatic;
+    unsigned int separate;
 } Reddo2dKey;
 
 // a tag of frames: its name, its first and last frame, and its direction

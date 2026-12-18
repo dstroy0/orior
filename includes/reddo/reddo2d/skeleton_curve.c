@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_curve.c: the curves of a key, as the JSON of Spine 4 gives them. A key has a curve for each value that
 // changes from key to key. A color has a curve for each channel, from 0 to 1. A deform key has one curve, which goes
-// from 0 at the key to 1 at the next key. The statement of a key can end with a curve of its own
+// from 0 at the key to 1 at the next key. The statement of a key can end with a curve of its own. The states of its
+// handles, `automatic` and `separate`, come last
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
 
@@ -67,23 +68,23 @@ unsigned int reddo2d_skeleton_curves(const Reddo2dSkeletonCfg *args)
     return count;
 }
 
-unsigned int skeleton_curve_read(const SkeletonRead *read, Reddo2dKey *key, const StatementWord *words,
-                                 unsigned int count)
+// The curve of its own of `key`, with `curves` curves, from the `count` words at `words`, which start with `curve`.
+// The count of the words that it takes goes into `taken`. The answer is REDDO2D_READ, or a refusal
+static unsigned int skeleton_own_read(const StatementWord *words, unsigned int count, unsigned int curves,
+                                      unsigned int *taken, Reddo2dKey *key)
 {
     unsigned int curve = REDDO2D_CURVE_LINEAR;
-    if ((count < 2u) || !statement_word_is(words[0], "curve"))
+    if (count < 2u)
     {
-        return (count < 2u) ? REDDO2D_WORD_COUNT : REDDO2D_UNKNOWN;
+        return REDDO2D_WORD_COUNT;
     }
     const unsigned int answer = statement_code(words[1], &g_skeleton_words[SKELETON_WORDS_CURVE], &curve);
     if (answer != REDDO2D_READ)
     {
         return answer;
     }
-    const unsigned int curves =
-        EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = read->skeleton, .key_read = key);
     const unsigned int handles = (curve == REDDO2D_CURVE_BEZIER) ? (4u * curves) : 0u;
-    if ((curves == 0u) || (count != (2u + handles)))
+    if (count < (2u + handles))
     {
         return REDDO2D_WORD_COUNT;
     }
@@ -99,5 +100,34 @@ unsigned int skeleton_curve_read(const SkeletonRead *read, Reddo2dKey *key, cons
     }
     key->owned = 1u;
     key->own = curve;
+    *taken = 2u + handles;
     return REDDO2D_READ;
+}
+
+unsigned int skeleton_curve_read(const SkeletonRead *read, Reddo2dKey *key, const StatementWord *words,
+                                 unsigned int count)
+{
+    const unsigned int curves =
+        EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = read->skeleton, .key_read = key);
+    if (curves == 0u)
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    unsigned int at = 0u;
+    const unsigned int answer =
+        statement_word_is(words[0], "curve") ? skeleton_own_read(words, count, curves, &at, key) : REDDO2D_READ;
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    // the states of the handles of the key, as Spine names them, each once and in this order
+    static const char *const s_states[2] = {"automatic", "separate"};
+    unsigned int *const states[2] = {&key->automatic, &key->separate};
+    for (unsigned int state = 0u; (state < 2u) && (at < count); state += 1u)
+    {
+        const int named = statement_word_is(words[at], s_states[state]);
+        *states[state] = (unsigned int)named;
+        at += (unsigned int)named;
+    }
+    return (at == count) ? REDDO2D_READ : ((at == 0u) ? REDDO2D_UNKNOWN : REDDO2D_WORD_COUNT);
 }

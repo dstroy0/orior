@@ -25,6 +25,9 @@ void dopesheet_curve_taken(const Reddo2dSkeleton *skeleton, const Reddo2dKey *ke
     entry->timeline = key->timeline;
     entry->owned = key->owned;
     entry->own = key->own;
+    entry->automatic = key->automatic;
+    entry->separate = key->separate;
+    entry->said = ((key->owned | key->automatic | key->separate) != 0u) ? 1u : 0u;
     entry->curves = EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .key_read = key,
                                .values_out = entry->values);
     if (next != NULL)
@@ -122,10 +125,14 @@ void dopesheet_curve_put(VerbaLinea *out, StatementLine statement, const Reddo2d
     const unsigned int kept = (close != NULL) ? (unsigned int)(close - statement.text) + 1u : statement.length;
     (void)mmgr_line_put_n(out, statement.text, kept);
     const unsigned int own = (entry->own <= REDDO2D_CURVE_BEZIER) ? entry->own : REDDO2D_CURVE_LINEAR;
-    mmgr_line_put(out, " curve ");
-    mmgr_line_put(out, s_curve_words[own]);
+    if (entry->owned != 0u)
+    {
+        mmgr_line_put(out, " curve ");
+        mmgr_line_put(out, s_curve_words[own]);
+    }
     const double span = (next != NULL) ? (next_time - time) : entry->span;
-    for (unsigned int curve = 0u; (own == REDDO2D_CURVE_BEZIER) && (curve < entry->curves); curve += 1u)
+    const int bezier = (entry->owned != 0u) && (own == REDDO2D_CURVE_BEZIER);
+    for (unsigned int curve = 0u; bezier && (curve < entry->curves); curve += 1u)
     {
         const float *const handles = entry->handles[curve];
         const float value = entry->values[curve];
@@ -140,6 +147,14 @@ void dopesheet_curve_put(VerbaLinea *out, StatementLine statement, const Reddo2d
             mmgr_line_ch(out, ' ');
             dopesheet_number_put(out, numbers[at]);
         }
+    }
+    if (entry->automatic != 0u)
+    {
+        mmgr_line_put(out, " automatic");
+    }
+    if (entry->separate != 0u)
+    {
+        mmgr_line_put(out, " separate");
     }
     mmgr_line_ch(out, '\n');
 }

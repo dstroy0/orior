@@ -35,7 +35,7 @@
           ["","variable","delimiter","keyword","delimiter.bracket.depth.open"]
         ],
         ["^\\s*(?:end|time|x|y|size|fps|images|audio|referenceScale|vertices|line|quad|cubic|dot|rect|circle|ellipse|color|stroke)\\b","keyword"],
-        ["\\b(?:true|false|deg|rad|px|linear|stepped|bezier|offset|forward|reverse|pingpong)\\b","keyword"],
+        ["\\b(?:true|false|deg|rad|px|linear|stepped|bezier|automatic|separate|offset|forward|reverse|pingpong)\\b","keyword"],
         ["\"(?:[^\"\\\\]|\\\\.)*\"","string"],
         ["\\b[0-9a-fA-F]{8}\\b|\\b[0-9a-fA-F]{6}\\b","number"],
         ["-?\\d+(?:\\.\\d+)?\\b","number"],

@@ -60,8 +60,12 @@ typedef struct
 // its curves and the value of each at the key (skeleton.h).
 //
 // The entry keeps each handle of a bezier of its own against its key, and thus the handle follows a move. A cx is a
-// part of the step to the next key. A cy is an offset from the value at its end of the step. Last come the time and
-// the rise of each value of the step at the take. A key with no next key after a write keeps them
+// part of the step to the next key. A cy is an offset from the value at its end of the step. Then come the time and
+// the rise of each value of the step at the take. A key with no next key after a write keeps them.
+//
+// The states of the handles end the record, `automatic` and `separate` (skeleton.h). `said` is 1 where the statement
+// in the text gives a curve of its own or a state. The write puts the statement of such a key again. Thus a curve
+// or a state that the key no longer has leaves the text
 typedef struct
 {
     double time;
@@ -83,6 +87,9 @@ typedef struct
     float handles[REDDO2D_CURVES][4];
     double span;
     float rise[REDDO2D_CURVES];
+    unsigned int automatic;
+    unsigned int separate;
+    unsigned int said;
 } Reddo2dDopesheetEntry;
 
 // A key of a row: its frame, the place of its record in the table of keys, its curve, and the line of its statement

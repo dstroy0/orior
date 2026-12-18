@@ -312,14 +312,15 @@ static int dopesheet_nexts_found(const Reddo2dDopesheetCfg *args, DopesheetPlace
     return sorted != REDDO2D_NONE;
 }
 
-// The lines of the key at the place `at` of the write onto `out`. A key with no curve of its own goes as the text had
-// it. A key with one puts its statement with its curve again, and the other lines as the text had them
+// The lines of the key at the place `at` of the write onto `out`. A key with no curve of its own and no state, in the
+// text or now, goes as the text had it. Another key puts its statement with its curve and its states again, and the
+// other lines as the text had them
 static void dopesheet_key_put(const Reddo2dDopesheetCfg *args, const DopesheetPlace *places, unsigned int at)
 {
     const DopesheetPlace *const place = &places[at];
     const Reddo2dDopesheetEntry *const entry = &args->entries[place->at];
     VerbaLinea *const out = args->out;
-    if (entry->owned == 0u)
+    if ((entry->owned | entry->automatic | entry->separate | entry->said) == 0u)
     {
         (void)mmgr_line_put_n(out, args->text + entry->from, entry->bytes);
         return;

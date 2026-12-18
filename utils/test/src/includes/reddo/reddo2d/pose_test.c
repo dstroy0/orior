@@ -259,6 +259,61 @@ static void own_curve_checked(void)
     cli_check(posed(s_twist) == REDDO2D_UNKNOWN, "a word after the brackets that is no curve refuses");
 }
 
+// A turn has a bezier of its own, and its handles are automatic and separate. The handles of a place are separate,
+// with no curve of its own
+static const char s_states[] = "skeleton states\n"
+                               "bone root\n"
+                               "animation move\n"
+                               "time 0\n"
+                               "root.rotate(deg 0) curve bezier 0.25 0 0.75 90 automatic separate\n"
+                               "root.translate(px 0 0) separate\n"
+                               "time 1\n"
+                               "root.rotate(deg 90)\n"
+                               "root.translate(px 1 1)\n"
+                               "end\n";
+
+// the states of the handles in the wrong order
+static const char s_swapped[] = "skeleton swapped\n"
+                                "bone root\n"
+                                "animation move\n"
+                                "time 0\n"
+                                "root.rotate(deg 0) separate automatic\n"
+                                "end\n";
+
+// a state of the handles on a key of an attachment, which has no curve
+static const char s_flat_state[] = "skeleton flat\n"
+                                   "bone root\n"
+                                   "slot root.skin\n"
+                                   "skin default\n"
+                                   "attachment root.skin.open point\n"
+                                   "end\n"
+                                   "animation move\n"
+                                   "time 0\n"
+                                   "root.skin.attachment(open) automatic\n"
+                                   "end\n";
+
+// The states of the handles after the curve of a key, or alone. They come in their order, and a key with no curve
+// refuses them
+static void state_checked(void)
+{
+    cli_check(posed(s_states) == REDDO2D_READ, "a key with the states of its handles reads");
+    const Reddo2dKey *turned = &s_skeleton.keys[0];
+    const Reddo2dKey *moved = &s_skeleton.keys[0];
+    for (unsigned int at = s_skeleton.count.keys; at > 0u; at -= 1u)
+    {
+        const Reddo2dKey *const key = &s_skeleton.keys[at - 1u];
+        turned = ((key->timeline == REDDO2D_TIMELINE_ROTATE) && (key->time == 0.0)) ? key : turned;
+        moved = ((key->timeline == REDDO2D_TIMELINE_TRANSLATE) && (key->time == 0.0)) ? key : moved;
+    }
+    cli_check((turned->owned == 1u) && (turned->own == REDDO2D_CURVE_BEZIER) && (turned->automatic == 1u) &&
+                  (turned->separate == 1u) && near(turned->handles[0][3], 90.0f),
+              "a bezier of its own takes automatic and separate after its handles");
+    cli_check((moved->owned == 0u) && (moved->automatic == 0u) && (moved->separate == 1u),
+              "separate stands alone after the brackets");
+    cli_check(posed(s_swapped) == REDDO2D_WORD_COUNT, "the states in the wrong order refuse");
+    cli_check(posed(s_flat_state) == REDDO2D_WORD_COUNT, "a state on a key of an attachment refuses");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -270,5 +325,6 @@ int program_main(int word_count, char **words)
     transform_checked();
     curve_checked();
     own_curve_checked();
+    state_checked();
     return cli_on_check();
 }

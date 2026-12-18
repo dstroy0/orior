@@ -192,8 +192,8 @@ int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
     {
         return 0;
     }
-    // A key of the take keeps its place, its curves and its selection. A curve of its own stays where the timeline
-    // stays, and its handles follow the new values at the write
+    // A key of the take keeps its place, its curves and its selection. A curve of its own and the states of its
+    // handles stay where the timeline stays. Its handles follow the new values at the write
     const unsigned int timeline = s_dopesheet_timelines[args->tool];
     const int replaced = first != REDDO2D_NONE;
     const Reddo2dDopesheetEntry kept = replaced ? *entry : (Reddo2dDopesheetEntry){0};
@@ -206,7 +206,9 @@ int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
                                      .selected = kept.selected,
                                      .owned = ((kept.owned != 0u) && (kept.timeline == timeline)) ? 1u : 0u,
                                      .own = kept.own,
-                                     .span = kept.span};
+                                     .span = kept.span,
+                                     .automatic = (kept.timeline == timeline) ? kept.automatic : 0u,
+                                     .separate = (kept.timeline == timeline) ? kept.separate : 0u};
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->handles, .src = kept.handles, .bytes = sizeof(kept.handles));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->rise, .src = kept.rise, .bytes = sizeof(kept.rise));
     if (!replaced)

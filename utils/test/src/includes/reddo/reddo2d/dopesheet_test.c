@@ -548,6 +548,55 @@ static void curve_checked(void)
     cli_check(refused, "a curve past bezier refuses");
 }
 
+// A turn and a place with the states of their handles, from 0 to 90 and from 0 0 to 10 20 in a second
+static const char s_states[] = "skeleton s\n"
+                               "fps 10\n"
+                               "bone hero\n"
+                               "animation walk\n"
+                               "time 0\n"
+                               "hero.rotate(deg 0) automatic\n"
+                               "hero.translate(px 0 0) curve stepped separate\n"
+                               "time 1\n"
+                               "hero.rotate(deg 90) curve linear automatic separate\n"
+                               "hero.translate(px 10 20)\n"
+                               "end\n";
+
+// The body that the new states must give. The turn at 0 loses automatic, and its statement leaves the word. The place
+// at 1 takes separate with no curve of its own. The other keys keep their curves and their states
+static const char s_stated[] = "time 0\n"
+                               "hero.rotate(deg 0)\n"
+                               "hero.translate(px 0 0) curve stepped separate\n"
+                               "time 1\n"
+                               "hero.rotate(deg 90) curve linear automatic separate\n"
+                               "hero.translate(px 10 20) separate\n";
+
+// The states of the handles across a take and a write. A state that a key loses leaves its statement, and a new one
+// goes after its brackets
+static void state_checked(void)
+{
+    const unsigned int length = (unsigned int)(sizeof(s_states) - 1u);
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int stated =
+        text_read(s_states, length) &&
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = s_states, .length = length, .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                    .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ) &&
+        (count == 4u) && (entries[0].automatic == 1u) && (entries[1].separate == 1u) && (entries[3].said == 0u);
+    entries[0].automatic = 0u;
+    entries[3].separate = 1u;
+    char put[1024];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    stated = stated &&
+             EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_states + body.from,
+                        .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0,
+                        .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    cli_check(stated && body_is(put, out.at, s_stated),
+              "a write keeps the states of the handles of each key, and a lost state leaves the text");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -560,5 +609,6 @@ int program_main(int word_count, char **words)
     value_checked();
     handle_checked();
     curve_checked();
+    state_checked();
     return cli_on_check();
 }

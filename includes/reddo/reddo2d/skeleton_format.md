@@ -269,8 +269,23 @@ to key:
 | `position`, `spacing`, and the values of a physics constraint | 1 |
 | `deform` | 1, from 0 at the key to 1 at the next key |
 
-`attachment`, `draworder`, `inherit`, `reset` and an event have no curve. A curve on one of them, or a bezier with
-the wrong count of numbers, is a refusal for the count of words.
+The states of the handles of a key come last, as Spine names them, each at most once and in this order:
+
+| State | Meaning |
+|---|---|
+| `automatic` | The handles take their angle from the values of the keys before and after the key. A drag of a handle ends it. |
+| `separate` | A drag of one handle of the key leaves the other handle of the key where it is. Without it, the other handle turns to stay in line. |
+
+```
+root.rotate(deg 0) curve bezier 0.25 0 0.75 90 automatic
+root.translate(px 0 0) separate
+```
+
+The handles of a key are its handle out, in its own curve, and its handle in, in the curve of the key before it. The
+states change the edits of the Graph, and the pose and the bake do not read them.
+
+`attachment`, `draworder`, `inherit`, `reset` and an event have no curve. A curve or a state on one of them, a bezier
+with the wrong count of numbers, or the states in another order, is a refusal for the count of words.
 
 A move of a key in the Dopesheet takes the handles with it, and so does a new value of the key. Each handle keeps its
 place in the step and its height from its key, as Spine keeps them.

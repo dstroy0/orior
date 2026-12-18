@@ -15,8 +15,9 @@
 
 // the bytes of a `time` of a write at most: its word, its time, and a curve with four handles
 #define SKELETON_KEYS_TIME 160u
-// the bytes of a curve of its own of a write at most: its words, and four handles of 24 bytes for each curve
-#define SKELETON_KEYS_CURVE (16u + (REDDO2D_CURVES * 4u * 24u))
+// the bytes of a curve of its own of a write at most: its words, four handles of 24 bytes for each curve, and the
+// states
+#define SKELETON_KEYS_CURVE (40u + (REDDO2D_CURVES * 4u * 24u))
 
 static SkeletonKeysTake s_keys_take;
 
@@ -270,8 +271,9 @@ int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int 
     size_t owned = 0u;
     for (unsigned int at = 0u; at < take->count; at += 1u)
     {
-        // a key with a curve of its own adds 1, and each other key 0
-        owned += (size_t)(take->entries[at].owned != 0u);
+        // a key with a curve of its own or a state, in the text or now, adds 1, and each other key 0
+        owned += (size_t)((take->entries[at].owned | take->entries[at].automatic | take->entries[at].separate |
+                           take->entries[at].said) != 0u);
     }
     // a key and its moved copy each put their curve of their own again
     const size_t room = (2u * (size_t)take->length) + (((2u * (size_t)take->count) + 1u) * SKELETON_KEYS_TIME) +
@@ -289,11 +291,11 @@ int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int 
                    .lines_out = &lines, .owner = g_skeleton_owner);
     const unsigned long long first = (unsigned long long)take->body.line - 1ULL;
     const ViewInput replaced = {.type = VIEW_REPLACE,
-                                   .text = put,
-                                   .length = out.at,
-                                   .from = {first, 0ULL},
-                                   .to = {first + take->lines, 0ULL},
-                                   .drag = drag};
+                                .text = put,
+                                .length = out.at,
+                                .from = {first, 0ULL},
+                                .to = {first + take->lines, 0ULL},
+                                .drag = drag};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     const int taken = written && (EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key,
@@ -355,8 +357,7 @@ int cli_skeleton_sheet_swept(const CliSkeletonEditorCfg *args)
         return 0;
     }
     const unsigned int write = (take->copies != 0) ? REDDO2D_DOPESHEET_COPIED : REDDO2D_DOPESHEET_MOVED;
-    const int written =
-        skeleton_editor_keys_written(write, shift, take->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+    const int written = skeleton_editor_keys_written(write, shift, take->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
     take->shift = written ? shift : take->shift;
     take->written = take->written || written;
     return written;
@@ -445,8 +446,7 @@ int skeleton_editor_keys_put(const unsigned int *tools, unsigned int drag)
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = keys_pose_text_taken,
                      .context = &put);
     Position cursor = {0ULL, 0ULL};
-    const int placed =
-        EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = editor->key, .cursor = &cursor);
+    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = editor->key, .cursor = &cursor);
     const unsigned long long end = (unsigned long long)s_keys_take.body.line - 1ULL + s_keys_take.lines;
     const unsigned long long before = s_keys_take.lines;
     if (!put.put || !skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, drag))
