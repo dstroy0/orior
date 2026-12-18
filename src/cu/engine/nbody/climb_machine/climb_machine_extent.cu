@@ -119,7 +119,7 @@ extern "C" void climb_machine_close(ClimbMachine *machine)
     platform_cell_released(machine->order, platform_place_g_program_owner);
     machine_cell_given((void **)&machine->device_order);
     platform_cell_released(machine->leaf_counts, platform_place_g_program_owner);
-    platform_cell_released(machine->pending, platform_place_g_program_owner);
+    platform_array_ended(&machine->pending);
     platform_cell_released(machine->side_residents, platform_place_g_program_owner);
     machine_cell_given((void **)&machine->device_side_residents);
     platform_cell_released(machine->climber_side, platform_place_g_program_owner);

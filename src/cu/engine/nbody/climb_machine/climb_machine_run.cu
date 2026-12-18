@@ -58,20 +58,13 @@ extern "C" int climb_machine_pend(ClimbMachine *machine, const ClimbMachinePair 
     {
         return 0;
     }
-    if (machine->pending_count == machine->pending_capacity)
+    // the pair goes in at the count pended since the last run, over a pair of a run before it
+    const unsigned long long at = (unsigned long long)machine->pending_count;
+    const int room = (at < machine->pending.count) || platform_array_counted(&machine->pending, at + 1ULL);
+    if (!room || !platform_array_written(&machine->pending, at, pair))
     {
-        const unsigned int capacity = (machine->pending_capacity * 2u) + 8u;
-        ClimbMachinePair *const grown = (ClimbMachinePair *)platform_cell_grown(
-            machine->pending, (size_t)machine->pending_capacity * sizeof(ClimbMachinePair),
-            (size_t)capacity * sizeof(ClimbMachinePair), platform_place_g_program_owner, 0);
-        if (grown == NULL)
-        {
-            return 0;
-        }
-        machine->pending = grown;
-        machine->pending_capacity = capacity;
+        return 0;
     }
-    machine->pending[machine->pending_count] = *pair;
     machine->pending_count += 1u;
     return 1;
 }
@@ -82,17 +75,23 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
     {
         return 0;
     }
-    if (machine->pending_count == 0u)
+    const unsigned int pairs = machine->pending_count;
+    if (pairs == 0u)
     {
         return 1;
     }
     const MachineGeometry geometry = machine->geometry;
-    const size_t sides = 2u * (size_t)machine->pending_count;
+    const size_t sides = 2u * (size_t)pairs;
     size_t climbers = 0u;
     size_t entries = 0u;
-    for (unsigned int pair = 0u; pair < machine->pending_count; pair += 1u)
+    for (unsigned int pair = 0u; pair < pairs; pair += 1u)
     {
-        const ClimbMachinePair *const pending = &machine->pending[pair];
+        ClimbMachinePair pending_pair;
+        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        {
+            return 0;
+        }
+        const ClimbMachinePair *const pending = &pending_pair;
         const unsigned int residents[2] = {machine_resident_of(machine, pending->earlier),
                                            machine_resident_of(machine, pending->later)};
         for (unsigned int side = 0u; side < 2u; side += 1u)
@@ -164,9 +163,14 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
 
     unsigned int climber = 0u;
     unsigned int entry = 0u;
-    for (unsigned int pair = 0u; pair < machine->pending_count; pair += 1u)
+    for (unsigned int pair = 0u; pair < pairs; pair += 1u)
     {
-        const ClimbMachinePair *const pending = &machine->pending[pair];
+        ClimbMachinePair pending_pair;
+        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        {
+            return 0;
+        }
+        const ClimbMachinePair *const pending = &pending_pair;
         const unsigned int earlier = machine_resident_of(machine, pending->earlier);
         const unsigned int later = machine_resident_of(machine, pending->later);
         for (unsigned int side = 0u; side < 2u; side += 1u)
@@ -281,9 +285,15 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
          tessera_job_crossed_out(machine->final_score, machine->device_final_score, climber_words);
 
     climber = 0u;
-    for (unsigned int pair = 0u; (ok != 0) && (pair < machine->pending_count); pair += 1u)
+    for (unsigned int pair = 0u; (ok != 0) && (pair < pairs); pair += 1u)
     {
-        const ClimbMachinePair *const pending = &machine->pending[pair];
+        ClimbMachinePair pending_pair;
+        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        {
+            ok = 0;
+            break;
+        }
+        const ClimbMachinePair *const pending = &pending_pair;
         for (unsigned int side = 0u; side < 2u; side += 1u)
         {
             const unsigned int leaves = (side == 0u) ? pending->earlier_leaves : pending->later_leaves;
@@ -306,7 +316,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
             }
         }
     }
-    machine->ran_count = (ok != 0) ? machine->pending_count : 0u;
+    machine->ran_count = (ok != 0) ? pairs : 0u;
     machine->pending_count = 0u;
     return ok;
 }

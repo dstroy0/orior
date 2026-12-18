@@ -197,7 +197,12 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     unsigned int listed_count = 0u;
     for (unsigned int pair = 0u; pair < machine->ran_count; pair += 1u)
     {
-        const ClimbMachinePair *const pending = &machine->pending[pair];
+        ClimbMachinePair pending_pair;
+        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        {
+            return 0;
+        }
+        const ClimbMachinePair *const pending = &pending_pair;
         listed_count +=
             (pending->later == (pending->earlier + 1u)) ? (pending->earlier_leaves + pending->later_leaves) : 0u;
     }
@@ -243,7 +248,13 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     unsigned int listed_written = 0u;
     for (unsigned int pair = 0u; steps_succeeded && (pair < machine->ran_count); pair += 1u)
     {
-        const ClimbMachinePair *const pending = &machine->pending[pair];
+        ClimbMachinePair pending_pair;
+        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        {
+            steps_succeeded = 0;
+            break;
+        }
+        const ClimbMachinePair *const pending = &pending_pair;
         const unsigned int adjacent = (pending->later == (pending->earlier + 1u)) ? 1u : 0u;
         for (unsigned int side = 0u; side < 2u; side += 1u)
         {
@@ -453,7 +464,7 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
                 unsigned long long *const grown = (unsigned long long *)platform_cell_grown(
                     staged, staged_capacity * CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
                     grown_capacity * CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
-                    platform_place_g_program_owner, 0);
+                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
                 steps_succeeded = (grown != NULL);
                 staged = steps_succeeded ? grown : staged;
                 staged_capacity = steps_succeeded ? grown_capacity : staged_capacity;

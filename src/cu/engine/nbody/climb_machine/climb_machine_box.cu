@@ -116,7 +116,12 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     unsigned int boxed = 0u;
     for (unsigned int pair = 0u; pair < machine->ran_count; pair += 1u)
     {
-        boxed += machine->pending[pair].earlier_leaves;
+        ClimbMachinePair pending_pair;
+        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        {
+            return 0;
+        }
+        boxed += pending_pair.earlier_leaves;
     }
     const size_t capacity = (size_t)boxed + 1u;
     const unsigned long long cells = (unsigned long long)boxed * CLIMB_MACHINE_BOX_CELLS;
@@ -149,7 +154,13 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     unsigned int at = 0u;
     for (unsigned int pair = 0u; ok && (pair < machine->ran_count); pair += 1u)
     {
-        const ClimbMachinePair *const pending = &machine->pending[pair];
+        ClimbMachinePair pending_pair;
+        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        {
+            ok = 0;
+            break;
+        }
+        const ClimbMachinePair *const pending = &pending_pair;
         for (unsigned int leaf = 0u; leaf < pending->earlier_leaves; leaf += 1u)
         {
             const int *const center = &machine->centers[3u * (climber + leaf)];

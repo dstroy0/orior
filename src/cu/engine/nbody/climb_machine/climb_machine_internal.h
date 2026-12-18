@@ -75,9 +75,11 @@ struct ClimbMachine
     unsigned int *order;
     unsigned int *device_order;
     unsigned int *leaf_counts;
-    ClimbMachinePair *pending;
+    // The pairs, a ClimbMachinePair each. They grow across many calls, on the movable tier. The first `pending_count`
+    // pended since the last run, and the first `ran_count` are those that the last run took, which the core and the box
+    // read after it
+    PlatformArray pending;
     unsigned int pending_count;
-    unsigned int pending_capacity;
     size_t side_capacity;
     unsigned int *side_residents;
     unsigned int *device_side_residents;

@@ -200,6 +200,8 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
     {
         return NULL;
     }
+    platform_array_begun(&machine->pending, sizeof(ClimbMachinePair), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
     MachineGeometry *const geometry = &machine->geometry;
     geometry->depth = extent->depth;
     geometry->height = extent->height;
