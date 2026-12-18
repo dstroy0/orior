@@ -450,20 +450,18 @@ int kqr_opened(KqrRecord *record, const char *member)
 // store failed
 int kqr_sample_take(KqrRecord *record, unsigned int id)
 {
-    if (record->samples == record->sample_room)
+    // a record that its caller zeroed begins its table at its first sample
+    if (record->sample.element == 0ULL)
     {
-        const unsigned int grown = (record->sample_room == 0u) ? 256u : (2u * record->sample_room);
-        unsigned int *const larger = (unsigned int *)platform_cell_grown(
-            record->sample, (size_t)record->sample_room * sizeof(unsigned int), (size_t)grown * sizeof(unsigned int),
-            platform_place_g_program_owner, 0);
-        if (larger == NULL)
-        {
-            return 0;
-        }
-        record->sample = larger;
-        record->sample_room = grown;
+        platform_array_begun(&record->sample, sizeof(unsigned int), platform_place_g_program_owner,
+                             PLATFORM_TIER_MOVABLE);
     }
-    record->sample[record->samples] = id;
+    const unsigned long long at = (unsigned long long)record->samples;
+    const int room = (at < record->sample.count) || platform_array_counted(&record->sample, at + 1ULL);
+    if (!room || !platform_array_written(&record->sample, at, &id))
+    {
+        return 0;
+    }
     record->samples += 1u;
     return 1;
 }

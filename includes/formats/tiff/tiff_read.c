@@ -83,7 +83,7 @@ void tiff_report(const TiffFile *file)
 long tiff_describe(const EngineDescribeRequest *request)
 {
     TiffFile file;
-    TiffChain chain = {NULL, 0ULL, 0ULL, 0ULL};
+    TiffChain chain = {{NULL, NULL, 0ULL, 0ULL, 0ULL, 0u, 0}, 0ULL, 0ULL};
     TiffPage first;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &first, .bytes = sizeof(first), .val = 0);
     tiff_open(&file, request->path, request->member, request->tools);
@@ -112,7 +112,7 @@ long tiff_describe(const EngineDescribeRequest *request)
     TiffLayout layout;
     tiff_layout(&file, &first, text, chain.count, 1u, &layout);
     platform_cell_released(text, platform_place_g_program_owner);
-    platform_cell_released(chain.offsets, platform_place_g_program_owner);
+    platform_array_ended(&chain.offsets);
     if (file.reason != NULL)
     {
         tiff_report(&file);
@@ -168,7 +168,7 @@ int tiff_planes(TiffFile *file, const TiffPage *first_page, const TiffLayout *la
     {
         return tiff_page_rows(file, first_page, scratch, first, end, out, in);
     }
-    TiffChain chain = {NULL, 0ULL, 0ULL, 0ULL};
+    TiffChain chain = {{NULL, NULL, 0ULL, 0ULL, 0ULL, 0u, 0}, 0ULL, 0ULL};
     unsigned long long inner = 1ULL;
     for (unsigned int axis = 1u; axis < layout->leading; axis += 1u)
     {
@@ -180,7 +180,7 @@ int tiff_planes(TiffFile *file, const TiffPage *first_page, const TiffLayout *la
     for (unsigned long long plane = plane_first; (file->reason == NULL) && (plane < plane_end); plane += 1ULL)
     {
         TiffPage page;
-        tiff_page(file, chain.offsets[tiff_plane_page(layout, plane)], &page);
+        tiff_page(file, tiff_chain_at(&chain, tiff_plane_page(layout, plane)), &page);
         if ((file->reason == NULL) && !tiff_page_same(first_page, &page))
         {
             tiff_fail(file, "the pages differ in width, height or sample type");
@@ -190,7 +190,7 @@ int tiff_planes(TiffFile *file, const TiffPage *first_page, const TiffLayout *la
         tiff_page_rows(file, &page, scratch, 0ULL, page.height, (out != NULL) ? &out[at] : NULL,
                        (in != NULL) ? &in[at] : NULL);
     }
-    platform_cell_released(chain.offsets, platform_place_g_program_owner);
+    platform_array_ended(&chain.offsets);
     return file->reason == NULL;
 }
 

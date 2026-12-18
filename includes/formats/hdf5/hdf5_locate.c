@@ -92,20 +92,9 @@ static int hdf5_survey_mark(Hdf5File *file, Hdf5Survey *survey, unsigned long lo
             return 1;
         }
     }
-    if (survey->seen_count == survey->seen_capacity)
+    if (survey->seen_count == HDF5_OBJECTS)
     {
-        const size_t grown = (survey->seen_capacity == 0u) ? 64u : (survey->seen_capacity * 2u);
-        unsigned long long *const larger =
-            (grown <= HDF5_OBJECTS)
-                ? (unsigned long long *)platform_cell_grown(survey->seen, survey->seen_capacity * sizeof(*survey->seen),
-                                                            grown * sizeof(*larger), platform_place_g_program_owner, 0)
-                : NULL;
-        if (larger == NULL)
-        {
-            return (hdf5_error(file, "more objects than the survey supports") - 1);
-        }
-        survey->seen = larger;
-        survey->seen_capacity = grown;
+        return (hdf5_error(file, "more objects than the survey supports") - 1);
     }
     survey->seen[survey->seen_count] = address;
     survey->seen_count += 1u;
@@ -173,13 +162,13 @@ static int hdf5_survey_pass(Hdf5File *file, Hdf5Survey *survey, int printing)
 
 static int hdf5_survey(Hdf5File *file, unsigned long long *address)
 {
-    Hdf5Survey *const survey =
-        (Hdf5Survey *)platform_cell_cleared(1u, sizeof(Hdf5Survey), platform_place_g_program_owner, 0);
+    // the survey and its seen objects, at their bound, go back before this call returns: a cell of the temporary tier
+    Hdf5Survey *const survey = (Hdf5Survey *)platform_cell_cleared(1u, sizeof(Hdf5Survey),
+                                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (survey == NULL)
     {
         return hdf5_error(file, "no memory for the survey");
     }
-    survey->seen = NULL;
     int ok = hdf5_survey_pass(file, survey, 0);
     if (ok && (survey->candidates == 0u))
     {
@@ -202,7 +191,6 @@ static int hdf5_survey(Hdf5File *file, unsigned long long *address)
         ok = hdf5_error(file, "more than one dataset of rank 2 or more; name the member");
     }
     *address = survey->chosen;
-    platform_cell_released(survey->seen, platform_place_g_program_owner);
     platform_cell_released(survey, platform_place_g_program_owner);
     return ok;
 }

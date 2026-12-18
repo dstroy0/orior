@@ -201,9 +201,8 @@ typedef struct
     unsigned int depth;
     size_t path_length;
     char path[HDF5_PATH_CAPACITY];
-    unsigned long long *seen;
+    unsigned long long seen[HDF5_OBJECTS];
     size_t seen_count;
-    size_t seen_capacity;
 } Hdf5Survey;
 
 typedef struct

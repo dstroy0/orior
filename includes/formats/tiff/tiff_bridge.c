@@ -995,7 +995,7 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
     TiffFile laid;
     TiffFile file;
     TiffScratch scratch;
-    TiffChain chain = {NULL, 0ULL, 0ULL, 0ULL};
+    TiffChain chain = {{NULL, NULL, 0ULL, 0ULL, 0ULL, 0u, 0}, 0ULL, 0ULL};
     TiffPage first;
     TiffLayout layout;
     TiffDerived derived;
@@ -1021,7 +1021,7 @@ long long tiff_member_write(const EngineSideBytes *side, unsigned long long leaf
         char *const text = tiff_description(&file, &first.description);
         tiff_layout(&file, &first, text, chain.count, 1u, &layout);
         platform_cell_released(text, platform_place_g_program_owner);
-        platform_cell_released(chain.offsets, platform_place_g_program_owner);
+        platform_array_ended(&chain.offsets);
         unsigned long long array_bytes = first.page_bytes;
         for (unsigned int axis = 0u; axis < layout.leading; axis += 1u)
         {

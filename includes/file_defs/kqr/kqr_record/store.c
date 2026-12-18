@@ -22,7 +22,7 @@ void kqr_free(KqrRecord *record)
 {
     krep_free(&record->file);
     platform_cell_released(record->order, platform_place_g_program_owner);
-    platform_cell_released(record->sample, platform_place_g_program_owner);
+    platform_array_ended(&record->sample);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
 }
 
@@ -168,8 +168,9 @@ int kqr_query_read(const KqrRecord *record, unsigned int at, KqrQuery *out)
 int kqr_sample_read(const KqrRecord *record, unsigned int at, KqrSample *out)
 {
     KrepRecord entry;
-    return (at < record->samples) &&
-           krep_record_of(&record->file, record->sample[at], &entry, s_record_words, KQR_RECORD_WORDS) &&
+    unsigned int id = 0u;
+    return (at < record->samples) && platform_array_read(&record->sample, at, &id) &&
+           krep_record_of(&record->file, id, &entry, s_record_words, KQR_RECORD_WORDS) &&
            kqr_sample_of(record, &entry, out);
 }
 

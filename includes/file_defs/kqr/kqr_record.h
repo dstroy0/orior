@@ -47,9 +47,10 @@ extern "C"
         KqrQueryPlace run[KQR_QUERY_RUN];
         unsigned int run_count;
         KqrQueryPlace run_room[KQR_QUERY_RUN];
-        unsigned int *sample;
+        // The ids of the sample records, `samples` of them. The table grows with each sample over the record's life,
+        // and so it is on the movable tier. Its count is its room, which an index of the record keeps
+        PlatformArray sample;
         unsigned int samples;
-        unsigned int sample_room;
         unsigned int first_pair;
         unsigned int query_count;
         unsigned int cycles;

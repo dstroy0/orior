@@ -41,15 +41,13 @@ int zarr_reserve(unsigned char **buffer, unsigned long long *capacity, unsigned 
     {
         return 1;
     }
-    unsigned char *const grown =
-        (unsigned char *)platform_cell_grown(*buffer, *capacity, (size_t)wanted, platform_place_g_program_owner, 0);
-    if (grown == NULL)
-    {
-        return 0;
-    }
-    *buffer = grown;
-    *capacity = wanted;
-    return 1;
+    // The caller reads a chunk whole into the buffer after each reserve, and so the old bytes need no copy. The old
+    // cell goes back, and a new one is taken at the count. The walk gives it back before its call returns: a cell of
+    // the temporary tier
+    platform_cell_released(*buffer, platform_place_g_program_owner);
+    *buffer = (unsigned char *)platform_cell_taken(wanted, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    *capacity = (*buffer != NULL) ? wanted : 0ULL;
+    return *buffer != NULL;
 }
 
 int zarr_key(const ZarrLayout *layout, const char *root, const unsigned long long *position, unsigned int rank,

@@ -218,7 +218,7 @@ static int tiff_plane_opened(TiffFile *file, const TiffShardState *state, unsign
 {
     *offsets = NULL;
     *counts = NULL;
-    tiff_page(file, state->chain.offsets[tiff_plane_page(&state->layout, plane)], page);
+    tiff_page(file, tiff_chain_at(&state->chain, tiff_plane_page(&state->layout, plane)), page);
     if ((file->reason == NULL) && !tiff_chunks_alike(&state->first, page))
     {
         return tiff_fail(file, "the pages differ in their chunks");
@@ -580,7 +580,7 @@ static void tiff_state_released(TiffShardState *state)
     {
         return;
     }
-    platform_cell_released(state->chain.offsets, platform_place_g_program_owner);
+    platform_array_ended(&state->chain.offsets);
     tiff_scratch_release(&state->scratch);
     platform_cell_released(state->holes, platform_place_g_program_owner);
     platform_cell_released(state->out, platform_place_g_program_owner);
@@ -688,7 +688,7 @@ long tiff_shard_side(const TiffShardRequest *request)
         }
     }
     platform_cell_released(record, platform_place_g_program_owner);
-    platform_cell_released(read.chain.offsets, platform_place_g_program_owner);
+    platform_array_ended(&read.chain.offsets);
     tiff_derived_release(&read.derived);
     tiff_scratch_release(&read.scratch);
     if (file->reason != NULL)
@@ -843,7 +843,7 @@ long tiff_grid_tile_read(const TiffGrid *grid, const char *path, const EngineIng
         platform_cell_released(offsets, platform_place_g_program_owner);
         platform_cell_released(counts, platform_place_g_program_owner);
     }
-    platform_cell_released(read.chain.offsets, platform_place_g_program_owner);
+    platform_array_ended(&read.chain.offsets);
     tiff_scratch_release(&read.scratch);
     if (file->reason != NULL)
     {

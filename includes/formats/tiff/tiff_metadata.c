@@ -100,6 +100,12 @@ int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, u
     return file->reason == NULL;
 }
 
+unsigned long long tiff_chain_at(const TiffChain *chain, unsigned long long at)
+{
+    unsigned long long offset = 0ULL;
+    return ((at < chain->count) && platform_array_read(&chain->offsets, at, &offset)) ? offset : 0ULL;
+}
+
 int tiff_chain_add(TiffFile *file, TiffChain *chain, unsigned long long offset)
 {
     if (file->reason != NULL)
@@ -108,7 +114,7 @@ int tiff_chain_add(TiffFile *file, TiffChain *chain, unsigned long long offset)
     }
     for (unsigned long long seen = 0ULL; (offset <= chain->highest) && (seen < chain->count); seen += 1ULL)
     {
-        if (chain->offsets[seen] == offset)
+        if (tiff_chain_at(chain, seen) == offset)
         {
             return tiff_fail(file, "the IFD chain loops back on itself");
         }
@@ -117,25 +123,17 @@ int tiff_chain_add(TiffFile *file, TiffChain *chain, unsigned long long offset)
     {
         return tiff_fail(file, "more pages than the file can contain");
     }
-    if (chain->count == chain->capacity)
+    if (chain->offsets.element == 0ULL)
     {
-        const unsigned long long capacity = (chain->capacity == 0ULL) ? 64ULL : (chain->capacity * 2ULL);
-        const unsigned long long bytes = capacity * sizeof(unsigned long long);
-        if ((unsigned long long)(size_t)bytes != bytes)
-        {
-            return tiff_fail(file, "more pages than the file can contain");
-        }
-        unsigned long long *const grown = (unsigned long long *)platform_cell_grown(
-            chain->offsets, (size_t)chain->capacity * sizeof(unsigned long long), (size_t)bytes,
-            platform_place_g_program_owner, 0);
-        if (grown == NULL)
-        {
-            return tiff_fail(file, "out of memory");
-        }
-        chain->offsets = grown;
-        chain->capacity = capacity;
+        platform_array_begun(&chain->offsets, sizeof(unsigned long long), platform_place_g_program_owner,
+                             PLATFORM_TIER_MOVABLE);
     }
-    chain->offsets[chain->count] = offset;
+    const int room =
+        (chain->count < chain->offsets.count) || platform_array_counted(&chain->offsets, chain->count + 1ULL);
+    if (!room || !platform_array_written(&chain->offsets, chain->count, &offset))
+    {
+        return tiff_fail(file, "out of memory");
+    }
     chain->count += 1ULL;
     chain->highest = (offset > chain->highest) ? offset : chain->highest;
     return file->reason == NULL;

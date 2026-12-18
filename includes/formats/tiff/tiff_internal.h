@@ -6,6 +6,7 @@
 
 #include "../../codecs/deflate/deflate.h"
 #include "../../codecs/ljpeg/ljpeg.h"
+#include "../../platform/platform.h"
 #include "tiff.h"
 
 #define TIFF_LEADING_AXES 3u
@@ -118,11 +119,12 @@ typedef struct
     char axes[TIFF_LEADING_AXES];
 } TiffLayout;
 
+// The offsets of the pages of the IFD chain, `count` of them, and the highest. The table grows with each page of a walk
+// whose count no header gives, and so it is on the movable tier. A zeroed chain begins it at its first page
 typedef struct
 {
-    unsigned long long *offsets;
+    PlatformArray offsets;
     unsigned long long count;
-    unsigned long long capacity;
     unsigned long long highest;
 } TiffChain;
 
@@ -386,6 +388,9 @@ int tiff_holes_read(TiffFile *file, const unsigned char *bytes, unsigned long lo
                     unsigned long long *at, TiffHole **holes, unsigned long long *count, unsigned long long *held);
 
 int tiff_chain_add(TiffFile *file, TiffChain *chain, unsigned long long offset);
+
+// the offset of page `at` of the chain, or 0 where the chain holds no such page
+unsigned long long tiff_chain_at(const TiffChain *chain, unsigned long long at);
 
 char *tiff_description(TiffFile *file, const TiffEntry *entry);
 
