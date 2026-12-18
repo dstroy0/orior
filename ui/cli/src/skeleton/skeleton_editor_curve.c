@@ -9,6 +9,9 @@
 // the take. Each curve takes its value at the press plus the rise of the pointer, and the keys move by the frames of
 // the pointer. One undo takes back the whole drag.
 //
+// A drag of a handle of a bezier holds its one curve. The handle follows the pointer inside its step, and the key takes
+// a bezier of its own (dopesheet_curve.c). A key outside the selection becomes the selection at the press.
+//
 // The cursor of the text names the record of the Graph. Thus each write puts the cursor back on the key that it was on,
 // or at its place against the body
 #include "skeleton_editor_internal.h"
@@ -30,6 +33,10 @@ typedef struct
 // The drag of the keys of the Graph: its curves and their count, and the bytes of the take at the press. Then the frame
 // and the value of the press, and the shift and the rise of the last write. Then whether it holds and whether it wrote.
 //
+// A drag of a handle holds one curve. `handle` is 0 for the handle out of its key and 1 for the handle into the next
+// key, and REDDO2D_NONE for a drag of keys. `kept` is the key of the handle as the take holds it at the press, and
+// `origin` is the frame and the value of the handle there.
+//
 // The cursor ends the record. First comes whether the view gave one. Then comes the place in the take of the key that
 // it was on, REDDO2D_NONE for none. Then come its line from 0, or its lines past the body where `after` is 1, and its
 // column
@@ -43,6 +50,9 @@ typedef struct
     float rise;
     int held;
     int written;
+    unsigned int handle;
+    Reddo2dDopesheetEntry kept;
+    float origin[2];
     int placed;
     unsigned int cursor_entry;
     unsigned long long cursor_line;
@@ -112,16 +122,11 @@ static void curve_curves_held(const SkeletonKeysTake *take)
     }
 }
 
-int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args)
+// The drag begun at the frame `x` and the value `y` of `args`, over the take at the press. The cursor of the text and
+// its place against the body go into the drag
+static void curve_drag_begun(const SkeletonKeysTake *take, const CliSkeletonEditorCfg *args)
 {
     CurveDrag *const drag = &s_curve_drag;
-    drag->held = 0;
-    if (!skeleton_editor_keys_taken())
-    {
-        return 0;
-    }
-    const SkeletonKeysTake *const take = skeleton_editor_keys_take();
-    curve_curves_held(take);
     drag->length = take->length;
     drag->pressed[0] = args->x;
     drag->pressed[1] = args->y;
@@ -137,8 +142,69 @@ int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args)
     drag->after = cursor.line >= end;
     drag->cursor_line = drag->after ? (cursor.line - end) : cursor.line;
     drag->cursor_column = cursor.col;
+}
+
+int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args)
+{
+    CurveDrag *const drag = &s_curve_drag;
+    drag->held = 0;
+    drag->handle = REDDO2D_NONE;
+    if (!skeleton_editor_keys_taken())
+    {
+        return 0;
+    }
+    const SkeletonKeysTake *const take = skeleton_editor_keys_take();
+    curve_curves_held(take);
+    curve_drag_begun(take, args);
     drag->held = drag->count != 0u;
     return drag->held;
+}
+
+// the row of the Graph whose curve holds the key `at`, REDDO2D_NONE where none does
+static unsigned int curve_row_found(unsigned int at)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int row = 0u; row < editor->graph_rows; row += 1u)
+    {
+        const CliSkeletonGraphRow *const curve = &editor->graph[row];
+        const int holds = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (at >= curve->first_key) &&
+                          (at - curve->first_key < curve->keys);
+        found = holds ? row : found;
+    }
+    return found;
+}
+
+int cli_skeleton_graph_handled(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    CurveDrag *const drag = &s_curve_drag;
+    drag->held = 0;
+    drag->handle = REDDO2D_NONE;
+    const unsigned int row = (args->at < editor->graph_key_count) ? curve_row_found(args->at) : REDDO2D_NONE;
+    if ((row == REDDO2D_NONE) || (args->handle > 1u) || (editor->graph_keys[args->at].handled == 0u))
+    {
+        return 0;
+    }
+    const CliSkeletonGraphKey key = editor->graph_keys[args->at];
+    const unsigned int value = editor->graph[row].value;
+    skeleton_editor_line_chosen(key.line, 0);
+    const unsigned int entry =
+        skeleton_editor_keys_taken() ? curve_entry_found(skeleton_editor_keys_take(), key.line) : REDDO2D_NONE;
+    if (entry == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    const SkeletonKeysTake *const take = skeleton_editor_keys_take();
+    drag->curves[0] = (CurveHeld){entry, value, take->entries[entry].from, take->entries[entry].bytes, {0.0f}};
+    drag->count = 1u;
+    drag->kept = take->entries[entry];
+    drag->origin[0] = key.handles[2u * args->handle];
+    drag->origin[1] = key.handles[(2u * args->handle) + 1u];
+    curve_drag_begun(take, args);
+    drag->handle = args->handle;
+    drag->held = 1;
+    return 1;
 }
 
 void skeleton_editor_curve_cursor_kept(void)
@@ -233,6 +299,19 @@ static int curve_values_put(SkeletonKeysTake *take, float rise)
     return put;
 }
 
+// The take with the handle of the drag at its place of the press, `shift` seconds and `rise` on. The key of the handle
+// goes back to its record of the press first. 1, or 0 where the key refuses the handle
+static int curve_handle_put(SkeletonKeysTake *take, double shift, float rise)
+{
+    const CurveDrag *const drag = &s_curve_drag;
+    const unsigned int entry = drag->curves[0].entry;
+    take->entries[entry] = drag->kept;
+    return EMBED_CALL(reddo2d_dopesheet.handled, Reddo2dDopesheetCfg, .entries = take->entries,
+                      .entries_count = take->count, .entry = entry, .value = drag->curves[0].value,
+                      .handle = drag->handle, .seconds = ((double)drag->origin[0] / take->fps) + shift,
+                      .number = (double)(drag->origin[1] + rise));
+}
+
 int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
 {
     CurveDrag *const drag = &s_curve_drag;
@@ -246,19 +325,21 @@ int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
         return 0;
     }
     SkeletonKeysTake *const take = skeleton_editor_keys_take();
-    // a drag across the plot is far inside the places of a double
+    // A handle follows the pointer, and keys move by whole frames unless free. A drag across the plot is far inside the
+    // places of a double
+    const int handles = drag->handle != REDDO2D_NONE;
     const double frames = (double)(args->x - drag->pressed[0]);
     const double whole = (double)(long long)(frames + ((frames < 0.0) ? -0.5 : 0.5));
-    const double moved = ((args->free != 0) ? frames : whole) / take->fps;
-    const double shift = ((take->least + moved) < 0.0) ? -take->least : moved;
+    const double moved = (((args->free != 0) || handles) ? frames : whole) / take->fps;
+    const double shift = (handles || ((take->least + moved) >= 0.0)) ? moved : -take->least;
     const float rise = args->y - drag->pressed[1];
     if ((shift == drag->shift) && (rise == drag->rise))
     {
         return 0;
     }
-    const int written = curve_values_put(take, rise) &&
-                        skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, shift,
-                                                     drag->written ? CLI_VIEW_DRAG_MOVED : CLI_VIEW_DRAG_BEGUN);
+    const int put = handles ? curve_handle_put(take, shift, rise) : curve_values_put(take, rise);
+    const int written = put && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, handles ? 0.0 : shift,
+                                                            drag->written ? CLI_VIEW_DRAG_MOVED : CLI_VIEW_DRAG_BEGUN);
     drag->shift = written ? shift : drag->shift;
     drag->rise = written ? rise : drag->rise;
     drag->written = drag->written || written;

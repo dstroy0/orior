@@ -588,6 +588,59 @@ static void plot_edits_checked(GuiWork *work, const GuiFrame *frame, GuiGlyphs *
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// The handles of a bezier in the plot. The first `time` takes a bezier, and its key shows its handles at a quarter and
+// three quarters of the step. A press on the handle out of the key selects the key. A drag of the handle gives the key
+// a bezier of its own, and the time keeps its curve. One undo takes back the drag, and a second takes back the bezier.
+// The last key is the selection at the end, as the checks after it want
+static void handle_drag_checked(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, const char *key, GuiRect plot)
+{
+    static const char s_bezier[] = "time 0 curve bezier 0.25 0 0.75 1\n";
+    const CliViewInput curved = {.type = CLI_VIEW_REPLACE,
+                                 .text = s_bezier,
+                                 .length = sizeof(s_bezier) - 1u,
+                                 .from = {13ULL, 0ULL},
+                                 .to = {14ULL, 0ULL}};
+    view_input(key, &curved);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    CliSkeletonEditorShown shown = shown_read();
+    const unsigned int first = shown.graph[2].first_key;
+    const CliSkeletonGraphKey held = shown.graph_keys[first];
+    cli_check((held.handled == 1u) && near(held.handles[0], 0.5f) && near(held.handles[1], 0.0f) &&
+                  near(held.handles[2], 1.5f) && near(held.handles[3], 180.0f),
+              "a key on a bezier shows its handles at a quarter and three quarters of its step");
+    int out_x = 0;
+    int out_y = 0;
+    int in_x = 0;
+    int in_y = 0;
+    plot_point(plot, &held.handles[0], &out_x, &out_y);
+    plot_point(plot, &held.handles[2], &in_x, &in_y);
+    const unsigned int handles = GUI_SKELETONVIEW_PLOT_HANDLES + (2u * first);
+    cli_check((EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = out_x,
+                          .y = out_y) == handles) &&
+                  (EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = in_x,
+                              .y = in_y) == handles + 1u),
+              "a press on the square of a handle finds the handle");
+    const float rise = plot_value(plot, out_y - 20) - plot_value(plot, out_y);
+    cli_check((key_pressed(work, frame, glyphs, handles, out_x, out_y, 0u, 1u) == (int)GUI_WORK_TAKEN) &&
+                  plot_key_selected(0u) && !plot_key_selected(1u),
+              "a press on a handle selects its key");
+    cli_check((moved_to(work, frame, glyphs, out_x, out_y - 20, 0u) == GUI_WORK_EDITED) &&
+                  view_holds(key, "time 0 curve bezier 0.25 0 0.75 1\nroot.rotate(deg 0) curve bezier 0.25 ") &&
+                  near(shown_read().graph_keys[first].handles[0], 0.5f) &&
+                  near(shown_read().graph_keys[first].handles[1], rise) &&
+                  near(shown_read().graph_keys[first].handles[3], 180.0f),
+              "a drag of a handle gives its key a bezier of its own, and the handle follows the pointer");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const CliViewInput undo = {.type = CLI_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check(view_holds(key, "time 0 curve bezier 0.25 0 0.75 1\nroot.rotate(deg 0)\ntime 1\n"),
+              "one undo takes back the drag of the handle");
+    cli_check(undone(work, frame, glyphs, key), "a second undo takes back the bezier of the time");
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first + 1u);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -675,6 +728,7 @@ static void graph_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fram
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
     right_drag_checked(work, frame, glyphs, plot, middle_x, middle_y);
     plot_edits_checked(work, frame, glyphs, key, plot);
+    handle_drag_checked(work, frame, glyphs, key, plot);
     CliPosition cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)GUI_WORK_CURSOR) &&
                   EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor) &&

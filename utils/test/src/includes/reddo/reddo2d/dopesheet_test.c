@@ -436,6 +436,73 @@ static void value_checked(void)
     cli_check(refused, "an alpha has one curve, and a second curve of it refuses");
 }
 
+// A turn and a place on a bezier of their time, from 0 to 90 and from 0 0 to 10 20 in a second
+static const char s_handles[] = "skeleton h\n"
+                                "fps 10\n"
+                                "bone hero\n"
+                                "animation walk\n"
+                                "time 0 curve bezier 0.25 0 0.75 1\n"
+                                "hero.rotate(deg 0)\n"
+                                "hero.translate(px 0 0)\n"
+                                "time 1\n"
+                                "hero.rotate(deg 90)\n"
+                                "hero.translate(px 10 20)\n"
+                                "end\n";
+
+// The body that the new handles must give. The handle out of the turn goes to 0.5 and 30, and its handle in stops at
+// the end of the step. The handle in of the y of the place goes to 0.6 and 25. The x of the place keeps the shape of
+// its time, and so does the time
+static const char s_handled[] = "time 0 curve bezier 0.25 0 0.75 1\n"
+                                "hero.rotate(deg 0) curve bezier 0.5 30 1 90\n"
+                                "hero.translate(px 0 0) curve bezier 0.25 0 0.75 10 0.25 0 0.6 25\n"
+                                "time 1\n"
+                                "hero.rotate(deg 90)\n"
+                                "hero.translate(px 10 20)\n";
+
+// The handles of a bezier set one at a time. Each key takes a bezier of its own, and a curve that the key lacks refuses
+static void handle_checked(void)
+{
+    const unsigned int length = (unsigned int)(sizeof(s_handles) - 1u);
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int handled =
+        text_read(s_handles, length) &&
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = s_handles, .length = length, .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                    .entries_count_out = &count, .owner = g_cli_view_owner) == REDDO2D_READ) &&
+        (count == 4u);
+    // each key of the take, its curve, its handle, and the time and the value of the handle
+    static const struct
+    {
+        unsigned int entry;
+        unsigned int value;
+        unsigned int handle;
+        double seconds;
+        double number;
+    } s_news[3] = {{0u, 0u, 0u, 0.5, 30.0}, {0u, 0u, 1u, 5.0, 90.0}, {1u, 1u, 1u, 0.6, 25.0}};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        handled = handled &&
+                  EMBED_CALL(reddo2d_dopesheet.handled, Reddo2dDopesheetCfg, .entries = entries, .entries_count = count,
+                             .entry = s_news[at].entry, .value = s_news[at].value, .handle = s_news[at].handle,
+                             .seconds = s_news[at].seconds, .number = s_news[at].number);
+    }
+    const int refused =
+        !EMBED_CALL(reddo2d_dopesheet.handled, Reddo2dDopesheetCfg, .entries = entries, .entries_count = count,
+                    .entry = 0u, .value = 1u, .handle = 0u, .seconds = 0.5, .number = 0.0);
+    char put[1024];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    handled = handled &&
+              EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_handles + body.from,
+                         .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0,
+                         .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+    cli_check(handled && body_is(put, out.at, s_handled),
+              "a new handle gives its key a bezier of its own, and each other curve keeps the shape of its time");
+    cli_check(refused, "a turn has one curve, and a handle of a second curve refuses");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -446,5 +513,6 @@ int program_main(int word_count, char **words)
     key_checked();
     own_curve_checked();
     value_checked();
+    handle_checked();
     return cli_on_check();
 }

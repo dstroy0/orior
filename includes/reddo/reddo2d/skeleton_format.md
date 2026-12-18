@@ -401,6 +401,10 @@ A drag of a selected key in the plot moves each selected key by whole frames, an
 Each curve on show of a selected key adds the rise of the pointer to its value (`dopesheet.h`). The value of a color or
 of an alpha stays from 0 to 1. One undo takes back a whole drag.
 
+A key on a bezier shows its two handles: the handle out of the key and the handle into the next key. A press on a
+handle selects its key, and a drag moves the handle with the pointer, inside the step. The key takes a bezier of its
+own, and its other curves keep the shape that their `time` gave them. The `time` keeps its curve.
+
 In animate mode a key button follows each tool of the main toolbar, and Auto Key follows the axes. A key button is
 green where the lit bone has no key of its tool at the frame on show. It shows red where the bone has a key there,
 and yellow where the bone has a change of the tool that no key holds.

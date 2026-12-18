@@ -34,7 +34,8 @@
 // (skeleton_editor_graph.c, skeleton_editor_plot.c).
 //
 // A press on a key of the plot selects it, and a drag in empty room draws a box. A drag of the selected keys moves them
-// in time, and each of their curves on show by the rise of the pointer (skeleton_editor_curve.c)
+// in time, and each of their curves on show by the rise of the pointer. A drag of a handle of a bezier gives its key a
+// bezier of its own (skeleton_editor_curve.c)
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
 #include "../../../../includes/reddo/reddo2d/dopesheet.h"
@@ -333,6 +334,7 @@ struct CliSkeletonEditorCfg
     int copies;
     int adds;
     int rows;
+    unsigned int handle;
 };
 
 typedef struct
@@ -454,11 +456,16 @@ unsigned long long cli_skeleton_graph_keyed(const CliSkeletonEditorCfg *args);
 // A drag of the selected keys begun at the frame `x` and the value `y` of the plot. Each curve on show of a selected
 // key goes into the drag. 1, or 0 where it takes none
 int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args);
+// A drag of the handle `handle` of the bezier of the key `at` of the Graph, begun at the frame `x` and the value `y`.
+// The handle 0 goes out of the key, and the handle 1 goes into the next key. A key outside the selection becomes the
+// selection. 1, or 0 where the key has no handles
+int cli_skeleton_graph_handled(const CliSkeletonEditorCfg *args);
 // A box of the plot begun at the frame `x` and the value `y`. Without `adds` the selection starts empty
 void cli_skeleton_graph_boxed(const CliSkeletonEditorCfg *args);
 // The pointer at the frame `x` and the value `y` of the plot. A box takes it as its second corner. A drag moves its
-// keys by whole frames, or with the pointer where `free` is 1, and each curve by the rise of the pointer. 1 where the
-// text changed. The drag and the box end at the release of the editor (cli_skeleton_editor.released)
+// keys by whole frames, or with the pointer where `free` is 1, and each curve by the rise of the pointer. A handle
+// follows the pointer, and its key takes a bezier of its own. 1 where the text changed. The drag and the box end at the
+// release of the editor (cli_skeleton_editor.released)
 int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args);
 
 // the calls of the Graph of the skeleton editor
@@ -477,9 +484,10 @@ typedef struct
     int (*grabbed)(const CliSkeletonEditorCfg *args);
     void (*boxed)(const CliSkeletonEditorCfg *args);
     int (*moved)(const CliSkeletonEditorCfg *args);
+    int (*handled)(const CliSkeletonEditorCfg *args);
 } CliSkeletonGraphNs;
 EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, zoomed, scrolled, held, panned, stretched,
-                   keyed, grabbed, boxed, moved);
+                   keyed, grabbed, boxed, moved, handled);
 EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .tabbed = cli_skeleton_graph_tabbed,
     .dotted = cli_skeleton_graph_dotted,
@@ -494,6 +502,7 @@ EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .grabbed = cli_skeleton_graph_grabbed,
     .boxed = cli_skeleton_graph_boxed,
     .moved = cli_skeleton_graph_moved,
+    .handled = cli_skeleton_graph_handled,
 };
 
 #endif

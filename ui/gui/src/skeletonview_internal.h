@@ -19,7 +19,8 @@ _Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKEL
                    (GUI_SKELETONVIEW_KEYS + CLI_SKELETON_EDITOR_SHEET_KEYS <= GUI_SKELETONVIEW_DOTS) &&
                    (GUI_SKELETONVIEW_DOTS + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_CURVES) &&
                    (GUI_SKELETONVIEW_CURVES + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_PLOT) &&
-                   (GUI_SKELETONVIEW_PLOT_RULER < GUI_SKELETONVIEW_PLOT_KEYS),
+                   (GUI_SKELETONVIEW_PLOT_RULER < GUI_SKELETONVIEW_PLOT_KEYS) &&
+                   (GUI_SKELETONVIEW_PLOT_KEYS + CLI_SKELETON_GRAPH_KEYS <= GUI_SKELETONVIEW_PLOT_HANDLES),
                "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
 _Static_assert((GUI_SKELETONVIEW_TABS == 2u) && (CLI_SKELETON_EDITOR_GRAPH == 1u),
                "the tabs of the view are the views of the foot of the editor, in their order");
