@@ -77,10 +77,8 @@ static unsigned int s_joins_failed;
 // the milliseconds of the last wait, and whether it waits to write on a stream
 static unsigned long long s_waited_ms;
 static int s_wait_writes;
-// whether a worker refuses to start, and the workers started and joined
+// whether the host's thread refuses to start
 static int s_worker_refused;
-static unsigned int s_workers;
-static unsigned int s_joins;
 // the clock, and how far it moves at each read
 static unsigned long long s_now;
 static unsigned long long s_tick;
@@ -227,25 +225,19 @@ static unsigned long long standard_given(int output)
     return output ? FAKE_OUTPUT : FAKE_INPUT;
 }
 
-static int worker_started_given(PlatformWorker *worker, void (*run)(void *context), void *context)
+// the host's thread, started by the CLI's thread call, or refused where the case says
+static int thread_start_given(const CliThreadCtx *args)
 {
-    if (!s_stand)
+    if (s_stand && s_worker_refused)
     {
-        return platform_worker_started(worker, run, context);
+        return 0;
     }
-    s_workers += 1u;
-    return !s_worker_refused;
+    return cli_thread_internal.thread_start(args);
 }
 
-static void worker_joined_given(PlatformWorker *worker)
-{
-    if (!s_stand)
-    {
-        platform_worker_joined(worker);
-        return;
-    }
-    s_joins += 1u;
-}
+static const CliThreadNs s_test_threads = {.thread_start = thread_start_given,
+                                           .job_start = cli_thread_job_start,
+                                           .job_waited = cli_thread_job_waited};
 
 static unsigned long long clock_given(void)
 {
@@ -484,8 +476,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 #define platform_local_listened listened_given
 #define platform_local_joined joined_given
 #define platform_standard_stream standard_given
-#define platform_worker_started worker_started_given
-#define platform_worker_joined worker_joined_given
+#define cli_thread_internal s_test_threads
 #define cli_clock_milliseconds clock_given
 #define query_milliseconds_internal s_test_pause
 #define cli_folder_internal s_test_folder
@@ -507,8 +498,7 @@ static void *temporary_given(size_t size, const CellOwner *owner)
 #undef platform_local_listened
 #undef platform_local_joined
 #undef platform_standard_stream
-#undef platform_worker_started
-#undef platform_worker_joined
+#undef cli_thread_internal
 #undef cli_clock_milliseconds
 #undef query_milliseconds_internal
 #undef cli_folder_internal
@@ -540,8 +530,6 @@ void setUp(void)
     s_waited_ms = 0ULL;
     s_wait_writes = 0;
     s_worker_refused = 0;
-    s_workers = 0u;
-    s_joins = 0u;
     s_now = 1000000ULL;
     s_tick = 1ULL;
     cli_unity_folder("remote_home", s_run_home);
@@ -914,7 +902,7 @@ void test_a_serve_with_no_host_to_join_begins_one_or_says_why_it_could_not(void)
     s_tick = 1000ULL;
     TEST_ASSERT_FALSE(served());
     TEST_ASSERT_EQUAL_STRING(cli_message("remote-host.host-remote-mode-did"), s_host_why);
-    TEST_ASSERT_EQUAL_UINT(1u, s_joins);
+    TEST_ASSERT_EQUAL_UINT32(0u, EMBED_ATOMIC_LOAD(&s_host_thread_live));
     cli_remote_host_ended();
     s_listen_refused = 1;
     TEST_ASSERT_FALSE(served());

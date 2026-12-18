@@ -221,18 +221,12 @@ static void closed_given(PlatformProgram *program)
     called("closed");
 }
 
-static int worker_started_given(PlatformWorker *worker, void (*run)(void *context), void *context)
-{
-    (void)worker;
-    (void)run;
-    (void)context;
-    return s_worker_starts;
-}
-
-static void worker_joined_given(PlatformWorker *worker)
-{
-    (void)worker;
-}
+// the CLI's thread calls, with the start of the mode's thread that the case gives. Its body follows the source, which
+// holds the mark that the thread lives
+static int thread_start_given(const CliThreadCtx *args);
+static const CliThreadNs s_test_threads = {.thread_start = thread_start_given,
+                                           .job_start = cli_thread_job_start,
+                                           .job_waited = cli_thread_job_waited};
 
 static void programs_went_given(const unsigned char *bytes, unsigned long long size)
 {
@@ -374,8 +368,7 @@ static int s_tree_own;
 #define platform_program_tree_stopped (s_tree_own ? platform_program_tree_stopped : tree_stopped_given)
 #define platform_program_waited (s_tree_own ? platform_program_waited : waited_given)
 #define platform_program_closed (s_tree_own ? platform_program_closed : closed_given)
-#define platform_worker_started (s_tree_own ? platform_worker_started : worker_started_given)
-#define platform_worker_joined (s_tree_own ? platform_worker_joined : worker_joined_given)
+#define cli_thread_internal s_test_threads
 #define cli_remote_programs_went (s_tree_own ? cli_remote_programs_went : programs_went_given)
 #define cli_remote_programs_taken (s_tree_own ? cli_remote_programs_taken : programs_taken_given)
 #define cli_remote_programs_fresh (s_tree_own ? cli_remote_programs_fresh : programs_fresh_given)
@@ -408,8 +401,7 @@ static int s_tree_own;
 #undef platform_program_tree_stopped
 #undef platform_program_waited
 #undef platform_program_closed
-#undef platform_worker_started
-#undef platform_worker_joined
+#undef cli_thread_internal
 #undef cli_remote_programs_went
 #undef cli_remote_programs_taken
 #undef cli_remote_programs_fresh
@@ -424,6 +416,21 @@ static int s_tree_own;
 #undef cli_remote_symbols_woken
 #undef cli_remote_symbols_ended
 #undef cli_clock_milliseconds
+
+// The tree's start, or the start that the case gives. That start runs no thread, and it refuses where the case says.
+// A start that holds marks the thread as ended, so the end of the mode waits for nothing
+static int thread_start_given(const CliThreadCtx *args)
+{
+    if (s_tree_own)
+    {
+        return cli_thread_internal.thread_start(args);
+    }
+    if (s_worker_starts)
+    {
+        EMBED_ATOMIC_STORE(&s_mode.thread_live, 0u);
+    }
+    return s_worker_starts;
+}
 
 // what a call says of why it failed
 static char s_why[CLI_ERR_MSG_MAX_LEN];

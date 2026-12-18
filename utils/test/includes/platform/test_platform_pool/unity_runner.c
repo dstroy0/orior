@@ -32,6 +32,7 @@ extern void test_a_grown_line_fills_at_the_max_it_is_given(void);
 extern void test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to(void);
 extern void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run(void);
 extern void test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole(void);
+extern void test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero(void);
 extern void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void);
 
 
@@ -136,6 +137,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes");
       UNITY_PRINT_EOL();
       return 0;
@@ -161,7 +164,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to, "test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to", 222);
   run_test(test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run, "test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run", 238);
   run_test(test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole, "test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole", 263);
-  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 313);
+  run_test(test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero, "test_an_array_grows_on_each_tier_and_reads_back_each_element_with_new_elements_zero", 313);
+  run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 356);
 
   return UNITY_END();
 }
