@@ -399,8 +399,10 @@ int parquet_footer_read(const EngineIngestTools *tools, const char *path, Parque
     {
         return 0;
     }
-    unsigned char *const text =
-        (unsigned char *)platform_cell_taken((size_t)footer_bytes + 1u, platform_place_g_program_owner, 0);
+    // the bytes of the footer end with this call: the temporary tier
+    unsigned char *const text = (unsigned char *)platform_cell_taken((size_t)footer_bytes + 1u,
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     if (!PARQUET_CHECK(text != NULL, &text, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;

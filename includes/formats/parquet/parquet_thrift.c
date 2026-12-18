@@ -1,7 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// parquet_thrift.c: the Thrift compact protocol of the footer and of each page header, and bytes that grow
-#include "../../platform/platform.h"
+// parquet_thrift.c: the Thrift compact protocol of the footer and of each page header, and bytes counted, then stored
 #include "memoria_operor/memoria_operor.h"
 #include "parquet_internal.h"
 
@@ -249,26 +248,15 @@ void parquet_value_skip(ParquetCursor *cursor, unsigned int type)
     }
 }
 
-// `count` bytes from `from` after the ones stored, the room doubled until they fit. 0 where the room does not grow
+// `count` bytes from `from` after the ones stored. With no cell, the call counts the bytes and stores none: the first
+// pass. 0 where the bytes pass the room of the cell, or pass the count of an unsigned long long
 int parquet_bytes_append(ParquetBytes *bytes, const unsigned char *from, unsigned long long count)
 {
-    if (count > (bytes->room - bytes->count))
+    if ((count > (~0ULL - bytes->count)) || ((bytes->bytes != NULL) && (count > (bytes->room - bytes->count))))
     {
-        unsigned long long room = (bytes->room != 0ULL) ? bytes->room : 64ULL;
-        while (count > (room - bytes->count))
-        {
-            room *= 2ULL;
-        }
-        unsigned char *const grown = (unsigned char *)platform_cell_grown(bytes->bytes, bytes->room, (size_t)room,
-                                                                          platform_place_g_program_owner, 0);
-        if (grown == NULL)
-        {
-            return 0;
-        }
-        bytes->bytes = grown;
-        bytes->room = room;
+        return 0;
     }
-    if (count != 0ULL)
+    if ((bytes->bytes != NULL) && (count != 0ULL))
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bytes->bytes + bytes->count, .src = from, .bytes = (size_t)count);
     }

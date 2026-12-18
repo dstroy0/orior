@@ -111,7 +111,8 @@ typedef struct
     ParquetRowGroup row_group[PARQUET_ROW_GROUPS_MAX];
 } ParquetFooter;
 
-// bytes that grow as the call adds to them
+// bytes that the call adds to. The first pass has no cell and counts the bytes. The second pass fills one cell, which
+// the call takes once at that count
 typedef struct
 {
     unsigned char *bytes;

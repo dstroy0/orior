@@ -1498,6 +1498,16 @@
         "includes/formats/tiff"
       ]
     },
+    "parquet_read": {
+      "desc": "Builds parquet_read_check and holds the parquet reader to a file of known dictionary values (parquet_read_check.c).",
+      "script": "utils/test/includes/formats/parquet/parquet_read_check.sh",
+      "src": [
+        "+<../includes/formats/parquet/*>"
+      ],
+      "tests": [
+        "includes/formats/parquet"
+      ]
+    },
     "obsignatio_job": {
       "desc": "The seals of the lanes and of a stream of bits as jobs of the device, their bytes crossed in through tessera and their signa crossed out. The lanes job agrees with obsignatio_lanes node for node, with rows below one chunk and across three chunks. The bits job agrees with obsignatio_bits signum for signum, and an offset past the stream errors both ways.",
       "script": "utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.sh",

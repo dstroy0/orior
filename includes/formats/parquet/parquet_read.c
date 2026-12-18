@@ -72,10 +72,12 @@ static int parquet_member_find(const ParquetFooter *footer, const char *member, 
     return 0;
 }
 
+// a copy of `text`. The resident member and the list of members keep it past the call, and no call holds that life:
+// the persistent tier
 static char *parquet_copy(const char *text)
 {
     const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
-    char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, 0);
+    char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (copy != NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = text, .bytes = size);
@@ -99,7 +101,9 @@ static int parquet_open(const EngineIngestTools *tools, const char *path, const 
         return 1;
     }
     parquet_resident_release();
-    resident->footer = (ParquetFooter *)platform_cell_taken(sizeof(ParquetFooter), platform_place_g_program_owner, 0);
+    // the resident member stays until the next member takes its place, across calls: the persistent tier
+    resident->footer = (ParquetFooter *)platform_cell_taken(sizeof(ParquetFooter), platform_place_g_program_owner,
+                                                            PLATFORM_TIER_PERSISTENT);
     resident->path = parquet_copy(path);
     resident->member = parquet_copy(member);
     if (!PARQUET_CHECK((resident->footer != NULL) && (resident->path != NULL) && (resident->member != NULL), resident,
@@ -115,7 +119,8 @@ static int parquet_open(const EngineIngestTools *tools, const char *path, const 
     {
         ParquetBytes *const values = &resident->column.values;
         values->room = resident->footer->footer_bytes + 1ULL;
-        values->bytes = (unsigned char *)platform_cell_taken((size_t)values->room, platform_place_g_program_owner, 0);
+        values->bytes = (unsigned char *)platform_cell_taken((size_t)values->room, platform_place_g_program_owner,
+                                                             PLATFORM_TIER_PERSISTENT);
         ok = PARQUET_CHECK(values->bytes != NULL, values, error, ENGINE_ERROR_RESOURCE);
         if (ok)
         {
@@ -217,20 +222,31 @@ static int parquet_side_fill(EngineSideBytes *side, EngineError *error)
                             .cap = PLATFORM_TEXT_TO_TERMINATOR);
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
-    side->pixel_at = (unsigned long long *)platform_cell_cleared((size_t)leaves + 1u, sizeof(unsigned long long),
-                                                                 platform_place_g_program_owner, 0);
-    side->pixel_stored = (unsigned long long *)platform_cell_cleared((size_t)leaves + 1u, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner, 0);
-    side->byte_start = (unsigned long long *)platform_cell_cleared((size_t)leaves + 1u, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
-    side->bytes = (unsigned char *)platform_cell_taken((size_t)byte_total + 1u, platform_place_g_program_owner, 0);
-    side->name_start = (unsigned long long *)platform_cell_cleared((size_t)leaves + 1u, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
-    side->names = (char *)platform_cell_taken((size_t)named + 1u, platform_place_g_program_owner, 0);
-    side->member_crc = (unsigned long long *)platform_cell_cleared((size_t)leaves + 1u, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
-    side->member_bytes = (unsigned long long *)platform_cell_cleared((size_t)leaves + 1u, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner, 0);
+    // the side goes back to the caller, which gives it back through its own release. No call holds that life: the
+    // persistent tier
+    const size_t places = (size_t)leaves + 1u;
+    side->pixel_at = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_PERSISTENT);
+    side->pixel_stored = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_PERSISTENT);
+    side->byte_start = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_PERSISTENT);
+    side->bytes = (unsigned char *)platform_cell_taken((size_t)byte_total + 1u, platform_place_g_program_owner,
+                                                       PLATFORM_TIER_PERSISTENT);
+    side->name_start = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_PERSISTENT);
+    side->names =
+        (char *)platform_cell_taken((size_t)named + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    side->member_crc = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_PERSISTENT);
+    side->member_bytes = (unsigned long long *)platform_cell_cleared(places, sizeof(unsigned long long),
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_PERSISTENT);
     if (!PARQUET_CHECK((side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
                            (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
                            (side->member_crc != NULL) && (side->member_bytes != NULL),
@@ -307,8 +323,10 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
     *names = NULL;
     EngineError probe;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &probe, .bytes = sizeof(probe), .val = 0);
-    ParquetFooter *const footer =
-        (ParquetFooter *)platform_cell_taken(sizeof(ParquetFooter), platform_place_g_program_owner, 0);
+    // the footer ends with this call: the temporary tier
+    ParquetFooter *const footer = (ParquetFooter *)platform_cell_taken(sizeof(ParquetFooter),
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
     if ((footer == NULL) || !parquet_footer_read(tools, path, footer, &probe))
     {
         platform_cell_released(footer, platform_place_g_program_owner);
@@ -316,8 +334,10 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
     }
     // at max 256 row groups of 64 leaves each and the footer, a count far below an unsigned int's ceiling
     const unsigned int count = 1u + (footer->row_group_count * footer->leaf_count);
-    char **const listed =
-        (char **)platform_cell_cleared((size_t)count + 1u, sizeof(char *), platform_place_g_program_owner, 0);
+    // the list and its names go back to the caller, which gives them back. No call holds that life: the persistent
+    // tier
+    char **const listed = (char **)platform_cell_cleared((size_t)count + 1u, sizeof(char *),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = (listed != NULL);
     if (ok)
     {
@@ -332,7 +352,7 @@ unsigned int parquet_members(const EngineIngestTools *tools, const char *path, c
             // a row group's decimal, a slash, the leaf's path and its terminator
             const size_t size = 12u + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = footer->leaf[leaf].path,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR);
-            listed[at] = (char *)platform_cell_taken(size, platform_place_g_program_owner, 0);
+            listed[at] = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             ok = (listed[at] != NULL);
             if (ok)
             {
