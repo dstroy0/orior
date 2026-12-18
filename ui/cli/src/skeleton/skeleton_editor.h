@@ -468,6 +468,11 @@ int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args);
 // selection. The other handle of the same key turns into one line with the handle, unless that key is separate.
 // With `separates`, as Alt gives it, that key becomes separate first. 1, or 0 where the key has no handles
 int cli_skeleton_graph_handled(const CliSkeletonEditorCfg *args);
+// A drag of the edge `at` of the box of the selected keys of the Graph, begun at the frame `x`. The edge 0 is its
+// left, and the edge 1 its right. The moves scale each selected key in time from the other edge, by whole frames of the
+// edge unless free. An edge past the other edge puts the keys in the other order. 1, or 0 where the keys stand at one
+// frame
+int cli_skeleton_graph_edged(const CliSkeletonEditorCfg *args);
 // A box of the plot begun at the frame `x` and the value `y`. Without `adds` the selection starts empty
 void cli_skeleton_graph_boxed(const CliSkeletonEditorCfg *args);
 // The pointer at the frame `x` and the value `y` of the plot. A box takes it as its second corner. A drag moves its
@@ -500,11 +505,12 @@ typedef struct
     void (*boxed)(const CliSkeletonEditorCfg *args);
     int (*moved)(const CliSkeletonEditorCfg *args);
     int (*handled)(const CliSkeletonEditorCfg *args);
+    int (*edged)(const CliSkeletonEditorCfg *args);
     int (*curved)(const CliSkeletonEditorCfg *args);
     int (*shaped)(const CliSkeletonEditorCfg *args);
 } CliSkeletonGraphNs;
 EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, zoomed, scrolled, held, panned, stretched,
-                   keyed, grabbed, boxed, moved, handled, curved, shaped);
+                   keyed, grabbed, boxed, moved, handled, edged, curved, shaped);
 EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .tabbed = cli_skeleton_graph_tabbed,
     .dotted = cli_skeleton_graph_dotted,
@@ -520,6 +526,7 @@ EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .boxed = cli_skeleton_graph_boxed,
     .moved = cli_skeleton_graph_moved,
     .handled = cli_skeleton_graph_handled,
+    .edged = cli_skeleton_graph_edged,
     .curved = cli_skeleton_graph_curved,
     .shaped = cli_skeleton_graph_shaped,
 };

@@ -739,6 +739,37 @@ static void preset_buttons_checked(Work *work, const WindowFrame *frame, Glyphs 
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// The box of the two keys of rotate, from frame 0 to frame 2. A press on its left edge between the keys finds the edge.
+// A drag of the edge to frame 1 scales the keys from the right edge, and the first key goes to half a second. One undo
+// takes back the drag. The last key is the selection at the end, as the checks after it want
+static void box_scale_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, Rect plot)
+{
+    const unsigned int first = shown_read().graph[2].first_key;
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first);
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first + 1u, .adds = 1);
+    const float edge[2] = {0.0f, 90.0f};
+    const float moved[2] = {1.0f, 90.0f};
+    int edge_x = 0;
+    int edge_y = 0;
+    int moved_x = 0;
+    int moved_y = 0;
+    plot_point(plot, edge, &edge_x, &edge_y);
+    plot_point(plot, moved, &moved_x, &moved_y);
+    cli_check(EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = edge_x,
+                         .y = edge_y) == GUI_SKELETONVIEW_PLOT_EDGES,
+              "the left edge of the box of the selected keys stands at the first key");
+    cli_check(
+        (key_pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOT_EDGES, edge_x, edge_y, 0u, 1u) == (int)WORK_TAKEN) &&
+            (moved_to(work, frame, glyphs, moved_x, edge_y, 0u) == WORK_EDITED) &&
+            view_holds(key, "time 0.5\nroot.rotate(deg 0)\n"),
+        "a drag of the left edge scales the selected keys from the right edge");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the scale");
+    // a press with Ctrl takes the first key out, and the last key stays the selection
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first, .adds = 1);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -829,6 +860,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     handle_drag_checked(work, frame, glyphs, key, plot);
     curve_buttons_checked(work, frame, glyphs, key, plot);
     preset_buttons_checked(work, frame, glyphs, key, plot);
+    box_scale_checked(work, frame, glyphs, key, plot);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&

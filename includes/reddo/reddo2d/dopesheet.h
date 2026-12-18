@@ -24,10 +24,12 @@
 #define REDDO2D_DOPESHEET_RECORD 1u
 #define REDDO2D_DOPESHEET_TIMELINE 2u
 
-// the writes of the selected keys of an animation: each moved, each copied with the copy moved, or each deleted
+// The writes of the selected keys of an animation: each moved, each copied with the copy moved, or each deleted.
+// Last, each scaled in time from a pivot, as the edge of the box of the Graph scales them
 #define REDDO2D_DOPESHEET_MOVED 0u
 #define REDDO2D_DOPESHEET_COPIED 1u
 #define REDDO2D_DOPESHEET_DELETED 2u
+#define REDDO2D_DOPESHEET_SCALED 3u
 
 // the places after the point that a time of a write keeps
 #define REDDO2D_DOPESHEET_TICKS 10000.0
@@ -149,6 +151,10 @@ unsigned int reddo2d_dopesheet_taken(const Reddo2dDopesheetCfg *args);
 // The `entries_count` keys at `entries` written onto `out` as the body of their animation, in the order of their
 // times. The head of `body` comes first, from the bytes of the body at `text`. A `time` leads each time with keys,
 // with the curve of its first key. The write `write` takes the selected keys `shift` seconds on, no earlier than 0.
+//
+// A scale takes each selected key to `pivot` plus `factor` times its seconds from `pivot`, no earlier than 0. A
+// factor below 0 puts the keys in the other order.
+//
 // Each key gets the line of its statement in the new body, and a deleted key gets REDDO2D_NONE. The count of the
 // lines of the new body goes into `lines_out`.
 //
@@ -228,6 +234,8 @@ struct Reddo2dDopesheetCfg
     unsigned int entries_count;
     unsigned int write;
     double shift;
+    double pivot;
+    double factor;
     VerbaLinea *out;
     unsigned int *lines_out;
     unsigned int timeline;

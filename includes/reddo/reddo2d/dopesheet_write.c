@@ -272,11 +272,14 @@ static unsigned int dopesheet_places_put(const Reddo2dDopesheetCfg *args, Dopesh
     {
         const Reddo2dDopesheetEntry *const entry = &args->entries[at];
         const long long tick = dopesheet_tick(entry->time);
-        const long long moved = dopesheet_tick(entry->time + args->shift);
+        const double scaled = args->pivot + ((entry->time - args->pivot) * args->factor);
+        const long long moved =
+            dopesheet_tick((args->write == REDDO2D_DOPESHEET_SCALED) ? scaled : (entry->time + args->shift));
         const int selected = entry->selected != 0u;
         const int kept = !selected || (args->write == REDDO2D_DOPESHEET_COPIED);
+        // a move and a scale put each selected key at its new time, and a copy puts one only where the time changes
         const int copied = selected && (args->write != REDDO2D_DOPESHEET_DELETED) &&
-                           ((args->write == REDDO2D_DOPESHEET_MOVED) || (moved != tick));
+                           ((args->write != REDDO2D_DOPESHEET_COPIED) || (moved != tick));
         places[count] = (DopesheetPlace){tick, at, 0u, REDDO2D_NONE, REDDO2D_NONE};
         // a key is kept or not, and so it adds 1 or 0
         count += (unsigned int)kept;

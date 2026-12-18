@@ -264,7 +264,9 @@ int skeleton_editor_keys_taken(void)
     return (s_keys_take.count != 0u) && (s_keys_take.fps > 0.0);
 }
 
-int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int drag)
+// The keys of the take written by `write`: the selected keys `shift` seconds on, or scaled by `factor` from the time
+// `pivot` for a scale. `drag` is the step of undo of the replace. 1 where the text changed
+static int keys_body_written(unsigned int write, double shift, double pivot, double factor, unsigned int drag)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     SkeletonKeysTake *const take = &s_keys_take;
@@ -289,8 +291,8 @@ int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int 
     unsigned int lines = 0u;
     const int written =
         EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &take->body, .text = take->text,
-                   .entries = take->entries, .entries_count = take->count, .write = write, .shift = shift, .out = &out,
-                   .lines_out = &lines, .owner = g_skeleton_owner);
+                   .entries = take->entries, .entries_count = take->count, .write = write, .shift = shift,
+                   .pivot = pivot, .factor = factor, .out = &out, .lines_out = &lines, .owner = g_skeleton_owner);
     const unsigned long long first = (unsigned long long)take->body.line - 1ULL;
     const ViewInput replaced = {.type = VIEW_REPLACE,
                                 .text = put,
@@ -320,6 +322,16 @@ int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int 
     skeleton_editor_sheet_read();
     skeleton_editor_selection_sorted();
     return 1;
+}
+
+int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int drag)
+{
+    return keys_body_written(write, shift, 0.0, 1.0, drag);
+}
+
+int skeleton_editor_keys_scaled(double pivot, double factor, unsigned int drag)
+{
+    return keys_body_written(REDDO2D_DOPESHEET_SCALED, 0.0, pivot, factor, drag);
 }
 
 int cli_skeleton_sheet_held(const CliSkeletonEditorCfg *args)

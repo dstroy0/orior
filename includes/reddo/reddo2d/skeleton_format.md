@@ -420,6 +420,10 @@ A key on a bezier shows its two handles: the handle out of the key and the handl
 handle selects its key, and a drag moves the handle with the pointer, inside the step. The key takes a bezier of its
 own, and its other curves keep the shape that their `time` gave them. The `time` keeps its curve.
 
+A box stands round the selected keys of the curves on show where they stand at more than one frame. A drag of its left
+or right edge scales the selected keys in time from the other edge, as one step of undo. The edge moves by whole
+frames, and Shift frees it. An edge past the other edge puts the keys in the other order.
+
 The two handles of a key stay in one line, as Spine links them. A drag of one handle turns the other handle of the same
 key with it, and the other handle keeps its place in its step. A key that is `separate` leaves its other handle where
 it is. Alt at the press on a handle makes its key `separate` first.

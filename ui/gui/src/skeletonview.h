@@ -95,7 +95,8 @@
 // GUI_SKELETONVIEW_KEYS on, the key of the Dopesheet whose index is the number less GUI_SKELETONVIEW_KEYS.
 //
 // The Graph follows. From GUI_SKELETONVIEW_DOTS on, the dot of the row of the Graph whose index is the number less
-// GUI_SKELETONVIEW_DOTS. From GUI_SKELETONVIEW_CURVES on, the name of that row. Then come the plot and its ruler. Then,
+// GUI_SKELETONVIEW_DOTS. From GUI_SKELETONVIEW_CURVES on, the name of that row. Then come the plot and its ruler, and
+// the left and the right edge of the box of the selected keys from GUI_SKELETONVIEW_PLOT_EDGES on. Then,
 // from GUI_SKELETONVIEW_PLOT_KEYS on, the key of the plot whose index is the number less GUI_SKELETONVIEW_PLOT_KEYS.
 // Last, from GUI_SKELETONVIEW_PLOT_HANDLES on, two numbers for each key: its handle out, then its handle in
 #define GUI_SKELETONVIEW_WORD 1u
@@ -118,6 +119,7 @@
 #define GUI_SKELETONVIEW_CURVES 0x600000u
 #define GUI_SKELETONVIEW_PLOT 0x700000u
 #define GUI_SKELETONVIEW_PLOT_RULER 0x700001u
+#define GUI_SKELETONVIEW_PLOT_EDGES 0x700002u
 #define GUI_SKELETONVIEW_PLOT_KEYS 0x800000u
 #define GUI_SKELETONVIEW_PLOT_HANDLES 0x900000u
 

@@ -756,6 +756,62 @@ static void linked_checked(void)
               "a drag of a handle of a separate key leaves its other handle where it is");
 }
 
+// The two last keys of the turn scaled by 2 from the middle key. The last key goes to 3, and the handles of the middle
+// key stretch across the new step
+static const char s_scaled[] = "time 0\n"
+                               "hero.rotate(deg 0) curve bezier 0.25 0 0.75 30\n"
+                               "time 1\n"
+                               "hero.rotate(deg 60) curve bezier 1.5 70 2.5 120\n"
+                               "time 3\n"
+                               "hero.rotate(deg 120)\n";
+
+// The three keys of the turn scaled by -1 from the last key. The keys go in the other order, and the last key at 2
+// stays first
+static const char s_reversed_head[] = "time 2\n"
+                                      "hero.rotate(deg 120)\n"
+                                      "time 3\n"
+                                      "hero.rotate(deg 60)";
+
+// The keys of the turn at `selected`, one bit for each key, scaled by `factor` from `pivot`, written onto `put`, which
+// holds 1024 bytes. The answer is the length of the body, 0 where the write refuses
+static unsigned long long scale_written(unsigned int selected, double pivot, double factor, char *put)
+{
+    const unsigned int length = (unsigned int)(sizeof(s_shapes) - 1u);
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int written =
+        text_read(s_shapes, length) &&
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = s_shapes, .length = length, .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                    .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ) &&
+        (count == 3u);
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        entries[at].selected = (selected >> at) & 1u;
+    }
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, 1024u);
+    written = written &&
+              EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_shapes + body.from,
+                         .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_SCALED, .pivot = pivot,
+                         .factor = factor, .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    return written ? out.at : 0ULL;
+}
+
+// The edge of the box of the Graph scales the selected keys in time from the other edge, as in Spine
+static void scale_checked(void)
+{
+    char put[1024];
+    const unsigned long long scaled = scale_written(6u, 1.0, 2.0, put);
+    cli_check(body_is(put, scaled, s_scaled), "a scale by 2 from a key doubles the time of each selected key from it");
+    const unsigned long long reversed = scale_written(7u, 2.0, -1.0, put);
+    const unsigned long long head = sizeof(s_reversed_head) - 1u;
+    cli_check((reversed > head) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_reversed_head, .bytes = (size_t)head) == 0),
+              "a scale below 0 puts the selected keys in the other order");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -771,5 +827,6 @@ int program_main(int word_count, char **words)
     state_checked();
     preset_checked();
     linked_checked();
+    scale_checked();
     return cli_on_check();
 }

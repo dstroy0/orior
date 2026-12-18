@@ -10,8 +10,8 @@
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
-#include "../../../includes/window/input_event.h"
 #include "../../../includes/editor/view.h"
+#include "../../../includes/window/input_event.h"
 
 // the steps between two numbers of the ruler, in frames, from the least
 #define GRAPH_STEPS 9u
@@ -89,9 +89,8 @@ unsigned int skeletonview_graph_press(const SkeletonviewCtx *args)
     }
     if ((index >= GUI_SKELETONVIEW_CURVES) && (index < GUI_SKELETONVIEW_CURVES + shown->graph_rows))
     {
-        const ViewInput placed = {.type = VIEW_POSITION,
-                                     .row = shown->graph[index - GUI_SKELETONVIEW_CURVES].line - 1ULL,
-                                     .column = 0ULL};
+        const ViewInput placed = {
+            .type = VIEW_POSITION, .row = shown->graph[index - GUI_SKELETONVIEW_CURVES].line - 1ULL, .column = 0ULL};
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = shown->key, .input = &placed,
@@ -288,9 +287,8 @@ EMBED_INLINE void graph_square_draw(const SkeletonviewCtx *args, const float *at
     const int y =
         EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = args->shown, .laid = args->laid, .place = at[1]);
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
-               .rect =
-                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                              .one = (Rect){x - (side / 2), y - (side / 2), side, side}, .other = args->laid->keys),
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){x - (side / 2), y - (side / 2), side, side}, .other = args->laid->keys),
                .color = args->color);
 }
 
@@ -302,8 +300,7 @@ EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
     const Palette *const palette = work->palette;
     const CliSkeletonEditorShown *const shown = args->shown;
     const CliSkeletonGraphRow *const row = &shown->graph[args->at];
-    const Color color =
-        EMBED_CALL(graph_color, SkeletonviewCtx, .work = work, .at = row->value, .length = row->curves);
+    const Color color = EMBED_CALL(graph_color, SkeletonviewCtx, .work = work, .at = row->value, .length = row->curves);
     const SkeletonviewCtx drawn = {.work = work, .shown = shown, .laid = args->laid, .color = color};
     for (unsigned int at = 1u; at < row->points; at += 1u)
     {
@@ -406,10 +403,6 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
     const int x =
         EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = shown, .laid = laid, .place = (float)shown->at);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (Rect){x, laid->ruler.y, 1, laid->ruler.height + laid->keys.height},
-               .color = palette->signal);
-    if (shown->plot_boxing)
-    {
-        EMBED_CALL(skeletonview_plot_box_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
-    }
+               .rect = (Rect){x, laid->ruler.y, 1, laid->ruler.height + laid->keys.height}, .color = palette->signal);
+    EMBED_CALL(skeletonview_plot_box_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
 }

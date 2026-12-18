@@ -19,7 +19,8 @@ _Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKEL
                    (GUI_SKELETONVIEW_KEYS + CLI_SKELETON_EDITOR_SHEET_KEYS <= GUI_SKELETONVIEW_DOTS) &&
                    (GUI_SKELETONVIEW_DOTS + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_CURVES) &&
                    (GUI_SKELETONVIEW_CURVES + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_PLOT) &&
-                   (GUI_SKELETONVIEW_PLOT_RULER < GUI_SKELETONVIEW_PLOT_KEYS) &&
+                   (GUI_SKELETONVIEW_PLOT_RULER < GUI_SKELETONVIEW_PLOT_EDGES) &&
+                   (GUI_SKELETONVIEW_PLOT_EDGES + 2u <= GUI_SKELETONVIEW_PLOT_KEYS) &&
                    (GUI_SKELETONVIEW_PLOT_KEYS + CLI_SKELETON_GRAPH_KEYS <= GUI_SKELETONVIEW_PLOT_HANDLES),
                "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
 _Static_assert((GUI_SKELETONVIEW_TABS == 2u) && (CLI_SKELETON_EDITOR_GRAPH == 1u),
@@ -234,8 +235,8 @@ int skeletonview_graph_dragged(const SkeletonviewCtx *args);
 // The ruler, the names and the plot of the Graph drawn. The rows whose line is the line `lit` of the cursor stand on
 // the hover's ground (skeletonview_graph.c)
 void skeletonview_graph_draw(const SkeletonviewCtx *args);
-// The key of a curve on show whose square holds the place of `work`, into its `index_out`. 1, or 0 where none does
-// (skeletonview_plot.c)
+// The key of a curve on show whose square holds the place of `work`, into its `index_out`. Else a handle, and else an
+// edge of the box of the selected keys. 1, or 0 where none does (skeletonview_plot.c)
 int skeletonview_plot_hit(const SkeletonviewCtx *args);
 // The press on a key of the plot or on its empty room used. The answer is that of the work host, and WORK_PASSED
 // where the index is neither (skeletonview_plot.c)
@@ -243,7 +244,8 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args);
 // A move of the pointer while a press on the plot holds: a drag of keys or of a box. WORK_EDITED where the text
 // changed, WORK_CURSOR where the box moved, and else WORK_PASSED (skeletonview_plot.c)
 unsigned int skeletonview_plot_moved(const SkeletonviewCtx *args);
-// the box of a drag in the plot, as an outline of the link color from its corners (skeletonview_plot.c)
+// The box of a drag in the plot, as an outline of the link color from its corners. With no drag of a box, the box of
+// the selected keys where they stand at more than one frame (skeletonview_plot.c)
 void skeletonview_plot_box_draw(const SkeletonviewCtx *args);
 
 #endif

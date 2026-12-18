@@ -207,6 +207,9 @@ int skeleton_editor_keys_taken(void);
 // is the step of undo of the replace. 1 where the text changed. Then the selection holds the new lines of the selected
 // keys, and the Dopesheet and the Graph read again (skeleton_editor_keys.c)
 int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int drag);
+// The selected keys of the take scaled in time by `factor` from the time `pivot`, written as
+// skeleton_editor_keys_written writes them. 1 where the text changed (skeleton_editor_keys.c)
+int skeleton_editor_keys_scaled(double pivot, double factor, unsigned int drag);
 // The cursor of the text put back after a write of a drag of the Graph. It goes to the new line of the key that it was
 // on, or keeps its place against the body. Thus the Graph keeps its record. None where no drag of the Graph holds
 // (skeleton_editor_curve.c)

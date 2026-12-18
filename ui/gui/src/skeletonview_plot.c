@@ -4,7 +4,9 @@
 // on show selects it, and Ctrl adds it to the selection or takes it out. A press without Ctrl also holds the selected
 // keys for a drag. A drag moves them in time and in value with the pointer, and Shift frees the time from whole frames.
 // A press in empty room of the plot begins a box, and Ctrl keeps the selection that it adds to. A drag of a handle of a
-// bezier moves the handle, and its key takes a bezier of its own
+// bezier moves the handle, and its key takes a bezier of its own.
+//
+// A box stands round the selected keys, and a drag of its left or right edge scales them in time, as in Spine
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -22,8 +24,60 @@ static int plot_square_holds(const SkeletonviewCtx *args, const float *at, int r
     return (across <= reach) && (down <= reach);
 }
 
+// The box of the selected keys of the curves on show into `bounds`: its first and last frame, then its least and
+// greatest value. 1 where the keys stand at more than one frame, else 0
+static int plot_bounds_found(const CliSkeletonEditorShown *shown, float *bounds)
+{
+    float found[4] = {3.0e38f, -3.0e38f, 3.0e38f, -3.0e38f};
+    for (unsigned int row = 0u; row < shown->graph_rows; row += 1u)
+    {
+        const CliSkeletonGraphRow *const curve = &shown->graph[row];
+        const int drawn = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u);
+        for (unsigned int at = 0u; drawn && (at < curve->keys); at += 1u)
+        {
+            const CliSkeletonGraphKey *const key = &shown->graph_keys[curve->first_key + at];
+            const int selected = key->selected != 0u;
+            found[0] = (selected && (key->frame < found[0])) ? key->frame : found[0];
+            found[1] = (selected && (key->frame > found[1])) ? key->frame : found[1];
+            found[2] = (selected && (key->value < found[2])) ? key->value : found[2];
+            found[3] = (selected && (key->value > found[3])) ? key->value : found[3];
+        }
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bounds, .src = found, .bytes = sizeof(found));
+    return found[1] > found[0];
+}
+
+// The edge of the box of the selected keys within `reach` pixels of the place of `work`. The answer is
+// GUI_SKELETONVIEW_PLOT_EDGES for its left, the number after it for its right, and 0 for none. A drag of a box shows
+// no box of the selection
+static unsigned int plot_edge_found(const SkeletonviewCtx *args, int reach)
+{
+    const WorkCfg *const work = args->work;
+    const CliSkeletonEditorShown *const shown = args->shown;
+    float bounds[4];
+    if (shown->plot_boxing || !plot_bounds_found(shown, bounds))
+    {
+        return 0u;
+    }
+    const int left =
+        EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = shown, .laid = args->laid, .place = bounds[0]);
+    const int right =
+        EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = shown, .laid = args->laid, .place = bounds[1]);
+    const int top =
+        EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = shown, .laid = args->laid, .place = bounds[3]);
+    const int foot =
+        EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = shown, .laid = args->laid, .place = bounds[2]);
+    const int beside = (work->y >= top - reach) && (work->y <= foot + reach);
+    const int to_left = (work->x > left) ? (work->x - left) : (left - work->x);
+    const int to_right = (work->x > right) ? (work->x - right) : (right - work->x);
+    return (beside && (to_left <= reach))    ? GUI_SKELETONVIEW_PLOT_EDGES
+           : (beside && (to_right <= reach)) ? (GUI_SKELETONVIEW_PLOT_EDGES + 1u)
+                                             : 0u;
+}
+
 // The key of a curve on show whose square holds the place x, y of `work`, into its `index_out`. Else the handle of a
-// bezier whose square holds it. Where squares overlap, the last one drawn wins. 1, or 0 where no square holds the place
+// bezier whose square holds it, and else an edge of the box of the selected keys. Where squares overlap, the last one
+// drawn wins. 1, or 0 where no square and no edge holds the place
 int skeletonview_plot_hit(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -50,6 +104,7 @@ int skeletonview_plot_hit(const SkeletonviewCtx *args)
         }
     }
     found = (found != none) ? found : handle;
+    found = (found != none) ? found : plot_edge_found(args, reach);
     if (found == none)
     {
         return 0;
@@ -85,6 +140,12 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
                          .separates = (work->mods & MOD_ALT) != 0u);
         return WORK_TAKEN;
     }
+    if ((index == GUI_SKELETONVIEW_PLOT_EDGES) || (index == GUI_SKELETONVIEW_PLOT_EDGES + 1u))
+    {
+        (void)EMBED_CALL(cli_skeleton_graph.edged, CliSkeletonEditorCfg, .at = index - GUI_SKELETONVIEW_PLOT_EDGES,
+                         .x = place.frame, .y = place.value);
+        return WORK_TAKEN;
+    }
     if (index != GUI_SKELETONVIEW_PLOT)
     {
         return WORK_PASSED;
@@ -105,12 +166,12 @@ unsigned int skeletonview_plot_moved(const SkeletonviewCtx *args)
     return written ? WORK_EDITED : (shown->plot_boxing ? WORK_CURSOR : WORK_PASSED);
 }
 
-void skeletonview_plot_box_draw(const SkeletonviewCtx *args)
+// the outline of the link color between the corners of `box`, each a frame and a value of the plot, inside the plot
+static void plot_outline_draw(const SkeletonviewCtx *args, const float *box)
 {
     const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
     const CliSkeletonEditorShown *const shown = args->shown;
-    const float *const box = shown->plot_box;
     const int one_x = EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = shown, .laid = laid, .place = box[0]);
     const int other_x = EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = shown, .laid = laid, .place = box[2]);
     const int one_y = EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = shown, .laid = laid, .place = box[1]);
@@ -128,5 +189,21 @@ void skeletonview_plot_box_draw(const SkeletonviewCtx *args)
         EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = sides[at], .other = laid->keys),
                    .color = work->palette->link);
+    }
+}
+
+void skeletonview_plot_box_draw(const SkeletonviewCtx *args)
+{
+    const CliSkeletonEditorShown *const shown = args->shown;
+    float bounds[4];
+    if (shown->plot_boxing)
+    {
+        plot_outline_draw(args, shown->plot_box);
+    }
+    else if (plot_bounds_found(shown, bounds))
+    {
+        // the corners of the box of the selection: its first frame and least value, then its last frame and greatest
+        const float corners[4] = {bounds[0], bounds[2], bounds[1], bounds[3]};
+        plot_outline_draw(args, corners);
     }
 }
