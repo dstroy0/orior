@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_editor_internal.h: the state of the skeleton editor, which its four files share. The reads of the store are
+// skeleton_editor_internal.h: the state of the skeleton editor, which its five files share. The reads of the store are
 // in skeleton_editor.c, the drag is in skeleton_editor_drag.c, and the read of the text and the tree are in
-// skeleton_editor_tree.c. The mode and the play are in skeleton_editor_play.c
+// skeleton_editor_tree.c. The mode and the play are in skeleton_editor_play.c, and the Dopesheet is in
+// skeleton_editor_sheet.c
 #ifndef CLI_SKELETON_EDITOR_INTERNAL_H
 #define CLI_SKELETON_EDITOR_INTERNAL_H
 #include "skeleton_editor.h"
@@ -15,7 +16,10 @@
 // of the tree and their count.
 //
 // Last come the mode, the active animation, the frame on show from its first frame, the way of the play, and the loop.
-// The time of the next frame of the play ends the record
+// The time of the next frame of the play follows.
+//
+// The Dopesheet ends the record: its rows and their count, and its keys and their count. Then come the whole names of
+// the expanded records and their count. The first row on show and the line of the selected key follow, 0 for none
 typedef struct
 {
     char key[CLI_NAME_MAX_LEN];
@@ -34,6 +38,14 @@ typedef struct
     int playing;
     int loop;
     unsigned long long due_ms;
+    CliSkeletonSheetRow sheet[CLI_SKELETON_EDITOR_SHEET_ROWS];
+    unsigned int sheet_rows;
+    CliSkeletonSheetKey keys[CLI_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int key_count;
+    char expanded[CLI_SKELETON_EDITOR_EXPANDED][REDDO2D_CHAIN_BYTES];
+    unsigned int expansions;
+    unsigned int sheet_first;
+    unsigned int selected;
 } SkeletonEditor;
 
 extern SkeletonEditor g_skeleton_editor;
@@ -61,5 +73,8 @@ void skeleton_editor_span_found(void);
 // The play moved on by the frames that are due at the time `now_ms`. 1 where the frame on show changed
 // (skeleton_editor_play.c)
 int skeleton_editor_advanced(unsigned long long now_ms);
+// The rows of the Dopesheet of the active animation read again from the text of the view on show. None where no
+// animation is active (skeleton_editor_sheet.c)
+void skeleton_editor_sheet_read(void);
 
 #endif

@@ -112,10 +112,16 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     laid->tree = (GuiRect){rect.x + left, rect.y, side, rect.height};
     laid->row = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_ROW);
     laid->first = (work->work != NULL) ? work->work->scroll : work->work_read->scroll;
-    const int sheet = (args->shown->mode == CLI_SKELETON_EDITOR_ANIMATE) ? bar : 0;
+    const int tall =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_SHEET_HEIGHT);
+    // the Dopesheet takes half of a short view at most
+    const int sheet = (args->shown->mode == CLI_SKELETON_EDITOR_ANIMATE)
+                          ? ((rect.height > (2 * tall)) ? tall : (rect.height / 2))
+                          : 0;
     laid->sheet = (GuiRect){rect.x, rect.y + rect.height - sheet, left, sheet};
     laid->bar = (GuiRect){rect.x, laid->sheet.y - bar, left, bar};
     laid->viewport = (GuiRect){rect.x, rect.y, left, rect.height - sheet - bar};
+    EMBED_CALL(skeletonview_sheet_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .laid_out = laid);
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
@@ -161,6 +167,10 @@ static int skeletonview_hit(const GuiWorkCfg *args)
             }
         }
     }
+    if (EMBED_CALL(skeletonview_sheet_hit, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid))
+    {
+        return 1;
+    }
     if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid.viewport, .x = args->x, .y = args->y))
     {
         *args->index_out = GUI_SKELETONVIEW_VIEWPORT;
@@ -201,7 +211,7 @@ EMBED_INLINE void skeletonview_cursor_put(const SkeletonviewCtx *args)
 // A press on a word of the toolbar picks it, and a press on a word of the mode switch sets the mode. A press on a
 // control of the playback uses it. A press on a row of the tree puts the cursor of the text on its statement. The row
 // of an animation also makes it the active animation. A press on a bone puts the cursor on its statement too, and in
-// setup mode begins its drag
+// setup mode begins its drag. The Dopesheet takes each press on its rows and its ruler
 static unsigned int skeletonview_press(const GuiWorkCfg *args)
 {
     CliSkeletonEditorShown shown;
@@ -227,7 +237,13 @@ static unsigned int skeletonview_press(const GuiWorkCfg *args)
                          .control = args->index - GUI_SKELETONVIEW_CONTROL, .now_ms = cli_clock_milliseconds());
         return GUI_WORK_TAKEN;
     }
-    if (args->index >= GUI_SKELETONVIEW_ROWS)
+    const unsigned int sheet =
+        EMBED_CALL(skeletonview_sheet_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (sheet != GUI_WORK_PASSED)
+    {
+        return sheet;
+    }
+    if ((args->index >= GUI_SKELETONVIEW_ROWS) && (args->index < GUI_SKELETONVIEW_SHEET))
     {
         const unsigned int row = args->index - GUI_SKELETONVIEW_ROWS;
         if ((row >= shown.rows) || (shown.tree[row].line == 0u))
@@ -256,14 +272,15 @@ static unsigned int skeletonview_press(const GuiWorkCfg *args)
     return GUI_WORK_CURSOR;
 }
 
-// The wheel over the tree scrolls its rows, no further than its last row at its foot. The view takes the wheel
-// elsewhere and does nothing
+// The wheel over the tree scrolls its rows, no further than its last row at its foot. The wheel over the rows of the
+// Dopesheet scrolls them. The view takes the wheel elsewhere and does nothing
 static unsigned int skeletonview_wheel(const GuiWorkCfg *args)
 {
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
+    if (EMBED_CALL(skeletonview_sheet_wheel, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
+        !EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
     {
         return GUI_WORK_TAKEN;
     }

@@ -329,6 +329,18 @@ A play shows each frame for the time of its region (`duration`). At an end it go
 stops where it is off. A press on a control that plays ends the play. A new bake finds the active animation again by
 its name. A drag of a bone in animate mode writes nothing.
 
+Under the controls, the ruler of the frames stands over the keys of the animation (`dopesheet.h`). The first row is
+the overview, with each key. A row follows for each bone, `slot`, constraint and event with keys, in the order of the
+file. Each key stands at its frame: its time at the `fps`, rounded.
+
+The mark at the left of a row expands it, and a row of each of its timelines follows it. A line joins two keys of a
+timeline. The line is straight for linear, dotted for stepped, and bent for bezier. An expanded row stays expanded at
+each new bake.
+
+A press on the ruler shows its frame. A press on a key selects it, shows its frame, and puts the cursor on its statement.
+A press on the name of a timeline picks its tool, and a press on another name puts the cursor on its statement. The
+wheel scrolls the rows.
+
 A drag of a bone in the setup pose moves it by the tool (`edit.h`). Rotate and Shear follow the turn of the pointer
 round the origin of the bone. Translate follows the move of the pointer, and Scale follows the stretch of the pointer
 along the axes. The statement of the bone takes the new values. A key that it gives keeps its place, and a key that it

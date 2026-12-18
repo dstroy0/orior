@@ -20,6 +20,10 @@
 // foot, under the toolbar: the controls of the playback, then the frame on show and the name of the animation. A
 // control that plays, and the loop where it is on, stand on the hover's ground.
 //
+// Under the controls, the ruler of the frames stands over the keys, and the names of the rows stand at its left. A
+// line of the signal color marks the frame on show. The selected key stands in the signal color. A mark expands a row
+// of a record to the rows of its timelines. A press on the ruler shows its frame, and a press on a key selects it.
+//
 // A press on a word picks it. A press on a bone or on a row of the tree selects it: the cursor of the text goes to its
 // statement. A press on the row of an animation also makes it the active animation, in animate mode. In setup mode, a
 // drag of the bone moves it by the tool in the axes, and its statement takes the new values.
@@ -32,7 +36,10 @@
 
 // The sizes in unscaled pixels: the toolbar's height, the padding, and the gap between two words. Then the reach of a
 // press round a bone, and the largest zoom of the frame. Then the text size of the toolbar and the tree. Then the
-// width of the tree, the height of its row, and the step of one depth. Last, the side of an icon of the playback
+// width of the tree, the height of its row, and the step of one depth. Then the side of an icon of the playback.
+//
+// The sizes of the Dopesheet follow: its height, the width of its names, and the side of a key. Last, the least room
+// between two numbers of its ruler
 #define GUI_SKELETONVIEW_BAR 32
 #define GUI_SKELETONVIEW_PAD 8
 #define GUI_SKELETONVIEW_GAP 6
@@ -43,6 +50,10 @@
 #define GUI_SKELETONVIEW_ROW 22
 #define GUI_SKELETONVIEW_INDENT 14
 #define GUI_SKELETONVIEW_ICON 16u
+#define GUI_SKELETONVIEW_SHEET_HEIGHT 200
+#define GUI_SKELETONVIEW_NAMES_WIDTH 160
+#define GUI_SKELETONVIEW_KEY 8
+#define GUI_SKELETONVIEW_TICKS 40
 
 // the words of the toolbar: the tools, then the axes. Then the words of the mode switch, and the controls of the
 // playback
@@ -53,13 +64,23 @@
 
 // What a press is on: from GUI_SKELETONVIEW_WORD on, the word whose index is the number less GUI_SKELETONVIEW_WORD.
 // From GUI_SKELETONVIEW_MODE on, the word of the mode switch, and then the viewport. From GUI_SKELETONVIEW_CONTROL on,
-// the control of the playback. Last, from GUI_SKELETONVIEW_ROWS on, the row of the tree whose index is the number less
-// GUI_SKELETONVIEW_ROWS
+// the control of the playback. From GUI_SKELETONVIEW_ROWS on, the row of the tree whose index is the number less
+// GUI_SKELETONVIEW_ROWS.
+//
+// GUI_SKELETONVIEW_SHEET is the empty room of the Dopesheet, and GUI_SKELETONVIEW_RULER is its ruler. From
+// GUI_SKELETONVIEW_NAMES on, the name of the row of the Dopesheet whose index is the number less
+// GUI_SKELETONVIEW_NAMES. From GUI_SKELETONVIEW_MARKS on, the mark that expands that row. Last, from
+// GUI_SKELETONVIEW_KEYS on, the key of the Dopesheet whose index is the number less GUI_SKELETONVIEW_KEYS
 #define GUI_SKELETONVIEW_WORD 1u
 #define GUI_SKELETONVIEW_MODE 8u
 #define GUI_SKELETONVIEW_VIEWPORT 16u
 #define GUI_SKELETONVIEW_CONTROL 17u
 #define GUI_SKELETONVIEW_ROWS 32u
+#define GUI_SKELETONVIEW_SHEET 0x100000u
+#define GUI_SKELETONVIEW_RULER 0x100001u
+#define GUI_SKELETONVIEW_NAMES 0x200000u
+#define GUI_SKELETONVIEW_MARKS 0x300000u
+#define GUI_SKELETONVIEW_KEYS 0x400000u
 _Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVIEW_MODE) &&
                    (GUI_SKELETONVIEW_MODE + GUI_SKELETONVIEW_MODES <= GUI_SKELETONVIEW_VIEWPORT) &&
                    (GUI_SKELETONVIEW_CONTROL + GUI_SKELETONVIEW_CONTROLS <= GUI_SKELETONVIEW_ROWS),

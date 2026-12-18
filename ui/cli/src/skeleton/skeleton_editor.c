@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor.c: the tabs open as a skeleton, and the reads of the store for the editor on show. Each step loads
 // the count of every put. A change of the count reads the head again. A new sheet of the file reads the rows of the
-// tree from the text of the view. It also reads the frame on show and its bones once
+// tree and the Dopesheet from the text of the view. It also reads the frame on show and its bones once
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/arith/arith.h"
@@ -93,6 +93,11 @@ void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
     editor->span = (CliSheetSpan){0};
     editor->at = 0u;
     editor->playing = 0;
+    editor->sheet_rows = 0u;
+    editor->key_count = 0u;
+    editor->expansions = 0u;
+    editor->sheet_first = 0u;
+    editor->selected = 0u;
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;
 }
@@ -115,8 +120,8 @@ void skeleton_editor_frame_read(void)
     }
 }
 
-// A new sheet of the file read: its head, the rows of the tree, the active animation, and the frame on show. 1 where
-// the puts of the file changed
+// A new sheet of the file read: its head, the rows of the tree, the active animation, the Dopesheet, and the frame on
+// show. 1 where the puts of the file changed
 static int skeleton_sheet_read(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
@@ -137,6 +142,7 @@ static int skeleton_sheet_read(void)
     }
     skeleton_editor_tree_read();
     skeleton_editor_span_found();
+    skeleton_editor_sheet_read();
     skeleton_editor_frame_read();
     return 1;
 }
@@ -163,7 +169,14 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
                                                 .span = &editor->span,
                                                 .at = editor->at,
                                                 .playing = editor->playing,
-                                                .loop = editor->loop};
+                                                .loop = editor->loop,
+                                                .sheet = editor->sheet,
+                                                .sheet_rows = editor->sheet_rows,
+                                                .keys = editor->keys,
+                                                .key_count = editor->key_count,
+                                                .frames = editor->span.frames,
+                                                .sheet_first = editor->sheet_first,
+                                                .selected = editor->selected};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

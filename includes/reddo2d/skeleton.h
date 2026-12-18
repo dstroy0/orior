@@ -446,6 +446,8 @@ unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);
 // The attachment of `skeleton_read` in the skin `skin` and the `slot` `slot` whose name is `name`, by a binary search,
 // REDDO2D_NONE where none has it
 unsigned int reddo2d_skeleton_attachment(const Reddo2dSkeletonCfg *args);
+// The verb of the timeline `timeline`, as a key of the timeline names it. It is "event" for the timeline of events
+const char *reddo2d_skeleton_timeline(const Reddo2dSkeletonCfg *args);
 
 struct Reddo2dSkeletonCfg
 {
@@ -461,6 +463,7 @@ struct Reddo2dSkeletonCfg
     const char *name;
     unsigned int skin;
     unsigned int slot;
+    unsigned int timeline;
 };
 
 typedef struct
@@ -471,8 +474,9 @@ typedef struct
     unsigned int (*read)(const Reddo2dSkeletonCfg *args);
     unsigned int (*found)(const Reddo2dSkeletonCfg *args);
     unsigned int (*attachment)(const Reddo2dSkeletonCfg *args);
+    const char *(*timeline)(const Reddo2dSkeletonCfg *args);
 } Reddo2dSkeletonNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, found, attachment);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, found, attachment, timeline);
 EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .counted = reddo2d_skeleton_counted,
     .bytes = reddo2d_skeleton_bytes,
@@ -480,6 +484,7 @@ EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .read = reddo2d_skeleton_read,
     .found = reddo2d_skeleton_found,
     .attachment = reddo2d_skeleton_attachment,
+    .timeline = reddo2d_skeleton_timeline,
 };
 
 #endif

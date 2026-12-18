@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeletonview_internal.h: the layout of the skeleton editor and the helpers that its two files share. The layout and
-// the input are in skeletonview.c, and the draw is in skeletonview_draw.c
+// skeletonview_internal.h: the layout of the skeleton editor and the helpers that its three files share. The layout and
+// the input are in skeletonview.c, and the draw is in skeletonview_draw.c. The rows and the keys of the Dopesheet are
+// in skeletonview_sheet.c
 #ifndef GUI_WINDOW_SKELETONVIEW_INTERNAL_H
 #define GUI_WINDOW_SKELETONVIEW_INTERNAL_H
 #include "skeletonview.h"
@@ -10,6 +11,10 @@
 
 _Static_assert(GUI_SKELETONVIEW_CONTROLS == CLI_SKELETON_EDITOR_CONTROLS,
                "the view shows each control of the playback of the editor");
+_Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKELETONVIEW_SHEET) &&
+                   (GUI_SKELETONVIEW_NAMES + CLI_SKELETON_EDITOR_SHEET_ROWS <= GUI_SKELETONVIEW_MARKS) &&
+                   (GUI_SKELETONVIEW_MARKS + CLI_SKELETON_EDITOR_SHEET_ROWS <= GUI_SKELETONVIEW_KEYS),
+               "the rows of the tree, the names and the marks of the Dopesheet stand apart");
 
 // the words of the toolbar, the words of the mode switch, and the names of the icons of the controls of the playback
 extern const char *const gui_skeletonview_words[GUI_SKELETONVIEW_WORDS];
@@ -21,7 +26,11 @@ extern const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS];
 // tree at the right, the height of its row, and the first row on show.
 //
 // Last come the words of the mode switch at the top left of the viewport, and the Dopesheet at the foot with its
-// controls. The Dopesheet is empty in setup mode
+// controls. The Dopesheet is empty in setup mode.
+//
+// The parts of the Dopesheet end the record. They are the strip of its controls, the ruler of its frames, and the
+// column of the names of its rows. Then come the room of their keys under the ruler, and the pixels of one frame of
+// the ruler
 typedef struct
 {
     GuiRect bar;
@@ -35,6 +44,11 @@ typedef struct
     GuiRect modes[GUI_SKELETONVIEW_MODES];
     GuiRect sheet;
     GuiRect controls[GUI_SKELETONVIEW_CONTROLS];
+    GuiRect head;
+    GuiRect ruler;
+    GuiRect names;
+    GuiRect keys;
+    float step;
 } SkeletonviewLaid;
 
 typedef struct
@@ -48,6 +62,7 @@ typedef struct
     unsigned int at;
     GuiRect rect;
     int x;
+    int y;
     const char *text;
     unsigned long long length;
     GuiColor color;
@@ -107,5 +122,19 @@ EMBED_INLINE void skeletonview_text(const SkeletonviewCtx *args)
 void skeletonview_read(const SkeletonviewCtx *args);
 // the view drawn (skeletonview_draw.c)
 void skeletonview_drawn(const GuiWorkCfg *args);
+// The parts of the Dopesheet laid out in `laid_out` from its rectangle and the frames that `shown` gives
+// (skeletonview_sheet.c)
+void skeletonview_sheet_laid(const SkeletonviewCtx *args);
+// The number of what a press at the place of `work` finds in the Dopesheet, into its `index_out`. 1, or 0 where the
+// place is outside the rows and the ruler (skeletonview_sheet.c)
+int skeletonview_sheet_hit(const SkeletonviewCtx *args);
+// The press on the part of the Dopesheet at the index of `work` used. The answer is that of the work host, and
+// GUI_WORK_PASSED where the index is outside the Dopesheet (skeletonview_sheet.c)
+unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args);
+// the wheel over the rows of the Dopesheet scrolls them. 1, or 0 where the place is outside them (skeletonview_sheet.c)
+int skeletonview_sheet_wheel(const SkeletonviewCtx *args);
+// The ruler, the names and the keys of the Dopesheet drawn. The rows whose statement holds the line `lit` of the cursor
+// stand on the hover's ground (skeletonview_sheet.c)
+void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args);
 
 #endif

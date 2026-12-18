@@ -104,6 +104,7 @@ void cli_skeleton_editor_moded(const CliSkeletonEditorCfg *args)
     {
         play_span_read((editor->head.spans != 0u) ? 0u : REDDO2D_NONE);
         editor->at = 0u;
+        skeleton_editor_sheet_read();
     }
     skeleton_editor_frame_read();
 }
@@ -122,6 +123,7 @@ int cli_skeleton_editor_animated(const CliSkeletonEditorCfg *args)
         ordinal += (unsigned int)(editor->tree[at].kind == REDDO2D_TREE_ANIMATION);
     }
     play_span_read(ordinal);
+    skeleton_editor_sheet_read();
     editor->mode = CLI_SKELETON_EDITOR_ANIMATE;
     editor->at = 0u;
     editor->playing = 0;

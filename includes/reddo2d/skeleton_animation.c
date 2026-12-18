@@ -461,3 +461,13 @@ int skeleton_timelines_sorted(void)
     return EMBED_CALL(reddo2d_chain.verbs_sorted, Reddo2dChainCfg, .verbs = s_timelines,
                       .verbs_count = SKELETON_TIMELINES);
 }
+
+const char *reddo2d_skeleton_timeline(const Reddo2dSkeletonCfg *args)
+{
+    const char *word = "event";
+    for (unsigned int at = 0u; at < SKELETON_TIMELINES; at += 1u)
+    {
+        word = (s_timelines[at].code == args->timeline) ? s_timelines[at].verb : word;
+    }
+    return word;
+}

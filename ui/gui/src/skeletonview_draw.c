@@ -149,7 +149,7 @@ EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
 
 // The Dopesheet drawn in animate mode: its ground and the line over it, then each control of the playback. A control
 // that plays, and the loop where it is on, stand on the hover's ground. Then come the frame on show and the name of the
-// active animation
+// active animation. The rows and the keys under them draw in skeletonview_sheet.c
 EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
 {
     const GuiWorkCfg *const work = args->work;
@@ -180,13 +180,13 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
     VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
     mmgr_line_decimal(&line, shown->at, 1u);
     const int x = last.x + last.width + (2 * pad);
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = laid->sheet, .x = x, .text = number,
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = laid->head, .x = x, .text = number,
                .length = line.at, .color = palette->text);
     const unsigned int size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work);
     const float wide = EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = work->glyphs,
                                   .face = GUI_FACE_HEAD, .size = size, .text = number, .length = line.at);
     // a number's width is a few dozen pixels, far inside an int
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = laid->sheet,
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = laid->head,
                .x = x + (int)arith_ceil_f32(wide) + (2 * pad), .text = shown->span->name,
                .length = cellul.len(&(CatenaFinitaCfg){.src = shown->span->name, .cap = REDDO2D_CHAIN_BYTES}),
                .color = palette->text_2);
@@ -248,5 +248,6 @@ void skeletonview_drawn(const GuiWorkCfg *args)
     EMBED_CALL(skeletonview_modes_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_bar_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_sheet_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_sheet_rows_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
 }

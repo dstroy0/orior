@@ -93,6 +93,7 @@ const GuiIconShape gui_icons_shapes[] = {
      0u,
      0},
     {"debug", {"M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z", "M6.7 5.9v4.2L10.1 8z", NULL}, NULL, 0u, 0},
+    {"down", {"M4 6l4 4 4-4", NULL, NULL}, NULL, 0u, 0},
     {"eye", {s_logo_strokes, NULL, NULL}, NULL, 0u, 0, s_logo_box, s_logo_iris},
     {"first", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M3 3h2v10H3zM13 3v10L5.6 8z"},
     {"folder",
