@@ -299,13 +299,20 @@ the name of the skeleton. The preview only plays: the edits are in the skeleton 
 Open As `skeleton` opens the tab of a `.skeleton` as its skeleton editor, over the text in its place. Open As `text`
 gives the text back. The tab stays a view of the text, and each edit of the editor writes that text.
 
-The viewport fills the editor. The frame of the setup pose stands in its middle, at the largest whole zoom that fits,
-8 at most. The editor draws each bone over the frame, as a line from its origin to its tip. The bake gives the place of
-each bone in each frame (`bake.h`). The bone whose statement holds the cursor is lit. A press on a bone puts the cursor
-on its statement.
+The viewport fills the editor left of the tree. The frame of the setup pose stands in its middle, at the largest whole
+zoom that fits, 8 at most. The editor draws each bone over the frame, as a line from its origin to its tip. The bake
+gives the place of each bone in each frame (`bake.h`). The bone whose statement holds the cursor is lit. A press on a
+bone puts the cursor on its statement.
 
 The main toolbar of Spine stands at the foot: the tools Rotate, Translate, Scale and Shear, then the axes Local, Parent
 and World. A press on a word picks it, and the word of each pick is lit.
+
+The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
+Under a bone come its slots, then its child bones, and under a slot come its attachments, skin by skin. The groups
+Skins, Constraints, Events and Animations follow, each with its records under it. The row whose statement holds the
+cursor is lit. A press on a row puts the cursor on its statement, and thus a press on a bone's row selects the bone in
+the viewport. The wheel scrolls the rows. The tree reads the text again at each new bake, and a text that does not
+read keeps the tree of the last text that did.
 
 A drag of a bone in the setup pose moves it by the tool (`edit.h`). Rotate and Shear follow the turn of the pointer
 round the origin of the bone. Translate follows the move of the pointer, and Scale follows the stretch of the pointer

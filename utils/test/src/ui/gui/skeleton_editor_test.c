@@ -10,6 +10,9 @@
 // The main toolbar stands at the foot, with Rotate and Local on the hover's ground. A press on Translate picks it, and
 // a press on World picks the axes and keeps the tool.
 //
+// The tree stands at the right. It holds the bone, its slot and the attachment of the slot, then the groups. The row
+// whose statement holds the cursor is lit, and a press on a row puts the cursor on its statement.
+//
 // A press beside the bone puts the cursor on its statement. A drag of the bone with Translate writes its place into
 // its statement, and one undo takes back the drag. A press far from the bone takes nothing. The keys that edit a text
 // do nothing, and each other key passes on. A text that the read refuses shows its refusal
@@ -129,13 +132,64 @@ static GuiColor pixel_at(const GuiRaster *raster, int x, int y)
     return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
 }
 
-// The box of the frame at the zoom of 8, in the middle of the viewport over the toolbar. The frame is sixteen units
-// a side
+// The box of the frame at the zoom of 8, in the middle of the viewport over the toolbar and left of the tree. The
+// frame is sixteen units a side
 static GuiRect box_placed(const GuiFrame *frame)
 {
     const GuiRect rect = frame->editor;
+    const int width = rect.width - GUI_SKELETONVIEW_TREE;
     const int height = rect.height - GUI_SKELETONVIEW_BAR;
-    return (GuiRect){rect.x + ((rect.width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
+    return (GuiRect){rect.x + ((width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
+}
+
+// The tree of the square: the bone, its slot one deeper, and the attachment of the slot one deeper again. Then the
+// four groups, with the skin under Skins. The row of the bone stands on the hover's ground while the cursor is on its
+// statement. A press on the row of the slot puts the cursor on its statement, and a press on a group with no records
+// takes nothing
+static void tree_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs,
+                         const GuiPalette *palette, const char *key)
+{
+    CliSkeletonEditorShown shown;
+    EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
+    cli_check((shown.rows == 8u) && (shown.tree[0].kind == REDDO2D_TREE_BONE) && (shown.tree[0].line == 6u) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = shown.tree[0].name, .other = "root", .cap = 8ULL}) &&
+                  (shown.tree[1].kind == REDDO2D_TREE_SLOT) && (shown.tree[1].depth == 1u) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = shown.tree[1].name, .other = "body", .cap = 8ULL}) &&
+                  (shown.tree[2].kind == REDDO2D_TREE_ATTACHMENT) && (shown.tree[2].depth == 2u) &&
+                  (shown.tree[3].kind == REDDO2D_TREE_GROUP) && (shown.tree[4].kind == REDDO2D_TREE_SKIN) &&
+                  (shown.tree[5].kind == REDDO2D_TREE_GROUP) && (shown.tree[5].line == 0u),
+              "the tree holds the bone, its slot and attachment, then the groups with the skin under Skins");
+    const GuiRect rect = frame->editor;
+    const int tree_x = rect.x + rect.width - GUI_SKELETONVIEW_TREE;
+    const int row_y = rect.y + (GUI_SKELETONVIEW_ROW / 2);
+    cli_check((EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                          .x = tree_x + 20, .y = row_y) == GUI_SKELETONVIEW_ROWS) &&
+                  (EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                              .x = tree_x + 20, .y = row_y + GUI_SKELETONVIEW_ROW) == GUI_SKELETONVIEW_ROWS + 1u),
+              "the tree stands at the right of the view, a row of it under each pixel");
+    const CliViewInput on_bone = {.type = CLI_VIEW_POSITION, .row = 5ULL, .column = 0ULL};
+    view_input(key, &on_bone);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(
+        (pixel_at(raster, tree_x + GUI_SKELETONVIEW_TREE - 2, row_y) == palette->hover) &&
+            (pixel_at(raster, tree_x + GUI_SKELETONVIEW_TREE - 2, row_y + GUI_SKELETONVIEW_ROW) == palette->surface),
+        "the row whose statement holds the cursor stands on the hover's ground");
+    CliPosition cursor = {0ULL, 0ULL};
+    cli_check((EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                          .index = GUI_SKELETONVIEW_ROWS + 1u) == (int)GUI_WORK_CURSOR) &&
+                  EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 6ULL),
+              "a press on the row of the slot puts the cursor on its statement");
+    cli_check((EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                          .index = GUI_SKELETONVIEW_ROWS + 5u) == (int)GUI_WORK_TAKEN) &&
+                  (EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                              .index = GUI_SKELETONVIEW_ROWS + 8u) == (int)GUI_WORK_TAKEN),
+              "a press on a group with no records, or past the last row, takes nothing");
+    (void)EMBED_CALL(gui_work.wheel, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = tree_x + 20,
+                     .y = row_y, .rows = 3);
+    cli_check(work->scroll == 0u, "a tree whose rows all show does not scroll");
+    const CliViewInput off_bone = {.type = CLI_VIEW_POSITION, .row = 0ULL, .column = 0ULL};
+    view_input(key, &off_bone);
 }
 
 // The drag of the bone from its middle at `x`, `y`, with Translate in the axes World. One unit of the pose is eight
@@ -246,6 +300,7 @@ int program_main(int word_count, char **words)
     view_input(key, &off_bone);
 
     toolbar_checked(&raster, &work, &frame, &glyphs, palette);
+    tree_checked(&raster, &work, &frame, &glyphs, palette, key);
 
     cli_check(EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame, .glyphs = &glyphs, .x = bone_x,
                          .y = bone_y + 2) == GUI_SKELETONVIEW_VIEWPORT,
@@ -276,8 +331,9 @@ int program_main(int word_count, char **words)
     CliSkeletonEditorShown shown;
     EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
     drawn(&raster, &work, &frame, &glyphs, palette);
-    cli_check((shown.head->refusal_length != 0u) && (pixel_at(&raster, box.x + 48, box.y + 48) == palette->well),
-              "a text that the read refuses shows its refusal in place of the frame");
+    cli_check((shown.head->refusal_length != 0u) && (shown.rows == 0u) &&
+                  (pixel_at(&raster, box.x + 48, box.y + 48) == palette->well),
+              "a text that the read refuses shows its refusal in place of the frame, and no tree");
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = bad);
     cli_check(!EMBED_CALL(cli_skeleton_editor.is_open, CliSkeletonEditorCfg, .key = bad) &&
                   EMBED_CALL(cli_skeleton_editor.is_open, CliSkeletonEditorCfg, .key = key),

@@ -54,58 +54,40 @@ typedef struct
     int differs;
 } SkeletonDragWrite;
 
-// The setup of the skeleton in the text of the view posed into a pose of a temporary cell. The drag of the bone then
-// begins from that pose. The statement of that bone is at the line of the read
-static void drag_text_read(const CliEachTextLengthCfg *args)
+// The setup of `skeleton` posed into a pose of a temporary cell. The drag of the bone whose statement is at the line of
+// the read then begins from that pose, and the pose goes back
+static void drag_skeleton_posed(const Reddo2dSkeleton *skeleton, void *context)
 {
-    SkeletonDragRead *const read = (SkeletonDragRead *)args->context;
+    SkeletonDragRead *const read = (SkeletonDragRead *)context;
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    Reddo2dSkeletonCounts counts;
-    // a text under REDDO2D_FILE_BYTES fits an unsigned int
-    const unsigned int length = (unsigned int)args->length;
-    if ((args->length >= REDDO2D_FILE_BYTES) ||
-        (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = args->text, .length = length,
-                    .counts_out = &counts) != REDDO2D_READ))
+    unsigned int bone = REDDO2D_NONE;
+    // the lines of a skeleton count from 1
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        bone = ((unsigned long long)skeleton->bones[at].line == read->line + 1ULL) ? at : bone;
+    }
+    Reddo2dPose *const pose = (bone != REDDO2D_NONE)
+                                  ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_cli_skeleton_owner)
+                                  : NULL;
+    if (pose == NULL)
     {
         return;
     }
-    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
-    const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
-    void *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_skeleton_owner);
-    Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_cli_skeleton_owner);
-    Reddo2dSkeleton skeleton;
-    unsigned int line = 0u;
-    if ((cell != NULL) && (pose != NULL))
-    {
-        EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);
-        const unsigned int answer =
-            EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = args->text, .length = length,
-                       .skeleton = &skeleton, .owner = g_cli_skeleton_owner, .line_out = &line);
-        unsigned int bone = REDDO2D_NONE;
-        // the lines of a skeleton count from 1
-        for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < skeleton.count.bones); at += 1u)
-        {
-            bone = ((unsigned long long)skeleton.bones[at].line == read->line + 1ULL) ? at : bone;
-        }
-        if (bone != REDDO2D_NONE)
-        {
-            // the place of the box of a skeleton is far inside the range of a float
-            EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &skeleton, .pose = pose,
-                       .skin = REDDO2D_NONE, .x = (float)-skeleton.x, .y = (float)-skeleton.y);
-            EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
-            EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = editor->tool,
-                       .axes = editor->axes, .x = read->x, .y = read->y, .drag = &s_skeleton_drag.drag);
-            read->begun = 1;
-        }
-    }
-    if (pose != NULL)
-    {
-        g_platform_guard->buf_release(pose, g_cli_skeleton_owner);
-    }
-    if (cell != NULL)
-    {
-        g_platform_guard->buf_release(cell, g_cli_skeleton_owner);
-    }
+    // the place of the box of a skeleton is far inside the range of a float
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose, .skin = REDDO2D_NONE,
+               .x = (float)-skeleton->x, .y = (float)-skeleton->y);
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = pose);
+    EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = editor->tool,
+               .axes = editor->axes, .x = read->x, .y = read->y, .drag = &s_skeleton_drag.drag);
+    read->begun = 1;
+    g_platform_guard->buf_release(pose, g_cli_skeleton_owner);
+}
+
+// the skeleton in the text of the view read, and the drag begun from its setup pose
+static void drag_text_read(const CliEachTextLengthCfg *args)
+{
+    (void)skeleton_editor_read(&(SkeletonEditorRead){
+        .text = args->text, .length = args->length, .use = drag_skeleton_posed, .context = args->context});
 }
 
 int cli_skeleton_editor_grabbed(const CliSkeletonEditorCfg *args)

@@ -1,0 +1,85 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_editor_tree.c: the read of the text of a view into a skeleton, and the tree of the editor. The read counts
+// the tables of the text first, then takes one temporary cell at that count, and gives it back after the use.
+//
+// The tree reads the text of the view on show at each new sheet. Its rows go first into a temporary cell at their
+// count. Then each row goes into the table of the editor with the name that it shows, and the cell goes back
+#include "skeleton_editor_internal.h"
+
+#include "../editor/document.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+
+int skeleton_editor_read(const SkeletonEditorRead *args)
+{
+    Reddo2dSkeletonCounts counts;
+    if ((args->length >= REDDO2D_FILE_BYTES) ||
+        // a text under REDDO2D_FILE_BYTES fits an unsigned int
+        (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = args->text,
+                    .length = (unsigned int)args->length, .counts_out = &counts) != REDDO2D_READ))
+    {
+        return 0;
+    }
+    // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
+    const size_t bytes = (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
+    void *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_skeleton_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    Reddo2dSkeleton skeleton;
+    unsigned int line = 0u;
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);
+    // a text under REDDO2D_FILE_BYTES fits an unsigned int
+    const int read =
+        EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = args->text, .length = (unsigned int)args->length,
+                   .skeleton = &skeleton, .owner = g_cli_skeleton_owner, .line_out = &line) == REDDO2D_READ;
+    if (read)
+    {
+        args->use(&skeleton, args->context);
+    }
+    g_platform_guard->buf_release(cell, g_cli_skeleton_owner);
+    return read;
+}
+
+// The rows of the tree of `skeleton` into a temporary cell at their count. Each row goes into the table of the editor
+// with the name that it shows, and the cell goes back
+static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
+{
+    (void)context;
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const unsigned int count = EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton);
+    Reddo2dTreeRow *const rows =
+        g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dTreeRow), g_cli_skeleton_owner);
+    if (rows == NULL)
+    {
+        return;
+    }
+    const unsigned int made = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows,
+                                         .room = count, .deepest = CLI_SKELETON_EDITOR_TREE_DEEPEST);
+    // the count of a skeleton's records is inside the bounds of reddo2d.h, and so inside the table
+    editor->rows = (made < CLI_SKELETON_EDITOR_TREE_ROWS) ? made : CLI_SKELETON_EDITOR_TREE_ROWS;
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        CliSkeletonTreeRow *const row = &editor->tree[at];
+        row->kind = rows[at].kind;
+        row->depth = rows[at].depth;
+        row->line = rows[at].line;
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
+                   .src = EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = &rows[at]),
+                   .cap = REDDO2D_CHAIN_BYTES);
+    }
+    g_platform_guard->buf_release(rows, g_cli_skeleton_owner);
+}
+
+static void tree_text_read(const CliEachTextLengthCfg *args)
+{
+    (void)skeleton_editor_read(
+        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = tree_rows_made, .context = NULL});
+}
+
+void skeleton_editor_tree_read(void)
+{
+    (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = g_skeleton_editor.key,
+                     .each = tree_text_read, .context = NULL);
+}

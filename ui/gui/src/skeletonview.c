@@ -15,7 +15,8 @@ static const char *const s_words[GUI_SKELETONVIEW_WORDS] = {"Rotate", "Translate
                                                             "Local",  "Parent",    "World"};
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
-// in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame
+// in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Last come the
+// tree at the right, the height of its row, and the first row on show
 typedef struct
 {
     GuiRect bar;
@@ -23,6 +24,9 @@ typedef struct
     GuiRect viewport;
     GuiRect box;
     float units;
+    GuiRect tree;
+    int row;
+    unsigned int first;
 } SkeletonviewLaid;
 
 typedef struct
@@ -41,6 +45,9 @@ typedef struct
     GuiColor color;
     float place;
     int start;
+    unsigned long long lit;
+    const char *key;
+    unsigned long long line;
 } SkeletonviewCtx;
 
 // `pixels` of the page at the frame's scale
@@ -101,8 +108,15 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_BAR);
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GAP);
-    laid->bar = (GuiRect){rect.x, rect.y + rect.height - bar, rect.width, bar};
-    laid->viewport = (GuiRect){rect.x, rect.y, rect.width, rect.height - bar};
+    const int tree = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_TREE);
+    // the tree takes half of a narrow view at most
+    const int side = (rect.width > (2 * tree)) ? tree : (rect.width / 2);
+    const int left = rect.width - side;
+    laid->tree = (GuiRect){rect.x + left, rect.y, side, rect.height};
+    laid->row = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_ROW);
+    laid->first = (work->work != NULL) ? work->work->scroll : work->work_read->scroll;
+    laid->bar = (GuiRect){rect.x, rect.y + rect.height - bar, left, bar};
+    laid->viewport = (GuiRect){rect.x, rect.y, left, rect.height - bar};
     const unsigned int size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work);
     int x = laid->bar.x + pad;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_WORDS; at += 1u)
@@ -224,13 +238,11 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
                .clip = laid->viewport,
                .source = (CliPreviewImage){frame->page, frame->x, frame->y, frame->width, frame->height},
                .row = cli_skeleton_editor_row);
-    CliPosition cursor = {0ULL, 0ULL};
-    const int placed = EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = shown->key, .cursor = &cursor);
     for (unsigned int at = 0u; at < head->bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &shown->bones[at];
-        // the lines of a skeleton count from 1, and the line of the cursor from 0
-        const int lit = placed && ((unsigned long long)head->bone_lines[at] == cursor.line + 1ULL);
+        // the line of the cursor is the line of a statement, from 1, and 0 for none
+        const int lit = (unsigned long long)head->bone_lines[at] == args->lit;
         EMBED_CALL(
             gui_raster_color_x_0.line, GuiRasterColorX0Cfg, .raster = work->raster,
             .x0 =
@@ -245,13 +257,61 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
     }
 }
 
+// the row `at` of the tree, from the first row on show
+EMBED_INLINE GuiRect skeletonview_row_rect(const SkeletonviewCtx *args)
+{
+    const SkeletonviewLaid *const laid = args->laid;
+    // a tree holds a few thousand rows at most, and the place of a row is far inside an int
+    const int down = ((int)args->at - (int)laid->first) * laid->row;
+    return (GuiRect){laid->tree.x, laid->tree.y + down, laid->tree.width, laid->row};
+}
+
+// The tree drawn: its ground and the line at its left, then each row on show, stepped in by its depth. A group stands
+// in the second text color. The row whose statement holds the cursor of the text stands on the hover's ground
+EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GuiPalette *const palette = work->palette;
+    const SkeletonviewLaid *const laid = args->laid;
+    const CliSkeletonEditorShown *const shown = args->shown;
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->tree, .color = palette->surface);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (GuiRect){laid->tree.x, laid->tree.y, 1, laid->tree.height}, .color = palette->line);
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+    const int indent =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_INDENT);
+    const int bottom = laid->tree.y + laid->tree.height;
+    GuiRect rect = EMBED_CALL(skeletonview_row_rect, SkeletonviewCtx, .laid = laid, .at = laid->first);
+    for (unsigned int at = laid->first; (at < shown->rows) && (rect.y < bottom); at += 1u)
+    {
+        const CliSkeletonTreeRow *const row = &shown->tree[at];
+        if ((row->line != 0u) && ((unsigned long long)row->line == args->lit))
+        {
+            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->hover);
+        }
+        // a depth is CLI_SKELETON_EDITOR_TREE_DEEPEST at most
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect,
+                   .x = rect.x + pad + ((int)row->depth * indent), .text = row->name,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = REDDO2D_CHAIN_BYTES}),
+                   .color = (row->kind == REDDO2D_TREE_GROUP) ? palette->text_2 : palette->text);
+        rect.y += laid->row;
+    }
+}
+
 static void skeletonview_draw(const GuiWorkCfg *args)
 {
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    EMBED_CALL(skeletonview_viewport_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    // the lines of a skeleton count from 1, and the line of the cursor from 0
+    CliPosition cursor = {0ULL, 0ULL};
+    const unsigned long long lit =
+        EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = shown.key, .cursor = &cursor)
+            ? (cursor.line + 1ULL)
+            : 0ULL;
+    EMBED_CALL(skeletonview_viewport_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_bar_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
 }
 
 static int skeletonview_hit(const GuiWorkCfg *args)
@@ -259,6 +319,14 @@ static int skeletonview_hit(const GuiWorkCfg *args)
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    // a press on the tree is on the row under it, or past the last row where none is
+    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
+    {
+        // the place is inside the tree, and the row under it is not negative
+        const unsigned int row = laid.first + (unsigned int)((args->y - laid.tree.y) / ((laid.row > 0) ? laid.row : 1));
+        *args->index_out = GUI_SKELETONVIEW_ROWS + ((row < shown.rows) ? row : shown.rows);
+        return 1;
+    }
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_WORDS; at += 1u)
     {
         if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid.words[at], .x = args->x,
@@ -295,7 +363,18 @@ EMBED_INLINE SkeletonviewPlace skeletonview_place(const SkeletonviewCtx *args)
         (float)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GRIP) / units};
 }
 
-// A press on a word picks it. A press on a bone puts the cursor of the text on its statement, and begins its drag
+// the cursor of the text of the view `key` put on the line `line`, from 1
+EMBED_INLINE void skeletonview_cursor_put(const SkeletonviewCtx *args)
+{
+    const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = args->line - 1ULL, .column = 0ULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = args->key, .input = &placed,
+                     .err_msg = &err_msg);
+}
+
+// A press on a word picks it. A press on a row of the tree puts the cursor of the text on its statement. A press on a
+// bone does too, and begins its drag
 static unsigned int skeletonview_press(const GuiWorkCfg *args)
 {
     CliSkeletonEditorShown shown;
@@ -309,6 +388,16 @@ static unsigned int skeletonview_press(const GuiWorkCfg *args)
                    .axes = tool ? shown.axes : word - GUI_SKELETONVIEW_TOOLS);
         return GUI_WORK_TAKEN;
     }
+    if (args->index >= GUI_SKELETONVIEW_ROWS)
+    {
+        const unsigned int row = args->index - GUI_SKELETONVIEW_ROWS;
+        if ((row >= shown.rows) || (shown.tree[row].line == 0u))
+        {
+            return GUI_WORK_TAKEN;
+        }
+        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = shown.tree[row].line);
+        return GUI_WORK_CURSOR;
+    }
     if ((args->index != GUI_SKELETONVIEW_VIEWPORT) ||
         EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = laid.box))
     {
@@ -321,14 +410,31 @@ static unsigned int skeletonview_press(const GuiWorkCfg *args)
     {
         return GUI_WORK_TAKEN;
     }
-    const CliViewInput placed = {.type = CLI_VIEW_POSITION, .row = line - 1ULL, .column = 0ULL};
-    char why[CLI_ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = shown.key, .input = &placed,
-                     .err_msg = &err_msg);
+    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = line);
     (void)EMBED_CALL(cli_skeleton_editor.grabbed, CliSkeletonEditorCfg, .key = shown.key, .line = line - 1ULL,
                      .x = place.x, .y = place.y);
     return GUI_WORK_CURSOR;
+}
+
+// The wheel over the tree scrolls its rows, no further than its last row at its foot. The view takes the wheel
+// elsewhere and does nothing
+static unsigned int skeletonview_wheel(const GuiWorkCfg *args)
+{
+    CliSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
+    {
+        return GUI_WORK_TAKEN;
+    }
+    // the rows on show are the tree's height over the height of a row, not negative
+    const unsigned int seen = (unsigned int)(laid.tree.height / ((laid.row > 0) ? laid.row : 1));
+    const unsigned int most = (shown.rows > seen) ? (shown.rows - seen) : 0u;
+    // the scroll and the rows are far fewer than an int counts
+    const long long asked = (long long)laid.first + (long long)args->rows;
+    // the scroll lies between 0 and `most`, inside an unsigned int
+    args->work->scroll = (asked < 0LL) ? 0u : ((asked > (long long)most) ? most : (unsigned int)asked);
+    return GUI_WORK_TAKEN;
 }
 
 // a move of the pointer while a press holds a bone drags the bone, and its statement takes its new values
@@ -377,6 +483,7 @@ const GuiWorkTable gui_skeletonview_table = {
     .draw = skeletonview_draw,
     .hit = skeletonview_hit,
     .press = skeletonview_press,
+    .wheel = skeletonview_wheel,
     .key = skeletonview_key,
     .text = skeletonview_text_typed,
     .moved = skeletonview_moved,

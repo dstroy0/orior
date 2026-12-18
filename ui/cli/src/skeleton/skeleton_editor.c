@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor.c: the tabs open as a skeleton, and the reads of the store for the editor on show. Each step loads
 // the count of every put. A change of the count reads the head again. A new sheet of the file reads the frame of its
-// setup pose and its bones once
+// setup pose and its bones once. It also reads the rows of the tree from the text of the view
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/arith/arith.h"
@@ -88,6 +88,7 @@ void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->path, .src = path, .cap = CLI_PATH_MAX_LEN);
     editor->head = (CliSheetHead){0};
     editor->frame = (CliSheetFrame){0};
+    editor->rows = 0u;
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;
 }
@@ -130,14 +131,15 @@ int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args)
         return 0;
     }
     skeleton_setup_read();
+    skeleton_editor_tree_read();
     return 1;
 }
 
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    *args->shown_out =
-        (CliSkeletonEditorShown){editor->key, &editor->head, &editor->frame, editor->bones, editor->tool, editor->axes};
+    *args->shown_out = (CliSkeletonEditorShown){editor->key,  &editor->head, &editor->frame, editor->bones,
+                                                editor->tool, editor->axes,  editor->tree,   editor->rows};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

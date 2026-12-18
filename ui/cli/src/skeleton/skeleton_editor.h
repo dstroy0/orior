@@ -11,11 +11,15 @@
 // from the top left of the frame. One unit is a pixel of the frame.
 //
 // The main toolbar picks the tool, Rotate, Translate, Scale or Shear, and the axes, Local, Parent or World. A press on
-// a bone selects it. A drag of the bone
-// moves it by the tool in the axes, and the statement of the bone takes its new values. The writes of one drag undo as
-// one step (skeleton_editor.c, skeleton_editor_drag.c)
+// a bone selects it. A drag of the bone moves it by the tool in the axes, and the statement of the bone takes its new
+// values. The writes of one drag undo as one step (skeleton_editor.c, skeleton_editor_drag.c).
+//
+// The tree shows the bones as a hierarchy, with their slots and attachments, then the skins, the constraints, the
+// events and the animations (reddo2d/tree.h). Each new sheet reads the text of the view again for the tree. A text
+// that does not read keeps the tree of the last text that did (skeleton_editor_tree.c)
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
+#include "../../../../includes/reddo2d/tree.h"
 #include "../preview/preview.h"
 #include "../servers/sheets.h"
 
@@ -23,9 +27,26 @@ typedef struct CliSkeletonEditorCfg CliSkeletonEditorCfg;
 
 // the tabs open as a skeleton at most
 #define CLI_SKELETON_EDITOR_TABS 16u
+// The rows of the tree at most: its groups, and the most records of each kind that a skeleton holds. Then the deepest
+// depth that a row shows
+#define CLI_SKELETON_EDITOR_TREE_ROWS                                                                                  \
+    (REDDO2D_TREE_GROUPS + REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_ATTACHMENTS + REDDO2D_SKINS + REDDO2D_CONSTRAINTS + \
+     REDDO2D_EVENTS + REDDO2D_ANIMATIONS)
+#define CLI_SKELETON_EDITOR_TREE_DEEPEST 16u
 
-// What the viewport shows: the key of the view on show, the head of the sheet, the frame of the setup pose, and its
-// bones. Then the tool and the axes of the main toolbar. The head has puts of 0 before the first bake of the text
+// A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
+// with no records has the line 0. Last comes the name that the row shows
+typedef struct
+{
+    unsigned int kind;
+    unsigned int depth;
+    unsigned int line;
+    char name[REDDO2D_CHAIN_BYTES];
+} CliSkeletonTreeRow;
+
+// What the editor shows: the key of the view on show, the head of the sheet, the frame of the setup pose, and its
+// bones. Then the tool and the axes of the main toolbar. Last, the rows of the tree and their count. The head has puts
+// of 0 before the first bake of the text
 typedef struct
 {
     const char *key;
@@ -34,6 +55,8 @@ typedef struct
     const Reddo2dBakeBone *bones;
     unsigned int tool;
     unsigned int axes;
+    const CliSkeletonTreeRow *tree;
+    unsigned int rows;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
