@@ -2236,3 +2236,24 @@ The initcheck tool of compute-sanitizer finds no read of device memory before a 
 Two causes stay open. The first is a gap in the order between the launches of the inverse tower and the narrow kernel. The second is another program that writes the build or the input files during a run. The narrow kernel can keep the first index and value outside 16 bits. A failure then compares with the lower of the host on the same coefficients.
 
 Status: measured, the six files on both builds; open, the failure of B8A at site 431.
+
+## The device loads a shard's grid in batches (device)
+
+The device arto loads a shard's grid in batches of tiles (2cddc484d), as its encode codes them. Each tile of a batch reads its crystal, checks it against its seal, and begins its decode. One launch then decodes the large floors of every slot of the batch. Each tile then ends its decode, closes its seal check, and goes to the writer in the grid's order. The load of `-t`, `-d` and the mount takes this path.
+
+A batch takes tiles while two bounds hold, as in the encode. The budget of `-M` holds each tile of the batch at 8 bytes a lane. The device keeps room for a lower, at 12 bytes a lane, beside the slots. The program arto gives the load its budget, and the host build keeps the load of one crystal at a time.
+
+The device's crystals are the host's byte for byte on all six files, and the roots are those of the entries above. The device's `-d` writes the SDSS cube and B8A back byte for byte. The host's `arto -t` verifies the device's crystals.
+
+Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070), with no sim on the GPU. The seconds of `arto -t` on the device at `-M 50327272`, one crystal at a time (ae98bc97b) and in batches:
+
+| file | one at a time | in batches |
+|---|---|---|
+| SDSS cube | 1.21 | 1.01 |
+| Keck LRIS | 1.67 | 0.98 |
+| HST ACS | 4.76 | 2.31 |
+| JWST NIRCam | 11.02 | 5.08 |
+| Sentinel-2 B05 | 11.26 | 6.60 |
+| Sentinel-2 B8A | 11.38 | 6.59 |
+
+Status: measured. `arto -t` on the device decodes a grid in batches. A zarr shard still loads one image at a time.
