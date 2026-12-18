@@ -38,18 +38,18 @@ theorem add_value (x y : Nat) (hx : binary64.finite x = true) (hy : binary64.fin
     (top : (m.log2 : Int) + e ≤ 1023)
     (hsum : binary64.value x + binary64.value y = signOf negative * (m : Rat) * pow2 e) :
     binary64.finite (binary64.add x y) = true ∧
-      binary64.value (binary64.add x y) = binary64.value x + binary64.value y := by
+      binary64.value (binary64.add x y) = binary64.value x + binary64.value y ∧ binary64.add x y < 2 ^ 64 := by
   by_cases m0 : m = 0
   · subst m0
     have q0 : binary64.value x + binary64.value y = 0 := by rw [hsum]; simp
     obtain ⟨xn, xi⟩ := not_special x hx
     obtain ⟨yn, yi⟩ := not_special y hy
-    obtain ⟨zfin, zval, -⟩ := zero_facts (binary64.sign x && binary64.sign y)
+    obtain ⟨zfin, zval, zbound⟩ := zero_facts (binary64.sign x && binary64.sign y)
     unfold Format.add
     simp only [xn, yn, xi, yi, Bool.false_eq_true, or_self, and_self, ↓reduceIte, q0]
-    exact ⟨zfin, zval⟩
-  · obtain ⟨sfin, -, sval, -⟩ := add_exact x y hx hy negative m e (by omega) hm53 he top hsum
-    exact ⟨sfin, by rw [sval, hsum]⟩
+    exact ⟨zfin, zval, zbound⟩
+  · obtain ⟨sfin, -, sval, sbound⟩ := add_exact x y hx hy negative m e (by omega) hm53 he top hsum
+    exact ⟨sfin, by rw [sval, hsum], sbound⟩
 
 /-- `==` of two finite values compares the values. -/
 theorem eq_finite (x y : Nat) (hx : binary64.finite x = true) (hy : binary64.finite y = true) :
@@ -64,14 +64,14 @@ theorem pow2_neg_one : pow2 (-1) = 1 / 2 := by
   rw [pow2_one] at h
   grind
 
-/-- The bits of 1/2: finite, of the value 1/2. -/
-theorem half_facts : binary64.finite half = true ∧ binary64.value half = 1 / 2 := by
+/-- The bits of 1/2: finite, of the value 1/2, below `2 ^ 64`. -/
+theorem half_facts : binary64.finite half = true ∧ binary64.value half = 1 / 2 ∧ half < 2 ^ 64 := by
   have h := round_exact false 1 (-1) (by decide) (by decide) (by decide) (by decide)
   have eq : signOf false * ((1 : Nat) : Rat) * pow2 (-1) = 1 / 2 := by
     rw [pow2_neg_one]
     simp [signOf]
   rw [eq] at h
-  exact ⟨h.1, h.2.2.1⟩
+  exact ⟨h.1, h.2.2.1, h.2.2.2⟩
 
 /-- The bits of -1/2: finite, of the value -1/2. -/
 theorem neg_half_facts : binary64.finite (lit (-1 / 2)) = true ∧ binary64.value (lit (-1 / 2)) = -1 / 2 := by
@@ -137,7 +137,8 @@ theorem fraction_split (x : Nat) : ∃ (s : Bool) (m : Nat) (e : Int),
 /-- The difference of finite bits and their whole part toward 0 is finite and exact. -/
 theorem fraction_exact (x : Nat) (hx : x < 2 ^ 64) (hfin : binary64.finite x = true) :
     binary64.finite (sub x (whole x)) = true ∧
-      binary64.value (sub x (whole x)) = binary64.value x - ((binary64.truncate x : Int) : Rat) := by
+      binary64.value (sub x (whole x)) = binary64.value x - ((binary64.truncate x : Int) : Rat) ∧
+      sub x (whole x) < 2 ^ 64 := by
   obtain ⟨wfin, -, wval, -⟩ := whole_value x hx hfin
   have wle : whole x ≤ x := by
     unfold Functions.whole
@@ -152,9 +153,9 @@ theorem fraction_exact (x : Nat) (hx : x < 2 ^ 64) (hfin : binary64.finite x = t
   have hsum : binary64.value x + binary64.value (binary64.neg (whole x)) = signOf s * (m : Rat) * pow2 e := by
     rw [nval, wval, ← hsplit]
     grind
-  obtain ⟨sfin, sval⟩ := add_value x (binary64.neg (whole x)) hfin nfin s m e hm he top hsum
+  obtain ⟨sfin, sval, sbound⟩ := add_value x (binary64.neg (whole x)) hfin nfin s m e hm he top hsum
   unfold Functions.sub Format.sub
-  refine ⟨sfin, ?_⟩
+  refine ⟨sfin, ?_, sbound⟩
   rw [sval, nval, wval]
   grind
 
@@ -167,8 +168,8 @@ theorem round_value (x : Nat) (hx : x < 2 ^ 64) (hfin : binary64.finite x = true
     binary64.finite (round x) = true ∧
       binary64.value (round x) = ((nearest (binary64.value x) (binary64.truncate x) : Int) : Rat) := by
   obtain ⟨wfin, -, wval, -⟩ := whole_value x hx hfin
-  obtain ⟨lfin, lval⟩ := fraction_exact x hx hfin
-  obtain ⟨hfin', hval⟩ := half_facts
+  obtain ⟨lfin, lval, -⟩ := fraction_exact x hx hfin
+  obtain ⟨hfin', hval, -⟩ := half_facts
   obtain ⟨nfin, nval⟩ := neg_half_facts
   obtain ⟨cfin, cval⟩ := ceil_value x hx hfin
   obtain ⟨ffin, fval⟩ := floor_value x hx hfin

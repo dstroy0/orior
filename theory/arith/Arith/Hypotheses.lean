@@ -1,19 +1,20 @@
 import Arith.MinMax
 import Arith.RootWhole
-import Arith.Round
+import Arith.RoundEven
 
 /-!
 # arith, the tests of the hypotheses
 
-Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`
-and `Round.lean` holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem
-hold at the same time. So no theorem holds only because no value meets its hypotheses.
+Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
+`Round.lean` and `RoundEven.lean` holds under its hypotheses. This file gives witnesses: values where all the
+hypotheses of a theorem hold at the same time. So no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `round_exact` are its ends: the least subnormal, the greatest finite double, and 1. The witnesses of
 `whole_value` are one double in each branch of `arith_whole`: 0.5 below the point, 2.5 with the point inside the
 fraction, and `2 ^ 60` past it. The witnesses of `floor_value` and `ceil_value` are 2.5 and -2.5. The witnesses of
-`round_value` are 2.5, -2.5 and 2.25, one in each branch of `arith_round`. The witnesses of `rootWhole_exact` are 0 and
-the greatest word.
+`round_value` are 2.5, -2.5 and 2.25, one in each branch of `arith_round`. The witnesses of `roundEven_value` are 2.25,
+2.75, 2.5 and 3.5, one in each branch of `arith_round_even`. The witnesses of `rootWhole_exact` are 0 and the greatest
+word.
 -/
 
 namespace Arith.Hypotheses
@@ -142,6 +143,61 @@ theorem half_gap_witness : (1 : Rat) - 1 / 2 = 1 / 2 := by grind
 
 /-- `round_nearest` takes the whole part toward 0 of the value. Each value has one. -/
 theorem nearest_witness (v : Rat) : ∃ T : Int, T = if v < 0 then -((-v).floor) else v.floor := ⟨_, rfl⟩
+
+/-! ## The round to the nearest whole value with a tie to even -/
+
+/-- The bits of 2.75. `roundEven` steps its whole part 2 up. -/
+def twoAndThreeQuarters : Nat := 0x4006000000000000
+
+/-- The bits of 3.5. `roundEven` steps its odd whole part 3 up. -/
+def threeAndHalf : Nat := 0x400C000000000000
+
+/-- `abs_value`, `whole_bound` and `roundEven_value` take finite bits below `2 ^ 64`. 2.25, 2.75, 2.5 and 3.5 meet
+them, one in each branch of `arith_round_even`: below 1/2, above 1/2, a tie with an even whole part, and a tie with an
+odd whole part. -/
+theorem roundEven_witness :
+    (twoAndQuarter < 2 ^ 64 ∧ binary64.finite twoAndQuarter = true) ∧
+      (twoAndThreeQuarters < 2 ^ 64 ∧ binary64.finite twoAndThreeQuarters = true) ∧
+      (twoAndHalf < 2 ^ 64 ∧ binary64.finite twoAndHalf = true) ∧
+      (threeAndHalf < 2 ^ 64 ∧ binary64.finite threeAndHalf = true) := by
+  decide
+
+/-- `sign_of_pos` takes a value above 0, and `sign_of_neg` a value below 0. 1 and -1 are such values. -/
+theorem sign_witness : 0 < binary64.value one ∧ binary64.value (binary64.neg one) < 0 := by
+  obtain ⟨-, -, nval, -⟩ := neg_facts one one_facts.2.2.2 one_facts.1
+  rw [nval, one_facts.2.2.1]
+  exact ⟨by decide, by decide⟩
+
+/-- `mul_value` at 1 and 1: a product of 1, the significand 1 at the power 0. -/
+theorem mul_witness :
+    binary64.finite one = true ∧ 1 < 2 ^ 53 ∧ -1074 ≤ (0 : Int) ∧ ((Nat.log2 1 : Nat) : Int) + 0 ≤ 1023 ∧
+      binary64.value one * binary64.value one = signOf false * ((1 : Nat) : Rat) * pow2 0 := by
+  refine ⟨one_facts.1, by decide, by decide, by decide, ?_⟩
+  rw [one_facts.2.2.1, pow2_zero]
+  simp [signOf]
+
+/-- `truncate_near` and `away_value` take finite bits below `2 ^ 64` whose value is not whole. The bits of 1/2 are
+such bits: their whole part toward 0 is 0. -/
+theorem away_witness : binary64.finite Functions.half = true ∧ Functions.half < 2 ^ 64 ∧
+    binary64.value Functions.half ≠ ((binary64.truncate Functions.half : Int) : Rat) := by
+  obtain ⟨hfin, hval, hbound⟩ := half_facts
+  have two : (1 / 2 : Rat) + 1 / 2 = 1 := by grind
+  have below_one : (1 / 2 : Rat) < 1 := by
+    have pos := Arith.RoundEven.half_pos
+    generalize (1 / 2 : Rat) = h at two pos ⊢
+    grind
+  have t0 : binary64.truncate Functions.half = 0 := by
+    unfold Format.truncate
+    simp only [hval]
+    rw [ite_eq_right (Rat.not_lt.mpr (Rat.le_of_lt Arith.RoundEven.half_pos))]
+    exact floor_eq (Rat.le_of_lt Arith.RoundEven.half_pos) (by rw [Int.zero_add, Rat.intCast_one]; exact below_one)
+  refine ⟨hfin, hbound, ?_⟩
+  rw [t0, hval]
+  exact Rat.ne_of_gt Arith.RoundEven.half_pos
+
+/-- `truncate_half` takes bits that hold half of an integer. The bits of 1/2 hold half of 1. -/
+theorem truncate_half_witness : binary64.value Functions.half = ((1 : Int) : Rat) * (1 / 2) := by
+  rw [half_facts.2.1, Rat.intCast_one, Rat.one_mul]
 
 /-! ## The least, the greatest and the clamp -/
 
