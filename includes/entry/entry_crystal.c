@@ -4,6 +4,7 @@
 // again. The engine's set calls name a crystal by its set and its sample; arto names it by a path of its own. Both
 // run these. One body thus writes, checks and reads a crystal
 #include "entry_crystal.h"
+#include "../codecs/tower/tower_level.h"
 #include "../error_frame/error_note.h"
 #include "../platform/platform.h"
 #include "entry_names.h"
@@ -49,16 +50,27 @@ static unsigned int entry_word_forms(EntryPrefer prefer)
     return ((prefer.goal == ENTRY_GOAL_SIZE) || ((words & ENTRY_FORM_WORDS) == 0u)) ? words : ENTRY_FORM_WORDS;
 }
 
+// The forms of the words left after a first pass of the flat form alone (entry_batch_formed). The stream of that pass
+// may stay where the set names the tower or the flat form
+static unsigned int entry_forms_after_flat(unsigned int word_forms)
+{
+    const unsigned int stays =
+        ((word_forms & (ENTRY_FORM_WORDS | ENTRY_FORM_FLAT)) != 0u) ? (unsigned int)ENTRY_FORM_WORDS : 0u;
+    return (word_forms & (ENTRY_FORM_BYTES | ENTRY_FORM_RAW)) | stays;
+}
+
 // The stream of `lanes` in the forms that `prefer` codes, the one kept in `written`, `cells` and `floors`. `head`
 // gives the extent and the head words that no code sets. Where two forms code, the least bytes against `base` stay.
 // The words take their least form first (entry_iapx_formed), and then the ranks weigh against it. A stream on a basis
 // keeps its words. The lanes and the seal stay the same in each form.
 //
-// `coded` is 1 where `written` already holds the words' stream in `cells`, as a batch codes them on the device.
-// `kept` takes the form that stays. 1, or 0 with the error set
+// A batch codes the words on the device, and then `coded` is 1, as `written` and `cells` already hold their stream. A
+// batch can also code the byte form ahead, after its pass of the flat form. Then `ahead` holds it, else NULL. The
+// form that stays goes in `kept`. 1, or 0 with the error set
 static int entry_formed(const unsigned short *lanes, const EngineStream *head, EntryPrefer prefer,
-                        const unsigned long long *base, int coded, CompressionCells *cells, EngineStream *written,
-                        unsigned int *floors, unsigned int *kept, EngineError *error)
+                        const unsigned long long *base, int coded, const EntryBytesAhead *ahead,
+                        CompressionCells *cells, EngineStream *written, unsigned int *floors, unsigned int *kept,
+                        EngineError *error)
 {
     const unsigned int planes = entry_parent_planes(head->parent.element);
     const unsigned int allowed = (prefer.forms == 0u) ? (unsigned int)ENTRY_FORMS_ALL : prefer.forms;
@@ -71,11 +83,16 @@ static int entry_formed(const unsigned short *lanes, const EngineStream *head, E
     {
         ok = entry_iapx_encode(lanes, head->extent, planes, cells, written, floors, error);
     }
+    // the form that the batch's pass left in the stream stays (entry_batch_formed)
+    const unsigned long long passed = KREP_BASIS_FORM(written->basis);
     entry_head_words(written, head);
+    written->basis = (ahead != NULL) ? KREP_BASIS_FORMED(written->basis, passed) : written->basis;
     *kept = ENTRY_FORM_WORDS;
     // the words take their least form before the ranks weigh against them
+    const unsigned int word_forms =
+        (ahead == NULL) ? entry_word_forms(prefer) : entry_forms_after_flat(entry_word_forms(prefer));
     ok = ok && (((forms & ENTRY_FORM_WORDS) == 0u) ||
-                entry_iapx_formed(lanes, planes, entry_word_forms(prefer), cells, written, kept, error));
+                entry_iapx_formed(lanes, planes, word_forms, ahead, cells, written, kept, error));
     if (ok && ((forms & ENTRY_FORM_RANKS) != 0u))
     {
         CompressionCells rank_cells;
@@ -151,7 +168,7 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     head.leaves = side.leaves;
     head.parent = parent;
     unsigned int kept = 0u;
-    ok = ok && entry_formed(host_lanes, &head, ingest->prefer, NULL, 0, &cells, &written, &floors, &kept, error);
+    ok = ok && entry_formed(host_lanes, &head, ingest->prefer, NULL, 0, NULL, &cells, &written, &floors, &kept, error);
     record->forms |= kept;
     ok = ok && entry_seal_make(host_lanes, &written, &side, &seal, error);
     // A construction set left at the path by an earlier crystal would sit beside this one, and fail against its seal.
@@ -181,14 +198,14 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     const KrepCrystalRequest read = {ingest->crystal, &file, &back_seal, error};
     ok = ok && krep_crystal_read(&read) &&
          ((file.leaves == 0ULL) || (krep_construction_read(construction, file.leaves, &back, error) != 0)) &&
-         ENGINE_CHECK((EMBED_CALL(memor.cmp, MemoriaCfg, .src = file.extent, .other = extent,
-                                  .bytes = sizeof(extent)) == 0) &&
-                          (file.chunks == written.chunks) && (file.bits == written.bits) &&
-                          (file.lane_offset == written.lane_offset) && (file.leaves == written.leaves) &&
-                          (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &file.parent, .other = &written.parent,
-                                      .bytes = sizeof(file.parent)) == 0) &&
-                          entry_signum_same(&back_seal.roots[ENGINE_SEAL_SAMPLE], &seal.roots[ENGINE_SEAL_SAMPLE]),
-                      &file, error, ENGINE_ERROR_LOGIC) &&
+         ENGINE_CHECK(
+             (EMBED_CALL(memor.cmp, MemoriaCfg, .src = file.extent, .other = extent, .bytes = sizeof(extent)) == 0) &&
+                 (file.chunks == written.chunks) && (file.bits == written.bits) &&
+                 (file.lane_offset == written.lane_offset) && (file.leaves == written.leaves) &&
+                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &file.parent, .other = &written.parent,
+                             .bytes = sizeof(file.parent)) == 0) &&
+                 entry_signum_same(&back_seal.roots[ENGINE_SEAL_SAMPLE], &seal.roots[ENGINE_SEAL_SAMPLE]),
+             &file, error, ENGINE_ERROR_LOGIC) &&
          entry_crystal_verify(&file, &back, &back_seal, host_lanes, rebuilt, record, error) &&
          ENGINE_CHECK(entry_side_same(&back, &side), &back, error, ENGINE_ERROR_LOGIC);
     krep_crystal_release(&file);
@@ -441,10 +458,10 @@ static int entry_shard_listed(const char *shard, EntryParentFile each, void *con
          ENGINE_CHECK((indexed == count) && (parts[count - 1ULL].kind == KSH_PART_CONSTRUCTION), &indexed, error,
                       ENGINE_ERROR_LOGIC);
     const unsigned long long set_count = ok ? parts[count - 1ULL].count : 0ULL;
-    unsigned char *const set_bytes = ok ? (unsigned char *)platform_cell_taken((size_t)set_count + 1u,
-                                                                               platform_place_g_program_owner,
-                                                                               PLATFORM_TIER_TEMPORARY)
-                                        : NULL;
+    unsigned char *const set_bytes =
+        ok ? (unsigned char *)platform_cell_taken((size_t)set_count + 1u, platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY)
+           : NULL;
     KrepFileRead set = {set_bytes, set_count, 0ULL, 0};
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
@@ -796,15 +813,15 @@ static void entry_writer_tile_extent(const EntryShardWriter *writer, unsigned lo
 
 // The cells that a tiled zarr image holds across many tiles, taken before the writer's next tile. The cursor takes
 // its cells on the chunk of that tile, then the writer takes them for each chunk that streams from it. The cursor's
-// cells of its chunk before go back first. They then lie under the cells of each tile, and leave no hole as the tiles give theirs back. 1, or 0
-// with the error set
+// cells of its chunk before go back first. They then lie under the cells of each tile, and leave no hole as the tiles
+// give theirs back. 1, or 0 with the error set
 static int entry_zarr_ahead_opened(EntryShardWriter *writer, EngineError *error)
 {
     unsigned long long low[ENGINE_ARRAY_RANK];
     unsigned long long high[ENGINE_ARRAY_RANK];
     zarr_shard_tile_box(&writer->zarr, 0ULL, low, high);
-    const ZarrReadRequest read = {writer->zarr_root, writer->zarr_layout, entry_ingest_tools(), 0ULL, 0ULL, NULL,
-                                  0ULL, low, high};
+    const ZarrReadRequest read = {
+        writer->zarr_root, writer->zarr_layout, entry_ingest_tools(), 0ULL, 0ULL, NULL, 0ULL, low, high};
     zarr_cursor_opened(writer->zarr_cursor, &read);
     return zarr_shard_ahead_opened(&writer->zarr, error) == 0L;
 }
@@ -823,17 +840,16 @@ static int entry_writer_tile_read(const EntryShardWriter *writer, unsigned long 
         EngineArrayExtent extent;
         unsigned long long bytes = 0ULL;
         entry_zarr_tile_extent(writer, ahead, &extent, &bytes);
-        const ZarrReadRequest read = {writer->zarr_root, writer->zarr_layout, entry_ingest_tools(), 0ULL, 0ULL, out,
-                                      bytes, low, high};
+        const ZarrReadRequest read = {
+            writer->zarr_root, writer->zarr_layout, entry_ingest_tools(), 0ULL, 0ULL, out, bytes, low, high};
         const long long got =
             (writer->zarr_cursor != NULL) ? zarr_cursor_read(writer->zarr_cursor, &read) : zarr_read(&read);
         return ENGINE_CHECK(got == (long long)bytes, writer->zarr_root, error, ENGINE_ERROR_REQUEST);
     }
-    return (writer->parent == KREP_PARENT_TIFF)
-               ? (tiff_grid_tile_read(&writer->tiff.grid, source, entry_ingest_tools(), writer->tiff.tile + ahead, out,
-                                      error) == 0L)
-               : (fits_grid_tile_read(&writer->fits.grid, source, entry_ingest_tools(), writer->fits.tile + ahead, out,
-                                      error) == 0L);
+    return (writer->parent == KREP_PARENT_TIFF) ? (tiff_grid_tile_read(&writer->tiff.grid, source, entry_ingest_tools(),
+                                                                       writer->tiff.tile + ahead, out, error) == 0L)
+                                                : (fits_grid_tile_read(&writer->fits.grid, source, entry_ingest_tools(),
+                                                                       writer->fits.tile + ahead, out, error) == 0L);
 }
 
 // The writer's next tile from its `elements`, or NULL for a constant tile, and its next leaf where `tile` is 0. A
@@ -909,15 +925,15 @@ static int entry_shard_part(const EntryCrystalIngest *ingest, const EngineSideBy
     head.parent = parent;
     head.basis = basis;
     unsigned int kept = 0u;
-    int ok = ENGINE_CHECK(lanes != 0ULL, extent, error, ENGINE_ERROR_REQUEST) &&
-             entry_formed(host_lanes, &head, ingest->prefer, writer->base, 0, &cells, written, &floors, &kept, error);
+    int ok =
+        ENGINE_CHECK(lanes != 0ULL, extent, error, ENGINE_ERROR_REQUEST) &&
+        entry_formed(host_lanes, &head, ingest->prefer, writer->base, 0, NULL, &cells, written, &floors, &kept, error);
     record->forms |= kept;
     ok = ok && entry_seal_make(host_lanes, written, side, &seal, error);
     const unsigned long long bytes = ok ? krep_crystal_bytes(written, writer->base) : 0ULL;
     // the crystal's bytes end with this call: a cell of the temporary tier
-    unsigned char *const cell = ok ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u,
-                                                                          platform_place_g_program_owner,
-                                                                          PLATFORM_TIER_TEMPORARY)
+    unsigned char *const cell = ok ? (unsigned char *)platform_cell_taken(
+                                         (size_t)bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                                    : NULL;
     ok = ok && ENGINE_CHECK(cell != NULL, &cell, error, ENGINE_ERROR_RESOURCE);
     VerbaLinea line = mmgr_line_over((char *)cell, (size_t)bytes + 1u);
@@ -1095,10 +1111,9 @@ static int entry_tile_read(const EntryCrystalIngest *ingest, const EntryShardWri
     int ok = entry_tile_head(&extent, writer->parent, written, error);
     const unsigned long long lanes = ok ? entry_lanes(written->extent) : 0ULL;
     // the lanes first and the file's bytes above them, which go back first, and so the temporary tier ends level
-    unsigned short *const taken =
-        ok ? (unsigned short *)platform_cell_taken((size_t)lanes * sizeof(unsigned short),
-                                                   platform_place_g_program_owner, tier)
-           : NULL;
+    unsigned short *const taken = ok ? (unsigned short *)platform_cell_taken((size_t)lanes * sizeof(unsigned short),
+                                                                             platform_place_g_program_owner, tier)
+                                     : NULL;
     unsigned char *const elements =
         (taken != NULL) ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
                                                                PLATFORM_TIER_TEMPORARY)
@@ -1146,8 +1161,9 @@ static unsigned long long entry_tile_raw(const EntryShardWriter *writer)
 #define ENTRY_BATCH_TILES 16u
 
 // The bytes that a tile of a batch holds on the host for each of its lanes while other tiles of the batch work. Its
-// source lanes take 2 and its encode's room 2. Its crystal takes 2, and the crystal that the read back parses 2
-#define ENTRY_BATCH_LANE_BYTES 8ULL
+// source lanes take 2 and its encode's room 2. Its byte form takes 2 (entry_batch_formed). Its crystal takes 2, and
+// the crystal that the read back parses 2
+#define ENTRY_BATCH_LANE_BYTES 10ULL
 
 // The planes of a tile at most, one slot of the device to each: an element of 8 bytes has 4 (entry_parent_planes)
 #define ENTRY_BATCH_PLANES 4u
@@ -1213,8 +1229,7 @@ static int entry_batch_begun(const EntryCrystalIngest *ingest, const EngineSideB
                              unsigned long long *raw_bytes)
 {
     EngineError *const error = ingest->error;
-    if (!entry_tile_read(ingest, writer, ahead, PLATFORM_TIER_PERSISTENT, &tile->written, &tile->host_lanes,
-                         raw_bytes))
+    if (!entry_tile_read(ingest, writer, ahead, PLATFORM_TIER_PERSISTENT, &tile->written, &tile->host_lanes, raw_bytes))
     {
         return 0;
     }
@@ -1226,12 +1241,12 @@ static int entry_batch_begun(const EntryCrystalIngest *ingest, const EngineSideB
     unsigned long long extent[4];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = written->extent, .bytes = sizeof(extent));
     const unsigned int planes = entry_parent_planes(parent.element);
-    int *const coefficients =
-        (int *)platform_cell_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int ok = ENGINE_CHECK((lanes != 0ULL) && (planes <= ENTRY_BATCH_PLANES), extent, error,
-                                ENGINE_ERROR_REQUEST) &&
-                   entry_iapx_lifted(tile->host_lanes, extent, planes, coefficients, &tile->floors, error) &&
-                   entry_iapx_code_begun(coefficients, extent, planes, &tile->cells, written, &tile->pending, error);
+    int *const coefficients = (int *)platform_cell_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner,
+                                                         PLATFORM_TIER_TEMPORARY);
+    const int ok =
+        ENGINE_CHECK((lanes != 0ULL) && (planes <= ENTRY_BATCH_PLANES), extent, error, ENGINE_ERROR_REQUEST) &&
+        entry_iapx_lifted(tile->host_lanes, extent, planes, coefficients, &tile->floors, error) &&
+        entry_iapx_code_begun(coefficients, extent, planes, &tile->cells, written, &tile->pending, error);
     platform_cell_released(coefficients, platform_place_g_program_owner);
     written->lane_offset = lane_offset;
     written->leaves = side->leaves;
@@ -1240,21 +1255,104 @@ static int entry_batch_begun(const EntryCrystalIngest *ingest, const EngineSideB
     return ok;
 }
 
+// whether the forms of a tile's words code in its batch's pass: a tile of samples, on no basis
+static int entry_batch_formable(const EntryBatchTile *tile)
+{
+    return (tile->constant == 0) && (KREP_BASIS_RULE(tile->written.basis) == TOWER_LEVEL_NONE);
+}
+
+// The first pass of the forms of the words of each tile of a batch, after their code on the device. The workers of
+// kcr's ring code each tile's byte form. This thread codes each tile's flat form meanwhile. The byte forms then wait in
+// `ahead` for the last pass (entry_formed).
+//
+// The byte forms are in the cell `*codes`, and the caller gives it back after the seals. The pass runs where the set of
+// the words holds the flat form or the byte form, and then `*ran` is 1. 1, or 0 with the error set
+static int entry_batch_formed(const EntryCrystalIngest *ingest, EntryBatchTile *batch, unsigned int count,
+                              unsigned char **codes, EntryBytesAhead *ahead, int *ran)
+{
+    EngineError *const error = ingest->error;
+    const unsigned int word_forms = entry_word_forms(ingest->prefer);
+    const int bytes = (word_forms & ENTRY_FORM_BYTES) != 0u;
+    *codes = NULL;
+    *ran = (word_forms & (ENTRY_FORM_FLAT | ENTRY_FORM_BYTES)) != 0u;
+    if (*ran == 0)
+    {
+        return 1;
+    }
+    CompressionBytesInput inputs[ENTRY_BATCH_TILES];
+    unsigned int inputs_count = 0u;
+    unsigned long long room = 0ULL;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        ahead[at].code = NULL;
+        ahead[at].length = ~0ULL;
+        if (bytes && entry_batch_formable(&batch[at]))
+        {
+            const unsigned long long raw = 2ULL * entry_lanes(batch[at].written.extent);
+            // Explicit cast reads the lanes as their bytes, low byte first, as this host orders them
+            inputs[inputs_count].in = (const unsigned char *)batch[at].host_lanes;
+            inputs[inputs_count].count = raw;
+            inputs[inputs_count].out = NULL;
+            inputs[inputs_count].length = room;
+            inputs_count += 1u;
+            room += compression_bytes_bound(raw);
+        }
+    }
+    // the byte forms of the batch end after the seals, inside the ingest's call: a cell of the temporary tier
+    *codes = (room != 0ULL) ? (unsigned char *)platform_cell_taken((size_t)room, platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY)
+                            : NULL;
+    int ok = (room == 0ULL) || ENGINE_CHECK(*codes != NULL, codes, error, ENGINE_ERROR_RESOURCE);
+    // each input's room starts at the place in its length
+    for (unsigned int input = 0u; ok && (input < inputs_count); input += 1u)
+    {
+        inputs[input].out = *codes + inputs[input].length;
+    }
+    CompressionBytesPending pending = {NULL};
+    ok = ok && compression_bytes_begun(inputs, inputs_count, &pending, error);
+    const unsigned int first = word_forms & (ENTRY_FORM_WORDS | ENTRY_FORM_FLAT);
+    for (unsigned int at = 0u; ok && (at < count); at += 1u)
+    {
+        EntryBatchTile *const one = &batch[at];
+        unsigned int kept = 0u;
+        ok = !entry_batch_formable(one) ||
+             entry_iapx_formed(one->host_lanes, entry_parent_planes(one->written.parent.element), first, NULL,
+                               &one->cells, &one->written, &kept, error);
+    }
+    // the end runs after a failure too, as its workers read the lanes and write the cell of the codes
+    const unsigned long long bytes_begun = platform_clock_ns();
+    ok = compression_bytes_ended(&pending, error) && ok;
+    entry_phase_timed(ENTRY_PHASE_BYTES, bytes_begun);
+    unsigned int input = 0u;
+    for (unsigned int at = 0u; ok && bytes && (at < count); at += 1u)
+    {
+        if (entry_batch_formable(&batch[at]))
+        {
+            ahead[at].code = inputs[input].out;
+            ahead[at].length = inputs[input].length;
+            input += 1u;
+        }
+    }
+    return ok;
+}
+
 // The tile's code ended, then its seal, and its crystal put in a cell of its own as the shard keeps it. The crystal
-// read back from that cell opens its check, and its decode begins in the slots of the device. 1, or 0 with the error
-// set
+// read back from that cell opens its check, and its decode begins in the slots of the device. `ahead`, where not NULL,
+// holds the tile's byte form after its batch's pass of the forms (entry_batch_formed). 1, or 0 with the error set
 static int entry_batch_sealed(const EntryCrystalIngest *ingest, const EngineSideBytes *side, EntryShardWriter *writer,
-                              EntryBatchTile *tile)
+                              EntryBatchTile *tile, const EntryBytesAhead *ahead)
 {
     EngineError *const error = ingest->error;
     EngineSampleRecord *const record = ingest->record;
     EngineStream *const written = &tile->written;
     unsigned long long extent[4];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = written->extent, .bytes = sizeof(extent));
-    // the batch coded the words on the device before this call, whatever the goal
-    const EngineStream head = *written;
+    // The batch coded the words on the device before this call, whatever the goal. The head names no form, as the
+    // batch's pass can leave a form other than the tower in the stream
+    EngineStream head = *written;
+    head.basis = KREP_BASIS_FORMED(head.basis, (unsigned long long)KREP_FORM_TOWER);
     unsigned int kept = 0u;
-    int ok = entry_formed(tile->host_lanes, &head, ingest->prefer, writer->base, 1, &tile->cells, written,
+    int ok = entry_formed(tile->host_lanes, &head, ingest->prefer, writer->base, 1, ahead, &tile->cells, written,
                           &tile->floors, &kept, error) &&
              entry_seal_make(tile->host_lanes, written, side, &tile->seal, error);
     record->forms |= kept;
@@ -1304,12 +1402,11 @@ static int entry_batch_ended(const EntryCrystalIngest *ingest, EntryShardWriter 
     EngineError *const error = ingest->error;
     EngineSampleRecord *const record = ingest->record;
     const unsigned long long lanes = entry_lanes(tile->written.extent);
-    unsigned short *const again =
-        (unsigned short *)platform_cell_cleared(lanes, sizeof(unsigned short), platform_place_g_program_owner,
-                                                PLATFORM_TIER_TEMPORARY);
-    int ok = ENGINE_CHECK(again != NULL, &again, error, ENGINE_ERROR_RESOURCE) &&
-             entry_iapx_decode_ended(&tile->file, &tile->pending, tile->host_lanes, again, &record->voxels_differ,
-                                     error);
+    unsigned short *const again = (unsigned short *)platform_cell_cleared(
+        lanes, sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok =
+        ENGINE_CHECK(again != NULL, &again, error, ENGINE_ERROR_RESOURCE) &&
+        entry_iapx_decode_ended(&tile->file, &tile->pending, tile->host_lanes, again, &record->voxels_differ, error);
     if (ok != 0)
     {
         tile->opened = 0;
@@ -1401,10 +1498,15 @@ static int entry_shard_grid(const EntryCrystalIngest *ingest, const EngineSideBy
                                               &one->cells, &one->written, &one->pending, error));
             compression_pending_released(&one->pending);
         }
+        // the first pass of the words' forms, its byte forms on the workers of a ring beside its flat forms
+        unsigned char *codes = NULL;
+        EntryBytesAhead ahead[ENTRY_BATCH_TILES];
+        int ran = 0;
+        ok = ok && entry_batch_formed(ingest, batch, count, &codes, ahead, &ran);
         for (unsigned int at = 0u; ok && (at < count); at += 1u)
         {
             EntryBatchTile *const one = &batch[at];
-            ok = one->constant || entry_batch_sealed(ingest, side, writer, one);
+            ok = one->constant || entry_batch_sealed(ingest, side, writer, one, (ran != 0) ? &ahead[at] : NULL);
             // a decode that leaves the device no room for a lower decodes at once at its end
             if (ok && !one->constant && (one->pending.state != NULL) &&
                 !entry_device_room(widest * ENTRY_DEVICE_LANE_BYTES))
@@ -1412,6 +1514,7 @@ static int entry_shard_grid(const EntryCrystalIngest *ingest, const EngineSideBy
                 compression_pending_released(&one->pending);
             }
         }
+        platform_cell_released(codes, platform_place_g_program_owner);
         filled = 0u;
         for (unsigned int at = 0u; at < count; at += 1u)
         {
@@ -1499,10 +1602,10 @@ static int entry_shard_closed(const EntryCrystalIngest *ingest, const EngineSide
     // the construction set follows the crystals, a part of its own as the .kcs file beside a crystal is
     const unsigned long long construction = ok ? krep_construction_bytes(side) : 0ULL;
     // the set, the index read back and each part's bytes end with this call: cells of the temporary tier
-    unsigned char *const set = ok ? (unsigned char *)platform_cell_taken((size_t)construction + 1u,
-                                                                         platform_place_g_program_owner,
-                                                                         PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
+    unsigned char *const set =
+        ok ? (unsigned char *)platform_cell_taken((size_t)construction + 1u, platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && ENGINE_CHECK(set != NULL, &set, error, ENGINE_ERROR_RESOURCE);
     VerbaLinea line = mmgr_line_over((char *)set, (size_t)construction + 1u);
     ok = ok && krep_construction_put(&line, side, error) &&
@@ -1521,10 +1624,10 @@ static int entry_shard_closed(const EntryCrystalIngest *ingest, const EngineSide
     // The shard read back from its file must hold each part's kind, bytes and CRC-32 as the ingest checked them. Each
     // part comes from the disk alone, and the check holds one part at a time
     unsigned long long back = 0ULL;
-    KrepShardPart *const got = ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart),
-                                                                           platform_place_g_program_owner,
-                                                                           PLATFORM_TIER_TEMPORARY)
-                                  : NULL;
+    KrepShardPart *const got =
+        ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart), platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && ENGINE_CHECK(got != NULL, &got, error, ENGINE_ERROR_RESOURCE) &&
          (krep_shard_indexed(ingest->crystal, NULL, got, cells, &back, error) != 0) &&
          ENGINE_CHECK(back == (count + 1ULL), &back, error, ENGINE_ERROR_LOGIC);
@@ -1533,10 +1636,10 @@ static int entry_shard_closed(const EntryCrystalIngest *ingest, const EngineSide
         const unsigned long long kind = (part < count) ? KSH_PART_CRYSTAL : KSH_PART_CONSTRUCTION;
         ok = ENGINE_CHECK((got[part].kind == kind) && (got[part].count == part_bytes[part]), &got[part], error,
                           ENGINE_ERROR_LOGIC);
-        unsigned char *const bytes = ok ? (unsigned char *)platform_cell_taken((size_t)got[part].count + 1u,
-                                                                               platform_place_g_program_owner,
-                                                                               PLATFORM_TIER_TEMPORARY)
-                                        : NULL;
+        unsigned char *const bytes =
+            ok ? (unsigned char *)platform_cell_taken((size_t)got[part].count + 1u, platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY)
+               : NULL;
         ok = ok && ENGINE_CHECK(bytes != NULL, &bytes, error, ENGINE_ERROR_RESOURCE) &&
              (krep_shard_part_read(ingest->crystal, &got[part], bytes, error) != 0) &&
              ENGINE_CHECK(zip_crc32(bytes, got[part].count) == part_crc[part], &got[part], error, ENGINE_ERROR_LOGIC);
@@ -1768,10 +1871,10 @@ static int entry_zarr_shard_ingest(const EntryCrystalIngest *ingest)
         ok ? (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
-    EngineSignum *const roots = ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum),
-                                                                           platform_place_g_program_owner,
-                                                                           PLATFORM_TIER_TEMPORARY)
-                                   : NULL;
+    EngineSignum *const roots =
+        ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && ENGINE_CHECK((part_bytes != NULL) && (part_crc != NULL) && (roots != NULL), &part_bytes, error,
                             ENGINE_ERROR_RESOURCE);
     EntryShardWriter writer;
@@ -1799,12 +1902,12 @@ static int entry_zarr_shard_ingest(const EntryCrystalIngest *ingest)
             // an image past the budget goes as its tiles, and on the device in batches of them
             const int batched = (tiles != 0ULL) && (entry_compression_slots() != NULL);
             ok = ENGINE_CHECK(crystal < count, &crystal, error, ENGINE_ERROR_LOGIC) &&
-                 (!batched || entry_shard_grid(ingest, &side, &writer, tiles, part_bytes, part_crc, roots, &crystal,
-                                               &raw_bytes));
+                 (!batched ||
+                  entry_shard_grid(ingest, &side, &writer, tiles, part_bytes, part_crc, roots, &crystal, &raw_bytes));
             for (unsigned long long tile = 0ULL; ok && !batched && (tile < tiles); tile += 1ULL)
             {
-                ok = entry_shard_tile(ingest, &side, &writer, &part_bytes[crystal], &part_crc[crystal],
-                                      &roots[crystal], &raw_bytes);
+                ok = entry_shard_tile(ingest, &side, &writer, &part_bytes[crystal], &part_crc[crystal], &roots[crystal],
+                                      &raw_bytes);
                 crystal += 1ULL;
             }
             if (ok && (tiles == 0ULL))
@@ -1885,10 +1988,10 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
         ok ? (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
-    EngineSignum *const roots = ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum),
-                                                                           platform_place_g_program_owner,
-                                                                           PLATFORM_TIER_TEMPORARY)
-                                   : NULL;
+    EngineSignum *const roots =
+        ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && ENGINE_CHECK((part_bytes != NULL) && (part_crc != NULL) && (roots != NULL), &part_bytes, error,
                             ENGINE_ERROR_RESOURCE);
     // the writer takes each image's or tile's elements as its crystal checks, and the parent's CRC-32 with them
@@ -1912,8 +2015,8 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
         (void)mmgr_line_finish(&named);
         // a grid on the device codes its tiles in batches, each with one launch for their large floors
         const int batched = grid && (entry_compression_slots() != NULL);
-        ok = ok && (!batched || entry_shard_grid(ingest, &side, &writer, tiles, part_bytes, part_crc, roots, &crystal,
-                                                 &raw_bytes));
+        ok = ok && (!batched ||
+                    entry_shard_grid(ingest, &side, &writer, tiles, part_bytes, part_crc, roots, &crystal, &raw_bytes));
         for (unsigned long long tile = 0ULL; ok && !batched && (tile < tiles); tile += 1ULL)
         {
             const int constant = grid && entry_writer_constant(&writer, tile);
@@ -1970,8 +2073,9 @@ static int entry_shard_loaded(const char *shard, const KrepShardPart *part, cons
              (krep_crystal_parse(&crystal, &file, &seal, writer->base, error) != 0);
     platform_cell_released(bytes, platform_place_g_program_owner);
     // the shard's construction set gives the two roots that the crystal does not hold, and the sample root seals them
-    ok = ok && ENGINE_CHECK((file.leaves == side->leaves) && (file.parent.format == writer->parent), &file, error,
-                            ENGINE_ERROR_LOGIC) &&
+    ok = ok &&
+         ENGINE_CHECK((file.leaves == side->leaves) && (file.parent.format == writer->parent), &file, error,
+                      ENGINE_ERROR_LOGIC) &&
          entry_seal_shared(side, &seal, error);
     const unsigned long long lanes = ok ? entry_lanes(file.extent) : 0ULL;
     unsigned short *const rebuilt =
@@ -2301,10 +2405,10 @@ static int entry_zarr_shard_filed(const char *shard, const KrepShardPart *parts,
     EntryZarrFolder store = {{folder, error, heard, 0ULL}, side, NULL};
     const int to_file = folder != NULL;
     // the marks of the files written end with this call: a cell of the temporary tier
-    store.written = to_file ? (unsigned char *)platform_cell_cleared((size_t)side->leaves + 1u, sizeof(unsigned char),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY)
-                            : NULL;
+    store.written =
+        to_file ? (unsigned char *)platform_cell_cleared((size_t)side->leaves + 1u, sizeof(unsigned char),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                : NULL;
     EntryShardWriter writer;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &writer, .bytes = sizeof(writer), .val = 0);
     writer.parent = KREP_PARENT_ZARR;
@@ -2317,8 +2421,8 @@ static int entry_zarr_shard_filed(const char *shard, const KrepShardPart *parts,
     }
     for (unsigned long long part = 0ULL; ok && (entry_compression_slots() == NULL) && (part < images); part += 1ULL)
     {
-        ok = entry_shard_loaded(shard, &parts[part], side, &writer, zarr_shard_tiles(&writer.zarr) != 0ULL, &roots[part],
-                                record, error);
+        ok = entry_shard_loaded(shard, &parts[part], side, &writer, zarr_shard_tiles(&writer.zarr) != 0ULL,
+                                &roots[part], record, error);
     }
     const long long written = entry_writer_ended(&writer, ok, error);
     unsigned long long members = 0ULL;
@@ -2355,10 +2459,10 @@ int entry_shard_filed(const char *shard, const char *folder, const EntryFileHear
              ENGINE_CHECK(count >= 1ULL, &count, error, ENGINE_ERROR_LOGIC);
     const size_t cells = (size_t)count + 1u;
     // the parts, the roots and the construction set end with this call: cells of the temporary tier
-    KrepShardPart *const parts = ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart),
-                                                                             platform_place_g_program_owner,
-                                                                             PLATFORM_TIER_TEMPORARY)
-                                    : NULL;
+    KrepShardPart *const parts =
+        ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart), platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY)
+           : NULL;
     EngineSignum *const roots =
         ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum), platform_place_g_program_owner,
                                                    PLATFORM_TIER_TEMPORARY)

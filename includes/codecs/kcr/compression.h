@@ -116,6 +116,33 @@ extern "C"
     int compression_bytes_decode(const unsigned char *code, unsigned long long length, unsigned char *out,
                                  unsigned long long count, EngineError *error);
 
+    // One input of the byte form that a caller codes beside its other work (compression_bytes_begun). `out` takes
+    // compression_bytes_bound(count) bytes at least. The end puts the bytes of the form in `length`, as
+    // compression_bytes_encode answers them
+    typedef struct
+    {
+        const unsigned char *in;
+        unsigned long long count;
+        unsigned char *out;
+        unsigned long long length;
+    } CompressionBytesInput;
+
+    // the state of the byte form of a set of inputs while its workers code
+    typedef struct
+    {
+        void *state;
+    } CompressionBytesPending;
+
+    // The byte form of each of `count` inputs begun on the workers of a ticket ring. The caller runs its other work,
+    // then calls compression_bytes_ended. The workers take no cell, and the caller may take and give back cells
+    // meanwhile. `inputs` stays the caller's until the end. 1, or 0 with the error set and nothing pending
+    int compression_bytes_begun(CompressionBytesInput *inputs, unsigned int count, CompressionBytesPending *pending,
+                                EngineError *error);
+
+    // The end of compression_bytes_begun: the wait for its workers, then the form of each input in its `out` and
+    // `length`. Its cell goes back. 1, or 0 with the error set
+    int compression_bytes_ended(CompressionBytesPending *pending, EngineError *error);
+
     // The decode of compression_context_encode: the `bits` of `stream`, limbs least byte first, back to the
     // coefficients of `extent` in `coefficients` on the host. Each of the `planes` is a tower of its own
     typedef struct

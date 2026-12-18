@@ -3426,8 +3426,7 @@ of the words take the difference, and the ranks still beat them. The byte form o
 against 8,320,236 for the tower. The four forms do not yet apply to the ranks' lanes, as a stream of ranks keeps a basis
 of 0.
 
-Status: measured. The flat form codes one tile at a time on one core, and the byte form waits for it. The next step runs
-the blocks of a batch on the ring beside the flat form.
+Status: measured.
 
 ## The sieve reads the sites of the mosaic: ranks at each site, and a step with its remainders (R6)
 
@@ -3505,3 +3504,100 @@ Commit 2bfa2db14 of the device session changed the price of the sieve. Each crys
 four forms: the tower, flat, the byte coder and raw. On that build the HUAWEI ends at 5,037,384 bytes against 5,123,149.
 Its remainders take 96,189 bytes against 181,954, and the rest stays the same. The run took 76 s of wall time against
 31 s. The 71 sets run again on that build next.
+
+## The byte forms of a batch on the ring beside its flat forms (device)
+
+The device's batch of tiles codes the forms of the words in two passes. In the first pass, the workers of kcr's ring
+code the byte form of each tile of the batch. Meanwhile the thread of the call codes the flat form of each tile. The
+byte forms wait in one cell until the second pass. That pass weighs them and the raw form against the kept stream, then
+seals each tile.
+
+The format and the bytes do not change. Under a goal of speed the pass does not run, as the tower form alone codes.
+
+Device arto on the organoid zarr, -M 50327272, with `-p`:
+
+| phase | one tile after another | the bytes beside the flat |
+|---|---|---|
+| code | 20,609 ms | 16,743 ms |
+| flat | 118,963 ms | 87,338 ms |
+| bytes | 122,317 ms | 8,830 ms |
+| decode | 37,789 ms | 16,494 ms |
+| total | 313,639 ms | 152,940 ms |
+
+In the second column the bytes phase is the wait for the ring after the last flat form. The zarr check gives a shard of
+79,729,862 bytes, root f536e24265c5d583. The encode takes 171,945 ms, `-t` 33,802 ms and `-d` 34,855 ms. The store
+comes back byte for byte.
+
+Device arto over the six files, -M 50327272:
+
+| file | bytes | encode | test | root |
+|---|---|---|---|---|
+| SDSS cube | 3,879,266 | 6.27 s | 0.77 s | dbd486cf71ef1e0c |
+| Keck LRIS | 4,764,993 | 5.10 s | 0.78 s | 268a435a6214c32d |
+| HST ACS | 16,005,738 | 15.34 s | 1.68 s | c00ece42b7d59783 |
+| JWST NIRCam | 44,026,069 | 62.93 s | 3.87 s | f89345f63df8674a |
+| Sentinel-2 B05 | 24,051,961 | 29.72 s | 4.43 s | 9ac18d485eb54fc1 |
+| Sentinel-2 B8A | 23,968,787 | 31.76 s | 4.78 s | 4db01517d1920f59 |
+
+The SDSS cube through host arto and device arto in turn, three rounds each, with `-p`:
+
+| round | host | device | host flat | host bytes | device flat | device bytes |
+|---|---|---|---|---|---|---|
+| 1 | 13,088 ms | 9,050 ms | 5,422 ms | 2,710 ms | 6,275 ms | 1 ms |
+| 2 | 9,052 ms | 5,694 ms | 4,181 ms | 1,666 ms | 3,525 ms | 0 ms |
+| 3 | 8,919 ms | 5,736 ms | 4,068 ms | 1,654 ms | 3,524 ms | 1 ms |
+
+The device's byte form ends inside its flat form. The host codes them one after the other.
+
+Ten stacks through device arto, each written, then `arto -t`. Each gives the bytes and the kept form of the
+section above. The bytes column is the wait for the ring after the last flat form:
+
+| set | bytes | kept | flat | bytes |
+|---|---|---|---|---|
+| adv_tile | 225,101 | bytes | 1,818 ms | 97 ms |
+| adv_noise16 | 8,388,774 | raw | 1,725 ms | 337 ms |
+| adv_noise12 | 6,306,746 | flat | 1,367 ms | 275 ms |
+| adv_mask | 14,233 | flat | 388 ms | 320 ms |
+| MR-MONO2-8-16x-heart | 368,322 | flat | 661 ms | 414 ms |
+| adv_stripes | 31,897 | bytes | 1,907 ms | 74 ms |
+| OBXXXX1A_2frame | 56,193 | bytes | 273 ms | 676 ms |
+| adv_palette | 1,376,098 | bytes | 1,816 ms | 246 ms |
+| adv_checker | 30,437 | bytes | 996 ms | 134 ms |
+| adv_labels | 119,321 | bytes | 1,617 ms | 1,470 ms |
+
+The two TESS frames through device arto with each `-P`, at the budgets of the section above. Each crystal passes `arto -t`, and `arto -d` writes
+its FITS file back byte for byte:
+
+| set | -P | bytes | kept | encode | check |
+|---|---|---|---|---|---|
+| TESS s0040 2-4, tiles | none | 4,281,264 | ranks | 12,455 ms | 3,906 ms |
+| | words | 8,320,236 | words | 4,535 ms | 6,571 ms |
+| | decode | 4,281,264 | ranks | 5,388 ms | 4,958 ms |
+| | encode | 4,281,264 | ranks | 5,421 ms | 4,250 ms |
+| | ranks | 4,281,264 | ranks | 5,358 ms | 4,257 ms |
+| | size,flat,bytes | 6,298,346 | bytes | 8,698 ms | 3,154 ms |
+| TESS s0001 1-1, whole | none | 3,889,546 | ranks | 9,644 ms | 2,159 ms |
+| | words | 7,712,143 | words | 2,745 ms | 3,790 ms |
+| | decode | 3,889,546 | ranks | 2,259 ms | 2,502 ms |
+
+The size over every form on the tiles takes 12,455 ms against 21,049 for one tile after another. The engine's codec
+test passes its 7 checks.
+
+Status: measured. The zarr's flat forms set its time, at 87 s of 153. They code on one thread.
+
+## The byte form in blocks behind one call (host)
+
+The host codes a whole crystal or a part of a shard one at a time. Its byte form runs on the ring with the caller among
+the workers. Host arto over the six files, -M 50327272, gives the device's crystals, sizes and roots. A second load took
+about a third of this machine's CPU in this run. The times thus show the bytes and not the speed:
+
+| file | bytes | root |
+|---|---|---|
+| SDSS cube | 3,879,266 | dbd486cf71ef1e0c |
+| Keck LRIS | 4,764,993 | 268a435a6214c32d |
+| HST ACS | 16,005,738 | c00ece42b7d59783 |
+| JWST NIRCam | 44,026,069 | f89345f63df8674a |
+| Sentinel-2 B05 | 24,051,961 | 9ac18d485eb54fc1 |
+| Sentinel-2 B8A | 23,968,787 | 4db01517d1920f59 |
+
+Status: measured. The host's byte form waits for its flat form in each crystal.

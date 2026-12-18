@@ -344,6 +344,14 @@ extern "C"
     int entry_iapx_code_ended(const unsigned long long extent[4], unsigned int planes, CompressionCells *cells,
                               EngineStream *stream, CompressionPending *pending, EngineError *error);
 
+    // The byte form of the words of a stream, coded ahead on the workers of a ring (compression_bytes_begun). `length`
+    // is the bytes of the form at `code`
+    typedef struct
+    {
+        const unsigned char *code;
+        unsigned long long length;
+    } EntryBytesAhead;
+
     // The least form of the words of `lanes` among `forms` (EntryForm). The tower's encode already put them in `stream`
     // and `cells`. The flat form codes the lanes in kcr, the byte form codes their bytes, and the raw form holds them.
     // A form with fewer bytes than the stream and the head's basis word puts its stream in `cells`. It names itself in
@@ -352,8 +360,12 @@ extern "C"
     //
     // A crystal of a rule keeps the tower form, and a crystal of ranks keeps its own. `kept` takes the form that stays.
     // The caller sets the parent and the basis first, and seals after. 1, or 0 with the error set
-    int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned int forms, CompressionCells *cells,
-                          EngineStream *stream, unsigned int *kept, EngineError *error);
+    //
+    // `ahead`, where not NULL, holds the byte form that the caller coded ahead (compression_bytes_begun), and this call
+    // codes no byte form of its own
+    int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned int forms,
+                          const EntryBytesAhead *ahead, CompressionCells *cells, EngineStream *stream,
+                          unsigned int *kept, EngineError *error);
 
     // The decode of entry_iapx_decode in its parts. The begin waits in the slots of the device, or holds nothing where
     // the decode cannot wait. The end after the launch of the slots takes the coefficients, or decodes them at once

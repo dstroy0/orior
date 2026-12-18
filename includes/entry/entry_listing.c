@@ -4,8 +4,8 @@
 #include "../codecs/kcr/compression.h"
 #include "../codecs/tower/tower_device.h"
 #include "../codecs/tower/tower_level.h"
-#include "../file_defs/kcr/kcr.h"
 #include "../error_frame/error_note.h"
+#include "../file_defs/kcr/kcr.h"
 #include "../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "entry_crystal.h"
@@ -197,9 +197,8 @@ static long long entry_geff_array(const char *root, const char *leaf, unsigned l
         elements *= layout.extent.sizes[axis];
     }
     *rows = layout.extent.sizes[0];
-    unsigned char *const out =
-        (unsigned char *)platform_cell_taken((size_t)(elements * 8ULL) + 8u, platform_place_g_program_owner,
-                                             PLATFORM_TIER_TEMPORARY);
+    unsigned char *const out = (unsigned char *)platform_cell_taken(
+        (size_t)(elements * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ZarrReadRequest read;
     read.root = array_root;
     read.layout = &layout;
@@ -429,13 +428,12 @@ static int entry_bytes_decoded(const EngineStream *stream, unsigned short *rebui
     const unsigned long long count = entry_lanes(stream->extent);
     const unsigned long long length = stream->bits / 8ULL;
     const int raw = KREP_BASIS_FORM(stream->basis) == KREP_FORM_RAW;
-    unsigned char *const code = (unsigned char *)platform_cell_taken((size_t)length + 1u, platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned char *const code = (unsigned char *)platform_cell_taken(
+        (size_t)length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const laid =
         (raw || (code == NULL)) ? NULL
-                                : (unsigned char *)platform_cell_taken((size_t)(2ULL * count),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+                                : (unsigned char *)platform_cell_taken(
+                                      (size_t)(2ULL * count), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = ENGINE_CHECK((code != NULL) && (raw || (laid != NULL)), &code, error, ENGINE_ERROR_RESOURCE) &&
              ENGINE_CHECK(!raw || (length == (2ULL * count)), stream, error, ENGINE_ERROR_REQUEST);
     if (ok != 0)
@@ -483,7 +481,7 @@ static int entry_form_decoded(const EngineStream *stream, const unsigned short *
 {
     const unsigned long long decode_begun = platform_clock_ns();
     const int ok = (KREP_BASIS_FORM(stream->basis) == KREP_FORM_FLAT) ? entry_flat_decoded(stream, rebuilt, error)
-                                                                       : entry_bytes_decoded(stream, rebuilt, error);
+                                                                      : entry_bytes_decoded(stream, rebuilt, error);
     entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
     const unsigned long long count = entry_lanes(stream->extent);
     unsigned long long differ = 0ULL;
@@ -738,7 +736,6 @@ int entry_iapx_decode_ended(const EngineStream *stream, CompressionPending *pend
     return ok;
 }
 
-
 // The lattice `lanes` or `values` on the host lifted into `coefficients` on the device, or on the host where there is
 // none. `floors` takes the most floors of any plane. 1, or 0 with the error set
 static int entry_lattice_lifted(const unsigned short *lanes, const int *values, const unsigned long long extent[4],
@@ -912,10 +909,20 @@ static int entry_flat_coded(const unsigned short *lanes, const unsigned long lon
     return ok;
 }
 
-int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned int forms, CompressionCells *cells,
-                      EngineStream *stream, unsigned int *kept, EngineError *error)
+// the form of EntryForm that the basis word of a stream of words names (kcr.h)
+static unsigned int entry_form_named(unsigned long long basis)
 {
-    *kept = ENTRY_FORM_WORDS;
+    static const unsigned int named[KREP_FORM_LAST + 1u] = {ENTRY_FORM_WORDS, ENTRY_FORM_FLAT, ENTRY_FORM_BYTES,
+                                                            ENTRY_FORM_RAW};
+    const unsigned int form = KREP_BASIS_FORM(basis);
+    return (form <= KREP_FORM_LAST) ? named[form] : (unsigned int)ENTRY_FORM_WORDS;
+}
+
+int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned int forms,
+                      const EntryBytesAhead *ahead, CompressionCells *cells, EngineStream *stream, unsigned int *kept,
+                      EngineError *error)
+{
+    *kept = entry_form_named(stream->basis);
     // a stream of ranks keeps a basis of 0 (krep_io.c), and so it keeps its own form
     if ((KREP_BASIS_RULE(stream->basis) != TOWER_LEVEL_NONE) || (stream->ranks != 0ULL) ||
         ((forms & (ENTRY_FORM_FLAT | ENTRY_FORM_BYTES | ENTRY_FORM_RAW)) == 0u))
@@ -945,29 +952,29 @@ int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned
         stream->stream = flat.stream;
         stream->basis = KREP_BASIS_FORMED(stream->basis, KREP_FORM_FLAT);
         least = flat.bits / 8ULL;
-        *kept = ENTRY_FORM_FLAT;
     }
     compression_cells_release(&flat_cells);
     entry_phase_timed(ENTRY_PHASE_FLAT, form_begun);
-    // then the byte form, in a cell of the most bytes of its code
+    // Then the byte form, in a cell of the most bytes of its code. A code that the caller ran ahead takes no cell, and
+    // its failure set the error at its end
     const unsigned long long bytes_begun = platform_clock_ns();
     const int bytes_coded = (ok != 0) && ((forms & ENTRY_FORM_BYTES) != 0u);
     const unsigned long long bound = compression_bytes_bound(raw);
-    unsigned char *const code =
-        bytes_coded ? (unsigned char *)platform_cell_taken((size_t)bound, platform_place_g_program_owner,
-                                                           PLATFORM_TIER_TEMPORARY)
-                    : NULL;
-    ok = ok && (!bytes_coded || ENGINE_CHECK(code != NULL, &code, error, ENGINE_ERROR_RESOURCE));
+    unsigned char *const code = (bytes_coded && (ahead == NULL))
+                                    ? (unsigned char *)platform_cell_taken(
+                                          (size_t)bound, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                    : NULL;
+    ok = ok && (!bytes_coded || (ahead != NULL) || ENGINE_CHECK(code != NULL, &code, error, ENGINE_ERROR_RESOURCE));
     // Explicit cast reads the lanes as their bytes, low byte first, as this host orders them
     const unsigned long long matched =
-        (bytes_coded && (ok != 0)) ? compression_bytes_encode((const unsigned char *)lanes, raw, code, bound, error)
-                                   : ~0ULL;
+        (!bytes_coded || (ok == 0)) ? ~0ULL
+        : (ahead != NULL)           ? ahead->length
+                                    : compression_bytes_encode((const unsigned char *)lanes, raw, code, bound, error);
     ok = ok && (!bytes_coded || (matched != ~0ULL));
     if ((ok != 0) && bytes_coded && ((matched + ENTRY_FORM_HEAD_BYTES) < least))
     {
-        ok = entry_form_put(code, matched, KREP_FORM_BYTES, cells, stream, error);
+        ok = entry_form_put((ahead != NULL) ? ahead->code : code, matched, KREP_FORM_BYTES, cells, stream, error);
         least = matched;
-        *kept = ENTRY_FORM_BYTES;
     }
     platform_cell_released(code, platform_place_g_program_owner);
     // the raw form last: the lanes' bytes as they lie
@@ -975,9 +982,9 @@ int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned
     {
         // Explicit cast reads the lanes as their bytes, low byte first, as this host orders them
         ok = entry_form_put((const unsigned char *)lanes, raw, KREP_FORM_RAW, cells, stream, error);
-        *kept = ENTRY_FORM_RAW;
     }
     entry_phase_timed(ENTRY_PHASE_BYTES, bytes_begun);
+    *kept = entry_form_named(stream->basis);
     return ok;
 }
 
@@ -1213,7 +1220,7 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
 }
 
 long engine_lattice_bits(const int *values, const unsigned long long extent[4], unsigned long long *bits,
-                                    EngineError *error)
+                         EngineError *error)
 {
     if (error == NULL)
     {
