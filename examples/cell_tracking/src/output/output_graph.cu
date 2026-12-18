@@ -179,83 +179,60 @@ static unsigned long long output_view_voxels(const unsigned int view[ENGINE_AXES
     return ((plane != 0ULL) && (view[0] > (0x100000000ULL / plane))) ? 0x100000000ULL : (view[0] * plane);
 }
 
-static int output_first_reserve(OutputGraph *graph, unsigned int frames)
+// The graph's arrays, each taken once at the most frames and points of any sample. The count pass over the samples
+// finds them before the first sample fills. The arrays last for output_graph_set alone: the temporary tier. 1, or 0
+// where the pool cannot meet an array
+static int output_graph_taken(OutputGraph *graph, unsigned int frames, unsigned long long points)
 {
-    const size_t wanted = (size_t)frames + 1u;
-    if ((wanted <= graph->first_capacity) && (graph->first != NULL))
-    {
-        return 1;
-    }
-    // The graph grows to the frames of a sample's head, read before they fill, and lasts across the samples until
-    // output_graph_free. The temporary tier would leave a hole at each growth: the persistent tier
-    unsigned long long *const first = (unsigned long long *)platform_cell_grown(
-        graph->first, graph->first_capacity * sizeof(unsigned long long), wanted * sizeof(unsigned long long),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    graph->first = (first != NULL) ? first : graph->first;
-    graph->first_capacity = (first != NULL) ? wanted : graph->first_capacity;
-    return first != NULL;
-}
-
-// The graph's arrays at the sample's points, counted from its .points before they fill
-static int output_points_reserve(OutputGraph *graph, unsigned long long needed)
-{
-    if ((needed <= graph->capacity) && (graph->voxels != NULL))
-    {
-        return 1;
-    }
-    const unsigned long long wanted = needed + 1ULL;
+    const unsigned long long wanted = points + 1ULL;
     // a capacity whose widest array passes what a size_t counts errors here
     if (wanted > ((~(size_t)0) / sizeof(unsigned long long)))
     {
         return 0;
     }
     const size_t capacity = (size_t)wanted;
-    // The graph grows to the count of a sample's points, counted before it fills, and lasts across the samples until
-    // output_graph_free. The temporary tier would leave a hole at each growth: the persistent tier
-    unsigned int *const voxels = (unsigned int *)platform_cell_grown(
-        graph->voxels, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    graph->voxels = (voxels != NULL) ? voxels : graph->voxels;
-    unsigned int *const forward = (unsigned int *)platform_cell_grown(
-        graph->forward, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    graph->forward = (forward != NULL) ? forward : graph->forward;
-    unsigned int *const second = (unsigned int *)platform_cell_grown(
-        graph->second, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    graph->second = (second != NULL) ? second : graph->second;
-    unsigned int *const backward = (unsigned int *)platform_cell_grown(
-        graph->backward, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    graph->backward = (backward != NULL) ? backward : graph->backward;
-    unsigned long long *const departure = (unsigned long long *)platform_cell_grown(
-        graph->departure, graph->capacity * sizeof(unsigned long long), capacity * sizeof(unsigned long long),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    graph->departure = (departure != NULL) ? departure : graph->departure;
-    unsigned char *const outside = (unsigned char *)platform_cell_grown(
-        graph->outside, graph->capacity, capacity, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    graph->outside = (outside != NULL) ? outside : graph->outside;
-    unsigned int *const faces = (unsigned int *)platform_cell_grown(
-        graph->faces, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    graph->faces = (faces != NULL) ? faces : graph->faces;
-    const int ok = (voxels != NULL) && (forward != NULL) && (second != NULL) && (backward != NULL) &&
-                   (departure != NULL) && (outside != NULL) && (faces != NULL);
-    // a grow that failed part way leaves every array at least as long as the capacity it had
-    graph->capacity = ok ? capacity : graph->capacity;
+    const size_t first_capacity = (size_t)frames + 1u;
+    graph->first = (unsigned long long *)platform_cell_taken(first_capacity * sizeof(unsigned long long),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->voxels = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->forward = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->second = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->backward = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->departure = (unsigned long long *)platform_cell_taken(
+        capacity * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->outside =
+        (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    graph->faces = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int ok = (graph->first != NULL) && (graph->voxels != NULL) && (graph->forward != NULL) &&
+                   (graph->second != NULL) && (graph->backward != NULL) && (graph->departure != NULL) &&
+                   (graph->outside != NULL) && (graph->faces != NULL);
+    graph->capacity = ok ? capacity : 0u;
+    graph->first_capacity = ok ? first_capacity : 0u;
     return ok;
 }
 
+// 1 where the graph's arrays hold a sample of `frames` frames and `points` points
+static int output_graph_fits(const OutputGraph *graph, unsigned int frames, unsigned long long points)
+{
+    return (((size_t)frames + 1u) <= graph->first_capacity) && ((points + 1ULL) <= (unsigned long long)graph->capacity);
+}
+
+// the graph's arrays given back, the last taken first
 static void output_graph_free(OutputGraph *graph)
 {
-    platform_cell_released(graph->first, platform_place_g_program_owner);
-    platform_cell_released(graph->voxels, platform_place_g_program_owner);
-    platform_cell_released(graph->forward, platform_place_g_program_owner);
-    platform_cell_released(graph->second, platform_place_g_program_owner);
-    platform_cell_released(graph->backward, platform_place_g_program_owner);
-    platform_cell_released(graph->departure, platform_place_g_program_owner);
-    platform_cell_released(graph->outside, platform_place_g_program_owner);
     platform_cell_released(graph->faces, platform_place_g_program_owner);
+    platform_cell_released(graph->outside, platform_place_g_program_owner);
+    platform_cell_released(graph->departure, platform_place_g_program_owner);
+    platform_cell_released(graph->backward, platform_place_g_program_owner);
+    platform_cell_released(graph->second, platform_place_g_program_owner);
+    platform_cell_released(graph->forward, platform_place_g_program_owner);
+    platform_cell_released(graph->voxels, platform_place_g_program_owner);
+    platform_cell_released(graph->first, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = graph, .bytes = sizeof(*graph), .val = 0);
 }
 
@@ -492,6 +469,31 @@ static unsigned long long output_points_counted(OutputFile *points, const unsign
     return total;
 }
 
+// The frames and the points of the sample's .points, counted with no array filled. 1, or 0 where the .points does not
+// open or its head does not read. The read of the sample then names its fault
+static int output_sample_counted(const OutputRequest *request, const char *sample, unsigned int *frames,
+                                 unsigned long long *points)
+{
+    char points_path[ENGINE_PATH_CAPACITY];
+    OutputFile file;
+    unsigned int head[OUTPUT_POINTS_HEADER_WORDS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &file, .bytes = sizeof(file), .val = 0);
+    *frames = 0u;
+    *points = 0ULL;
+    // The file lasts for this call alone: the temporary tier
+    const int ok = engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points") &&
+                   output_loaded(points_path, PLATFORM_TIER_TEMPORARY, &file) &&
+                   output_read(&file, head, sizeof(head)) &&
+                   output_skip(&file, (1ULL + SCAN_READINGS) * sizeof(unsigned long long));
+    if (ok)
+    {
+        *frames = head[0];
+        *points = output_points_counted(&file, head, output_view_voxels(&head[1]));
+    }
+    output_unloaded(&file);
+    return ok;
+}
+
 static int output_graph_read(const char *sample, OutputFile *points, OutputFile *links, OutputGraph *graph)
 {
     unsigned int head[OUTPUT_POINTS_HEADER_WORDS];
@@ -543,7 +545,7 @@ static int output_graph_read(const char *sample, OutputFile *points, OutputFile 
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = graph->view, .src = &head[1], .bytes = sizeof(graph->view));
     const unsigned long long counted = output_points_counted(points, head, output_view_voxels(graph->view));
-    if ((output_first_reserve(graph, head[0]) == 0) || (output_points_reserve(graph, counted) == 0))
+    if (output_graph_fits(graph, head[0], counted) == 0)
     {
         {
             EngineNote engine_note;
@@ -1481,6 +1483,33 @@ extern "C" long output_graph_set(const OutputRequest *request)
     }
     OutputGraph graph;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &graph, .bytes = sizeof(graph), .val = 0);
+    // The count pass finds the most frames and points of any sample. The graph's arrays then take one cell each
+    unsigned int most_frames = 0u;
+    unsigned long long most_points = 0ULL;
+    for (unsigned int at = 0u; at < request->count; at += 1u)
+    {
+        unsigned int sample_frames = 0u;
+        unsigned long long sample_points = 0ULL;
+        if (output_sample_counted(request, request->samples[at], &sample_frames, &sample_points))
+        {
+            most_frames = (sample_frames > most_frames) ? sample_frames : most_frames;
+            most_points = (sample_points > most_points) ? sample_points : most_points;
+        }
+    }
+    if (output_graph_taken(&graph, most_frames, most_points) == 0)
+    {
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  output: the memory for the graph of the largest sample could not be "
+                                             "reserved");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        output_graph_free(&graph);
+        platform_cell_released(tallies, platform_place_g_program_owner);
+        return OUTPUT_ERROR;
+    }
     {
         mmgr_line_put(platform_file_line(report), "  ");
         mmgr_line_put_columns(platform_file_line(report), "sample", 24u);

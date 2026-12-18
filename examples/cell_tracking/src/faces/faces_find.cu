@@ -103,77 +103,68 @@ static unsigned int faces_crossed(unsigned int axis, long long place, long long 
     return ((place < 0LL) ? (1u << (2u * axis)) : 0u) | ((place >= extent) ? (2u << (2u * axis)) : 0u);
 }
 
-static int faces_frame_reserve(FacesFrame *frame, unsigned int count)
+// The frame's arrays, each taken once at the most points of any frame of the set. The count pass over the samples
+// finds that count before the first frame fills. The arrays last for faces_find_set alone: the temporary tier. 1, or 0
+// where the pool cannot meet an array
+static int faces_frame_taken(FacesFrame *frame, unsigned int count)
 {
-    if ((count <= frame->capacity) && (frame->voxels != NULL))
-    {
-        return 1;
-    }
     const size_t capacity = (size_t)count + 1u;
-    // The frame lasts past this call until faces_frame_released, and it grows across the files of a set. The
-    // temporary tier would leave a hole at each growth: the persistent tier
-    unsigned int *const voxels =
-        (unsigned int *)platform_cell_grown(frame->voxels, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
-                                            PLATFORM_TIER_PERSISTENT);
-    frame->voxels = (voxels != NULL) ? voxels : frame->voxels;
-    int *const places =
-        (int *)platform_cell_grown(frame->places, ENGINE_AXES * ((size_t)frame->capacity + 1u) * sizeof(int),
-                                   ENGINE_AXES * capacity * sizeof(int), platform_place_g_program_owner,
-                                   PLATFORM_TIER_PERSISTENT);
-    frame->places = (places != NULL) ? places : frame->places;
-    unsigned int *const hessian =
-        (unsigned int *)platform_cell_grown(frame->hessian, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
-                                            PLATFORM_TIER_PERSISTENT);
-    frame->hessian = (hessian != NULL) ? hessian : frame->hessian;
-    unsigned int *const in =
-        (unsigned int *)platform_cell_grown(frame->in, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
-                                            PLATFORM_TIER_PERSISTENT);
-    frame->in = (in != NULL) ? in : frame->in;
-    unsigned int *const out =
-        (unsigned int *)platform_cell_grown(frame->out, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
-                                            PLATFORM_TIER_PERSISTENT);
-    frame->out = (out != NULL) ? out : frame->out;
-    unsigned int *const ahead =
-        (unsigned int *)platform_cell_grown(frame->ahead, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
-                                            PLATFORM_TIER_PERSISTENT);
-    frame->ahead = (ahead != NULL) ? ahead : frame->ahead;
-    const int ok =
-        (voxels != NULL) && (places != NULL) && (hessian != NULL) && (in != NULL) && (out != NULL) && (ahead != NULL);
+    frame->voxels = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    frame->places = (int *)platform_cell_taken(ENGINE_AXES * capacity * sizeof(int), platform_place_g_program_owner,
+                                               PLATFORM_TIER_TEMPORARY);
+    frame->hessian = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    frame->in = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
+    frame->out = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY);
+    frame->ahead = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    const int ok = (frame->voxels != NULL) && (frame->places != NULL) && (frame->hessian != NULL) &&
+                   (frame->in != NULL) && (frame->out != NULL) && (frame->ahead != NULL);
     frame->capacity = ok ? count : 0u;
     return ok;
 }
 
+// the frame's arrays given back, the last taken first
 static void faces_frame_free(FacesFrame *frame)
 {
-    platform_cell_released(frame->voxels, platform_place_g_program_owner);
-    platform_cell_released(frame->places, platform_place_g_program_owner);
-    platform_cell_released(frame->hessian, platform_place_g_program_owner);
-    platform_cell_released(frame->in, platform_place_g_program_owner);
-    platform_cell_released(frame->out, platform_place_g_program_owner);
     platform_cell_released(frame->ahead, platform_place_g_program_owner);
+    platform_cell_released(frame->out, platform_place_g_program_owner);
+    platform_cell_released(frame->in, platform_place_g_program_owner);
+    platform_cell_released(frame->hessian, platform_place_g_program_owner);
+    platform_cell_released(frame->places, platform_place_g_program_owner);
+    platform_cell_released(frame->voxels, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = sizeof(*frame), .val = 0);
 }
 
-static int faces_words_reserve(FacesWalk *walk, size_t words)
+// The most points of any frame of the sample's .points, counted with no array filled. 1, or 0 where the .points does
+// not open or its head does not read. The walk of the sample then names its fault
+static int faces_sample_counted(const FacesRequest *request, const char *sample, unsigned int *most)
 {
-    if ((words <= walk->word_capacity) && (walk->words != NULL))
+    char points_path[ENGINE_PATH_CAPACITY];
+    PlatformFile *const points = engine_sample_path(points_path, sizeof(points_path), request->set, sample, ".points")
+                                     ? platform_file_open(points_path, "rb")
+                                     : NULL;
+    unsigned int head[FACES_SCAN_HEADER_WORDS];
+    *most = 0u;
+    int ok = (points != NULL) && faces_read(points, head, sizeof(head)) &&
+             faces_skip(points, (1ULL + SCAN_READINGS) * sizeof(unsigned long long));
+    const int headed = ok;
+    for (unsigned int frame = 0u; ok && (frame < head[0]); frame += 1u)
     {
-        return 1;
+        unsigned int count = 0u;
+        ok = faces_read(points, &count, sizeof(count)) &&
+             faces_skip(points, (unsigned long long)count * sizeof(unsigned int)) &&
+             faces_skip(points, faces_frame_bytes(count, head[4]));
+        *most = (ok && (count > *most)) ? count : *most;
     }
-    // The words grow across the files of a set. The temporary tier would leave a hole at each growth: the persistent
-    // tier
-    unsigned int *const grown =
-        (unsigned int *)platform_cell_grown(walk->words, (walk->word_capacity + 1u) * sizeof(unsigned int),
-                                            (words + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-                                            PLATFORM_TIER_PERSISTENT);
-    walk->words = (grown != NULL) ? grown : walk->words;
-    walk->word_capacity = (grown != NULL) ? words : walk->word_capacity;
-    return grown != NULL;
+    if (points != NULL)
+    {
+        (void)platform_file_close(points);
+    }
+    return headed;
 }
 
 // the CRC-64 of the whole file (includes/codecs/crc/crc.h's key), read through `chunk`, which contains FACES_CHUNK *
@@ -216,7 +207,7 @@ static int faces_frame_read(const char *sample, PlatformFile *points, PlatformFi
     unsigned int positives = 0u;
     unsigned int agreement = 0u;
     int lag[ENGINE_AXES] = {0, 0, 0};
-    int ok = faces_read(points, &count, sizeof(count)) && (count <= voxels) && faces_frame_reserve(read, count) &&
+    int ok = faces_read(points, &count, sizeof(count)) && (count <= voxels) && (count <= read->capacity) &&
              faces_read(points, read->voxels, (size_t)count * sizeof(unsigned int)) &&
              faces_skip(points, faces_frame_bytes(count, head[4]));
     ok = ok && faces_read(drift, &positives, sizeof(positives)) &&
@@ -476,7 +467,7 @@ static int faces_frame_write(const char *sample, PlatformFile *faces, const unsi
 {
     const long long extent[ENGINE_AXES] = {head[1], head[2], head[3]};
     const size_t words = 1u + (FACES_POINT_WORDS * (size_t)now->count);
-    if (faces_words_reserve(walk, words) == 0)
+    if (words > walk->word_capacity)
     {
         {
             EngineNote engine_note;
@@ -485,7 +476,7 @@ static int faces_frame_write(const char *sample, PlatformFile *faces, const unsi
             mmgr_line_put(&engine_note.line, sample);
             mmgr_line_put(&engine_note.line, ": frame ");
             mmgr_line_decimal(&engine_note.line, frame, 1u);
-            mmgr_line_put(&engine_note.line, ": the memory for its words could not be reserved");
+            mmgr_line_put(&engine_note.line, ": its words pass the count that the walk took");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
@@ -828,6 +819,36 @@ extern "C" long faces_find_set(const FacesRequest *request)
         }
         return FACES_ERROR;
     }
+    // The count pass finds the most points of any frame of any sample. The frames and the words then take one cell each
+    unsigned int most = 0u;
+    for (unsigned int at = 0u; at < request->count; at += 1u)
+    {
+        unsigned int sample_most = 0u;
+        if (faces_sample_counted(request, request->samples[at], &sample_most))
+        {
+            most = (sample_most > most) ? sample_most : most;
+        }
+    }
+    const size_t word_capacity = 1u + (FACES_POINT_WORDS * (size_t)most);
+    walk.words = (unsigned int *)platform_cell_taken((word_capacity + 1u) * sizeof(unsigned int),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    walk.word_capacity = (walk.words != NULL) ? word_capacity : 0u;
+    if ((walk.words == NULL) || (faces_frame_taken(&walk.frames[0], most) == 0) ||
+        (faces_frame_taken(&walk.frames[1], most) == 0))
+    {
+        {
+            EngineNote engine_note;
+            engine_note_begun(&engine_note);
+            mmgr_line_put(&engine_note.line, "  faces: the memory for the largest frame could not be reserved");
+            mmgr_line_ch(&engine_note.line, '\n');
+            engine_note_written(&engine_note);
+        }
+        faces_frame_free(&walk.frames[1]);
+        faces_frame_free(&walk.frames[0]);
+        platform_cell_released(walk.words, platform_place_g_program_owner);
+        platform_cell_released(walk.chunk, platform_place_g_program_owner);
+        return FACES_ERROR;
+    }
     {
         mmgr_line_put(platform_file_line(report), "  ");
         mmgr_line_put_columns(platform_file_line(report), "sample", 24u);
@@ -919,8 +940,8 @@ extern "C" long faces_find_set(const FacesRequest *request)
         mmgr_line_decimal(platform_file_line(report), totals.carried, 1u);
         mmgr_line_put(platform_file_line(report), " back-predictions carried by a link's motion\n");
     }
-    faces_frame_free(&walk.frames[0]);
     faces_frame_free(&walk.frames[1]);
+    faces_frame_free(&walk.frames[0]);
     platform_cell_released(walk.words, platform_place_g_program_owner);
     platform_cell_released(walk.chunk, platform_place_g_program_owner);
     return (failed == 0u) ? 0L : FACES_ERROR;
