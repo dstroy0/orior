@@ -1,0 +1,5 @@
+name = "NoiseCatalog"
+defaultTargets = ["NoiseCatalog"]
+
+[[lean_lib]]
+name = "NoiseCatalog"

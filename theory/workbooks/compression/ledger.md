@@ -2298,3 +2298,23 @@ Plain arto writes no seal for each of the three. A zarr store with one chunk cut
 Two failures on the way go into the record. The move of target_parse.cu into src/cu/engine/rmc (ce9b9695e) kept its climb to the tree at two folders. From rmc the climb takes four. Each read of a ruleset failed until the fix, and the host pass of clang could not see it. The construction set of the VHDL target found it.
 
 A run of record_vhdl_test.sh on the Pi then started four runs of Yosys at once. They took about 6.1 GB of 8 GB, and the kernel stopped the processes of the desktop. The VHDL checks stay with the session that works through the tiers of memory.
+
+## The catalog of noise categories in Lean (R6)
+
+The function that strips the noise treats the noise of a set as one set N* of categories. For each category it asks whether its term can come out of the frames, and whether the bytes then fall. The catalog is that set, with each category in one row. A Lean project, theory/noise_catalog, now states it. The kernel checks each theorem, with no native step.
+
+Each row names the law of a draw, its support and its memory. It also names the sums that read it, its strip and the shape of its term. Rows 1 to 30 are the rows of the noise vector integration table.
+
+Eight rows come from the literature. They are random telegraph noise, the hits of cosmic rays, white frequency noise and a random walk drift. Speckle, Rician noise, periodic interference and Ω complete them. A term has one of four shapes: a page, a depth along one axis, a coordinate list, or a scalar for each frame. A drawn category has no term. Its draws are the floor.
+
+| theorem | what it proves |
+|---|---|
+| `restore_strip`, `lane_restore_strip` | the strip of a term is a bijection, in the integers and in the 16-bit lane (C11) |
+| `sieve_le`, `sieve_lt` | a sieve that keeps a strip only where the bytes fall never ends above the baseline |
+| `rebuild`, `strip_leaves_drawn` | the strip of each list of rendered terms gives each pixel back 1:1. Where the terms are the true ones, the strip leaves the drawn field alone |
+| `sq_sum`, `diff_sq`, `frame_diff`, `transfer_line` | the identities of C18, C17, C3 and C14 |
+| `fano_thinned`, `crosstalk_*` | C16 and C20, with each quotient cleared |
+| `pigeon`, `floor_frames` | C10: N frames of k-bit draws need N k bits in each lossless code |
+| `rows_once`, `shape_iff_drawn`, `shot_drawn`, `fixed_strips`, `omega_last` | the catalog itself: each table row once, a shape exactly where a strip is, photon shot drawn, Ω last |
+
+The catalog holds 38 categories. Of those, 16 have no term and 22 have one. No C code reads the catalog yet, and no set went through the sieve.
