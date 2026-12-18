@@ -35,7 +35,8 @@
 //
 // The tabs Dopesheet and Graph stand at the right of the controls, and the tab on show stands on the hover's ground.
 // The Graph shows the curves of the record of the cursor in a plot, with Frame and Auto before its tab. A press on a
-// dot shows or hides its curves. The wheel over the plot zooms it, and a press on its ruler shows its frame.
+// dot shows or hides its curves. The wheel over the plot zooms it, and a press on its ruler shows its frame. A right
+// drag of the plot pans it, and Alt with a right drag zooms each axis apart. A right press elsewhere opens the menu.
 //
 // The keys that edit a text do nothing over the view, and Escape stays over it. Each other key passes on, and thus
 // undo takes back a drag. Open As Text gives the text back (skeletonview.c, skeletonview_draw.c)

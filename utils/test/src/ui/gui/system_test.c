@@ -283,8 +283,8 @@ int program_main(int word_count, char **words)
                   (transferred.y == 60),
               "the pointer's press and release come at their pixel");
 
-    // The press of the right button comes as its press. Its release comes as the gesture of the system for a menu at
-    // its pixel. A browser on this system opens a menu at the release of the button
+    // The press of the right button comes as its press. Its release comes as its release, then as the gesture of the
+    // system for a menu at its pixel. A browser on this system opens a menu at the release of the button
     PostMessageW(window, WM_RBUTTONDOWN, 0, (70 << 16) | 40);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
     cli_check((transferred.pointers == 3u) && (transferred.pointer == GUI_INPUT_DOWN) &&
@@ -292,9 +292,9 @@ int program_main(int word_count, char **words)
               "a right press comes as the right button's press at its pixel");
     PostMessageW(window, WM_RBUTTONUP, 0, (72 << 16) | 44);
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.pointers == 4u) && (transferred.pointer == GUI_INPUT_MENU) && (transferred.x == 44) &&
+    cli_check((transferred.pointers == 5u) && (transferred.pointer == GUI_INPUT_MENU) && (transferred.x == 44) &&
                   (transferred.y == 72),
-              "its release asks for a menu at its pixel");
+              "its release comes as the release, then asks for a menu at its pixel");
 
     // The right button on the bar that moves the window comes as it does on the client, at the pixel of the client. It
     // opens no window menu of the system. The bar of the page answers it with no menu
@@ -302,14 +302,14 @@ int program_main(int word_count, char **words)
     ClientToScreen(window, &on_bar);
     PostMessageW(window, WM_NCRBUTTONDOWN, HTCAPTION, MAKELPARAM(on_bar.x, on_bar.y));
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.pointers == 5u) && (transferred.pointer == GUI_INPUT_DOWN) &&
+    cli_check((transferred.pointers == 6u) && (transferred.pointer == GUI_INPUT_DOWN) &&
                   (transferred.button == GUI_BUTTON_RIGHT) && (transferred.x == 30) && (transferred.y == 20),
               "a right press on the bar comes as the right button's press at its client pixel");
     PostMessageW(window, WM_NCRBUTTONUP, HTCAPTION, MAKELPARAM(on_bar.x, on_bar.y));
     EMBED_CALL(gui_system_table.pumped, GuiSystemCfg, .system = system);
-    cli_check((transferred.pointers == 6u) && (transferred.pointer == GUI_INPUT_MENU) && (transferred.x == 30) &&
+    cli_check((transferred.pointers == 8u) && (transferred.pointer == GUI_INPUT_MENU) && (transferred.x == 30) &&
                   (transferred.y == 20),
-              "its release asks for a menu at its client pixel");
+              "its release comes as the release, then asks for a menu at its client pixel");
 
     // the keys gone to another window come as a blur, as a browser gives a blur to a page
     const unsigned int blurs_before = transferred.blurs;

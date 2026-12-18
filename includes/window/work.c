@@ -146,6 +146,20 @@ void gui_work_released(const GuiWorkCfg *args)
     }
 }
 
+unsigned int gui_work_right_press(const GuiWorkCfg *args)
+{
+    const GuiWorkTable *const open = args->work->open;
+    if ((open == NULL) || (open->right_press == NULL) || (args->index == GUI_WORK_NOTHING) ||
+        (args->index == GUI_WORK_OUTSIDE))
+    {
+        return GUI_WORK_PASSED;
+    }
+    const GuiWorkCfg positioned = EMBED_CALL(work_positioned, WorkCtx, .work = args);
+    const unsigned int answer = open->right_press(&positioned);
+    (void)EMBED_CALL(work_answered, WorkCtx, .work = args, .answer = answer);
+    return answer;
+}
+
 int gui_work_wheel(const GuiWorkCfg *args)
 {
     const GuiWorkTable *const open = args->work->open;

@@ -158,11 +158,36 @@ EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
     window->floated_pending = 1;
 }
 
+// A press of the right button on the view, where the view takes it, holds the view until the release of the right
+// button. Each move goes to the view
+EMBED_INLINE void window_floated_part_right_press(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const unsigned int index =
+        EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = &g_window_work, .frame = &window->floated_frame,
+                   .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+    const unsigned int answer =
+        EMBED_CALL(gui_work.right_press, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
+                   .glyphs = &window->glyphs, .index = index, .x = args->input->x, .y = args->input->y,
+                   .mods = args->input->mods, .clicks = 1u);
+    if (answer != GUI_WORK_PASSED)
+    {
+        window->floated_dragged = GUI_FLOATED_HELD_RIGHT;
+        EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = answer);
+    }
+}
+
 // A press of the left button on the view holds it until the release, and each move goes to it. A press on the preview
 // goes to the preview
 static void window_floated_part_press(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
+    if ((args->input->button == GUI_BUTTON_RIGHT) && (window->floated_part == GUI_FLOATED_WORK) &&
+        (window->floated_dragged == 0u))
+    {
+        EMBED_CALL(window_floated_part_right_press, GuiWindowCtx, .window = window, .input = args->input);
+        return;
+    }
     if (args->input->button != GUI_BUTTON_LEFT)
     {
         return;
@@ -189,10 +214,16 @@ static void window_floated_part_press(const GuiInputHandlerCfg *args)
     EMBED_CALL(window_floated_part_answered, GuiWindowCtx, .window = window, .at = (unsigned int)answer);
 }
 
+// The release of the button that holds the view ends the hold. The release of another button does nothing
 static void window_floated_part_release(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
-    if ((window->floated_dragged != 0u) && (window->floated_part == GUI_FLOATED_WORK))
+    const unsigned int held = (args->input->button == GUI_BUTTON_RIGHT) ? GUI_FLOATED_HELD_RIGHT : 1u;
+    if (window->floated_dragged != held)
+    {
+        return;
+    }
+    if (window->floated_part == GUI_FLOATED_WORK)
     {
         EMBED_CALL(gui_work.released, GuiWorkCfg, .work = &g_window_work, .frame = &window->floated_frame,
                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);

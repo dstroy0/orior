@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor_plot.c: the calls of the Graph of the skeleton editor, and the box of its plot. The box holds the
 // frame at its left, the value at its foot, the frames across it and the values up it. Frame fits the box to the
-// curves, Auto fits it at each read, and the wheel zooms it round a place
+// curves, Auto fits it at each read, and the wheel zooms it round a place. A right drag pans the box, and Alt with a
+// right drag zooms each axis of it apart
 #include "skeleton_editor_internal.h"
+
+#include "../../../../includes/arith/arith.h"
 
 // the share of the plot that a fit leaves at each side of what it fits
 #define PLOT_MARGIN 0.1f
@@ -13,6 +16,8 @@
 #define PLOT_TURNS 64
 #define PLOT_LEAST 0.001f
 #define PLOT_MOST 1000000.0f
+// the turns of the wheel that Alt with a right drag across the whole plot zooms by
+#define PLOT_STRETCH 16.0f
 
 // The least and the most frame and value that a fit holds, and whether it holds any
 typedef struct
@@ -172,4 +177,43 @@ void cli_skeleton_graph_scrolled(const CliSkeletonEditorCfg *args)
     SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int last = (editor->graph_rows != 0u) ? (editor->graph_rows - 1u) : 0u;
     editor->graph_first = (args->at < last) ? args->at : last;
+}
+
+void cli_skeleton_graph_held(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->plot_held, .src = editor->plot, .bytes = sizeof(editor->plot));
+    editor->plot_pressed[0] = args->x;
+    editor->plot_pressed[1] = args->y;
+    editor->plot_hold = 1;
+}
+
+int cli_skeleton_graph_panned(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const float places[2] = {args->x, args->y};
+    for (unsigned int axis = 0u; editor->plot_hold && (axis < 2u); axis += 1u)
+    {
+        editor->plot[axis] =
+            editor->plot_held[axis] - ((places[axis] - editor->plot_pressed[axis]) * editor->plot_held[axis + 2u]);
+    }
+    return editor->plot_hold;
+}
+
+int cli_skeleton_graph_stretched(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const float places[2] = {args->x, args->y};
+    for (unsigned int axis = 0u; editor->plot_hold && (axis < 2u); axis += 1u)
+    {
+        // a move across the whole plot is PLOT_STRETCH turns of the wheel, and a move to the right or up zooms in
+        const float turns = (editor->plot_pressed[axis] - places[axis]) * PLOT_STRETCH;
+        const float clamped = arith_min_f32(arith_max_f32(turns, -(float)PLOT_TURNS), (float)PLOT_TURNS);
+        const float asked = editor->plot_held[axis + 2u] * arith_pow_f32(PLOT_ZOOM, clamped);
+        const float room = arith_min_f32(arith_max_f32(asked, PLOT_LEAST), PLOT_MOST);
+        const float pressed = editor->plot_held[axis] + (editor->plot_pressed[axis] * editor->plot_held[axis + 2u]);
+        editor->plot[axis] = pressed - (editor->plot_pressed[axis] * room);
+        editor->plot[axis + 2u] = room;
+    }
+    return editor->plot_hold;
 }

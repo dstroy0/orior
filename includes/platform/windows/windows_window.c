@@ -1038,8 +1038,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_MBUTTONUP:
-        // the capture stays while the left button is still down, for its own release
-        if ((pixel_width & MK_LBUTTON) == 0u)
+        // the capture stays while the left or the right button is still down, for its own release
+        if ((pixel_width & (MK_LBUTTON | MK_RBUTTON)) == 0u)
         {
             ReleaseCapture();
         }
@@ -1052,6 +1052,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         return 0;
     case WM_RBUTTONDOWN:
         system->mods_alone = 0u;
+        // the capture brings the right button's release and the moves before it in from outside the window
+        SetCapture(window);
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
                    .input = &(GuiInput){.type = GUI_INPUT_DOWN,
                                         .x = GET_X_LPARAM(low),
@@ -1060,6 +1062,17 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_RBUTTONUP:
+        // the capture stays while the left or the middle button is still down, for its own release
+        if ((pixel_width & (MK_LBUTTON | MK_MBUTTON)) == 0u)
+        {
+            ReleaseCapture();
+        }
+        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
+                   .input = &(GuiInput){.type = GUI_INPUT_UP,
+                                        .x = GET_X_LPARAM(low),
+                                        .y = GET_Y_LPARAM(low),
+                                        .button = GUI_BUTTON_RIGHT,
+                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         // a browser on Windows opens a menu when the user lets go of the right button
         EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
                    .input = &(GuiInput){.type = GUI_INPUT_MENU,
@@ -1078,17 +1091,23 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         }
         POINT at = {GET_X_LPARAM(low), GET_Y_LPARAM(low)};
         ScreenToClient(window, &at);
-        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context,
-                   .input = &(GuiInput){.type = (message == WM_NCRBUTTONDOWN) ? GUI_INPUT_DOWN : GUI_INPUT_MENU,
-                                        .x = at.x,
-                                        .y = at.y,
-                                        .button = GUI_BUTTON_RIGHT,
-                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
+        // the release comes as the release of the right button, then as the menu, as on the client
+        GuiInput pressed = {.type = (message == WM_NCRBUTTONDOWN) ? GUI_INPUT_DOWN : GUI_INPUT_UP,
+                            .x = at.x,
+                            .y = at.y,
+                            .button = GUI_BUTTON_RIGHT,
+                            .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)};
+        EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = &pressed);
+        if (message == WM_NCRBUTTONUP)
+        {
+            pressed.type = GUI_INPUT_MENU;
+            EMBED_CALL(system->events->input, GuiEachInputCfg, .context = system->context, .input = &pressed);
+        }
         return 0;
     }
     case WM_LBUTTONUP:
-        // the capture stays while the middle button is still down, for its own release
-        if ((pixel_width & MK_MBUTTON) == 0u)
+        // the capture stays while the middle or the right button is still down, for its own release
+        if ((pixel_width & (MK_MBUTTON | MK_RBUTTON)) == 0u)
         {
             ReleaseCapture();
         }

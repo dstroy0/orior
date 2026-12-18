@@ -45,7 +45,11 @@
 // Then comes the line of the cursor at the last read of the rows, from 1. The whole name of the record that the rows
 // show follows. That name is empty, with `graph_each` 1, where the rows show each bone. Then come the curves whose dot
 // is on, each as the whole name of its record and its mark, and their count. A mark is the timeline and the place of
-// the curve in one number. Last come the box of the plot and whether Auto is on (skeleton_editor_graph.c)
+// the curve in one number. Then come the box of the plot and whether Auto is on (skeleton_editor_graph.c).
+//
+// The hold of the plot by the right button ends the record. First comes whether it holds. Then come the box of the
+// plot at the press and the place of the press. A place is a share of the plot, across from its left and up from its
+// foot (skeleton_editor_plot.c)
 typedef struct
 {
     char key[CLI_NAME_MAX_LEN];
@@ -105,6 +109,9 @@ typedef struct
     unsigned int shown_count;
     float plot[4];
     int graph_auto;
+    int plot_hold;
+    float plot_held[4];
+    float plot_pressed[2];
 } SkeletonEditor;
 
 // the page of a frame that names the frame of the pose bake, past every page of a sheet

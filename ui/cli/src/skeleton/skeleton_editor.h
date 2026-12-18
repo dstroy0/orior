@@ -30,7 +30,8 @@
 // The Dopesheet and the Graph are two tabs at the foot of animate mode, and one of them is on show. The Graph shows a
 // curve for each value of each timeline of the record whose statement or key holds the cursor. With no such record, it
 // shows the curves of each bone. A dot shows or hides curves, and the two tabs share one selection of keys. Frame and
-// Auto fit the plot, and the wheel zooms it (skeleton_editor_graph.c, skeleton_editor_plot.c)
+// Auto fit the plot, and the wheel zooms it. A right drag pans it, and Alt with a right drag zooms each axis apart
+// (skeleton_editor_graph.c, skeleton_editor_plot.c)
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
 #include "../../../../includes/reddo/reddo2d/dopesheet.h"
@@ -432,6 +433,15 @@ void cli_skeleton_graph_automatic(const CliSkeletonEditorCfg *args);
 void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args);
 // the first row of the Graph on show set to `at`, no further than its last row
 void cli_skeleton_graph_scrolled(const CliSkeletonEditorCfg *args);
+// A press of the right button at the place `x`, `y` begins a hold of the plot. A place is a share of the plot, across
+// from its left and up from its foot. The hold ends at the release of the editor (cli_skeleton_editor.released)
+void cli_skeleton_graph_held(const CliSkeletonEditorCfg *args);
+// The plot of the hold moved with the pointer to the place `x`, `y`, as the right drag of Spine pans it. 1, or 0 with
+// no hold
+int cli_skeleton_graph_panned(const CliSkeletonEditorCfg *args);
+// The plot of the hold zoomed round the place of the press, as Alt with the right drag of Spine zooms it. Each axis
+// zooms by the move of the pointer along it, and a move to the right or up zooms in. 1, or 0 with no hold
+int cli_skeleton_graph_stretched(const CliSkeletonEditorCfg *args);
 
 // the calls of the Graph of the skeleton editor
 typedef struct
@@ -442,8 +452,11 @@ typedef struct
     void (*automatic)(const CliSkeletonEditorCfg *args);
     void (*zoomed)(const CliSkeletonEditorCfg *args);
     void (*scrolled)(const CliSkeletonEditorCfg *args);
+    void (*held)(const CliSkeletonEditorCfg *args);
+    int (*panned)(const CliSkeletonEditorCfg *args);
+    int (*stretched)(const CliSkeletonEditorCfg *args);
 } CliSkeletonGraphNs;
-EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, zoomed, scrolled);
+EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, zoomed, scrolled, held, panned, stretched);
 EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .tabbed = cli_skeleton_graph_tabbed,
     .dotted = cli_skeleton_graph_dotted,
@@ -451,6 +464,9 @@ EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .automatic = cli_skeleton_graph_automatic,
     .zoomed = cli_skeleton_graph_zoomed,
     .scrolled = cli_skeleton_graph_scrolled,
+    .held = cli_skeleton_graph_held,
+    .panned = cli_skeleton_graph_panned,
+    .stretched = cli_skeleton_graph_stretched,
 };
 
 #endif

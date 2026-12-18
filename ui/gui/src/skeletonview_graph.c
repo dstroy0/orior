@@ -10,6 +10,7 @@
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
+#include "../../../includes/window/input_event.h"
 #include "../../cli/src/editor/view.h"
 
 // the steps between two numbers of the ruler, in frames, from the least
@@ -162,6 +163,37 @@ int skeletonview_graph_wheel(const SkeletonviewCtx *args)
     // the first row lies between 0 and the last row, inside an unsigned int
     EMBED_CALL(cli_skeleton_graph.scrolled, CliSkeletonEditorCfg, .at = (asked < 0LL) ? 0u : (unsigned int)asked);
     return 1;
+}
+
+// the place x, y of `work` as a share of the plot, across from its left and up from its foot
+EMBED_INLINE GraphPlace graph_share(const SkeletonviewCtx *args)
+{
+    const GuiRect plot = args->laid->keys;
+    // a place in the view is a few thousand pixels, far inside a float
+    const float across = (float)((plot.width > 0) ? plot.width : 1);
+    const float down = (float)((plot.height > 0) ? plot.height : 1);
+    return (GraphPlace){(float)(args->work->x - plot.x) / across, (float)(plot.y + plot.height - args->work->y) / down};
+}
+
+unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    if (!EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = args->laid->keys, .x = work->x, .y = work->y))
+    {
+        return GUI_WORK_PASSED;
+    }
+    const GraphPlace share = EMBED_CALL(graph_share, SkeletonviewCtx, .work = work, .laid = args->laid);
+    EMBED_CALL(cli_skeleton_graph.held, CliSkeletonEditorCfg, .x = share.frame, .y = share.value);
+    return GUI_WORK_TAKEN;
+}
+
+int skeletonview_graph_dragged(const SkeletonviewCtx *args)
+{
+    const GuiWorkCfg *const work = args->work;
+    const GraphPlace share = EMBED_CALL(graph_share, SkeletonviewCtx, .work = work, .laid = args->laid);
+    return ((work->mods & GUI_MOD_ALT) != 0u)
+               ? EMBED_CALL(cli_skeleton_graph.stretched, CliSkeletonEditorCfg, .x = share.frame, .y = share.value)
+               : EMBED_CALL(cli_skeleton_graph.panned, CliSkeletonEditorCfg, .x = share.frame, .y = share.value);
 }
 
 // `value` put onto `line` with `places` places after the point, GRAPH_PLACES at most

@@ -375,6 +375,10 @@ static unsigned int skeletonview_moved(const GuiWorkCfg *args)
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    if (EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
+    {
+        return GUI_WORK_TAKEN;
+    }
     const unsigned int sheet =
         EMBED_CALL(skeletonview_sheet_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     if (sheet != GUI_WORK_PASSED)
@@ -386,6 +390,18 @@ static unsigned int skeletonview_moved(const GuiWorkCfg *args)
                       .grip = place.grip)
                ? GUI_WORK_EDITED
                : GUI_WORK_TAKEN;
+}
+
+// A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. Elsewhere
+// the view passes it
+static unsigned int skeletonview_right_press(const GuiWorkCfg *args)
+{
+    CliSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    return (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
+               ? EMBED_CALL(skeletonview_graph_right_press, SkeletonviewCtx, .work = args, .laid = &laid)
+               : GUI_WORK_PASSED;
 }
 
 static void skeletonview_released(const GuiWorkCfg *args)
@@ -442,4 +458,5 @@ const GuiWorkTable gui_skeletonview_table = {
     .text = skeletonview_text_typed,
     .moved = skeletonview_moved,
     .released = skeletonview_released,
+    .right_press = skeletonview_right_press,
 };

@@ -45,6 +45,8 @@
 #define GUI_FLOATED_TOOL 0u
 #define GUI_FLOATED_WORK 1u
 #define GUI_FLOATED_PREVIEW 2u
+// the hold of the floated view by a press of the right button
+#define GUI_FLOATED_HELD_RIGHT 2u
 #include "../../../includes/window/sides.h"
 #include "stages.h"
 #include "thread.h"
@@ -295,8 +297,8 @@ typedef struct GuiWindow
     // whether it owes a frame.
     //
     // Last, what floats: a tool, or the view over the editor, or the preview (window_floated_view.c), one of
-    // GUI_FLOATED_*. With the view or the preview, no tool floats, and `floated_dragged` is 1 while a press on the view
-    // holds
+    // GUI_FLOATED_*. With the view or the preview, no tool floats. `floated_dragged` is 1 while a press of the left
+    // button on the view holds, and GUI_FLOATED_HELD_RIGHT while a press of the right button holds
     int floated_tool;
     GuiFrame floated_frame;
     unsigned int floated_dragged;
@@ -429,8 +431,12 @@ typedef struct GuiWindow
     unsigned int terminal_rows[2];
     int terminal_gripped;
     int preview_gripped;
-    // whether a press on a view of the work holds it: each move goes to it, until the release
+    // Whether a press on a view of the work holds it: each move goes to it, until the release. Then whether the right
+    // button holds it, and whether the menu of the right press that the view took is still to come. That menu goes
+    // nowhere
     int work_dragged;
+    int work_right;
+    int work_menu_skipped;
     unsigned int terminal_height;
     GuiWindowHit moved;
     int dragging;

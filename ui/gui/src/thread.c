@@ -541,7 +541,8 @@ static void view_input(const ViewThreadCtx *args)
 {
     GuiWindow *const window = &s_view.window;
     const unsigned int pressed = window->pressed;
-    const int released = args->input->type == GUI_INPUT_UP;
+    // the release of the right button holds no window control
+    const int released = (args->input->type == GUI_INPUT_UP) && (args->input->button != GUI_BUTTON_RIGHT);
     if (released)
     {
         window->pressed = GUI_HIT_CLIENT;

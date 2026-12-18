@@ -349,11 +349,11 @@ static void window_floated_move(const GuiInputHandlerCfg *args)
     window->floated_pending = 1;
 }
 
-// the release that ends a drag in a terminal's screen
+// the release of the left button that ends a drag in a terminal's screen
 static void window_floated_release(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
-    if (window->floated_dragged != 0u)
+    if ((window->floated_dragged != 0u) && (args->input->button != GUI_BUTTON_RIGHT))
     {
         EMBED_CALL(window_floated_terminal_pointed, GuiWindowCtx, .window = window, .x = args->input->x,
                    .y = args->input->y, .on = 1);

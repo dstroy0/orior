@@ -44,7 +44,10 @@ typedef struct
 // - the menu at `index`, built as the own rows of the menus: 1 where it has any, NULL for none;
 // - the view closed, with its data let go;
 // - the pointer moved to x, y while a press on the view holds, which gives one of the answers above. NULL for none;
-// - the press let go. NULL for none.
+// - the press let go. NULL for none;
+// - the control or row `index` pressed with the right button, which gives one of the answers above. A view that takes
+//   it holds the press until the release, as a press of the left button does. GUI_WORK_PASSED leaves the press to the
+//   menu of the view. NULL for none.
 struct GuiWorkTable
 {
     const char *name;
@@ -58,6 +61,7 @@ struct GuiWorkTable
     void (*close)(const GuiWorkCfg *args);
     unsigned int (*moved)(const GuiWorkCfg *args);
     void (*released)(const GuiWorkCfg *args);
+    unsigned int (*right_press)(const GuiWorkCfg *args);
 };
 
 // The calls of the host:
@@ -80,8 +84,9 @@ struct GuiWorkTable
 // view's answer, and GUI_WORK_TAKEN where the view has no call for text. The press gives the view's answer, and
 // GUI_WORK_TAKEN where the press is on no control or row of it.
 //
-// Then come the move of the pointer to x, y while a press on the view holds, which gives the view's answer. Last comes
-// the release of that press.
+// Then come the move of the pointer to x, y while a press on the view holds, which gives the view's answer. Then comes
+// the release of that press. Last comes the control or row `index` pressed with the right button. It gives the view's
+// answer, and GUI_WORK_PASSED with no view open, off the view, or where the view has no call for it.
 //
 // A press and a move hold the modifier keys down in `mods`, as GUI_MOD_* bits. A press also holds the count of the
 // presses in a row in `clicks`, 2 for a double press
@@ -98,6 +103,7 @@ int gui_work_text(const GuiWorkCfg *args);
 int gui_work_menu(const GuiWorkCfg *args);
 unsigned int gui_work_moved(const GuiWorkCfg *args);
 void gui_work_released(const GuiWorkCfg *args);
+unsigned int gui_work_right_press(const GuiWorkCfg *args);
 struct GuiWorkCfg
 {
     GuiWork *work;
@@ -137,8 +143,10 @@ typedef struct
     int (*menu)(const GuiWorkCfg *args);
     unsigned int (*moved)(const GuiWorkCfg *args);
     void (*released)(const GuiWorkCfg *args);
+    unsigned int (*right_press)(const GuiWorkCfg *args);
 } GuiWorkNs;
-EMBED_TABLE_LAYOUT(GuiWorkNs, init, open, close, is_open, draw, hit, press, wheel, key, text, menu, moved, released);
+EMBED_TABLE_LAYOUT(GuiWorkNs, init, open, close, is_open, draw, hit, press, wheel, key, text, menu, moved, released,
+                   right_press);
 EMBED_TABLE_STORAGE GuiWorkNs gui_work EMBED_UNUSED = {
     .init = gui_work_init,
     .open = gui_work_open,
@@ -153,6 +161,7 @@ EMBED_TABLE_STORAGE GuiWorkNs gui_work EMBED_UNUSED = {
     .menu = gui_work_menu,
     .moved = gui_work_moved,
     .released = gui_work_released,
+    .right_press = gui_work_right_press,
 };
 
 #endif

@@ -166,6 +166,12 @@ unsigned int skeletonview_graph_press(const SkeletonviewCtx *args);
 // The wheel over the plot zooms it, and the wheel over the names scrolls them. 1, or 0 where the place is outside
 // them (skeletonview_graph.c)
 int skeletonview_graph_wheel(const SkeletonviewCtx *args);
+// A press of the right button on the plot holds it for a drag, and the view takes it. GUI_WORK_PASSED elsewhere
+// (skeletonview_graph.c)
+unsigned int skeletonview_graph_right_press(const SkeletonviewCtx *args);
+// A move while the plot holds pans it with the pointer, and with Alt down zooms each axis apart. 1, or 0 where the
+// plot does not hold (skeletonview_graph.c)
+int skeletonview_graph_dragged(const SkeletonviewCtx *args);
 // The ruler, the names and the plot of the Graph drawn. The rows whose line is the line `lit` of the cursor stand on
 // the hover's ground (skeletonview_graph.c)
 void skeletonview_graph_draw(const SkeletonviewCtx *args);

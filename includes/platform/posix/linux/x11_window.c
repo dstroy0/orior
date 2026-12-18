@@ -1071,15 +1071,16 @@ static void system_event(const SystemX11Ctx *args)
         break;
     case X11_BUTTON_RELEASE:
         // the server's grab on a press brings the release in from outside the window
-        if ((event->detail == SYSTEM_BUTTON_1) || (event->detail == SYSTEM_BUTTON_2))
+        if ((event->detail == SYSTEM_BUTTON_1) || (event->detail == SYSTEM_BUTTON_2) ||
+            (event->detail == SYSTEM_BUTTON_3))
         {
-            EMBED_CALL(
-                args->system->events->input, GuiEachInputCfg, .context = args->system->context,
-                .input = &(GuiInput){.type = GUI_INPUT_UP,
-                                     .x = event->x,
-                                     .y = event->y,
-                                     .button = (event->detail == SYSTEM_BUTTON_2) ? GUI_BUTTON_MIDDLE : GUI_BUTTON_LEFT,
-                                     .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
+            const unsigned int other = (event->detail == SYSTEM_BUTTON_3) ? GUI_BUTTON_RIGHT : GUI_BUTTON_LEFT;
+            EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+                       .input = &(GuiInput){.type = GUI_INPUT_UP,
+                                            .x = event->x,
+                                            .y = event->y,
+                                            .button = (event->detail == SYSTEM_BUTTON_2) ? GUI_BUTTON_MIDDLE : other,
+                                            .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
         }
         break;
     case X11_CLIENT_MESSAGE:

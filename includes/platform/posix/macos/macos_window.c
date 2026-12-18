@@ -943,6 +943,22 @@ static void system_view_right_down(id self, SEL command, id event)
     EMBED_CALL(system_input, SystemMacCtx, .input = &press, .system = system);
 }
 
+// the release of the right button, which ends a drag that its press began
+static void system_view_right_up(id self, SEL command, id event)
+{
+    (void)command;
+    GuiSystem *const system = EMBED_CALL(system_of, SystemMacCtx, .object = self);
+    if (system == NULL)
+    {
+        return;
+    }
+    GuiInput release = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
+    release.type = GUI_INPUT_UP;
+    release.button = GUI_BUTTON_RIGHT;
+    release.mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
+    EMBED_CALL(system_input, SystemMacCtx, .input = &release, .system = system);
+}
+
 // a press or a release of the middle button. Other buttons go nowhere
 EMBED_INLINE void system_middle(const SystemMacCtx *args)
 {
@@ -1146,7 +1162,7 @@ static void system_begin(void)
     system_method(s_view_class, "rightMouseDragged:", (IMP)system_view_moved, "v@:@");
     system_method(s_view_class, "otherMouseDragged:", (IMP)system_view_moved, "v@:@");
     system_method(s_view_class, "rightMouseDown:", (IMP)system_view_right_down, "v@:@");
-    system_method(s_view_class, "rightMouseUp:", (IMP)system_view_nothing, "v@:@");
+    system_method(s_view_class, "rightMouseUp:", (IMP)system_view_right_up, "v@:@");
     system_method(s_view_class, "otherMouseDown:", (IMP)system_view_middle_down, "v@:@");
     system_method(s_view_class, "otherMouseUp:", (IMP)system_view_middle_up, "v@:@");
     system_method(s_view_class, "scrollWheel:", (IMP)system_view_wheel, "v@:@");

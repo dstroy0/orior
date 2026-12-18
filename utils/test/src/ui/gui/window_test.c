@@ -1989,11 +1989,12 @@ static void pointer_checked(void)
                   (s_window.driven[0].type == GUI_INPUT_MOVED) && (s_window.driven[0].x == 300) && s_window.pointer_own,
               "the pointer command queues a move to its place, the window's own pointer on");
     const char *const click[2] = {"click", "right"};
-    cli_check(asked_words("pointer", click, 2u) && (s_window.driven_count == 3u) &&
-                  (s_window.driven[1].type == GUI_INPUT_DOWN) && (s_window.driven[2].type == GUI_INPUT_MENU) &&
+    cli_check(asked_words("pointer", click, 2u) && (s_window.driven_count == 4u) &&
+                  (s_window.driven[1].type == GUI_INPUT_DOWN) && (s_window.driven[2].type == GUI_INPUT_UP) &&
+                  (s_window.driven[3].type == GUI_INPUT_MENU) && (s_window.driven[2].button == GUI_BUTTON_RIGHT) &&
                   (s_window.driven[1].button == GUI_BUTTON_RIGHT) && (s_window.driven[1].x == 300) &&
                   (s_window.driven[1].y == 260),
-              "a right click queues a press, then the menu's gesture as its release, where the queued move puts the "
+              "a right click queues a press, its release, then the menu's gesture, where the queued move puts the "
               "pointer");
     s_window.driven_count = 1u;
     driven_taken();
@@ -5022,7 +5023,8 @@ typedef struct
 // the view over the editor, the window's own (window_internal.h)
 extern GuiWork g_window_work;
 
-// What the floated view saw: its rect at the last draw, its last key, its last press, its last move, and its releases
+// What the floated view saw: its rect at the last draw, its last key, its last press, its last move, and its releases.
+// Last come its presses of the right button
 typedef struct
 {
     GuiRect rect;
@@ -5030,6 +5032,7 @@ typedef struct
     unsigned int pressed;
     int moved;
     unsigned int releases;
+    unsigned int right_presses;
 } FloatedSeen;
 
 static FloatedSeen s_floated_seen;
@@ -5074,6 +5077,14 @@ static void floated_view_released(const GuiWorkCfg *args)
     s_floated_seen.releases += 1u;
 }
 
+// the view takes each press of the right button, as the plot of the Graph does
+static unsigned int floated_view_right_press(const GuiWorkCfg *args)
+{
+    (void)args;
+    s_floated_seen.right_presses += 1u;
+    return GUI_WORK_TAKEN;
+}
+
 static const GuiWorkTable s_floated_view = {
     .name = "floated",
     .draw = floated_view_draw,
@@ -5082,7 +5093,41 @@ static const GuiWorkTable s_floated_view = {
     .key = floated_view_key,
     .moved = floated_view_moved,
     .released = floated_view_released,
+    .right_press = floated_view_right_press,
 };
+
+// The input `type` of the right button at x, y into the main window
+static void right_input(unsigned int type, int x, int y)
+{
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = type, .x = x, .y = y, .button = GUI_BUTTON_RIGHT});
+}
+
+// A right drag on the view over the editor of the main window, in the order of X11 and macOS, then of Windows. The
+// press holds the view, each move goes to it, and the release ends the hold. The menu of the press opens nothing
+static void right_drag_checked(void)
+{
+    const GuiRect editor = s_window.frame.editor;
+    const int x = editor.x + (editor.width / 2);
+    const int y = editor.y + (editor.height / 2);
+    const unsigned int releases = s_floated_seen.releases;
+    right_input(GUI_INPUT_DOWN, x, y);
+    right_input(GUI_INPUT_MENU, x, y);
+    EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_MOVED, .x = x + 30, .y = y});
+    cli_check((s_floated_seen.right_presses == 2u) && (s_floated_seen.moved == x + 30) && s_window.work_dragged &&
+                  s_window.work_right && (cli_menus_levels() == 0u) && !s_window.work_menu_skipped,
+              "a right press on a view that takes it holds the view, its menu opens nothing, and a move goes to it");
+    right_input(GUI_INPUT_UP, x + 30, y);
+    cli_check((s_floated_seen.releases == releases + 1u) && !s_window.work_dragged && !s_window.work_right,
+              "the release of the right button ends the hold");
+    right_input(GUI_INPUT_DOWN, x, y);
+    right_input(GUI_INPUT_UP, x, y);
+    right_input(GUI_INPUT_MENU, x, y);
+    cli_check((s_floated_seen.right_presses == 3u) && (s_floated_seen.releases == releases + 2u) &&
+                  (cli_menus_levels() == 0u) && !s_window.work_menu_skipped && !s_window.work_dragged,
+              "with the menu after the release, as Windows gives it, the menu opens nothing too");
+}
 
 // The floated window with the view over the editor in it, and then with the preview. The main window keeps the text
 // while its view floats, and the floated window draws the view under its title row. A key, a press and a drag in the
@@ -5116,10 +5161,25 @@ static void floated_parts_checked(void)
     cli_check((s_floated_seen.pressed == 5u) && (s_floated_seen.moved == 200) && (s_floated_seen.releases == 1u) &&
                   (s_window.floated_dragged == 0u),
               "a press, a drag and a release in the floated window go to the view");
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_DOWN, .x = 190, .y = 320, .button = GUI_BUTTON_RIGHT});
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_MOVED, .x = 210, .y = 320});
+    const unsigned int held = s_window.floated_dragged;
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_UP, .x = 210, .y = 320, .button = GUI_BUTTON_LEFT});
+    const unsigned int kept = s_window.floated_dragged;
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_UP, .x = 210, .y = 320, .button = GUI_BUTTON_RIGHT});
+    cli_check((s_floated_seen.right_presses == 1u) && (s_floated_seen.moved == 210) &&
+                  (held == GUI_FLOATED_HELD_RIGHT) && (kept == GUI_FLOATED_HELD_RIGHT) &&
+                  (s_floated_seen.releases == 2u) && (s_window.floated_dragged == 0u),
+              "a right drag in the floated window goes to the view, and only the right release ends it");
     cli_check(asked("float", "work") && (s_window.floated_part == GUI_FLOATED_TOOL) &&
                   !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window) &&
                   (g_window_work.open == &s_floated_view),
               "float work again puts the view back over the editor");
+    right_drag_checked();
     cli_check(asked("float", "work") && asked("float", "explorer") && (s_window.floated_part == GUI_FLOATED_TOOL) &&
                   (s_window.floated_tool >= 0) && asked("float", "explorer") &&
                   !EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = &s_window),

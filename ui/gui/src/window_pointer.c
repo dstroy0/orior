@@ -444,7 +444,7 @@ int window_pointer_drive(const GuiWindowCtx *args)
     const int release = EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "release");
     if (press || release || EMBED_CALL(window_is, GuiWindowCtx, .name = verb, .key = "click"))
     {
-        if ((window->driven_count + 2u) > GUI_WINDOW_DRIVEN)
+        if ((window->driven_count + 3u) > GUI_WINDOW_DRIVEN)
         {
             return 0;
         }
@@ -456,10 +456,14 @@ int window_pointer_drive(const GuiWindowCtx *args)
         }
         if (!press)
         {
-            // the release of the right button is the menu's gesture, as each system's window gives it
-            const unsigned int type = (button == GUI_BUTTON_RIGHT) ? GUI_INPUT_MENU : GUI_INPUT_UP;
             (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(GuiInput){.type = type, .x = x, .y = y, .button = button});
+                             .input = &(GuiInput){.type = GUI_INPUT_UP, .x = x, .y = y, .button = button});
+        }
+        if (!press && (button == GUI_BUTTON_RIGHT))
+        {
+            // the release of the right button is the menu's gesture, after the release, as Windows gives it
+            (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
+                             .input = &(GuiInput){.type = GUI_INPUT_MENU, .x = x, .y = y, .button = button});
         }
         return 1;
     }
@@ -828,10 +832,11 @@ int window_preview_grip(const GuiWindowCtx *args)
 
 // The pointer's shape on the main window at x, y. The compass while the autoscroll runs, and the shape of the
 // border, a corner or a control where the pixel is on one. Then a drag's own shape. The arrow left and right shows
-// while a drag moves a table's column line, and the beam while a drag moves the editor's choice. Else it is the text
-// beam where a press puts the caret, the arrow up and down on the terminal's top edge, and the arrow left and right on
-// the preview's left edge. It is the hand on a part a
-// press acts on, and elsewhere the arrow, with the hourglass while the busy circle shows
+// while a drag moves a table's column line, and the beam while a drag moves the editor's choice.
+//
+// Else it is the text beam where a press puts the caret. The arrow up and down stands on the terminal's top edge, and
+// the arrow left and right on the preview's left edge. It is the hand on a part a press acts on, and elsewhere the
+// arrow, with the hourglass while the busy circle shows
 EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
 {
     const GuiWindow *const window = args->window_read;

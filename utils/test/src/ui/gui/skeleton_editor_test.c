@@ -440,6 +440,44 @@ static int column_holds(const GuiRaster *raster, int x, int y, GuiColor color)
     return holds;
 }
 
+// The right drag of the plot from its middle at `x`, `y`. A move of a quarter of the plot to the right pans it a
+// quarter of its frames to the left. With Alt down, a move up zooms in on the values alone, round the place of the
+// press. The release ends the hold. The right press on the names passes on to the menu
+static void right_drag_checked(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, GuiRect plot, int x, int y)
+{
+    const CliSkeletonEditorShown before = shown_read();
+    const unsigned int index =
+        EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    cli_check(EMBED_CALL(gui_work.right_press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                         .index = index, .x = x, .y = y) == GUI_WORK_TAKEN,
+              "the plot takes a press of the right button");
+    const int quarter = plot.width / 4;
+    (void)EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x + quarter,
+                     .y = y);
+    CliSkeletonEditorShown shown = shown_read();
+    // the share of the move is the quarter in whole pixels over the width of the plot
+    const float moved = (float)quarter / (float)plot.width;
+    cli_check(near(shown.plot[0], before.plot[0] - (moved * before.plot[2])) && near(shown.plot[1], before.plot[1]) &&
+                  near(shown.plot[2], before.plot[2]),
+              "a right drag pans the plot with the pointer");
+    (void)EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x,
+                     .y = y - (plot.height / 4), .mods = GUI_MOD_ALT);
+    shown = shown_read();
+    // the value at the place of the press stays where it was
+    const float pressed = before.plot[1] + (0.5f * before.plot[3]);
+    cli_check(near(shown.plot[0], before.plot[0]) && near(shown.plot[2], before.plot[2]) &&
+                  (shown.plot[3] < before.plot[3]) && near(shown.plot[1] + (0.5f * shown.plot[3]), pressed),
+              "Alt with a right drag up zooms in on the values alone, round the place of the press");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    cli_check(!EMBED_CALL(cli_skeleton_graph.panned, CliSkeletonEditorCfg, .x = 0.0f, .y = 0.0f),
+              "the release ends the hold of the plot");
+    const unsigned int name = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                                         .x = frame->editor.x + 60, .y = plot.y + 2);
+    cli_check(EMBED_CALL(gui_work.right_press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                         .index = name, .x = frame->editor.x + 60, .y = plot.y + 2) == GUI_WORK_PASSED,
+              "a right press on the names passes on to the menu");
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -525,6 +563,7 @@ static void graph_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fram
                      .index = GUI_SKELETONVIEW_PLOT_RULER, .x = middle_x, .y = plot.y - 2);
     cli_check(shown_read().at == 1u, "a press on the ruler of the plot shows its frame");
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+    right_drag_checked(work, frame, glyphs, plot, middle_x, middle_y);
     CliPosition cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)GUI_WORK_CURSOR) &&
                   EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor) &&

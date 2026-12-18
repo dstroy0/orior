@@ -537,6 +537,41 @@ static void window_wheel(const GuiInputHandlerCfg *args)
     }
 }
 
+// A press of the right button on a view of the work that takes it, as the plot of the Graph does. The press holds the
+// view until the release of the right button, and the menu of the press goes nowhere. Elsewhere the menu comes
+EMBED_INLINE void window_work_right_press(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    window->work_menu_skipped = 0;
+    if (window->work_dragged)
+    {
+        return;
+    }
+    GuiWindowHit pressed = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
+    EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = args->input->x, .y = args->input->y,
+               .hit = &pressed);
+    if (pressed.hit != CLI_HIT_WORK)
+    {
+        return;
+    }
+    const unsigned int answer = EMBED_CALL(gui_work.right_press, GuiWorkCfg,
+                                           .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+                                           .frame = &window->frame, .glyphs = &window->glyphs, .index = pressed.index,
+                                           .x = pressed.x, .y = pressed.y, .mods = args->input->mods, .clicks = 1u);
+    if (answer == GUI_WORK_PASSED)
+    {
+        return;
+    }
+    window->work_dragged = 1;
+    window->work_right = 1;
+    window->work_menu_skipped = 1;
+    if ((answer == GUI_WORK_CURSOR) || (answer == GUI_WORK_EDITED))
+    {
+        EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = answer == GUI_WORK_EDITED);
+    }
+    window->pending = 1;
+}
+
 // A press of the middle button. On an editor's tab it closes the tab. On a terminal's tab it ends the tab's shell and
 // closes the tab, each as its × does. In the editor's text or gutter it starts the autoscroll, and elsewhere it does
 // nothing
@@ -1011,6 +1046,7 @@ static void window_press(const GuiInputHandlerCfg *args)
     if (input->button == GUI_BUTTON_RIGHT)
     {
         EMBED_CALL(window_menus_away, GuiWindowCtx, .window = window, .x = input->x, .y = input->y);
+        EMBED_CALL(window_work_right_press, GuiWindowCtx, .window = window, .input = input);
         return;
     }
     if (EMBED_CALL(window_terminal_grip, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y))
@@ -1477,6 +1513,20 @@ static void window_release(const GuiInputHandlerCfg *args)
         }
         return;
     }
+    // The right button let go ends the hold of a view of the work that its press began. It ends no other press
+    if (args->input->button == GUI_BUTTON_RIGHT)
+    {
+        if (window->work_right)
+        {
+            window->work_dragged = 0;
+            window->work_right = 0;
+            EMBED_CALL(gui_work.released, GuiWorkCfg,
+                       .work = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+                       .frame = &window->frame, .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+            window->pending = 1;
+        }
+        return;
+    }
     if (window->editor_bar_dragged != 0u)
     {
         window->editor_bar_dragged = 0u;
@@ -1493,7 +1543,7 @@ static void window_release(const GuiInputHandlerCfg *args)
                .time_ms = cli_clock_milliseconds());
     window->buttons_moving = 1;
     window->terminal_gripped = 0;
-    if (window->work_dragged)
+    if (window->work_dragged && !window->work_right)
     {
         window->work_dragged = 0;
         EMBED_CALL(gui_work.released, GuiWorkCfg,
@@ -1746,6 +1796,12 @@ static void window_menu(const GuiInputHandlerCfg *args)
     GuiWindow *const window = args->window;
     const int x = args->input->x;
     const int y = args->input->y;
+    // the menu of a right press that a view of the work took goes nowhere
+    if (window->work_menu_skipped && (args->input->button == GUI_BUTTON_RIGHT))
+    {
+        window->work_menu_skipped = 0;
+        return;
+    }
     GuiWindowHit asked = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = x, .y = y, .hit = &asked);
     if (asked.hit == CLI_HIT_MENU_ROW)
